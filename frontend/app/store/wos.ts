@@ -251,6 +251,33 @@ function isWaveObjectNullAtom(oref: string): Atom<boolean> {
 function useWaveObjectValue<T extends WaveObj>(oref: string): [T, boolean] {
     const wov = getWaveObjectValue<T>(oref);
     const atomVal = useAtomValue(wov.dataAtom);
+    // [ps-use] observe what React components actually read from the atom on each render.
+    // pair with [ps-set] (write) and [ps-recv] (ingress). only block for now.
+    if (oref.startsWith("block:")) {
+        const blockId = oref.slice("block:".length);
+        const ver = (atomVal.value as any)?.version ?? null;
+        const sid = (atomVal.value as any)?.meta?.["agent:sessionid"] ?? null;
+        const loading = atomVal.loading;
+        const line = `[ps-use] oref=block:${blockId} readVer=${ver} readSid=${sid ?? ""} loading=${loading}`;
+        console.log(line);
+        try {
+            const url = getWebServerEndpoint() + "/wave/pslog";
+            fireAndForget(fetch(url, { method: "POST", body: "tag=ps-use " + line }).catch(() => {}));
+        } catch {}
+        try {
+            const bufKey = "ps-use-buf";
+            const MAX = 500;
+            let buf: string[] = [];
+            const raw = (window as any).localStorage?.getItem(bufKey);
+            if (raw) {
+                try { buf = JSON.parse(raw) as string[]; } catch { buf = []; }
+            }
+            buf.push(`${new Date().toISOString()} ${line}`);
+            if (buf.length > MAX) buf = buf.length - MAX > 0 ? buf.slice(buf.length - MAX) : buf;
+            (window as any).localStorage?.setItem(bufKey, JSON.stringify(buf));
+            (window as any).__psUseBuf = buf;
+        } catch {}
+    }
     return [atomVal.value, atomVal.loading];
 }
 
