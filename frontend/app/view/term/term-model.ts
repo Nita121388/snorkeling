@@ -56,7 +56,10 @@ import { basename, boundNumber, fireAndForget, stringToBase64 } from "@/util/uti
 import * as jotai from "jotai";
 import * as React from "react";
 import { canOpenAgentFolder, openAgentFolderInCurrentTab } from "./agent-folder";
-import { getAgentLogoByProvider } from "./agent-logo";
+import { getAgentIcon } from "./agent-logo";
+import { agentPersonaAtom } from "@/app/agent-persona/use-agent-personas";
+import { sessionEmojiAtom } from "@/app/agent-persona/use-session-personas";
+import { openAgentEmojiPicker } from "@/app/agent-persona/picker-host";
 import { isAgentTerminalMeta, normalizeAgentProvider } from "./agent-meta";
 import { extractAgentCommandFromTerminalText, resolveAgentSessionId } from "./agent-session";
 import {
@@ -183,13 +186,46 @@ export class TermViewModel implements ViewModel {
                 const commandProvider = resolveAgentSessionId(blockMeta ?? {}).provider;
                 const provider = normalizeAgentProvider(explicitProvider || commandProvider || agentStatus?.provider);
                 if (provider !== "agent") {
-                    const logoInfo = getAgentLogoByProvider(provider);
-                    if (logoInfo != null) {
+                    const personas = get(agentPersonaAtom) ?? {};
+                    const sessionEmojis = get(sessionEmojiAtom) ?? {};
+                    const resolvedSessionId = resolveAgentSessionId(blockMeta ?? {}).sessionId;
+                    const iconSpec = getAgentIcon(provider, {
+                        meta: blockMeta,
+                        personas,
+                        sessionEmojis,
+                        sessionId: resolvedSessionId,
+                    });
+                    if (iconSpec != null) {
+                        const openPicker = (e: React.MouseEvent<any>) => {
+                            // The click that opens the picker also bubbles to the block,
+                            // which focuses the terminal and steals focus from the search
+                            // input — swallow it here.
+                            e.preventDefault();
+                            e.stopPropagation();
+                            openAgentEmojiPicker(
+                                this.blockId,
+                                provider,
+                                e.currentTarget.getBoundingClientRect(),
+                                "session",
+                                resolvedSessionId
+                            );
+                        };
+                        if (iconSpec.kind === "emoji") {
+                            return {
+                                elemtype: "iconbutton",
+                                icon: React.createElement("span", { className: "agent-emoji-icon" }, iconSpec.emoji),
+                                className: "agent-brand-icon",
+                                title: "点击设置 emoji 人格",
+                                click: openPicker,
+                            } as IconButtonDecl;
+                        }
                         return {
                             elemtype: "iconbutton",
-                            icon: logoInfo.icon,
-                            iconColor: logoInfo.iconColor,
+                            icon: iconSpec.icon,
+                            iconColor: iconSpec.iconColor,
                             className: "agent-brand-icon",
+                            title: "点击设置 emoji 人格",
+                            click: openPicker,
                         } as IconButtonDecl;
                     }
                 }

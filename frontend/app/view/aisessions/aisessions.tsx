@@ -17,6 +17,7 @@ import { globalStore } from "@/store/jotaiStore";
 import { isDragMovement, keysUnderRect, rectToCss, type Rect } from "@/util/selectionrect";
 import { cn, fireAndForget } from "@/util/util";
 import * as jotai from "jotai";
+import * as React from "react";
 import type { MouseEvent as ReactMouseEvent } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isSameSessionSummary } from "../../session-overview/session-overview-session-cache";
@@ -69,6 +70,9 @@ import { mergeSessionTimeline } from "./session-timeline-sync";
 import { collectParentKeys, collectParentsOfMatches } from "./session-tree";
 import { SortMenu } from "./sort-menu";
 import { defaultChatSource } from "./sources";
+import { getAgentIcon } from "@/app/view/term/agent-logo";
+import { agentPersonaAtom } from "@/app/agent-persona/use-agent-personas";
+import { sessionEmojiAtom } from "@/app/agent-persona/use-session-personas";
 import type {
     AttachMode,
     DateRangeFilter,
@@ -152,7 +156,31 @@ export class AiSessionsViewModel implements ViewModel {
     service: AISessionsServiceType;
     blockAtom: jotai.Atom<Block>;
     viewType = "aisessions";
-    viewIcon = jotai.atom("comments");
+    viewIcon = jotai.atom((get) => {
+        const detail = get(this.detailAtom);
+        const source = detail?.summary?.source;
+        if (typeof source === "string" && source !== "") {
+            const personas = get(agentPersonaAtom) ?? {};
+            const sessionEmojis = get(sessionEmojiAtom) ?? {};
+            const spec = getAgentIcon(source, { personas, sessionEmojis, sessionId: detail?.summary?.id });
+            if (spec != null) {
+                if (spec.kind === "emoji") {
+                    return {
+                        elemtype: "iconbutton",
+                        icon: React.createElement("span", { className: "agent-emoji-icon" }, spec.emoji),
+                        className: "agent-brand-icon",
+                    } as IconButtonDecl;
+                }
+                return {
+                    elemtype: "iconbutton",
+                    icon: spec.icon,
+                    iconColor: spec.iconColor,
+                    className: "agent-brand-icon",
+                } as IconButtonDecl;
+            }
+        }
+        return "comments";
+    });
     // 头栏不再显示视图名文字（AI Chat / AI Sessions），仅保留图标
     viewName = jotai.atom("");
     hideViewName = jotai.atom(true);
