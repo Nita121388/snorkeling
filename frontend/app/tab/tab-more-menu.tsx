@@ -4,6 +4,7 @@
 import { getTabAgentStatusDotsAtom, getTabsWithUnreadDotsAtom } from "@/app/agent-status/agent-status-tab-aggregate";
 import { getTabBadgeAtom } from "@/app/store/badge";
 import { isAgentTerminalMeta, normalizeAgentProvider } from "@/app/view/term/agent-meta";
+import { resolveAgentSessionId } from "@/app/view/term/agent-session";
 import { blockViewToIcon } from "@/app/block/blockutil";
 import { makeORef } from "@/app/store/wos";
 import { useWaveEnv, WaveEnv, WaveEnvSubset } from "@/app/waveenv/waveenv";
@@ -156,13 +157,24 @@ function collectTabBlockIds(
         if (isAgentTerminalMeta(block.meta)) {
             agentBlockIds.push(blockId);
             if (agentProvider == null) {
-                const provider = normalizeAgentProvider(meta["agent:provider"]);
+                // 与 term header 同一套口径：provider 不一定写在 meta["agent:provider"] 上，
+                // 经常从 cmd 推导。这里直接复用 resolveAgentSessionId，否则 tab 化 agent block
+                // 会落空成 null → 整行被当成非 agent → 显示成终端图标。
+                const resolved = resolveAgentSessionId(block.meta ?? {});
+                const provider = normalizeAgentProvider(
+                    (typeof meta["agent:provider"] === "string" && meta["agent:provider"].trim() !== ""
+                        ? meta["agent:provider"].trim()
+                        : "") || resolved.provider
+                );
                 if (provider !== "agent") {
                     agentProvider = provider;
                 }
             }
-            if (agentSessionId == null && typeof meta["agent:sessionid"] === "string") {
-                agentSessionId = meta["agent:sessionid"] as string;
+            if (agentSessionId == null) {
+                // sessionId 同样优先 meta 直写，否则退化到从 cmd 推导（与 term header 一致），
+                // 否则「仅此会话」emoji 在 tab 化 block 上读不到。
+                const explicit = typeof meta["agent:sessionid"] === "string" ? meta["agent:sessionid"] : "";
+                agentSessionId = (explicit !== "" ? explicit : resolveAgentSessionId(block.meta ?? {}).sessionId) || null;
             }
         }
     };
@@ -192,7 +204,8 @@ export interface TabMoreMenuProps {
 }
 
 
-/** 行首 agent 图标：emoji 优先（仅此会话 > 所有会话），无则退化视图图标。定宽 13px 不抖动。 */
+/** 行首 agent 图标：emoji 优先（仅此会话 > 所有会话），无则品牌 logo，
+ * 非 agent 行才退化视图图标。定宽不抖动。 */
 const TabMoreRowIcon = memo(({ row }: { row: TabMoreRow }) => {
     const personas = useAgentPersonas();
     const sessionEmojis = useSessionEmojis();
@@ -207,7 +220,10 @@ const TabMoreRowIcon = memo(({ row }: { row: TabMoreRow }) => {
     if (spec?.kind === "emoji") {
         return <span className="agent-emoji-icon shrink-0" title={row.agentProvider ?? undefined}>{spec.emoji}</span>;
     }
-    // 非 agent 行：渲染视图图标（首列对齐）。agent 行无 emoji 时返回 null（由右侧状态点承载）。
+    if (spec?.kind === "logo") {
+        return <span className="shrink-0 text-[11px] leading-none" style={spec.iconColor != null ? { color: spec.iconColor } : undefined} title={row.agentProvider ?? undefined}>{spec.icon}</span>;
+    }
+    // 非 agent 行：渲染视图图标（首列对齐）。
     if (spec == null && row.viewIcon != null) {
         return <i className={cn(makeIconClass(row.viewIcon, true, { defaultIcon: "square" }), "shrink-0 text-[11px] text-secondary")} />;
     }
