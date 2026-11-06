@@ -106,9 +106,15 @@ async function main() {
             btn.click();
             return true;
         })()`);
-        await new Promise((r) => setTimeout(r, 900));
+        await new Promise((r) => setTimeout(r, 120));
+        // 首次绘制必须安静（S1）：list -> board 切换不得回放任何卡片飞行
+        const firstPaintFlying = await client.evaluate(
+            `document.querySelectorAll(".session-overview-board-card.is-flying").length`
+        );
+        await new Promise((r) => setTimeout(r, 780));
         st = await client.evaluate(`(() => { const q = ${COUNTS}; return q; })()`);
         check("toggle-clicked", clicked === true, "");
+        check("motion-first-paint-silent", firstPaintFlying === 0, `首帧 is-flying=${firstPaintFlying}`);
         check("board-rendered", st.board === true, `columns=${st.columns} cards=${st.cards}`);
         check("board-columns-fixed-order", st.columnTitles.length >= 1 && st.columnTitles.length <= 5, `列=${JSON.stringify(st.columnTitles)}`);
         check("board-cards-present", st.cards > 0, `cards=${st.cards}`);
@@ -161,6 +167,105 @@ async function main() {
             return { cards: cards.length, emptyTitles };
         })()`);
         check("board-cards-have-titles", invariants.emptyTitles === 0, `卡片=${invariants.cards} 空标题=${invariants.emptyTitles}`);
+
+        // 2d) 跨列飞行（FLIP）：给一张卡换状态列，采中间帧断言「正在插值」
+        const injected = await client.evaluate(`(async () => {
+            const cards = [...document.querySelectorAll(".session-overview-board-card")];
+            if (cards.length === 0) return { err: "no cards" };
+            const store = (await import("/frontend/app/agent-status/agent-status-store.ts")).AgentStatusStore.getInstance();
+            const { globalStore } = await import("/frontend/app/store/jotaiStore.ts");
+            let pick = null;
+            for (const card of cards) {
+                const blockId = card.dataset.boardBlockId;
+                const raw = blockId ? store.peekStatusAtom(blockId) : null;
+                if (raw != null) { pick = { card, blockId, raw, prev: globalStore.get(raw) }; break; }
+            }
+            if (pick == null) return { err: "no card with a live raw status atom" };
+            const before = pick.card.getBoundingClientRect();
+            const fromColumn = pick.card.dataset.boardStatus ?? "";
+            const targetState = fromColumn === "done" ? "blocked" : "done";
+            window.__verifyMotion = { blockId: pick.blockId, prevRaw: pick.prev, beforeLeft: before.left };
+            globalStore.set(pick.raw, {
+                ...(pick.prev ?? {}),
+                state: targetState,
+                sessionId: pick.prev?.sessionId ?? "verify-motion",
+                updatedAt: Date.now(),
+            });
+            return { ok: true, blockId: pick.blockId, fromColumn, targetState, beforeLeft: before.left };
+        })()`);
+        await new Promise((r) => setTimeout(r, 110));
+        const inFlight = await client.evaluate(`(() => {
+            const info = window.__verifyMotion;
+            if (info == null) return { err: "not injected" };
+            const card = [...document.querySelectorAll(".session-overview-board-card")].find(
+                (c) => c.dataset.boardBlockId === info.blockId
+            );
+            if (card == null) return { err: "card gone" };
+            const r = card.getBoundingClientRect();
+            const anims = card.getAnimations();
+            return {
+                left: r.left,
+                flying: card.classList.contains("is-flying"),
+                anims: anims.length,
+                currentTime: anims.length > 0 ? Math.round(Number(anims[0].currentTime) || 0) : null,
+            };
+        })()`);
+        await new Promise((r) => setTimeout(r, 400));
+        const settled = await client.evaluate(`(() => {
+            const info = window.__verifyMotion;
+            if (info == null) return { err: "not injected" };
+            const card = [...document.querySelectorAll(".session-overview-board-card")].find(
+                (c) => c.dataset.boardBlockId === info.blockId
+            );
+            if (card == null) return { err: "card gone" };
+            const r = card.getBoundingClientRect();
+            return { left: r.left, flying: card.classList.contains("is-flying"), anims: card.getAnimations().length };
+        })()`);
+        const restored = await client.evaluate(`(async () => {
+            const info = window.__verifyMotion;
+            if (info == null) return false;
+            const store = (await import("/frontend/app/agent-status/agent-status-store.ts")).AgentStatusStore.getInstance();
+            const { globalStore } = await import("/frontend/app/store/jotaiStore.ts");
+            const raw = store.peekStatusAtom(info.blockId);
+            if (raw == null) return false;
+            globalStore.set(raw, info.prevRaw ?? null);
+            delete window.__verifyMotion;
+            return true;
+        })()`);
+
+        if (injected?.ok !== true) {
+            check("motion-injection", false, JSON.stringify(injected));
+            check("motion-flight-started", false, "skipped: no injection");
+            check("motion-midflight-interpolating", false, "skipped: no injection");
+            check("motion-settled", false, "skipped: no injection");
+        } else {
+            const low = Math.min(injected.beforeLeft, settled.left);
+            const high = Math.max(injected.beforeLeft, settled.left);
+            const margin = 2;
+            const interpolating =
+                typeof inFlight.left === "number" &&
+                inFlight.left > low + margin &&
+                inFlight.left < high - margin;
+            check("motion-injection", true, `${injected.fromColumn} -> ${injected.targetState}`);
+            check(
+                "motion-flight-started",
+                inFlight.flying === true && inFlight.anims > 0,
+                `is-flying=${inFlight.flying} anims=${inFlight.anims} t=${inFlight.currentTime}ms`
+            );
+            check(
+                "motion-midflight-interpolating",
+                interpolating,
+                `before=${Math.round(injected.beforeLeft)} mid=${Math.round(inFlight.left)} settled=${Math.round(settled.left)}`
+            );
+            check(
+                "motion-settled",
+                Math.abs(settled.left - injected.beforeLeft) > 1 && settled.flying === false && settled.anims === 0,
+                `settled=${Math.round(settled.left)} before=${Math.round(injected.beforeLeft)} flying=${settled.flying} anims=${settled.anims}`
+            );
+            check("motion-status-restored", restored === true, `restored=${restored}`);
+        }
+        await new Promise((r) => setTimeout(r, 400));
+        await shot(client, "02c-board-motion");
 
         // 3) 持久化：写入 localStorage 后 reload 仍是看板
         const persisted = await client.evaluate(`localStorage.getItem("snorkeling.overview.viewMode")`);

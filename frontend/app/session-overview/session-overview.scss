@@ -1475,6 +1475,77 @@
     &.is-stale {
         background: var(--agent-stale-color, #a855f7);
     }
+
+    /* Landing highlight: a card just flew into this column. Driven by a `key` change in
+       overview-board.tsx (one-shot pulse), so it never replays on unrelated re-renders. */
+    &.is-landing {
+        animation: overview-board-dot-land 700ms ease-out 1;
+    }
+
+    &.is-landing.is-blocked {
+        --overview-board-landing-color: var(--warning-color, #f59e0b);
+    }
+
+    &.is-landing.is-working {
+        --overview-board-landing-color: var(--agent-working-color);
+    }
+
+    &.is-landing.is-done {
+        --overview-board-landing-color: var(--agent-done-color, var(--success-color));
+    }
+
+    &.is-landing.is-idle {
+        --overview-board-landing-color: var(--main-text-color);
+    }
+
+    &.is-landing.is-stale {
+        --overview-board-landing-color: var(--agent-stale-color, #a855f7);
+    }
+}
+
+/* FLIP flight: the card must sit above neighbouring cards and column borders, but must not
+   change layout — `transform`/`z-index` only, never `position: fixed`. */
+.session-overview-board-card.is-flying {
+    z-index: 2;
+    position: relative;
+}
+
+/* Count badge bump: replayed via a `key` change when a card lands in that column. */
+.session-overview-board-column-count.is-bumping {
+    animation: overview-board-count-pop 220ms ease-out 1;
+}
+
+@keyframes overview-board-dot-land {
+    0% {
+        box-shadow: 0 0 0 0 rgb(from var(--overview-board-landing-color, var(--accent-color)) r g b / 0);
+    }
+    35% {
+        box-shadow: 0 0 0 6px rgb(from var(--overview-board-landing-color, var(--accent-color)) r g b / 0.18);
+    }
+    100% {
+        box-shadow: 0 0 0 0 rgb(from var(--overview-board-landing-color, var(--accent-color)) r g b / 0);
+    }
+}
+
+@keyframes overview-board-count-pop {
+    0% {
+        transform: scale(1);
+    }
+    45% {
+        transform: scale(1.16);
+    }
+    100% {
+        transform: scale(1);
+    }
+}
+
+/* The JS motion layer already bails out under reduced motion; these rules cover the two
+   purely-CSS pulses (dot landing + count bump). */
+@media (prefers-reduced-motion: reduce) {
+    .session-overview-board-card-dot.is-landing,
+    .session-overview-board-column-count.is-bumping {
+        animation: none;
+    }
 }
 
 /* Wide panels: card wall. One row, full panel height, per-column scrolling. */
