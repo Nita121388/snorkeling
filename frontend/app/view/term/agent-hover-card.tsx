@@ -67,9 +67,14 @@ export type AgentHoverCardProps = {
      * 只做减法，左侧状态色条与状态圆点保留。
      */
     frameless?: boolean;
+    /**
+     * 不渲染卡内标题块（2026-11-28）：AgentCardModal 的 Modal header 已经有一份
+     * 可编辑标题，卡内再画一份就是同一个会话名上下两遍。透传给 SessionNoteSection。
+     */
+    hideTitle?: boolean;
 };
 
-const AgentHoverCard = React.memo(({ blockId, blockData, mode, embedded = false, frameless = false }: AgentHoverCardProps) => {
+const AgentHoverCard = React.memo(({ blockId, blockData, mode, embedded = false, frameless = false, hideTitle = false }: AgentHoverCardProps) => {
     const { t } = useTranslation("term");
     const sessionId = React.useMemo(
         () => resolveBlockSessionId((blockData?.meta ?? {}) as Record<string, unknown>),
@@ -323,6 +328,7 @@ const AgentHoverCard = React.memo(({ blockId, blockData, mode, embedded = false,
                 canEditProperties
                 variant="hover"
                 onRenameTitle={handleRenameTitle}
+                hideTitle={hideTitle}
                 footerExtra={
                     sessionId !== "" ? (
                         <span className="agent-card-session">

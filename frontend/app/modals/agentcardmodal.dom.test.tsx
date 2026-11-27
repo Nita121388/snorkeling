@@ -52,7 +52,9 @@ vi.mock("@/app/modals/modal", () => ({
     ),
 }));
 vi.mock("@/app/view/term/agent-hover-card", () => ({
-    AgentHoverCard: () => <div className="agent-hover-card" />,
+    AgentHoverCard: (props: { hideTitle?: boolean }) => (
+        <div className="agent-hover-card" data-hide-title={props.hideTitle ? "true" : undefined} />
+    ),
 }));
 vi.mock("@/app/session-overview/session-overview-model", () => ({
     jumpToOverviewBlock: vi.fn(),
@@ -256,6 +258,11 @@ describe("AgentCardModal 放大不降级（11-25 R3）", () => {
             sessionId: "sess-1",
             connection: "remote-1",
         });
+    });
+
+    it("卡内不重复画标题：AgentHoverCard 收到 hideTitle（标题只由 Modal header 承担）", () => {
+        const container = mountModal(makeBlock("sess-1"));
+        expect(container.querySelector(".agent-hover-card")?.getAttribute("data-hide-title")).toBe("true");
     });
 
     it("footer「打开会话详情」仍是同一条链路（回归锚点）", async () => {

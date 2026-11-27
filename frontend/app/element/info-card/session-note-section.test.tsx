@@ -171,6 +171,20 @@ function mount() {
     });
 }
 
+/** hover 变体挂载：标题块只在 hover 形态渲染（整卡放大弹窗的重复标题就在这里）。 */
+function mountHover(hideTitle: boolean) {
+    mountContainer(<SessionNoteSection state={makeState()} canEditProperties variant="hover" hideTitle={hideTitle} />);
+}
+
+function mountContainer(node: React.ReactNode) {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    act(() => {
+        root.render(node);
+    });
+}
+
 afterEach(() => {
     act(() => root?.unmount());
     container?.remove();
@@ -183,6 +197,20 @@ afterEach(() => {
     h.saveSessionProps.mockClear();
     h.setPropertySchema.mockClear();
     h.schemaBase = [];
+});
+
+describe("SessionNoteSection 标题只画一次（2026-11-28）", () => {
+    it("hover 变体默认渲染标题块（.agent-card-title-wrap）", () => {
+        mountHover(false);
+        expect(container!.querySelector(".agent-card-title-wrap")).not.toBeNull();
+    });
+
+    it("hideTitle → 不渲染标题块，但属性/note 区块照旧", () => {
+        mountHover(true);
+        expect(container!.querySelector(".agent-card-title-wrap")).toBeNull();
+        // 标题之外的内容不降级：PropertyList 仍被渲染（属性面板不跟着消失）
+        expect(h.listProps).not.toBeNull();
+    });
 });
 
 describe("SessionNoteSection 写路径 id 契约", () => {

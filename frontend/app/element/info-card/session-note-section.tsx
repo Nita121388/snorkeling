@@ -56,6 +56,7 @@ export function SessionNoteSection({
     variant = "detail",
     footerExtra,
     onRenameTitle,
+    hideTitle = false,
 }: {
     state: SessionNoteState;
     /**
@@ -81,6 +82,13 @@ export function SessionNoteSection({
      * 因为只有它们持有 blockId，能完成「改名不得点亮 Done」的 ack（design.md §3.3）。
      */
     onRenameTitle?: (next: string) => Promise<unknown | null>;
+    /**
+     * 不渲染本段的标题块（2026-11-28）。
+     * 为什么存在：AgentCardModal（整卡放大弹窗）的 Modal header 已经有一份可编辑标题，
+     * 卡内不再重复画第二个 —— 同一个会话名上下两遍看着像两张卡叠在一起。
+     * 只跳标题：note / tags / 属性 / footerExtra 全都保留。
+     */
+    hideTitle?: boolean;
 }) {
     const {
         summary,
@@ -262,7 +270,8 @@ export function SessionNoteSection({
     if (summary == null) {
         // 悬浮卡空态：summary 还在路上时不能整段消失（否则卡只有头部、像缺了一块）。
         // 渲染轻量占位；detail 变体保持原行为（详情卡有自己的 loading 态）。
-        if (variant !== "hover") return null;
+        // hideTitle：占位就是一个标题块，标题归外层了就不留这块空地。
+        if (variant !== "hover" || hideTitle) return null;
         return (
             <InfoCardSection>
                 <div className="agent-card-title-wrap" data-session-note-loading="true">
@@ -300,8 +309,9 @@ export function SessionNoteSection({
                    AI 标题 / metadata 生成属写入操作，留在详情卡与弹窗里；
                    hover 卡的 AI 入口只有 footer 的 ✨ 属性自动填充。
                    titleNode 自带 .agent-card-title-wrap + .agent-card-title-block，
-                   不再包一层，否则双层 margin 会把标题推下去。 */
-                titleNode != null ? (
+                   不再包一层，否则双层 margin 会把标题推下去。
+                   hideTitle：整卡放大弹窗的 Modal header 已经承担标题，这里不再重复。 */
+                hideTitle ? null : titleNode != null ? (
                     titleNode
                 ) : (
                     <div className="agent-card-title-wrap">

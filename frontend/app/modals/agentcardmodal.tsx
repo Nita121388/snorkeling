@@ -230,7 +230,10 @@ function AgentCardModal({ blockId, blockData, tabId }: AgentCardModalProps) {
                 </div>
             }
         >
-            <AgentHoverCard blockId={blockId} blockData={blockData} mode="gui" embedded frameless />
+            {/* 标题只渲染一次（2026-11-28）：上面 Modal header 的 EditableTitle 是唯一标题，
+                卡内 hideTitle 拿掉重复的那一份（同一个会话名上下两遍看着像两张卡叠在一起）。
+                其余区块（模型行 / note / 属性 / 方块条 / 度量轨）不受影响。 */}
+            <AgentHoverCard blockId={blockId} blockData={blockData} mode="gui" embedded frameless hideTitle />
             {/* 11-25 R3：放大不降级 —— 把看板卡上的会话方块条 + 度量轨补进弹窗。
                 两区块都是共用组件（SessionMessageSquares / SessionMetrics），不复制 JSX。
                 空态纪律：无 sessionId 整块不渲染；方块条无消息不渲染；度量轨自身数据全空时返回 null。 */}
