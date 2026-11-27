@@ -243,7 +243,11 @@ export { planBlockRemoval };
 async function closeOverviewBlock(block: OverviewBlock): Promise<void> {
     const staticTabId = globalStore.get(atoms.staticTabId);
     const layoutModel = block.tabId ? getLayoutModelForTabById(block.tabId) : null;
-    const node = layoutModel?.getNodeByBlockId(block.blockId) ?? null;
+    // Tree-based lookup: getNodeByBlockId only sees `leafs`, which stay empty until the tab's
+    // TileLayout mounts. For a non-active tab the node lookup would always miss → the plan
+    // would fall through to delete-block, which deletes the block object but leaves the layout
+    // node in rootnode ("closed block leaves an empty pane" when switching back to the tab).
+    const node = layoutModel?.findNodeByBlockIdInTree(block.blockId) ?? null;
     const plan = planBlockRemoval({
         tabId: block.tabId,
         blockId: block.blockId,
@@ -257,8 +261,16 @@ async function closeOverviewBlock(block: OverviewBlock): Promise<void> {
     }
     if (plan.kind === "layout-close-block") {
         const tabLayoutModel = getLayoutModelForTabById(plan.tabId);
-        if (tabLayoutModel?.getNodeByBlockId(plan.blockId) != null) {
+        if (tabLayoutModel?.findNodeByBlockIdInTree(plan.blockId) != null) {
             await tabLayoutModel.closeBlock(plan.blockId);
+            // closeBlock removes the layout node, but the block object deletion normally rides
+            // on onNodeDelete — the DeleteBlock call site TileLayout registers at mount. For a
+            // non-mounted tab it is not registered, so the block object would survive in
+            // tab.blockids → ghost card on the board (mirror of the dangling-node bug). Delete
+            // the block object explicitly.
+            if (tabLayoutModel.onNodeDelete == null) {
+                await ObjectService.DeleteBlock(plan.blockId);
+            }
             return;
         }
         await ObjectService.DeleteBlock(plan.blockId);

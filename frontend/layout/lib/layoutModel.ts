@@ -3,7 +3,6 @@
 
 import { FocusManager } from "@/app/store/focusManager";
 import { getSettingsKeyAtom } from "@/app/store/global";
-import { BlockService } from "@/app/store/services";
 import * as WOS from "@/app/store/wos";
 import { atomWithThrottle, boundNumber, fireAndForget } from "@/util/util";
 import { Atom, atom, Getter, PrimitiveAtom, Setter } from "jotai";
@@ -471,6 +470,15 @@ export class LayoutModel {
             );
         }
 
+        // treeReducer(..., false) intentionally skips the commit so a batch of removals only
+        // costs one persist. Commit here: without it the dangling nodes would stay in the
+        // persisted rootnode and reappear on the next mount (self-heal would not stick).
+        if (layoutOnlyNodeIds.length > 0) {
+            this.updateTree();
+            this.setter(this.localTreeStateAtom, { ...this.treeState });
+            this.persistToBackend();
+        }
+
         for (const blockId of tab.blockids || []) {
             if (!layoutBlockIds.has(blockId) && !minimizedBlockIds.has(blockId)) {
                 console.log("Cleaning up orphaned block:", blockId);
@@ -681,8 +689,26 @@ export class LayoutModel {
         if (contents.gapSizePx !== undefined) {
             this.setter(this.gapSizePx, contents.gapSizePx);
         }
-        const tab = this.getter(this.tabAtom);
-        fireAndForget(() => BlockService.CleanupOrphanedBlocks(tab.oid));
+        // Mount-time self-heal (layout-only nodes left behind by the old close path).
+        //
+        // Previously this queued BlockService.CleanupOrphanedBlocks, which only appends a
+        // "cleanuporphaned" pending backend action to the layout object. That action is
+        // drained by the layout-state subscription, which is only registered when the model is
+        // created for the static tab (layoutModelHooks) — for any other tab nothing ever
+        // processes it, so the cleanup never ran. Run the same cleanup locally instead:
+        // `onNodeDelete` was just registered above, so both directions work (drop dangling
+        // layout nodes, delete orphaned block objects).
+        this.updateTree();
+        fireAndForget(async () => {
+            // A cached model can be out of date with the persisted layout object (backend
+            // actions queued while the tab was unmounted — e.g. blocks created by another
+            // client). Drain those first so the cleanup does not judge a stale tree.
+            const waveObj = this.getter(this.waveObjectAtom);
+            if (waveObj?.pendingbackendactions?.length) {
+                await this.processPendingBackendActions();
+            }
+            await this.cleanupOrphanedBlocks();
+        });
     }
 
     /**
@@ -1926,7 +1952,12 @@ export class LayoutModel {
      * @param nodeId The id of the node that is being closed.
      */
     async closeBlock(blockId: string) {
-        const node = this.getNodeByBlockId(blockId);
+        // Leafs lookup with tree fallback: getNodeByBlockId only sees `leafs`, which stay empty
+        // until the tab's TileLayout mounts. For a non-mounted tab the lookup would miss and
+        // closeBlock would silently no-op (node stays in rootnode → "closed block leaves an
+        // empty pane"). Keeping leafs first preserves mounted-tab behavior, including ephemeral
+        // nodes (they only ever exist in leafs, never in treeState.rootNode).
+        const node = this.getNodeByBlockId(blockId) ?? this.findNodeByBlockIdInTree(blockId);
         if (!node) {
             return;
         }
@@ -2208,6 +2239,31 @@ export class LayoutModel {
             }
         }
         return null;
+    }
+
+    /**
+     * Find the leaf node containing the given blockId by walking treeState.rootNode directly.
+     *
+     * Why not `leafs` (getNodeByBlockId): `leafs` is only populated by updateTree(), which
+     * early-returns unless the TileLayout display container is mounted (displayContainerRef.current).
+     * For a non-mounted tab the leafs are always empty, so getNodeByBlockId returns null even
+     * though the node exists in treeState.rootNode (hydrated from the persisted layout object when
+     * the model was constructed). Layout node lookups for "is this block in some tab's layout"
+     * must not depend on the tab being mounted — use this method for those.
+     * @param blockId The blockId that the returned node should contain.
+     * @returns The leaf node containing the specified blockId, null if not found.
+     */
+    findNodeByBlockIdInTree(blockId: string): LayoutNode {
+        if (!blockId || this.treeState?.rootNode == null) return null;
+        let found: LayoutNode = null;
+        walkNodes(this.treeState.rootNode, (node) => {
+            // Only leaf nodes can hold blocks; container nodes have children (inline tab
+            // group nodes are leafs whose data carries multiple blockIds — covered by
+            // layoutDataContainsBlockId).
+            if (found != null || node.children?.length) return;
+            if (layoutDataContainsBlockId(node.data, blockId)) found = node;
+        });
+        return found;
     }
 
     getBlockById(blockId: string): Block {

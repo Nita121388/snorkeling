@@ -1119,3 +1119,25 @@ CommonText 发送浮层与 Overview New Agent 弹窗共享同一个模型目录�
   无效模型传给新 profile。
 - 目录不可用时降级为手填输入框（不阻断发送）；路径候选复用 `collectSendFolderCandidates`
   （顺序/去重/Tab 联动单一来源），不要为浮层重写一份路径收集。
+
+---
+
+## Layout 节点查找不得依赖挂载状态；关块必须同时清「布局节点 + 块对象」 (2026-11-27, task 11-27-overview-close-block-gap)
+
+`LayoutModel.getNodeByBlockId` 只查 `leafs`，而 `leafs` 只有 TileLayout 挂载后 `updateTree()` 才填
+（`updateTree` 首行 `if (this.displayContainerRef.current)` 直接早退）。**非当前 Tab 的模型 leafs 恒空 →
+getNodeByBlockId 恒 null**——2026-11-27 实踩：Overview 看板关非当前 Tab 的块，plan 误判成 delete-block，
+块对象删了但 rootnode 布局节点留下，切回 Tab 是一块「块没了、空格还在」的 dangling 节点，且自愈
+（CleanupOrphanedBlocks 排队的 pending 动作）因非 static Tab 没订阅永远不跑。
+
+- 硬规则：**判断「块在不在某 Tab 布局里」一律走 `findNodeByBlockIdInTree`（walk treeState.rootNode）**，
+  不得用 `getNodeByBlockId`（它语义是"挂载中的可见叶子"，含 ephemeral 节点）。挂载中的 closeBlock 用
+  `leafs ?? tree` 兜底顺序，ephemeral 语义不破坏。
+- **关块的两半必须同源清理**：布局节点（layout 对象 rootnode）与块对象（block + tab.blockids）。
+  非挂载 Tab 没有 `onNodeDelete`（那是 TileLayout 挂载时注册的 DeleteBlock 调用点），走 layout 删除路径后
+  必须显式补 `ObjectService.DeleteBlock`，否则 tab.blockids 留幽灵 → 看板幽灵卡（镜像 bug）。
+- **挂载自愈直接本地跑**：`registerTileLayout` 里清理 dangling 节点用本地 `cleanupOrphanedBlocks()`，
+  不要 RPC 排队 pending 动作——非 static Tab 的 layoutStateAtom 订阅只在模型创建时挂
+  （`layoutModelHooks.getLayoutModelForTab`），排队的动作永远无人处理。
+- 坑：`treeReducer(action, false)` 是"只改树不落盘"的批量语义，**清理完必须补
+  `updateTree + setter(localTreeStateAtom) + persistToBackend`**，否则自愈不持久化、下次挂载复发。
