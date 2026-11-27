@@ -289,3 +289,23 @@ async function hoverUntil(client, point, probe, ready, { tries = 14, waitMs = 70
 - **卡面从 `transparent` 改成表面色后，验证断言要比"和面板不同"而不是"不是白色"。**
   `card-surface-raised` 断言取 `getComputedStyle(card).backgroundColor` 与 `.session-overview-panel` 的底色比较，
   暗色主题下是 `rgba(255,255,255,0.06)` vs `rgba(31,33,31,0.5)` —— 只断言"非 transparent"会漏掉"面板也 recap 同色"的情况。
+
+## 踩坑记录（2026-11-27, Tab Agent 状态轨 / tab-agent-status-modes 验证台修复）
+
+- **探针选择器必须对着真实 DOM 写，不能凭 ARIA 想象。** `ACTIVE_TAB` 首版写成
+  `.tab[data-tab-id][role="tab"]` —— 真实 Tab 根本没有 `role="tab"` 属性，探针永远返 null，
+  所有断言拿到 undefined 却不炸，一路"安静地失败"。教训：**新验证台先在 dev 实例上用一条
+  `eval` 打印真实选择器命中的元素**，再写进探针；`waitForProbe` 超时是"返回最后快照"而不是抛错，
+  断言侧必须显式检查 null。
+- **模式切换断言前先确认真的切换了。** B 段写了 `waitForTabMode("avatars")` 却漏了对应的
+  `SetConfig("tab:agent-status-mode", "avatars")`，探针空等 15s 后拿旧模式的快照断言，连红五条。
+  模式类验证的固定句式：`setConfigRetry(...) → waitForTabMode(mode) → waitForProbe(predicate 里同时含 mode)`。
+- **页面内 `RpcApi.SetConfigCommand(TabRpcClient, …)` 会被渲染器重载打断。** 渲染器重载后
+  `let TabRpcClient` 回到 undefined，页面内抛 `Cannot read properties of undefined (reading 'wshRpcCall')`。
+  解法：eval 里先判 `typeof TabRpcClient?.wshRpcCall === "function"` 显式报错，node 侧包
+  `setConfigRetry`（6 次 × 1.5s 退避），此后 HMR 窗口内照常通过。
+- **`Page.captureScreenshot` 在最小化/长期驻留的 dev 实例上会超时，但在 verify 台新起的实例上正常。**
+  需要像素证据时优先让 verify 台自己 `shot()`，别对常驻 dev 实例硬截图。
+- **工作区可能是多 agent 并发的：`git stash` 前先 `git status`。** check:ts 期间 npm 动了
+  package-lock.json，stash pop 被挡；共享工作区里验证台 ledger/日志常混着其他 agent 的未提交行，
+  提交时用 `git update-index --cacheinfo` 只暂存自己的 hunk。
