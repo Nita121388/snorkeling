@@ -22,7 +22,7 @@ import { ackAgentStatus } from "@/app/agent-status/agent-status-ack";
 import { resolveBlockSessionId } from "@/app/block/block-info-card-meta";
 import { EditableTitle } from "@/app/element/info-card/editable-title";
 import { Modal } from "@/app/modals/modal";
-import { buildRecentMessageSquares } from "@/app/session-overview/session-message-items";
+import { buildRecentMessageSquares, readableMessages } from "@/app/session-overview/session-message-items";
 import { SessionMessageSquares } from "@/app/session-overview/session-message-squares";
 import { SessionMetrics } from "@/app/session-overview/session-metrics";
 import { normalizeTimeMs } from "@/app/session-overview/session-time";
@@ -110,7 +110,7 @@ function AgentCardModal({ blockId, blockData, tabId }: AgentCardModalProps) {
         modalsModel.popModal();
     }, []);
 
-    // 打开会话详情（footer 按钮与方块点击共用同一条链路）：叠在整卡之上，
+    // 打开会话详情（footer 按钮的链路）：叠在整卡之上，
     // modal 栈天然支持逐层退（详情 ✕ 先退，再退整卡）。
     // connection 必须带：远端 agent 会话的裸 id 不带连接会落到本机 manager。
     const openSessionDetail = React.useCallback(() => {
@@ -127,6 +127,35 @@ function AgentCardModal({ blockId, blockData, tabId }: AgentCardModalProps) {
         modalsModel.popModal();
         jumpToOverviewBlock(tabId, blockId);
     }, [blockId, tabId]);
+
+    // 消息详情弹窗里的「定位到块」：消息弹窗会先退掉自己那层，这里再退整卡层。
+    const handleMessageJump = React.useMemo(
+        () => ((tabId ?? "") === "" ? undefined : handleJumpToBlock),
+        [handleJumpToBlock, tabId]
+    );
+
+    // 方块点击 = 看「你点中的那一条消息」（2026-11-28 修）：不再一律开整个会话。
+    // 消息本体从同一份会话缓存按 seq 取（方块条就是从这份缓存裁出来的，正常必命中），
+    // 取不到（缓存已滚出窗口）才退回整会话详情 —— 至少不是死点击。
+    const openMessageDetail = React.useCallback(
+        (seq: number) => {
+            if (sessionId === "") return;
+            const detail = getCachedSessionDetail(sessionId);
+            const message = readableMessages(detail).find((item) => item.seq === seq) ?? null;
+            if (message == null) {
+                openSessionDetail();
+                return;
+            }
+            modalsModel.pushModal("AISessionMessageDetailModal", {
+                sessionId,
+                connection: connection !== "" ? connection : undefined,
+                message,
+                title: noteState.title,
+                onJump: handleMessageJump,
+            });
+        },
+        [connection, handleMessageJump, noteState.title, openSessionDetail, sessionId]
+    );
 
     // 改名成功后 ack 掉自己制造的这次更新（详见 agent-hover-card 的同名逻辑）。
     const handleRenameTitle = React.useCallback(
@@ -213,7 +242,7 @@ function AgentCardModal({ blockId, blockData, tabId }: AgentCardModalProps) {
                                 surface="modal"
                                 items={recentSquares.items}
                                 overflow={recentSquares.overflow}
-                                onOpen={() => openSessionDetail()}
+                                onOpen={openMessageDetail}
                             />
                         </div>
                     ) : null}

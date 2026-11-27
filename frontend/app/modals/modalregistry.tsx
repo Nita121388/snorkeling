@@ -16,6 +16,7 @@ import { AboutModal } from "./about";
 import { AgentCardModal } from "./agentcardmodal";
 import { AgentHookSettingsModal } from "./agenthooksettingsmodal";
 import { AISessionDetailModal } from "./aisessiondetailmodal";
+import { AISessionMessageDetailModal } from "./aisessionmessagedetailmodal";
 import { AISessionNoteModal } from "./aisessionnotemodal";
 import { CloseTabModal } from "./closetabmodal";
 import { ConfirmModal } from "./confirmmodal";
@@ -40,6 +41,7 @@ const modalRegistry: { [key: string]: React.ComponentType<any> } = {
     [HeroCreateWizard.displayName || "HeroCreateWizard"]: HeroCreateWizard,
     [WidgetQuickLaunchModal.displayName || "WidgetQuickLaunchModal"]: WidgetQuickLaunchModal,
     [AISessionDetailModal.displayName || "AISessionDetailModal"]: AISessionDetailModal,
+    [AISessionMessageDetailModal.displayName || "AISessionMessageDetailModal"]: AISessionMessageDetailModal,
     [AISessionNoteModal.displayName || "AISessionNoteModal"]: AISessionNoteModal,
     [AgentCardModal.displayName || "AgentCardModal"]: AgentCardModal,
     [NoteDirectoryModal.displayName || "NoteDirectoryModal"]: NoteDirectoryModal,

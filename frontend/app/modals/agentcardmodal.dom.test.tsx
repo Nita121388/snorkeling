@@ -7,7 +7,9 @@
 //   · 有历史消息 → .session-overview-message-square ≥ 1 且 .session-metrics 存在；
 //   · 溢出 → +n（.session-overview-more）；
 //   · 无 sessionId / 无消息 → 两区块整块不渲染（不留空行）；
-//   · 方块点击 → pushModal("AISessionDetailModal", …)（与 footer 按钮同一条链路）。
+//   · 方块点击 → pushModal("AISessionMessageDetailModal", …)（2026-11-28：点的是
+//     你点中的那条消息，不是整个会话；整会话入口只剩 footer 按钮）；
+//   · 缓存取不到那条消息（滚出窗口）→ 退回 AISessionDetailModal，不留死点击。
 
 // @vitest-environment jsdom
 
@@ -217,15 +219,39 @@ describe("AgentCardModal 放大不降级（11-25 R3）", () => {
         expect(container.querySelector(".session-overview-message-strip")).toBeNull();
     });
 
-    it("点击方块 → push AISessionDetailModal（与 footer「打开会话详情」同一条链路）", async () => {
-        getCachedSessionDetail.mockReturnValue(makeDetail([msg(1, "user", "hello")]));
+    it("点击方块 → push AISessionMessageDetailModal（你点中的那条，不是整个会话）", async () => {
+        getCachedSessionDetail.mockReturnValue(
+            makeDetail([msg(1, "user", "hello"), msg(2, "assistant", "world")])
+        );
         const container = mountModal(makeBlock("sess-1", "remote-1"));
+        const squares = container.querySelectorAll<HTMLElement>(".session-overview-message-square");
+        act(() => {
+            squares[1].dispatchEvent(new MouseEvent("click", { bubbles: true }));
+        });
+        expect(modalsModel.pushModal).toHaveBeenCalledTimes(1);
+        const [modalName, props] = vi.mocked(modalsModel.pushModal).mock.calls[0];
+        expect(modalName).toBe("AISessionMessageDetailModal");
+        expect(props.sessionId).toBe("sess-1");
+        expect(props.connection).toBe("remote-1");
+        // 点的是第二个方块 → seq=2 那条，不是 seq=1
+        expect(props.message).toMatchObject({ seq: 2, role: "assistant", text: "world" });
+        expect(props.title).toBe("pi agent");
+        expect(props.onJump).toBeInstanceOf(Function);
+    });
+
+    it("缓存里找不到那条消息（滚出窗口）→ 退回 AISessionDetailModal，不留死点击", async () => {
+        getCachedSessionDetail.mockReturnValue(null);
+        loadCachedSessionDetail.mockResolvedValue(makeDetail([msg(1, "user", "hello")]));
+        const container = mountModal(makeBlock("sess-1", "remote-1"));
+        await flushAsync();
+        await flushAsync();
+        // 缓存被换空（模拟 TTL 过期）：点 seq=1 → 取不到 → 整会话详情兑底
+        getCachedSessionDetail.mockReturnValue(null);
         act(() => {
             container
                 .querySelector<HTMLElement>(".session-overview-message-square")!
                 .dispatchEvent(new MouseEvent("click", { bubbles: true }));
         });
-        expect(modalsModel.pushModal).toHaveBeenCalledTimes(1);
         expect(modalsModel.pushModal).toHaveBeenCalledWith("AISessionDetailModal", {
             sessionId: "sess-1",
             connection: "remote-1",
