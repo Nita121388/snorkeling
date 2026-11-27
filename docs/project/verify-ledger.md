@@ -352,3 +352,7 @@
 | 2026-11-27 | W2-1 / W2-3 冷切对比（冷启动/冷切 Tab 卡顿与内存、大目录滚动、`term:*` 热更新不重建、隐藏页 CPU） | ⏳ 待跑（G7 归 nita，契约与回归机器判据已 green） | launch+reset | `—` | f52e95dd5 / 92218ac3b |
 | 2026-11-27 | commontext-send-agent-block（此前 2 次 fatal 环境失败） | ⏳ 待跑（重试） | launch+reset | `—` | b60eea589 |
 | 2026-11-27 17:05 | overview-close-block-gap（看板关非当前 Tab 块 → 切回无空格 / 无幽灵卡 / rootnode 无 dangling 节点 / 历史污染挂载自愈） | ⏳ 待跑（G7 归 nita；单测 9/9 + 回归 420t green，tsc 隔离 worktree A/B 0 新增） | manual: 非当前 Tab 建 2 块 → 看板 × 一块 → 切回查空格；造污 rootnode 后挂载自愈 | `—` | (本 commit) |
+| 2026-11-27 15:31 | tab-agent-status-modes | ❌ 1/10（fatal） | launch+reset | `20261127T15264-tab-agent-status-modes` | 37e469884 |
+| 2026-11-27 16:24 | tab-agent-status-modes | ❌ 15/23（探针选择器错 + 漏 avatars 切换，验证台修复中） | launch+reset | `20261127T16225-tab-agent-status-modes` | 37e469884 |
+| 2026-11-27 16:38 | tab-agent-status-modes | ❌ 20/23 | launch+reset | `20261127T16365-tab-agent-status-modes` | 71f64e333 |
+| 2026-11-27 16:41 | tab-agent-status-modes | ✅ 23/23（水平 B/C/G + 三主题 + 垂直 hybrid：无重叠、无溢出、轨道横贯） | launch+reset | `20261127T16394-tab-agent-status-modes` | 71f64e333 |

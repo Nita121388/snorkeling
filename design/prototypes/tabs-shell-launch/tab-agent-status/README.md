@@ -1,8 +1,8 @@
 # Tab 上的 Agent 状态 · 七种交互原型
 
-> 同步状态：◐ 部分落地（B / C / G 已进入真实代码；A / D / E / F 与 180px 宽度实验仅保留在原型）
+> 同步状态：◐ 部分落地（B / C / G 已进入真实代码；A / D / E / F 与 180px 宽度实验仅保留在原型。2026-11-27 构图重构后 B / C / G 的水平与垂直呈现已对齐原型 G：tab-inner 改 flex、轨道提级为 Tab 直接子层、Tab 高 32px）
 > 镜像源：frontend/app/tab/tab.tsx, frontend/app/tab/tabbadges.tsx, frontend/app/tab/vtab.tsx, frontend/app/tab/vtabbar.tsx, frontend/app/tab/tab-info-card.tsx, frontend/app/agent-status/agent-status-tab-aggregate.ts, frontend/app/agent-status/agent-status-view.ts
-> 最后同步：2026-11-25
+> 最后同步：2026-11-27
 
 入口：`index.html`（单文件原型，双击即可，无构建、无网络依赖）。
 

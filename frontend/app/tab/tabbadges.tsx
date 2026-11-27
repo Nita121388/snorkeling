@@ -26,8 +26,10 @@ export interface TabBadgesProps {
     className?: string;
 }
 
-const DefaultClassName =
-    "tab-badges pointer-events-none absolute left-[4px] top-1/2 z-[3] flex h-[20px] min-w-[20px] -translate-y-1/2 items-center justify-center gap-[3px] px-[2px] py-[1px]";
+// 定位全部收口在 tab.scss（.tab-badges 参与流式布局）。
+// 这里不放任何 Tailwind 定位类：曾经 absolute/top-1/2/-translate-y-1/2 与
+// scss 的模式覆盖互相打架，导致头像栈顶出 Tab、与轨道重叠（2026-11-27 重构）。
+const DefaultClassName = "tab-badges";
 
 // Legacy main-slot icons: D=check, S=clock, R=dot.
 function tabDotIcon(kind: TabAgentStatusDotKind): string {
@@ -135,52 +137,58 @@ function AgentStatusSurface({
             .join("\n");
     }, [entries, hiddenAvatars, maxAgentTokens]);
 
+    if (visibleAvatars.length === 0) return null;
     return (
-        <>
-            {visibleAvatars.length > 0 && (
-                <span
-                    className="tab-agent-avatars"
-                    data-agent-visible={visibleAvatars.length}
-                    data-agent-hidden={hiddenAvatars}
-                >
-                    {visibleAvatars.map((entry) => (
-                        <TabAgentAvatar key={entry.blockId} entry={entry} />
-                    ))}
-                    {hiddenAvatars > 0 && (
-                        <span className="tab-agent-overflow" title={hiddenTitle} aria-label={hiddenTitle}>
-                            +{hiddenAvatars}
-                        </span>
-                    )}
+        <span
+            className="tab-agent-avatars"
+            data-agent-visible={visibleAvatars.length}
+            data-agent-hidden={hiddenAvatars}
+        >
+            {visibleAvatars.map((entry) => (
+                <TabAgentAvatar key={entry.blockId} entry={entry} />
+            ))}
+            {hiddenAvatars > 0 && (
+                <span className="tab-agent-overflow" title={hiddenTitle} aria-label={hiddenTitle}>
+                    +{hiddenAvatars}
                 </span>
             )}
-            {mode !== "avatars" && (
-                <span
-                    className="tab-agent-rail"
-                    aria-label={entries.map((entry) => entry.view.title).join()}
-                    data-agent-total={entries.length}
-                >
-                    {entries.map((entry) => {
-                        const color = agentStatusAccent(entry.view.tone, entry.view.read);
-                        return (
-                            <span
-                                key={entry.blockId}
-                                className={cn(
-                                    "tab-agent-rail-segment",
-                                    `is-${entry.view.state}`,
-                                    entry.view.read === "seen" && "is-seen",
-                                    entry.view.state === "working" && "is-working"
-                                )}
-                                style={{ "--agent-status-color": color } as CSSProperties}
-                                title={entry.view.title}
-                                data-agent-block-id={entry.blockId}
-                                data-agent-state={entry.view.state}
-                                data-agent-read={entry.view.read}
-                            />
-                        );
-                    })}
-                </span>
-            )}
-        </>
+        </span>
+    );
+}
+
+/**
+ * 状态轨是 Tab 的视觉底层，不是徽章栈的一部分（原型 G：轨道 left/right 6px 横贯整条 Tab）。
+ * 把它渲染为徽章 div 的**兄弟节点**，父级就是 .tab-inner（水平）/ vtab 行（垂直），
+ * 绝对定位直接锚到它们身上；嵌在徽章 div 里时宽度会被徽章容器钳制（2026-11-27 修）。
+ */
+function AgentStatusRail({ entries }: { entries: TabAgentStatusEntry[] }) {
+    if (entries.length === 0) return null;
+    return (
+        <span
+            className="tab-agent-rail"
+            aria-label={entries.map((entry) => entry.view.title).join()}
+            data-agent-total={entries.length}
+        >
+            {entries.map((entry) => {
+                const color = agentStatusAccent(entry.view.tone, entry.view.read);
+                return (
+                    <span
+                        key={entry.blockId}
+                        className={cn(
+                            "tab-agent-rail-segment",
+                            `is-${entry.view.state}`,
+                            entry.view.read === "seen" && "is-seen",
+                            entry.view.state === "working" && "is-working"
+                        )}
+                        style={{ "--agent-status-color": color } as CSSProperties}
+                        title={entry.view.title}
+                        data-agent-block-id={entry.blockId}
+                        data-agent-state={entry.view.state}
+                        data-agent-read={entry.view.read}
+                    />
+                );
+            })}
+        </span>
     );
 }
 
@@ -211,16 +219,19 @@ export function TabBadges({
         if (agentStatuses.length === 0 && baseBadges.length === 0) return null;
         const mode = normalizeTabAgentStatusMode(agentStatusMode);
         return (
-            <div
-                className={cn(DefaultClassName, `tab-badges--agent-${mode}`, className)}
-                data-agent-status-mode={mode}
-                data-agent-total={agentStatuses.length}
-            >
-                <LegacyBadgeStack badges={baseBadges} />
-                {agentStatuses.length > 0 && (
-                    <AgentStatusSurface entries={agentStatuses} mode={mode} maxAgentTokens={maxAgentTokens} />
-                )}
-            </div>
+            <>
+                <div
+                    className={cn(DefaultClassName, `tab-badges--agent-${mode}`, className)}
+                    data-agent-status-mode={mode}
+                    data-agent-total={agentStatuses.length}
+                >
+                    <LegacyBadgeStack badges={baseBadges} />
+                    {agentStatuses.length > 0 && (
+                        <AgentStatusSurface entries={agentStatuses} mode={mode} maxAgentTokens={maxAgentTokens} />
+                    )}
+                </div>
+                {mode !== "avatars" && <AgentStatusRail entries={agentStatuses} />}
+            </>
         );
     }
 

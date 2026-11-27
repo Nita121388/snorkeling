@@ -114,6 +114,17 @@ describe("TabBadges B / C / G", () => {
         expect(container?.querySelectorAll(".tab-agent-rail-segment")).toHaveLength(5);
     });
 
+    it("C/G: rail is a sibling of the badges box so it can span the whole Tab", () => {
+        // 2026-11-27 回归：rail 曾嵌在 .tab-badges 内部，宽度被徽章容器钳制，
+        // 纯 rail 模式下容器 0 宽 → 轨道实际不可见。它必须是徽章 div 的兄弟节点。
+        mount({ agentStatuses: entries, agentStatusMode: "hybrid", maxAgentTokens: 2 });
+        const badges = container?.querySelector(".tab-badges");
+        const rail = container?.querySelector(".tab-agent-rail");
+        expect(badges).not.toBeNull();
+        expect(rail).not.toBeNull();
+        expect(badges?.contains(rail)).toBe(false);
+    });
+
     it("empty Agent list keeps legacy badges but does not revive old unread dots", () => {
         mount({
             badges: [{ icon: "bell", color: "#fff", priority: 10, badgeid: "bell-1" }],

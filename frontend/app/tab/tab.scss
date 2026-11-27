@@ -22,10 +22,17 @@
         background: rgb(from var(--main-text-color) r g b / 0.2);
     }
 
+    // 原型 G 构图：.name 左对齐占满剩余空间，徽章栈紧随其右，close 最右。
+    // 三者全部参与 flex 流，不再用绝对定位 + :has() 魔法偏移堆叠。
     .tab-inner {
         position: relative;
         width: calc(100% - 6px);
         height: 100%;
+        box-sizing: border-box;
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        padding: 0 6px;
         white-space: nowrap;
         border-radius: 6px;
     }
@@ -55,6 +62,12 @@
             opacity: 0.42;
             filter: grayscale(1);
         }
+
+        // 轨道已提升为 .tab-inner 的直接子节点，需单独随灰度降调。
+        .tab-agent-rail {
+            opacity: 0.42;
+            filter: grayscale(1);
+        }
     }
 
     &.hidden {
@@ -62,19 +75,18 @@
     }
 
     .name {
-        position: absolute;
-        top: 50%;
-        left: 50%;
-        transform: translate3d(-50%, -50%, 0);
+        position: relative;
+        flex: 1 1 auto;
+        min-width: 0;
         user-select: none;
         z-index: var(--zindex-tab-name);
         font-size: 11px;
         font-weight: 500;
         text-shadow: 0px 0px 4px rgb(from var(--main-bg-color) r g b / 0.25);
         overflow: hidden;
-        width: calc(100% - 10px);
         text-overflow: ellipsis;
-        text-align: center;
+        white-space: nowrap;
+        text-align: left;
 
         &.focused {
             outline: none;
@@ -84,46 +96,22 @@
         }
     }
 
-    // B / G consume horizontal space on the left. Keep the name clear of the
-    // avatar stack instead of letting the absolutely-centered label slide under it.
-    &:has(.tab-agent-avatars[data-agent-visible="1"][data-agent-hidden="0"]) .name {
-        left: 30px;
-        width: calc(100% - 58px);
-        transform: none;
-        text-align: left;
-    }
-    &:has(.tab-agent-avatars[data-agent-visible="1"]:not([data-agent-hidden="0"])) .name {
-        left: 48px;
-        width: calc(100% - 76px);
-        transform: none;
-        text-align: left;
-    }
-    &:has(.tab-agent-avatars[data-agent-visible="2"][data-agent-hidden="0"]) .name {
-        left: 46px;
-        width: calc(100% - 74px);
-        transform: none;
-        text-align: left;
-    }
-    &:has(.tab-agent-avatars[data-agent-visible="2"]:not([data-agent-hidden="0"])) .name {
-        left: 64px;
-        width: calc(100% - 92px);
-        transform: none;
-        text-align: left;
-    }
-
+    // close 也回归 flex 流：靠 visibility 显隐，占位稳定，不再绝对定位压住徽章/轨道。
     .wave-button {
-        position: absolute;
-        top: 50%;
-        right: 4px;
-        transform: translate3d(0, -50%, 0);
-        width: 20px;
+        position: static;
+        flex: 0 0 18px;
+        width: 18px;
         height: 20px;
         display: flex;
         align-items: center;
         justify-content: center;
         cursor: pointer;
         z-index: var(--zindex-tab-name);
-        padding: 1px 2px;
+        padding: 0;
+        color: var(--secondary-text-color);
+        background: transparent;
+        border: 0;
+        border-radius: 4px;
         transition: none !important;
     }
 
@@ -178,14 +166,20 @@ body.nohover .tab.active .close {
 }
 
 // ── B / C / G Agent status encodings ──────────────────────────────────
-.tab-badges--agent-rail,
-.tab-badges--agent-hybrid {
-    top: auto;
-    right: 4px;
-    bottom: 0;
-    width: auto;
-    transform: none;
+// 徽章容器参与 .tab-inner 的 flex 流（原型 G：name 左、头像栈右、close 最右）。
+// 必须保持 position: static —— 容器内的 .tab-agent-rail 需要把绝对定位锚到 .tab-inner。
+.tab-badges {
+    position: static;
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
     justify-content: flex-start;
+    gap: 3px;
+    height: 20px;
+    max-width: 62%;
+    min-width: 0;
+    z-index: 3;
+    pointer-events: none;
 }
 
 .tab-agent-avatars {
@@ -261,21 +255,24 @@ body.nohover .tab.active .close {
     line-height: 1;
 }
 
+// 轨道是 .tab-inner（水平）/ vtab 行（垂直）的直接视觉层：横贯整条 Tab，
+// 不属于徽章容器的宽度。left/right 6px 与 .tab-inner 的 padding 对齐。
 .tab-agent-rail {
     position: absolute;
-    left: 4px;
-    right: 4px;
+    left: 6px;
+    right: 6px;
     bottom: 0;
     height: 3px;
     display: flex;
-    gap: 1px;
+    gap: 2px;
     overflow: hidden;
     border-radius: 2px 2px 0 0;
+    pointer-events: none;
 }
 
 .tab-agent-rail-segment {
     flex: 1 1 0;
-    min-width: 1px;
+    min-width: 2px;
     background: var(--agent-status-color);
     opacity: 0.9;
 }
