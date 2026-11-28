@@ -356,3 +356,4 @@
 | 2026-11-27 16:24 | tab-agent-status-modes | ❌ 15/23（探针选择器错 + 漏 avatars 切换，验证台修复中） | launch+reset | `20261127T16225-tab-agent-status-modes` | 37e469884 |
 | 2026-11-27 16:38 | tab-agent-status-modes | ❌ 20/23 | launch+reset | `20261127T16365-tab-agent-status-modes` | 71f64e333 |
 | 2026-11-27 16:41 | tab-agent-status-modes | ✅ 23/23（水平 B/C/G + 三主题 + 垂直 hybrid：无重叠、无溢出、轨道横贯） | launch+reset | `20261127T16394-tab-agent-status-modes` | 71f64e333 |
+| 2026-11-28 15:24 | tab-agent-status-modes（可视化选择器 + 宽度档位） | ✅ 34/34 | launch+reset | `20261128T15231-tab-agent-status-modes` | cf19390b9 |

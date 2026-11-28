@@ -7,8 +7,9 @@ import { i18n } from "@/i18n/config";
 import { fireAndForget } from "@/util/util";
 import { makeORef } from "../store/wos";
 import type { TabEnv } from "./tab";
-import { normalizeTabAgentStatusMode, TabAgentStatusModeConfigKey, type TabAgentStatusMode } from "./tab-agent-status-mode";
+import { normalizeTabAgentStatusMode, TabAgentStatusModeConfigKey } from "./tab-agent-status-mode";
 import { collapseTabIds } from "./tab-collapse-state";
+import { normalizeTabWidthMode, type TabWidthMode } from "./tab-width";
 
 const TabReturnWorkspaceIdMetaKey = "tab:returnworkspaceid";
 
@@ -42,9 +43,21 @@ export function buildTabBarContextMenu(env: TabEnv): ContextMenuItem[] {
 }
 
 /** `buildTabContextMenu` 的可见性判定入参 (由调用方组件注入, 不读 atom). */
+export interface TabContextMenuActions {
+    /** 右键坐标（视口坐标），调用方在 React 事件里同步捕获后传入。 */
+    anchor?: { x: number; y: number };
+    /** 打开应用内模式选择浮层的回调（原生菜单不能画预览）。 */
+    openStatusPicker?: (anchor: { x: number; y: number }) => void;
+}
+
 export interface TabContextMenuVisibility {
     /** 该 Tab 是否为当前激活 Tab. 仍需要: 决定收起时要不要先切走激活态. */
     active?: boolean;
+    /**
+     * 重命名入口是否可用. 重命名 UI 只存在于 Tab 栏, 由 TabInner 挂载时注册回调;
+     * 看板列头等无内联重命名 UI 的入口在 Tab 已收起 (无回调) 时应置灰. 默认可用.
+     */
+    renameAvailable?: boolean;
     /** 该 Tab 是否有未阅 agent 状态点. 未读优先于手动收起 (见 isTabHiddenFromBar) → 菜单项置灰. */
     hasUnreadDot?: boolean;
     /**
@@ -59,11 +72,16 @@ export function buildTabContextMenu(
     renameRef: React.RefObject<(() => void) | null>,
     onClose: (event: React.MouseEvent<HTMLButtonElement, MouseEvent> | null) => void,
     env: TabEnv,
-    visibility?: TabContextMenuVisibility
+    visibility?: TabContextMenuVisibility,
+    actions?: TabContextMenuActions
 ): ContextMenuItem[] {
     const menu: ContextMenuItem[] = [];
     menu.push(
-        { label: i18n.t("tab:contextMenu.renameTab"), click: () => renameRef.current?.() },
+        {
+            label: i18n.t("tab:contextMenu.renameTab"),
+            enabled: visibility?.renameAvailable !== false,
+            click: () => renameRef.current?.(),
+        },
         {
             label: i18n.t("tab:contextMenu.copyTabId"),
             click: () => fireAndForget(() => navigator.clipboard.writeText(id)),
@@ -94,39 +112,41 @@ export function buildTabContextMenu(
         })),
     ];
     menu.push({ label: i18n.t("tab:contextMenu.flagTab"), type: "submenu", submenu: flagSubmenu }, { type: "separator" });
-    const currentAgentStatusMode = normalizeTabAgentStatusMode(
-        globalStore.get(env.getSettingsKeyAtom(TabAgentStatusModeConfigKey))
-    );
-    const setAgentStatusMode = (mode: TabAgentStatusMode) => {
-        fireAndForget(() => env.rpc.SetConfigCommand(TabRpcClient, { [TabAgentStatusModeConfigKey]: mode }));
-        recordTEvent("action:settabagentstatusmode");
-    };
-    const agentStatusModeSubmenu: ContextMenuItem[] = [
-        {
-            label: i18n.t("tab:contextMenu.agentStatusAvatars"),
-            type: "checkbox",
-            checked: currentAgentStatusMode === "avatars",
-            click: () => setAgentStatusMode("avatars"),
-        },
-        {
-            label: i18n.t("tab:contextMenu.agentStatusRail"),
-            type: "checkbox",
-            checked: currentAgentStatusMode === "rail",
-            click: () => setAgentStatusMode("rail"),
-        },
-        {
-            label: i18n.t("tab:contextMenu.agentStatusHybrid"),
-            type: "checkbox",
-            checked: currentAgentStatusMode === "hybrid",
-            click: () => setAgentStatusMode("hybrid"),
-        },
-    ];
+    // 模式选择不再用原生 B/C/G 文字子菜单：原生菜单不能画预览（macOS 不支持菜单图标），
+    // 改为单个入口，点击后由调用方打开应用内浮层，展示真实迷你 Tab。
     menu.push(
         {
             label: i18n.t("tab:contextMenu.agentStatusDisplay"),
-            type: "submenu",
             sublabel: i18n.t("tab:contextMenu.agentStatusAllTabs"),
-            submenu: agentStatusModeSubmenu,
+            click: () => {
+                const anchor = actions?.anchor ?? { x: 0, y: 0 };
+                actions?.openStatusPicker?.(anchor);
+                recordTEvent("action:opentabstatuspicker");
+            },
+        },
+        { type: "separator" }
+    );
+    // 水平 Tab 宽度档位（原生 radio 足够：档位是明确文字，无需预览）。
+    const currentTabWidth = normalizeTabWidthMode(globalStore.get(env.getSettingsKeyAtom("tab:width")));
+    const setTabWidth = (mode: TabWidthMode) => {
+        fireAndForget(() => env.rpc.SetConfigCommand(TabRpcClient, { "tab:width": mode }));
+        recordTEvent("action:settabwidth");
+    };
+    const widthModes: { mode: TabWidthMode; key: "tabWidthNarrow" | "tabWidthStandard" | "tabWidthWide" }[] = [
+        { mode: "narrow", key: "tabWidthNarrow" },
+        { mode: "standard", key: "tabWidthStandard" },
+        { mode: "wide", key: "tabWidthWide" },
+    ];
+    menu.push(
+        {
+            label: i18n.t("tab:contextMenu.tabWidth"),
+            type: "submenu",
+            submenu: widthModes.map(({ mode, key }) => ({
+                label: i18n.t(`tab:contextMenu.${key}` as `tab:contextMenu.${typeof key}`),
+                type: "checkbox" as const,
+                checked: currentTabWidth === mode,
+                click: () => setTabWidth(mode),
+            })),
         },
         { type: "separator" }
     );

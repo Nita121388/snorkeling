@@ -4021,6 +4021,7 @@ declare global {
         "app:focusfollowscursor"?: string;
         "app:tabbar"?: string;
         "tab:agent-status-mode"?: string;
+        "tab:width"?: string;
         "ui:locale"?: string;
         "app:theme"?: string;
         "feature:waveappbuilder"?: boolean;

@@ -515,6 +515,14 @@
             "hybrid"
           ]
         },
+        "tab:width": {
+          "type": "string",
+          "enum": [
+            "narrow",
+            "standard",
+            "wide"
+          ]
+        },
         "ui:locale": {
           "type": "string",
           "enum": [

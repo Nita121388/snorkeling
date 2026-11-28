@@ -48,6 +48,7 @@ import {
     useHighlightTabId,
 } from "./tab-optimistic-active";
 import { tabRecencyBumpAtom } from "./tab-recency-store";
+import { normalizeTabWidthMode, resolveTabMaxWidth } from "./tab-width";
 import "./tabbar.scss";
 import { TabBarEnv } from "./tabbarenv";
 import { UpdateStatusBanner } from "./updatebanner";
@@ -58,7 +59,9 @@ const TAB_HEADER_HOVER_DELAY_MS = 2000;
 // fallback atom used when there is no active tab (prevents a null atom for useAtomValue)
 const emptyTabAtom = atom<Tab | null>(null);
 
-const TabDefaultWidth = 130;
+// 宽度档位：默认标准 130px；上限由 tab:width 决定（100/130/180），下限固定 100。
+// 常量只留默认值，实际值在 TabBarInner 里从配置读出后传入计算。
+const TabDefaultWidth = resolveTabMaxWidth("standard");
 const TabMinWidth = 100;
 // 拖拽阈值/方向/落点判定统一在 ./tab-drag-model（R8）：engage = 8px 且连续 2 帧，
 // 持久化换位 = 50px。这里不再维护裸数字，避免两处阈值漂移。
@@ -197,6 +200,8 @@ const TabBar = memo(({ workspace, noTabs, onHeaderHoverChange }: TabBarProps) =>
     const showMenuBar = useAtomValue(env.getSettingsKeyAtom("window:showmenubar"));
     const confirmClose = useAtomValue(env.getSettingsKeyAtom("tab:confirmclose")) ?? false;
     const hideAiButton = useAtomValue(env.getSettingsKeyAtom("app:hideaibutton"));
+    const tabWidthMode = normalizeTabWidthMode(useAtomValue(env.getSettingsKeyAtom("tab:width")));
+    const tabMaxWidth = resolveTabMaxWidth(tabWidthMode);
     const appUpdateStatus = useAtomValue(env.atoms.updaterStatusAtom);
     const openedThisLaunchTabIds = useAtomValue(openedThisLaunchTabIdsAtom);
     const collapsedTabIds = useAtomValue(collapsedTabIdsAtom);
@@ -349,7 +354,7 @@ const TabBar = memo(({ workspace, noTabs, onHeaderHoverChange }: TabBarProps) =>
         if (isDragging) {
             layoutTabIds = visibleTabIds;
             idealTabWidth = spaceForTabs / numberOfTabs;
-            idealTabWidth = Math.max(TabMinWidth, Math.min(idealTabWidth, TabDefaultWidth));
+            idealTabWidth = Math.max(TabMinWidth, Math.min(idealTabWidth, tabMaxWidth));
         } else {
             // 使用与 isHidden 一致的判定: active / openedThisLaunch / unreadDots
             // 排前面, 其余排后面. 两组内部保持物理顺序.
@@ -369,7 +374,7 @@ const TabBar = memo(({ workspace, noTabs, onHeaderHoverChange }: TabBarProps) =>
             layoutTabIds = [...visibleTabs, ...hiddenTabs];
             const widthBasisCount = Math.max(1, visibleTabs.length);
             idealTabWidth = spaceForTabs / widthBasisCount;
-            idealTabWidth = Math.max(TabMinWidth, Math.min(idealTabWidth, TabDefaultWidth));
+            idealTabWidth = Math.max(TabMinWidth, Math.min(idealTabWidth, tabMaxWidth));
         }
 
         // Determine if the tab bar needs to be scrollable
@@ -486,7 +491,8 @@ const TabBar = memo(({ workspace, noTabs, onHeaderHoverChange }: TabBarProps) =>
         };
     }, [handleResizeTabs]);
 
-    // update layout on changed tabIds, tabsLoaded, newTabId, hideAiButton, appUpdateStatus, or zoomFactor
+    // update layout on changed tabIds, tabsLoaded, newTabId, hideAiButton, appUpdateStatus, zoomFactor,
+    // or tabWidthMode（档位切换必须立即重排，否则宽度 clamp 变了但 DOM style.width 还是旧值）
     useEffect(() => {
         // Check if all tabs are loaded
         const allLoaded = visibleTabIds.length > 0 && visibleTabIds.every((id) => tabsLoaded[id]);
@@ -496,7 +502,7 @@ const TabBar = memo(({ workspace, noTabs, onHeaderHoverChange }: TabBarProps) =>
                 prevAllLoadedRef.current = true;
             }
         }
-    }, [visibleTabIds, tabsLoaded, newTabId, hideAiButton, appUpdateStatus, zoomFactor, showMenuBar]);
+    }, [visibleTabIds, tabsLoaded, newTabId, hideAiButton, appUpdateStatus, zoomFactor, showMenuBar, tabWidthMode]);
 
     const handleMouseMove = (event: MouseEvent) => {
         // 自愈: mouseup 可能丢失 (拖到窗口外松手 / 焦点落到原生菜单或其它窗口),
@@ -591,7 +597,7 @@ const TabBar = memo(({ workspace, noTabs, onHeaderHoverChange }: TabBarProps) =>
         // Constrain movement within the container bounds
         if (tabBarRef.current) {
             const numberOfTabs = visibleTabIds.length;
-            const totalDefaultTabWidth = numberOfTabs * TabDefaultWidth;
+            const totalDefaultTabWidth = numberOfTabs * tabMaxWidth;
             if (totalDefaultTabWidth < tabBarRectWidth) {
                 // Set to the total default tab width if there's vacant space
                 tabBarRectWidth = totalDefaultTabWidth;

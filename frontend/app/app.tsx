@@ -40,6 +40,7 @@ import { HTML5Backend } from "react-dnd-html5-backend";
 import { AgentEmojiPickerHost } from "./agent-persona/agent-emoji-picker-host";
 import { AppBackground } from "./app-bg";
 import { CommonTextComposeModal } from "./commontext/commontext-compose-modal";
+import { TabModePickerHost } from "./tab/tab-mode-picker";
 import { ClipboardFloatActions } from "./element/clipboard-float-actions";
 import { loadEmojiCatalog } from "./element/markdown-transform/emoji";
 import { CenteredDiv } from "./element/quickelems";
@@ -495,6 +496,7 @@ const AppInner = () => {
             <ClipboardFloatActions />
             <AgentEmojiPickerHost />
             <CommonTextComposeModal />
+            <TabModePickerHost />
         </div>
     );
 };

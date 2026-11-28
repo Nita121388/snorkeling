@@ -291,6 +291,7 @@ type SettingsType struct {
 	AppFocusFollowsCursor         string `json:"app:focusfollowscursor,omitempty" jsonschema:"enum=off,enum=on,enum=term"`
 	AppTabBar                     string `json:"app:tabbar,omitempty" jsonschema:"enum=top,enum=left"`
 	TabAgentStatusMode            string `json:"tab:agent-status-mode,omitempty" jsonschema:"enum=avatars,enum=rail,enum=hybrid"`
+	TabWidth                      string `json:"tab:width,omitempty" jsonschema:"enum=narrow,enum=standard,enum=wide"`
 	UiLocale                      string `json:"ui:locale,omitempty" jsonschema:"enum=auto,enum=en,enum=zh"`
 	AppTheme                      string `json:"app:theme,omitempty" jsonschema:"enum=system,enum=dark,enum=light,enum=monochrome"`
 

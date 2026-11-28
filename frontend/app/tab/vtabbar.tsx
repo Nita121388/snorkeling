@@ -39,6 +39,7 @@ import { tabRecencyBumpAtom } from "./tab-recency-store";
 import { buildTabBarContextMenu, buildTabContextMenu } from "./tabcontextmenu";
 import { UpdateStatusBanner } from "./updatebanner";
 import { normalizeTabAgentStatusMode, TabAgentStatusModeConfigKey } from "./tab-agent-status-mode";
+import { openTabModePicker } from "./tab-mode-picker-host";
 import { VTab, VTabItem } from "./vtab";
 import { VTabBarEnv } from "./vtabbarenv";
 import { WorkspaceSwitcher } from "./workspaceswitcher";
@@ -203,10 +204,14 @@ function VTabWrapper({
         (e: React.MouseEvent<HTMLDivElement>) => {
             e.preventDefault();
             e.stopPropagation();
+            const anchor = { x: e.clientX, y: e.clientY };
             const menu = buildTabContextMenu(tabId, renameRef, () => onClose(), env, {
                 active,
                 hasUnreadDot: unreadTabIds.has(tabId),
                 switchTargetTabId: collapseSwitchTarget,
+            }, {
+                anchor,
+                openStatusPicker: (a) => openTabModePicker(a.x, a.y),
             });
             env.showContextMenu(menu, e);
         },

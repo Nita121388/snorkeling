@@ -20,6 +20,7 @@ const (
 	ConfigKey_AppTabBar                      = "app:tabbar"
 
 	ConfigKey_TabAgentStatusMode             = "tab:agent-status-mode"
+	ConfigKey_TabWidth                       = "tab:width"
 
 	ConfigKey_UiLocale                       = "ui:locale"
 

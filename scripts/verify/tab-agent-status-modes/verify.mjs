@@ -252,6 +252,73 @@ async function main() {
             check(`theme-${theme}-keeps-status-surface`, themed?.mode === "hybrid" && themed?.railSegments === SEED_COUNT, JSON.stringify(themed));
         }
 
+        // 水平 Tab 宽度档位：narrow=100 / standard=130 / wide=180，头像预算 1/2/4。
+        // 放在垂直切换之前（切到 left 后水平 Tab 不再挂载）。
+        for (const [widthMode, expectedWidth, expectedAvatars] of [
+            ["narrow", 100, 1],
+            ["standard", 130, 2],
+            ["wide", 180, 4],
+        ]) {
+            await setConfigRetry(client, "tab:width", widthMode);
+            const widthStatus = await waitForProbe(
+                client,
+                TAB_STATUS,
+                (v) => v?.tabWidth === expectedWidth && v?.avatars === expectedAvatars,
+                { timeoutMs: 15000 }
+            );
+            check(
+                `width-${widthMode}-applies`,
+                widthStatus?.tabWidth === expectedWidth && widthStatus?.avatars === expectedAvatars,
+                JSON.stringify(widthStatus)
+            );
+            check(
+                `width-${widthMode}-no-overlap`,
+                widthStatus?.nameBadgesGap >= -1 && widthStatus?.badgesCloseGap >= -1 && widthStatus?.allInsideTab === true,
+                JSON.stringify(widthStatus)
+            );
+            await shot(client, `width-${widthMode}`);
+        }
+        await setConfigRetry(client, "tab:width", "standard");
+        await waitForProbe(client, TAB_STATUS, (v) => v?.tabWidth === 130, { timeoutMs: 15000 });
+
+        // 模式选择浮层：真机打开，验证三个真实迷你预览存在、没有 B/C/G 字母、点选可落配置。
+        await setConfigRetry(client, "tab:width", "standard");
+        const pickerOpened = await client.evaluate(`(async () => {
+            const mod = await import('/frontend/app/tab/tab-mode-picker-host.ts');
+            mod.openTabModePicker(300, 200);
+            return true;
+        })()`);
+        check("picker-opens", pickerOpened === true, String(pickerOpened));
+        const pickerState = await waitForProbe(client, `(() => {
+            const root = document.querySelector('.tab-mode-picker');
+            if (!root) return null;
+            const options = [...root.querySelectorAll('.tab-mode-option')];
+            return {
+                options: options.length,
+                labels: options.map((o) => o.querySelector('.tab-mode-label')?.textContent?.trim() ?? ''),
+                miniTabs: options.map((o) => !!o.querySelector('.tab-mode-preview .tab-badges')),
+                avatars: options.map((o) => o.querySelectorAll('.tab-mode-preview .tab-agent-avatar').length),
+                rails: options.map((o) => o.querySelectorAll('.tab-mode-preview .tab-agent-rail-segment').length),
+                text: root.textContent ?? '',
+                rect: (() => { const r = root.getBoundingClientRect(); return {x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width)}; })(),
+            };
+        })()`, (v) => v?.options === 3, { timeoutMs: 10000 });
+        check("picker-has-three-options", pickerState?.options === 3, JSON.stringify(pickerState));
+        check("picker-no-design-codes", !/\b[BCEFG]\s*·/.test(pickerState?.text ?? ""), JSON.stringify(pickerState?.labels));
+        check("picker-mini-tabs-real", pickerState?.miniTabs.every(Boolean) === true && pickerState?.avatars[0] > 0 && pickerState?.rails[1] > 0, JSON.stringify(pickerState));
+        await shot(client, "mode-picker");
+        // 点选「底部状态轨」→ 配置应切到 rail。
+        await client.evaluate(`(() => {
+            const options = [...document.querySelectorAll('.tab-mode-option')];
+            const target = options.find((o) => o.querySelector('.tab-mode-label')?.textContent?.includes('Rail') || o.querySelector('.tab-mode-label')?.textContent?.includes('轨'));
+            (target ?? options[1])?.click();
+            return true;
+        })()`);
+        await waitForTabMode(client, "rail");
+        check("picker-pick-writes-config", true, "click rail option → tab:agent-status-mode=rail");
+        await setConfigRetry(client, "tab:agent-status-mode", "hybrid");
+        await waitForTabMode(client, "hybrid");
+
         // Vertical Tab bar uses the same model with a larger avatar budget.
         await setConfigRetry(client, "app:tabbar", "left");
         let vertical = null;

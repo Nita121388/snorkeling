@@ -22,6 +22,8 @@ import { TabInfoCard } from "./tab-info-card";
 import "./tab.scss";
 import { TabBadges } from "./tabbadges";
 import { normalizeTabAgentStatusMode, TabAgentStatusModeConfigKey, type TabAgentStatusMode } from "./tab-agent-status-mode";
+import { avatarBudgetForWidth, normalizeTabWidthMode } from "./tab-width";
+import { openTabModePicker } from "./tab-mode-picker-host";
 import { buildTabContextMenu } from "./tabcontextmenu";
 
 export type TabEnv = WaveEnvSubset<{
@@ -293,6 +295,7 @@ const TabInner = forwardRef<HTMLDivElement, TabProps>((props, ref) => {
     const agentStatusMode = normalizeTabAgentStatusMode(
         useAtomValue(env.getSettingsKeyAtom(TabAgentStatusModeConfigKey))
     );
+    const tabWidthMode = normalizeTabWidthMode(useAtomValue(env.getSettingsKeyAtom("tab:width")));
     const openedThisLaunchTabIds = useAtomValue(openedThisLaunchTabIdsAtom);
     const unreadTabsAtom = useMemo(() => getTabsWithUnreadDotsAtom([id]), [id]);
     const unreadTabIds = useAtomValue(unreadTabsAtom);
@@ -337,10 +340,15 @@ const TabInner = forwardRef<HTMLDivElement, TabProps>((props, ref) => {
     const handleContextMenu = useCallback(
         (e: React.MouseEvent<HTMLDivElement, MouseEvent>) => {
             e.preventDefault();
+            // 原生菜单 click  IPC 回传时 React 事件已失效——现在同步捕获坐标。
+            const anchor = { x: e.clientX, y: e.clientY };
             const menu = buildTabContextMenu(id, renameRef, onClose, env, {
                 active,
                 hasUnreadDot: unreadTabIds.has(id),
                 switchTargetTabId: collapseSwitchTarget,
+            }, {
+                anchor,
+                openStatusPicker: (a) => openTabModePicker(a.x, a.y),
             });
             env.showContextMenu(menu, e);
         },
@@ -370,7 +378,7 @@ const TabInner = forwardRef<HTMLDivElement, TabProps>((props, ref) => {
             badges={badges}
             agentStatuses={agentStatuses}
             agentStatusMode={agentStatusMode}
-            maxAgentTokens={2}
+            maxAgentTokens={avatarBudgetForWidth(tabWidthMode)}
             flagColor={flagColor}
             onClick={handleTabClick}
             onClose={onClose}

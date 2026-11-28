@@ -55,6 +55,16 @@ func TestTabAgentStatusModeConfigKeyType(t *testing.T) {
 	}
 }
 
+func TestTabWidthConfigKeyType(t *testing.T) {
+	got := getConfigKeyType("tab:width")
+	if got == nil {
+		t.Fatal("config key tab:width is not registered in SettingsType")
+	}
+	if got != reflect.TypeOf("") {
+		t.Fatalf("config key tab:width has type %v, want string", got)
+	}
+}
+
 // A value that comes over the wire as a JSON number must convert into the *int64 field, which is
 // what the settings panel writes for the idle threshold and the cooldown.
 func TestConvertConfigValueForAgentOsNotifyNumbers(t *testing.T) {

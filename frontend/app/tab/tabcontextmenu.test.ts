@@ -138,28 +138,68 @@ describe("buildTabContextMenu — Agent 状态编码", () => {
         );
     }
 
-    it("提供 B / C / G 三个全局选项，默认勾选 G", () => {
+    it("模式入口是单个 normal item，文案无 B/C/G 设计代号", () => {
         const item = findModeItem();
-        expect(item?.type).toBe("submenu");
+        expect(item?.type).toBeUndefined();
+        expect(item?.submenu).toBeUndefined();
         expect(item?.sublabel).toBe(i18n.t("tab:contextMenu.agentStatusAllTabs"));
-        expect(item?.submenu?.map((entry) => entry.label)).toEqual([
-            i18n.t("tab:contextMenu.agentStatusAvatars"),
-            i18n.t("tab:contextMenu.agentStatusRail"),
-            i18n.t("tab:contextMenu.agentStatusHybrid"),
-        ]);
-        expect(item?.submenu?.map((entry) => entry.checked)).toEqual([false, false, true]);
+        // 用户看到的标签里不能出现设计原型里的方案编号。
+        expect(item?.label).not.toMatch(/\b[BCEFG]\s*·/);
     });
 
-    it("已保存的模式决定勾选项", () => {
-        mockConfigValues["tab:agent-status-mode"] = "rail";
-        expect(findModeItem()?.submenu?.map((entry) => entry.checked)).toEqual([false, true, false]);
-    });
-
-    it("点击模式写入已注册的 settings key，不写 Tab meta", () => {
-        const item = findModeItem()?.submenu?.find((entry) => entry.label === i18n.t("tab:contextMenu.agentStatusAvatars"));
+    it("点击模式入口把右键坐标交给应用内浮层回调", () => {
+        const openStatusPicker = vi.fn();
+        const anchor = { x: 123, y: 456 };
+        const item = buildTabContextMenu("t1", renameRef, onClose, env, undefined, {
+            anchor,
+            openStatusPicker,
+        }).find((entry) => entry.label === i18n.t("tab:contextMenu.agentStatusDisplay"));
         item?.click?.();
+        expect(openStatusPicker).toHaveBeenCalledTimes(1);
+        expect(openStatusPicker).toHaveBeenCalledWith(anchor);
+        expect(mockRecordTEvent).toHaveBeenCalledWith("action:opentabstatuspicker");
+    });
+
+    it("未提供回调时点击不抛错", () => {
+        expect(() => findModeItem()?.click?.()).not.toThrow();
+    });
+});
+
+describe("buildTabContextMenu — Tab 宽度档位", () => {
+    beforeAll(async () => {
+        await initI18n("en");
+    });
+
+    beforeEach(() => {
+        mockSetConfig.mockClear();
+        mockRecordTEvent.mockClear();
+        mockConfigValues["tab:width"] = undefined;
+    });
+
+    function findWidthItem() {
+        return buildTabContextMenu("t1", renameRef, onClose, env).find(
+            (item) => item.label === i18n.t("tab:contextMenu.tabWidth")
+        );
+    }
+
+    it("提供 narrow / standard / wide 三档，未配置时勾选 standard", () => {
+        const item = findWidthItem();
+        expect(item?.type).toBe("submenu");
+        expect(item?.submenu?.map((entry) => entry.label)).toEqual([
+            i18n.t("tab:contextMenu.tabWidthNarrow"),
+            i18n.t("tab:contextMenu.tabWidthStandard"),
+            i18n.t("tab:contextMenu.tabWidthWide"),
+        ]);
+        expect(item?.submenu?.map((entry) => entry.checked)).toEqual([false, true, false]);
+    });
+
+    it("点击档位写入 tab:width settings key，不写 Tab meta", () => {
+        const entry = findWidthItem()?.submenu?.find(
+            (e) => e.label === i18n.t("tab:contextMenu.tabWidthWide")
+        );
+        entry?.click?.();
         expect(mockSetConfig).toHaveBeenCalledTimes(1);
-        expect(mockSetConfig).toHaveBeenCalledWith({}, { "tab:agent-status-mode": "avatars" });
-        expect(mockRecordTEvent).toHaveBeenCalledWith("action:settabagentstatusmode");
+        expect(mockSetConfig).toHaveBeenCalledWith({}, { "tab:width": "wide" });
+        expect(mockRecordTEvent).toHaveBeenCalledWith("action:settabwidth");
     });
 });
