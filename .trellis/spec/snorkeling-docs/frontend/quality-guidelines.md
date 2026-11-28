@@ -45,6 +45,14 @@ Questions to answer:
 - 终端重绘不动进程：前端 `terminal.refresh(0, rows-1)` + 后端对进程组发 SIGWINCH（`unixutil.SignalGroupByName`）；绝不调用 `ControllerDestroyCommand`/`ControllerResyncCommand(forcerestart)`。
 - 信号工具优先放 `pkg/util/unixutil`（unix/windows 双实现），不要在业务层直接 `syscall.Kill`。
 
+### 键盘触发的 controller 重启：未知态绝不能当确定态 (2026-11-28, task 11-28-agent-block-enter-stale-status)
+
+- **`shellProcStatus === "init"` 表示「未知 / 首条事件还没到」，不是「命令已结束」。** Enter 键的重启判定只允许 `done`，且必须同时确认 agent 没有在 `working`；判定抽成纯函数（`term-enter-restart.ts`）并写红证锁住 `init`/`running`/`null` 全部不得重启。
+- 事故模型：New Agent 弹窗建的块 `cmd:runonstart=true`，后端在建块时就启动进程、发出首条 `controllerstatus: running`；前端 view 挂载晚一拍 + reinitWave 重建订阅 → 事件丢失 → 状态永远停在 `init`。旧逻辑把 `init` 与 `done` 一视同仁，按 Enter 即 `forceRestartController()` → SIGTERM 掉活着的 pi → 表现为「一发信息就退出 + `<boundary>` turn_end 错误」。
+- **重启分支必须 `preventDefault()` + `stopPropagation()`**：否则同一次 Enter 既提交消息给 TUI 又杀掉进程，消息看起来发出去了但回复永远不来。
+- 同类竞态的通用教训：事件驱动的前端状态若无首拉快照，首屏事件丢失后状态会永久停留在初始值。**用初始值做破坏性动作的判定条件是高风险模式**——要么补首拉 RPC（如 `AgentStatusStore` 的 `GetAgentStatus`），要么把初始值排除在破坏性动作之外（本包采用后者止血）。
+- `<boundary> turn_end could not resolve the persisted assistant entry ID` 是 turn 被中途打断的**副作用**（pi 上游 #10048/#10149），不是独立缺陷；看到它先查「谁在 turn 中途 SIGTERM 了进程」，不要去改 pi 扩展。
+
 ---
 
 ## Overview 看板卡片：钩子与结构约束 (2026-11-05, task 11-05-overview-board-v2)

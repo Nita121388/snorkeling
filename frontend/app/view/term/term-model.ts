@@ -65,6 +65,7 @@ import { canOpenAgentFolder, openAgentFolderInCurrentTab } from "./agent-folder"
 import { getAgentIcon } from "./agent-logo";
 import { isAgentTerminalMeta, normalizeAgentProvider } from "./agent-meta";
 import { extractAgentCommandFromTerminalText, resolveAgentSessionId } from "./agent-session";
+import { shouldRestartControllerOnEnter } from "./term-enter-restart";
 import {
     formatTerminalSessionDebugInfo,
     runAISessionsRpcProbe,
@@ -1098,7 +1099,12 @@ export class TermViewModel implements ViewModel {
             return false;
         }
         const shellProcStatus = globalStore.get(this.shellProcStatus);
-        if ((shellProcStatus == "done" || shellProcStatus == "init") && keyutil.checkKeyPressed(waveEvent, "Enter")) {
+        const agentWorking = globalStore.get(this.agentStatusAtom)?.state === "working";
+        if (shouldRestartControllerOnEnter(shellProcStatus, agentWorking) && keyutil.checkKeyPressed(waveEvent, "Enter")) {
+            // 重启时不能再让 Enter 落到终端输入框：否则消息提交和 SIGTERM
+            // 会在同一按键里同时发生（2026-11-28 发消息即退出事故）。
+            event.preventDefault();
+            event.stopPropagation();
             fireAndForget(() => this.forceRestartController());
             return false;
         }
