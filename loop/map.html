@@ -264,7 +264,7 @@ g.hit:hover .bug-dot{stroke:var(--hover-label);stroke-width:1.5}
 .tip li{margin:4px 0}
 
 /* 新建节点表单 */
-#newform{position:fixed;z-index:60;left:50%;top:50%;translate:-50% -50%;width:340px;max-height:80vh;overflow:auto;
+#newform{position:fixed;z-index:310;left:50%;top:50%;translate:-50% -50%;width:340px;max-height:80vh;overflow:auto;
   background:var(--card-bg);border:1px solid var(--card-line);border-radius:16px;box-shadow:var(--card-shadow);
   backdrop-filter:blur(20px) saturate(1.5);-webkit-backdrop-filter:blur(20px) saturate(1.5);
   padding:16px 18px;animation:modalPop .18s cubic-bezier(.16,1,.3,1);
@@ -298,7 +298,7 @@ g.hit:hover .bug-dot{stroke:var(--hover-label);stroke-width:1.5}
 .nf-btn:active{transform:scale(.97)}
 
 /* 标注表单（卡片上就地点「＋标注」/「回答并结掉」；写盘走 MAP_API_ROOT/new，同页内新建一条链） */
-#noteform{position:fixed;z-index:62;left:50%;top:50%;translate:-50% -50%;width:340px;max-height:80vh;overflow:auto;
+#noteform{position:fixed;z-index:320;left:50%;top:50%;translate:-50% -50%;width:340px;max-height:80vh;overflow:auto;
   background:var(--card-bg);border:1px solid var(--card-line);border-radius:16px;box-shadow:var(--card-shadow);
   backdrop-filter:blur(20px) saturate(1.5);-webkit-backdrop-filter:blur(20px) saturate(1.5);
   padding:16px 18px;animation:modalPop .18s cubic-bezier(.16,1,.3,1);
@@ -361,7 +361,7 @@ g.hit:hover .bug-dot{stroke:var(--hover-label);stroke-width:1.5}
 </head>
 <body>
 
-<div class="proto-flag">loop map · build 2026-11-28T13:46:09Z · 12 模块 · 157 功能点 · 102 修改点</div>
+<div class="proto-flag">loop map · build 2026-11-28T13:59:42Z · 12 模块 · 157 功能点 · 102 修改点</div>
 
 <header>
   <div class="brand"><span class="mark"></span><b>Snorkeling</b><span>项目地图</span></div>
@@ -404,8 +404,8 @@ g.hit:hover .bug-dot{stroke:var(--hover-label);stroke-width:1.5}
 <div id="draftbar" class="hidden"></div>
 
 <script>
-/* loop map · build 2026-11-28T13:46:09Z
-   loop map · build 2026-11-28T13:46:09Z · 12 模块 · 157 功能点 · 102 修改点
+/* loop map · build 2026-11-28T13:59:42Z
+   loop map · build 2026-11-28T13:59:42Z · 12 模块 · 157 功能点 · 102 修改点
    功能层来自 loop/map/**（人写）；修改点来自 loop/items/*.md（工作项）
    改完重跑 queue map build */
 var TODAY = "2026-11-28";
@@ -1644,12 +1644,28 @@ cardEl.addEventListener('click', function(e){
 
 /* ---- 标注表单：卡片上就地标注 / 回答并结掉（写盘与页内新建同一条链：/api/new → 引擎写 md） ---- */
 var NOTE_FORM = null;
+function noteTargetLabel(op, ref){
+  if (op === 'add'){
+    if (ref === 'map') return '整张地图';
+    if (String(ref).indexOf('module:') === 0){
+      var m = modById(String(ref).slice(7));
+      return '模块 · ' + (m ? m.title : ref);
+    }
+    var f = featById(ref);
+    return '功能 · ' + (f ? f.title : ref);
+  }
+  var n = NOTES.filter(function(x){ return x.id === ref; })[0];
+  if (!n) return ref;
+  return (n.target === 'map' ? '整张地图' : (String(n.target).indexOf('module:') === 0
+    ? '模块 · ' + ((modById(String(n.target).slice(7)) || {}).title || n.target)
+    : '功能 · ' + ((featById(n.target) || {}).title || n.target))) + ' · ' + ref;
+}
 function showNoteForm(op, ref){
   NOTE_FORM = { op: op, ref: ref };
   var el = document.getElementById('noteform');
   var isAdd = op === 'add';
   el.innerHTML =
-    '<div class="nf-head"><b>' + (isAdd ? '标注' : '回答并结掉') + '</b><span class="nf-target">' + esc(ref) + '</span>' +
+    '<div class="nf-head"><b>' + (isAdd ? '标注' : '回答并结掉') + '</b><span class="nf-target" title="' + esc(ref) + '">' + esc(noteTargetLabel(op, ref)) + '</span>' +
     '<button class="nf-x" data-nf2-act="close" aria-label="关闭">×</button></div>' +
     (isAdd ? '<div class="nf-q"><label><input type="checkbox" id="nf2-question" checked> 要 agent 回答 / 处理（❓）</label></div>' : '') +
     '<textarea id="nf2-text" placeholder="' + (isAdd ? '给 agent 的话：哪里归错了、该怎么归、想问什么…' : '处理说明或回答（会写进标注的回答段，人在地图上能看到）…') + '"></textarea>' +
