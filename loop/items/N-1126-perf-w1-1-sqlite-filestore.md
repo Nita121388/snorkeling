@@ -14,6 +14,7 @@ rollback: null
 budget: {minutes: 45}
 releaseCandidate: false
 createdAt: "2026-11-26T05:46:58Z"
+feature: perf-hardening
 ---
 
 # Wave 1-1: 三大 SQLite 库 WAL 调优、index-v2.sqlite schema 缓存、filestore 刷盘容错与防竞争、jobcontroller/filewatcher 减锁

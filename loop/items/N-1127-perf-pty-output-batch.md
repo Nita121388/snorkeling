@@ -14,6 +14,7 @@ rollback: null
 budget: {minutes: 90}
 releaseCandidate: false
 createdAt: "2026-11-27T01:25:17Z"
+feature: perf-hardening
 ---
 
 # Wave 3-1c: PTY 4KB read 直发 base64 广播 → 32KB 缓冲 + 4-8ms 合批

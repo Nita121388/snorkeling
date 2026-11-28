@@ -14,6 +14,7 @@ rollback: null
 budget: {minutes: 60}
 releaseCandidate: false
 createdAt: "2026-11-26T07:04:48Z"
+feature: perf-hardening
 ---
 
 # Wave 2-2: Overview 看板回流与 15s 强刷风暴治理（columns memo、summary 等价去重、草稿态拆离 chip、workspace acquire 只收 agent 块）

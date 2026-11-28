@@ -14,6 +14,7 @@ rollback: null
 budget: {minutes: 90}
 releaseCandidate: false
 createdAt: "2026-11-27T01:25:06Z"
+feature: perf-hardening
 ---
 
 # Wave 3-1b: 远端 sysinfo 订阅状态转发 RPC（main → connserver，砍掉远端每秒无条件采集）

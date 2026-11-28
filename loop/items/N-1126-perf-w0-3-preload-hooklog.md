@@ -14,6 +14,7 @@ rollback: null
 budget: {minutes: 30}
 releaseCandidate: false
 createdAt: "2026-11-26T04:55:21Z"
+feature: perf-hardening
 ---
 
 # Wave 0-3: 关闭 hover 幽灵隐藏 Tab 预加载并给 agentstatus hook 日志加 5MB 轮转

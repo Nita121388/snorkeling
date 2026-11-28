@@ -14,6 +14,7 @@ rollback: null
 budget: {minutes: 40}
 releaseCandidate: false
 createdAt: "2026-11-26T04:55:19Z"
+feature: perf-hardening
 ---
 
 # Wave 0-2: 修 WebSocket 写 deadline 假断连、WshRpcProxy 并发关闭 panic 与 WshRouter 泄漏

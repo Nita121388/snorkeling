@@ -14,6 +14,7 @@ rollback: null
 budget: {minutes: 150}
 releaseCandidate: false
 createdAt: "2026-11-27T00:40:00Z"
+feature: perf-hardening
 ---
 
 # Wave 3-1（子集）: 后端降 CPU

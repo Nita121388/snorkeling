@@ -14,6 +14,7 @@ rollback: null
 budget: {minutes: 120}
 releaseCandidate: false
 createdAt: "2026-11-27T01:25:18Z"
+feature: perf-hardening
 ---
 
 # 冷切 Tab 队列解耦：先锁 6 项竞态单测，再开 action-queue / wave-ready 解耦开关（可回滚）

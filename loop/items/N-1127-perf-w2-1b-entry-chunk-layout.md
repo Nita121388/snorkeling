@@ -14,6 +14,7 @@ rollback: null
 budget: {minutes: 90}
 releaseCandidate: false
 createdAt: "2026-11-27T00:15:00Z"
+feature: perf-hardening
 ---
 
 # Wave 2-1b: 入口 chunk 布局

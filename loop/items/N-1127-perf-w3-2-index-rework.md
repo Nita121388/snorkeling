@@ -14,6 +14,7 @@ rollback: null
 budget: {minutes: 150}
 releaseCandidate: false
 createdAt: "2026-11-27T01:25:16Z"
+feature: perf-hardening
 ---
 
 # Wave 3-2: AI Sessions 索引 P1-A/P1-B/P2-A/P2-B（删重复索引+部分索引+VACUUM → -595MB、整数 session_fk sidecar、搜索流式、SaveMessages 增量）

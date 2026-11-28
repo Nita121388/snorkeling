@@ -14,6 +14,7 @@ rollback: null
 budget: {minutes: 30}
 releaseCandidate: false
 createdAt: "2026-11-26T04:55:18Z"
+feature: perf-hardening
 ---
 
 # Wave 0-1: 修 TermWrap 销毁定时器泄漏、emain Tab 缓存 LRU 比较器与离屏 setBounds 短路

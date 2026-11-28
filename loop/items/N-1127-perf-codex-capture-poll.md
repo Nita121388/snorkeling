@@ -14,6 +14,7 @@ rollback: null
 budget: {minutes: 90}
 releaseCandidate: false
 createdAt: "2026-11-27T01:25:17Z"
+feature: perf-hardening
 ---
 
 # Wave 3-1d: Codex 会话捕捉 29 分钟轮询每次重读解析全部 rollout jsonl → 退出取消 + mtime 缓存

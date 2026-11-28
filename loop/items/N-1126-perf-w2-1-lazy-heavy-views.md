@@ -14,6 +14,7 @@ rollback: null
 budget: {minutes: 180}
 releaseCandidate: false
 createdAt: "2026-11-26T13:40:00Z"
+feature: perf-hardening
 ---
 
 # Wave 2-1: Monaco 与重型视图懒加载 + 启动去重

@@ -14,6 +14,7 @@ rollback: null
 budget: {minutes: 120}
 releaseCandidate: false
 createdAt: "2026-11-27T01:25:18Z"
+feature: perf-hardening
 ---
 
 # Wave 3-1e: VCS 单仓 5-8 次串行 git 进程 + .git 内试探 svn info → 合并 porcelain=2 --branch + 并发池 + 跳过 svn

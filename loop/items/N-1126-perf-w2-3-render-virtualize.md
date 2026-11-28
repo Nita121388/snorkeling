@@ -14,6 +14,7 @@ rollback: null
 budget: {minutes: 180}
 releaseCandidate: false
 createdAt: "2026-11-26T14:05:00Z"
+feature: perf-hardening
 ---
 
 # Wave 2-3: 渲染面治理

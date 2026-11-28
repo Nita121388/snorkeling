@@ -14,6 +14,7 @@ rollback: null
 budget: {minutes: 45}
 releaseCandidate: false
 createdAt: "2026-11-26T06:12:38Z"
+feature: perf-hardening
 ---
 
 # Wave 1-2: AI Sessions P0-A/B（HTTP WriteTimeout 动态对齐、GetState ctx 取消、Summary/LiveSessionState 短预算、loadAll 真实 freshness 防清零）

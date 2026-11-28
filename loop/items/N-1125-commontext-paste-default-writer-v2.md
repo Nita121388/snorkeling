@@ -14,6 +14,7 @@ rollback: null
 budget: {minutes: 20}
 releaseCandidate: false
 createdAt: "2026-11-25T03:23:47Z"
+feature: commontext-image-paste
 ---
 
 # CommonText 图片粘贴默认 writer 未生效
