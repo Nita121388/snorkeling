@@ -238,6 +238,8 @@ async function main() {
                 empty: document.querySelectorAll(".session-overview-board-empty").length,
                 dots: document.querySelectorAll(".session-overview-board-column-dot").length,
                 cards: document.querySelectorAll(".session-overview-board-card").length,
+                // 11-28：按 Tab 分组的列头必须挂右键菜单钩子（与 Tab 栏同一份菜单）。
+                menuHooks: document.querySelectorAll("[data-board-tab-column-menu]").length,
             };
         })()`);
     check(
@@ -252,6 +254,13 @@ async function main() {
     );
     check("group-tab-no-status-dot", tabGroup.dots === 0, `dots=${tabGroup.dots}`);
     check("group-tab-keeps-cards", tabGroup.cards === st.cards, `cards=${tabGroup.cards}（status 分组 ${st.cards}）`);
+    // 11-28-overview-board-tab-column-menu：每个 Tab 列头挂右键（收起到更多等），
+    // 菜单内容由 tabcontextmenu.test.ts + 本目录 DOM 测试锁定，这里只验真机渲染接线。
+    check(
+      "group-tab-column-context-menu-hook",
+      tabGroup.menuHooks === tabGroup.titles.length && tabGroup.menuHooks > 0,
+      `hooks=${tabGroup.menuHooks} columns=${tabGroup.titles.length}`
+    );
     await shot(client, "02a-group-tab", { x: 520, y: 60, width: 700, height: 480 });
     await client.evaluate(setGroup("status"));
     await new Promise((r) => setTimeout(r, 700));

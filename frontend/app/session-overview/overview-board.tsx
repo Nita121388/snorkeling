@@ -3,12 +3,19 @@
 
 import { openAgentEmojiPicker } from "@/app/agent-persona/picker-host";
 import type { AgentStatus } from "@/app/agent-status/agent-status-types";
+import { getTabsWithUnreadDotsAtom } from "@/app/agent-status/agent-status-tab-aggregate";
 import { useAgentReadContext } from "@/app/agent-status/use-agent-status-view";
+import { confirmCloseTabIfHasContent, confirmCurrentTabClose, globalStore } from "@/app/store/global";
+import { getTabModelByTabId } from "@/app/store/tab-model";
+import { collapsedTabIdsAtom } from "@/app/tab/tab-collapse-state";
+import { openedThisLaunchTabIdsAtom } from "@/app/tab/tab-open-state";
+import { buildTabContextMenu } from "@/app/tab/tabcontextmenu";
+import { useWaveEnv, type WaveEnv } from "@/app/waveenv/waveenv";
 import { getAgentLogoByProvider } from "@/app/view/term/agent-logo";
 import { i18n } from "@/i18n/config";
-import { cn, makeIconClass } from "@/util/util";
+import { cn, fireAndForget, makeIconClass } from "@/util/util";
 import { autoUpdate, FloatingPortal, offset, shift, useDismiss, useFloating, useInteractions } from "@floating-ui/react";
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type PointerEvent } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent as ReactMouseEvent, type PointerEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { AgentStatusChip } from "./agent-status-chip";
 import { parseBoardTabColumnKey, shouldShowAddAgent } from "./overview-add-agent";
@@ -43,6 +50,7 @@ import {
     resolveDropIntent,
     type DragPayload,
 } from "./overview-drag-intent";
+import { resolveBoardTabMenuVisibility } from "./overview-board-tab-menu";
 import type { OverviewTimelineSegment } from "./overview-timeline-model";
 import { SessionMetrics } from "./session-metrics";
 import "./session-overview.scss";
@@ -698,6 +706,50 @@ export function OverviewBoard({
     tabTargets,
 }: OverviewBoardProps) {
     const { t } = useTranslation("session-overview");
+    // Tab 列头右键菜单（与 Tab 栏同一份 buildTabContextMenu）：只在事件时读快照，
+    // 不订阅任何 atom —— 避免收起/未读点变化引发整板重渲染（Wave 2-2 口径）。
+    // 用完整 WaveEnv（TabEnv 超集）：既满足 buildTabContextMenu 的 TabEnv 契约，
+    // 又提供关闭 Tab 所需的 electron.closeTab。
+    const env = useWaveEnv<WaveEnv>();
+    const handleBoardTabColumnContextMenu = useCallback(
+        (tabId: string) => (event: ReactMouseEvent<HTMLHeadingElement>) => {
+            event.preventDefault();
+            event.stopPropagation();
+            if (env?.showContextMenu == null) return;
+            const workspace = globalStore.get(env.atoms.workspace);
+            const tabIds = workspace?.tabids ?? [];
+            const activeTabId = globalStore.get(env.atoms.staticTabId) ?? null;
+            const unreadTabIds = globalStore.get(getTabsWithUnreadDotsAtom(tabIds));
+            const visibility = resolveBoardTabMenuVisibility({
+                tabId,
+                tabIds,
+                activeTabId,
+                openedThisLaunch: globalStore.get(openedThisLaunchTabIdsAtom),
+                collapsedTabIds: globalStore.get(collapsedTabIdsAtom),
+                unreadTabIds,
+                // 重命名 UI 只在 Tab 栏：Tab 已收进 ⋯（未挂载）时无回调 → 菜单项置灰。
+                renameAvailable: getTabModelByTabId(tabId, env)?.startRenameCallback != null,
+            });
+            const renameRef: { current: (() => void) | null } = {
+                current: () => getTabModelByTabId(tabId, env)?.startRenameCallback?.(),
+            };
+            // 关闭语义与 vtabbar 完全一致：激活 Tab 先过确认，有内容的 Tab 过内容确认。
+            const onClose = () => {
+                fireAndForget(async () => {
+                    if (tabId === activeTabId && !(await confirmCurrentTabClose())) {
+                        return;
+                    }
+                    if (!(await confirmCloseTabIfHasContent(tabId))) {
+                        return;
+                    }
+                    await env.electron.closeTab(workspace.oid, tabId, false);
+                });
+            };
+            const menu = buildTabContextMenu(tabId, renameRef, onClose, env, visibility);
+            env.showContextMenu(menu, event);
+        },
+        [env]
+    );
     // 状态分组常显 5 列（空列给占位）；tab / provider 分组只显示有卡的列。
     //
     // 必须 useMemo（W2-2）：`columns` 每次渲染换数组引用 → `columnKeys` 换引用 →
@@ -980,6 +1032,8 @@ export function OverviewBoard({
             {columns.map((column) => {
                 // 拖拽落点：tab 分组的列 key 就是 `tab:<id>`；其它分组没有目标 Tab。
                 const columnTabId = dragEnabled ? parseBoardTabColumnKey(column.key) : null;
+                // 右键菜单只看分组，不受拖拽能力（onMoveCard）影响。
+                const menuTabId = group === "tab" ? parseBoardTabColumnKey(column.key) : null;
                 const isDropTarget = dragPayload != null && columnTabId != null;
                 return (
                 <section
@@ -1001,7 +1055,13 @@ export function OverviewBoard({
                         count: column.blocks.length,
                     })}
                 >
-                    <h3 className="session-overview-board-column-head">
+                    <h3
+                        className="session-overview-board-column-head"
+                        data-board-tab-column-menu={menuTabId ?? undefined}
+                        onContextMenu={
+                            menuTabId != null ? handleBoardTabColumnContextMenu(menuTabId) : undefined
+                        }
+                    >
                         {column.tone != null ? (
                             <span
                                 key={`dot-${column.key}-${isLanding(column.key) ? landing.tick : 0}`}

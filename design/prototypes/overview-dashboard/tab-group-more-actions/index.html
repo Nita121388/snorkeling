@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Overview Tab 组头 · 右键「收藏到更多 / 查看更多」原型</title>
+<title>Overview Tab 分区模型 · 打开区 / 更多区原型</title>
 <style>
 :root {
     --bg: #0b0d0e;
@@ -285,8 +285,6 @@ body {
 }
 
 .more-row:hover { background: var(--row-hover); color: var(--text); }
-.more-row.is-starred { color: var(--text); }
-.more-row.is-starred .name::after { content: "★"; color: var(--star); font-size: 10px; margin-left: 5px; }
 .more-row.is-flash { background: var(--accent-soft); border-color: rgba(124, 156, 245, 0.45); animation: flash 1.1s ease-out; }
 
 @keyframes flash {
@@ -382,7 +380,8 @@ body {
     border: 1px solid transparent;
 }
 
-.tag.starred { color: var(--star); background: rgba(242, 193, 78, 0.12); border-color: rgba(242, 193, 78, 0.28); }
+.tag.collapsed { color: var(--text-3); background: var(--panel-2); border-color: var(--line-soft); }
+.tag.agent { color: var(--work); background: var(--accent-soft); border-color: rgba(124, 156, 245, 0.3); }
 .tag.unopened { color: var(--text-3); background: var(--panel-2); border-color: var(--line-soft); }
 .tag.new { color: var(--accent); background: var(--accent-soft); border-color: rgba(124, 156, 245, 0.3); }
 
@@ -765,19 +764,43 @@ body.annotate .grp-head { outline: 1px dashed rgba(124, 156, 245, 0.5); outline-
 }
 
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* 判定口径展示 + D-A 开关 */
+.rule {
+    margin: 0 0 10px;
+    padding: 9px 11px;
+    background: var(--panel-2);
+    border: 1px solid var(--line-soft);
+    border-radius: 8px;
+    color: var(--text-2);
+    font: 10.5px/1.6 "SF Mono", ui-monospace, monospace;
+    white-space: pre-wrap;
+}
+.rule-pick {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 11.5px;
+    color: var(--text-2);
+    margin: 7px 0 0;
+    cursor: pointer;
+}
+.rule-pick input { accent-color: var(--accent); }
 </style>
 </head>
 <body>
 
 <main class="stage">
     <div class="stage-top">
-        <h1>Overview Tab 组头 · 右键「收藏到更多 / 查看更多」</h1>
-        <span class="src">session-overview.tsx · tab-more-menu.tsx · tab-collapse-state.ts</span>
+        <h1>Overview Tab 分区模型 · 打开区 / 更多区</h1>
+        <span class="src">session-overview.tsx · overview-tab-groups.ts · tab-more-model.ts · tab-collapse-state.ts</span>
     </div>
     <p class="stage-lead">
         核心变化：右上角「本次打开的 Tab」过滤按钮（一刀切藏掉未打开组）改为<b>分区模型</b>——
-        列表分两段：<b>打开的 Tab</b>（默认展开）与<b>更多 Tab</b>（默认折叠成一行入口，收着收藏的和未打开的）。
-        右键组头可收藏/取消收藏，收藏 = 移入「更多」区且在 Tab 栏也收进 ⋯ 下拉。
+        列表分两段：<b>打开的 Tab</b>（Tab 栏可见 <b>∪</b> 有 agent 的 Tab，默认展开）与
+        <b>更多 Tab</b>（其余：已收起 / 未打开，默认折叠成一行入口）。
+        判定直接复用 Tab 栏的 <code>isTabHiddenFromBar()</code>，<b>不再另搞 openedThisLaunch 口径</b>；
+        右键组头可「收起 / 移回」，与 Tab 栏 ⋯ 下拉同一意图。
     </p>
 
     <div class="win">
@@ -832,66 +855,79 @@ body.annotate .grp-head { outline: 1px dashed rgba(124, 156, 245, 0.5); outline-
 <aside class="notes">
     <h3>怎么玩</h3>
     <ol>
-        <li>列表视图现在是<b>两段</b>：上面「打开的 Tab」（默认展开），下面「更多 Tab」<b>一行入口</b>（默认折叠）。</li>
-        <li>右键「打开的」区任意组头 → <b>收藏到「更多」</b>：该组立刻掉进「更多」区，Tab 栏同步收进 ⋯。</li>
-        <li>点「更多 Tab」入口行 → 展开，里面分 ★ 收藏 / 未打开 两类。</li>
+        <li>列表视图是<b>两段</b>：上面「打开的 Tab」（Tab 栏可见 ∪ 有 agent 的，默认展开），下面「更多 Tab」<b>一行入口</b>（默认折叠）。</li>
+        <li>打开区里，<b>PPT / aisessions / Files / 日志</b> 是 Tab 栏可见的；<b>hero:studio</b> 本次启动未打开但有活跃 agent，仍留在打开区（新口径的关键差异）。</li>
+        <li><b>VCS / commontext</b> 在更多区：前者本次启动未打开（agent 已结束），后者未打开且无 agent。</li>
+        <li>右键打开区组头 → <b>收起到「更多」</b>：该组立刻掉进更多区，Tab 栏同步收进 ⋯；再右键 → <b>移回 Tab 栏</b>。</li>
         <li>菜单里「<b>查看「更多」区</b>」→ 自动展开该分区并闪烁高亮目标 Tab。</li>
-        <li>看板切「按 Tab」后列头右键 → 同一份菜单；时间轴无 Tab 维度。</li>
-        <li>右上角旧的「本次打开的 Tab」过滤按钮<b>已取消</b> —— 它的职责被「更多」分区（默认折叠）接管。</li>
+        <li>右上角旧的「本次打开的 Tab」过滤按钮<b>已删除</b> —— 职责被更多区（默认折叠）接管，且不再另搞一套口径。</li>
     </ol>
+
+    <h3>判定口径（唯一真源）</h3>
+    <pre class="rule">hiddenFromBar(tab) = active  ? false
+                   : unread  ? false
+                   : collapsed ? true
+                   : !openedThisLaunch
+
+open = !hiddenFromBar(tab) || hasAgent(tab)
+more = 其余</pre>
+    <div class="qa">
+        <div class="q">D-A · 「有 agent 的」算多宽？</div>
+        <div class="a">① 任何 agent 块（含历史） / ② 仅活跃或未读 agent。切换下面的开关看差异：VCS 有已结束的 agent。</div>
+        <div class="rec">推荐 ② —— ① 会让跑过 agent 的 Tab 永不折叠，「更多」形同虚设。</div>
+        <label class="rule-pick"><input type="radio" name="rule" value="active" checked /> ② 活跃 / 未读 agent（推荐）</label>
+        <label class="rule-pick"><input type="radio" name="rule" value="any" /> ① 任何 agent（含历史）</label>
+    </div>
 
     <h3>本次新增点</h3>
     <ul>
-        <li><b>①</b> 列表组头右键菜单（打开 Tab / 收藏 / 查看「更多」区 / 重命名 / 复制 ID / 关闭）。</li>
-        <li><b>②</b> Tab 栏「更多」下拉新增「★ 已收藏」分区。</li>
-        <li><b>③</b> 收藏 = 收起 + 星标：Tab 栏与 Overview 两个面用<b>同一个意图</b>。</li>
-        <li><b>④</b> 组头状态徽标：<code>★ 已收藏</code> / <code>未打开</code>。</li>
+        <li><b>①</b> 列表组头右键菜单（打开 Tab / 收起·移回 / 查看更多区 / 重命名 / 复制 ID / 关闭）。</li>
+        <li><b>②</b> Tab 栏「更多」下拉分区：<b>已收起 → 未打开</b>（与 Overview 同一套判定）。</li>
+        <li><b>③</b> 收起 = 主进程 <code>collapsedTabIds</code> 真源，两个面用<b>同一个意图</b>（零新存储）。</li>
+        <li><b>④</b> 组头状态徽标：<code>已收起</code> / <code>未打开</code> / <code>有 agent</code>。</li>
         <li><b>⑤</b> 看板「按 Tab」列头接同一菜单 builder。</li>
         <li><b>⑥</b> <b>分区模型</b>：打开区 / 更多区，替代旧的「本次打开的 Tab」过滤按钮。</li>
+        <li><b>⑦</b> D-A 口径开关（任何 agent / 活跃 agent）。</li>
+        <li><b>⑧</b> <b>组永不消失</b>：只换桶、不删组（保住 2026-11-22 契约）。</li>
     </ul>
 
     <h3>为什么旧过滤按钮有问题</h3>
     <div class="qa">
         <div class="q">旧语义：一刀切隐藏</div>
         <div class="a"><code>hideUnopenedTabs</code> 打开后，所有「本次启动未打开」的组<b>直接从 DOM 消失</b>，没有入口、没有计数，用户不知道藏了多少、也回不去。</div>
-        <div class="rec">新语义：折叠成一行入口 + 计数 + 收藏/未打开分项。</div>
+        <div class="rec">新语义：折叠成一行入口 + 计数 + 已收起/未打开分项。</div>
     </div>
     <div class="qa">
         <div class="q">两套隐藏体系对不上</div>
-        <div class="a">Tab 栏用 <code>collapsedTabIds</code>（手动收起 + 未打开），Overview 用 <code>openedThisLaunch</code>（只认本次启动）。同一个 Tab 在两个面命运不同。</div>
-        <div class="rec">新语义：两个面共用「打开 / 更多」两桶，收藏动作双向同步。</div>
+        <div class="a">Tab 栏用 <code>isTabHiddenFromBar()</code>（激活 &gt; 未读点 &gt; 手动收起 &gt; 本次启动未打开），Overview 却用 <code>openedThisLaunch</code>。同一个 Tab 在两个面命运不同；重启后 Overview 还会大面积置灰折叠。</div>
+        <div class="rec">新语义：Overview 直接复用 Tab 栏判定，再加「有 agent」这一条可见理由。</div>
     </div>
     <div class="qa">
         <div class="q">「只显示 Agent」还留着吗？</div>
-        <div class="a">它是<b>视图内过滤</b>（只过滤组内行，不删组），与这次的分区是正交的。</div>
-        <div class="rec">推荐：保留不动。</div>
+        <div class="a">它是<b>视图内过滤</b>（只过滤组内行，不删组），与这次的分区正交。</div>
+        <div class="rec">后续包：改为组内筛选 + 空组自动折叠，删掉「0 agents」空组头（方案 W2）。</div>
     </div>
 
     <h3>待你拍板</h3>
     <div class="qa">
-        <div class="q">D1 · 分区归属规则</div>
-        <div class="a">推荐：<code>starred</code> 或 <code>!openedThisLaunch</code> → 「更多」区；其余 → 「打开」区。收藏优先级最高（打开过也进更多）。</div>
-        <div class="rec">这就是「收藏的 + 更多的 = 默认不展示」。</div>
+        <div class="q">D-A · 「有 agent 的」口径</div>
+        <div class="a">① 任何 agent 块；② 仅活跃/未读 agent。</div>
+        <div class="rec">推荐 ②（本原型默认；用上面的开关对比）。</div>
     </div>
     <div class="qa">
-        <div class="q">D2 · 旧过滤按钮怎么处理</div>
-        <div class="a">A：删除按钮，用「更多」分区默认折叠替代（推荐）。B：保留但改名为「只看打开的」且默认开。</div>
-        <div class="rec">推荐 A —— 用户不用再记一个开关。</div>
+        <div class="q">D-B · 看板/时间轴是否也分区</div>
+        <div class="a">看板只接右键菜单、不补空列也不分区；时间轴只有块级行，不动。</div>
+        <div class="rec">推荐：沿用 11-24 D6。</div>
     </div>
     <div class="qa">
-        <div class="q">D3 · 分区展开状态是否持久</div>
-        <div class="a">旧 key <code>snorkeling:session-overview:hide-unopened-tabs</code> 可迁移成「更多区是否展开」的初值。</div>
-        <div class="rec">推荐：持久（默认折叠）。</div>
+        <div class="q">D-C · 「收藏 tab:starred」是否进本期</div>
+        <div class="a">本期先做纯可见性对齐（收起/未打开 + agent 豁免）；收藏作为独立后续包，不引入新 meta。</div>
+        <div class="rec">推荐：剥离后续。本原型已移除「收藏到更多」动作，只保留「收起/移回」。</div>
     </div>
     <div class="qa">
-        <div class="q">D4 · 收藏存储</div>
-        <div class="a">A：扩 <code>tab-collapse-store</code>；B：Tab meta <code>tab:starred</code>（走 <code>SetMetaCommand</code>，零新 IPC）。</div>
-        <div class="rec">推荐 B。</div>
-    </div>
-    <div class="qa">
-        <div class="q">D5 · 「查看更多」打开谁</div>
-        <div class="a">改成展开 Overview 的「更多」分区并高亮（本原型）。</div>
-        <div class="rec">推荐：是。Tab 栏 ⋯ 下拉仍独立存在，不混。</div>
+        <div class="q">D-D · 组头右键菜单是否同包</div>
+        <div class="a">打开 / 收起·移回 / 查看更多 / 重命名 / 复制 ID / 关闭。</div>
+        <div class="rec">推荐：同包（收起 = <code>collapseTabIds()</code>，零新 IPC）。</div>
     </div>
 
     <h3>面板</h3>
@@ -911,16 +947,18 @@ body.annotate .grp-head { outline: 1px dashed rgba(124, 156, 245, 0.5); outline-
     // ── 数据：模拟 workspace.tabids + 块 ─────────────────────────
     const state = {
         tabs: [
-            { id: "t-ppt", name: "PPT", ico: "▤", open: true, blocks: 4, agents: 0, emoji: "📊" },
-            { id: "t-ai", name: "aisessions", ico: "◫", open: true, blocks: 3, agents: 3, emoji: "🧠" },
-            { id: "t-files", name: "Files", ico: "▥", open: true, blocks: 3, agents: 1, emoji: "📁" },
-            { id: "t-vcs", name: "VCS", ico: "▦", open: false, blocks: 2, agents: 1, emoji: "🌿" },
-            { id: "t-ct", name: "commontext", ico: "✦", open: false, blocks: 1, agents: 0, emoji: "💬" },
-            { id: "t-hero", name: "hero:studio", ico: "★", open: false, blocks: 4, agents: 2, emoji: "🎭" },
-            { id: "t-log", name: "日志", ico: "▤", open: true, blocks: 1, agents: 0, emoji: "📝" },
+            { id: "t-ppt",  name: "PPT",        ico: "▤", open: true,  blocks: 4, agents: 0, agentLive: false, unread: false, emoji: "📊" },
+            { id: "t-ai",   name: "aisessions", ico: "◫", open: true,  blocks: 3, agents: 3, agentLive: true,  unread: true,  emoji: "🧠" },
+            { id: "t-files",name: "Files",      ico: "▥", open: true,  blocks: 3, agents: 1, agentLive: true,  unread: false, emoji: "📁" },
+            { id: "t-vcs",  name: "VCS",        ico: "▦", open: false, blocks: 2, agents: 1, agentLive: false, unread: false, emoji: "🌿" },
+            { id: "t-ct",   name: "commontext", ico: "✦", open: false, blocks: 1, agents: 0, agentLive: false, unread: false, emoji: "💬" },
+            { id: "t-hero", name: "hero:studio",ico: "★", open: false, blocks: 4, agents: 2, agentLive: true,  unread: false, emoji: "🎭" },
+            { id: "t-log",  name: "日志",        ico: "▤", open: true,  blocks: 1, agents: 0, agentLive: false, unread: false, emoji: "📝" },
         ],
-        starred: new Set(),      // 收藏（显式、持久）
-        collapsed: new Set(),    // 收起到更多（隐式，可被打开覆盖）
+        // 收起 = 与 Tab 栏同一个真源 collapsedTabIds（本原型用 Set 模拟）。
+        collapsed: new Set(),
+        // D-A：「有 agent 的」口径。active = 仅活跃/未读 agent；any = 任何 agent 块（含历史）。
+        hasAgentRule: "active",
         activeId: "t-ai",
         collapsedGroups: new Set(),
         moreSectionOpen: false, // 「更多」分区默认折叠（分区模型替代 hideUnopenedTabs 过滤按钮）
@@ -930,25 +968,38 @@ body.annotate .grp-head { outline: 1px dashed rgba(124, 156, 245, 0.5); outline-
 
     const byId = (id) => state.tabs.find((t) => t.id === id);
 
-    /** Tab 栏可见：不是收藏、不是收起、且本次启动打开过（或就是当前激活）。 */
-    function isBarVisible(tab) {
-        if (tab.id === state.activeId) return true;         // 激活优先（口径同 isTabHiddenFromBar）
-        if (state.starred.has(tab.id)) return false;
-        if (state.collapsed.has(tab.id)) return false;
-        return tab.open;
+    /**
+     * 唯一口径：直接镜像真实 tab-more-model.ts 的 isTabHiddenFromBar()。
+     * 优先级：激活 > 未读 agent 点 > 手动收起 > 本次启动未打开。
+     * Tab 栏与 Overview 的「更多」都用它，不再另搞 openedThisLaunch。
+     */
+    function isHiddenFromBar(tab) {
+        if (tab.id === state.activeId) return false;
+        if (tab.unread) return false;
+        if (state.collapsed.has(tab.id)) return true;
+        return !tab.open;
     }
 
-    /** 「更多」里的行：收藏 > 未打开 > 已收起。 */
+    function isBarVisible(tab) {
+        return !isHiddenFromBar(tab);
+    }
+
+    /** D-A：「有 agent 的」是否构成可见理由。 */
+    function hasAgentExempt(tab) {
+        if (tab.agents <= 0) return false;
+        return state.hasAgentRule === "any" ? true : tab.agentLive === true;
+    }
+
+    /** 「更多」里的行：已收起 → 未打开（互斥）。 */
     function moreSections() {
-        const starred = [];
-        const unopened = [];
         const collapsed = [];
+        const unopened = [];
         for (const tab of state.tabs) {
-            if (state.starred.has(tab.id)) { starred.push(tab); continue; }
-            if (state.collapsed.has(tab.id)) { collapsed.push(tab); continue; }
-            if (!tab.open) { unopened.push(tab); }
+            if (groupBucket(tab) !== "more") continue;
+            if (state.collapsed.has(tab.id)) collapsed.push(tab);
+            else unopened.push(tab);
         }
-        return { starred, unopened, collapsed };
+        return { collapsed, unopened };
     }
 
     // ── 渲染：Tab 栏 ────────────────────────────────────────────
@@ -986,8 +1037,8 @@ body.annotate .grp-head { outline: 1px dashed rgba(124, 156, 245, 0.5); outline-
     }
 
     function renderMoreBadge() {
-        const { starred, unopened, collapsed } = moreSections();
-        const total = starred.length + unopened.length + collapsed.length;
+        const { collapsed, unopened } = moreSections();
+        const total = collapsed.length + unopened.length;
         moreBadge.textContent = String(total);
         if (total > 8) searchWrap.style.display = "block";
         else searchWrap.style.display = "none";
@@ -1000,39 +1051,35 @@ body.annotate .grp-head { outline: 1px dashed rgba(124, 156, 245, 0.5); outline-
         const parts = [];
 
         function secRow(label, icon) {
-            return '<div class="more-sec"><span class="' + (icon === "★" ? "star" : "") + '">' + icon + "</span>" + label + "</div>";
+            return '<div class="more-sec"><span>' + icon + "</span>" + label + "</div>";
         }
 
-        function tabRow(tab, kind) {
+        function tabRow(tab) {
             if (q && !tab.name.toLowerCase().includes(q)) return "";
             const dots = [];
             for (let i = 0; i < Math.min(tab.agents, 3); i++) {
                 dots.push('<i class="' + (i === 0 ? "work" : "") + '"></i>');
             }
             return (
-                '<div class="more-row' + (kind === "starred" ? " is-starred" : "") + '" data-row-id="' + tab.id + '">' +
+                '<div class="more-row" data-row-id="' + tab.id + '">' +
                 '<span class="ico">' + tab.ico + "</span>" +
                 '<span class="name">' + tab.name + "</span>" +
                 '<span class="dots">' + dots.join("") + "</span>" +
-                (kind === "starred" ? '<span class="unstar" data-unstar="' + tab.id + '" title="取消收藏">✕</span>' : "") +
+                '<span class="unstar" data-expand="' + tab.id + '" title="移回 Tab 栏">↩</span>' +
                 "</div>"
             );
         }
 
-        if (secs.starred.length) {
-            parts.push(secRow("已收藏 · " + secs.starred.length, "★"));
-            parts.push(secs.starred.map((t) => tabRow(t, "starred")).join(""));
+        if (secs.collapsed.length) {
+            parts.push(secRow("已收起 · " + secs.collapsed.length, "⌄"));
+            parts.push(secs.collapsed.map(tabRow).join(""));
         }
         if (secs.unopened.length) {
             parts.push(secRow("本次启动未打开 · " + secs.unopened.length, "○"));
-            parts.push(secs.unopened.map((t) => tabRow(t, "unopened")).join(""));
-        }
-        if (secs.collapsed.length) {
-            parts.push(secRow("已收起 · " + secs.collapsed.length, "⌄"));
-            parts.push(secs.collapsed.map((t) => tabRow(t, "collapsed")).join(""));
+            parts.push(secs.unopened.map(tabRow).join(""));
         }
         if (!parts.length) {
-            parts.push('<div class="more-empty">没有收起或未打开的 Tab。</div>');
+            parts.push('<div class="more-empty">没有已收起或未打开的 Tab。</div>');
         }
         moreList.innerHTML = parts.join("");
     }
@@ -1048,7 +1095,7 @@ body.annotate .grp-head { outline: 1px dashed rgba(124, 156, 245, 0.5); outline-
                 row.classList.add("is-flash");
                 setTimeout(() => row.classList.remove("is-flash"), 1200);
             } else {
-                toast("这个 Tab 还不在「更多」里 —— 先收藏它");
+                toast("这个 Tab 还不在「更多」里 —— 先收起到更多");
             }
         }
     }
@@ -1066,10 +1113,9 @@ body.annotate .grp-head { outline: 1px dashed rgba(124, 156, 245, 0.5); outline-
 
     morePop.addEventListener("click", (ev) => {
         ev.stopPropagation();
-        const un = ev.target.closest("[data-unstar]");
-        if (un) {
-            const id = un.dataset.unstar;
-            unstarTab(id);
+        const ex = ev.target.closest("[data-expand]");
+        if (ex) {
+            expandTab(ex.dataset.expand);
             return;
         }
         const row = ev.target.closest("[data-row-id]");
@@ -1093,22 +1139,29 @@ body.annotate .grp-head { outline: 1px dashed rgba(124, 156, 245, 0.5); outline-
     };
 
     function statusOf(tab) {
-        if (state.starred.has(tab.id)) return { cls: "tag starred", text: "★ 已收藏" };
-        if (!tab.open) return { cls: "tag unopened", text: "未打开" };
+        if (groupBucket(tab) === "more" && state.collapsed.has(tab.id)) {
+            return { cls: "tag collapsed", text: "已收起" };
+        }
+        if (groupBucket(tab) === "more" && !tab.open) {
+            return { cls: "tag unopened", text: "未打开" };
+        }
+        if (isHiddenFromBar(tab) && hasAgentExempt(tab)) {
+            return { cls: "tag agent", text: "有 agent" };
+        }
         return null;
     }
 
-    /** 分区判定：收藏的、本次启动未打开的 → 「更多」区；其余 → 「打开」区。 */
+    /** 分区判定：只会换桶，不删组 —— 打开区 = Tab 栏可见 ∪ 有 agent。 */
     function groupBucket(tab) {
-        if (state.starred.has(tab.id)) return "more";
-        if (!tab.open) return "more";
-        return "open";
+        if (!isHiddenFromBar(tab)) return "open";
+        if (hasAgentExempt(tab)) return "open";
+        return "more";
     }
 
     function groupSection(tab) {
         const collapsed = state.collapsedGroups.has(tab.id);
         const sec = document.createElement("section");
-        sec.className = "grp" + (collapsed ? " collapsed" : "") + (!tab.open && !state.starred.has(tab.id) ? " dim" : "");
+        sec.className = "grp" + (collapsed ? " collapsed" : "") + (groupBucket(tab) === "more" ? " dim" : "");
         sec.dataset.groupId = tab.id;
 
         const st = statusOf(tab);
@@ -1156,8 +1209,8 @@ body.annotate .grp-head { outline: 1px dashed rgba(124, 156, 245, 0.5); outline-
         groupsEl.innerHTML = "";
         const openTabs = state.tabs.filter((tab) => groupBucket(tab) === "open");
         const moreTabs = state.tabs.filter((tab) => groupBucket(tab) === "more");
-        const starredCount = moreTabs.filter((tab) => state.starred.has(tab.id)).length;
-        const unopenedCount = moreTabs.length - starredCount;
+        const collapsedCount = moreTabs.filter((tab) => state.collapsed.has(tab.id)).length;
+        const unopenedCount = moreTabs.length - collapsedCount;
 
         // 段 1：打开的 Tab（默认全展开）
         const seg1 = document.createElement("div");
@@ -1165,7 +1218,9 @@ body.annotate .grp-head { outline: 1px dashed rgba(124, 156, 245, 0.5); outline-
         seg1.innerHTML =
             '<span class="seg-title">打开的 Tab</span>' +
             '<span class="seg-count">' + openTabs.length + "</span>" +
-            '<span class="seg-sub">本次启动打开过 / 当前激活</span>' +
+            '<span class="seg-sub">Tab 栏可见 / 有 ' +
+                (state.hasAgentRule === "any" ? "任何" : "活跃") +
+                ' agent</span>' +
             '<span class="anno">⑥</span>';
         groupsEl.appendChild(seg1);
         for (const tab of openTabs) {
@@ -1181,7 +1236,7 @@ body.annotate .grp-head { outline: 1px dashed rgba(124, 156, 245, 0.5); outline-
             '<span class="chev">' + (state.moreSectionOpen ? "▼" : "▶") + "</span>" +
             '<span class="seg-title">更多 Tab</span>' +
             '<span class="seg-count">' + moreTabs.length + "</span>" +
-            '<span class="seg-sub"><span class="st">★ 收藏 ' + starredCount + "</span> · 未打开 " + unopenedCount + "</span>" +
+            '<span class="seg-sub">已收起 ' + collapsedCount + " · 未打开 " + unopenedCount + "</span>" +
             '<span class="spacer"></span>' +
             '<span class="seg-sub">' + (state.moreSectionOpen ? "点击收起" : "点击展开") + "</span>";
         seg2.addEventListener("click", () => {
@@ -1197,7 +1252,7 @@ body.annotate .grp-head { outline: 1px dashed rgba(124, 156, 245, 0.5); outline-
             if (moreTabs.length === 0) {
                 const empty = document.createElement("div");
                 empty.className = "seg-tip";
-                empty.textContent = "没有收藏或未打开的 Tab。";
+                empty.textContent = "没有已收起或未打开的 Tab。";
                 groupsEl.appendChild(empty);
             }
         } else {
@@ -1205,8 +1260,8 @@ body.annotate .grp-head { outline: 1px dashed rgba(124, 156, 245, 0.5); outline-
             tip.className = "seg-tip";
             tip.textContent =
                 moreTabs.length === 0
-                    ? "没有收藏或未打开的 Tab。"
-                    : "默认不展示（收藏的 + 本次启动未打开的）。右键上方组头可收藏到「更多」。";
+                    ? "没有已收起或未打开的 Tab。"
+                    : "默认不展示（已收起的 + 本次启动未打开且无 agent 的）。右键上方组头可收起到「更多」。";
             groupsEl.appendChild(tip);
         }
     }
@@ -1217,7 +1272,7 @@ body.annotate .grp-head { outline: 1px dashed rgba(124, 156, 245, 0.5); outline-
         renderOverview();
         const el = groupsEl.querySelector('[data-group-id="' + tabId + '"]');
         if (el == null) {
-            toast("该 Tab 在「打开的 Tab」区 —— 先收藏它才会进「更多」区");
+            toast("该 Tab 在「打开的 Tab」区 —— 先收起到更多才会进「更多」区");
             return;
         }
         el.scrollIntoView({ block: "nearest" });
@@ -1345,10 +1400,9 @@ body.annotate .grp-head { outline: 1px dashed rgba(124, 156, 245, 0.5); outline-
     }
 
     // ── 动作 ────────────────────────────────────────────────────
-    function starTab(id, opts) {
+    function collapseTab(id, opts) {
         const tab = byId(id);
         if (!tab) return;
-        state.starred.add(id);
         state.collapsed.add(id);
         if (state.activeId === id) {
             const next = state.tabs.find((t) => t.id !== id && isBarVisible(t));
@@ -1357,13 +1411,18 @@ body.annotate .grp-head { outline: 1px dashed rgba(124, 156, 245, 0.5); outline-
         renderOverview();
         moreBadge.classList.add("pulse");
         setTimeout(() => moreBadge.classList.remove("pulse"), 520);
-        if (!opts || opts.toast !== false) toast("已收藏「" + tab.name + "」到「更多」");
+        if (!opts || opts.toast !== false) {
+            toast(
+                hasAgentExempt(tab)
+                    ? "已收起到「更多」—— 但它有活跃 agent，会留在打开区直到 agent 结束"
+                    : "已收起「" + tab.name + "」到「更多」"
+            );
+        }
     }
 
-    function unstarTab(id) {
+    function expandTab(id) {
         const tab = byId(id);
         if (!tab) return;
-        state.starred.delete(id);
         state.collapsed.delete(id);
         tab.open = true;
         renderOverview();
@@ -1426,7 +1485,7 @@ body.annotate .grp-head { outline: 1px dashed rgba(124, 156, 245, 0.5); outline-
         document
             .querySelector('[data-group-head="' + tab.id + '"], [data-col-head="' + tab.id + '"]')
             ?.classList.add("ctx");
-        const starred = state.starred.has(tab.id);
+        const collapsed = state.collapsed.has(tab.id);
 
         menuEl.appendChild(title(tab.name));
         menuEl.appendChild(item('<span class="mi">↗</span>打开 Tab', () => {
@@ -1435,10 +1494,10 @@ body.annotate .grp-head { outline: 1px dashed rgba(124, 156, 245, 0.5); outline-
         }));
 
         menuEl.appendChild(sep());
-        if (starred) {
-            menuEl.appendChild(item('<span class="mi">★</span>取消收藏<span class="sub">回到 Tab 栏</span>', () => unstarTab(tab.id), "star"));
+        if (collapsed) {
+            menuEl.appendChild(item('<span class="mi">↩</span>移回 Tab 栏<span class="sub">取消收起</span>', () => expandTab(tab.id)));
         } else {
-            menuEl.appendChild(item('<span class="mi">★</span>收藏到「更多」<span class="sub">隐藏 Tab 栏</span>', () => starTab(tab.id), "star"));
+            menuEl.appendChild(item('<span class="mi">⌄</span>收起到「更多」<span class="sub">Tab 栏同步收进 ⋯</span>', () => collapseTab(tab.id)));
         }
         menuEl.appendChild(item('<span class="mi">⋯</span>查看「更多」区<span class="sub">展开 Overview 分区</span>', () => openMoreSection(tab.id)));
 
@@ -1452,7 +1511,7 @@ body.annotate .grp-head { outline: 1px dashed rgba(124, 156, 245, 0.5); outline-
         placeMenu(ev);
     }
 
-    /** Tab 栏右键：现有菜单（对照，标出与「收藏」的关系）。右键不切激活态。 */
+    /** Tab 栏右键：与 Overview 同一份收起/移回（collapsedTabIds 真源）。右键不切激活态。 */
     function openTabbarMenu(ev, tab) {
         closeMenu();
 
@@ -1460,13 +1519,9 @@ body.annotate .grp-head { outline: 1px dashed rgba(124, 156, 245, 0.5); outline-
         menuEl.appendChild(item('<span class="mi">✎</span>重命名 Tab', () => toast("（现有能力）")));
         menuEl.appendChild(item('<span class="mi">⧉</span>复制 Tab ID', () => toast("已复制：" + tab.id)));
         menuEl.appendChild(sep());
-        menuEl.appendChild(item('<span class="mi">⌄</span>收起到更多<span class="sub">现有</span>', () => {
-            state.collapsed.add(tab.id);
-            renderOverview();
-            toast("已收起到「更多」（未打星）");
-        }));
-        if (!state.starred.has(tab.id)) {
-            menuEl.appendChild(item('<span class="mi star">★</span>收藏到「更多」<span class="sub">本次新增</span>', () => starTab(tab.id), "star"));
+        menuEl.appendChild(item('<span class="mi">⌄</span>收起到更多<span class="sub">与 Overview 同一真源</span>', () => collapseTab(tab.id)));
+        if (state.collapsed.has(tab.id)) {
+            menuEl.appendChild(item('<span class="mi">↩</span>移回 Tab 栏<span class="sub">取消收起</span>', () => expandTab(tab.id)));
         }
         placeMenu(ev);
     }
@@ -1488,8 +1543,11 @@ body.annotate .grp-head { outline: 1px dashed rgba(124, 156, 245, 0.5); outline-
     });
 
     document.getElementById("btn-reset").addEventListener("click", () => {
-        state.starred.clear();
         state.collapsed.clear();
+        state.hasAgentRule = "active";
+        document.querySelectorAll('input[name="rule"]').forEach((el) => {
+            el.checked = el.value === "active";
+        });
         state.collapsedGroups.clear();
         state.activeId = "t-ai";
         state.tabs.forEach((t, i) => { t.open = i < 3 || i === 6; });
@@ -1517,12 +1575,30 @@ body.annotate .grp-head { outline: 1px dashed rgba(124, 156, 245, 0.5); outline-
         syncViewUI();
     });
 
-    // ── 启动：默认先演示一个已收藏的 Tab ─────────────────────────
-    renderOverview();
-    starTab("t-hero", { toast: false });
-
-    // 截图/自检开关：?ctx=1 直接展开组头菜单，?more=1 直接展开「更多」下拉。
+    // ── 启动：默认演示「打开区 = 栏可见 ∪ 有 agent」────
     const params = new URLSearchParams(location.search);
+
+    document.querySelectorAll('input[name="rule"]').forEach((el) => {
+        el.addEventListener("change", () => {
+            if (!el.checked) return;
+            state.hasAgentRule = el.value;
+            renderOverview();
+            toast(
+                "D-A 口径：" +
+                    (el.value === "any" ? "任何 agent 都留在打开区" : "仅活跃/未读 agent 留在打开区")
+            );
+        });
+    });
+
+    if (params.get("rule") === "any") {
+        state.hasAgentRule = "any";
+        const anyEl = document.querySelector('input[name="rule"][value="any"]');
+        if (anyEl) anyEl.checked = true;
+    }
+
+    renderOverview();
+
+    // 截图/自检开关：?ctx=1 直接展开组头菜单，?more=1 直接展开 Tab 栏「更多」下拉。
     if (params.get("view")) {
         state.view = params.get("view");
         renderOverview();
@@ -1536,7 +1612,7 @@ body.annotate .grp-head { outline: 1px dashed rgba(124, 156, 245, 0.5); outline-
         const r = head.getBoundingClientRect();
         openGroupMenu({ clientX: r.left + 54, clientY: r.bottom + 6 }, byId("t-ai"));
     } else if (params.get("more") === "1") {
-        openMorePop("t-hero");
+        openMorePop("t-ct");
     }
 })();
 </script>

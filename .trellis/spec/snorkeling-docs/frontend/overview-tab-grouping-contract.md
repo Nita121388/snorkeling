@@ -100,3 +100,22 @@ setCollapsed({ ...collapsed, [tabId]: !cur });
   **逻辑不得复制**：请求/超时/映射全部来自 `overview-card-send.ts`。
 - 两枚热区必须在 `.session-overview-board-card-actions` 容器内（已 stopPropagation），
   卡片主体点击仍是开详情。
+
+## 11. 看板 Tab 列头右键 = Tab 栏同一份菜单（11-28-overview-board-tab-column-menu）
+
+- 看板 `group="tab"` 的列头（`column.key = "tab:<tabId>"`）挂右键，**直接调真源**
+  `buildTabContextMenu()`（`frontend/app/tab/tabcontextmenu.ts`），**不复制菜单项、不改真源逻辑**；
+  status / provider / project / tags 等派生列不挂（列不是 Tab）。
+- visibility 折算抽纯函数 `overview-board-tab-menu.ts: resolveBoardTabMenuVisibility()`，
+  口径与 `vtabbar.tsx` 逐项一致：`active` / `hasUnreadDot`(getTabsWithUnreadDotsAtom) /
+  `switchTargetTabId`(pickCollapseSwitchTarget，**只对激活 Tab 解析**) /
+  `renameAvailable`（重命名 UI 只在 Tab 栏，已收进 ⋯ 的 Tab 无回调 → 置灰）。
+- 关闭语义逐字复用 vtabbar：`confirmCurrentTabClose` → `confirmCloseTabIfHasContent` →
+  `env.electron.closeTab(workspace.oid, tabId, false)`。
+- **性能约束**：右键 handler 在事件里 `globalStore.get` 读快照，不在渲染期订阅 atom ——
+  收起态/未读点变化不得触发整板重渲染（Wave 2-2 契约）。
+- 收起后看板 Tab 列**不消失**（列 = 有卡的列）：`collapsedTabIds` 只影响 Tab 栏显示，
+  不影响看板列集合。这不是 bug，是「同一意图、两个面各自渲染」的预期。
+- 验证：`overview-board-tab-menu.test.ts`（口径单测）+ `overview-board-column-menu.dom.test.tsx`
+  （接线 DOM）+ 真机台 `scripts/verify/overview-board/verify.mjs` 的
+  `group-tab-column-context-menu-hook` 断言。

@@ -1,0 +1,2 @@
+{"file": ".trellis/spec/snorkeling-docs/frontend/overview-tab-grouping-contract.md", "reason": "Overview Tab 分组契约（组永不消失、过滤器删组权力），列头右键不得破坏"}
+{"file": ".trellis/spec/snorkeling-docs/frontend/component-guidelines.md", "reason": "组件/子组件与 jotai 订阅规范"}
