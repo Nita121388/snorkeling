@@ -357,3 +357,4 @@
 | 2026-11-27 16:38 | tab-agent-status-modes | ❌ 20/23 | launch+reset | `20261127T16365-tab-agent-status-modes` | 71f64e333 |
 | 2026-11-27 16:41 | tab-agent-status-modes | ✅ 23/23（水平 B/C/G + 三主题 + 垂直 hybrid：无重叠、无溢出、轨道横贯） | launch+reset | `20261127T16394-tab-agent-status-modes` | 71f64e333 |
 | 2026-11-28 15:24 | tab-agent-status-modes（可视化选择器 + 宽度档位） | ✅ 34/34 | launch+reset | `20261128T15231-tab-agent-status-modes` | cf19390b9 |
+| 2026-11-28 23:58 | overview-close-block-gap 二次修（跨 tab layout 未 prime + 空 tab 不自愈） | ⏳ 待跑（G7 归 nita；首版真机复测失败已定位并修，回归 571t green，tsc A/B 0 新增） | manual: 非当前 Tab 建 2 块 → 看板 × 一块 → **当场切回**查无空 pane；空 tab 造污 rootnode 后挂载自愈 | `—` | 298ba6d54 |
