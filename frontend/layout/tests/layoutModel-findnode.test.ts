@@ -32,6 +32,7 @@ type ModelOverrides = {
     tabBlockIds?: string[];
     leafs?: LayoutNodeFromTypes[];
     onNodeDelete?: (data: TabLayoutData) => Promise<void>;
+    waveObject?: any;
 };
 
 type LayoutNodeFromTypes = ReturnType<typeof newLayoutNode>;
@@ -58,12 +59,19 @@ function makeUnmountedModel(overrides: ModelOverrides = {}) {
     (model as any).setter = store.set.bind(store);
     (model as any).tabAtom = tabAtom;
     (model as any).leafs = atom<LayoutNodeFromTypes[]>(overrides.leafs ?? []);
-    (model as any).waveObjectAtom = atom(null);
+    // The persisted layout object is the atom backing the model. Persist is mocked below but
+    // still updates rootnode, matching the real persistToBackend/atom write path.
+    const waveObject = overrides.waveObject ?? null;
+    (model as any).waveObjectAtom = atom(waveObject);
     (model as any).localTreeStateAtom = atom(null);
     (model as any).persistDebounceTimer = null;
     (model as any).displayContainerRef = { current: null };
     model.onNodeDelete = overrides.onNodeDelete;
-    const persistSpy = vi.spyOn(model as any, "persistToBackend").mockImplementation(() => {});
+    const persistSpy = vi.spyOn(model as any, "persistToBackend").mockImplementation(() => {
+        if (waveObject != null) {
+            waveObject.rootnode = model.treeState.rootNode;
+        }
+    });
     return { model, persistSpy };
 }
 
@@ -170,6 +178,60 @@ test("cleanupOrphanedBlocks deletes tab-only block ids through onNodeDelete (gho
 
     assert(model.findNodeByBlockIdInTree("keep") != null, "in-layout block should stay");
     assert(deleted.length === 1 && deleted[0].blockId === "ghost", "ghost block should be deleted via onNodeDelete");
+});
+
+test("syncTreeFromWaveObject hydrates an unwatered cross-tab model and does not persist", () => {
+    const leaf = newLayoutNode(undefined, undefined, undefined, { blockId: "b1" });
+    const root = newLayoutNode(FlexDirection.Row, undefined, [leaf]);
+    const { model, persistSpy } = makeUnmountedModel({
+        waveObject: { otype: "layout", oid: "layout-1", rootnode: root, version: 1 },
+    });
+    // Constructor-equivalent state for a tab whose layout object was never primed.
+    assert(model.treeState.rootNode == null, "treeState should start empty");
+
+    model.syncTreeFromWaveObject();
+
+    assert(model.findNodeByBlockIdInTree("b1") === leaf, "sync should hydrate rootnode from the atom");
+    assert(persistSpy.mock.calls.length === 0, "sync must not persist the backend snapshot");
+});
+
+test("syncTreeFromWaveObject leaves an unpersisted local edit alone", () => {
+    const localLeaf = newLayoutNode(undefined, undefined, undefined, { blockId: "local" });
+    const backendLeaf = newLayoutNode(undefined, undefined, undefined, { blockId: "backend" });
+    const { model } = makeUnmountedModel({
+        waveObject: {
+            otype: "layout",
+            oid: "layout-1",
+            rootnode: newLayoutNode(FlexDirection.Row, undefined, [backendLeaf]),
+            version: 1,
+        },
+    });
+    model.treeState = newTreeState(newLayoutNode(FlexDirection.Row, undefined, [localLeaf]));
+    (model as any).persistDebounceTimer = {} as NodeJS.Timeout;
+
+    model.syncTreeFromWaveObject();
+
+    assert(model.findNodeByBlockIdInTree("local") != null, "local edit should survive");
+    assert(model.findNodeByBlockIdInTree("backend") == null, "stale atom must not overwrite it");
+});
+
+test("selfHeal removes dangling nodes from an empty tab and is idempotent", async () => {
+    const dangling = newLayoutNode(undefined, undefined, undefined, { blockId: "dangling" });
+    const root = newLayoutNode(FlexDirection.Row, undefined, [dangling]);
+    const { model, persistSpy } = makeUnmountedModel({
+        tabBlockIds: [],
+        waveObject: { otype: "layout", oid: "layout-1", rootnode: root, version: 1 },
+    });
+
+    await model.selfHeal();
+
+    assert(model.findNodeByBlockIdInTree("dangling") == null, "empty tab's dangling node should be dropped");
+    assert(persistSpy.mock.calls.length === 1, "cleanup should persist once");
+
+    await model.selfHeal();
+
+    assert(persistSpy.mock.calls.length === 1, "second selfHeal should not persist again");
+    assert(model.findNodeByBlockIdInTree("dangling") == null, "selfHeal must stay clean");
 });
 
 test("cleanupOrphanedBlocks does nothing without onNodeDelete when there is no layout-only node", async () => {

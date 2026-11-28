@@ -4,16 +4,17 @@
 import { Block } from "@/app/block/block";
 import { BlockSidebar } from "@/app/block/block-sidebar";
 import { CenteredDiv } from "@/element/quickelems";
-import { ContentRenderer, NodeModel, PreviewRenderer, TileLayout } from "@/layout/index";
+import { ContentRenderer, getLayoutModelForTabById, NodeModel, PreviewRenderer, TileLayout } from "@/layout/index";
 import { getLayoutDataBlockIds } from "@/layout/lib/inlineTabs";
 import { TileLayoutContents } from "@/layout/lib/types";
 import { atoms, createBlock, getApi } from "@/store/global";
 import * as services from "@/store/services";
 import * as WOS from "@/store/wos";
+import { fireAndForget } from "@/util/util";
 import { PLATFORM, PlatformMacOS } from "@/util/platformutil";
 import { atom, useAtomValue } from "jotai";
 import * as React from "react";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { i18n } from "@/i18n/config";
 
@@ -30,6 +31,30 @@ const TabContent = React.memo(({ tabId, noTopPadding }: { tabId: string; noTopPa
     const tabAtom = useMemo(() => WOS.getWaveObjectAtom<Tab>(oref), [oref]);
     const tabData = useAtomValue(tabAtom);
     const tileGapSize = useAtomValue(tileGapSizeAtom);
+
+    // Empty tabs render a placeholder instead of <TileLayout>, so the mount-time cleanup in
+    // registerTileLayout never runs for them — dangling rootnode nodes then stay forever
+    // (real-app T3/T4). Self-heal one level up, for every tab, without blocking render.
+    // The tab object can arrive asynchronously; skip when its layoutstate is not available yet.
+    useEffect(() => {
+        const tab = WOS.getObjectValue<Tab>(oref);
+        const layoutStateId = tab?.layoutstate;
+        if (!layoutStateId) {
+            return;
+        }
+        fireAndForget(async () => {
+            const layoutOref = WOS.makeORef("layout", layoutStateId);
+            // prime first: loadAndPin returns a cached-null atom immediately if a previous
+            // load failed, which would leave the dangling node in place forever.
+            await WOS.primeWaveObjects([layoutOref]);
+            await WOS.loadAndPinWaveObject<LayoutState>(layoutOref);
+            // Do not construct a model for a tab that disappeared while loading.
+            if (WOS.getObjectValue<Tab>(oref) == null) {
+                return;
+            }
+            await getLayoutModelForTabById(tabId)?.selfHeal();
+        });
+    }, [tabId, oref, tabData?.layoutstate]);
 
     const tileLayoutContents = useMemo(() => {
         const renderContent: ContentRenderer = (nodeModel: NodeModel) => {

@@ -1149,3 +1149,18 @@ getNodeByBlockId 恒 null**——2026-11-27 实踩：Overview 看板关非当前
   （`layoutModelHooks.getLayoutModelForTab`），排队的动作永远无人处理。
 - 坑：`treeReducer(action, false)` 是"只改树不落盘"的批量语义，**清理完必须补
   `updateTree + setter(localTreeStateAtom) + persistToBackend`**，否则自愈不持久化、下次挂载复发。
+
+### 跨 tab 判定前必须先 load + sync（2026-11-28 真机复测补充）
+
+`LayoutModel.treeState` 在首次构造时**可能还没水化**：跨 tab 的 layout 对象通常没进 WOS 缓存
+（启动只加载当前 tab 的 layout，Overview prime 只拉 tab + block），`getWaveObjectAtom` 首次读
+触发异步 GetObject、给出 null → 构造函数把 `treeState.rootNode` 初始化成 undefined。
+此时任何依赖 treeState 的跨 tab 判定（`findNodeByBlockIdInTree`、关块 plan、自愈）都会误判。
+
+- 硬规则：**跨 tab 的 LayoutModel 判定前，先 `await WOS.loadAndPinWaveObject(layoutOref)`，
+  再调 `syncTreeFromWaveObject()`**；只在 `getWaveObjectAtom` 已解析后读 tree 才可靠。
+- `syncTreeFromWaveObject()` 只读 atom、不 persist；有未落盘的本地编辑（`persistDebounceTimer`）
+  时不得用旧 atom 覆盖 treeState。
+- 空 tab（`blockids=[]`）不渲染 TileLayout，`registerTileLayout` 里的自愈永远不会跑；
+  需要清理 dangling 时把入口放在 `TabContent` 挂载层，并做成 single-flight，避免与
+  TileLayout 挂载路径并发清同一个节点。

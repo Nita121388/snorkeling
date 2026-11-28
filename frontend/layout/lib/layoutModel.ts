@@ -112,6 +112,11 @@ export class LayoutModel {
      */
     private persistDebounceTimer: NodeJS.Timeout | null;
     /**
+     * Single-flight guard so TabContent mount self-heal and TileLayout register self-heal
+     * do not race on the same dangling nodes.
+     */
+    private selfHealPromise: Promise<void> | null;
+    /**
      * Set of action IDs that have been processed (prevents duplicate processing)
      */
     private processedActionIds: Set<string>;
@@ -284,6 +289,7 @@ export class LayoutModel {
         });
         this.animationTimeS = atom(animationTimeS ?? DefaultAnimationTimeS);
         this.persistDebounceTimer = null;
+        this.selfHealPromise = null;
         this.processedActionIds = new Set();
 
         this.waveObjectAtom = getLayoutStateAtomFromTab(tabAtom, getter);
@@ -402,6 +408,80 @@ export class LayoutModel {
         } else {
             this.updateTree();
         }
+    }
+
+    /**
+     * Rehydrate treeState from the backed layout object.
+     *
+     * Cross-tab blind spot (2026-11-28 real-app retest): a LayoutModel for a non-current
+     * tab is usually constructed on demand by the Overview close flow. At that moment the
+     * layout object has never been primed into the WOS cache — wave.ts only loads the active
+     * tab's layout, and useOverviewBlocks primes tabs + blocks but not layouts. The first
+     * `getWaveObjectAtom(layoutOref)` read starts an async GetObject and yields null, so the
+     * constructor's initializeFromWaveObject() hydrates an EMPTY treeState. Any subsequent
+     * `findNodeByBlockIdInTree()` then misses and the close falls through to delete-block,
+     * leaving the dangling layout node behind. Callers that need to inspect another tab's
+     * tree must await WOS.loadAndPinWaveObject(layoutOref) and then call this method.
+     *
+     * Never persists: the atom is already the backend snapshot. Persisting here would write
+     * the same value back and can race with a real local edit.
+     */
+    syncTreeFromWaveObject(): void {
+        const waveObjState = this.getter(this.waveObjectAtom);
+        if (waveObjState?.rootnode == null) {
+            return;
+        }
+        // A pending local commit means treeState is deliberately ahead of the atom; do not
+        // overwrite it with an older backend snapshot (persistToBackend writes after 100ms).
+        const hasUnpersistedEdit = this.persistDebounceTimer != null;
+        if (!hasUnpersistedEdit) {
+            const current = this.treeState;
+            const isSameTree =
+                current?.rootNode === waveObjState.rootnode &&
+                current?.focusedNodeId === waveObjState.focusednodeid &&
+                current?.magnifiedNodeId === waveObjState.magnifiednodeid &&
+                current?.pendingBackendActions === waveObjState.pendingbackendactions;
+            if (!isSameTree || current?.rootNode == null) {
+                this.treeState = {
+                    rootNode: waveObjState.rootnode,
+                    focusedNodeId: waveObjState.focusednodeid,
+                    magnifiedNodeId: waveObjState.magnifiednodeid,
+                    leafOrder: undefined,
+                    pendingBackendActions: waveObjState.pendingbackendactions,
+                };
+                this.magnifiedNodeId = waveObjState.magnifiednodeid;
+                this.updateTree();
+                this.setter(this.localTreeStateAtom, { ...this.treeState });
+            }
+        }
+    }
+
+    /**
+     * Mount-time self-heal for every tab, including empty tabs.
+     *
+     * TabContent renders the empty-tab placeholder instead of <TileLayout> when
+     * tab.blockids is empty, so `useTileLayout -> registerTileLayout` never runs for those
+     * tabs (the real-app T3/T4 dangling nodes stayed forever). This entry point lives one
+     * level up and is safe without onNodeDelete: the layout-only branch still drops
+     * dangling nodes, while the orphan-block branch stays silent.
+     */
+    selfHeal(): Promise<void> {
+        if (this.selfHealPromise) {
+            return this.selfHealPromise;
+        }
+        this.selfHealPromise = (async () => {
+            this.syncTreeFromWaveObject();
+            // Backend actions queued while the tab was unmounted can still be pending; drain
+            // them before judging which nodes are dangling (same order as TileLayout mount).
+            const waveObj = this.getter(this.waveObjectAtom);
+            if (waveObj?.pendingbackendactions?.length) {
+                await this.processPendingBackendActions();
+            }
+            await this.cleanupOrphanedBlocks();
+        })().finally(() => {
+            this.selfHealPromise = null;
+        });
+        return this.selfHealPromise;
     }
 
     onBackendUpdate() {
@@ -698,17 +778,12 @@ export class LayoutModel {
         // processes it, so the cleanup never ran. Run the same cleanup locally instead:
         // `onNodeDelete` was just registered above, so both directions work (drop dangling
         // layout nodes, delete orphaned block objects).
+        //
+        // Go through selfHeal() (single-flight) because TabContent already runs it for every
+        // tab including empty ones; without the guard both mount paths would delete the same
+        // dangling node twice. Empty tabs skip this block entirely (no TileLayout mount).
         this.updateTree();
-        fireAndForget(async () => {
-            // A cached model can be out of date with the persisted layout object (backend
-            // actions queued while the tab was unmounted — e.g. blocks created by another
-            // client). Drain those first so the cleanup does not judge a stale tree.
-            const waveObj = this.getter(this.waveObjectAtom);
-            if (waveObj?.pendingbackendactions?.length) {
-                await this.processPendingBackendActions();
-            }
-            await this.cleanupOrphanedBlocks();
-        });
+        fireAndForget(() => this.selfHeal());
     }
 
     /**

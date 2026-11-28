@@ -242,7 +242,31 @@ export { planBlockRemoval };
 
 async function closeOverviewBlock(block: OverviewBlock): Promise<void> {
     const staticTabId = globalStore.get(atoms.staticTabId);
-    const layoutModel = block.tabId ? getLayoutModelForTabById(block.tabId) : null;
+    // Real-app retest blind spot (2026-11-28): for a non-current tab the LayoutModel is
+    // constructed on demand here, but its layout object was never primed into WOS (wave.ts
+    // only loads the active tab's layout; useOverviewBlocks primes tabs + blocks only). The
+    // first wave-object atom read starts an async GetObject and yields null, so the model's
+    // treeState is empty even though the persisted rootnode holds the block's layout node.
+    // Load it explicitly before constructing / querying the model, then sync a cached model.
+    if (block.tabId) {
+        const tab = WOS.getObjectValue<Tab>(WOS.makeORef("tab", block.tabId));
+        const layoutStateId = tab?.layoutstate;
+        if (layoutStateId) {
+            const layoutOref = WOS.makeORef("layout", layoutStateId);
+            try {
+                // primeWaveObjects retries a cached-null object; loadAndPin alone returns the
+                // cached value immediately when an earlier GetObject failed.
+                await WOS.primeWaveObjects([layoutOref]);
+                await WOS.loadAndPinWaveObject<LayoutState>(layoutOref);
+            } catch (error) {
+                // A load failure must not block block deletion; the tree lookup below then
+                // sees no node and falls back to the direct delete path.
+                console.warn("closeOverviewBlock: layout load failed", layoutStateId, error);
+            }
+        }
+    }
+    const layoutModel = block.tabId ? (getLayoutModelForTabById(block.tabId) ?? null) : null;
+    layoutModel?.syncTreeFromWaveObject();
     // Tree-based lookup: getNodeByBlockId only sees `leafs`, which stay empty until the tab's
     // TileLayout mounts. For a non-active tab the node lookup would always miss → the plan
     // would fall through to delete-block, which deletes the block object but leaves the layout
@@ -260,7 +284,8 @@ async function closeOverviewBlock(block: OverviewBlock): Promise<void> {
         return;
     }
     if (plan.kind === "layout-close-block") {
-        const tabLayoutModel = getLayoutModelForTabById(plan.tabId);
+        const tabLayoutModel = getLayoutModelForTabById(plan.tabId) ?? null;
+        tabLayoutModel?.syncTreeFromWaveObject();
         if (tabLayoutModel?.findNodeByBlockIdInTree(plan.blockId) != null) {
             await tabLayoutModel.closeBlock(plan.blockId);
             // closeBlock removes the layout node, but the block object deletion normally rides
