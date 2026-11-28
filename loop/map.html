@@ -348,20 +348,66 @@ g.hit:hover .bug-dot{stroke:var(--hover-label);stroke-width:1.5}
 .draft-tag{fill:var(--warn);font:10px var(--mono)}
 .fold-badge{fill:var(--dim);font-weight:600}
 .note-badge{fill:var(--warn);font:600 10px var(--mono)}
+/* 节点 emoji：SVG 里必须显式点名 emoji 字体，否则部分系统回落到单色字形 */
+.node-emoji{font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",var(--sans)}
+/* 卡片头上的 emoji 按钮（点开 picker；没挂 emoji 时是淡色占位） */
+.card-emoji{flex:none;width:30px;height:30px;display:grid;place-items:center;font-size:16px;line-height:1;
+  border:1px solid var(--line2);border-radius:10px;background:var(--panel);color:var(--dim);transition:.16s}
+.card-emoji:hover{border-color:var(--acc);color:var(--txt);background:var(--acc-soft);transform:translateY(-1px)}
+.card-emoji.has{border-color:transparent;background:color-mix(in oklab,var(--card-acc) 16%,transparent)}
+/* emoji picker（卡片上就地选：搜索 / 分组 / 最近 / 自定义） */
+#emojipick{position:fixed;z-index:330;width:308px;
+  background:var(--card-bg);border:1px solid var(--card-line);border-radius:14px;box-shadow:var(--card-shadow);
+  backdrop-filter:blur(20px) saturate(1.5);-webkit-backdrop-filter:blur(20px) saturate(1.5);
+  padding:10px 11px 9px;animation:pop .14s cubic-bezier(.16,1,.3,1)}
+#emojipick.hidden{display:none}
+.ep-head{display:flex;align-items:center;gap:7px;margin-bottom:8px}
+.ep-search{flex:1;min-width:0;background:var(--panel2);border:1.5px solid transparent;color:var(--txt);
+  border-radius:9px;padding:5px 9px;font:12px var(--sans);outline:none;transition:border-color .16s ease,box-shadow .16s ease}
+.ep-search:hover{border-color:var(--line2)}
+.ep-search:focus{border-color:var(--acc);box-shadow:var(--ring);background:var(--panel)}
+.ep-x{flex:none;width:22px;height:22px;display:grid;place-items:center;color:var(--dim);font-size:14px;border-radius:7px}
+.ep-x:hover{color:var(--txt);background:var(--panel2)}
+.ep-tabs{display:flex;gap:3px;margin-bottom:7px;overflow-x:auto;scrollbar-width:none}
+.ep-tabs::-webkit-scrollbar{display:none}
+.ep-tab{flex:none;width:24px;height:24px;display:grid;place-items:center;font-size:13px;line-height:1;border-radius:7px;
+  color:var(--dim);border:1px solid transparent;transition:.14s}
+.ep-tab:hover{background:var(--panel2)}
+.ep-tab.on{background:var(--acc-soft);border-color:var(--acc-line)}
+.ep-body{max-height:236px;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
+.ep-body::-webkit-scrollbar{width:9px}
+.ep-body::-webkit-scrollbar-thumb{background:var(--line2);border-radius:999px;border:3px solid transparent;background-clip:content-box}
+.ep-sec{display:flex;align-items:center;gap:6px;color:var(--dim);font-size:10.5px;font-weight:600;
+  letter-spacing:.3px;margin:6px 0 4px;position:sticky;top:0;background:var(--card-bg);padding:2px 0;z-index:1}
+.ep-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:2px}
+.ep-cell{height:29px;display:grid;place-items:center;font-size:17px;line-height:1;border-radius:7px;
+  font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",var(--sans);transition:.12s}
+.ep-cell:hover{background:var(--panel2);transform:scale(1.14)}
+.ep-cell.on{background:var(--acc-soft);box-shadow:inset 0 0 0 1.5px var(--acc-line)}
+.ep-empty{color:var(--dim);font-size:11.5px;padding:14px 2px;text-align:center;line-height:1.6}
+.ep-foot{display:flex;align-items:center;gap:7px;margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}
+.ep-custom{flex:1;min-width:0;background:var(--panel2);border:1.5px solid transparent;color:var(--txt);
+  border-radius:9px;padding:5px 9px;font:12px var(--sans);outline:none}
+.ep-custom:focus{border-color:var(--acc);box-shadow:var(--ring);background:var(--panel)}
+.ep-btn{flex:none;padding:5px 11px;border:1px solid var(--line2);border-radius:999px;color:var(--mut);
+  background:var(--panel);font-size:11.5px;font-weight:500;transition:.16s}
+.ep-btn:hover{color:var(--txt);border-color:var(--acc);background:var(--acc-soft)}
+.ep-btn.danger:hover{color:var(--err);border-color:var(--err)}
+.ep-err{color:var(--err);font-size:11px;line-height:1.4;margin-top:6px;min-height:0}
 .ins-row{display:flex;justify-content:space-between;gap:10px;padding:7px 0;
   border-bottom:1px solid var(--line);font-size:12px}
 .ins-row b{font-family:var(--mono);color:var(--txt)}
 /* 滚动条 */
-#card::-webkit-scrollbar,#newform::-webkit-scrollbar,#draftbar::-webkit-scrollbar{width:10px}
-#card::-webkit-scrollbar-thumb,#newform::-webkit-scrollbar-thumb,#draftbar::-webkit-scrollbar-thumb{
+#card::-webkit-scrollbar,#newform::-webkit-scrollbar,#draftbar::-webkit-scrollbar,#emojipick .ep-body::-webkit-scrollbar{width:10px}
+#card::-webkit-scrollbar-thumb,#newform::-webkit-scrollbar-thumb,#draftbar::-webkit-scrollbar-thumb,#emojipick .ep-body::-webkit-scrollbar-thumb{
   background:var(--line2);border-radius:999px;border:3px solid transparent;background-clip:content-box}
-#card::-webkit-scrollbar-thumb:hover,#newform::-webkit-scrollbar-thumb:hover,#draftbar::-webkit-scrollbar-thumb:hover{
+#card::-webkit-scrollbar-thumb:hover,#newform::-webkit-scrollbar-thumb:hover,#draftbar::-webkit-scrollbar-thumb:hover,#emojipick .ep-body::-webkit-scrollbar-thumb:hover{
   background:var(--panel3);border:3px solid transparent;background-clip:content-box}
 </style>
 </head>
 <body>
 
-<div class="proto-flag">loop map · build 2026-11-28T13:59:42Z · 12 模块 · 157 功能点 · 102 修改点</div>
+<div class="proto-flag">loop map · build 2026-11-28T15:06:02Z · 12 模块 · 157 功能点 · 102 修改点</div>
 
 <header>
   <div class="brand"><span class="mark"></span><b>Snorkeling</b><span>项目地图</span></div>
@@ -401,11 +447,12 @@ g.hit:hover .bug-dot{stroke:var(--hover-label);stroke-width:1.5}
 <div id="card"></div>
 <div id="newform" class="hidden"></div>
 <div id="noteform" class="hidden"></div>
+<div id="emojipick" class="hidden"></div>
 <div id="draftbar" class="hidden"></div>
 
 <script>
-/* loop map · build 2026-11-28T13:59:42Z
-   loop map · build 2026-11-28T13:59:42Z · 12 模块 · 157 功能点 · 102 修改点
+/* loop map · build 2026-11-28T15:06:02Z
+   loop map · build 2026-11-28T15:06:02Z · 12 模块 · 157 功能点 · 102 修改点
    功能层来自 loop/map/**（人写）；修改点来自 loop/items/*.md（工作项）
    改完重跑 queue map build */
 var TODAY = "2026-11-28";
@@ -452,23 +499,53 @@ driftRatio: function driftRatio(date, range) {
     if (t === null || !range?.span) return 0;
     return (t - range.min) / range.span;
 }}; })();
+var EMOJI_CATALOG = [["😀","嘿嘿","grinning","heihei hh",0,"cheerful cheery face grin"],["😄","大笑","smile","daxiao dx",0,"eye eyes face grin"],["😆","斜眼笑","laughing","xieyanxiao xyx",0,"closed eyes face grinning"],["😂","笑哭了","joy","xiaokule xkl",0,"crying face feels funny"],["😅","苦笑","sweat_smile","kuxiao kx",0,"cold dejected excited face"],["😉","眨眼","wink","zhayan zy",0,"face flirt heartbreaker sexy"],["😊","羞涩微笑","blush","xiuseweixiao xswx",0,"blush eye eyes face"],["😍","花痴","heart_eyes","huachi hc",0,"143 bae eye face"],["😎","墨镜笑脸","sunglasses","mojingxiaolian mjxl",0,"awesome beach bright bro"],["🤔","想一想","thinking","xiangyixiang xyx",0,"chin consider face hmm"],["😐️","冷漠","neutral_face","lengmo lm",0,"awkward blank deadpan expressionless"],["🙄","翻白眼","roll_eyes","fanbaiyan fby",0,"eyeroll eyes face rolling"],["😏","得意","smirk","deyi dy",0,"boss dapper face flirt"],["😌","松了口气","relieved","songlekouqi slkq",0,"calm face peace relief"],["😴","睡着了","sleeping","shuizhaole szl",0,"bed bedtime face good"],["😷","感冒","mask","ganmao gm",0,"cold dentist dermatologist doctor"],["🤓","书呆子脸","nerd_face","shudaizilian sdzl",0,"brainy clever expert face"],["😕","困扰","confused","kunrao kr",0,"befuddled confused confusing dunno"],["😟","担心","worried","danxin dx",0,"anxious butterflies face nerves"],["😦","啊","frowning","a a",0,"caught face frown frowning"],["😧","极度痛苦","anguished","jidutongku jdtk",0,"anguished face forgot scared"],["😲","震惊","astonished","zhenjing zj",0,"astonished cost face no"],["😱","吓死了","scream","xiasile xsl",0,"epic face fear fearful"],["😳","脸红","flushed","lianhong lh",0,"amazed awkward crazy dazed"],["😵","晕头转向","dizzy_face","yuntouzhuanxiang ytzx",0,"crossed-out dead dizzy eyes"],["😠","生气","angry","shengqi sq",0,"anger angry blame face"],["👻","鬼","ghost","gui g",0,"boo creature excited face"],["👽️","外星人","alien","waixingren wxr",0,"creature extraterrestrial face fairy"],["🤖","机器人","robot","jiqiren jqr",0,"face monster"],["💀","头骨","skull","tougu tg",0,"body dead death face"],["🤡","小丑脸","clown_face","xiaochoulian xcl",0,"clown face"],["🥳","聚会笑脸","partying_face","juhuixiaolian jhxl",0,"bday birthday celebrate celebration"],["🥺","恳求的脸","pleading_face","kenqiudelian kqdl",0,"begging big eyes face"],["🤫","安静的脸","shushing_face","anjingdelian ajdl",0,"face quiet shh shush"],["🤭","不说","hand_over_mouth","bushuo bs",0,"face giggle giggling hand"],["🤯","爆炸头","exploding_head","baozhatou bzt",0,"blown explode exploding head"],["🤠","牛仔帽脸","cowboy_hat_face","niuzaimaolian nzml",0,"cowboy cowgirl face hat"],["🤤","流口水","drooling_face","liukoushui lks",0,"drooling face"],["🤐","闭嘴","zipper_mouth_face","bizui bz",0,"face keep mouth quiet"],["🧐","带单片眼镜的脸","monocle_face","daidanpianyanjingdelian ddpyjdl",0,"classy face fancy monocle"],["🤪","滑稽","zany_face","huaji hj",0,"crazy eye eyes face"],["🤩","好崇拜哦","star_struck","haochongbaio hcbo",0,"excited eyes face grinning"],["🥶","冷脸","cold_face","lenglian ll",0,"blue blue-faced cold face"],["🥵","脸发烧","hot_face","lianfashao lfs",0,"dying face feverish heat"],["🥴","头昏眼花","woozy_face","touhunyanhua thyh",0,"dizzy drunk eyes face"],["🥱","打呵欠","yawning_face","daheqian dhq",0,"bedtime bored face goodnight"],["😃","哈哈","smiley","haha hh",0,"awesome big eyes face"],["😁","嘻嘻","grin","xixi xx",0,"beaming eye eyes face"],["🤣","笑得满地打滚","rofl","xiaodemandidagun xdmddg",0,"crying face floor funny"],["🙂","呵呵","slightly_smiling_face","hehe hh",0,"face happy slightly smile"],["🙃","倒脸","upside_down_face","daolian dl",0,"face hehe smile upside-down"],["🫠","融化","melting_face","ronghua rh",0,"disappear dissolve embarrassed face"],["😇","微笑天使","innocent","weixiaotianshi wxts",0,"angel angelic angels blessed"],["🥰","喜笑颜开","smiling_face_with_three_hearts","xixiaoyankai xxyk",0,"3 adore crush face"],["😘","飞吻","kissing_heart","feiwen fw",0,"adorbs bae blowing face"],["😗","亲亲","kissing","qinqin qq",0,"143 date dating face"],["☺️","微笑","relaxed","weixiao wx",0,"face happy outlined relaxed"],["😚","羞涩亲亲","kissing_closed_eyes","xiuseqinqin xsqq",0,"143 bae blush closed"],["😙","微笑亲亲","kissing_smiling_eyes","weixiaoqinqin wxqq",0,"143 closed date dating"],["🥲","含泪的笑脸","smiling_face_with_tear","hanleidexiaolian hldxl",0,"face glad grateful happy"],["😋","好吃","yum","haochi hc",0,"delicious eat face food"],["😛","吐舌","stuck_out_tongue","tushe ts",0,"awesome cool face nice"],["😜","单眼吐舌","stuck_out_tongue_winking_eye","danyantushe dyts",0,"crazy epic eye face"],["😝","眯眼吐舌","stuck_out_tongue_closed_eyes","miyantushe myts",0,"closed eye eyes face"],["🤑","发财","money_mouth_face","facai fc",0,"face money money-mouth mouth"],["🤗","抱抱","hugs","baobao bb",0,"face hands hug hugging"],["🫢","睁眼捂嘴","face_with_open_eyes_and_hand_over_mouth","zhengyanwuzui zywz",0,"amazement awe disbelief embarrass"],["🫣","偷看","face_with_peeking_eye","toukan tk",0,"captivated embarrass eye face"],["🫡","致敬","saluting_face","zhijing zj",0,"face good luck ok"],["🤨","挑眉","raised_eyebrow","tiaomei tm",0,"disapproval disbelief distrust emoji"],["😑","无语","expressionless","wuyu wy",0,"awkward dead expressionless face"],["😶","沉默","no_mouth","chenmo cm",0,"awkward blank expressionless face"],["🫥","虚线脸","dotted_line_face","xuxianlian xxl",0,"depressed disappear dotted face"],["😶‍🌫️","迷茫","face_in_clouds","mimang mm",0,"absentminded clouds face fog"],["😒","不高兴","unamused","bugaoxing bgx",0,"... bored face fine"],["😬","龇牙咧嘴","grimacing","ziyaliezui zylz",0,"awk awkward dentist face"],["😮‍💨","呼气","face_exhaling","huqi hq",0,"blow blowing exhale exhaling"],["🤥","说谎","lying_face","shuohuang sh",0,"face liar lie lying"],["🫨","颤抖","shaking_face","chandou cd",0,"crazy daze earthquake face"],["😔","沉思","pensive","chensi cs",0,"awful bored dejected died"],["😪","困","sleepy","kun k",0,"crying face good night"],["🤒","发烧","face_with_thermometer","fashao fs",0,"face ill sick thermometer"],["🤕","受伤","face_with_head_bandage","shoushang ss",0,"bandage face head-bandage hurt"],["🤢","恶心","nauseated_face","exin ex",0,"face gross nasty nauseated"],["🤮","呕吐","vomiting_face","outu ot",0,"barf ew face gross"],["🤧","打喷嚏","sneezing_face","dapenti dpt",0,"face fever flu gesundheit"],["😵‍💫","晕","face_with_spiral_eyes","yun y",0,"confused dizzy eyes face"],["🥸","伪装的脸","disguised_face","weizhuangdelian wzdl",0,"disguise eyebrow face glasses"],["🫤","郁闷","face_with_diagonal_mouth","yumen ym",0,"confused confusion diagonal disappointed"],["🙁","微微不满","slightly_frowning_face","weiweibuman wwbm",0,"face frown frowning sad"],["👋","挥手","wave","huishou hs",1,"bye cya g2g greetings"],["👌","OK","ok_hand","ok ok",1,"awesome bet dope fleek"],["👍️","拇指向上","+1","muzhixiangshang mzxs",1,"+1 good hand like"],["👎️","拇指向下","-1","muzhixiangxia mzxx",1,"-1 bad dislike down"],["👏","鼓掌","clap","guzhang gz",1,"applause approval awesome clap"],["🙌","举双手","raised_hands","jushuangshou jss",1,"celebration gesture hand hands"],["🤝","握手","handshake","woshou ws",1,"agreement deal hand meeting"],["💪","肌肉","muscle","jirou jr",1,"arm beast bench biceps"],["👈️","反手食指向左指","point_left","fanshoushizhixiangzuozhi fsszxzz",1,"backhand finger hand index"],["👉️","反手食指向右指","point_right","fanshoushizhixiangyouzhi fsszxyz",1,"backhand finger hand index"],["👆️","反手食指向上指","point_up_2","fanshoushizhixiangshangzhi fsszxsz",1,"backhand finger hand index"],["👀","双眼","eyes","shuangyan sy",1,"body eye face googly"],["🧠","脑","brain","nao n",1,"intelligent smart"],["👂️","耳朵","ear","erduo ed",1,"body ears hear hearing"],["👃","鼻子","nose","bizi bz",1,"body noses nosey odor"],["👣","脚印","footprints","jiaoyin jy",1,"barefoot clothing footprint omw"],["🚶","行人","walking","xingren xr",1,"amble gait hike man"],["🏃","跑步者","runner","paobuzhe pbz",1,"fast hurry marathon move"],["💃","跳舞的女人","dancer","tiaowudenüren twdnr",1,"dance dancer dancing elegant"],["🧙","法师","mage","fashi fs",1,"fantasy magic play sorcerer"],["🧑‍💼","白领","office_worker","bailing bl",1,"architect business manager office"],["🧑‍💻","程序员","technologist","chengxuyuan cxy",1,"coder computer developer inventor"],["🧑‍🔬","科学家","scientist","kexuejia kxj",1,"biologist chemist engineer mathematician"],["🧑‍🚀","宇航员","astronaut","yuhangyuan yhy",1,"rocket space"],["🧑‍🏫","老师","teacher","laoshi ls",1,"instructor lecturer professor"],["🧑‍🎓","学生","student","xuesheng xs",1,"graduate"],["👷","建筑工人","construction_worker","jianzhugongren jzgr",1,"build construction fix hardhat"],["🕵️","侦探","detective","zhentan zt",1,"sleuth spy"],["💅","涂指甲油","nail_care","tuzhijiayou tzjy",1,"bored care cosmetics done"],["✍️","写字","writing_hand","xiezi xz",1,"hand write writing"],["🤳","自拍","selfie","zipai zp",1,"camera phone"],["🤚","立起的手背","raised_back_of_hand","liqideshoubei lqdsb",1,"back backhand hand raised"],["🖐️","手掌","raised_hand_with_fingers_splayed","shouzhang sz",1,"finger fingers hand raised"],["✋️","举起手","hand","juqishou jqs",1,"5 five hand high"],["🖖","瓦肯举手礼","vulcan_salute","wakenjushouli wkjsl",1,"finger hand hands salute"],["🫱","向右的手","rightwards_hand","xiangyoudeshou xyds",1,"hand handshake hold reach"],["🫲","向左的手","leftwards_hand","xiangzuodeshou xzds",1,"hand handshake hold left"],["🫳","掌心向下的手","palm_down_hand","zhangxinxiangxiadeshou zxxxds",1,"dismiss down drop dropped"],["🫴","掌心向上的手","palm_up_hand","zhangxinxiangshangdeshou zxxsds",1,"beckon catch come hand"],["🫷","向左推","leftwards_pushing_hand","xiangzuotui xzt",1,"block five halt hand"],["🐶","狗脸","dog","goulian gl",3,"adorbs animal dog face"],["🐱","猫脸","cat","maolian ml",3,"animal cat face kitten"],["🐭","老鼠头","mouse","laoshutou lst",3,"animal face mouse"],["🐹","仓鼠","hamster","cangshu cs",3,"animal face pet"],["🐰","兔子头","rabbit","tuzitou tzt",3,"animal bunny face pet"],["🦊","狐狸","fox_face","huli hl",3,"animal face"],["🐻","熊","bear","xiong x",3,"animal face grizzly growl"],["🐼","熊猫","panda_face","xiongmao xm",3,"animal bamboo face"],["🐨","考拉","koala","kaola kl",3,"animal australia bear down"],["🐯","老虎头","tiger","laohutou lht",3,"animal big cat face"],["🦁","狮子","lion","shizi sz",3,"alpha animal face leo"],["🐮","奶牛头","cow","nainiutou nnt",3,"animal cow face farm"],["🐷","猪头","pig","zhutou zt",3,"animal bacon face farm"],["🐸","青蛙","frog","qingwa qw",3,"animal face"],["🐒","猴子","monkey","houzi hz",3,"animal banana"],["🐔","鸡","chicken","ji j",3,"animal bird ornithology"],["🐧","企鹅","penguin","qie qe",3,"animal antarctica bird ornithology"],["🐦️","鸟","bird","niao n",3,"animal ornithology"],["🦆","鸭子","duck","yazi yz",3,"animal bird ornithology"],["🦅","鹰","eagle","ying y",3,"animal bird ornithology"],["🦉","猫头鹰","owl","maotouying mty",3,"animal bird ornithology wise"],["🦇","蝙蝠","bat","bianfu bf",3,"animal vampire"],["🦈","鲨鱼","shark","shayu sy",3,"animal fish"],["🐬","海豚","dolphin","haitun ht",3,"animal beach flipper ocean"],["🐟️","鱼","fish","yu y",3,"animal dinner fishes fishing"],["🐙","章鱼","octopus","zhangyu zy",3,"animal creature ocean"],["🦀","蟹","crab","xie x",3,"cancer zodiac"],["🐌","蜗牛","snail","woniu wn",3,"animal escargot garden nature"],["🐛","毛毛虫","bug","maomaochong mmc",3,"animal garden insect"],["🦋","蝴蝶","butterfly","hudie hd",3,"insect pretty"],["🐝","蜜蜂","bee","mifeng mf",3,"animal bee bumblebee honey"],["🐢","龟","turtle","gui g",3,"animal terrapin tortoise"],["🐍","蛇","snake","she s",3,"animal bearer ophiuchus serpent"],["🐉","龙","dragon","long l",3,"animal fairy fairytale knights"],["🌵","仙人掌","cactus","xianrenzhang xrz",3,"desert drought nature plant"],["🌻","向日葵","sunflower","xiangrikui xrk",3,"flower outdoors plant sun"],["🌹","玫瑰","rose","meigui mg",3,"beauty elegant flower love"],["🌿","药草","herb","yaocao yc",3,"leaf plant"],["🍀","四叶草","four_leaf_clover","siyecao syc",3,"4 clover four four-leaf"],["🍁","枫叶","maple_leaf","fengye fy",3,"falling leaf maple"],["🐵","猴头","monkey_face","houtou ht",3,"animal banana face monkey"],["🦍","大猩猩","gorilla","daxingxing dxx",3,"animal"],["☕️","热饮","coffee","reyin ry",4,"beverage cafe caffeine chai"],["🍵","热茶","tea","recha rc",4,"beverage cup drink handle"],["🍺","啤酒","beer","pijiu pj",4,"alcohol ale bar beer"],["🍻","干杯","beers","ganbei gb",4,"alcohol bar beer booze"],["🥂","碰杯","clinking_glasses","pengbei pb",4,"celebrate clink clinking drink"],["🧋","珍珠奶茶","bubble_tea","zhenzhunaicha zznc",4,"boba bubble food milk"],["🍹","热带水果饮料","tropical_drink","redaishuiguoyinliao rdsgyl",4,"alcohol bar booze club"],["🥤","带吸管杯","cup_with_straw","daixiguanbei dxgb",4,"cup drink juice malt"],["🥛","一杯奶","milk_glass","yibeinai ybn",4,"drink glass milk"],["🍰","水果蛋糕","cake","shuiguodangao sgdg",4,"cake dessert pastry slice"],["🎂","生日蛋糕","birthday","shengridangao srdg",4,"bday birthday cake celebration"],["🧁","纸杯蛋糕","cupcake","zhibeidangao zbdg",4,"bakery dessert sprinkles sugar"],["🍪","饼干","cookie","binggan bg",4,"chip chocolate dessert sweet"],["🍩","甜甜圈","doughnut","tiantianquan ttq",4,"breakfast dessert donut food"],["🍯","蜂蜜","honey_pot","fengmi fm",4,"barrel bear food honey"],["🍼","奶瓶","baby_bottle","naiping np",4,"babies baby birth born"],["🍔","汉堡","hamburger","hanbao hb",4,"burger eat fast food"],["🍟","薯条","fries","shutiao st",4,"fast food french fries"],["🍕","披萨","pizza","pisa ps",4,"cheese food hungry pepperoni"],["🌭","热狗","hotdog","regou rg",4,"dog frankfurter hot hotdog"],["🥪","三明治","sandwich","sanmingzhi smz",4,"bread"],["🌮","墨西哥卷饼","taco","moxigejuanbing mxgjb",4,"mexican"],["🍜","面条","ramen","miantiao mt",4,"bowl chopsticks food noodle"],["🍝","意粉","spaghetti","yifen yf",4,"food meatballs pasta restaurant"],["🍣","寿司","sushi","shousi ss",4,"food"],["🍱","盒饭","bento","hefan hf",4,"bento box food"],["🍛","咖喱饭","curry","kalifan klf",4,"curry food rice"],["🍚","米饭","rice","mifan mf",4,"cooked food rice"],["🥚","蛋","egg","dan d",4,"breakfast food"],["🍞","面包","bread","mianbao mb",4,"carbs food grain loaf"],["🥨","椒盐卷饼","pretzel","jiaoyanjuanbing jyjb",4,"convoluted twisted"],["🥑","鳄梨","avocado","eli el",4,"food fruit"],["🚀","火箭","rocket","huojian hj",5,"launch rockets space travel"],["✈️","飞机","airplane","feiji fj",5,"aeroplane fly flying jet"],["🚁","直升机","helicopter","zhishengji zsj",5,"copter roflcopter travel vehicle"],["🚋","有轨电车","train","youguidianche ygdc",5,"bus car tram trolley"],["🚇️","地铁","metro","ditie dt",5,"subway travel"],["🚌","公交车","bus","gongjiaoche gjc",5,"school vehicle"],["🚗","汽车","car","qiche qc",5,"car driving vehicle"],["🚕","出租车","taxi","chuzuche czc",5,"cab cabbie car drive"],["🚑️","救护车","ambulance","jiuhuche jhc",5,"emergency vehicle"],["🚒","消防车","fire_engine","xiaofangche xfc",5,"engine fire truck"],["🚢","船","ship","chuan c",5,"boat passenger travel"],["⛵️","帆船","boat","fanchuan fc",5,"boat resort sailing sea"],["🚴","骑自行车","bicyclist","qizixingche qzxc",1,"bicycle bicyclist bike biking"],["🛴","滑板车","kick_scooter","huabanche hbc",5,"kick scooter"],["🗻","富士山","mount_fuji","fushishan fss",5,"fuji mount mountain nature"],["🌐","带经纬线的地球","globe_with_meridians","daijingweixiandediqiu djwxddq",5,"earth globe internet meridians"],["🗺️","世界地图","world_map","shijieditu sjdt",5,"map world"],["🧭","指南针","compass","zhinanzhen znz",5,"direction magnetic navigation orienteering"],["🏠️","房子","house","fangzi fz",5,"building country heart home"],["🏢","办公楼","office","bangonglou bgl",5,"building city cubical job"],["🏥","医院","hospital","yiyuan yy",5,"building doctor medicine"],["🏦","银行","bank","yinhang yh",5,"building"],["🏨","酒店","hotel","jiudian jd",5,"building"],["🏫","学校","school","xuexiao xx",5,"building"],["🏭️","工厂","factory","gongchang gc",5,"building"],["🏰","欧洲城堡","european_castle","ouzhouchengbao ozcb",5,"building european"],["⛺️","帐篷","tent","zhangpeng zp",5,"camping"],["🏖️","沙滩伞","beach_umbrella","shatansan sts",5,"beach umbrella"],["🏝️","无人荒岛","desert_island","wurenhuangdao wrhd",5,"desert island"],["🌅","日出","sunrise","richu rc",5,"morning nature sun"],["🌃","夜晚","night_with_stars","yewan yw",5,"night star stars"],["🌈","彩虹","rainbow","caihong ch",5,"gay genderqueer glbt glbtq"],["⭐️","星星","star","xingxing xx",5,"astronomy medium stars white"],["⚽️","足球","soccer","zuqiu zq",6,"ball football futbol soccer"],["🏀","篮球","basketball","lanqiu lq",6,"ball hoop sport"],["🏈","美式橄榄球","football","meishiganlanqiu msglq",6,"american ball bowl football"],["🎾","网球","tennis","wangqiu wq",6,"ball racquet sport"],["🏐","排球","volleyball","paiqiu pq",6,"ball game"],["🏆️","奖杯","trophy","jiangbei jb",6,"champion champs prize slay"],["🏅","奖牌","medal_sports","jiangpai jp",6,"award gold medal sports"],["🥅","球门","goal_net","qiumen qm",6,"goal net"],["🎲","骰子","game_die","touzi tz",6,"dice die entertainment game"],["🎯","正中靶心的飞镖","dart","zhengzhongbaxindefeibiao zzbxdfb",6,"bull dart direct entertainment"],["🧩","拼图","jigsaw","pintu pt",6,"clue interlocking jigsaw piece"],["♟️","兵","chess_pawn","bing b",6,"chess dupe expendable pawn"],["🎨","调色盘","art","tiaosepan tsp",6,"art artist artsy arty"],["🎭️","表演艺术","performing_arts","biaoyanyishu byys",6,"actor actress art arts"],["🎤","麦克风","microphone","maikefeng mkf",7,"karaoke mic music sing"],["🎧️","耳机","headphones","erji ej",7,"earbud sound"],["🎸","吉他","guitar","jita jt",7,"instrument music strat"],["🎼","乐谱","musical_score","yuepu yp",7,"music musical note score"],["🎈","气球","balloon","qiqiu qq",6,"birthday celebrate celebration"],["🎉","拉炮彩带","tada","lapaocaidai lpcd",6,"awesome birthday celebrate celebration"],["🎊","五彩纸屑球","confetti_ball","wucaizhixieqiu wczxq",6,"ball celebrate celebration confetti"],["🛹","滑板","skateboard","huaban hb",5,"board skate skater wheels"],["🎿","滑雪","ski","huaxue hx",6,"ski snow sport"],["🪁","风筝","kite","fengzheng fz",6,"fly soar"],["🎫","票","ticket","piao p",6,"admission stub"],["🎪","马戏团帐篷","circus_tent","maxituanzhangpeng mxtzp",5,"circus tent"],["🎃","南瓜灯","jack_o_lantern","nanguadeng ngd",6,"celebration halloween jack lantern"],["🎄","圣诞树","christmas_tree","shengdanshu sds",6,"celebration christmas tree"],["🎆","焰火","fireworks","yanhuo yh",6,"boom celebration entertainment yolo"],["🎇","烟花","sparkler","yanhua yh",6,"boom celebration fireworks sparkle"],["🧨","爆竹","firecracker","baozhu bz",6,"dynamite explosive fire fireworks"],["✨️","闪亮","sparkles","shanliang sl",6,"* magic sparkle star"],["🎋","七夕树","tanabata_tree","qixishu qxs",6,"banner celebration japanese tanabata"],["🎍","门松","bamboo","mensong ms",6,"bamboo celebration decoration japanese"],["⌚️","手表","watch","shoubiao sb",5,"clock time"],["📱","手机","iphone","shouji sj",7,"cell communication mobile phone"],["💻️","笔记本电脑","computer","bijibendiannao bjbdn",7,"computer office pc personal"],["🖥️","台式电脑","desktop_computer","taishidiannao tsdn",7,"computer desktop monitor"],["⌨️","键盘","keyboard","jianpan jp",7,"computer"],["🖨️","打印机","printer","dayinji dyj",7,"computer"],["💡","灯泡","bulb","dengpao dp",7,"bulb comic electric idea"],["🔦","手电筒","flashlight","shoudiantong sdt",7,"electric light tool torch"],["🕯️","蜡烛","candle","lazhu lz",7,"light"],["📷️","相机","camera","xiangji xj",7,"photo selfie snap tbt"],["📹️","摄像机","video_camera","shexiangji sxj",7,"camcorder camera tbt video"],["📺️","电视机","tv","dianshiji dsj",7,"tv video"],["📻️","收音机","radio","shouyinji syj",7,"entertainment tbt video"],["🔬","显微镜","microscope","xianweijing xwj",7,"experiment lab science tool"],["🔭","望远镜","telescope","wangyuanjing wyj",7,"contact extraterrestrial science tool"],["📡","卫星天线","satellite","weixingtianxian wxtx",7,"aliens antenna contact dish"],["🔋","电池","battery","dianchi dc",7,"battery"],["🔌","电源插头","electric_plug","dianyuanchatou dyct",7,"electric electricity plug"],["📖","打开的书本","book","dakaideshuben dkdsb",7,"book education fantasy knowledge"],["📓","笔记本","notebook","bijiben bjb",7,"notebook"],["📚️","书","books","shu s",7,"book education fantasy knowledge"],["📒","账本","ledger","zhangben zb",7,"notebook"],["📜","卷轴","scroll","juanzhou jz",7,"paper"],["📄","文件","page_facing_up","wenjian wj",7,"document facing page paper"],["🔖","书签","bookmark","shuqian sq",7,"mark"],["🏷️","标签","label","biaoqian bq",7,"tag"],["💰️","钱袋","moneybag","qiandai qd",7,"bag bank bet billion"],["🪙","硬币","coin","yingbi yb",7,"dollar euro gold metal"],["💸","长翅膀的钱","money_with_wings","changchibangdeqian ccbdq",7,"bank banknote bill billion"],["💳️","信用卡","credit_card","xinyongka xyk",7,"bank card cash charge"],["💹","趋势向上且带有日元符号的图表","chart","qushixiangshangqiedaiyouriyuanfuhaodetubiao qsxsqdyryfhdtb",7,"bank chart currency graph"],["📈","趋势向上的图表","chart_with_upwards_trend","qushixiangshangdetubiao qsxsdtb",7,"chart data graph growth"],["📊","条形图","bar_chart","tiaoxingtu txt",7,"bar chart data graph"],["📆","手撕日历","calendar","shousirili ssrl",7,"calendar tear-off"],["📅","日历","date","rili rl",7,"date"],["⌛️","沙漏","hourglass","shalou sl",5,"done hourglass sand time"],["⏰️","闹钟","alarm_clock","naozhong nz",5,"alarm clock hours hrs"],["⏱️","秒表","stopwatch","miaobiao mb",5,"clock time"],["🔒️","合上的锁","lock","heshangdesuo hsds",7,"closed lock private"],["🔓️","打开的锁","unlock","dakaidesuo dkds",7,"cracked lock open unlock"],["🔑","钥匙","key","yaoshi ys",7,"keys lock major password"],["🔨","锤子","hammer","chuizi cz",7,"home improvement repairs tool"],["🔧","扳手","wrench","banshou bs",7,"home improvement spanner tool"],["⚙️","齿轮","gear","chilun cl",7,"cog cogwheel tool"],["🪛","螺丝刀","screwdriver","luosidao lsd",7,"flathead handy screw tool"],["🔍️","左斜的放大镜","mag","zuoxiedefangdajing zxdfdj",7,"glass lab left left-pointing"],["🔗","链接","link","lianjie lj",7,"links"],["📎","回形针","paperclip","huixingzhen hxz",7,"paperclip"],["✂️","剪刀","scissors","jiandao jd",7,"cut cutting paper tool"],["📌","图钉","pushpin","tuding td",7,"collage pin"],["🖇️","连起来的两个回形针","paperclips","lianqilaidelianggehuixingzhen lqldlghxz",7,"link linked paperclip paperclips"],["🖍️","蜡笔","crayon","labi lb",7,"crayon"],["🧪","试管","test_tube","shiguan sg",7,"chemist chemistry experiment lab"],["⚗️","蒸馏器","alembic","zhengliuqi zlq",7,"chemistry tool"],["💾","软盘","floppy_disk","ruanpan rp",7,"computer disk floppy"],["💽","电脑光盘","minidisc","diannaoguangpan dngp",7,"computer disk minidisk optical"],["💿️","光盘","cd","guangpan gp",7,"blu-ray cd computer disk"],["📦️","包裹","package","baoguo bg",7,"box communication delivery parcel"],["📫️","有待收信件","mailbox","youdaishouxinjian ydsxj",7,"closed communication flag mail"],["📥️","收件箱","inbox_tray","shoujianxiang sjx",7,"box email inbox letter"],["✉️","信封","envelope","xinfeng xf",7,"e-mail email letter"],["📧","电子邮件","e-mail","dianziyoujian dzyj",7,"email letter mail"],["📝","备忘录","memo","beiwanglu bwl",7,"communication media notes pencil"],["✏️","铅笔","pencil2","qianbi qb",7,"pencil"],["💼","公文包","briefcase","gongwenbao gwb",7,"office"],["📁","文件夹","file_folder","wenjianjia wjj",7,"file folder"],["🛒","购物车","shopping_cart","gouwuche gwc",7,"cart shopping trolley"],["🎁","礼物","gift","liwu lw",6,"birthday bow box celebration"],["🔔","铃铛","bell","lingdang ld",7,"break church sound"],["📑","标签页","bookmark_tabs","biaoqianye bqy",7,"bookmark mark marker tabs"],["🗑️","垃圾桶","wastebasket","lajitong ljt",7,"can garbage trash waste"],["🧰","工具箱","toolbox","gongjuxiang gjx",7,"box chest mechanic red"],["🧲","磁铁","magnet","citie ct",7,"attraction horseshoe magnetic negative"],["🔩","螺母与螺栓","nut_and_bolt","luomuyuluoshuan lmyls",7,"bolt home improvement nut"],["🧱","砖","bricks","zhuan z",5,"bricks clay mortar wall"],["⚡️","高压","zap","gaoya gy",5,"danger electric electricity high"],["🔥","火焰","fire","huoyan hy",5,"af burn flame hot"],["🌟","闪亮的星星","star2","shanliangdexingxing sldxx",5,"glittery glow glowing night"],["💥","爆炸","boom","baozha bz",0,"bomb boom collide comic"],["✔️","勾号","heavy_check_mark","gouhao gh",8,"check checked checkmark done"],["✅️","勾号按钮","white_check_mark","gouhaoanniu ghan",8,"button check checked checkmark"],["❌️","叉号","x","chahao ch",8,"cancel cross mark multiplication"],["✖️","乘","heavy_multiplication_x","cheng c",8,"cancel multiplication sign x"],["❓️","红色问号","question","hongsewenhao hswh",8,"? mark punctuation question"],["❗️","红色感叹号","exclamation","hongsegantanhao hsgth",8,"! exclamation mark punctuation"],["❔️","白色问号","grey_question","baisewenhao bswh",8,"? mark outlined punctuation"],["❕️","白色感叹号","grey_exclamation","baisegantanhao bsgth",8,"! exclamation mark outlined"],["💯","一百分","100","yibaifen ybf",0,"100 a+ agree clearly"],["♻️","回收标志","recycle","huishoubiaozhi hsbz",8,"recycle recycling symbol"],["♾️","无穷大","infinity","wuqiongda wqd",8,"forever unbounded universal"],["⚠️","警告","warning","jinggao jg",8,"caution"],["⛔️","禁止通行","no_entry","jinzhitongxing jztx",8,"do entry fail forbidden"],["🚫","禁止","no_entry_sign","jinzhi jz",8,"entry forbidden no not"],["🙅","禁止手势","no_good","jinzhishoushi jzss",1,"forbidden gesture hand no"],["🆗","OK按钮","ok","okanniu okan",8,"button ok okay"],["🆕","new按钮","new","newanniu newan",8,"button new"],["🔝","置顶","top","zhiding zd",8,"arrow homie top up"],["🆙","up按钮","up","upanniu upan",8,"button mark up up!"],["🆒","cool按钮","cool","coolanniu coolan",8,"button cool"],["🆓","免费按钮","free","mianfeianniu mfan",8,"button free"],["💌","情书","love_letter","qingshu qs",0,"heart letter love mail"],["❤️","红心","heart","hongxin hx",0,"emotion heart love red"],["💔","心碎","broken_heart","xinsui xs",0,"break broken crushed emotion"],["💕","两颗心","two_hearts","liangkexin lkx",0,"143 anniversary date dating"],["💖","闪亮的心","sparkling_heart","shanliangdexin sldx",0,"143 emotion excited good"],["💓","心跳","heartbeat","xintiao xt",0,"143 beating cardio emotion"],["💗","搏动的心","heartpulse","bodongdexin bddx",0,"143 emotion excited growing"],["💜","紫心","purple_heart","zixin zx",0,"143 bestest emotion heart"],["💙","蓝心","blue_heart","lanxin lx",0,"143 blue emotion heart"],["💚","绿心","green_heart","lüxin lx",0,"143 emotion green heart"],["💛","黄心","yellow_heart","huangxin hx",0,"143 cardiac emotion heart"],["🧡","橙心","orange_heart","chengxin cx",0,"143 heart orange"],["🖤","黑心","black_heart","heixin hx",0,"black evil heart wicked"],["🟦","蓝色方块","blue_square","lansefangkuai lsfk",8,"blue square"],["🔲","黑色方形按钮","black_square_button","heisefangxinganniu hsfxan",8,"black button geometric square"],["🔳","白色方形按钮","white_square_button","baisefangxinganniu bsfxan",8,"button geometric outlined square"],["🔹","蓝色小菱形","small_blue_diamond","lansexiaolingxing lsxlx",8,"blue diamond geometric small"],["🔷","蓝色大菱形","large_blue_diamond","lansedalingxing lsdlx",8,"blue diamond geometric large"],["🔴","红色圆","red_circle","hongseyuan hsy",8,"circle geometric red"],["⚪️","白色圆","white_circle","baiseyuan bsy",8,"circle geometric white"],["⚫️","黑色圆","black_circle","heiseyuan hsy",8,"black circle geometric"],["☢️","辐射","radioactive","fushe fs",8,"sign"],["⚛️","原子符号","atom_symbol","yuanzifuhao yzfh",8,"atheist atom symbol"],["⚜️","百合花饰","fleur_de_lis","baihehuashi bhhs",8,"knights"],["🆎","AB型血","ab","abxingxue abxx",8,"ab blood button type"],["🔠","输入大写拉丁字母","capital_abcd","shurudaxieladingzimu srdxldzm",8,"abcd input latin letters"],["Ⓜ️","圆圈包围的M","m","yuanquanbaoweidem yqbwdm",8,"circle circled m"],["🅿️","停车按钮","parking","tingcheanniu tcan",8,"button p parking"],["🈂️","日文的“服务费”按钮","sa","riwende“fuwufei”anniu rwd“fwf”an",8,"button charge japanese katakana"],["🚻","卫生间","restroom","weishengjian wsj",8,"bathroom lavatory toilet wc"],["♿️","轮椅标识","wheelchair","lunyibiaoshi lybs",8,"access handicap symbol wheelchair"],["♈️","白羊座","aries","baiyangzuo byz",8,"aries horoscope ram zodiac"],["♊️","双子座","gemini","shuangzizuo szz",8,"gemini horoscope twins zodiac"],["🉑","日文的“可接受”按钮","accept","riwende“kejieshou”anniu rwd“kjs”an",8,"acceptable button ideograph japanese"],["🏧","取款机","atm","qukuanji qkj",8,"atm automated bank cash"],["🚮","倒垃圾","put_litter_in_its_place","daolaji dlj",8,"bin litter litterbin sign"],["🚰","饮用水","potable_water","yinyongshui yys",8,"drinking potable water"],["🚹️","男厕","mens","nance nc",8,"bathroom lavatory man restroom"],["🚺️","女厕","womens","nüce nc",8,"bathroom lavatory restroom room"],["🚼️","宝宝","baby_symbol","baobao bb",8,"baby changing symbol"],["🚾","厕所","wc","cesuo cs",8,"bathroom closet lavatory restroom"],["🛂","护照检查","passport_control","huzhaojiancha hzjc",8,"control passport"],["🛃","海关","customs","haiguan hg",8,"packing"],["🛄","提取行李","baggage_claim","tiquxingli tqxl",8,"arrived baggage bags case"],["🛅","寄存行李","left_luggage","jicunxingli jcxl",8,"baggage case left locker"],["🚸","儿童过街","children_crossing","ertongguojie etgj",8,"child children crossing pedestrian"],["🚳","禁止自行车","no_bicycles","jinzhizixingche jzzxc",8,"bicycle bicycles bike forbidden"],["🚭️","禁止吸烟","no_smoking","jinzhixiyan jzxy",8,"forbidden no not prohibited"],["🚯","禁止乱扔垃圾","do_not_litter","jinzhiluanrenglaji jzlrlj",8,"forbidden litter littering no"],["🚱","非饮用水","non-potable_water","feiyinyongshui fyys",8,"dry non-drinking non-potable prohibited"],["🚷","禁止行人通行","no_pedestrians","jinzhixingrentongxing jzxrtx",8,"forbidden no not pedestrian"],["📵","禁止使用手机","no_mobile_phones","jinzhishiyongshouji jzsysj",8,"cell forbidden mobile no"],["🔞","18禁","underage","18jin 18j",8,"18 age eighteen forbidden"],["☣️","生物危害","biohazard","shengwuweihai swwh",8,"sign"],["⬆️","向上箭头","arrow_up","xiangshangjiantou xsjt",8,"arrow cardinal direction north"],["↗️","右上箭头","arrow_upper_right","youshangjiantou ysjt",8,"arrow direction intercardinal northeast"],["➡️","向右箭头","arrow_right","xiangyoujiantou xyjt",8,"arrow cardinal direction east"],["↘️","右下箭头","arrow_lower_right","youxiajiantou yxjt",8,"arrow direction down-right intercardinal"],["🏁","黑白方格旗","checkered_flag","heibaifanggeqi hbfgq",9,"checkered chequered finish flag"],["🏳️","白旗","white_flag","baiqi bq",9,"flag waving white"],["🏴","黑旗","black_flag","heiqi hq",9,"black flag waving"],["🏳️‍🌈","彩虹旗","rainbow_flag","caihongqi chq",9,"bisexual flag gay genderqueer"],["🏴‍☠️","海盗旗","pirate_flag","haidaoqi hdq",9,"flag jolly pirate plunder"],["🎌","交叉旗","crossed_flags","jiaochaqi jcq",9,"celebration cross crossed flags"],["🇺🇳","旗: 联合国","united_nations","qi: lianheguo q: lhg",9,"UN flag"],["🇨🇳","旗: 中国","cn","qi: zhongguo q: zg",9,"CN flag"],["🇺🇸","旗: 美国","us","qi: meiguo q: mg",9,"US flag"],["🇯🇵","旗: 日本","jp","qi: riben q: rb",9,"JP flag"],["🇩🇪","旗: 德国","de","qi: deguo q: dg",9,"DE flag"],["🇫🇷","旗: 法国","fr","qi: faguo q: fg",9,"FR flag"],["🇬🇧","旗: 英国","gb","qi: yingguo q: yg",9,"GB flag"],["🇪🇺","旗: 欧盟","eu","qi: oumeng q: om",9,"EU flag"]];
+var MAP_EMOJI = (() => ({ labels: {"0":"表情","1":"人物","3":"动物自然","4":"食物","5":"旅行","6":"活动","7":"物件","8":"符号","9":"旗帜"}, icons: {"0":"😀","1":"👋","3":"🐻","4":"🍔","5":"✈️","6":"⚽","7":"💡","8":"✨","9":"🏁"}, normalize: function normalizeEmoji(raw) {
+    const s = String(raw ?? '').trim();
+    if (s === '' || s === 'null') return { value: null };
+    if (!/\p{Extended_Pictographic}|\p{Emoji_Presentation}|\u20E3/u.test(s)) return { error: `不是 emoji：${s}` };
+    let graphemes;
+    try {
+        graphemes = [...new Intl.Segmenter('zh', { granularity: 'grapheme' }).segment(s)].map((g) => g.segment);
+    } catch {
+        graphemes = Array.from(s); // 老环境退化为 code point 切分（够用：emoji 基本在 BMP 外）
+    }
+    if (graphemes.length !== 1) return { error: `emoji 只能是一个字符（现在是 ${graphemes.length} 个）` };
+    return { value: graphemes[0] };
+}, search: function emojiSearch(query, catalog) {
+    const list = catalog ?? EMOJI_CATALOG;
+    const q = String(query ?? '').trim().toLowerCase();
+    const groups = [];
+    for (const e of list) {
+        const hit = !q
+            || e[1].includes(q)
+            || e[2].includes(q)
+            || (e[3] && e[3].includes(q))
+            || (e[5] && e[5].toLowerCase().includes(q));
+        if (!hit) continue;
+        let g = groups.find((x) => x.group === e[4]);
+        if (!g) { g = { group: e[4], items: [] }; groups.push(g); }
+        g.items.push(e);
+    }
+    return groups;
+} }))();
 var featureDate = MAP_LAYOUT.featureDate, timelineSpan = MAP_LAYOUT.timelineSpan, moduleDrift = MAP_LAYOUT.moduleDrift, driftRatio = MAP_LAYOUT.driftRatio;
 var LOOP_TYPES = ["bug","fix-small","docs","chore","question","feature","redesign","new-surface","arch"];
 var LOOP_SEVERITIES = ["S0","S1","S2","S3"];
 var LOOP_PRIORITIES = ["P0","P1","P2","P3"];
 var MODULES = [
-  {"id":"agents","title":"Agent 会话与控制","order":3},
-  {"id":"aisessions","title":"AI Sessions","order":4},
-  {"id":"commontext","title":"CommonText / 属性 / 同步","order":9},
-  {"id":"engineering","title":"工程流程 / loop / 验证","order":12},
-  {"id":"files","title":"Files / Editor / Preview","order":6},
-  {"id":"identity-release","title":"品牌与发布","order":2},
-  {"id":"overview","title":"会话总览与看板","order":5},
-  {"id":"persona","title":"Persona / Hero","order":10},
-  {"id":"platform","title":"调度 / 稳定性 / i18n","order":11},
-  {"id":"vcs","title":"版本控制","order":7},
-  {"id":"wave-core","title":"Wave 继承基线","order":1},
-  {"id":"workspace","title":"Tab / 布局 / 主题","order":8}
+  {"id":"agents","title":"Agent 会话与控制","order":3,"emoji":"🤖"},
+  {"id":"aisessions","title":"AI Sessions","order":4,"emoji":"🗂️"},
+  {"id":"commontext","title":"CommonText / 属性 / 同步","order":9,"emoji":"📝"},
+  {"id":"engineering","title":"工程流程 / loop / 验证","order":12,"emoji":"🛠️"},
+  {"id":"files","title":"Files / Editor / Preview","order":6,"emoji":"📁"},
+  {"id":"identity-release","title":"品牌与发布","order":2,"emoji":"🚀"},
+  {"id":"overview","title":"会话总览与看板","order":5,"emoji":"🧭"},
+  {"id":"persona","title":"Persona / Hero","order":10,"emoji":"🎭"},
+  {"id":"platform","title":"调度 / 稳定性 / i18n","order":11,"emoji":"⚙️"},
+  {"id":"vcs","title":"版本控制","order":7,"emoji":"🌿"},
+  {"id":"wave-core","title":"Wave 继承基线","order":1,"emoji":"🌊"},
+  {"id":"workspace","title":"Tab / 布局 / 主题","order":8,"emoji":"🪟"}
 ];
 var RELEASES = [
   {"v":"0.0.1","date":"2026-04-19"},
@@ -483,163 +560,163 @@ var RELEASES = [
   {"v":"upstream-v0.14.5-beta.2","date":"2026-04-16"}
 ];
 var FEATURES = [
-  {"id":"acs","title":"ACS 会话控制","module":"agents","parent":"agent-workflow","status":"building","introduced":"2026-11-21","target":null,"deprecated":null,"releases":[],"note":"loop 工作项细分功能点（保留原 id，items/*.md 的 feature: 引用不变）。"},
-  {"id":"agent-access","title":"Agent Access / MCP","module":"agents","parent":"agent-workflow","status":"shipped","introduced":"2026-11-08","target":null,"deprecated":null,"releases":[],"note":"scoped token、MCP stdio、ui/block/tab 命令与审计限流。"},
-  {"id":"agent-block","title":"独立 Agent Block","module":"agents","parent":"agent-workflow","status":"shipped","introduced":"2026-08-31","target":null,"deprecated":null,"releases":[],"note":"专用块类型与 Agent 会话承载。"},
-  {"id":"agent-card","title":"Agent 卡与状态 chip","module":"agents","parent":"agent-workflow","status":"building","introduced":"2026-11-06","target":null,"deprecated":null,"releases":[],"note":"loop 工作项细分功能点（保留原 id，items/*.md 的 feature: 引用不变）。"},
-  {"id":"agent-catalog","title":"Agent Catalog 单一事实源","module":"agents","parent":"agent-workflow","status":"shipped","introduced":"2026-10-23","target":null,"deprecated":null,"releases":[],"note":"profile 与模型目录收敛为单一数据源。"},
-  {"id":"agent-context","title":"终端上下文智能继承","module":"agents","parent":"agent-workflow","status":"shipped","introduced":"2026-04-17","target":null,"deprecated":null,"releases":[],"note":"按当前/最近终端连接与 cwd 启动 Agent。"},
-  {"id":"agent-control","title":"程序化 Agent 控制面","module":"agents","parent":"agent-workflow","status":"shipped","introduced":"2026-11-02","target":null,"deprecated":null,"releases":[],"note":"session live/get/list、card get/set、patch 管线。"},
-  {"id":"agent-dispatch","title":"派发队列与三段回执","module":"agents","parent":"agent-workflow","status":"shipped","introduced":"2026-11-21","target":null,"deprecated":null,"releases":[],"note":"服务端状态机、就绪门、hook 确认与统一入口。"},
-  {"id":"agent-entry","title":"右侧 Agent 入口","module":"agents","parent":"agent-workflow","status":"shipped","introduced":"2026-04-17","target":null,"deprecated":null,"releases":[],"note":"Terminal 与 Files 之间新增 Agent 快捷入口。"},
-  {"id":"agent-files-context","title":"Files 路径参与启动","module":"agents","parent":"agent-workflow","status":"shipped","introduced":"2026-04-18","target":null,"deprecated":null,"releases":[],"note":"聚焦文件/目录路径参与 Agent 启动上下文。"},
-  {"id":"agent-hover-card","title":"Agent 悬浮卡","module":"agents","parent":"agent-workflow","status":"shipped","introduced":"2026-09-09","target":null,"deprecated":null,"releases":[],"note":"inline tab / BlockBar hover 卡与 live model 富化。"},
-  {"id":"agent-inline-edit","title":"Agent 卡内联编辑","module":"agents","parent":"agent-workflow","status":"shipped","introduced":"2026-11-01","target":null,"deprecated":null,"releases":[],"note":"Note 行内编辑、弹窗编辑与整卡放大。"},
-  {"id":"agent-launch-send","title":"wsh agent launch / send","module":"agents","parent":"agent-workflow","status":"shipped","introduced":"2026-11-18","target":null,"deprecated":null,"releases":[],"note":"程序化创建 agent block 与投递文本，MCP 同源。"},
-  {"id":"agent-path-links","title":"Agent 路径链接","module":"agents","parent":"agent-workflow","status":"shipped","introduced":"2026-11-24","target":null,"deprecated":null,"releases":[],"note":"OSC8 file:// 链接、脏路径修复与 Search In Files 兜底。"},
-  {"id":"agent-profiles","title":"Agent Profile 配置","module":"agents","parent":"agent-workflow","status":"shipped","introduced":"2026-04-17","target":null,"deprecated":null,"releases":[],"note":"codex/claude/gemini/opencode profile、命令/模型/环境变量配置。"},
-  {"id":"agent-resume-control","title":"按会话恢复 Agent","module":"agents","parent":"agent-workflow","status":"shipped","introduced":"2026-11-22","target":null,"deprecated":null,"releases":[],"note":"agent resume + session mark 写入口。"},
-  {"id":"agent-resume","title":"Agent 会话自动续接","module":"agents","parent":"agent-workflow","status":"shipped","introduced":"2026-04-18","target":null,"deprecated":null,"releases":[],"note":"Codex/Claude session id 解析、持久化与 resume。"},
-  {"id":"agent-roundtrip","title":"Agent roundtrip","module":"agents","parent":"agent-workflow","status":"shipped","introduced":"2026-11-22","target":null,"deprecated":null,"releases":[],"note":"send --wait-reply 等回合完成并收回复。"},
-  {"id":"agent-status-ack","title":"状态 ack 与跨视图同步","module":"agents","parent":"agent-workflow","status":"shipped","introduced":"2026-07-22","target":null,"deprecated":null,"releases":[],"note":"per-block ack、inline tab / overview / term 共用状态。"},
-  {"id":"agent-status","title":"Agent 状态报告","module":"agents","parent":"agent-workflow","status":"shipped","introduced":"2026-06-01","target":null,"deprecated":null,"releases":[],"note":"显式状态点、phase、ack、done-unread、watchdog stale/error。"},
-  {"id":"agent-target-picker","title":"多终端目标选择器","module":"agents","parent":"agent-workflow","status":"shipped","introduced":"2026-04-17","target":null,"deprecated":null,"releases":[],"note":"多终端/混合环境弹出选择器，避免误启动。"},
-  {"id":"agent-workflow","title":"Agent 工作流","module":"agents","parent":null,"status":"shipped","introduced":"2026-04-17","target":null,"deprecated":null,"releases":[],"note":"从右侧入口到上下文继承、profile、状态与控制面的完整工作流。"},
-  {"id":"agentsend","title":"派发与回执","module":"agents","parent":"agent-workflow","status":"building","introduced":"2026-11-23","target":null,"deprecated":null,"releases":[],"note":"loop 工作项细分功能点（保留原 id，items/*.md 的 feature: 引用不变）。"},
-  {"id":"ai-sessions","title":"AI Sessions 会话工作台","module":"aisessions","parent":null,"status":"shipped","introduced":"2026-05-05","target":null,"deprecated":null,"releases":[],"note":"本机 Codex/Claude/OpenCode/Pi 会话浏览、检索、批注、属性与恢复。"},
-  {"id":"app-isolation","title":"应用身份与运行路径隔离","module":"identity-release","parent":null,"status":"shipped","introduced":"2026-04-17","target":null,"deprecated":null,"releases":[],"note":"独立 app id、配置/缓存/运行路径与更新地址。"},
-  {"id":"base-view","title":"Obsidian .base 查看器","module":"files","parent":"files-workflow","status":"shipped","introduced":"2026-08-14","target":null,"deprecated":null,"releases":[],"note":".base 表格/筛选视图与内部 preview plugin registry。"},
-  {"id":"block-minimize","title":"区块最小化与悬浮管理","module":"workspace","parent":"workspace-tabs","status":"shipped","introduced":"2026-04-20","target":null,"deprecated":null,"releases":[],"note":"最小化块、浮动按钮、预览/恢复/删除。"},
-  {"id":"block-sidebar","title":"Block Sidebar","module":"workspace","parent":"workspace-tabs","status":"shipped","introduced":"2026-09-01","target":null,"deprecated":null,"releases":[],"note":"最小化区块侧栏。"},
-  {"id":"ccswitch-isolation","title":"cc-switch 每块隔离","module":"agents","parent":"agent-workflow","status":"shipped","introduced":"2026-07-21","target":null,"deprecated":null,"releases":[],"note":"Claude/Codex/OpenCode/Pi 每块独立 vendor 配置目录。"},
-  {"id":"ci-release","title":"三平台 CI/CD 与 Snorkeling Release","module":"identity-release","parent":null,"status":"shipped","introduced":"2026-04-17","target":null,"deprecated":null,"releases":[],"note":"GitHub Actions 构建 macOS/Linux/Windows，snorkeling-v tag 发布。"},
-  {"id":"commontext-compose","title":"CommonText Compose","module":"commontext","parent":"commontext-suite","status":"shipped","introduced":"2026-07-16","target":null,"deprecated":null,"releases":[],"note":"发送到聚焦终端与 compose 弹窗雏形。"},
-  {"id":"commontext-editor","title":"CommonText 编辑器体验","module":"commontext","parent":"commontext-suite","status":"shipped","introduced":"2026-11-14","target":null,"deprecated":null,"releases":[],"note":"快捷收起、属性默认折叠、持久草稿自动保存。"},
-  {"id":"commontext-image-paste","title":"CommonText 贴图","module":"commontext","parent":"commontext-suite","status":"shipped","introduced":"2026-10-19","target":null,"deprecated":null,"releases":[],"note":"compose editor 粘贴图片。"},
-  {"id":"commontext-search","title":"CommonText 分页搜索","module":"commontext","parent":"commontext-suite","status":"shipped","introduced":"2026-07-05","target":null,"deprecated":null,"releases":[],"note":"paged common-text search 与 header hover。"},
-  {"id":"commontext-send","title":"CommonText 发送到 Agent","module":"commontext","parent":"commontext-suite","status":"shipped","introduced":"2026-11-10","target":null,"deprecated":null,"releases":[],"note":"目标选择器、聚焦块/新建二选一、后台异步发送。"},
-  {"id":"commontext-suite","title":"CommonText 内容与数据工作流","module":"commontext","parent":null,"status":"shipped","introduced":"2026-07-16","target":null,"deprecated":null,"releases":[],"note":"Compose、标签、属性、发送与同步。"},
-  {"id":"commontext-sync-metadata","title":"CommonText 同步元数据","module":"commontext","parent":"commontext-suite","status":"shipped","introduced":"2026-11-07","target":null,"deprecated":null,"releases":[],"note":"createdBy/origin/rev/deletedat + 迁移 + 过滤。"},
-  {"id":"commontext-sync","title":"CommonText 实时推送","module":"commontext","parent":"commontext-suite","status":"shipped","introduced":"2026-11-16","target":null,"deprecated":null,"releases":[],"note":"WebSocket rev 通知、保存即触发、timer 兜底。"},
-  {"id":"commontext-tags","title":"CommonText 标签结构化","module":"commontext","parent":"commontext-suite","status":"shipped","introduced":"2026-11-14","target":null,"deprecated":null,"releases":[],"note":"tags 结构化权威、读路径惰性迁移、属性区标签。"},
-  {"id":"conn-picker","title":"连接下拉","module":"agents","parent":"agent-workflow","status":"building","introduced":"2026-11-17","target":null,"deprecated":null,"releases":[],"note":"loop 工作项细分功能点（保留原 id，items/*.md 的 feature: 引用不变）。"},
-  {"id":"copy-block-tab","title":"区块复制到其他 Tab","module":"workspace","parent":"workspace-tabs","status":"shipped","introduced":"2026-04-20","target":null,"deprecated":null,"releases":[],"note":"复制到指定/新 Tab 并保留 meta 与视图。"},
-  {"id":"copy-context","title":"Copy Context","module":"files","parent":"files-workflow","status":"shipped","introduced":"2026-04-18","target":null,"deprecated":null,"releases":[],"note":"复制绝对路径、行号与选中代码片段。"},
-  {"id":"copy-for-agent","title":"CopyForAgent","module":"commontext","parent":"commontext-suite","status":"shipped","introduced":"2026-11-10","target":null,"deprecated":null,"releases":[],"note":"终端失败、VCS 冲突、同步诊断、CommonText 冲突复制给 Agent。"},
-  {"id":"dev-workflow","title":"工程流程与可验证交付","module":"engineering","parent":null,"status":"shipped","introduced":"2026-10-04","target":null,"deprecated":null,"releases":[],"note":"Trellis、真机验证、loop 台账与项目地图。"},
-  {"id":"editor-search-replace","title":"编辑器搜索与替换","module":"files","parent":"files-workflow","status":"shipped","introduced":"2026-04-18","target":null,"deprecated":null,"releases":[],"note":"搜索跳转、大小写/整词/正则、单项/全部替换。"},
-  {"id":"emoji-persona","title":"Emoji Persona","module":"agents","parent":"agent-workflow","status":"shipped","introduced":"2026-10-29","target":null,"deprecated":null,"releases":[],"note":"session/provider/block 三档 emoji 人格与品牌 logo。"},
-  {"id":"emoji-pref","title":"Emoji 偏好","module":"agents","parent":"agent-workflow","status":"building","introduced":"2026-11-19","target":null,"deprecated":null,"releases":[],"note":"loop 工作项细分功能点（保留原 id，items/*.md 的 feature: 引用不变）。"},
-  {"id":"empty-tab-guide","title":"空 Tab 引导","module":"workspace","parent":"workspace-tabs","status":"shipped","introduced":"2026-11-11","target":null,"deprecated":null,"releases":[],"note":"新建 Tab 不再自动建 Terminal，改为空态引导。"},
-  {"id":"files-card-git","title":"Files Card Git 信息","module":"files","parent":"files-workflow","status":"shipped","introduced":"2026-11-02","target":null,"deprecated":null,"releases":[],"note":"Files 悬浮卡显示分支与未提交变更。"},
-  {"id":"files-directional-open","title":"定向打开目标","module":"files","parent":"files-workflow","status":"shipped","introduced":"2026-04-18","target":null,"deprecated":null,"releases":[],"note":"当前/左/右/上/下目标区域打开文件或目录。"},
-  {"id":"files-explorer","title":"Files Explorer 增强","module":"files","parent":"files-workflow","status":"shipped","introduced":"2026-04-20","target":null,"deprecated":null,"releases":[],"note":"目录树、自然排序、隐藏文件、新建/重命名/删除。"},
-  {"id":"files-vcs-markers","title":"目录树 VCS 变动标记","module":"files","parent":"files-workflow","status":"shipped","introduced":"2026-11-05","target":null,"deprecated":null,"releases":[],"note":"文件名着色与行尾 M/U/D。"},
-  {"id":"files-workflow","title":"Files 文件工作流","module":"files","parent":null,"status":"shipped","introduced":"2026-04-18","target":null,"deprecated":null,"releases":[],"note":"定向打开、Copy Context、编辑器增强与 Files Explorer。"},
-  {"id":"floating-copy-paste","title":"浮动 Copy / Paste","module":"workspace","parent":"workspace-tabs","status":"shipped","introduced":"2026-04-19","target":null,"deprecated":null,"releases":[],"note":"应用级浮动复制粘贴快捷动作。"},
-  {"id":"folder-index-badges","title":"文件夹索引徽标与装饰协议","module":"files","parent":"files-workflow","status":"shipped","introduced":"2026-11-24","target":null,"deprecated":null,"releases":[],"note":"index.md 状态表、词表泛化、agent 刷新入口。"},
-  {"id":"folder-multi-move","title":"文件夹多选与 Cut/Move","module":"files","parent":"files-workflow","status":"shipped","introduced":"2026-08-17","target":null,"deprecated":null,"releases":[],"note":"预览树文件夹多选、剪切/移动到指定目录。"},
-  {"id":"fsmonitor-guard","title":"fsmonitor 常驻 daemon 收口","module":"platform","parent":"platform-stability","status":"shipped","introduced":"2026-11-20","target":null,"deprecated":null,"releases":[],"note":"内部 git 调用禁用 fsmonitor daemon。"},
-  {"id":"hero-identity","title":"Hero 登场身份","module":"persona","parent":"persona-system","status":"shipped","introduced":"2026-11-16","target":null,"deprecated":null,"releases":[],"note":"据点根级 AGENTS.md CHARTER 摘要注入与 Header 身份显示。"},
-  {"id":"hero-rename","title":"Persona → Hero 改名","module":"persona","parent":"persona-system","status":"shipped","introduced":"2026-11-14","target":null,"deprecated":null,"releases":[],"note":"磁盘布局、CLI、settings、RPC 与 UI 词汇统一为 Hero。"},
-  {"id":"hero-scheduler","title":"Hero 定时执行","module":"persona","parent":"persona-system","status":"shipped","introduced":"2026-11-23","target":null,"deprecated":null,"releases":[],"note":"hero home cwd、block meta 注入与 Overview 定时区。"},
-  {"id":"i18n","title":"双进程 i18n 全量迁移","module":"platform","parent":"platform-stability","status":"shipped","introduced":"2026-11-14","target":null,"deprecated":null,"releases":[],"note":"i18next dual-process、auto/en/zh、CI gate。"},
-  {"id":"image-lightbox","title":"图片放大灯箱","module":"files","parent":"files-workflow","status":"shipped","introduced":"2026-08-14","target":null,"deprecated":null,"releases":[],"note":"图片放大、右键菜单、光标定位编辑与块插入按钮。"},
-  {"id":"inline-tab-lock","title":"Inline Tab 锁定","module":"workspace","parent":"workspace-tabs","status":"shipped","introduced":"2026-08-10","target":null,"deprecated":null,"releases":[],"note":"锁定与关闭其他/全部（锁定除外）。"},
-  {"id":"inline-tab-overflow","title":"Inline Tab Overflow「更多」","module":"workspace","parent":"workspace-tabs","status":"shipped","introduced":"2026-09-18","target":null,"deprecated":null,"releases":[],"note":"非激活 Tab 收进 more pill。"},
-  {"id":"inline-tabs","title":"Inline Tabs 引擎","module":"workspace","parent":"workspace-tabs","status":"shipped","introduced":"2026-06-22","target":null,"deprecated":null,"releases":[],"note":"布局树、瓦片核心与 block/header/tab 接线。"},
-  {"id":"launch-at-login","title":"Launch at Login","module":"identity-release","parent":null,"status":"shipped","introduced":"2026-05-08","target":null,"deprecated":null,"releases":[],"note":"应用菜单控制开机登录后自动启动 Snorkeling。"},
-  {"id":"light-theme-rework","title":"浅色主题层次重做","module":"workspace","parent":"workspace-tabs","status":"shipped","introduced":"2026-10-27","target":null,"deprecated":null,"releases":[],"note":"浅色层次与更多收纳语义对齐。"},
-  {"id":"loop-workflow","title":"loop 台账与夜班","module":"engineering","parent":"dev-workflow","status":"shipped","introduced":"2026-11-05","target":null,"deprecated":null,"releases":[],"note":"工作项、门凭据、事件流、取件契约与交接。"},
-  {"id":"markdown-export","title":"Markdown 导出 HTML/PDF","module":"files","parent":"files-workflow","status":"shipped","introduced":"2026-09-03","target":null,"deprecated":null,"releases":[],"note":"Markdown 导出与块侧栏完善。"},
-  {"id":"markdown-image-assets","title":"Markdown 贴图自动落盘","module":"files","parent":"files-workflow","status":"shipped","introduced":"2026-08-15","target":null,"deprecated":null,"releases":[],"note":"编辑块粘贴图片自动落 assets/ 并插入 Markdown 引用。"},
-  {"id":"markdown-list-assist","title":"Markdown 有序列表辅助","module":"files","parent":"files-workflow","status":"shipped","introduced":"2026-04-18","target":null,"deprecated":null,"releases":[],"note":"列表项上移/下移、自动重编号与视觉反馈。"},
-  {"id":"md-properties","title":"Obsidian Properties 渲染","module":"files","parent":"files-workflow","status":"shipped","introduced":"2026-08-15","target":null,"deprecated":null,"releases":[],"note":"Markdown frontmatter 属性卡片只读渲染。"},
-  {"id":"monochrome-theme","title":"Monochrome 主题","module":"workspace","parent":"workspace-tabs","status":"shipped","introduced":"2026-07-11","target":null,"deprecated":null,"releases":[],"note":"黑白主题与 token 化。"},
-  {"id":"move-tab-window","title":"Move Tab to New Window","module":"workspace","parent":"workspace-tabs","status":"shipped","introduced":"2026-04-18","target":null,"deprecated":null,"releases":[],"note":"Tab 移到新窗口与移回。"},
-  {"id":"open-obsidian","title":"Open in Obsidian","module":"files","parent":"files-workflow","status":"shipped","introduced":"2026-07-09","target":null,"deprecated":null,"releases":[],"note":"从文件/预览路径用 Obsidian 打开笔记。"},
-  {"id":"open-vscode","title":"Open VS Code Here","module":"files","parent":"files-workflow","status":"shipped","introduced":"2026-04-19","target":null,"deprecated":null,"releases":[],"note":"Files 右键用 VS Code 打开本地目录/文件，支持 URI/CLI/系统 fallback。"},
-  {"id":"opencode-pi-provider","title":"OpenCode / Pi Provider","module":"agents","parent":"agent-workflow","status":"shipped","introduced":"2026-08-03","target":null,"deprecated":null,"releases":[],"note":"内置 profile、vendor 注入与 session 解析。"},
-  {"id":"overview-board","title":"Overview 看板","module":"overview","parent":null,"status":"shipped","introduced":"2026-11-05","target":null,"deprecated":null,"releases":[],"note":"按 Agent 状态分列的卡片墙，支持 Tab/Provider 分组。"},
-  {"id":"overview-card-actions","title":"看板卡片动作","module":"overview","parent":"overview-board","status":"shipped","introduced":"2026-11-08","target":null,"deprecated":null,"releases":[],"note":"关闭/删除会话、彻底删除与定位到块。"},
-  {"id":"overview-composer","title":"看板就地发送","module":"overview","parent":"overview-board","status":"shipped","introduced":"2026-11-22","target":null,"deprecated":null,"releases":[],"note":"卡片展开 composer、派发/等回复/失败重试。"},
-  {"id":"overview-drag","title":"看板跨 Tab 拖拽","module":"overview","parent":"overview-board","status":"shipped","introduced":"2026-11-23","target":null,"deprecated":null,"releases":[],"note":"Agent 卡拖到目标 Tab/折叠组头执行移动。"},
-  {"id":"overview-fusion","title":"看板卡与列表融合","module":"overview","parent":"overview-board","status":"shipped","introduced":"2026-11-24","target":null,"deprecated":null,"releases":[],"note":"会话方块条共用组件、常驻发送状态、输入记忆。"},
-  {"id":"overview-groups","title":"看板分组与卡片信息架构","module":"overview","parent":"overview-board","status":"shipped","introduced":"2026-11-07","target":null,"deprecated":null,"releases":[],"note":"目录/标签分组、chip、迷你时间线与甘特。"},
-  {"id":"overview-new-agent","title":"看板新建 Agent 卡","module":"overview","parent":"overview-board","status":"shipped","introduced":"2026-11-20","target":null,"deprecated":null,"releases":[],"note":"Tab 下直接新建 Agent 卡与居中弹窗。"},
-  {"id":"paste-hint","title":"粘贴提示","module":"workspace","parent":"workspace-tabs","status":"shipped","introduced":"2026-04-19","target":null,"deprecated":null,"releases":[],"note":"复制后点击可编辑区域显示 Paste 提示。"},
-  {"id":"path-hub","title":"Files 路径中枢","module":"files","parent":"files-workflow","status":"shipped","introduced":"2026-10-22","target":null,"deprecated":null,"releases":[],"note":"从 group + 菜单打开路径中枢。"},
-  {"id":"perf-hardening","title":"性能整改（Wave 0-3）","module":"platform","parent":"platform-stability","status":"building","introduced":"2026-11-26","target":null,"deprecated":null,"releases":[],"note":"内存泄漏、WebSocket 路由、SQLite/WAL 调优、重型视图懒加载、渲染虚拟化、入口 chunk 布局、后端 CPU/IO 分摊。"},
-  {"id":"persona-block","title":"名册 Block 与登场","module":"persona","parent":"persona-system","status":"shipped","introduced":"2026-11-13","target":null,"deprecated":null,"releases":[],"note":"persona:// 名册、🎭 widget、hover 登场与 AISessions 分组。"},
-  {"id":"persona-core","title":"Persona 核心与创建","module":"persona","parent":"persona-system","status":"shipped","introduced":"2026-11-12","target":null,"deprecated":null,"releases":[],"note":"scaffold、CLI、自创建 propose 闸门与两步向导。"},
-  {"id":"persona-journal","title":"Persona Journal 记忆","module":"persona","parent":"persona-system","status":"shipped","introduced":"2026-11-13","target":null,"deprecated":null,"releases":[],"note":"写入器、提议制记忆、蒸馏与精确回滚。"},
-  {"id":"persona-sync","title":"Persona 跨机同步","module":"persona","parent":"persona-system","status":"shipped","introduced":"2026-11-13","target":null,"deprecated":null,"releases":[],"note":"rootdir 单仓、relocate、journal 轮转与冲突合并。"},
-  {"id":"persona-system","title":"Persona / Hero 体系","module":"persona","parent":null,"status":"shipped","introduced":"2026-11-12","target":null,"deprecated":null,"releases":[],"note":"数据地基、创建、名册、跨机同步、记忆与登场。"},
-  {"id":"platform-stability","title":"调度 / 稳定性 / i18n","module":"platform","parent":null,"status":"shipped","introduced":"2026-07-11","target":null,"deprecated":null,"releases":[],"note":"跨平台安装、远程传输、定时任务、i18n 与 wavesrv 稳定性。"},
-  {"id":"preview-save-conflict","title":"预览编辑冲突保护","module":"files","parent":"files-workflow","status":"shipped","introduced":"2026-08-20","target":null,"deprecated":null,"releases":[],"note":"文件编辑保存冲突保护，避免覆盖外部修改。"},
-  {"id":"project-map","title":"项目地图","module":"engineering","parent":"dev-workflow","status":"shipped","introduced":"2026-11-25","target":null,"deprecated":null,"releases":[],"note":"功能点 × 修改点 × 计划；queue map / next / serve。"},
-  {"id":"properties","title":"属性体系","module":"commontext","parent":"property-system","status":"building","introduced":"2026-11-11","target":null,"deprecated":null,"releases":[],"note":"loop 工作项细分功能点（保留原 id，items/*.md 的 feature: 引用不变）。"},
-  {"id":"property-scope","title":"属性范围与 UI 候选","module":"commontext","parent":"property-system","status":"shipped","introduced":"2026-11-11","target":null,"deprecated":null,"releases":[],"note":"会话/Agent/全局三档范围、新值自动追加候选。"},
-  {"id":"property-system","title":"属性系统","module":"commontext","parent":"commontext-suite","status":"shipped","introduced":"2026-10-31","target":null,"deprecated":null,"releases":[],"note":"Notion 式属性、模板、AI 生成/应用。"},
-  {"id":"remote-upload-watchdog","title":"远程慢链路自适应上传","module":"platform","parent":"platform-stability","status":"shipped","introduced":"2026-08-03","target":null,"deprecated":null,"releases":[],"note":"adaptive upload watchdog/deadline，Tailscale 慢链路保护。"},
-  {"id":"repo-commits","title":"Repo Commits","module":"vcs","parent":"vcs-workflow","status":"shipped","introduced":"2026-04-19","target":null,"deprecated":null,"releases":[],"note":"仓库提交列表与 in-app SSH link open。"},
-  {"id":"sched-task","title":"定时任务","module":"platform","parent":"scheduled-tasks","status":"building","introduced":"2026-11-19","target":null,"deprecated":null,"releases":[],"note":"loop 工作项细分功能点（保留原 id，items/*.md 的 feature: 引用不变）。"},
-  {"id":"scheduled-task-agent","title":"定时任务 Agent 化","module":"platform","parent":"scheduled-tasks","status":"shipped","introduced":"2026-11-20","target":null,"deprecated":null,"releases":[],"note":"CLI/MCP 创建、headless/建块双模式、启动补跑。"},
-  {"id":"scheduled-task-modal","title":"定时任务管理弹窗","module":"platform","parent":"scheduled-tasks","status":"shipped","introduced":"2026-11-23","target":null,"deprecated":null,"releases":[],"note":"CommonText 同款弹窗与工具栏入口。"},
-  {"id":"scheduled-tasks","title":"定时任务","module":"platform","parent":"platform-stability","status":"shipped","introduced":"2026-09-08","target":null,"deprecated":null,"releases":[],"note":"后端调度、持久化、前端视图、headless runner 与 widget 入口。"},
-  {"id":"search-in-files","title":"跨 Tab Search In Files","module":"files","parent":"files-workflow","status":"shipped","introduced":"2026-10-24","target":null,"deprecated":null,"releases":[],"note":"跨 Tab 查找并打开文件。"},
-  {"id":"selection-copy","title":"选区复制浮层","module":"workspace","parent":"workspace-tabs","status":"shipped","introduced":"2026-04-19","target":null,"deprecated":null,"releases":[],"note":"终端/预览/文本选区复制浮层。"},
-  {"id":"selection-search","title":"选中文本搜索文件","module":"files","parent":"files-workflow","status":"shipped","introduced":"2026-04-18","target":null,"deprecated":null,"releases":[],"note":"解析 file:line/路径/代码引用并搜索目标。"},
-  {"id":"session-details","title":"会话详情与定位","module":"aisessions","parent":"ai-sessions","status":"building","introduced":"2026-11-18","target":null,"deprecated":null,"releases":[],"note":"loop 工作项细分功能点（保留原 id，items/*.md 的 feature: 引用不变）。"},
-  {"id":"session-overview","title":"Session Overview 面板","module":"aisessions","parent":"ai-sessions","status":"shipped","introduced":"2026-05-10","target":null,"deprecated":null,"releases":[],"note":"工作区级 Agent/session 区块总览与实时摘要。"},
-  {"id":"sessions-annotations","title":"会话批注（时间线 + 写入口）","module":"aisessions","parent":"ai-sessions","status":"shipped","introduced":"2026-10-26","target":null,"deprecated":null,"releases":[],"note":"rail + 悬浮卡 + 编辑器 + 跳转 + AI 审计；annotate 写入口（默认 draft · hash 门禁 · 不覆盖人写）。"},
-  {"id":"sessions-browser","title":"Sessions 浏览器","module":"aisessions","parent":"ai-sessions","status":"shipped","introduced":"2026-05-05","target":null,"deprecated":null,"releases":[],"note":"来源筛选、搜索、列表/详情、大纲、mark/note/delete/resume。"},
-  {"id":"sessions-chat","title":"Sessions Chat / GUI","module":"aisessions","parent":"ai-sessions","status":"shipped","introduced":"2026-08-18","target":null,"deprecated":null,"releases":[],"note":"Pi RPC、SSE 流式对话与 New Chat GUI。"},
-  {"id":"sessions-live-registry","title":"Live Session Registry","module":"aisessions","parent":"ai-sessions","status":"shipped","introduced":"2026-09-06","target":null,"deprecated":null,"releases":[],"note":"live registry、turn persistence handoff 与智能开块。"},
-  {"id":"sessions-opencode-pi","title":"Sessions OpenCode / Pi","module":"aisessions","parent":"ai-sessions","status":"shipped","introduced":"2026-08-03","target":null,"deprecated":null,"releases":[],"note":"OpenCode SQLite 只读与 Pi JSONL v3 树解析。"},
-  {"id":"sessions-origin","title":"Origin 切换与跨机合并视图","module":"aisessions","parent":"ai-sessions","status":"shipped","introduced":"2026-10-31","target":null,"deprecated":null,"releases":[],"note":"origin 全量路由、Edit origins、All machines 合并视图。"},
-  {"id":"sessions-path-filter","title":"Sessions 路径筛选","module":"aisessions","parent":"ai-sessions","status":"shipped","introduced":"2026-07-24","target":null,"deprecated":null,"releases":[],"note":"按项目路径筛选与会话导航。"},
-  {"id":"sessions-progressive-read","title":"渐进式会话读取","module":"aisessions","parent":"ai-sessions","status":"shipped","introduced":"2026-11-18","target":null,"deprecated":null,"releases":[],"note":"session info/users/turns/turn RPC。"},
-  {"id":"sessions-properties","title":"Notion 式属性系统","module":"aisessions","parent":"ai-sessions","status":"shipped","introduced":"2026-10-31","target":null,"deprecated":null,"releases":[],"note":"自定义属性、模板、AI 生成/应用、范围与排序。"},
-  {"id":"sessions-sqlite","title":"Sessions SQLite 存储","module":"aisessions","parent":"ai-sessions","status":"shipped","introduced":"2026-06-14","target":null,"deprecated":null,"releases":[],"note":"会话索引与元数据落到 SQLite。"},
-  {"id":"sessions-subagent-tree","title":"子代理树","module":"aisessions","parent":"ai-sessions","status":"shipped","introduced":"2026-10-21","target":null,"deprecated":null,"releases":[],"note":"Pi 子代理按磁盘布局分类折叠成父子树。"},
-  {"id":"snorkeling-brand","title":"Snorkeling 独立品牌","module":"identity-release","parent":null,"status":"shipped","introduced":"2026-04-17","target":null,"deprecated":null,"releases":[],"note":"应用名、图标、README、关于页与发布仓库切到 Snorkeling。"},
-  {"id":"sync-conflict","title":"同步冲突检测与 AI 解决","module":"commontext","parent":"commontext-suite","status":"shipped","introduced":"2026-11-08","target":null,"deprecated":null,"releases":[],"note":"双边内容冲突、复制给 AI、写回解决。"},
-  {"id":"sync-engine","title":"CommonText 同步引擎","module":"commontext","parent":"commontext-suite","status":"shipped","introduced":"2026-11-08","target":null,"deprecated":null,"releases":[],"note":"folder/server transport、常驻 GUI 引擎、Sync now。"},
-  {"id":"sync-transports","title":"三 Transport 与基线选择","module":"commontext","parent":"commontext-suite","status":"shipped","introduced":"2026-11-08","target":null,"deprecated":null,"releases":[],"note":"folder/server/git transport 与 local/remote wins。"},
-  {"id":"tab-collapse-more","title":"Tab 收起到更多","module":"workspace","parent":"workspace-tabs","status":"shipped","introduced":"2026-11-17","target":null,"deprecated":null,"releases":[],"note":"右键收起到更多、跨 renderer 同步、收起并切走。"},
-  {"id":"tab-system","title":"Tab 栏","module":"workspace","parent":"workspace-tabs","status":"building","introduced":"2026-11-05","target":null,"deprecated":null,"releases":[],"note":"loop 工作项细分功能点（保留原 id，items/*.md 的 feature: 引用不变）。"},
-  {"id":"theme-picker","title":"App Theme 选择器","module":"workspace","parent":"workspace-tabs","status":"shipped","introduced":"2026-07-10","target":null,"deprecated":null,"releases":[],"note":"hover 预览的主题选择器。"},
-  {"id":"trellis","title":"Trellis 工作流","module":"engineering","parent":"dev-workflow","status":"shipped","introduced":"2026-10-04","target":null,"deprecated":null,"releases":[],"note":"任务、PRD、设计、实现与门链工件。"},
-  {"id":"updater","title":"自动更新与版本派生","module":"identity-release","parent":null,"status":"shipped","introduced":"2026-04-19","target":null,"deprecated":null,"releases":[],"note":"semver tag、updater metadata、错误提示与版本派生。"},
-  {"id":"vcs-blocks","title":"VCS / History / Diff 三块","module":"vcs","parent":"vcs-workflow","status":"shipped","introduced":"2026-04-18","target":null,"deprecated":null,"releases":[],"note":"仓库面板、单文件 diff 与文件历史。"},
-  {"id":"vcs-branch-management","title":"分支管理 UI","module":"vcs","parent":"vcs-workflow","status":"shipped","introduced":"2026-09-13","target":null,"deprecated":null,"releases":[],"note":"切换/创建/删除/过滤分支与 RPC。"},
-  {"id":"vcs-history-swimlane","title":"History 泳道提交图","module":"vcs","parent":"vcs-workflow","status":"shipped","introduced":"2026-11-15","target":null,"deprecated":null,"releases":[],"note":"%P/%D/%ae 数据层与泳道布局。"},
-  {"id":"vcs-multi-repo","title":"多仓切换","module":"vcs","parent":"vcs-workflow","status":"shipped","introduced":"2026-09-10","target":null,"deprecated":null,"releases":[],"note":"multi-repo switcher、history tab、open all repos。"},
-  {"id":"vcs-progress-card","title":"统一操作进度卡","module":"vcs","parent":"vcs-workflow","status":"shipped","introduced":"2026-09-21","target":null,"deprecated":null,"releases":[],"note":"commit/push/pull/fetch 统一进度与错误反馈。"},
-  {"id":"vcs-remote-jump","title":"远程项目跳转","module":"vcs","parent":"vcs-workflow","status":"shipped","introduced":"2026-11-10","target":null,"deprecated":null,"releases":[],"note":"Repo Header ↗、upstream 与 commit 跳远端。"},
-  {"id":"vcs-remote-sync","title":"VCS 远端同步","module":"vcs","parent":"vcs-workflow","status":"shipped","introduced":"2026-04-18","target":null,"deprecated":null,"releases":[],"note":"Git fetch/pull/push、SVN update 与 ahead/behind。"},
-  {"id":"vcs-repo-actions","title":"仓库右键与 Files 集成","module":"vcs","parent":"vcs-workflow","status":"shipped","introduced":"2026-04-18","target":null,"deprecated":null,"releases":[],"note":"复制路径/URL、打开远端、Files 右键 VCS 入口。"},
-  {"id":"vcs-three-tabs","title":"VCS 三 Tab 面板","module":"vcs","parent":"vcs-workflow","status":"shipped","introduced":"2026-09-04","target":null,"deprecated":null,"releases":[],"note":"changes / branches / history 面板重设计。"},
-  {"id":"vcs-workflow","title":"VCS 版本控制工作流","module":"vcs","parent":null,"status":"shipped","introduced":"2026-04-18","target":null,"deprecated":null,"releases":[],"note":"VCS / File History / File Diff / Repo Commits 与远程操作。"},
-  {"id":"verify-harness","title":"真机验证台","module":"engineering","parent":"dev-workflow","status":"shipped","introduced":"2026-11-04","target":null,"deprecated":null,"releases":[],"note":"observe → oracle → loop 的机器可判定验证基础设施。"},
-  {"id":"wave-ai","title":"Wave AI","module":"wave-core","parent":null,"status":"shipped","introduced":"2026-04-16","target":null,"deprecated":null,"releases":[],"note":"Wave 上游继承能力，fork 时已存在：上下文感知 AI、文件操作、BYOK 与本地模型。"},
-  {"id":"wave-command-blocks","title":"Command Blocks","module":"wave-core","parent":null,"status":"shipped","introduced":"2026-04-16","target":null,"deprecated":null,"releases":[],"note":"Wave 上游继承能力，fork 时已存在：隔离并监控单个命令。"},
-  {"id":"wave-connected-files","title":"连接间文件管理","module":"wave-core","parent":null,"status":"shipped","introduced":"2026-04-16","target":null,"deprecated":null,"releases":[],"note":"Wave 上游继承能力，fork 时已存在：wsh file 在本地/远程 SSH 间复制同步。"},
-  {"id":"wave-connections","title":"远程连接管理","module":"wave-core","parent":null,"status":"shipped","introduced":"2026-04-16","target":null,"deprecated":null,"releases":[],"note":"Wave 上游继承能力，fork 时已存在：一键建立带终端与文件系统的远程连接。"},
-  {"id":"wave-customization","title":"外观定制","module":"wave-core","parent":null,"status":"shipped","introduced":"2026-04-16","target":null,"deprecated":null,"releases":[],"note":"Wave 上游继承能力，fork 时已存在：Tab 主题、终端样式、背景图。"},
-  {"id":"wave-editor","title":"内置远程编辑器","module":"wave-core","parent":null,"status":"shipped","introduced":"2026-04-16","target":null,"deprecated":null,"releases":[],"note":"Wave 上游继承能力，fork 时已存在：语法高亮与远程文件编辑。"},
-  {"id":"wave-layout","title":"可拖拽 Block 布局","module":"wave-core","parent":null,"status":"shipped","introduced":"2026-04-16","target":null,"deprecated":null,"releases":[],"note":"Wave 上游继承能力，fork 时已存在：终端、编辑器、浏览器、AI 块的拖拽组织与全屏切换。"},
-  {"id":"wave-preview","title":"丰富文件预览","module":"wave-core","parent":null,"status":"shipped","introduced":"2026-04-16","target":null,"deprecated":null,"releases":[],"note":"Wave 上游继承能力，fork 时已存在：Markdown、图片、视频、PDF、CSV、目录预览。"},
-  {"id":"wave-secrets","title":"安全密钥存储","module":"wave-core","parent":null,"status":"shipped","introduced":"2026-04-16","target":null,"deprecated":null,"releases":[],"note":"Wave 上游继承能力，fork 时已存在：系统密钥后端与跨 SSH 凭据访问。"},
-  {"id":"wave-ssh","title":"持久化 SSH","module":"wave-core","parent":null,"status":"shipped","introduced":"2026-04-16","target":null,"deprecated":null,"releases":[],"note":"Wave 上游继承能力，fork 时已存在：远程会话跨断网/重启恢复并自动重连。"},
-  {"id":"wave-terminal","title":"本地终端","module":"wave-core","parent":null,"status":"shipped","introduced":"2026-04-16","target":null,"deprecated":null,"releases":[],"note":"Wave 上游继承能力，fork 时已存在：终端会话与命令执行。"},
-  {"id":"wave-wsh","title":"wsh 命令系统","module":"wave-core","parent":null,"status":"shipped","introduced":"2026-04-16","target":null,"deprecated":null,"releases":[],"note":"Wave 上游继承能力，fork 时已存在：工作区 CLI 与跨会话数据共享。"},
-  {"id":"wavesrv-memory","title":"wavesrv 内存限制","module":"platform","parent":"platform-stability","status":"shipped","introduced":"2026-11-19","target":null,"deprecated":null,"releases":[],"note":"GOMEMLIMIT 默认 1GiB，可环境变量覆盖。"},
-  {"id":"wavesrv-respawn","title":"wavesrv crash respawn","module":"platform","parent":"platform-stability","status":"shipped","introduced":"2026-11-19","target":null,"deprecated":null,"releases":[],"note":"崩溃后重启 wavesrv，不再直接退出 App。"},
-  {"id":"workspace-tabs","title":"Tab / Block / 布局工作流","module":"workspace","parent":null,"status":"shipped","introduced":"2026-04-18","target":null,"deprecated":null,"releases":[],"note":"窗口拆分、区块移动、inline tabs、主题与溢出管理。"},
-  {"id":"wsh-auto-install","title":"Windows wsh 自动安装","module":"platform","parent":"platform-stability","status":"shipped","introduced":"2026-07-11","target":null,"deprecated":null,"releases":[],"note":"Windows wsh 安装硬化与目录创建。"},
-  {"id":"wysiwyg","title":"WYSIWYG / Block Editor","module":"files","parent":"files-workflow","status":"shipped","introduced":"2026-08-31","target":null,"deprecated":null,"releases":[],"note":"块类型、Markdown transform、表格与就地编辑。"}
+  {"id":"acs","title":"ACS 会话控制","module":"agents","parent":"agent-workflow","status":"building","introduced":"2026-11-21","target":null,"deprecated":null,"releases":[],"note":"loop 工作项细分功能点（保留原 id，items/*.md 的 feature: 引用不变）。","emoji":null},
+  {"id":"agent-access","title":"Agent Access / MCP","module":"agents","parent":"agent-workflow","status":"shipped","introduced":"2026-11-08","target":null,"deprecated":null,"releases":[],"note":"scoped token、MCP stdio、ui/block/tab 命令与审计限流。","emoji":null},
+  {"id":"agent-block","title":"独立 Agent Block","module":"agents","parent":"agent-workflow","status":"shipped","introduced":"2026-08-31","target":null,"deprecated":null,"releases":[],"note":"专用块类型与 Agent 会话承载。","emoji":null},
+  {"id":"agent-card","title":"Agent 卡与状态 chip","module":"agents","parent":"agent-workflow","status":"building","introduced":"2026-11-06","target":null,"deprecated":null,"releases":[],"note":"loop 工作项细分功能点（保留原 id，items/*.md 的 feature: 引用不变）。","emoji":null},
+  {"id":"agent-catalog","title":"Agent Catalog 单一事实源","module":"agents","parent":"agent-workflow","status":"shipped","introduced":"2026-10-23","target":null,"deprecated":null,"releases":[],"note":"profile 与模型目录收敛为单一数据源。","emoji":null},
+  {"id":"agent-context","title":"终端上下文智能继承","module":"agents","parent":"agent-workflow","status":"shipped","introduced":"2026-04-17","target":null,"deprecated":null,"releases":[],"note":"按当前/最近终端连接与 cwd 启动 Agent。","emoji":null},
+  {"id":"agent-control","title":"程序化 Agent 控制面","module":"agents","parent":"agent-workflow","status":"shipped","introduced":"2026-11-02","target":null,"deprecated":null,"releases":[],"note":"session live/get/list、card get/set、patch 管线。","emoji":null},
+  {"id":"agent-dispatch","title":"派发队列与三段回执","module":"agents","parent":"agent-workflow","status":"shipped","introduced":"2026-11-21","target":null,"deprecated":null,"releases":[],"note":"服务端状态机、就绪门、hook 确认与统一入口。","emoji":null},
+  {"id":"agent-entry","title":"右侧 Agent 入口","module":"agents","parent":"agent-workflow","status":"shipped","introduced":"2026-04-17","target":null,"deprecated":null,"releases":[],"note":"Terminal 与 Files 之间新增 Agent 快捷入口。","emoji":null},
+  {"id":"agent-files-context","title":"Files 路径参与启动","module":"agents","parent":"agent-workflow","status":"shipped","introduced":"2026-04-18","target":null,"deprecated":null,"releases":[],"note":"聚焦文件/目录路径参与 Agent 启动上下文。","emoji":null},
+  {"id":"agent-hover-card","title":"Agent 悬浮卡","module":"agents","parent":"agent-workflow","status":"shipped","introduced":"2026-09-09","target":null,"deprecated":null,"releases":[],"note":"inline tab / BlockBar hover 卡与 live model 富化。","emoji":null},
+  {"id":"agent-inline-edit","title":"Agent 卡内联编辑","module":"agents","parent":"agent-workflow","status":"shipped","introduced":"2026-11-01","target":null,"deprecated":null,"releases":[],"note":"Note 行内编辑、弹窗编辑与整卡放大。","emoji":null},
+  {"id":"agent-launch-send","title":"wsh agent launch / send","module":"agents","parent":"agent-workflow","status":"shipped","introduced":"2026-11-18","target":null,"deprecated":null,"releases":[],"note":"程序化创建 agent block 与投递文本，MCP 同源。","emoji":null},
+  {"id":"agent-path-links","title":"Agent 路径链接","module":"agents","parent":"agent-workflow","status":"shipped","introduced":"2026-11-24","target":null,"deprecated":null,"releases":[],"note":"OSC8 file:// 链接、脏路径修复与 Search In Files 兜底。","emoji":null},
+  {"id":"agent-profiles","title":"Agent Profile 配置","module":"agents","parent":"agent-workflow","status":"shipped","introduced":"2026-04-17","target":null,"deprecated":null,"releases":[],"note":"codex/claude/gemini/opencode profile、命令/模型/环境变量配置。","emoji":null},
+  {"id":"agent-resume-control","title":"按会话恢复 Agent","module":"agents","parent":"agent-workflow","status":"shipped","introduced":"2026-11-22","target":null,"deprecated":null,"releases":[],"note":"agent resume + session mark 写入口。","emoji":null},
+  {"id":"agent-resume","title":"Agent 会话自动续接","module":"agents","parent":"agent-workflow","status":"shipped","introduced":"2026-04-18","target":null,"deprecated":null,"releases":[],"note":"Codex/Claude session id 解析、持久化与 resume。","emoji":null},
+  {"id":"agent-roundtrip","title":"Agent roundtrip","module":"agents","parent":"agent-workflow","status":"shipped","introduced":"2026-11-22","target":null,"deprecated":null,"releases":[],"note":"send --wait-reply 等回合完成并收回复。","emoji":null},
+  {"id":"agent-status-ack","title":"状态 ack 与跨视图同步","module":"agents","parent":"agent-workflow","status":"shipped","introduced":"2026-07-22","target":null,"deprecated":null,"releases":[],"note":"per-block ack、inline tab / overview / term 共用状态。","emoji":null},
+  {"id":"agent-status","title":"Agent 状态报告","module":"agents","parent":"agent-workflow","status":"shipped","introduced":"2026-06-01","target":null,"deprecated":null,"releases":[],"note":"显式状态点、phase、ack、done-unread、watchdog stale/error。","emoji":null},
+  {"id":"agent-target-picker","title":"多终端目标选择器","module":"agents","parent":"agent-workflow","status":"shipped","introduced":"2026-04-17","target":null,"deprecated":null,"releases":[],"note":"多终端/混合环境弹出选择器，避免误启动。","emoji":null},
+  {"id":"agent-workflow","title":"Agent 工作流","module":"agents","parent":null,"status":"shipped","introduced":"2026-04-17","target":null,"deprecated":null,"releases":[],"note":"从右侧入口到上下文继承、profile、状态与控制面的完整工作流。","emoji":null},
+  {"id":"agentsend","title":"派发与回执","module":"agents","parent":"agent-workflow","status":"building","introduced":"2026-11-23","target":null,"deprecated":null,"releases":[],"note":"loop 工作项细分功能点（保留原 id，items/*.md 的 feature: 引用不变）。","emoji":null},
+  {"id":"ai-sessions","title":"AI Sessions 会话工作台","module":"aisessions","parent":null,"status":"shipped","introduced":"2026-05-05","target":null,"deprecated":null,"releases":[],"note":"本机 Codex/Claude/OpenCode/Pi 会话浏览、检索、批注、属性与恢复。","emoji":null},
+  {"id":"app-isolation","title":"应用身份与运行路径隔离","module":"identity-release","parent":null,"status":"shipped","introduced":"2026-04-17","target":null,"deprecated":null,"releases":[],"note":"独立 app id、配置/缓存/运行路径与更新地址。","emoji":null},
+  {"id":"base-view","title":"Obsidian .base 查看器","module":"files","parent":"files-workflow","status":"shipped","introduced":"2026-08-14","target":null,"deprecated":null,"releases":[],"note":".base 表格/筛选视图与内部 preview plugin registry。","emoji":null},
+  {"id":"block-minimize","title":"区块最小化与悬浮管理","module":"workspace","parent":"workspace-tabs","status":"shipped","introduced":"2026-04-20","target":null,"deprecated":null,"releases":[],"note":"最小化块、浮动按钮、预览/恢复/删除。","emoji":null},
+  {"id":"block-sidebar","title":"Block Sidebar","module":"workspace","parent":"workspace-tabs","status":"shipped","introduced":"2026-09-01","target":null,"deprecated":null,"releases":[],"note":"最小化区块侧栏。","emoji":null},
+  {"id":"ccswitch-isolation","title":"cc-switch 每块隔离","module":"agents","parent":"agent-workflow","status":"shipped","introduced":"2026-07-21","target":null,"deprecated":null,"releases":[],"note":"Claude/Codex/OpenCode/Pi 每块独立 vendor 配置目录。","emoji":null},
+  {"id":"ci-release","title":"三平台 CI/CD 与 Snorkeling Release","module":"identity-release","parent":null,"status":"shipped","introduced":"2026-04-17","target":null,"deprecated":null,"releases":[],"note":"GitHub Actions 构建 macOS/Linux/Windows，snorkeling-v tag 发布。","emoji":null},
+  {"id":"commontext-compose","title":"CommonText Compose","module":"commontext","parent":"commontext-suite","status":"shipped","introduced":"2026-07-16","target":null,"deprecated":null,"releases":[],"note":"发送到聚焦终端与 compose 弹窗雏形。","emoji":null},
+  {"id":"commontext-editor","title":"CommonText 编辑器体验","module":"commontext","parent":"commontext-suite","status":"shipped","introduced":"2026-11-14","target":null,"deprecated":null,"releases":[],"note":"快捷收起、属性默认折叠、持久草稿自动保存。","emoji":null},
+  {"id":"commontext-image-paste","title":"CommonText 贴图","module":"commontext","parent":"commontext-suite","status":"shipped","introduced":"2026-10-19","target":null,"deprecated":null,"releases":[],"note":"compose editor 粘贴图片。","emoji":null},
+  {"id":"commontext-search","title":"CommonText 分页搜索","module":"commontext","parent":"commontext-suite","status":"shipped","introduced":"2026-07-05","target":null,"deprecated":null,"releases":[],"note":"paged common-text search 与 header hover。","emoji":null},
+  {"id":"commontext-send","title":"CommonText 发送到 Agent","module":"commontext","parent":"commontext-suite","status":"shipped","introduced":"2026-11-10","target":null,"deprecated":null,"releases":[],"note":"目标选择器、聚焦块/新建二选一、后台异步发送。","emoji":null},
+  {"id":"commontext-suite","title":"CommonText 内容与数据工作流","module":"commontext","parent":null,"status":"shipped","introduced":"2026-07-16","target":null,"deprecated":null,"releases":[],"note":"Compose、标签、属性、发送与同步。","emoji":null},
+  {"id":"commontext-sync-metadata","title":"CommonText 同步元数据","module":"commontext","parent":"commontext-suite","status":"shipped","introduced":"2026-11-07","target":null,"deprecated":null,"releases":[],"note":"createdBy/origin/rev/deletedat + 迁移 + 过滤。","emoji":null},
+  {"id":"commontext-sync","title":"CommonText 实时推送","module":"commontext","parent":"commontext-suite","status":"shipped","introduced":"2026-11-16","target":null,"deprecated":null,"releases":[],"note":"WebSocket rev 通知、保存即触发、timer 兜底。","emoji":null},
+  {"id":"commontext-tags","title":"CommonText 标签结构化","module":"commontext","parent":"commontext-suite","status":"shipped","introduced":"2026-11-14","target":null,"deprecated":null,"releases":[],"note":"tags 结构化权威、读路径惰性迁移、属性区标签。","emoji":null},
+  {"id":"conn-picker","title":"连接下拉","module":"agents","parent":"agent-workflow","status":"building","introduced":"2026-11-17","target":null,"deprecated":null,"releases":[],"note":"loop 工作项细分功能点（保留原 id，items/*.md 的 feature: 引用不变）。","emoji":null},
+  {"id":"copy-block-tab","title":"区块复制到其他 Tab","module":"workspace","parent":"workspace-tabs","status":"shipped","introduced":"2026-04-20","target":null,"deprecated":null,"releases":[],"note":"复制到指定/新 Tab 并保留 meta 与视图。","emoji":null},
+  {"id":"copy-context","title":"Copy Context","module":"files","parent":"files-workflow","status":"shipped","introduced":"2026-04-18","target":null,"deprecated":null,"releases":[],"note":"复制绝对路径、行号与选中代码片段。","emoji":null},
+  {"id":"copy-for-agent","title":"CopyForAgent","module":"commontext","parent":"commontext-suite","status":"shipped","introduced":"2026-11-10","target":null,"deprecated":null,"releases":[],"note":"终端失败、VCS 冲突、同步诊断、CommonText 冲突复制给 Agent。","emoji":null},
+  {"id":"dev-workflow","title":"工程流程与可验证交付","module":"engineering","parent":null,"status":"shipped","introduced":"2026-10-04","target":null,"deprecated":null,"releases":[],"note":"Trellis、真机验证、loop 台账与项目地图。","emoji":null},
+  {"id":"editor-search-replace","title":"编辑器搜索与替换","module":"files","parent":"files-workflow","status":"shipped","introduced":"2026-04-18","target":null,"deprecated":null,"releases":[],"note":"搜索跳转、大小写/整词/正则、单项/全部替换。","emoji":null},
+  {"id":"emoji-persona","title":"Emoji Persona","module":"agents","parent":"agent-workflow","status":"shipped","introduced":"2026-10-29","target":null,"deprecated":null,"releases":[],"note":"session/provider/block 三档 emoji 人格与品牌 logo。","emoji":null},
+  {"id":"emoji-pref","title":"Emoji 偏好","module":"agents","parent":"agent-workflow","status":"building","introduced":"2026-11-19","target":null,"deprecated":null,"releases":[],"note":"loop 工作项细分功能点（保留原 id，items/*.md 的 feature: 引用不变）。","emoji":null},
+  {"id":"empty-tab-guide","title":"空 Tab 引导","module":"workspace","parent":"workspace-tabs","status":"shipped","introduced":"2026-11-11","target":null,"deprecated":null,"releases":[],"note":"新建 Tab 不再自动建 Terminal，改为空态引导。","emoji":null},
+  {"id":"files-card-git","title":"Files Card Git 信息","module":"files","parent":"files-workflow","status":"shipped","introduced":"2026-11-02","target":null,"deprecated":null,"releases":[],"note":"Files 悬浮卡显示分支与未提交变更。","emoji":null},
+  {"id":"files-directional-open","title":"定向打开目标","module":"files","parent":"files-workflow","status":"shipped","introduced":"2026-04-18","target":null,"deprecated":null,"releases":[],"note":"当前/左/右/上/下目标区域打开文件或目录。","emoji":null},
+  {"id":"files-explorer","title":"Files Explorer 增强","module":"files","parent":"files-workflow","status":"shipped","introduced":"2026-04-20","target":null,"deprecated":null,"releases":[],"note":"目录树、自然排序、隐藏文件、新建/重命名/删除。","emoji":null},
+  {"id":"files-vcs-markers","title":"目录树 VCS 变动标记","module":"files","parent":"files-workflow","status":"shipped","introduced":"2026-11-05","target":null,"deprecated":null,"releases":[],"note":"文件名着色与行尾 M/U/D。","emoji":null},
+  {"id":"files-workflow","title":"Files 文件工作流","module":"files","parent":null,"status":"shipped","introduced":"2026-04-18","target":null,"deprecated":null,"releases":[],"note":"定向打开、Copy Context、编辑器增强与 Files Explorer。","emoji":null},
+  {"id":"floating-copy-paste","title":"浮动 Copy / Paste","module":"workspace","parent":"workspace-tabs","status":"shipped","introduced":"2026-04-19","target":null,"deprecated":null,"releases":[],"note":"应用级浮动复制粘贴快捷动作。","emoji":null},
+  {"id":"folder-index-badges","title":"文件夹索引徽标与装饰协议","module":"files","parent":"files-workflow","status":"shipped","introduced":"2026-11-24","target":null,"deprecated":null,"releases":[],"note":"index.md 状态表、词表泛化、agent 刷新入口。","emoji":null},
+  {"id":"folder-multi-move","title":"文件夹多选与 Cut/Move","module":"files","parent":"files-workflow","status":"shipped","introduced":"2026-08-17","target":null,"deprecated":null,"releases":[],"note":"预览树文件夹多选、剪切/移动到指定目录。","emoji":null},
+  {"id":"fsmonitor-guard","title":"fsmonitor 常驻 daemon 收口","module":"platform","parent":"platform-stability","status":"shipped","introduced":"2026-11-20","target":null,"deprecated":null,"releases":[],"note":"内部 git 调用禁用 fsmonitor daemon。","emoji":null},
+  {"id":"hero-identity","title":"Hero 登场身份","module":"persona","parent":"persona-system","status":"shipped","introduced":"2026-11-16","target":null,"deprecated":null,"releases":[],"note":"据点根级 AGENTS.md CHARTER 摘要注入与 Header 身份显示。","emoji":null},
+  {"id":"hero-rename","title":"Persona → Hero 改名","module":"persona","parent":"persona-system","status":"shipped","introduced":"2026-11-14","target":null,"deprecated":null,"releases":[],"note":"磁盘布局、CLI、settings、RPC 与 UI 词汇统一为 Hero。","emoji":null},
+  {"id":"hero-scheduler","title":"Hero 定时执行","module":"persona","parent":"persona-system","status":"shipped","introduced":"2026-11-23","target":null,"deprecated":null,"releases":[],"note":"hero home cwd、block meta 注入与 Overview 定时区。","emoji":null},
+  {"id":"i18n","title":"双进程 i18n 全量迁移","module":"platform","parent":"platform-stability","status":"shipped","introduced":"2026-11-14","target":null,"deprecated":null,"releases":[],"note":"i18next dual-process、auto/en/zh、CI gate。","emoji":null},
+  {"id":"image-lightbox","title":"图片放大灯箱","module":"files","parent":"files-workflow","status":"shipped","introduced":"2026-08-14","target":null,"deprecated":null,"releases":[],"note":"图片放大、右键菜单、光标定位编辑与块插入按钮。","emoji":null},
+  {"id":"inline-tab-lock","title":"Inline Tab 锁定","module":"workspace","parent":"workspace-tabs","status":"shipped","introduced":"2026-08-10","target":null,"deprecated":null,"releases":[],"note":"锁定与关闭其他/全部（锁定除外）。","emoji":null},
+  {"id":"inline-tab-overflow","title":"Inline Tab Overflow「更多」","module":"workspace","parent":"workspace-tabs","status":"shipped","introduced":"2026-09-18","target":null,"deprecated":null,"releases":[],"note":"非激活 Tab 收进 more pill。","emoji":null},
+  {"id":"inline-tabs","title":"Inline Tabs 引擎","module":"workspace","parent":"workspace-tabs","status":"shipped","introduced":"2026-06-22","target":null,"deprecated":null,"releases":[],"note":"布局树、瓦片核心与 block/header/tab 接线。","emoji":null},
+  {"id":"launch-at-login","title":"Launch at Login","module":"identity-release","parent":null,"status":"shipped","introduced":"2026-05-08","target":null,"deprecated":null,"releases":[],"note":"应用菜单控制开机登录后自动启动 Snorkeling。","emoji":null},
+  {"id":"light-theme-rework","title":"浅色主题层次重做","module":"workspace","parent":"workspace-tabs","status":"shipped","introduced":"2026-10-27","target":null,"deprecated":null,"releases":[],"note":"浅色层次与更多收纳语义对齐。","emoji":null},
+  {"id":"loop-workflow","title":"loop 台账与夜班","module":"engineering","parent":"dev-workflow","status":"shipped","introduced":"2026-11-05","target":null,"deprecated":null,"releases":[],"note":"工作项、门凭据、事件流、取件契约与交接。","emoji":null},
+  {"id":"markdown-export","title":"Markdown 导出 HTML/PDF","module":"files","parent":"files-workflow","status":"shipped","introduced":"2026-09-03","target":null,"deprecated":null,"releases":[],"note":"Markdown 导出与块侧栏完善。","emoji":null},
+  {"id":"markdown-image-assets","title":"Markdown 贴图自动落盘","module":"files","parent":"files-workflow","status":"shipped","introduced":"2026-08-15","target":null,"deprecated":null,"releases":[],"note":"编辑块粘贴图片自动落 assets/ 并插入 Markdown 引用。","emoji":null},
+  {"id":"markdown-list-assist","title":"Markdown 有序列表辅助","module":"files","parent":"files-workflow","status":"shipped","introduced":"2026-04-18","target":null,"deprecated":null,"releases":[],"note":"列表项上移/下移、自动重编号与视觉反馈。","emoji":null},
+  {"id":"md-properties","title":"Obsidian Properties 渲染","module":"files","parent":"files-workflow","status":"shipped","introduced":"2026-08-15","target":null,"deprecated":null,"releases":[],"note":"Markdown frontmatter 属性卡片只读渲染。","emoji":null},
+  {"id":"monochrome-theme","title":"Monochrome 主题","module":"workspace","parent":"workspace-tabs","status":"shipped","introduced":"2026-07-11","target":null,"deprecated":null,"releases":[],"note":"黑白主题与 token 化。","emoji":null},
+  {"id":"move-tab-window","title":"Move Tab to New Window","module":"workspace","parent":"workspace-tabs","status":"shipped","introduced":"2026-04-18","target":null,"deprecated":null,"releases":[],"note":"Tab 移到新窗口与移回。","emoji":null},
+  {"id":"open-obsidian","title":"Open in Obsidian","module":"files","parent":"files-workflow","status":"shipped","introduced":"2026-07-09","target":null,"deprecated":null,"releases":[],"note":"从文件/预览路径用 Obsidian 打开笔记。","emoji":null},
+  {"id":"open-vscode","title":"Open VS Code Here","module":"files","parent":"files-workflow","status":"shipped","introduced":"2026-04-19","target":null,"deprecated":null,"releases":[],"note":"Files 右键用 VS Code 打开本地目录/文件，支持 URI/CLI/系统 fallback。","emoji":null},
+  {"id":"opencode-pi-provider","title":"OpenCode / Pi Provider","module":"agents","parent":"agent-workflow","status":"shipped","introduced":"2026-08-03","target":null,"deprecated":null,"releases":[],"note":"内置 profile、vendor 注入与 session 解析。","emoji":null},
+  {"id":"overview-board","title":"Overview 看板","module":"overview","parent":null,"status":"shipped","introduced":"2026-11-05","target":null,"deprecated":null,"releases":[],"note":"按 Agent 状态分列的卡片墙，支持 Tab/Provider 分组。","emoji":null},
+  {"id":"overview-card-actions","title":"看板卡片动作","module":"overview","parent":"overview-board","status":"shipped","introduced":"2026-11-08","target":null,"deprecated":null,"releases":[],"note":"关闭/删除会话、彻底删除与定位到块。","emoji":null},
+  {"id":"overview-composer","title":"看板就地发送","module":"overview","parent":"overview-board","status":"shipped","introduced":"2026-11-22","target":null,"deprecated":null,"releases":[],"note":"卡片展开 composer、派发/等回复/失败重试。","emoji":null},
+  {"id":"overview-drag","title":"看板跨 Tab 拖拽","module":"overview","parent":"overview-board","status":"shipped","introduced":"2026-11-23","target":null,"deprecated":null,"releases":[],"note":"Agent 卡拖到目标 Tab/折叠组头执行移动。","emoji":null},
+  {"id":"overview-fusion","title":"看板卡与列表融合","module":"overview","parent":"overview-board","status":"shipped","introduced":"2026-11-24","target":null,"deprecated":null,"releases":[],"note":"会话方块条共用组件、常驻发送状态、输入记忆。","emoji":null},
+  {"id":"overview-groups","title":"看板分组与卡片信息架构","module":"overview","parent":"overview-board","status":"shipped","introduced":"2026-11-07","target":null,"deprecated":null,"releases":[],"note":"目录/标签分组、chip、迷你时间线与甘特。","emoji":null},
+  {"id":"overview-new-agent","title":"看板新建 Agent 卡","module":"overview","parent":"overview-board","status":"shipped","introduced":"2026-11-20","target":null,"deprecated":null,"releases":[],"note":"Tab 下直接新建 Agent 卡与居中弹窗。","emoji":null},
+  {"id":"paste-hint","title":"粘贴提示","module":"workspace","parent":"workspace-tabs","status":"shipped","introduced":"2026-04-19","target":null,"deprecated":null,"releases":[],"note":"复制后点击可编辑区域显示 Paste 提示。","emoji":null},
+  {"id":"path-hub","title":"Files 路径中枢","module":"files","parent":"files-workflow","status":"shipped","introduced":"2026-10-22","target":null,"deprecated":null,"releases":[],"note":"从 group + 菜单打开路径中枢。","emoji":null},
+  {"id":"perf-hardening","title":"性能整改（Wave 0-3）","module":"platform","parent":"platform-stability","status":"building","introduced":"2026-11-26","target":null,"deprecated":null,"releases":[],"note":"内存泄漏、WebSocket 路由、SQLite/WAL 调优、重型视图懒加载、渲染虚拟化、入口 chunk 布局、后端 CPU/IO 分摊。","emoji":null},
+  {"id":"persona-block","title":"名册 Block 与登场","module":"persona","parent":"persona-system","status":"shipped","introduced":"2026-11-13","target":null,"deprecated":null,"releases":[],"note":"persona:// 名册、🎭 widget、hover 登场与 AISessions 分组。","emoji":null},
+  {"id":"persona-core","title":"Persona 核心与创建","module":"persona","parent":"persona-system","status":"shipped","introduced":"2026-11-12","target":null,"deprecated":null,"releases":[],"note":"scaffold、CLI、自创建 propose 闸门与两步向导。","emoji":null},
+  {"id":"persona-journal","title":"Persona Journal 记忆","module":"persona","parent":"persona-system","status":"shipped","introduced":"2026-11-13","target":null,"deprecated":null,"releases":[],"note":"写入器、提议制记忆、蒸馏与精确回滚。","emoji":null},
+  {"id":"persona-sync","title":"Persona 跨机同步","module":"persona","parent":"persona-system","status":"shipped","introduced":"2026-11-13","target":null,"deprecated":null,"releases":[],"note":"rootdir 单仓、relocate、journal 轮转与冲突合并。","emoji":null},
+  {"id":"persona-system","title":"Persona / Hero 体系","module":"persona","parent":null,"status":"shipped","introduced":"2026-11-12","target":null,"deprecated":null,"releases":[],"note":"数据地基、创建、名册、跨机同步、记忆与登场。","emoji":null},
+  {"id":"platform-stability","title":"调度 / 稳定性 / i18n","module":"platform","parent":null,"status":"shipped","introduced":"2026-07-11","target":null,"deprecated":null,"releases":[],"note":"跨平台安装、远程传输、定时任务、i18n 与 wavesrv 稳定性。","emoji":null},
+  {"id":"preview-save-conflict","title":"预览编辑冲突保护","module":"files","parent":"files-workflow","status":"shipped","introduced":"2026-08-20","target":null,"deprecated":null,"releases":[],"note":"文件编辑保存冲突保护，避免覆盖外部修改。","emoji":null},
+  {"id":"project-map","title":"项目地图","module":"engineering","parent":"dev-workflow","status":"shipped","introduced":"2026-11-25","target":null,"deprecated":null,"releases":[],"note":"功能点 × 修改点 × 计划；queue map / next / serve。","emoji":null},
+  {"id":"properties","title":"属性体系","module":"commontext","parent":"property-system","status":"building","introduced":"2026-11-11","target":null,"deprecated":null,"releases":[],"note":"loop 工作项细分功能点（保留原 id，items/*.md 的 feature: 引用不变）。","emoji":null},
+  {"id":"property-scope","title":"属性范围与 UI 候选","module":"commontext","parent":"property-system","status":"shipped","introduced":"2026-11-11","target":null,"deprecated":null,"releases":[],"note":"会话/Agent/全局三档范围、新值自动追加候选。","emoji":null},
+  {"id":"property-system","title":"属性系统","module":"commontext","parent":"commontext-suite","status":"shipped","introduced":"2026-10-31","target":null,"deprecated":null,"releases":[],"note":"Notion 式属性、模板、AI 生成/应用。","emoji":null},
+  {"id":"remote-upload-watchdog","title":"远程慢链路自适应上传","module":"platform","parent":"platform-stability","status":"shipped","introduced":"2026-08-03","target":null,"deprecated":null,"releases":[],"note":"adaptive upload watchdog/deadline，Tailscale 慢链路保护。","emoji":null},
+  {"id":"repo-commits","title":"Repo Commits","module":"vcs","parent":"vcs-workflow","status":"shipped","introduced":"2026-04-19","target":null,"deprecated":null,"releases":[],"note":"仓库提交列表与 in-app SSH link open。","emoji":null},
+  {"id":"sched-task","title":"定时任务","module":"platform","parent":"scheduled-tasks","status":"building","introduced":"2026-11-19","target":null,"deprecated":null,"releases":[],"note":"loop 工作项细分功能点（保留原 id，items/*.md 的 feature: 引用不变）。","emoji":null},
+  {"id":"scheduled-task-agent","title":"定时任务 Agent 化","module":"platform","parent":"scheduled-tasks","status":"shipped","introduced":"2026-11-20","target":null,"deprecated":null,"releases":[],"note":"CLI/MCP 创建、headless/建块双模式、启动补跑。","emoji":null},
+  {"id":"scheduled-task-modal","title":"定时任务管理弹窗","module":"platform","parent":"scheduled-tasks","status":"shipped","introduced":"2026-11-23","target":null,"deprecated":null,"releases":[],"note":"CommonText 同款弹窗与工具栏入口。","emoji":null},
+  {"id":"scheduled-tasks","title":"定时任务","module":"platform","parent":"platform-stability","status":"shipped","introduced":"2026-09-08","target":null,"deprecated":null,"releases":[],"note":"后端调度、持久化、前端视图、headless runner 与 widget 入口。","emoji":null},
+  {"id":"search-in-files","title":"跨 Tab Search In Files","module":"files","parent":"files-workflow","status":"shipped","introduced":"2026-10-24","target":null,"deprecated":null,"releases":[],"note":"跨 Tab 查找并打开文件。","emoji":null},
+  {"id":"selection-copy","title":"选区复制浮层","module":"workspace","parent":"workspace-tabs","status":"shipped","introduced":"2026-04-19","target":null,"deprecated":null,"releases":[],"note":"终端/预览/文本选区复制浮层。","emoji":null},
+  {"id":"selection-search","title":"选中文本搜索文件","module":"files","parent":"files-workflow","status":"shipped","introduced":"2026-04-18","target":null,"deprecated":null,"releases":[],"note":"解析 file:line/路径/代码引用并搜索目标。","emoji":null},
+  {"id":"session-details","title":"会话详情与定位","module":"aisessions","parent":"ai-sessions","status":"building","introduced":"2026-11-18","target":null,"deprecated":null,"releases":[],"note":"loop 工作项细分功能点（保留原 id，items/*.md 的 feature: 引用不变）。","emoji":null},
+  {"id":"session-overview","title":"Session Overview 面板","module":"aisessions","parent":"ai-sessions","status":"shipped","introduced":"2026-05-10","target":null,"deprecated":null,"releases":[],"note":"工作区级 Agent/session 区块总览与实时摘要。","emoji":null},
+  {"id":"sessions-annotations","title":"会话批注（时间线 + 写入口）","module":"aisessions","parent":"ai-sessions","status":"shipped","introduced":"2026-10-26","target":null,"deprecated":null,"releases":[],"note":"rail + 悬浮卡 + 编辑器 + 跳转 + AI 审计；annotate 写入口（默认 draft · hash 门禁 · 不覆盖人写）。","emoji":null},
+  {"id":"sessions-browser","title":"Sessions 浏览器","module":"aisessions","parent":"ai-sessions","status":"shipped","introduced":"2026-05-05","target":null,"deprecated":null,"releases":[],"note":"来源筛选、搜索、列表/详情、大纲、mark/note/delete/resume。","emoji":null},
+  {"id":"sessions-chat","title":"Sessions Chat / GUI","module":"aisessions","parent":"ai-sessions","status":"shipped","introduced":"2026-08-18","target":null,"deprecated":null,"releases":[],"note":"Pi RPC、SSE 流式对话与 New Chat GUI。","emoji":null},
+  {"id":"sessions-live-registry","title":"Live Session Registry","module":"aisessions","parent":"ai-sessions","status":"shipped","introduced":"2026-09-06","target":null,"deprecated":null,"releases":[],"note":"live registry、turn persistence handoff 与智能开块。","emoji":null},
+  {"id":"sessions-opencode-pi","title":"Sessions OpenCode / Pi","module":"aisessions","parent":"ai-sessions","status":"shipped","introduced":"2026-08-03","target":null,"deprecated":null,"releases":[],"note":"OpenCode SQLite 只读与 Pi JSONL v3 树解析。","emoji":null},
+  {"id":"sessions-origin","title":"Origin 切换与跨机合并视图","module":"aisessions","parent":"ai-sessions","status":"shipped","introduced":"2026-10-31","target":null,"deprecated":null,"releases":[],"note":"origin 全量路由、Edit origins、All machines 合并视图。","emoji":null},
+  {"id":"sessions-path-filter","title":"Sessions 路径筛选","module":"aisessions","parent":"ai-sessions","status":"shipped","introduced":"2026-07-24","target":null,"deprecated":null,"releases":[],"note":"按项目路径筛选与会话导航。","emoji":null},
+  {"id":"sessions-progressive-read","title":"渐进式会话读取","module":"aisessions","parent":"ai-sessions","status":"shipped","introduced":"2026-11-18","target":null,"deprecated":null,"releases":[],"note":"session info/users/turns/turn RPC。","emoji":null},
+  {"id":"sessions-properties","title":"Notion 式属性系统","module":"aisessions","parent":"ai-sessions","status":"shipped","introduced":"2026-10-31","target":null,"deprecated":null,"releases":[],"note":"自定义属性、模板、AI 生成/应用、范围与排序。","emoji":null},
+  {"id":"sessions-sqlite","title":"Sessions SQLite 存储","module":"aisessions","parent":"ai-sessions","status":"shipped","introduced":"2026-06-14","target":null,"deprecated":null,"releases":[],"note":"会话索引与元数据落到 SQLite。","emoji":null},
+  {"id":"sessions-subagent-tree","title":"子代理树","module":"aisessions","parent":"ai-sessions","status":"shipped","introduced":"2026-10-21","target":null,"deprecated":null,"releases":[],"note":"Pi 子代理按磁盘布局分类折叠成父子树。","emoji":null},
+  {"id":"snorkeling-brand","title":"Snorkeling 独立品牌","module":"identity-release","parent":null,"status":"shipped","introduced":"2026-04-17","target":null,"deprecated":null,"releases":[],"note":"应用名、图标、README、关于页与发布仓库切到 Snorkeling。","emoji":null},
+  {"id":"sync-conflict","title":"同步冲突检测与 AI 解决","module":"commontext","parent":"commontext-suite","status":"shipped","introduced":"2026-11-08","target":null,"deprecated":null,"releases":[],"note":"双边内容冲突、复制给 AI、写回解决。","emoji":null},
+  {"id":"sync-engine","title":"CommonText 同步引擎","module":"commontext","parent":"commontext-suite","status":"shipped","introduced":"2026-11-08","target":null,"deprecated":null,"releases":[],"note":"folder/server transport、常驻 GUI 引擎、Sync now。","emoji":null},
+  {"id":"sync-transports","title":"三 Transport 与基线选择","module":"commontext","parent":"commontext-suite","status":"shipped","introduced":"2026-11-08","target":null,"deprecated":null,"releases":[],"note":"folder/server/git transport 与 local/remote wins。","emoji":null},
+  {"id":"tab-collapse-more","title":"Tab 收起到更多","module":"workspace","parent":"workspace-tabs","status":"shipped","introduced":"2026-11-17","target":null,"deprecated":null,"releases":[],"note":"右键收起到更多、跨 renderer 同步、收起并切走。","emoji":null},
+  {"id":"tab-system","title":"Tab 栏","module":"workspace","parent":"workspace-tabs","status":"building","introduced":"2026-11-05","target":null,"deprecated":null,"releases":[],"note":"loop 工作项细分功能点（保留原 id，items/*.md 的 feature: 引用不变）。","emoji":null},
+  {"id":"theme-picker","title":"App Theme 选择器","module":"workspace","parent":"workspace-tabs","status":"shipped","introduced":"2026-07-10","target":null,"deprecated":null,"releases":[],"note":"hover 预览的主题选择器。","emoji":null},
+  {"id":"trellis","title":"Trellis 工作流","module":"engineering","parent":"dev-workflow","status":"shipped","introduced":"2026-10-04","target":null,"deprecated":null,"releases":[],"note":"任务、PRD、设计、实现与门链工件。","emoji":null},
+  {"id":"updater","title":"自动更新与版本派生","module":"identity-release","parent":null,"status":"shipped","introduced":"2026-04-19","target":null,"deprecated":null,"releases":[],"note":"semver tag、updater metadata、错误提示与版本派生。","emoji":null},
+  {"id":"vcs-blocks","title":"VCS / History / Diff 三块","module":"vcs","parent":"vcs-workflow","status":"shipped","introduced":"2026-04-18","target":null,"deprecated":null,"releases":[],"note":"仓库面板、单文件 diff 与文件历史。","emoji":null},
+  {"id":"vcs-branch-management","title":"分支管理 UI","module":"vcs","parent":"vcs-workflow","status":"shipped","introduced":"2026-09-13","target":null,"deprecated":null,"releases":[],"note":"切换/创建/删除/过滤分支与 RPC。","emoji":null},
+  {"id":"vcs-history-swimlane","title":"History 泳道提交图","module":"vcs","parent":"vcs-workflow","status":"shipped","introduced":"2026-11-15","target":null,"deprecated":null,"releases":[],"note":"%P/%D/%ae 数据层与泳道布局。","emoji":null},
+  {"id":"vcs-multi-repo","title":"多仓切换","module":"vcs","parent":"vcs-workflow","status":"shipped","introduced":"2026-09-10","target":null,"deprecated":null,"releases":[],"note":"multi-repo switcher、history tab、open all repos。","emoji":null},
+  {"id":"vcs-progress-card","title":"统一操作进度卡","module":"vcs","parent":"vcs-workflow","status":"shipped","introduced":"2026-09-21","target":null,"deprecated":null,"releases":[],"note":"commit/push/pull/fetch 统一进度与错误反馈。","emoji":null},
+  {"id":"vcs-remote-jump","title":"远程项目跳转","module":"vcs","parent":"vcs-workflow","status":"shipped","introduced":"2026-11-10","target":null,"deprecated":null,"releases":[],"note":"Repo Header ↗、upstream 与 commit 跳远端。","emoji":null},
+  {"id":"vcs-remote-sync","title":"VCS 远端同步","module":"vcs","parent":"vcs-workflow","status":"shipped","introduced":"2026-04-18","target":null,"deprecated":null,"releases":[],"note":"Git fetch/pull/push、SVN update 与 ahead/behind。","emoji":null},
+  {"id":"vcs-repo-actions","title":"仓库右键与 Files 集成","module":"vcs","parent":"vcs-workflow","status":"shipped","introduced":"2026-04-18","target":null,"deprecated":null,"releases":[],"note":"复制路径/URL、打开远端、Files 右键 VCS 入口。","emoji":null},
+  {"id":"vcs-three-tabs","title":"VCS 三 Tab 面板","module":"vcs","parent":"vcs-workflow","status":"shipped","introduced":"2026-09-04","target":null,"deprecated":null,"releases":[],"note":"changes / branches / history 面板重设计。","emoji":null},
+  {"id":"vcs-workflow","title":"VCS 版本控制工作流","module":"vcs","parent":null,"status":"shipped","introduced":"2026-04-18","target":null,"deprecated":null,"releases":[],"note":"VCS / File History / File Diff / Repo Commits 与远程操作。","emoji":null},
+  {"id":"verify-harness","title":"真机验证台","module":"engineering","parent":"dev-workflow","status":"shipped","introduced":"2026-11-04","target":null,"deprecated":null,"releases":[],"note":"observe → oracle → loop 的机器可判定验证基础设施。","emoji":null},
+  {"id":"wave-ai","title":"Wave AI","module":"wave-core","parent":null,"status":"shipped","introduced":"2026-04-16","target":null,"deprecated":null,"releases":[],"note":"Wave 上游继承能力，fork 时已存在：上下文感知 AI、文件操作、BYOK 与本地模型。","emoji":null},
+  {"id":"wave-command-blocks","title":"Command Blocks","module":"wave-core","parent":null,"status":"shipped","introduced":"2026-04-16","target":null,"deprecated":null,"releases":[],"note":"Wave 上游继承能力，fork 时已存在：隔离并监控单个命令。","emoji":null},
+  {"id":"wave-connected-files","title":"连接间文件管理","module":"wave-core","parent":null,"status":"shipped","introduced":"2026-04-16","target":null,"deprecated":null,"releases":[],"note":"Wave 上游继承能力，fork 时已存在：wsh file 在本地/远程 SSH 间复制同步。","emoji":null},
+  {"id":"wave-connections","title":"远程连接管理","module":"wave-core","parent":null,"status":"shipped","introduced":"2026-04-16","target":null,"deprecated":null,"releases":[],"note":"Wave 上游继承能力，fork 时已存在：一键建立带终端与文件系统的远程连接。","emoji":null},
+  {"id":"wave-customization","title":"外观定制","module":"wave-core","parent":null,"status":"shipped","introduced":"2026-04-16","target":null,"deprecated":null,"releases":[],"note":"Wave 上游继承能力，fork 时已存在：Tab 主题、终端样式、背景图。","emoji":null},
+  {"id":"wave-editor","title":"内置远程编辑器","module":"wave-core","parent":null,"status":"shipped","introduced":"2026-04-16","target":null,"deprecated":null,"releases":[],"note":"Wave 上游继承能力，fork 时已存在：语法高亮与远程文件编辑。","emoji":null},
+  {"id":"wave-layout","title":"可拖拽 Block 布局","module":"wave-core","parent":null,"status":"shipped","introduced":"2026-04-16","target":null,"deprecated":null,"releases":[],"note":"Wave 上游继承能力，fork 时已存在：终端、编辑器、浏览器、AI 块的拖拽组织与全屏切换。","emoji":null},
+  {"id":"wave-preview","title":"丰富文件预览","module":"wave-core","parent":null,"status":"shipped","introduced":"2026-04-16","target":null,"deprecated":null,"releases":[],"note":"Wave 上游继承能力，fork 时已存在：Markdown、图片、视频、PDF、CSV、目录预览。","emoji":null},
+  {"id":"wave-secrets","title":"安全密钥存储","module":"wave-core","parent":null,"status":"shipped","introduced":"2026-04-16","target":null,"deprecated":null,"releases":[],"note":"Wave 上游继承能力，fork 时已存在：系统密钥后端与跨 SSH 凭据访问。","emoji":null},
+  {"id":"wave-ssh","title":"持久化 SSH","module":"wave-core","parent":null,"status":"shipped","introduced":"2026-04-16","target":null,"deprecated":null,"releases":[],"note":"Wave 上游继承能力，fork 时已存在：远程会话跨断网/重启恢复并自动重连。","emoji":null},
+  {"id":"wave-terminal","title":"本地终端","module":"wave-core","parent":null,"status":"shipped","introduced":"2026-04-16","target":null,"deprecated":null,"releases":[],"note":"Wave 上游继承能力，fork 时已存在：终端会话与命令执行。","emoji":null},
+  {"id":"wave-wsh","title":"wsh 命令系统","module":"wave-core","parent":null,"status":"shipped","introduced":"2026-04-16","target":null,"deprecated":null,"releases":[],"note":"Wave 上游继承能力，fork 时已存在：工作区 CLI 与跨会话数据共享。","emoji":null},
+  {"id":"wavesrv-memory","title":"wavesrv 内存限制","module":"platform","parent":"platform-stability","status":"shipped","introduced":"2026-11-19","target":null,"deprecated":null,"releases":[],"note":"GOMEMLIMIT 默认 1GiB，可环境变量覆盖。","emoji":null},
+  {"id":"wavesrv-respawn","title":"wavesrv crash respawn","module":"platform","parent":"platform-stability","status":"shipped","introduced":"2026-11-19","target":null,"deprecated":null,"releases":[],"note":"崩溃后重启 wavesrv，不再直接退出 App。","emoji":null},
+  {"id":"workspace-tabs","title":"Tab / Block / 布局工作流","module":"workspace","parent":null,"status":"shipped","introduced":"2026-04-18","target":null,"deprecated":null,"releases":[],"note":"窗口拆分、区块移动、inline tabs、主题与溢出管理。","emoji":null},
+  {"id":"wsh-auto-install","title":"Windows wsh 自动安装","module":"platform","parent":"platform-stability","status":"shipped","introduced":"2026-07-11","target":null,"deprecated":null,"releases":[],"note":"Windows wsh 安装硬化与目录创建。","emoji":null},
+  {"id":"wysiwyg","title":"WYSIWYG / Block Editor","module":"files","parent":"files-workflow","status":"shipped","introduced":"2026-08-31","target":null,"deprecated":null,"releases":[],"note":"块类型、Markdown transform、表格与就地编辑。","emoji":null}
 ];
 var BUGS = [
   {"id":"F-1123-agentsend-submit-budget","title":"提交确认按时间预算退避（45s 次数上限绕过 180s/600s 预算）+ 派发回执不许掩盖未确认","feature":"agentsend","severity":"high","reported":"2026-11-23","fixed":null,"fixedIn":null,"note":"_（待补）_"},
@@ -837,16 +914,22 @@ function bugRowHTML(b){
 function pillHTML(status, text){
   return '<span class="pill pill-' + status + '">' + text + '</span>';
 }
-function cardHead(title, pill){
-  return '<div class="card-head"><h3>' + esc(title) + '</h3>' + (pill || '') +
+function cardHead(title, pill, emojiBtn){
+  return '<div class="card-head"><h3>' + esc(title) + '</h3>' + (emojiBtn || '') + (pill || '') +
     '<button class="card-x" data-close aria-label="关闭">×</button></div>';
+}
+/* 卡片头的 emoji 按钮：点开 picker；已挂 emoji 时高亮显示当前值 */
+function emojiBtnFor(target, cur){
+  return '<button class="card-emoji' + (cur ? ' has' : '') + '" data-action="emoji-pick" data-target="' + esc(target) +
+    '" title="' + (cur ? '更换 emoji（当前 ' + esc(cur) + '）' : '给这个节点挂个 emoji') + '" aria-label="设置 emoji">' +
+    (cur ? esc(cur) : '🙂') + '</button>';
 }
 function featureCardHTML(fid){
   var f = featById(fid); if (!f) return '';
   var bs = bugsOf(fid), open = openOf(fid).length;
   var kids = FEATURES.filter(function(x){ return x.parent === fid; });
   var parent = f.parent ? featById(f.parent) : null;
-  var html = cardHead(f.title, pillHTML(f.status, STATUS_LABEL[f.status])) +
+  var html = cardHead(f.title, pillHTML(f.status, STATUS_LABEL[f.status]), emojiBtnFor(f.id, f.emoji)) +
     '<div class="sub">' + (f.__draft ? '<span class="tagchip draft">草稿</span>' : '') +
     '<span class="tagchip">' + esc(modById(f.module).title) + '</span>' +
     (parent ? '<span class="tagchip">父级 ' + esc(parent.title) + '</span>' : '') +
@@ -889,7 +972,7 @@ function moduleCardHTML(mid){
   var open = fs.reduce(function(n, f){ return n + openOf(f.id).length; }, 0);
   var top = fs.map(function(f){ return {f:f, n:bugsOf(f.id).length}; })
     .sort(function(a, b){ return b.n - a.n; }).slice(0, 3);
-  return cardHead(m.title) +
+  return cardHead(m.title, null, emojiBtnFor('module:' + m.id, m.emoji)) +
     '<div class="sub"><span class="tagchip">功能 ' + fs.length + '</span>' +
     '<span class="tagchip">修改点 ' + total + '</span>' +
     '<span class="tagchip">未修 ' + open + '</span></div>' +
@@ -1086,7 +1169,7 @@ function deleteFocused(){
 var wrap = document.querySelector('.canvas-wrap');
 var svg = document.getElementById('map');
 var cardEl = document.getElementById('card');
-var cardPos = {x:0, y:0};
+var cardPos = {x:0, y:0}, CARD_NOW = null;
 var hintEl = document.getElementById('hint');
 var PAD = {l:34, r:24, top:46, bottom:44};
 var FULL = null;
@@ -1310,7 +1393,7 @@ function renderChart(W, H, rows, rowH, out, plotW, plotBottom, rightEdge, today)
     if (isModule){
       var modFold = n.children.length > 0;
       var mFoc = focusId === n.id;
-      var mFlip = x + 10 + approxTextW(n.title, 12.5) > rightEdge;
+      var mFlip = x + 10 + approxTextW(n.title, 12.5) + (n.m.emoji ? 19 : 0) > rightEdge;
       var mAnchor = mFlip ? 'end' : 'start';
       var mLabelX = mFlip ? x - 10 : x + 10;
       var mBadge = noteBadgeText('module:' + n.m.id);
@@ -1322,7 +1405,8 @@ function renderChart(W, H, rows, rowH, out, plotW, plotBottom, rightEdge, today)
           ? '<circle class="dot-ring" cx="' + x + '" cy="' + y + '" r="8" style="stroke:var(--mod-dot)"/>'
           : '') +
         (mFoc ? '<circle class="focus-ring" cx="' + x + '" cy="' + y + '" r="9.5"/>' : '') +
-        '<text class="mod-label" x="' + mLabelX + '" y="' + (y + 4) + '" text-anchor="' + mAnchor + '">' + esc(n.title) +
+        '<text class="mod-label" x="' + mLabelX + '" y="' + (y + 4) + '" text-anchor="' + mAnchor + '">' +
+        (n.m.emoji ? '<tspan class="node-emoji">' + esc(n.m.emoji) + '</tspan> ' : '') + esc(n.title) +
         (mBadge ? ' <tspan class="note-badge">' + esc(mBadge) + '</tspan>' : '') + '</text>' +
         '<title>' + esc(n.title) + ' · ' + n.children.length + ' 个功能' + (openNotesOf('module:' + n.m.id).length ? ' · 未结标注 ' + openNotesOf('module:' + n.m.id).length : '') + (modFold ? '（点圆点折叠）' : '') + '</title></g>');
       return;
@@ -1332,7 +1416,7 @@ function renderChart(W, H, rows, rowH, out, plotW, plotBottom, rightEdge, today)
     var laneY = y + 12;
     var endX = Math.min(xOf(f.deprecated ? parseD(f.deprecated) : today), W - PAD.r);
     var hasKids = n.children.length > 0;
-    var flip = x + 8 + approxTextW(f.title, f.parent ? 11.5 : 12) + (hasKids ? 34 : 0) > rightEdge;
+    var flip = x + 8 + approxTextW(f.title, f.parent ? 11.5 : 12) + (hasKids ? 34 : 0) + (f.emoji ? 19 : 0) > rightEdge;
     var anchor = flip ? 'end' : 'start';
     var labelX = flip ? x - 8 : x + 8;
     var fFoc = focusId === n.id;
@@ -1377,7 +1461,8 @@ function renderChart(W, H, rows, rowH, out, plotW, plotBottom, rightEdge, today)
     var nb = noteBadgeText(f.id);
     if (nb) badge += ' <tspan class="note-badge">' + esc(nb) + '</tspan>';
     out.push('<text class="feat-label' + (f.parent ? ' child' : '') + '" x="' + labelX + '" y="' + (y + 4) +
-      '" text-anchor="' + anchor + '">' + (r.xEarly ? '‹ ' : '') + esc(f.title) + badge + '</text>');
+      '" text-anchor="' + anchor + '">' + (f.emoji ? '<tspan class="node-emoji">' + esc(f.emoji) + '</tspan> ' : '') +
+      (r.xEarly ? '‹ ' : '') + esc(f.title) + badge + '</text>');
     out.push('<title>' + esc(f.title) + ' · ' + STATUS_LABEL[f.status] + ' · ' + (f.introduced || f.target) +
       ' · 修改点 ' + bugsOf(f.id).length + (openNotesOf(f.id).length ? ' · 未结标注 ' + openNotesOf(f.id).length : '') + (hasKids ? '（点圆点折叠）' : '') + '</title></g>');
   });
@@ -1427,6 +1512,9 @@ function layoutMind(){
     var title = o.kind === 'root' ? (PROJECT.name + ' 项目') : o.node.title;
     var px = o.kind === 'root' ? 14 : o.kind === 'module' ? 13 : 12.5;
     var w = Math.round(approxTextW(title, px)) + MIND_PX * 2;
+    // emoji 前缀占的宽度（不然 mind 盒子右缘会刮字；emoji 字形 ≈1.25em + 空格）
+    if (o.kind === 'module' && o.node.m && o.node.m.emoji) w += 21;
+    if (o.kind === 'feature' && o.node.f && o.node.f.emoji) w += 21;
     o.h = MIND_NH[o.kind];
     o.foldN = (o.node.children.length && !o.children.length) ? descendants(o.node) : 0;
     if (o.foldN) w += 32;
@@ -1489,7 +1577,8 @@ function mindNodeSVG(o){
     s += '<rect class="mmod-box" x="' + x + '" y="' + (y - h / 2) + '" width="' + w + '" height="' + h + '" rx="9"/>' +
       '<circle class="mod-dot" cx="' + (x + 14) + '" cy="' + y + '" r="4.5"' + tog + '/>' +
       (o.foldN ? '<circle class="dot-ring" cx="' + (x + 14) + '" cy="' + y + '" r="8" style="stroke:var(--mod-dot)"/>' : '') +
-      '<text class="mod-label" x="' + (x + 26) + '" y="' + (y + 4.5) + '">' + esc(n.title) +
+      '<text class="mod-label" x="' + (x + 26) + '" y="' + (y + 4.5) + '">' +
+      (n.m.emoji ? '<tspan class="node-emoji">' + esc(n.m.emoji) + '</tspan> ' : '') + esc(n.title) +
       (o.foldN ? ' <tspan class="fold-badge">+' + o.foldN + '</tspan>' : '') +
       (n.m.__draft ? ' <tspan class="draft-tag">草稿</tspan>' : '') + '</text>';
   } else {
@@ -1501,7 +1590,8 @@ function mindNodeSVG(o){
       '<circle class="feat-dot' + (f.status === 'planned' ? ' plan' : '') + '" cx="' + (x + 14) + '" cy="' + (y - 3) + '" r="4"' +
       ' fill="' + dotFill + '"' + dotStyle + (kids ? ' data-toggle="' + o.id + '"' : '') + '/>' +
       (o.foldN ? '<circle class="dot-ring" cx="' + (x + 14) + '" cy="' + (y - 3) + '" r="7.5" style="stroke:' + STATUS_COLOR[f.status] + '"/>' : '') +
-      '<text class="feat-label' + (f.parent ? ' child' : '') + '" x="' + (x + 26) + '" y="' + (y + 0) + '">' + esc(f.title) +
+      '<text class="feat-label' + (f.parent ? ' child' : '') + '" x="' + (x + 26) + '" y="' + (y + 0) + '">' +
+      (f.emoji ? '<tspan class="node-emoji">' + esc(f.emoji) + '</tspan> ' : '') + esc(f.title) +
       (o.foldN ? ' <tspan class="fold-badge">+' + o.foldN + '</tspan>' : '') +
       (f.__draft ? ' <tspan class="draft-tag">草稿</tspan>' : '') +
       (noteBadgeText(f.id) ? ' <tspan class="note-badge">' + esc(noteBadgeText(f.id)) + '</tspan>' : '') + '</text>' +
@@ -1590,6 +1680,7 @@ function openCard(kind, id, x, y){
   var html = cardHTML(kind, id);
   if (!html) return;
   cardPos = {x:x, y:y};
+  CARD_NOW = {kind:kind, id:id};
   cardEl.innerHTML = html;
   cardEl.style.setProperty('--card-acc', cardAccent(kind, id));
   cardEl.classList.add('open');
@@ -1603,6 +1694,7 @@ function openCard(kind, id, x, y){
 function closeCard(){
   cardEl.classList.remove('open');
   cardEl.innerHTML = '';
+  CARD_NOW = null;
   // 卡片里的按钮可能还搭着焦点，不清掉会吃掉后续键盘事件
   var ae = document.activeElement;
   if (ae && cardEl.contains(ae)) ae.blur();
@@ -1640,6 +1732,7 @@ cardEl.addEventListener('click', function(e){
   else if (act === 'collapse-all'){ collapseAllNodes(); closeCard(); }
   else if (act === 'note-form-add'){ showNoteForm('add', id); }
   else if (act === 'note-form-resolve'){ showNoteForm('resolve', id); }
+  else if (act === 'emoji-pick'){ openEmojiPicker(a.dataset.target, a); }
 });
 
 /* ---- 标注表单：卡片上就地标注 / 回答并结掉（写盘与页内新建同一条链：/api/new → 引擎写 md） ---- */
@@ -1724,6 +1817,167 @@ document.getElementById('noteform').addEventListener('click', function(e){
   if (b.dataset.nf2Act === 'save') saveNoteForm();
   else closeNoteForm();
 });
+
+/* ---- emoji picker：卡片头就地点选 → 写盘与页内新建同一条链（/api/new → 引擎改 frontmatter） ----
+   目录/规整/搜索都由引擎注入（MAP_EMOJI + EMOJI_CATALOG），页面不抄第二份实现。 */
+var EMOJI_PICK = null;
+var EP_RECENT_KEY = 'loop:recent-emoji', EP_RECENT_MAX = 24;
+function recentEmojis(){
+  try { return JSON.parse(localStorage.getItem(EP_RECENT_KEY) || '[]').filter(Boolean); } catch (e){ return []; }
+}
+function recordRecentEmoji(ch){
+  var list = recentEmojis().filter(function(x){ return x !== ch; });
+  list.unshift(ch);
+  try { localStorage.setItem(EP_RECENT_KEY, JSON.stringify(list.slice(0, EP_RECENT_MAX))); } catch (e){}
+}
+function currentEmojiOf(target){
+  if (String(target).indexOf('module:') === 0){
+    var m = modById(String(target).slice(7));
+    return m ? (m.emoji || null) : null;
+  }
+  var f = featById(target);
+  return f ? (f.emoji || null) : null;
+}
+function applyEmojiLocal(target, emoji){
+  if (String(target).indexOf('module:') === 0){
+    var m = modById(String(target).slice(7)); if (m) m.emoji = emoji;
+  } else {
+    var f = featById(target); if (f) f.emoji = emoji;
+  }
+}
+function emojiMdFor(target, emoji){
+  var dir = String(target).indexOf('module:') === 0 ? 'modules/' + String(target).slice(7) : 'features/' + target;
+  return '把下面这行加进 loop/map/' + dir + '.md 的 frontmatter（两个 --- 之间）：\n\n' +
+    (emoji ? 'emoji: "' + emoji + '"' : '（删掉 emoji: 那一行）') + '\n\n然后重跑 queue map build。';
+}
+function openEmojiPicker(target, btn){
+  EMOJI_PICK = { target: target, cur: currentEmojiOf(target) };
+  var el = document.getElementById('emojipick');
+  el.innerHTML =
+    '<div class="ep-head">' +
+    '<input class="ep-search" id="ep-search" type="text" placeholder="搜中文 / english / 拼音（hj 火箭）…" autocomplete="off">' +
+    '<button class="ep-x" data-ep-act="close" aria-label="关闭">×</button></div>' +
+    '<div class="ep-tabs" id="ep-tabs"></div>' +
+    '<div class="ep-body" id="ep-body"></div>' +
+    '<div class="ep-err" id="ep-err"></div>' +
+    '<div class="ep-foot">' +
+    '<input class="ep-custom" id="ep-custom" type="text" placeholder="或直接粘一个 emoji" autocomplete="off">' +
+    (EMOJI_PICK.cur ? '<button class="ep-btn danger" data-ep-act="remove">移除</button>' : '') +
+    '</div>';
+  el.classList.remove('hidden');
+  // 锚定按钮下方；下方空间不够就翻到上方（同标注表单的弹层规则）
+  var r = btn.getBoundingClientRect(), ph = el.offsetHeight || 380;
+  var left = Math.max(10, Math.min(r.left - 6, innerWidth - 318));
+  var top = r.bottom + 6;
+  if (top + ph > innerHeight - 10) top = Math.max(10, r.top - ph - 6);
+  el.style.left = left + 'px';
+  el.style.top = top + 'px';
+  renderEmojiList('');
+  var s = document.getElementById('ep-search');
+  if (s) s.focus();
+  s.addEventListener('input', function(){ renderEmojiList(s.value); });
+  var c = document.getElementById('ep-custom');
+  c.addEventListener('keydown', function(ev){
+    if (ev.key !== 'Enter') return;
+    ev.preventDefault();
+    pickEmoji(c.value);
+  });
+}
+function closeEmojiPicker(){
+  var el = document.getElementById('emojipick');
+  var ae = document.activeElement;
+  if (ae && el.contains(ae)) ae.blur();
+  el.classList.add('hidden');
+  el.innerHTML = '';
+  EMOJI_PICK = null;
+}
+function renderEmojiList(query){
+  if (!EMOJI_PICK) return;
+  var tabs = document.getElementById('ep-tabs');
+  var body = document.getElementById('ep-body');
+  var cur = EMOJI_PICK.cur;
+  var html = '';
+  // 最近使用（空搜索时才展示，不与搜索结果混在一起）
+  if (!query){
+    var rec = recentEmojis();
+    if (rec.length){
+      html += '<div class="ep-sec">最近</div><div class="ep-grid">' +
+        rec.map(function(ch){
+          return '<button class="ep-cell' + (ch === cur ? ' on' : '') + '" data-ep-pick="' + esc(ch) + '" title="' + esc(ch) + '">' + esc(ch) + '</button>';
+        }).join('') + '</div>';
+    }
+  }
+  var groups = MAP_EMOJI.search(query, EMOJI_CATALOG);
+  tabs.innerHTML = groups.map(function(g){
+    return '<button class="ep-tab" data-ep-go="' + g.group + '" title="' + esc(MAP_EMOJI.labels[g.group] || g.group) + '">' +
+      esc(MAP_EMOJI.icons[g.group] || '') + '</button>';
+  }).join('');
+  if (!groups.length){
+    body.innerHTML = html + '<div class="ep-empty">没找到；下面可以直接粘一个 emoji</div>';
+    return;
+  }
+  body.innerHTML = html + groups.map(function(g){
+    return '<div class="ep-sec" id="ep-g-' + g.group + '">' + esc(MAP_EMOJI.labels[g.group] || ('组 ' + g.group)) + '</div>' +
+      '<div class="ep-grid">' + g.items.map(function(e){
+        var ch = e[0];
+        return '<button class="ep-cell' + (ch === cur ? ' on' : '') + '" data-ep-pick="' + esc(ch) +
+          '" title="' + esc([e[1], e[2], e[5]].filter(Boolean).join(' · ')) + '">' + esc(ch) + '</button>';
+      }).join('') + '</div>';
+  }).join('');
+}
+async function pickEmoji(raw){
+  if (!EMOJI_PICK) return;
+  var errEl = document.getElementById('ep-err');
+  var target = EMOJI_PICK.target;
+  var removing = String(raw).trim() === '' && EMOJI_PICK.cur;
+  var norm = MAP_EMOJI.normalize(raw);
+  if (norm.error){ if (errEl) errEl.textContent = norm.error; return; }
+  var emoji = norm.value; // null = 移除
+  if (location.protocol === 'http:' || location.protocol === 'https:'){
+    try {
+      var r = await fetch(MAP_API_ROOT + '/new', { method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ kind: 'emoji', data: { target: target, emoji: emoji }, repo: MAP_REPO }) });
+      var j = await r.json();
+      if (!r.ok) throw new Error((j.errors || [j.error || '写入失败']).join('；'));
+      applyEmojiLocal(target, emoji);
+      if (emoji) recordRecentEmoji(emoji);
+      hintEl.textContent = 'emoji 已写盘（' + (j.path || '') + '）';
+      closeEmojiPicker();
+      render();
+      if (CARD_NOW) openCard(CARD_NOW.kind, CARD_NOW.id, cardPos.x, cardPos.y);
+    } catch (e) { if (errEl) errEl.textContent = '写盘失败：' + ((e && e.message) || e); }
+    return;
+  }
+  copyMd(emojiMdFor(target, emoji));
+  if (errEl) errEl.textContent = '';
+  hintEl.textContent = 'file:// 只读：md 片段已复制，粘到对应功能层文件后重跑 queue map build';
+  closeEmojiPicker();
+  if (!removing){ if (emoji) recordRecentEmoji(emoji); applyEmojiLocal(target, emoji); render(); }
+}
+document.getElementById('emojipick').addEventListener('click', function(e){
+  var cell = e.target.closest('[data-ep-pick]');
+  if (cell){ pickEmoji(cell.dataset.epPick); return; }
+  var tab = e.target.closest('[data-ep-go]');
+  if (tab){
+    var sec = document.getElementById('ep-g-' + tab.dataset.epGo);
+    if (sec) sec.scrollIntoView({block:'start'});
+    var tabs = document.getElementById('ep-tabs').children;
+    for (var i = 0; i < tabs.length; i++) tabs[i].classList.toggle('on', tabs[i] === tab);
+    return;
+  }
+  var b = e.target.closest('[data-ep-act]');
+  if (!b) return;
+  if (b.dataset.epAct === 'remove') pickEmoji('');
+  else closeEmojiPicker();
+});
+document.addEventListener('click', function(e){
+  // 点外部关择选器（卡片上的按钮自身不算外部）
+  if (!EMOJI_PICK) return;
+  var el = document.getElementById('emojipick');
+  if (el.contains(e.target)) return;
+  if (e.target.closest && e.target.closest('.card-emoji')) return;
+  closeEmojiPicker();
+}, true);
 
 svg.addEventListener('click', function(e){
   if (moved){ moved = false; return; }
@@ -1836,9 +2090,12 @@ window.addEventListener('keydown', function(e){
   var ae = document.activeElement;
   var inForm = ae && ae.closest && ae.closest('#newform');
   if (e.key === 'Escape'){
-    // 分层退出：先关表单，再关卡片，最后才清地图焦点
+    // 分层退出：先关弹层（emoji picker / 标注 / 新建），再关卡片，最后才清地图焦点
+    if (EMOJI_PICK){ closeEmojiPicker(); return; }
     var nfEl = document.getElementById('newform');
     if (nfEl && !nfEl.classList.contains('hidden')){ closeNewForm(); return; }
+    var nf2El = document.getElementById('noteform');
+    if (nf2El && !nf2El.classList.contains('hidden')){ closeNoteForm(); return; }
     if (cardEl.classList.contains('open')){ closeCard(); return; }
     if (focusId){ focusId = null; render(); }
     return;

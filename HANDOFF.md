@@ -1,5 +1,29 @@
 # HANDOFF — 接手必读（2026-11-28 更新）
 
+## 2026-11-28：项目地图节点 emoji + 页内 picker（引擎新增，本仓已接入）
+
+> nita 指示：「map 希望每个节点支持显示 emoji，支持 emoji picker，可以参考 Snorkeling 的 emoji picker」。
+
+**引擎（`E:/primary/projects/loop` 提交 `2498eab`，未推送）**：
+
+- 功能/模块 md 的 frontmatter 新增可选 `emoji:`（一个 emoji，留空=移除）；`loadMapLayer` 规整并提示坏值，
+  `buildMapData` / `queue map --json` 透出 `emoji`（agent 侧可读）。
+- 目录 `lib/map/emoji-catalog.json`：`tools/gen-emoji-catalog.mjs --from E:/code/snorkeling` 从 emojibase-data +
+  pinyin-pro 生成，精选 443 条（30KB，中文标签/英文名/拼音全拼+首字母/tags）。引擎根仍无 dependencies。
+- 页面零依赖：`renderMapHtml` 把目录 + `normalizeEmoji`/`emojiSearch` 的**函数源码**注入（同 `MAP_LAYOUT` 的做法），
+  不在模板里抄第二份规则。卡片头 🙂 按钮 → 弹层（搜索/分组标签/最近使用/直接粘自定义/移除），
+  选中即 `POST /api/new {kind:'emoji', data:{target, emoji}}` 写回 md（只改那一行，写后重读全校验、有错回滚）；
+  `file://` 只读降级为复制 md 片段。图表 + 思维导图两种模式的标签前缀都带 emoji，盒子宽度/翻转阈值计入 emoji 宽度。
+- 验证：引擎 `npm run verify` 433 + 看板 106 全绿；`npm run verify:map` 真机 12 → **17 条**（预挂 emoji 上前缀、
+  模块 emoji、思维导图不刮字、picker 搜「hj」选中 🚀 → 写盘 → 标签/卡片即时更新、移除后 md 行消失）。
+
+**本仓**：`loop/map/modules/*.md` 12 个模块各挂了一个 emoji（🤖 🗂️ 📝 🛠️ 📁 🚀 🧭 🎭 ⚙️ 🌿 🌊 🪟）作为示范，
+`loop/map.html` 已用新引擎重建。功能点级 emoji 没批量灌（157 个功能点留给人按需点 picker 加）。
+
+**已知遗留**：`loop/.sync-state.json` 的 hub 拒收问题（同步白名单不含 `map/**`）与本轮无关，仍未收。
+
+---
+
 ## 2026-11-28：项目地图归类修正 + 地图标注机制（引擎新增，本仓已接入）
 
 > nita 指示：归类修正确认执行，并要求「map 上支持标注，以便 ai 了解并处理或回答」。
