@@ -297,6 +297,35 @@ g.hit:hover .bug-dot{stroke:var(--hover-label);stroke-width:1.5}
 .nf-btn:hover{background:var(--panel2);transform:translateY(-1px)}
 .nf-btn:active{transform:scale(.97)}
 
+/* 标注表单（卡片上就地点「＋标注」/「回答并结掉」；写盘走 MAP_API_ROOT/new，同页内新建一条链） */
+#noteform{position:fixed;z-index:62;left:50%;top:50%;translate:-50% -50%;width:340px;max-height:80vh;overflow:auto;
+  background:var(--card-bg);border:1px solid var(--card-line);border-radius:16px;box-shadow:var(--card-shadow);
+  backdrop-filter:blur(20px) saturate(1.5);-webkit-backdrop-filter:blur(20px) saturate(1.5);
+  padding:16px 18px;animation:modalPop .18s cubic-bezier(.16,1,.3,1);
+  scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
+#noteform.hidden{display:none}
+#noteform .nf-target{color:var(--mut);font-size:11.5px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#noteform textarea{width:100%;resize:vertical;min-height:64px;line-height:1.5;background:var(--panel2);
+  border:1.5px solid transparent;color:var(--txt);border-radius:10px;padding:6px 10px;font:12.5px var(--sans);outline:none;
+  transition:border-color .16s ease,box-shadow .16s ease,background .16s ease}
+#noteform textarea:hover{border-color:var(--line2)}
+#noteform textarea:focus{border-color:var(--acc);box-shadow:var(--ring);background:var(--panel)}
+.nf-q{display:flex;align-items:center;gap:6px;color:var(--mut);font-size:11.5px;margin-top:8px}
+/* 标注行（人留话 + agent 回答都在卡片里看得到） */
+.annot{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:6px 0;background:var(--panel)}
+.annot.done{opacity:.68}
+.annot-head{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--mut);margin-bottom:4px;flex-wrap:wrap}
+.annot-head b{color:var(--txt)}
+.annot-date{color:var(--dim)}
+.annot-open{color:var(--warn);font-weight:600}
+.annot-done{color:var(--ok)}
+.annot-btn{margin-left:auto;padding:3px 10px;border:1px solid var(--line2);border-radius:999px;font-size:10.5px;
+  color:var(--txt);background:var(--panel);transition:.16s}
+.annot-btn:hover{border-color:var(--acc);color:var(--acc)}
+.annot-text{font-size:12px;line-height:1.55;color:var(--txt);white-space:pre-wrap;word-break:break-word}
+.annot-reply{margin-top:6px;padding:6px 8px;border-radius:8px;background:var(--acc-soft);font-size:11.5px;line-height:1.5;white-space:pre-wrap;word-break:break-word}
+.annot-reply b{display:block;color:var(--acc);font-size:10.5px;margin-bottom:2px}
+
 /* 草稿条 */
 #draftbar{position:fixed;z-index:55;left:16px;bottom:16px;width:300px;max-height:50vh;overflow:auto;
   background:var(--card-bg);border:1px solid var(--card-line);border-radius:16px;box-shadow:var(--card-shadow);
@@ -318,6 +347,7 @@ g.hit:hover .bug-dot{stroke:var(--hover-label);stroke-width:1.5}
 .db-foot{display:flex;gap:8px;margin-top:10px}
 .draft-tag{fill:var(--warn);font:10px var(--mono)}
 .fold-badge{fill:var(--dim);font-weight:600}
+.note-badge{fill:var(--warn);font:600 10px var(--mono)}
 .ins-row{display:flex;justify-content:space-between;gap:10px;padding:7px 0;
   border-bottom:1px solid var(--line);font-size:12px}
 .ins-row b{font-family:var(--mono);color:var(--txt)}
@@ -331,7 +361,7 @@ g.hit:hover .bug-dot{stroke:var(--hover-label);stroke-width:1.5}
 </head>
 <body>
 
-<div class="proto-flag">loop map · build 2026-11-28T12:58:39Z · 12 模块 · 157 功能点 · 102 修改点</div>
+<div class="proto-flag">loop map · build 2026-11-28T13:46:09Z · 12 模块 · 157 功能点 · 102 修改点</div>
 
 <header>
   <div class="brand"><span class="mark"></span><b>Snorkeling</b><span>项目地图</span></div>
@@ -370,11 +400,12 @@ g.hit:hover .bug-dot{stroke:var(--hover-label);stroke-width:1.5}
 </main>
 <div id="card"></div>
 <div id="newform" class="hidden"></div>
+<div id="noteform" class="hidden"></div>
 <div id="draftbar" class="hidden"></div>
 
 <script>
-/* loop map · build 2026-11-28T12:58:39Z
-   loop map · build 2026-11-28T12:58:39Z · 12 模块 · 157 功能点 · 102 修改点
+/* loop map · build 2026-11-28T13:46:09Z
+   loop map · build 2026-11-28T13:46:09Z · 12 模块 · 157 功能点 · 102 修改点
    功能层来自 loop/map/**（人写）；修改点来自 loop/items/*.md（工作项）
    改完重跑 queue map build */
 var TODAY = "2026-11-28";
@@ -651,7 +682,7 @@ var BUGS = [
   {"id":"F-1112-persona-core-r2","title":"A1 persona 核心：目录布局 + scaffold + wsh persona CLI","feature":"persona-core","severity":"low","reported":"2026-11-12","fixed":"2026-11-12","fixedIn":null,"note":"_（待补）_"},
   {"id":"F-1113-persona-widget-launch-r2","title":"A3 widget 🎭 图标 + hover 登场弹窗 + 注入开关 + props.persona 派生补带","feature":"persona-block","severity":"low","reported":"2026-11-13","fixed":"2026-11-13","fixedIn":null,"note":"A3 登场入口。实现完成于 F-1113（7/8 绿，判据 8 期望 \u003e=1 不可满足，drop）；F-1113-r1 判据 8 用 $() 不兼容 cmd.exe（drop）。本包为第三次判据修正（裸模式 grep + 字面量行断言，cmd.exe / bash 双验证），实现零改动。"},
   {"id":"F-1116-commontext-sync-ws-push","title":"CommonText 同步实时推送：WebSocket rev 通知 + 保存即触发 + timer 兜底","feature":"commontext-sync","severity":"low","reported":"2026-11-16","fixed":null,"fixedIn":null,"note":"CommonText 同步现只有 5 分钟 timer + 手动两个触发源，跨设备可见最坏 ~10 分钟。设置面板「实时推送」显示不支持（`CapWebSocket` 只有常量声明，全仓无实现）。用户要求做实时推送。"},
-  {"id":"F-1116-hero-identity-inject","title":"Hero 登场身份注入：据点根级 AGENTS.md 带 CHARTER 摘要","feature":"hero-identity","severity":"low","reported":"2026-11-16","fixed":"2026-11-16","fixedIn":null,"note":"rootPointerTemplate 只生成 6 行指针，pi/codex 注入面无使命正文（实测确认）。修复 = AGENTS.md 加身份段 + 必读 CHARTER 硬规则，对齐 design/plans/persona-system.md L245。"},
+  {"id":"F-1116-hero-identity-inject","title":"Hero 登场身份注入：据点根级 AGENTS.md 带 CHARTER 摘要","feature":"hero-identity","severity":"low","reported":"2026-11-16","fixed":"2026-11-28","fixedIn":null,"note":"rootPointerTemplate 只生成 6 行指针，pi/codex 注入面无使命正文（实测确认）。修复 = AGENTS.md 加身份段 + 必读 CHARTER 硬规则，对齐 design/plans/persona-system.md L245。"},
   {"id":"F-1117-overview-card-props","title":"Overview agent 卡面显示 Note/Tags/自定义属性（含状态）","feature":"overview-board","severity":"low","reported":"2026-11-17","fixed":null,"fixedIn":null,"note":"Overview 列表行与看板卡此前不读 `summary.props`（用户自定义属性，如 status），列表行也无 tags。数据层完整（`Summary` RPC 返回 note/tags/props），纯渲染层缺口。方案要点：看板卡 props 彩色胶囊（status/select 类型）+ 上限 3 条 + `+n` 溢出防卡高跳动；列表行补 tags chips + 属性紧凑行；悬浮卡 `summary == null` 渲染加载占位。全部复用现有 summary 缓存，不加新 RPC；解析逻辑收口 `overview-board-model.ts` 纯函数（`resolveBoardPropRows`）。完整需求见 `.trellis/tasks/11-17-overview-agent-card-props/prd.md`（G1 已签：2026-11-17 @nita）。"},
   {"id":"F-1120-overview-add-agent-card","title":"Overview 看板 Tab 下新建 Agent 卡（＋ 入口 + New Agent 同款居中弹窗）","feature":"overview-board","severity":"low","reported":"2026-11-20","fixed":null,"fixedIn":null,"note":"Overview 看板目前是纯只读投影：卡片只能来自已存在的 agent 块，没有任何新建入口。用户要按 Tab 组织工作时，必须先去该 Tab 开 agent 块再回看板。本次把「新建 agent 会话」入口放到 Tab 列底部，路径/连接继承该 Tab，避免上下文串台。"},
   {"id":"F-1121-agent-resume","title":"ACS：agent resume（按会话恢复 agent 块）+ session mark","feature":"acs","severity":"low","reported":"2026-11-21","fixed":null,"fixedIn":null,"note":"GUI 已有完整恢复链路（`RestoreContext` → `restoreMetaForSession` → `createBlock`），后端 shellcontroller 也已消费 `agent:autoresume/agent:provider/agent:sessionid` 生成真实 resume 参数。缺的是 CLI/MCP 入口：外部 agent 无法「按会话续上」。同时 `session mark` 只有 GUI 入口。"},
@@ -700,7 +731,7 @@ var BUGS = [
   {"id":"N-1114-commontext-tags-property","title":"CommonText 详情标签移入属性区（Notion/Obsidian 式选择）","feature":"commontext-tags","severity":"normal","reported":"2026-11-14","fixed":null,"fixedIn":null,"note":"详情区底部「All tags」面板独占一块纵向空间、且与属性网格割裂。改法：标签成为属性网格第一行 Tags，值区点击唤起共享 `PropertyTagEditor` 浮层（md 预览/ AISessions 同款 Wolai 式：chips+输入同行、输入过滤、全库候选带计数、无匹配「创建」、Backspace 删尾、Esc 关闭）；写回仍走正文 `#tag` 字面最小 diff + 既有 800ms 自动保存；底部面板整块删除。折叠摘要行首加 `#` 数量项。"},
   {"id":"N-1114-commontext-tags-summary-chips","title":"CommonText 折叠摘要标签样式与展开态统一（chip）","feature":"commontext-tags","severity":"normal","reported":"2026-11-14","fixed":null,"fixedIn":null,"note":"折叠摘要 tags 项现为标签名 join 纯文本，与展开态 chip 视觉不统一。改法：tags 项特判渲染 `SessionTagChips`（与展开态/列表行同组件），空态仍 `0` 占位；容器允许收缩 + flex-wrap。"},
   {"id":"N-1117-tab-collapse-to-more","title":"Tab 右键菜单「收起到更多」+ 激活/未读 Tab 置灰","feature":"tab-system","severity":"low","reported":"2026-11-17","fixed":null,"fixedIn":null,"note":"「更多」下拉是溢出 Tab 的收纳器，`collapseTabIds` 是驱动它的单一状态；此前没有\"主动把某个 Tab 收进去\"的入口。"},
-  {"id":"N-1119-hero-header-dup-emoji","title":"Hero Block Header 去重：保留左上 emoji，胶囊 Hero 名去掉 emoji","feature":"hero-identity","severity":"low","reported":"2026-11-19","fixed":"2026-11-25","fixedIn":null,"note":"Hero 登场时同一个 emoji 写进 agent:emoji 与 hero:name，导致 Block header 出现两次。新块只写纯名字；老块读取时剥离与 agent:emoji 相同的前缀。"},
+  {"id":"N-1119-hero-header-dup-emoji","title":"Hero Block Header 去重：保留左上 emoji，胶囊 Hero 名去掉 emoji","feature":"hero-identity","severity":"low","reported":"2026-11-19","fixed":"2026-11-28","fixedIn":null,"note":"Hero 登场时同一个 emoji 写进 agent:emoji 与 hero:name，导致 Block header 出现两次。新块只写纯名字；老块读取时剥离与 agent:emoji 相同的前缀。"},
   {"id":"N-1123-hero-group-emoji","title":"AISessions Hero 折叠组头只留 emoji（不画 fa-folder/folder-open）","feature":"hero-identity","severity":"low","reported":"2026-11-23","fixed":null,"fixedIn":null,"note":"锚点 frontend/app/view/aisessions/session-group.tsx:93-103（组头固定画 fa-folder/fa-folder-open/fa-inbox）；group.heroId 字段已有（utils.ts:356 heroIdOfSession）。hero 组头：hero 自身 emoji（roster），回落 🎭；普通项目组与未归类组（fa-inbox）不变。"},
   {"id":"N-1123-schedtask-modal","title":"定时任务管理面弹窗化（CommonText 同款 chrome，入口改工具栏按钮，不再建块）","feature":"scheduled-task-modal","severity":"low","reported":"2026-11-23","fixed":null,"fixedIn":null,"note":"把 frontend/app/view/scheduledtasks/* 的列表+新建+编辑整体搬进 CommonText 式弹窗；开关走 modalregistry.tsx 已注册机制 + atoms.modalOpen（modal-open-registry 来源登记）；与 CommonText compose 同款 Modal chrome（标题/关闭/快捷键）。前置=N-1123-hero-sched-ui（编辑弹窗 hero 字段先落，避免同文件两次 merge）。"},
   {"id":"N-1124-agentsend-status-dispatch","title":"Agent 卡常驻发送状态 + 异步派发回执可见（292/aaaa 事故根因）","feature":"agentsend","severity":"low","reported":"2026-11-24","fixed":null,"fixedIn":null,"note":"用户 2026-11-24 反馈概览看板发送了它没发过的内容（292/aaaa）。取证：该文本是 pi 会话 7df5a37d 的 seq=2 user 消息，时间 07:10:35.447，比用户长消息早 414ms；来源是新建 agent 首发消息走 async 后台派发（session-overview.tsx:3079），整个投递过程 UI 不可见。方案：CardSendContext 新增 dispatchByBlock/markDispatching/markDispatchReceipt；SendStatusChip 常驻看板卡与列表行（data-board-send-status / data-row-send-status）；派发中懒拉 AgentDispatchGetCommand，3s 重查上限 40 次。已知限制：pkg/agentdispatch 纯内存，重启即丢（v1 不落盘），重启后无记录不得显示未发送。"},
@@ -714,11 +745,39 @@ var BUGS = [
   {"id":"N-1119-emoji-p0","title":"Emoji 偏好 P0：后端地基（NormalizeEmoji + 两表 + 偏好 UPSERT + 推荐器纯函数）","feature":"emoji-pref","severity":"low","reported":"2026-11-19","fixed":null,"fixedIn":null,"note":"`11-18-aisessions-emoji-preference` 的 P0 批次（见该任务 `implement.md §1`）。目标是让后续 P1–P5"},
   {"id":"N-1124-agentsend-image-paste","title":"Overview composer 支持粘贴图片（落盘 + markdown 引用）","feature":"agentsend","severity":"low","reported":"2026-11-24","fixed":null,"fixedIn":null,"note":"用户 2026-11-24 反馈：发送信息的编辑框无法粘贴图片。现状：CardSendPanel 的 textarea 无 onPaste（overview-card-send-panel.tsx:338-361）。CommonText 已有完整链路可复用（commontext-paste-image.ts 的 pickPastedImages/validatePasteImage/writePasteImage/buildPasteImageMarkdown/spliceTextAtRange/materializePastedImages）。方案：writePasteImage 增可选 subdir（默认不变，CommonText 行为零变化）+ 新目录 overview-send-images + onPaste 落盘插 markdown + 远端块禁用 + 10MB 上限 + 落盘失败不留半截引用。"}
 ];
+var NOTES = [
+
+];
 
 /* ================= 帮助函数 ================= */
 function parseD(s){ return new Date(s + 'T00:00:00Z'); }
 function days(a, b){ return Math.round((parseD(b) - parseD(a)) / 864e5); }
 function bugsOf(fid){ return BUGS.filter(function(b){ return b.feature === fid; }); }
+/* 标注（人→agent 留话）：target = 功能 id | module:<id> | map；open = 还没回话；resolved 的回答也带上 */
+function notesOf(target){ return NOTES.filter(function(n){ return n.target === target; }); }
+function openNotesOf(target){ return notesOf(target).filter(function(n){ return n.status === 'open'; }); }
+function noteBadgeText(target){
+  var o = openNotesOf(target);
+  if (!o.length) return '';
+  return o.some(function(n){ return n.question; }) ? ('❓' + o.length) : ('💬' + o.length);
+}
+function noteRowHTML(n){
+  var open = n.status === 'open';
+  return '<div class="annot' + (open ? '' : ' done') + '">' +
+    '<div class="annot-head"><span>' + (n.question ? '❓' : '💬') + '</span><b>' + esc(n.by || '?') + '</b>' +
+    '<span class="annot-date">' + esc(n.at || '') + '</span>' +
+    (open ? '<span class="annot-open">未结</span>' : '<span class="annot-done">已结</span>') +
+    (open ? '<button class="annot-btn" data-action="note-form-resolve" data-id="' + esc(n.id) + '">回答并结掉</button>' : '') +
+    '</div>' +
+    '<div class="annot-text">' + esc(n.text) + '</div>' +
+    (n.reply ? '<div class="annot-reply"><b>回答</b>' + esc(n.reply) + '</div>' : '') +
+    '</div>';
+}
+function notesSectionHTML(target){
+  var ns = notesOf(target);
+  if (!ns.length) return '';
+  return '<div class="sec-title">标注</div>' + ns.map(noteRowHTML).join('');
+}
 function openOf(fid){ return bugsOf(fid).filter(function(b){ return !b.fixed; }); }
 function featById(fid){ return FEATURES.find(function(f){ return f.id === fid; }); }
 function modById(mid){ return MODULES.find(function(m){ return m.id === mid; }); }
@@ -797,12 +856,14 @@ function featureCardHTML(fid){
     (f.status === 'planned' ? (f.target + ' 上线') : f.introduced) + (f.deprecated ? ' · 废弃 ' + f.deprecated : '') + '</dd>' +
     '<dt>发布版本</dt><dd>' + (f.releases.length ? f.releases.join(' · ') : '—') + '</dd>' +
     '<dt>修改点</dt><dd>' + bs.length + ' 个（未修 ' + open + '）</dd></dl>';
+  html += notesSectionHTML(fid);
   html += bs.length
     ? '<div class="sec-title">修改点记录</div>' + bs.map(bugRowHTML).join('')
     : '<div class="empty">这个功能还没有修改点</div>';
   var acts = '';
   if (kids.length) acts += '<button class="card-btn" data-action="toggle-kids" data-id="' + fid + '">' +
     (collapsed.has(fid) ? '展开子功能' : '折叠子功能') + ' ' + kids.length + '</button>';
+  acts += '<button class="card-btn" data-action="note-form-add" data-id="' + esc(fid) + '">＋ 标注</button>';
   acts += '<button class="card-btn" data-action="focus-time" data-id="' + fid + '">聚焦时间线</button>';
   return html + '<div class="card-actions">' + acts + '</div>';
 }
@@ -839,7 +900,9 @@ function moduleCardHTML(mid){
         '<div><div class="bugtitle">' + esc(t.f.title) + '</div>' +
         '<div class="bugmeta">' + (t.f.introduced || t.f.target) + ' · 修改点 ' + t.n + '</div></div></div>';
     }).join('') +
-    '<div class="card-actions"><button class="card-btn" data-action="toggle-module" data-id="' + mid + '">' +
+    notesSectionHTML('module:' + mid) +
+    '<div class="card-actions"><button class="card-btn" data-action="note-form-add" data-id="module:' + esc(mid) + '">＋ 标注</button>' +
+    '<button class="card-btn" data-action="toggle-module" data-id="' + mid + '">' +
     (collapsed.has('mod-' + mid) ? '展开模块' : '折叠模块') + '</button></div>';
 }
 function releaseCardHTML(v){
@@ -856,9 +919,18 @@ function releaseCardHTML(v){
     '<div class="card-actions"><button class="card-btn" data-action="zoom-release" data-id="' + v + '">跳到该版本</button></div>';
 }
 function rootCardHTML(){
+  var opens = NOTES.filter(function(n){ return n.status === 'open'; });
+  var notesH = opens.length
+    ? '<div class="sec-title">未结标注</div>' + opens.map(function(n){
+        return '<div class="annot"><div class="annot-head"><span>' + (n.question ? '❓' : '💬') + '</span><b>' + esc(n.by || '?') + '</b>' +
+          '<span class="annot-date">→ ' + esc(n.target) + '</span><span class="annot-open">未结</span></div>' +
+          '<div class="annot-text">' + esc(n.text) + '</div></div>';
+      }).join('')
+    : '';
   return cardHead(PROJECT.name + ' 项目') + '<div class="sub">项目总览</div>' +
-    '<div class="sec-title">统计</div>' + summaryHTML() +
-    '<div class="card-actions"><button class="card-btn" data-action="expand-all" title="展开全部">' + ICON_EXPAND + '<span>展开全部</span></button>' +
+    '<div class="sec-title">统计</div>' + summaryHTML() + notesH +
+    '<div class="card-actions"><button class="card-btn" data-action="note-form-add" data-id="map">＋ 标注</button>' +
+    '<button class="card-btn" data-action="expand-all" title="展开全部">' + ICON_EXPAND + '<span>展开全部</span></button>' +
     '<button class="card-btn" data-action="collapse-all" title="折叠全部">' + ICON_COLLAPSE + '<span>折叠全部</span></button></div>';
 }
 function cardHTML(kind, id){
@@ -1241,6 +1313,7 @@ function renderChart(W, H, rows, rowH, out, plotW, plotBottom, rightEdge, today)
       var mFlip = x + 10 + approxTextW(n.title, 12.5) > rightEdge;
       var mAnchor = mFlip ? 'end' : 'start';
       var mLabelX = mFlip ? x - 10 : x + 10;
+      var mBadge = noteBadgeText('module:' + n.m.id);
       NODE_GEOM[n.id] = { x: x, y: y };
       out.push('<g class="hit' + (mFoc ? ' focused' : '') + '" data-kind="module" data-id="' + n.m.id + '">' +
         '<circle class="mod-dot" cx="' + x + '" cy="' + y + '" r="4.5"' +
@@ -1249,8 +1322,9 @@ function renderChart(W, H, rows, rowH, out, plotW, plotBottom, rightEdge, today)
           ? '<circle class="dot-ring" cx="' + x + '" cy="' + y + '" r="8" style="stroke:var(--mod-dot)"/>'
           : '') +
         (mFoc ? '<circle class="focus-ring" cx="' + x + '" cy="' + y + '" r="9.5"/>' : '') +
-        '<text class="mod-label" x="' + mLabelX + '" y="' + (y + 4) + '" text-anchor="' + mAnchor + '">' + esc(n.title) + '</text>' +
-        '<title>' + esc(n.title) + ' · ' + n.children.length + ' 个功能' + (modFold ? '（点圆点折叠）' : '') + '</title></g>');
+        '<text class="mod-label" x="' + mLabelX + '" y="' + (y + 4) + '" text-anchor="' + mAnchor + '">' + esc(n.title) +
+        (mBadge ? ' <tspan class="note-badge">' + esc(mBadge) + '</tspan>' : '') + '</text>' +
+        '<title>' + esc(n.title) + ' · ' + n.children.length + ' 个功能' + (openNotesOf('module:' + n.m.id).length ? ' · 未结标注 ' + openNotesOf('module:' + n.m.id).length : '') + (modFold ? '（点圆点折叠）' : '') + '</title></g>');
       return;
     }
 
@@ -1300,10 +1374,12 @@ function renderChart(W, H, rows, rowH, out, plotW, plotBottom, rightEdge, today)
     }
     var badge = (hasKids && collapsed.has(f.id)) ? ' <tspan class="fold-badge">+' + descendants(n) + '</tspan>' : '';
     if (f.__draft) badge += ' <tspan class="draft-tag">草稿</tspan>';
+    var nb = noteBadgeText(f.id);
+    if (nb) badge += ' <tspan class="note-badge">' + esc(nb) + '</tspan>';
     out.push('<text class="feat-label' + (f.parent ? ' child' : '') + '" x="' + labelX + '" y="' + (y + 4) +
       '" text-anchor="' + anchor + '">' + (r.xEarly ? '‹ ' : '') + esc(f.title) + badge + '</text>');
     out.push('<title>' + esc(f.title) + ' · ' + STATUS_LABEL[f.status] + ' · ' + (f.introduced || f.target) +
-      ' · 修改点 ' + bugsOf(f.id).length + (hasKids ? '（点圆点折叠）' : '') + '</title></g>');
+      ' · 修改点 ' + bugsOf(f.id).length + (openNotesOf(f.id).length ? ' · 未结标注 ' + openNotesOf(f.id).length : '') + (hasKids ? '（点圆点折叠）' : '') + '</title></g>');
   });
 
   // ---- 顺序侧右列（日期 / Bug 数，随 mix 淡出）----
@@ -1363,6 +1439,8 @@ function layoutMind(){
         w += approxTextW(o.bugTxt, 10) + 12;
       }
       if (f.__draft) w += 30;
+      var nb = noteBadgeText(f.id);
+      if (nb) w += approxTextW(nb, 10) + 10;
       // 日期行（日期 · Bug 角标）可能比标题行宽，不能溢出右缘
       var dateW = approxTextW(f.introduced || f.target || '', 9.5);
       if (o.bugTxt) dateW += approxTextW(' · ●' + o.bugTxt, 10) + 8;
@@ -1425,7 +1503,8 @@ function mindNodeSVG(o){
       (o.foldN ? '<circle class="dot-ring" cx="' + (x + 14) + '" cy="' + (y - 3) + '" r="7.5" style="stroke:' + STATUS_COLOR[f.status] + '"/>' : '') +
       '<text class="feat-label' + (f.parent ? ' child' : '') + '" x="' + (x + 26) + '" y="' + (y + 0) + '">' + esc(f.title) +
       (o.foldN ? ' <tspan class="fold-badge">+' + o.foldN + '</tspan>' : '') +
-      (f.__draft ? ' <tspan class="draft-tag">草稿</tspan>' : '') + '</text>' +
+      (f.__draft ? ' <tspan class="draft-tag">草稿</tspan>' : '') +
+      (noteBadgeText(f.id) ? ' <tspan class="note-badge">' + esc(noteBadgeText(f.id)) + '</tspan>' : '') + '</text>' +
       '<text class="mdate" x="' + (x + 26) + '" y="' + (y + 14) + '">' + (f.introduced || f.target || '') +
       (o.bugTxt ? ' · <tspan style="fill:' + (openOf(f.id).length ? 'var(--err)' : 'var(--dim)') +
         ';font-weight:600">●' + o.bugTxt + '</tspan>' : '') + '</text>';
@@ -1559,6 +1638,75 @@ cardEl.addEventListener('click', function(e){
   }
   else if (act === 'expand-all'){ collapsed.clear(); render(); openCard('root', null, cardPos.x, cardPos.y); }
   else if (act === 'collapse-all'){ collapseAllNodes(); closeCard(); }
+  else if (act === 'note-form-add'){ showNoteForm('add', id); }
+  else if (act === 'note-form-resolve'){ showNoteForm('resolve', id); }
+});
+
+/* ---- 标注表单：卡片上就地标注 / 回答并结掉（写盘与页内新建同一条链：/api/new → 引擎写 md） ---- */
+var NOTE_FORM = null;
+function showNoteForm(op, ref){
+  NOTE_FORM = { op: op, ref: ref };
+  var el = document.getElementById('noteform');
+  var isAdd = op === 'add';
+  el.innerHTML =
+    '<div class="nf-head"><b>' + (isAdd ? '标注' : '回答并结掉') + '</b><span class="nf-target">' + esc(ref) + '</span>' +
+    '<button class="nf-x" data-nf2-act="close" aria-label="关闭">×</button></div>' +
+    (isAdd ? '<div class="nf-q"><label><input type="checkbox" id="nf2-question" checked> 要 agent 回答 / 处理（❓）</label></div>' : '') +
+    '<textarea id="nf2-text" placeholder="' + (isAdd ? '给 agent 的话：哪里归错了、该怎么归、想问什么…' : '处理说明或回答（会写进标注的回答段，人在地图上能看到）…') + '"></textarea>' +
+    '<div class="nf-foot"><span class="nf-err" id="nf2-err"></span><button class="nf-btn pri" data-nf2-act="save">保存</button></div>';
+  el.classList.remove('hidden');
+  var ta = document.getElementById('nf2-text');
+  if (ta) ta.focus();
+}
+function closeNoteForm(){
+  var el = document.getElementById('noteform');
+  var ae = document.activeElement;
+  if (ae && el.contains(ae)) ae.blur();
+  el.classList.add('hidden');
+  el.innerHTML = '';
+  NOTE_FORM = null;
+}
+function noteMdFor(op, ref, text){
+  var t = todayStr();
+  if (op === 'add'){
+    var q = document.getElementById('nf2-question');
+    return '---\nid: note-' + t.replace(/-/g, '') + '-NN\ntarget: ' + ref + '\nby: nita\nat: ' + t +
+      '\nquestion: ' + (q && q.checked ? 'true' : 'false') + '\nstatus: open\n---\n\n' + text + '\n';
+  }
+  return '把下面两段分别落到 loop/map/annotations/' + ref + '.md：\n\n1) frontmatter 里 status 改成 resolved\n\n2) 文末追加：\n\n## 回答 · agent · ' + t + '\n\n' + text + '\n';
+}
+async function saveNoteForm(){
+  if (!NOTE_FORM) return;
+  var op = NOTE_FORM.op, ref = NOTE_FORM.ref;
+  var ta = document.getElementById('nf2-text');
+  var text = ((ta && ta.value) || '').trim();
+  var err = document.getElementById('nf2-err');
+  if (!text){ if (err) err.textContent = '内容不能为空'; return; }
+  if (location.protocol === 'http:' || location.protocol === 'https:'){
+    try {
+      var qEl = document.getElementById('nf2-question');
+      var data = op === 'add'
+        ? { target: ref, text: text, question: !!(qEl && qEl.checked), by: 'nita' }
+        : { id: ref, text: text, by: 'agent' };
+      var r = await fetch(MAP_API_ROOT + '/new', { method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ kind: op === 'add' ? 'note' : 'note-resolve', data: data, repo: MAP_REPO }) });
+      var j = await r.json();
+      if (!r.ok) throw new Error((j.errors || [j.error || '写入失败']).join('；'));
+      hintEl.textContent = '标注已写盘（' + (j.path || '') + '），页面即将刷新';
+      setTimeout(function(){ location.reload(); }, 500);
+    } catch (e) { if (err) err.textContent = '写盘失败：' + ((e && e.message) || e); }
+    return;
+  }
+  copyMd(noteMdFor(op, ref, text));
+  if (err) err.textContent = '';
+  hintEl.textContent = 'file:// 只读：md 已复制，粘到 loop/map/annotations/ 后重跑 queue map build（或用 queue map serve 页内写）';
+  closeNoteForm();
+}
+document.getElementById('noteform').addEventListener('click', function(e){
+  var b = e.target.closest('[data-nf2-act]');
+  if (!b) return;
+  if (b.dataset.nf2Act === 'save') saveNoteForm();
+  else closeNoteForm();
 });
 
 svg.addEventListener('click', function(e){

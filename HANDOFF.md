@@ -1,4 +1,25 @@
-# HANDOFF — 接手必读（2026-11-27 更新）
+# HANDOFF — 接手必读（2026-11-28 更新）
+
+## 2026-11-28：项目地图归类修正 + 地图标注机制（引擎新增，本仓已接入）
+
+> nita 指示：归类修正确认执行，并要求「map 上支持标注，以便 ai 了解并处理或回答」。
+
+**① 归类修正（本仓 `d9d01f60b`）**：未挂功能 17 → **0**。perf Wave 批次 16 项挂新功能点
+`perf-hardening`（platform-stability 下）；33 个工作项归位（agent-path-links、fsmonitor-guard、overview-fusion/drag/new-agent、hero-scheduler、scheduled-task-modal、commontext-image-paste、property-scope、overview-card-actions/composer 等）；合并重复功能点（idx-badges→folder-index-badges、sessions-annotate→sessions-annotations）。
+
+**② 地图标注（loop 引擎仓 `E:/primary/projects/loop` 本机提交 `ae77720`，未推送）**：
+人可在地图上给功能/模块/整图留话，agent 读到后处理或回答并闭环。
+
+- 存储：`loop/map/annotations/<id>.md`（`target/question/status`；`question: true` = 要 agent 回答，❓）
+- agent 读：`queue map --json` → `notes[]` + `counts.openNotes`（值班第一屏）；`queue map note list [--json]`
+- agent 闭环：`queue map note resolve --id <note-id> --text "<回答>"`（回答写进标注，人在地图卡上可见）
+- 页内：节点卡「＋标注」/「回答并结掉」（queue map serve 或看板里直接写盘；file:// 只读 → 复制 md）
+- 验证：引擎 424 + verify:map 真机 12 条 + board 106 + map-board 6 全绿；本仓 `loop/map.html` 已用新引擎重建
+
+**③ 已知遗留（与本轮无关）**：`loop/.sync-state.json` 报「hub 拒收（400）：不在同步白名单内：map/features/...」——
+hub 同步白名单没含 `map/**`，同步自 11-25 起持续失败中；下次动 hub 同步配置时一并收。
+
+---
 
 ## 2026-11-26 深夜～11-27 凌晨：性能整改 Wave 2 全量落地 + W3-1 子集（macOS 本机，发版 0.0.140）
 
