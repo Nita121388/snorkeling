@@ -309,3 +309,11 @@ async function hoverUntil(client, point, probe, ready, { tries = 14, waitMs = 70
 - **工作区可能是多 agent 并发的：`git stash` 前先 `git status`。** check:ts 期间 npm 动了
   package-lock.json，stash pop 被挡；共享工作区里验证台 ledger/日志常混着其他 agent 的未提交行，
   提交时用 `git update-index --cacheinfo` 只暂存自己的 hunk。
+
+## 踩坑记录（2026-11-28, Tab 模式选择浮层 / 宽度档位）
+
+- **原生 Electron 菜单在 macOS 上不能画自定义视图**（菜单图标仅 Windows/Linux 支持）。要让用户在「选样式」时看到真实预览，正解是：原生菜单只留一个入口，click 回调里打开应用内 `@floating-ui` 浮层；坐标必须在 React 鼠标事件里**同步捕获**（原生菜单 click 经 IPC 回传时事件已失效）。
+- **浮层锚点是纯坐标、不是 DOM 元素**：用虚拟 reference（`{ getBoundingClientRect: () => ({x, y, width:0, height:0, ...}) }`）传给 `useFloating({ elements: { reference } })`；TS 上需要 `as unknown as Element` 断言，加注释说明是 virtual reference。
+- **i18next 类型增强只接受资源里的字面量 key**：`i18n.t(\`tab:contextMenu.agentStatus${suffix}\`)` 和 `i18n.t(anyStringVar)` 都报 TS2345。正解：写显式 `Record<Mode, 字面量key>` 映射，key 类型用字面量 union。
+- **配置键变更要前后端 schema 同步**：加 `tab:width` 时先改 `schema/settings.json` + `pkg/wconfig/settingsconfig.go` + `metaconsts.go`，再跑 `node scripts/run-task.mjs generate` 刷新 `gotypes.d.ts`；跳过 generate 会让 TS 报 key 不在 `SettingsType`。
+- **宽度/档位类配置切换必须进布局 effect 依赖**：`tabbar.tsx` 的 `setSizeAndPosition` 虽用 ref 持有最新实现，但如果主布局 effect 的依赖数组不含档位 atom，配置变了 DOM 的 `style.width` 不会更新。验证台用 `waitForProbe(v.tabWidth===expected)` 能稳定抓到这类漏依赖。
