@@ -38,6 +38,7 @@
 - `commontext/commontext-send-agent-unify/` — 同步状态：▲ 设计活跃（2026-11-25）｜CommonText 发送目标浮层统一 Overview New Agent 的选择语言：命名 Agent chip + 模型下拉 + 可见滚动路径列表 + 左 2px accent 选中轨；保留聚焦/新建、Tab→路径联动、后台执行与动态发送文案；暗/亮/单色三主题可交互｜镜像源：commontext-send-button.tsx, overview-add-agent-modal.tsx, widgets.tsx
 - `commontext/commontext-send-agent-block/` — 同步状态：● 已落地（2026-11-10，`frontend/app/commontext/commontext-send-button.tsx` + `pending-input.ts` + `term.tsx`）
 - `commontext/commontext-send-compact/` — 同步状态：◐ 部分落地（2026-11-18，A 档常显 + 目录候选随 Tab；B 折叠档未实现）
+- `commontext/notebook-unify/` — 同步状态：▲ 设计活跃（2026-11-30，未实现）｜CommonText × Session Note 融合为「随手记」。**F 一框流**为唯一用户面（一个捕获框 + 时间流，零决策捕获、归属自动盖章、`#` 自动成标签、未整理弱计数、回顾抽屉）；A–E（统一 scope / 收件箱 / 双轨桥接 / 便笺贴纸 / AI 备忘流）退为内部决策参考；`smoke.mjs` 入库（24 项断言，当前 20 PASS / 4 待修，见 README 进度快照）｜跨域：aisessions note（见该域 `session-note-*` 镜像源）
 - `commontext/commontext-search-virtual.html` — （单文件原型）
 
 ## connections-settings

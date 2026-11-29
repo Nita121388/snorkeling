@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>随手记 · CommonText × Note 融合 — 一框流 + 5 方案原型</title>
+        <link rel="stylesheet" href="style.css" />
+    </head>
+    <body>
+        <!-- 原型控制条：不是产品 UI -->
+        <div class="proto-strip">
+            <span class="proto-title">随手记 · CommonText × Note 融合</span>
+            <div class="seg" id="formSeg">
+                <button data-form="overview">对比</button>
+                <button data-form="F">F 一框流 ★</button>
+            </div>
+            <span class="proto-note">内部参考</span>
+            <div class="seg" id="refSeg">
+                <button data-form="A">A</button>
+                <button data-form="B">B</button>
+                <button data-form="C">C</button>
+                <button data-form="D">D</button>
+                <button data-form="E">E</button>
+            </div>
+            <span class="proto-spacer"></span>
+            <span class="proto-note">当前所在</span>
+            <div class="seg" id="ctxSeg">
+                <button data-ctx="global">全局</button>
+                <button data-ctx="session">会话</button>
+                <button data-ctx="agent">Agent</button>
+                <button data-ctx="tab">Tab</button>
+            </div>
+            <div class="seg" id="themeSeg">
+                <button data-theme-val="dark">暗</button>
+                <button data-theme-val="light">亮</button>
+            </div>
+        </div>
+
+        <main class="stage" id="stage"></main>
+        <div class="toast-wrap" id="toastWrap"></div>
+
+        <script src="data.js"></script>
+        <script src="forms.js"></script>
+    </body>
+</html>
