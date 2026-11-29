@@ -523,3 +523,31 @@ emain-window 12 全绿；真机探针 6/6 PASS（弹窗开着时新建 Tab 生�
 - 结论方向：先修超时与写放大（Summary/LiveSessionState 无请求预算 join 60s 扫描；loadAll continuation 缺 mtime/size 导致每帧整会话重写），再动 schema；搜索不能拿 SQLite ASCII `lower()` 顶替 Go Unicode 子串语义。
 - 明天收尾三步写在任务目录 `NEXT-STEPS.md`：补完搜索候选/loadAll 基准（followup.exe 已编译，卡在 observer 打开空库、需先用 `aisessions.OpenSQLiteIndex` 热身 schema）、`am render` 生成 `collapse: true` 整改页、清理 13G tmp 副本（D 盘/E 盘仅剩 21G）。
 - 安全例外记档：备份期间运行中的 Snorkeling 改写过原库，只能证明快照一致、不能证明原库零触碰。
+
+## 2026-11-27 17:10 — 11-27-overview-close-block-gap 落地（commit 6a8ccdd02）
+
+- 根因：getNodeByBlockId 只查 leafs（只有 TileLayout 挂载后 updateTree 才填）→ 非当前 Tab 恒 null →
+  closeOverviewBlock 误判 delete-block → 块对象删了但 rootnode 布局节点留下 = 空格不自愈。
+- 改动：findNodeByBlockIdInTree 树查找 + closeBlock leafs??tree 兜底 + 非挂载 Tab 补 DeleteBlock +
+  registerTileLayout 本地跑 cleanupOrphanedBlocks（原 RPC 排队 pending 动作非 static Tab 永无人处理）。
+- 判据：layoutModel-findnode.test.ts 9 例 + session-overview/layout 回归 420t 全绿；tsc 用隔离 worktree
+  对 HEAD 做 A/B（60=60）0 新增——主工作区测量被并行任务（11-27-tab-agent-status-visual-align，同在
+  main 上提交）污染，57 基线本身已过期（HEAD 裸态 60）。
+- 真机 G7 待跑（ledger 已记行，含手动判据）。任务保持 in_progress 至 G7。
+- 教训：主工作区有并行任务在写时，git stash push 指定 untracked 路径会失败且别随手 stash pop（差点弹掉
+  别人的 stash，已原样恢复）；tsc/基线测量改用 git worktree 隔离 A/B。
+
+## 2026-11-28 23:58 — 11-27-overview-close-block-gap 二次修（commit 298ba6d54）
+
+- 首版（6a8ccdd02）真机复测失败：dev DB 证据 T1-01 rootnode 4 叶 / blockids 3 块（dangling
+  cfe1bdd7），T3/T4 空 tab 各一 dangling。
+- 两个盲区：① 跨 tab LayoutModel 首次构造时 layout 对象从未 prime 到 WOS（wave.ts 只 reload
+  当前 tab；useOverviewBlocks 只 prime tab+block）→ atom null → treeState.rootNode undefined →
+  树查找恒 miss → 又走 delete-block 老路；② 空 tab 走 empty-tab 占位分支不挂载 TileLayout →
+  registerTileLayout 自愈永不跑。
+- 修：LayoutModel.syncTreeFromWaveObject() + selfHeal()（single-flight），closeOverviewBlock
+  判定前 prime+load 目标 layout，TabContent mount 对所有 tab（含空 tab）selfHeal。
+- 判据：57 files / 571 tests green；tsc 隔离 worktree A/B（62 vs 62）0 新增。G7 真机归 nita，
+  dev 实例已关（会话间清理）。
+- 教训：真机库在 `.runcfg/cdp/data/db/waveterm.db`（不是 ~/Library/Application Support），用
+  sqlite3 json_extract 扫 rootnode vs tab.blockids 能机器判定 dangling。

@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Settings 统一双模式 — 原型</title>
+        <link rel="stylesheet" href="style.css" />
+    </head>
+    <body>
+        <!-- 原型控制条：不是产品 UI -->
+        <div class="proto-strip">
+            <span class="proto-title">Settings · 统一双模式原型</span>
+            <span class="proto-note">可视化 ⇄ 原始 JSON · 13 个面板</span>
+            <span class="proto-spacer"></span>
+            <span class="proto-note">主题</span>
+            <div class="seg" id="themeSeg">
+                <button data-theme-val="dark">深色</button>
+                <button data-theme-val="light">浅色</button>
+            </div>
+            <span class="proto-note">⌘⇧J 切换可视化/JSON</span>
+        </div>
+
+        <div class="app">
+            <aside class="sidebar" id="sidebar"></aside>
+            <main class="main">
+                <header class="pheader" id="pheader"></header>
+                <div class="pbody" id="pbody"></div>
+            </main>
+        </div>
+
+        <script src="panels-1.js"></script>
+        <script src="panels-2.js"></script>
+        <script src="script.js"></script>
+    </body>
+</html>

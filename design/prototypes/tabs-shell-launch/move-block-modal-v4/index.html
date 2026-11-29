@@ -1,0 +1,853 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Move Block · v4 目标粒度到「Tab 内具体位置（含内嵌标签块）」+ 标签→标签页</title>
+<style>
+/* ── 变量取自 frontend/app/theme.scss（dark 默认 / [data-theme="light"] 米黄），与 v3 同源 ── */
+:root {
+  --main-text-color: #f7f7f7;
+  --secondary-text-color: rgb(195, 200, 194);
+  --grey-text-color: #666;
+  --main-bg-color: rgb(34, 34, 34);
+  --border-color: rgba(255, 255, 255, 0.16);
+  --accent-color: rgb(88, 193, 66);
+  --accent-hover-color: rgb(118, 223, 96);
+  --action-bg-color: var(--accent-color);
+  --action-hover-bg-color: var(--accent-hover-color);
+  --action-text-color: #000000;
+  --hover-bg-color: rgba(255, 255, 255, 0.1);
+  --overlay-bg-color: #212121;
+  --modal-bg-color: #232323;
+  --modal-border-color: rgba(255, 255, 255, 0.12);
+  --modal-backdrop-color: rgba(21, 23, 21, 0.7);
+  --surface-soft-color: rgba(255, 255, 255, 0.04);
+  --surface-color: rgba(255, 255, 255, 0.06);
+  --error-color: #e5484d;
+  --page-bg: #161618;
+  --slot-color: rgba(255, 255, 255, 0.22);
+}
+body[data-theme="light"] {
+  --main-text-color: #3a3227;
+  --secondary-text-color: #635c52;
+  --grey-text-color: #78726a;
+  --main-bg-color: #f2eee5;
+  --border-color: #dcd6c9;
+  --accent-color: #9e60c5;
+  --accent-hover-color: #8c4cb1;
+  --action-bg-color: #714393;
+  --action-hover-bg-color: #8c4cb1;
+  --action-text-color: #ffffff;
+  --hover-bg-color: rgba(158, 96, 197, 0.1);
+  --overlay-bg-color: #faf7f1;
+  --modal-bg-color: #fffdf8;
+  --modal-border-color: #dcd6c9;
+  --modal-backdrop-color: rgba(34, 30, 25, 0.28);
+  --surface-soft-color: #fdfbf6;
+  --surface-color: #f2eee5;
+  --error-color: #d32f2f;
+  --page-bg: #e7e1d5;
+  --slot-color: rgba(58, 50, 39, 0.28);
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--page-bg); color: var(--main-text-color);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+  line-height: 1.6; transition: background 160ms ease, color 160ms ease;
+}
+.page { max-width: 1120px; margin: 0 auto; padding: 30px 22px 80px; display: grid; gap: 22px; }
+h1 { margin: 0; font-size: 21px; letter-spacing: -0.01em; }
+h2 { margin: 0 0 2px; font-size: 15px; }
+.sub { color: var(--secondary-text-color); font-size: 13px; }
+.status {
+  display: inline-flex; align-items: center; gap: 6px; font-size: 11px;
+  border: 1px solid var(--border-color); border-radius: 999px; padding: 2px 9px;
+  color: var(--secondary-text-color); margin-top: 10px;
+}
+.status b { color: var(--accent-color); font-weight: 600; }
+
+.card { border: 1px solid var(--border-color); border-radius: 12px; background: var(--surface-soft-color); overflow: hidden; }
+.card-head { padding: 14px 16px 10px; border-bottom: 1px solid var(--border-color); display: grid; gap: 3px; }
+.card-body { padding: 16px; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 900px) { .row2 { grid-template-columns: 1fr; } }
+
+.note { font-size: 12px; color: var(--secondary-text-color); }
+.note b { color: var(--main-text-color); font-weight: 600; }
+.kbd { font-family: "Hack", "Cascadia Mono", monospace; font-size: 11px; border: 1px solid var(--border-color); border-radius: 4px; padding: 0 4px; }
+.tag { display: inline-block; font-size: 11px; border-radius: 999px; padding: 0 7px; border: 1px solid var(--border-color); color: var(--secondary-text-color); }
+.tag.ok { color: var(--accent-color); border-color: var(--accent-color); }
+.tag.no { color: var(--error-color); border-color: var(--error-color); }
+.tag.mid { color: #e0a13a; border-color: #e0a13a; }
+.tag.new { color: #5aa9e6; border-color: #5aa9e6; }
+
+table.grid { width: 100%; border-collapse: collapse; font-size: 12px; }
+table.grid th, table.grid td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border-color); vertical-align: top; }
+table.grid th { color: var(--secondary-text-color); font-weight: 600; }
+table.grid td.mono, .mono { font-family: "Hack", "Cascadia Mono", monospace; font-size: 11px; }
+
+.theme-switch { display: flex; gap: 6px; }
+.theme-switch button, .lang-switch button {
+  font: inherit; font-size: 12px; cursor: pointer; padding: 3px 10px; border-radius: 999px;
+  border: 1px solid var(--border-color); background: transparent; color: var(--secondary-text-color);
+}
+.theme-switch button.active, .lang-switch button.active { color: var(--action-text-color); background: var(--action-bg-color); border-color: var(--action-bg-color); }
+.hdr-controls { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+
+/* ── 真实 .menu / .menu-item（frontend/app/element/flyoutmenu.scss） ── */
+.menu {
+  display: flex; flex-direction: column; gap: 1px; padding: 2px;
+  min-width: 210px; max-width: 320px; border-radius: 4px;
+  border: 1px solid var(--border-color); background: var(--overlay-bg-color);
+  box-shadow: 0 8px 24px 0 rgba(0, 0, 0, 0.45);
+}
+.menu-item {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 4px 6px; font-size: 12px; line-height: normal; letter-spacing: -0.12px;
+  border-radius: 2px; cursor: pointer; color: var(--main-text-color);
+}
+.menu-item .label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.menu-item:hover { background: var(--accent-color); color: var(--action-text-color); }
+.menu-sep { height: 1px; background: var(--border-color); margin: 3px 4px; }
+
+/* ── 真实 .modal 壳（frontend/app/modals/modal.scss） ── */
+.stage { position: relative; border-radius: 10px; background: var(--main-bg-color); border: 1px solid var(--border-color); padding: 22px 18px 46px; display: flex; justify-content: center; }
+.stage.tall { padding: 26px 18px 46px; }
+.stage > .backdrop { position: absolute; inset: 0; background: var(--modal-backdrop-color); border-radius: 10px; }
+.modal {
+  position: relative; z-index: 2; width: 460px; max-width: 100%;
+  display: flex; flex-direction: column; align-items: flex-start;
+  max-height: min(86vh, 560px); border-radius: 8px;
+  border: 1px solid var(--modal-border-color); background: var(--modal-bg-color);
+  box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.25); overflow: hidden;
+  animation: modalScaleIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes modalScaleIn { from { opacity: 0; transform: scale(0.96) translateY(-8px); } to { opacity: 1; transform: none; } }
+.modal-header { display: flex; align-items: flex-start; gap: 8px; flex: 0 0 auto; width: 100%; padding: 16px 16px 0; }
+.modal-header__text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.modal-header__title { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.modal-header__subtitle { font-size: 12px; color: var(--secondary-text-color); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.modal-close {
+  flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center;
+  width: 20px; height: 20px; padding: 0; border: none; border-radius: 4px;
+  background: transparent; color: var(--secondary-text-color); font-size: 12px; cursor: pointer;
+}
+.modal-close:hover { background: var(--hover-bg-color); color: var(--main-text-color); }
+.content-wrapper { display: flex; flex-direction: column; gap: 8px; width: 100%; min-height: 0; flex: 1; padding: 16px; overflow-y: auto; }
+.modal-footer { display: flex; justify-content: flex-end; align-items: center; flex: 0 0 auto; width: 100%; gap: 8px; padding: 12px 16px 16px; border-top: 1px solid var(--border-color); }
+
+/* ── 真实 .tab-target-row（tab-target-modal.tsx + tab.scss） ── */
+.target-list {
+  width: 100%; max-height: 360px; overflow-y: auto; border-radius: 6px;
+  border: 1px solid var(--border-color); background: var(--surface-soft-color); padding: 2px;
+}
+.tab-target-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  width: 100%; padding: 7px 12px; border: none; border-radius: 6px; text-align: left;
+  background: transparent; color: var(--main-text-color); font: inherit; cursor: pointer;
+  transition: background-color 0.12s ease;
+}
+.tab-target-row:hover { background: var(--hover-bg-color); }
+.tab-target-row.is-working { opacity: 0.55; cursor: default; }
+.tab-target-row .row-main { min-width: 0; display: flex; flex-direction: column; gap: 1px; flex: 1 1 auto; }
+.tab-target-row .row-name { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-flex; align-items: center; gap: 7px; }
+.tab-target-row .row-hint { font-size: 11px; color: var(--secondary-text-color); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tab-target-spinner {
+  display: inline-block; width: 14px; height: 14px; border-radius: 50%;
+  border: 2px solid var(--border-color); border-top-color: var(--action-bg-color);
+  animation: tab-target-spin 0.8s linear infinite;
+}
+@keyframes tab-target-spin { to { transform: rotate(360deg); } }
+.list-divider { height: 1px; background: var(--border-color); margin: 2px 6px; }
+
+/* 行内两个图标动作（v3 已定：无模式切换，点行体 = 主动作） */
+.row-icons { display: inline-flex; align-items: center; gap: 2px; flex: 0 0 auto; opacity: 0; transition: opacity 120ms ease; }
+.tab-target-row:hover .row-icons, .tab-target-row:focus-within .row-icons { opacity: 1; }
+.row-icon-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 26px; height: 26px; padding: 0; border-radius: 5px;
+  border: 1px solid transparent; background: transparent;
+  color: var(--secondary-text-color); cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+.row-icon-btn svg { width: 13px; height: 13px; display: block; }
+.row-icon-btn:hover { background: var(--action-bg-color); border-color: var(--action-bg-color); color: var(--action-text-color); }
+.row-icon-btn:disabled { opacity: 0.4; cursor: default; }
+.row-icon-btn:disabled:hover { background: transparent; border-color: transparent; color: var(--secondary-text-color); }
+.row-icon-btn .tab-target-spinner { width: 12px; height: 12px; border-width: 1.5px; }
+
+/* New tab 行（v3 保持不变） */
+.new-tab-row .plus-box {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 20px; height: 20px; border-radius: 5px; flex: 0 0 auto;
+  border: 1px dashed var(--border-color); color: var(--secondary-text-color);
+  font-size: 12px; line-height: 1;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+.new-tab-row:hover .plus-box { border-style: solid; border-color: var(--action-bg-color); background: var(--action-bg-color); color: var(--action-text-color); }
+.new-tab-row .row-left { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.new-tab-row .row-name { color: var(--action-bg-color); font-weight: 600; }
+
+/* ══ 新增点 1：展开 chevron（Tab 行 / 组块行） ══ */
+.chev {
+  flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center;
+  width: 18px; height: 18px; border: none; border-radius: 4px; background: transparent;
+  color: var(--secondary-text-color); cursor: pointer; padding: 0; margin-right: 2px;
+  transition: transform 0.15s ease, background-color 0.12s ease;
+}
+.chev:hover { background: var(--hover-bg-color); color: var(--main-text-color); }
+.chev svg { width: 10px; height: 10px; display: block; }
+.chev.is-open { transform: rotate(90deg); }
+
+/* ══ 新增点 2：结构子面板（展开 Tab 后列出其块结构） ══ */
+.pos-panel {
+  margin: 1px 4px 3px 20px; border-left: 1px solid var(--border-color);
+  padding-left: 6px; display: none;
+}
+.pos-panel.is-open { display: block; }
+
+/* 现有块行（展示用，不可点 — 普通块不能被“移入”） */
+.block-row {
+  display: flex; align-items: center; gap: 8px; padding: 5px 10px; border-radius: 6px;
+  font-size: 12px; color: var(--secondary-text-color); min-height: 28px;
+}
+.block-row .blk-emoji { font-size: 13px; flex: 0 0 auto; }
+.block-row .blk-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.block-row .blk-kind { font-size: 10px; border: 1px solid var(--border-color); border-radius: 4px; padding: 0 4px; flex: 0 0 auto; color: var(--grey-text-color); }
+
+/* 落点行：块与块之间的可插入位 */
+.slot-row {
+  position: relative; display: flex; align-items: center; gap: 8px;
+  min-height: 18px; max-height: 34px; padding: 0 10px; border: none; border-radius: 6px;
+  background: transparent; color: var(--secondary-text-color); font: inherit; font-size: 11px;
+  cursor: pointer; width: 100%; text-align: left; overflow: hidden;
+  transition: min-height 0.12s ease, background-color 0.12s ease;
+}
+.slot-row .slot-line { flex: 1 1 auto; height: 0; border-top: 1px dashed var(--slot-color); transition: border-color 0.12s ease; }
+.slot-row .slot-label { flex: 0 0 auto; font-size: 11px; color: var(--secondary-text-color); opacity: 0; transition: opacity 0.12s ease; white-space: nowrap; }
+.slot-row .slot-dot { flex: 0 0 auto; width: 14px; height: 14px; border-radius: 4px; border: 1px dashed var(--slot-color); display: inline-flex; align-items: center; justify-content: center; font-size: 9px; color: var(--secondary-text-color); opacity: 0.55; transition: opacity 0.12s ease, border-color 0.12s ease; }
+.slot-row:hover { min-height: 34px; background: var(--hover-bg-color); }
+.slot-row:hover .slot-line { border-color: var(--accent-color); }
+.slot-row:hover .slot-label, .slot-row:hover .slot-dot { opacity: 1; }
+.slot-row:hover .slot-dot { border-color: var(--accent-color); color: var(--accent-color); border-style: solid; }
+.slot-row.is-working { opacity: 0.55; pointer-events: none; }
+
+/* ══ 新增点 3：内嵌标签块（Tab 化 Block）行 — 可点 = 并入组内 ══ */
+.group-row { align-items: flex-start; }
+.group-row .blk-emoji { font-size: 13px; margin-top: 3px; }
+.group-row .grp-tabs { display: inline-flex; gap: 3px; flex: 0 0 auto; }
+.group-row .grp-tab {
+  display: inline-flex; align-items: center; height: 16px; padding: 0 6px; border-radius: 4px 4px 0 0;
+  background: var(--surface-color); border: 1px solid var(--border-color); border-bottom: none;
+  font-size: 10px; color: var(--secondary-text-color); max-width: 90px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+}
+.group-row .grp-count { font-size: 10px; color: var(--grey-text-color); flex: 0 0 auto; }
+.group-row .grp-badge {
+  flex: 0 0 auto; font-size: 9px; border-radius: 4px; padding: 0 4px;
+  border: 1px solid #5aa9e6; color: #5aa9e6;
+}
+.group-row.is-working { opacity: 0.55; cursor: default; }
+
+/* 组内子面板（嵌套一层，槽行同样可用） */
+.sub-panel {
+  margin: 0 4px 3px 26px; border-left: 1px dashed var(--border-color);
+  padding-left: 6px; display: none;
+}
+.sub-panel.is-open { display: block; }
+
+.btn {
+  display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 14px;
+  font-size: 12px; font-weight: 600; border-radius: 5px; cursor: pointer; font-family: inherit;
+  border: 1px solid var(--border-color); background: transparent; color: var(--main-text-color);
+}
+.btn.ghost:hover { background: var(--hover-bg-color); }
+
+.toast {
+  position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%);
+  z-index: 3; font-size: 11px; padding: 4px 12px; border-radius: 999px;
+  background: var(--overlay-bg-color); border: 1px solid var(--border-color);
+  color: var(--main-text-color); opacity: 0; transition: opacity 160ms ease; pointer-events: none;
+  white-space: nowrap; max-width: 92%; overflow: hidden; text-overflow: ellipsis;
+}
+.toast.show { opacity: 1; }
+
+.anno { font-size: 11px; color: var(--secondary-text-color); margin-top: 8px; display: grid; gap: 2px; }
+.anno b { color: var(--main-text-color); }
+.dim { opacity: 0.45; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 11px; color: var(--secondary-text-color); margin-top: 10px; }
+.legend .sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -2px; margin-right: 4px; }
+</style>
+</head>
+<body data-theme="dark">
+<div class="page">
+
+  <header>
+    <h1>Move Block v4 · 目标粒度到「Tab 内具体位置」+ 中文词「标签→标签页」</h1>
+    <div class="sub">
+      谱系：<code class="kbd">move-block-modal-v3</code>（菜单 4→1 条、每行双图标、New tab 置顶）的下一代。
+      v4 只动两件事：<b>① 目标粒度从「Tab」深化到「Tab 顶层末尾 / 块前后 / 内嵌标签块（Tab 化 Block）内」</b>；
+      <b>② 中文词表把 Tab 统一译「标签页」</b>，把 AISessions 的「标签」(tag) 让出来。
+    </div>
+    <div class="status">同步状态 <b>▲ 设计活跃</b> · 最后同步 2026-11-28</div>
+    <div class="hdr-controls">
+      <div class="theme-switch">
+        <button data-theme-btn="dark" class="active">Dark</button>
+        <button data-theme-btn="light">Light</button>
+      </div>
+      <div class="lang-switch">
+        <button data-lang-btn="zh" class="active">中文</button>
+        <button data-lang-btn="en">English</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ══ 0. 需求与定性 ══ -->
+  <section class="card">
+    <div class="card-head">
+      <h2>0 · 需求原话与现状定性</h2>
+      <div class="note">两条缺口互相独立：粒度是功能缺口，词表是 i18n 缺口。v4 一起出原型，但可以分批落地。</div>
+    </div>
+    <div class="card-body">
+      <table class="grid">
+        <tr><th style="width:64px">#</th><th style="width:210px">缺口</th><th>现状事实（2026-11-28 核对真实代码）</th></tr>
+        <tr>
+          <td>1</td>
+          <td><b>目标粒度只到 Tab</b></td>
+          <td>
+            弹窗 <code class="kbd">TabTargetModal</code> 只列 <code class="kbd">workspace.tabids</code>；行点击 →
+            <code class="kbd">MoveBlockToTab(blockId, targetTabId)</code>，后端实现是
+            <code class="kbd">pkg/wcore/block.go:222</code> 的 <code class="kbd">targetTab.BlockIds = append(...)</code>
+            —— <b>永远落在目标 Tab 顶层末尾</b>。想放进该 Tab 下某个内嵌标签块（Tab 化 Block，父块
+            <code class="kbd">subblockids</code> 挂子块）做不到：既有块只能整块平移，且
+            <code class="kbd">MoveBlockToTab</code> 显式拒绝非 tab 父级（<code class="kbd">cannot move subblock</code>）。
+          </td>
+        </tr>
+        <tr>
+          <td>2</td>
+          <td><b>「移动到标签」用词不当</b></td>
+          <td>
+            <code class="kbd">zh/block.json</code> 里 Tab 全部译成「标签」（12 个 key，见 §5）。
+            同一个应用里 AISessions 的「标签」= <b>tag</b>（<code class="kbd">aisessions.json:80</code>），两个面同词不同义；
+            「标签」在中文里第一联想是 tag/label 而不是浏览器标签页。另外 <b>Tab 化 Block 没有任何中文名</b>——
+            代码里叫 inline-tab block，UI 文案里从未出现。
+          </td>
+        </tr>
+      </table>
+      <div class="anno">
+        <div>· 缺口 1 的另一半背景：Overview 看板拖拽（11-23-overview-drag）的落点已经写到「拖到目标 Tab 组/折叠组头 = 移动块」，但弹窗这条键盘/菜单路径没有等价能力 —— <b>两条路径会漂移</b>。</div>
+        <div>· 组内写入原语其实<b>已存在一半</b>：<code class="kbd">CreateSubBlock</code>（<code class="kbd">block.go:36</code>，父=块 + <code class="kbd">SubBlockIds append</code>）天天在用，缺的只是「把<b>已有</b>块挂进组 / 在组内换位」的迁移原语。</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══ 1. 术语表 ══ -->
+  <section class="card">
+    <div class="card-head">
+      <h2>1 · 中文词表：Tab = 标签页，tag = 标签，Tab 化 Block = 内嵌标签块</h2>
+      <div class="note">词是 UI 的 API。先定词，再画界面 —— 下面所有界面文案都按这张表走。</div>
+    </div>
+    <div class="card-body">
+      <table class="grid">
+        <tr><th style="width:150px">概念</th><th style="width:130px">现状 zh</th><th style="width:170px">推荐 zh</th><th>理由</th></tr>
+        <tr>
+          <td>Tab（标签栏一级）</td>
+          <td><span class="tag no">标签</span></td>
+          <td><b>标签页</b></td>
+          <td>「标签页」是浏览器语境的标准词，零歧义；把「标签」让给 tag。</td>
+        </tr>
+        <tr>
+          <td>tag（会话打标签）</td>
+          <td><span class="tag ok">标签</span></td>
+          <td><b>标签</b>（不动）</td>
+          <td>AISessions 全套已经这么用，改它反而伤面更大。</td>
+        </tr>
+        <tr>
+          <td>Tab 化 Block<br>（inline-tab 组块）</td>
+          <td><span class="tag no">无名</span></td>
+          <td><b>内嵌标签块</b></td>
+          <td>直译它的本质：一个块、内嵌多个标签。备选「标签块 / Tab 组块」见 §6 待拍板；「组」不进名字——Overview 里「Tab 组」已经指标签栏一级的组，会撞。</td>
+        </tr>
+        <tr>
+          <td>块在内嵌标签块里<br>成为的成员</td>
+          <td>（无文案）</td>
+          <td><b>子标签</b></td>
+          <td>和 <code class="kbd">subblockids</code> 的「子块」呼应，但对外说「标签」更贴用户心智（他们看到的是一条标签）。</td>
+        </tr>
+      </table>
+      <div class="anno">
+        <div>· 由此 <code class="kbd">headerMenu.moveToTab</code> 的文案 = <b>「移动到标签页…」</b>——本原型标题里的第二个诉求。</div>
+        <div>· 相关联动词：<code class="kbd">collapseToTab</code>「收起到标签」→「收起到标签页」；<code class="kbd">showInTab</code>「在标签中显示」→「在标签页中显示」；<code class="kbd">tabLabel</code>「标签 X」→「标签页 X」。全清单见 §5。</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══ 2. 菜单层对照 ══ -->
+  <section class="card">
+    <div class="card-head">
+      <h2>2 · 菜单层：只改一个词</h2>
+      <div class="note">v3 已把菜单收敛到 1 条；v4 不动结构，只把「标签」换成「标签页」。省略号保留 —— 后面还有选位置这一步。</div>
+    </div>
+    <div class="card-body row2">
+      <div>
+        <div class="note" style="margin-bottom:8px"><span class="tag no">现状</span> <code class="kbd">zh/block.json:32</code></div>
+        <div class="menu">
+          <div class="menu-item"><span class="label">Magnify Block</span></div>
+          <div class="menu-sep"></div>
+          <div class="menu-item"><span class="label">Copy BlockId</span></div>
+          <div class="menu-item"><span class="label">Minimize to BlockBar</span></div>
+          <div class="menu-sep"></div>
+          <div class="menu-item"><span class="label">移动到标签…</span></div>
+          <div class="menu-sep"></div>
+          <div class="menu-item"><span class="label">Close Block</span></div>
+        </div>
+        <div class="anno">
+          <div>· 「标签」读作 tag —— 用户点进来才发现说的是标签页</div>
+          <div>· 弹窗里也看不到任何「块 / 内嵌标签块」字样，粒度预期全靠猜</div>
+        </div>
+      </div>
+      <div>
+        <div class="note" style="margin-bottom:8px"><span class="tag ok">v4</span> 同一个 key，改值</div>
+        <div class="menu">
+          <div class="menu-item"><span class="label">放大 Block</span></div>
+          <div class="menu-sep"></div>
+          <div class="menu-item"><span class="label">复制 BlockId</span></div>
+          <div class="menu-item"><span class="label">最小化到 BlockBar</span></div>
+          <div class="menu-sep"></div>
+          <div class="menu-item" data-open-modal="main"><span class="label">移动到标签页…</span></div>
+          <div class="menu-sep"></div>
+          <div class="menu-item"><span class="label">关闭 Block</span></div>
+        </div>
+        <div class="anno">
+          <div>· 菜单结构零改动（v3 的收敛成果保住）</div>
+          <div>· 点它 → §3 弹窗；能力升级全部发生在弹窗内</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══ 3. 新弹窗（可交互，核心） ══ -->
+  <section class="card">
+    <div class="card-head">
+      <h2>3 · 新弹窗：Tab 行可展开 → 顶层末尾 / 块前后 / 内嵌标签块内</h2>
+      <div class="note">
+        可交互：<b>点 Tab 行体 = 移到该标签页顶层末尾（v3 语义原样保留）</b>；点 <b>▸</b> 展开结构；展开后
+        <b>点内嵌标签块行体 = 并入该块</b>（成为新子标签）；块之间的细虚线是<b>落点行</b>，hover 变实显示「置于某块之前」。
+        右上角可切中英文案。
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="stage tall" id="stage-main">
+        <div class="backdrop"></div>
+        <div class="modal">
+          <div class="modal-header">
+            <div class="modal-header__text">
+              <div class="modal-header__title" data-i18n="title">移动 Block</div>
+              <div class="modal-header__subtitle" data-i18n="subtitle">↳ 来自 «Snorkeling»</div>
+            </div>
+            <button class="modal-close" title="Close (ESC)">✕</button>
+          </div>
+          <div class="content-wrapper">
+            <div class="target-list" data-list>
+
+              <!-- New tab（v3 原样） -->
+              <div class="tab-target-row new-tab-row" role="button" tabindex="0" data-act-row data-kind="newtab">
+                <span class="row-left">
+                  <span class="plus-box">＋</span>
+                  <span class="row-main">
+                    <span class="row-name" data-i18n="newtab">新建标签页</span>
+                    <span class="row-hint" data-i18n="newtabHint">以 «Snorkeling» 命名</span>
+                  </span>
+                </span>
+                <span class="row-icons">
+                  <button type="button" class="row-icon-btn" data-act="move" data-target="newtab" title="移动到新标签页"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8h10"/><path d="M8.5 4l4 4-4 4"/></svg></button>
+                  <button type="button" class="row-icon-btn" data-act="copy" data-target="newtab" title="复制到新标签页"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5.5" y="2.5" width="8" height="8" rx="1.5"/><path d="M10.5 13.5H3.5a1 1 0 0 1-1-1V5.5"/></svg></button>
+                </span>
+              </div>
+              <div class="list-divider"></div>
+
+              <!-- Design 标签页（可展开） -->
+              <div class="tab-target-row" role="button" tabindex="0" data-act-row data-kind="tab" data-tab="Design">
+                <span class="row-main">
+                  <span class="row-name">
+                    <button type="button" class="chev" data-chev aria-label="展开 Design 的块结构" title="展开选位置"><svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 1.5L6.5 5 3 8.5"/></svg></button>
+                    🗂 Design
+                  </span>
+                  <span class="row-hint" data-i18n="tabHint">3 个块 · 1 个内嵌标签块 · 点行 = 移到顶层末尾</span>
+                </span>
+                <span class="row-icons">
+                  <button type="button" class="row-icon-btn" data-act="move" data-target="Design" title="移动到 «Design» 顶层末尾"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8h10"/><path d="M8.5 4l4 4-4 4"/></svg></button>
+                  <button type="button" class="row-icon-btn" data-act="copy" data-target="Design" title="复制到 «Design» 顶层末尾"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5.5" y="2.5" width="8" height="8" rx="1.5"/><path d="M10.5 13.5H3.5a1 1 0 0 1-1-1V5.5"/></svg></button>
+                </span>
+              </div>
+              <div class="pos-panel" data-panel="Design">
+                <div class="block-row"><span class="blk-emoji">📊</span><span class="blk-title">PPT 素材整理</span><span class="blk-kind">预览</span></div>
+                <button type="button" class="slot-row" data-act-row data-kind="slot" data-slot-label="置于「📊 PPT 素材整理」之后">
+                  <span class="slot-dot">＋</span><span class="slot-label">置于「📊 PPT 素材整理」之后</span><span class="slot-line"></span>
+                </button>
+                <div class="block-row group-row" role="button" tabindex="0" data-act-row data-kind="group" data-group="Agent 组">
+                  <span class="blk-emoji">🤖</span>
+                  <span class="row-main">
+                    <span class="row-name">
+                      <button type="button" class="chev" data-chev aria-label="展开 Agent 组的子标签" title="展开选组内位置"><svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 1.5L6.5 5 3 8.5"/></svg></button>
+                      Agent 组
+                    </span>
+                    <span class="row-hint">
+                      <span class="grp-tabs"><span class="grp-tab">修 UI bug</span><span class="grp-tab">代码评审</span><span class="grp-tab">定时任务</span></span>
+                    </span>
+                  </span>
+                  <span class="grp-badge">内嵌标签块</span>
+                  <span class="row-icons">
+                    <button type="button" class="row-icon-btn" data-act="move" data-target="Agent 组" title="并入「Agent 组」末尾（成为第 4 个子标签）"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8h10"/><path d="M8.5 4l4 4-4 4"/></svg></button>
+                    <button type="button" class="row-icon-btn" data-act="copy" data-target="Agent 组" title="复制进「Agent 组」末尾（成为第 4 个子标签）"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5.5" y="2.5" width="8" height="8" rx="1.5"/><path d="M10.5 13.5H3.5a1 1 0 0 1-1-1V5.5"/></svg></button>
+                  </span>
+                </div>
+                <div class="sub-panel" data-panel="Agent 组">
+                  <div class="block-row"><span class="blk-emoji">🐞</span><span class="blk-title">修 UI bug</span><span class="blk-kind">子标签</span></div>
+                  <button type="button" class="slot-row" data-act-row data-kind="slot" data-slot-label="置于子标签「修 UI bug」之后">
+                    <span class="slot-dot">＋</span><span class="slot-label">置于子标签「修 UI bug」之后</span><span class="slot-line"></span>
+                  </button>
+                  <div class="block-row"><span class="blk-emoji">🧑‍⚖️</span><span class="blk-title">代码评审</span><span class="blk-kind">子标签</span></div>
+                  <div class="block-row"><span class="blk-emoji">⏰</span><span class="blk-title">定时任务</span><span class="blk-kind">子标签</span></div>
+                </div>
+                <button type="button" class="slot-row" data-act-row data-kind="slot" data-slot-label="置于「🤖 Agent 组」之后">
+                  <span class="slot-dot">＋</span><span class="slot-label">置于「🤖 Agent 组」之后</span><span class="slot-line"></span>
+                </button>
+                <div class="block-row"><span class="blk-emoji">📝</span><span class="blk-title">会话笔记</span><span class="blk-kind">编辑器</span></div>
+                <button type="button" class="slot-row" data-act-row data-kind="slot" data-slot-label="置于「📝 会话笔记」之后（标签页末尾）">
+                  <span class="slot-dot">＋</span><span class="slot-label">置于「📝 会话笔记」之后（标签页末尾）</span><span class="slot-line"></span>
+                </button>
+              </div>
+
+              <!-- Research 标签页（收起态示例：默认不展开） -->
+              <div class="tab-target-row" role="button" tabindex="0" data-act-row data-kind="tab" data-tab="Research">
+                <span class="row-main">
+                  <span class="row-name">
+                    <button type="button" class="chev" data-chev aria-label="展开 Research 的块结构" title="展开选位置"><svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 1.5L6.5 5 3 8.5"/></svg></button>
+                    🔬 Research
+                  </span>
+                  <span class="row-hint" data-i18n="tabHint">3 个块 · 1 个内嵌标签块 · 点行 = 移到顶层末尾</span>
+                </span>
+                <span class="row-icons">
+                  <button type="button" class="row-icon-btn" data-act="move" data-target="Research" title="移动到 «Research» 顶层末尾"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8h10"/><path d="M8.5 4l4 4-4 4"/></svg></button>
+                  <button type="button" class="row-icon-btn" data-act="copy" data-target="Research" title="复制到 «Research» 顶层末尾"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5.5" y="2.5" width="8" height="8" rx="1.5"/><path d="M10.5 13.5H3.5a1 1 0 0 1-1-1V5.5"/></svg></button>
+                </span>
+              </div>
+              <div class="pos-panel" data-panel="Research">
+                <div class="block-row"><span class="blk-emoji">📚</span><span class="blk-title">论文调研</span><span class="blk-kind">aisessions</span></div>
+                <div class="block-row group-row" role="button" tabindex="0" data-act-row data-kind="group" data-group="Hero 组">
+                  <span class="blk-emoji">🦸</span>
+                  <span class="row-main">
+                    <span class="row-name">Hero 组</span>
+                    <span class="row-hint">
+                      <span class="grp-tabs"><span class="grp-tab">日报</span><span class="grp-tab">周报</span></span>
+                    </span>
+                  </span>
+                  <span class="grp-badge">内嵌标签块</span>
+                  <span class="row-icons">
+                    <button type="button" class="row-icon-btn" data-act="move" data-target="Hero 组" title="并入「Hero 组」末尾（成为第 3 个子标签）"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8h10"/><path d="M8.5 4l4 4-4 4"/></svg></button>
+                    <button type="button" class="row-icon-btn" data-act="copy" data-target="Hero 组" title="复制进「Hero 组」末尾（成为第 3 个子标签）"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5.5" y="2.5" width="8" height="8" rx="1.5"/><path d="M10.5 13.5H3.5a1 1 0 0 1-1-1V5.5"/></svg></button>
+                  </span>
+                </div>
+                <div class="block-row"><span class="blk-emoji">🐍</span><span class="blk-title">数据抓取</span><span class="blk-kind">终端</span></div>
+              </div>
+
+              <!-- Playground 标签页（无组块的最简形态） -->
+              <div class="tab-target-row" role="button" tabindex="0" data-act-row data-kind="tab" data-tab="Playground">
+                <span class="row-main">
+                  <span class="row-name">
+                    <button type="button" class="chev" data-chev aria-label="展开 Playground 的块结构" title="展开选位置"><svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 1.5L6.5 5 3 8.5"/></svg></button>
+                    🛝 Playground
+                  </span>
+                  <span class="row-hint" data-i18n="tabHintPlain">2 个块 · 点行 = 移到顶层末尾</span>
+                </span>
+                <span class="row-icons">
+                  <button type="button" class="row-icon-btn" data-act="move" data-target="Playground" title="移动到 «Playground» 顶层末尾"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8h10"/><path d="M8.5 4l4 4-4 4"/></svg></button>
+                  <button type="button" class="row-icon-btn" data-act="copy" data-target="Playground" title="复制到 «Playground» 顶层末尾"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5.5" y="2.5" width="8" height="8" rx="1.5"/><path d="M10.5 13.5H3.5a1 1 0 0 1-1-1V5.5"/></svg></button>
+                </span>
+              </div>
+              <div class="pos-panel" data-panel="Playground">
+                <div class="block-row"><span class="blk-emoji">⌨️</span><span class="blk-title">scratch 终端</span><span class="blk-kind">终端</span></div>
+                <div class="block-row"><span class="blk-emoji">🌐</span><span class="blk-title">webview</span><span class="blk-kind">预览</span></div>
+              </div>
+
+            </div>
+            <div class="row-error" data-error style="display:none"></div>
+          </div>
+          <div class="modal-footer">
+            <button class="btn ghost" data-i18n="cancel">取消</button>
+          </div>
+        </div>
+        <div class="toast" data-toast></div>
+      </div>
+      <div class="legend">
+        <span><span class="sw" style="border:1px solid var(--border-color);background:var(--surface-color)"></span>现有块（展示，不可移入）</span>
+        <span><span class="sw" style="border:1px dashed var(--slot-color)"></span>落点行（hover 展开）</span>
+        <span><span class="sw" style="border:1px solid #5aa9e6;color:#5aa9e6;font-size:9px;display:inline-flex;align-items:center;justify-content:center">组</span>内嵌标签块（点行体 = 并入）</span>
+      </div>
+      <div class="anno">
+        <div>· <b>点行体 = 移入该容器末尾</b>：Tab 行 = 顶层末尾（v3 语义不变），内嵌标签块行 = 组内末尾（成为新子标签）。同一规则覆盖两类容器，无新概念。</div>
+        <div>· <b>普通块行不可点</b>：块不是容器，「移入」无意义；相对位置交给落点行表达。</div>
+        <div>· <b>落点行平时是一条细虚线 + 淡淡的 ＋</b>：位置信息一直在（块与块之间确实有缝），但不占注意力；hover 才长出文字和图标。</div>
+        <div>· <b>省略号语义兑现了</b>：菜单「移动到标签页…」的第二步就是这里的位置选择；不展开 = 与 v3 完全相同的快路径。</div>
+        <div>· <b>Copy 图标组内也可用</b>：复制一份进组，语义 = 新建子块副本（走 <code class="kbd">CreateSubBlock</code> 同款写入路径）。</div>
+        <div>· 看板拖拽（11-23-overview-drag）与本弹窗<b>共用同一套落点原语</b>（§4），两边能力不漂移。</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══ 4. 位置模型 ══ -->
+  <section class="card">
+    <div class="card-head">
+      <h2>4 · 位置模型：四种落点，一个原语</h2>
+      <div class="note">UI 上三种行型（Tab / 组块 / 落点）映射到底层就四种落点。拖拽和弹窗都必须只说这四种。</div>
+    </div>
+    <div class="card-body">
+      <table class="grid">
+        <tr><th style="width:190px">落点</th><th style="width:250px">UI 表达</th><th style="width:320px">数据表达（目标）</th><th>现状</th></tr>
+        <tr>
+          <td><b>① 标签页顶层末尾</b></td>
+          <td>Tab 行体点击 / 拖到 Tab 列</td>
+          <td class="mono">parent=tab, before=null</td>
+          <td><span class="tag ok">已有</span> <code class="kbd">MoveBlockToTab</code>（append 语义）</td>
+        </tr>
+        <tr>
+          <td><b>② 标签页顶层某块前后</b></td>
+          <td>顶层落点行 / 拖到块边缘</td>
+          <td class="mono">parent=tab, before=blockId</td>
+          <td><span class="tag no">缺</span> 需要 before 参数（v4 新）</td>
+        </tr>
+        <tr>
+          <td><b>③ 内嵌标签块内末尾</b></td>
+          <td>组块行体点击 / 拖到组头</td>
+          <td class="mono">parent=block, before=null</td>
+          <td><span class="tag no">缺</span> 主诉求（v4 新）</td>
+        </tr>
+        <tr>
+          <td><b>④ 内嵌标签块内某子标签前后</b></td>
+          <td>组内落点行</td>
+          <td class="mono">parent=block, before=subBlockId</td>
+          <td><span class="tag no">缺</span> 与 ③ 同原语，加 before（v4 新）</td>
+        </tr>
+      </table>
+      <div class="anno">
+        <div>· 四种落点 = <b>一个原语</b>：<code class="kbd">MoveBlockToTarget(blockId, {parentTabId?, parentBlockId?, beforeBlockId?})</code> —— ③④ 的「把已有块挂进组」在 <code class="kbd">CreateSubBlock</code> 里已有同款写入（<code class="kbd">SubBlockIds append</code> + ParentORef 改父），补的是迁移 + 布局事件广播。</div>
+        <div>· 约束沿用现状：<b>不能跨 workspace</b>；目标必须是 Tab 或 Tab 化 Block 的直接子级（嵌套组内移组目前不存在，不造）。</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══ 5. 落地要点 ══ -->
+  <section class="card">
+    <div class="card-head"><h2>5 · 落地要点（实现阶段）</h2></div>
+    <div class="card-body">
+      <table class="grid">
+        <tr><th style="width:300px">文件</th><th>改什么</th></tr>
+        <tr>
+          <td class="mono">zh/block.json（12 个 key）</td>
+          <td>
+            Tab 统一译「标签页」：<code class="kbd">moveToTab</code>「移动到标签页…」、<code class="kbd">moveTabGroup</code>「移动标签页组」、
+            <code class="kbd">tabLabel/Active</code>「标签页 {{title}}」、<code class="kbd">moreTabs</code>「还有 N 个标签页」、
+            <code class="kbd">collapseToTab</code>「收起到标签页」、<code class="kbd">showInTab</code>×2「在标签页中显示」、
+            <code class="kbd">lockTab</code>「锁定标签页」、<code class="kbd">minimizeGroup</code>「最小化标签组到 BlockBar」、<code class="kbd">allTabs</code>「全部标签页」、
+            <code class="kbd">moveRow/copyRow</code>「…目标标签页」
+          </td>
+        </tr>
+        <tr>
+          <td class="mono">zh/block.json（新增 key）</td>
+          <td>
+            moveModal 组：<code class="kbd">tabEndRow</code>「移到顶层末尾」、<code class="kbd">intoGroupRow</code>「并入「{{group}}」末尾 · 成为第 {{count}} 个子标签」、
+            <code class="kbd">slotBefore</code>「置于「{{block}}」之前」、<code class="kbd">expandHint</code>「展开选位置」、<code class="kbd">groupBadge</code>「内嵌标签块」
+          </td>
+        </tr>
+        <tr>
+          <td class="mono">pkg/wcore/block.go</td>
+          <td>新增 <code class="kbd">MoveBlockToTarget(blockId, target)</code>：parent=tab 走现状路径；parent=block 走 <code class="kbd">CreateSubBlock</code> 同款写入（改 ParentORef + SubBlockIds 插入），都要广播布局事件 + <code class="kbd">QueueLayoutActionForTab</code></td>
+        </tr>
+        <tr>
+          <td class="mono">pkg/service/objectservice</td>
+          <td>暴露 RPC（tsgen 走 <code class="kbd">MoveBlockToTab</code> 同款模式）；跨 workspace / 非法父级返回既有错误风格</td>
+        </tr>
+        <tr>
+          <td class="mono">frontend/app/tab/tab-target-modal.tsx</td>
+          <td>
+            Tab 行加可选 <code class="kbd">expandable</code> + 结构数据（顶层块 + 组块的 subblockids）；新增 <b>落点行 / 组块行</b> 两种行型；
+            <code class="kbd">rowActions.run</code> 的参数从 <code class="kbd">targetTabId</code> 扩成落点对象 —— 不传 = 与今天完全一致（widgets.tsx Create 弹窗零影响）
+          </td>
+        </tr>
+        <tr>
+          <td class="mono">frontend/app/block/blockframe-header.tsx</td>
+          <td><code class="kbd">MoveBlockToTabModal</code> 改用落点对象；展开态数据从 <code class="kbd">workspace</code> atom + 各 tab 的 <code class="kbd">subblockids</code> 取（<code class="kbd">tab-block-collect.ts</code> 已有收集逻辑可复用）</td>
+        </tr>
+        <tr>
+          <td class="mono">session-overview 拖拽线（11-23-overview-drag）</td>
+          <td>落点判定 <code class="kbd">resolveDropIntent</code> 扩落点③④（拖到组头 = 并入），与弹窗同原语 —— 防两边漂移</td>
+        </tr>
+      </table>
+      <div class="anno" style="margin-top:10px">
+        <div><b>验收判据（写得出命令才算完）</b>：① 组块行点击后，目标块的 <code class="kbd">subblockids</code> 尾部出现该 blockId、ParentORef 指向组块；② 落点行点击后，目标位置前一个兄弟 = 落点声明的 before 块；③ 两个既有单测文件（<code class="kbd">tab-target-modal.test.tsx</code> / <code class="kbd">blockframe-header.menu.test.ts</code>）各加落点行分支；④ zh 全量 grep「标签」不再出现在 Tab 语义的 key 里。</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══ 6. 待拍板 ══ -->
+  <section class="card">
+    <div class="card-head"><h2>6 · 还需要你拍板的三件事</h2></div>
+    <div class="card-body">
+      <table class="grid">
+        <tr><th style="width:190px">问题</th><th>选项</th><th style="width:170px">我的建议</th></tr>
+        <tr>
+          <td>Tab 化 Block 的中文名</td>
+          <td>① <b>内嵌标签块</b>（本原型）<br>② 标签块（更短，但和「标签页里的块」歧义）<br>③ Tab 组块（半英文）<br>④ 子标签组（「组」与 Overview 的 Tab 组撞车）</td>
+          <td>① —— 直说本质；短文案场景用「并入」动词回避名字</td>
+        </tr>
+        <tr>
+          <td>位置粒度首版做到哪</td>
+          <td>① 四种落点全做（本原型，含组内 ④）<br>② 只做 ①③（顶层末尾 + 并入组末尾），块前后和组内换位二期</td>
+          <td>② 也可以——③ 是主诉求，②④ 是同一个 before 参数顺带的事；如果实现窗口紧，先 ①③</td>
+        </tr>
+        <tr>
+          <td>菜单词</td>
+          <td>① <b>移动到标签页…</b>（本原型，只改词）<br>② 移动…（目标不再只是标签页，词更泛）</td>
+          <td>① —— 99% 的落点还是标签页，且和 v3 的收敛成果零冲突；② 留给将来块也能当落点时再改</td>
+        </tr>
+      </table>
+    </div>
+  </section>
+
+</div>
+
+<script>
+// ── 主题 ──
+document.querySelectorAll("[data-theme-btn]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.body.dataset.theme = btn.dataset.themeBtn;
+    document.querySelectorAll("[data-theme-btn]").forEach((b) => b.classList.toggle("active", b === btn));
+  });
+});
+
+// ── 语言切换（只切弹窗文案，演示 i18n key 的两个值） ──
+const I18N = {
+  zh: {
+    title: "移动 Block", subtitle: "↳ 来自 «Snorkeling»",
+    newtab: "新建标签页", newtabHint: "以 «Snorkeling» 命名",
+    tabHint: "3 个块 · 1 个内嵌标签块 · 点行 = 移到顶层末尾",
+    tabHintPlain: "2 个块 · 点行 = 移到顶层末尾",
+    cancel: "取消",
+  },
+  en: {
+    title: "Move Block", subtitle: "↳ from «Snorkeling»",
+    newtab: "New tab", newtabHint: "Named after «Snorkeling»",
+    tabHint: "3 blocks · 1 inline tab block · row click = move to end",
+    tabHintPlain: "2 blocks · row click = move to end",
+    cancel: "Cancel",
+  },
+};
+document.querySelectorAll("[data-lang-btn]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const lang = btn.dataset.langBtn;
+    document.querySelectorAll("[data-lang-btn]").forEach((b) => b.classList.toggle("active", b === btn));
+    document.querySelectorAll("[data-i18n]").forEach((el) => {
+      const key = el.dataset.i18n;
+      if (I18N[lang][key] != null) el.textContent = I18N[lang][key];
+    });
+  });
+});
+
+// ── 主弹窗交互 ──
+(function () {
+  const stage = document.getElementById("stage-main");
+  if (!stage) return;
+  const toast = stage.querySelector("[data-toast]");
+  let busy = false;
+
+  function showToast(text) {
+    toast.textContent = text;
+    toast.classList.add("show");
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => toast.classList.remove("show"), 2200);
+  }
+
+  // chevron：展开/收起结构面板（不触发移动）
+  stage.querySelectorAll("[data-chev]").forEach((chev) => {
+    chev.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const row = chev.closest("[data-act-row]");
+      const name = row.dataset.tab || row.dataset.group || null;
+      const panel = name && stage.querySelector(`[data-panel="${CSS.escape(name)}"]`);
+      if (!panel) return;
+      const open = panel.classList.toggle("is-open");
+      chev.classList.toggle("is-open", open);
+      chev.setAttribute("aria-label", (open ? "收起 " : "展开 ") + name + " 的结构");
+    });
+  });
+
+  // 落点文案：动作 → 描述
+  function describe(row, act) {
+    const verb = act === "copy" ? "已复制" : "已移动";
+    const kind = row.dataset.kind;
+    if (kind === "newtab") return `${verb} → 新建标签页 «Snorkeling 1»`;
+    if (kind === "tab") return `${verb} → «${row.dataset.tab}» 顶层末尾（现状语义）`;
+    if (kind === "group") return `${verb} → 并入「${row.dataset.group}」末尾 · 成为新子标签 ⭐ 新能力`;
+    if (kind === "slot") return `${verb} → ${row.dataset.slotLabel} ⭐ 新能力`;
+    return verb;
+  }
+
+  function runAction(row, act) {
+    if (busy) return;
+    busy = true;
+    row.classList.add("is-working");
+    const clickedBtn = row.querySelector(`.row-icon-btn[data-act="${act}"]`);
+    let restore = null;
+    if (clickedBtn) {
+      const before = clickedBtn.innerHTML;
+      const spinner = document.createElement("span");
+      spinner.className = "tab-target-spinner";
+      spinner.setAttribute("role", "img");
+      spinner.title = spinner["aria-label"] = act === "copy" ? "复制中…" : "移动中…";
+      clickedBtn.innerHTML = "";
+      clickedBtn.appendChild(spinner);
+      restore = () => (clickedBtn.innerHTML = before);
+    }
+    setTimeout(() => {
+      if (restore) restore();
+      row.classList.remove("is-working");
+      busy = false;
+      showToast(describe(row, act));
+    }, 650);
+  }
+
+  // 行体点击 = 主动作（move）：tab 行 = 顶层末尾；组块行 = 并入；落点行 = 就地插入
+  stage.querySelectorAll("[data-act-row]").forEach((row) => {
+    row.addEventListener("click", (e) => {
+      if (e.target.closest(".row-icon-btn") || e.target.closest("[data-chev]")) return;
+      runAction(row, "move");
+    });
+    row.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      if (e.target.closest(".row-icon-btn") || e.target.closest("[data-chev]")) return;
+      e.preventDefault();
+      runAction(row, "move");
+    });
+    row.querySelectorAll(".row-icon-btn").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        runAction(row, btn.dataset.act || "move");
+      });
+    });
+  });
+
+  stage.querySelector(".modal-close").addEventListener("click", () => showToast("关闭（ESC / 点背景）"));
+  stage.querySelector(".btn.ghost").addEventListener("click", () => showToast("取消"));
+})();
+
+// ── 菜单入口点击 → 滚到 §3 ──
+document.querySelectorAll("[data-open-modal]").forEach((el) => {
+  el.addEventListener("click", () => {
+    document.getElementById("stage-main").scrollIntoView({ behavior: "smooth", block: "center" });
+  });
+});
+</script>
+</body>
+</html>

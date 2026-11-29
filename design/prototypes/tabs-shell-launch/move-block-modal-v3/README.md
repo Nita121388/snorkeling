@@ -1,8 +1,8 @@
 # Move Block to Tab — 菜单 4 条 → 1 条，弹窗内「选择 / 新建」，每行两个图标动作
 
-> 同步状态：▲ 设计活跃（未实现）
+> 同步状态：● 已落地（菜单收敛 1 条 + 每行双图标 + New tab 置顶均已进真实代码；后续清 v4：粒度与词表，见 `../move-block-modal-v4/`）
 > 镜像源：frontend/app/block/blockframe-header.tsx, frontend/app/tab/tab-target-modal.tsx, frontend/app/tab/tab.scss, frontend/app/element/flyoutmenu.scss, frontend/app/modals/modal.tsx, frontend/app/modals/modal.scss
-> 最后同步：2026-11-06
+> 最后同步：2026-11-28（状态改 ●，核对了 `blockframe-header.tsx` 的 `MoveBlockToTabModal` / `tab-target-modal.tsx` 的 `rowActions` / `tab.scss` 的 `.new-tab-row` `.row-icons`）
 
 ## 需求（nita 2026-11-06）
 

@@ -86,7 +86,8 @@
 - `tabs-shell-launch/block-sidebar/` — 同步状态：▲ 设计活跃（未实现）
 - `tabs-shell-launch/env-launch-entry/` — 同步状态：◉ 已落地（阶段 2/3 进真实代码 + 阶段 4 的 OSC 10/11 应答根因修复）
 - `tabs-shell-launch/inline-tab-add-menu/` — 同步状态：◉ 真实代码已落地（与本文原型存在两处行为差异，见末尾「与原型差异」）
-- `tabs-shell-launch/move-block-modal-v3/` — 同步状态：▲ 设计活跃（未实现）
+- `tabs-shell-launch/move-block-modal-v3/` — 同步状态：● 已落地（菜单收敛 1 条 + 每行双图标 + New tab 置顶均已进 `tab-target-modal.tsx` / `blockframe-header.tsx` / `tab.scss`；v3 README 状态行待补）
+- `tabs-shell-launch/move-block-modal-v4/` — 同步状态：▲ 设计活跃（未实现，等拍板）｜v4：目标粒度到「Tab 内具体位置（含内嵌标签块）」四种落点 + 中文词表「标签→标签页」12 key
 - `tabs-shell-launch/quick-launch.html` — （单文件原型）
 - `tabs-shell-launch/shell-settings/` — 同步状态：▲ 设计活跃（未实现）
 - `tabs-shell-launch/tab-card-v2/` — 同步状态：◐ 部分落地（2026-11-02 起，变体 #4 v-notion 已进 `tab-info-card.tsx` 与 `info-card.scss`；其余 7 个变体仅作参考）
@@ -113,7 +114,8 @@
 
 
 ## settings
-- `settings-density/` — 同步状态：▲ 设计活跃（未实现）｜镜像源：frontend/app/view/waveconfig/*（waveconfig.tsx / agentnotifysettings.tsx / syncsettings.tsx 等）
+- `settings-unified/` — 同步状态：▲ 设计活跃（2026-11-29，等 nita 拍板）｜**13 个设置面板统一「可视化 ⇄ 原始 JSON」双模式** + 逐面重设计：外壳分组侧栏 + 搜索 + 状态 chip、一份 model 两个视图双向同步、`file`/`projection`/`masked` 三种 JSON 语义、instant/draft 两种保存心智、每面板「高级 · N 个键」映射折叠；含主题预览、通知 toast 预演、Hero 存储条、Sync 传输卡渐进展开、Secrets 掩码 JSON｜验证：`verify-runs/settings-unified/smoke.mjs` 42 断言 PASS + inspector 0 FAIL｜镜像源：frontend/app/view/waveconfig/* + frontend/app/element/setting-card.tsx
+- `settings-density/` — 同步状态：▲ 设计活跃（未实现）｜镜像源：frontend/app/view/waveconfig/*（waveconfig.tsx / agentnotifysettings.tsx / syncsettings.tsx 等）｜只覆盖 3 个面板的排版去密化，已被 `settings-unified` 全集化
 
 ## ui-ux-audit-batch（跨域审计批次）
 - `ui-ux-audit-batch/` — 同步状态：▲ 设计活跃（未实现）｜10 项核心组件/页面 UI/UX 优化方案 + 可交互原型｜入口 `index.html`｜镜像源见批次 README
