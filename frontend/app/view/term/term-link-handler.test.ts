@@ -96,4 +96,33 @@ describe("createTerminalLinkHandler", () => {
         handler.leave();
         expect(onHoverChange).toHaveBeenLastCalledWith(null, 0, 0);
     });
+
+    it("routes non-html files and relative paths to openFileRef while keeping absolute html on openNativePath", () => {
+        const openFileRef = vi.fn();
+        const { deps, openNativePath } = makeDeps({ openFileRef });
+        const handler = createTerminalLinkHandler(deps);
+
+        handler.activate(clickEvent({ ctrlKey: true }), "file:///E:/code/report.html");
+        expect(openNativePath).toHaveBeenCalledWith("E:/code/report.html");
+        expect(openFileRef).not.toHaveBeenCalled();
+
+        handler.activate(clickEvent({ ctrlKey: true }), "frontend/app/view/term/termwrap.ts:197");
+        expect(openFileRef).toHaveBeenCalledWith(
+            expect.objectContaining({
+                kind: "file",
+                filePath: "frontend/app/view/term/termwrap.ts",
+                lineNumber: 197,
+            })
+        );
+
+        handler.activate(clickEvent({ ctrlKey: true }), "file:///E:/code/a.ts:42:5");
+        expect(openFileRef).toHaveBeenLastCalledWith(
+            expect.objectContaining({
+                kind: "file",
+                filePath: "E:/code/a.ts",
+                lineNumber: 42,
+                columnNumber: 5,
+            })
+        );
+    });
 });

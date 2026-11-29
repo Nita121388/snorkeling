@@ -173,4 +173,51 @@ describe("selection reference parser", () => {
             endLineNumber: undefined,
         });
     });
+
+    it("parses mid-word wrapped absolute paths without inserting bogus slashes", () => {
+        expect(
+            parseFileReference(
+                "/Users/nita/Primary/projects/snor\n" +
+                    "  keling/frontend/app/view/term/ter\n" +
+                    "  mwrap.ts:197"
+            )
+        ).toEqual({
+            rawText: "/Users/nita/Primary/projects/snorkeling/frontend/app/view/term/termwrap.ts:197",
+            filePath: "/Users/nita/Primary/projects/snorkeling/frontend/app/view/term/termwrap.ts",
+            lineNumber: 197,
+            columnNumber: undefined,
+            endLineNumber: undefined,
+        });
+    });
+
+    it("parses unindented wrapped relative paths and TUI box-bordered wrapped paths", () => {
+        expect(parseFileReference("frontend/app/view/term/term-\nlink-handler.ts:49")).toEqual({
+            rawText: "frontend/app/view/term/term-link-handler.ts:49",
+            filePath: "frontend/app/view/term/term-link-handler.ts",
+            lineNumber: 49,
+            columnNumber: undefined,
+            endLineNumber: undefined,
+        });
+
+        expect(
+            parseFileReference(
+                "│ /Users/nita/Primary/projects/snorkeling/docs/ans │\n" +
+                    "│ wers/report.html                                 │"
+            )
+        ).toEqual({
+            rawText: "/Users/nita/Primary/projects/snorkeling/docs/answers/report.html",
+            filePath: "/Users/nita/Primary/projects/snorkeling/docs/answers/report.html",
+            lineNumber: undefined,
+            columnNumber: undefined,
+            endLineNumber: undefined,
+        });
+    });
+
+    it("does not merge two complete file paths on consecutive lines", () => {
+        expect(
+            parseFileReference("frontend/app/view/term/termwrap.ts\nfrontend/app/view/term/term-model.ts")
+        ).toMatchObject({
+            filePath: "frontend/app/view/term/termwrap.ts",
+        });
+    });
 });

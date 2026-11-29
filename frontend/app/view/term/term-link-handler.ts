@@ -16,7 +16,7 @@
  * 事件参数用结构化最小接口（Pick），便于单测注入；真实接入处由 DOM MouseEvent 鸭子类型兼容。
  */
 
-import { parseAgentPathRef } from "@/app/element/agent-path-ref";
+import { parseAgentPathRef, type AgentPathRef } from "@/app/element/agent-path-ref";
 
 export type TerminalLinkActivateEvent = {
     ctrlKey?: boolean;
@@ -36,6 +36,12 @@ export type TerminalLinkHandlerDeps = {
     openExternal: (uri: string) => void;
     /** `openTerminalLink`（http 分流用）。 */
     openLinkBlock: (uri: string) => void;
+    /**
+     * 可选的文件路径打开器（优先走 Snorkeling Preview / Search In Files，支持相对路径与 `:行号`）。
+     * `.html`/`.htm` 的绝对本地路径仍优先走 `openNativePath`（保持用默认浏览器打开的约定）；
+     * 未提供时全部文件回落 `openNativePath`（向后兼容既有调用与单测）。
+     */
+    openFileRef?: (ref: AgentPathRef) => void;
     onHoverChange?: (uri: string | null, x: number, y: number) => void;
 };
 
@@ -45,6 +51,14 @@ export type TerminalLinkHandler = {
     hover: (event: TerminalLinkHoverEvent, uri: string) => void;
     leave: () => void;
 };
+
+function isAbsoluteNativePath(filePath: string): boolean {
+    return filePath.startsWith("/") || /^[A-Za-z]:[\\/]/.test(filePath) || filePath.startsWith("\\\\");
+}
+
+function isHtmlFilePath(filePath: string): boolean {
+    return /\.(?:html?|xhtml)$/i.test(filePath);
+}
 
 export function createTerminalLinkHandler(deps: TerminalLinkHandlerDeps): TerminalLinkHandler {
     const activate = (event: TerminalLinkActivateEvent, uri: string): void => {
@@ -67,6 +81,11 @@ export function createTerminalLinkHandler(deps: TerminalLinkHandlerDeps): Termin
         if (ref.filePath == null) {
             // file:// 解析不出原生路径：退化为交给系统浏览器。
             deps.openExternal(uri);
+            return;
+        }
+        // `.html` 绝对路径继续直接交给系统默认浏览器；其余文件走 Preview / Search In Files（若已注入）。
+        if (deps.openFileRef != null && !(isHtmlFilePath(ref.filePath) && isAbsoluteNativePath(ref.filePath))) {
+            deps.openFileRef(ref);
             return;
         }
         deps.openNativePath(ref.filePath);

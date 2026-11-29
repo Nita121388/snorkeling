@@ -112,6 +112,40 @@ export function repairAgentPathText(raw: string): string {
     return text.trim();
 }
 
+function splitFileUrlLocationSuffix(rawUrl: string): {
+    urlWithoutLocation: string;
+    lineNumber?: number;
+    columnNumber?: number;
+} {
+    // 仅在路径末尾带明确扩展名 + `:line(:col)?` 或 `#Lline(Ccol)?` 时拆出位置后缀，
+    // 避免误伤 Windows 盘符冒号（如 `file:///E:/a.html`）。
+    const colonMatch = /^(.+\.[A-Za-z0-9._-]+):(\d+)(?::(\d+))?$/.exec(rawUrl);
+    if (colonMatch != null) {
+        const lineNumber = parseInt(colonMatch[2], 10);
+        const columnNumber = colonMatch[3] != null ? parseInt(colonMatch[3], 10) : undefined;
+        if (Number.isInteger(lineNumber) && lineNumber > 0) {
+            return {
+                urlWithoutLocation: colonMatch[1],
+                lineNumber,
+                columnNumber: columnNumber != null && Number.isInteger(columnNumber) && columnNumber > 0 ? columnNumber : undefined,
+            };
+        }
+    }
+    const hashMatch = /^(.+\.[A-Za-z0-9._-]+)#L(\d+)(?:C(\d+))?(?:-L?\d+)?$/i.exec(rawUrl);
+    if (hashMatch != null) {
+        const lineNumber = parseInt(hashMatch[2], 10);
+        const columnNumber = hashMatch[3] != null ? parseInt(hashMatch[3], 10) : undefined;
+        if (Number.isInteger(lineNumber) && lineNumber > 0) {
+            return {
+                urlWithoutLocation: hashMatch[1],
+                lineNumber,
+                columnNumber: columnNumber != null && Number.isInteger(columnNumber) && columnNumber > 0 ? columnNumber : undefined,
+            };
+        }
+    }
+    return { urlWithoutLocation: rawUrl };
+}
+
 /**
  * 判定修复后文本的引用类型。
  *
@@ -130,12 +164,19 @@ export function parseAgentPathRef(raw: string): AgentPathRef | null {
     }
 
     if (/^file:\/\//i.test(repaired)) {
-        const filePath = terminalFilePath(repaired);
+        const { urlWithoutLocation, lineNumber, columnNumber } = splitFileUrlLocationSuffix(repaired);
+        const filePath = terminalFilePath(urlWithoutLocation);
         if (filePath == null) {
             // URL 解析不出来：不猜路径，交调用方拒绝（终端场景会退 openExternal）。
             return { kind: "other", url: repaired, refText: repaired };
         }
-        return { kind: "file", filePath, refText: filePath };
+        return {
+            kind: "file",
+            filePath,
+            ...(lineNumber != null ? { lineNumber } : {}),
+            ...(columnNumber != null ? { columnNumber } : {}),
+            refText: lineNumber != null ? `${filePath}:${lineNumber}${columnNumber != null ? `:${columnNumber}` : ""}` : filePath,
+        };
     }
 
     if (/^https?:\/\//i.test(repaired)) {

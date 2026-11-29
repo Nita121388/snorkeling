@@ -20,10 +20,11 @@ import * as services from "@/store/services";
 import { copyText } from "@/util/clipboard";
 import { PLATFORM, PlatformMacOS } from "@/util/platformutil";
 import { base64ToArray, fireAndForget } from "@/util/util";
+import { openAgentPathRef } from "@/app/element/agent-path-open";
+import type { AgentPathRef } from "@/app/element/agent-path-ref";
 import { FitAddon } from "@xterm/addon-fit";
 import { SearchAddon } from "@xterm/addon-search";
 import { SerializeAddon } from "@xterm/addon-serialize";
-import { WebLinksAddon } from "@xterm/addon-web-links";
 import { WebglAddon } from "@xterm/addon-webgl";
 import * as TermTypes from "@xterm/xterm";
 import { Terminal } from "@xterm/xterm";
@@ -37,8 +38,8 @@ import {
     isClaudeCodeCommand,
     type ShellIntegrationStatus,
 } from "./osc-handlers";
-import { TerminalLinkRegex } from "./term-file-url";
 import { createTerminalLinkHandler } from "./term-link-handler";
+import { createWrappedTerminalLinkProvider } from "./term-wrapped-link-provider";
 import { isAgentTerminalMeta } from "./agent-meta";
 import {
     bufferLinesToText,
@@ -191,14 +192,15 @@ export class TermWrap {
         this.lastCommandAtom = jotai.atom(null) as jotai.PrimitiveAtom<string | null>;
         this.claudeCodeActiveAtom = jotai.atom(false);
         this.webglEnabledAtom = jotai.atom(false) as jotai.PrimitiveAtom<boolean>;
-        // 统一链接激活链（OSC 8 linkHandler 与 WebLinksAddon 共用）：开启
+        // 统一链接激活链（OSC 8 linkHandler 与跨行路径 LinkProvider 共用）：开启
         // allowNonHttpProtocols 后 xterm 不再丢弃非 http(s) 的 OSC 8 链接；activate 内自建
-        // scheme 白名单（file/vscode-file/http），平台修饰键判定只此一份（deps.isMac）。
+        // scheme 白名单（file/vscode-file/http/本地路径），平台修饰键判定只此一份（deps.isMac）。
         const linkHandler = createTerminalLinkHandler({
             isMac: PLATFORM === PlatformMacOS,
             openNativePath: (path) => getApi().openNativePath(path),
             openExternal: (uri) => getApi().openExternal(uri),
             openLinkBlock: (uri) => fireAndForget(() => openTerminalLink(uri)),
+            openFileRef: (ref) => fireAndForget(() => this.openTerminalFileRef(ref)),
             onHoverChange: (uri, x, y) => {
                 this.hoveredLinkUri = uri;
                 this.onLinkHover?.(uri, x, y);
@@ -211,20 +213,19 @@ export class TermWrap {
         this.terminal.loadAddon(this.searchAddon);
         this.terminal.loadAddon(this.fitAddon);
         this.terminal.loadAddon(this.serializeAddon);
-        this.terminal.loadAddon(
-            new WebLinksAddon(
-                (e, uri) => {
-                    linkHandler.activate(e, uri);
-                },
-                {
-                    urlRegex: TerminalLinkRegex,
+        this.toDispose.push(
+            this.terminal.registerLinkProvider(
+                createWrappedTerminalLinkProvider(this.terminal, {
+                    activate: (e, uri) => {
+                        linkHandler.activate(e, uri);
+                    },
                     hover: (e, uri) => {
                         linkHandler.hover(e, uri);
                     },
                     leave: () => {
                         linkHandler.leave();
                     },
-                }
+                })
             )
         );
         this.setTermRenderer(WebGLSupported && waveOptions.useWebGl ? "webgl" : "dom");
@@ -752,17 +753,68 @@ export class TermWrap {
         }
     }
 
-    private isAgentBlock(): boolean {
-        // 与顶部会话条（TermSessionTopBar）用同一套判定：meta 解析出 agent 会话才算 agent 块。
+    private getBlockMeta(): Record<string, unknown> | null {
         try {
             const block = globalStore.get(
                 WOS.getWaveObjectAtom(WOS.makeORef("block", this.blockId))
             ) as { meta?: Record<string, unknown> } | null | undefined;
-            return isAgentTerminalMeta(block?.meta ?? null);
+            return block?.meta ?? null;
         } catch (err) {
-            dlog("isAgentBlock check failed", this.blockId, err);
-            return false;
+            dlog("getBlockMeta failed", this.blockId, err);
+            return null;
         }
+    }
+
+    private async openTerminalFileRef(ref: AgentPathRef): Promise<void> {
+        const filePath = ref.filePath;
+        if (!filePath) {
+            return;
+        }
+        const meta = this.getBlockMeta();
+        const connection = typeof meta?.["connection"] === "string" ? meta["connection"].trim() : null;
+        const baseDir = typeof meta?.["cmd:cwd"] === "string" ? meta["cmd:cwd"].trim() : null;
+        const isAbsolute =
+            filePath.startsWith("/") || filePath.startsWith("~/") || /^[A-Za-z]:[\\/]/.test(filePath) || filePath.startsWith("\\\\");
+
+        let effectiveBaseDir: string | null = baseDir;
+        if (!isAbsolute && baseDir) {
+            // 相对路径先用 block cwd 试探 stat；若不存在则不传 baseDir，让 openAgentPathRef
+            // 跳过空预览直接退入跨 Tab Search In Files 管线查找。
+            const cleanBase = baseDir.replace(/\\/g, "/").replace(/\/+$/, "");
+            const cleanRel = filePath.replace(/\\/g, "/").replace(/^\.\//, "");
+            const candidatePath = cleanBase === "" ? cleanRel : `${cleanBase}/${cleanRel}`;
+            try {
+                const { formatRemoteUri } = await import("@/util/waveutil");
+                const info = await RpcApi.FileInfoCommand(
+                    TabRpcClient,
+                    { info: { path: formatRemoteUri(candidatePath, connection || "local") } as FileInfo },
+                    { timeout: 1500 }
+                );
+                if (info == null || info.notfound) {
+                    effectiveBaseDir = null;
+                } else if (/\.(?:html?|xhtml)$/i.test(candidatePath) && (!connection || connection === "local")) {
+                    getApi().openNativePath(info.path || candidatePath);
+                    return;
+                }
+            } catch {
+                effectiveBaseDir = null;
+            }
+        }
+
+        const result = await openAgentPathRef(ref.refText, {
+            connection,
+            baseDir: effectiveBaseDir,
+            // 终端点击静默兜底：禁止弹 window.alert 阻塞终端输入。
+            onFeedback: () => {},
+        });
+        if (result === "none" && isAbsolute) {
+            getApi().openNativePath(filePath);
+        }
+    }
+
+    private isAgentBlock(): boolean {
+        // 与顶部会话条（TermSessionTopBar）用同一套判定：meta 解析出 agent 会话才算 agent 块。
+        return isAgentTerminalMeta(this.getBlockMeta());
     }
 
     processAndCacheData() {

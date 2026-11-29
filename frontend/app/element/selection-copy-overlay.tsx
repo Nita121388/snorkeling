@@ -14,7 +14,8 @@ import { ContextMenuModel } from "@/app/store/contextmenu";
 import { fireAndForget } from "@/util/util";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { parseFileReference } from "./selection-reference-parser";
+import { parseAgentPathRef } from "./agent-path-ref";
+import { parseFileReference, type ParsedFileReference } from "./selection-reference-parser";
 import { searchSelectionInFiles } from "./selection-search-in-files";
 
 const SelectionCopyButtonSize = 24;
@@ -276,11 +277,61 @@ export function makeSelectionSearchInFilesMenuItem(text: string): ContextMenuIte
     };
 }
 
+function collapseWrappedSelectionForAgentPath(text: string): string {
+    if (!text.includes("\n") && !text.includes("\r")) {
+        return text;
+    }
+    return text
+        .replace(/\r\n/g, "\n")
+        .split("\n")
+        .map((line) =>
+            line
+                .replace(/\s*[│┃║┆┇┊┋]\s*$/, "")
+                .replace(/^(?:\s*[│┃║┆┇┊┋▎▌>])+\s*/, "")
+                .trim()
+        )
+        .filter(Boolean)
+        .join("");
+}
+
+function resolveSelectionFileReference(text: string): ParsedFileReference | null {
+    // 显式 file:// / file/// / vscode://file/ / 盘符双斜杠（含跨行折行）优先走脏路径修复层。
+    const collapsed = collapseWrappedSelectionForAgentPath(text);
+    const trimmed = collapsed.trim();
+    if (/^[`'"([{<「『《“‘]*(?:file:?\/{1,3}|file\/{2,3}|vscode:\/\/file\/|[A-Za-z]:\/\/)/i.test(trimmed)) {
+        const repairedRef = parseAgentPathRef(trimmed);
+        if (repairedRef?.kind === "file" && repairedRef.filePath != null) {
+            return {
+                rawText: repairedRef.refText,
+                filePath: repairedRef.filePath,
+                lineNumber: repairedRef.lineNumber,
+                columnNumber: repairedRef.columnNumber,
+            };
+        }
+    }
+
+    const direct = parseFileReference(text);
+    if (direct != null) {
+        return direct;
+    }
+
+    const fallbackRef = parseAgentPathRef(trimmed);
+    if (fallbackRef?.kind === "file" && fallbackRef.filePath != null) {
+        return {
+            rawText: fallbackRef.refText,
+            filePath: fallbackRef.filePath,
+            lineNumber: fallbackRef.lineNumber,
+            columnNumber: fallbackRef.columnNumber,
+        };
+    }
+    return null;
+}
+
 async function searchSelectionInFilesText(
     text: string,
     onFeedback?: (msg: string, kind: string) => void
 ): Promise<void> {
-    const reference = parseFileReference(text);
+    const reference = resolveSelectionFileReference(text);
     if (reference == null) {
         window.alert("No file reference found in the selected text.");
         return;

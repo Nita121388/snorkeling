@@ -51,6 +51,7 @@ export function parseFileReference(text: string): ParsedFileReference | null {
     const normalizedText = normalizeInput(text);
     let bestMatch: ScoredParsedFileReference | null = null;
 
+    bestMatch = pickBetterReference(bestMatch, parseWrappedMultilinePathReference(normalizedText));
     bestMatch = pickBetterReference(bestMatch, parseIndentedMultilinePathReference(normalizedText));
 
     for (const rawLine of normalizedText.split("\n")) {
@@ -77,6 +78,104 @@ export function parseFileReference(text: string): ParsedFileReference | null {
 
     const { score: _score, ...reference } = bestMatch;
     return reference;
+}
+
+const TuiBorderLeftRe = /^(?:\s*[│┃║┆┇┊┋▎▌>])+\s*/;
+const TuiBorderRightRe = /\s*[│┃║┆┇┊┋]\s*$/;
+const MultilineNewItemRe = /^(?:[-*+•◦▪▸▹→├└┌┐┘┬┴┼─═]+(?:\s|$)|\d+[.)]\s|#{1,6}\s)/;
+const MultilineNewRootRe =
+    /^(?:https?:\/\/|file:?\/{1,3}|vscode:\/\/|~\/|[A-Za-z]:[\\/]|\\\\|\/(?:Users|home|tmp|var|etc|opt|usr|srv|mnt|Volumes|Applications|Library|System|root|private)\/)/i;
+
+function stripTuiLineFrame(rawLine: string): string {
+    return rawLine.replace(TuiBorderRightRe, "").replace(TuiBorderLeftRe, "").trim();
+}
+
+function isWrappablePathPrefix(line: string): boolean {
+    if (!line || /\s/.test(line)) {
+        return false;
+    }
+    if (/^(?:file:\/{1,3}|file\/{2,3}|vscode:\/\/file\/)/i.test(line)) {
+        return true;
+    }
+    if (isAbsolutePath(line) || line.startsWith("~/") || line.startsWith("\\\\")) {
+        return true;
+    }
+    // 相对路径前缀（含 `/` 或 `\`，不含空白，非已完整带扩展名的路径）
+    return /[\\/]/.test(line) && !/^https?:\/\//i.test(line);
+}
+
+function hasFileExtensionTail(value: string): boolean {
+    const withoutLoc = value.replace(/(?::\d+(?::\d+|-\d+)?|#L\d+(?:C\d+)?(?:-L?\d+)?|\(\d+(?:,\d+)?\))$/, "");
+    return /\.[A-Za-z][A-Za-z0-9]{1,9}$/.test(withoutLoc);
+}
+
+/**
+ * 解析 TUI 软换行 / 边框折行的多行路径选区：
+ * - 支持带/不带缩进的续行、TUI 框线（`│` / `┃` / `>`）、相对路径与绝对路径；
+ * - 单词/目录名中间断行直接无缝拼接（不误插 `/`），避免 `snor\n  keling` 变成 `snor/keling`；
+ * - 遇到空行、列表项、或新根路径立刻停止，避免把两行独立文件合并。
+ */
+function parseWrappedMultilinePathReference(text: string): ScoredParsedFileReference | null {
+    if (!text.includes("\n")) {
+        return null;
+    }
+    const rawLines = text.split("\n");
+    for (let idx = 0; idx < rawLines.length - 1; idx++) {
+        const firstStripped = stripWrappingPunctuation(stripTuiLineFrame(rawLines[idx]));
+        if (!isWrappablePathPrefix(firstStripped)) {
+            continue;
+        }
+        // 第一行本身已是完整文件（含扩展名）且下一行不是 `:行号` / `#L` / `.扩展名`，不强行拼接。
+        const nextPreview = stripWrappingPunctuation(stripTuiLineFrame(rawLines[idx + 1]));
+        if (!nextPreview) {
+            continue;
+        }
+        if (hasFileExtensionTail(firstStripped) && !/^[:.#]/.test(nextPreview)) {
+            continue;
+        }
+
+        let joined = firstStripped;
+        let lineCount = 1;
+        let bestMultilineMatch: ScoredParsedFileReference | null = null;
+
+        for (let partIdx = idx + 1; partIdx < rawLines.length; partIdx++) {
+            const cleanedLine = stripTuiLineFrame(rawLines[partIdx]);
+            if (!cleanedLine || MultilineNewItemRe.test(cleanedLine) || MultilineNewRootRe.test(cleanedLine)) {
+                break;
+            }
+            const part = stripWrappingPunctuation(cleanedLine);
+            if (!part || /\s/.test(part)) {
+                break;
+            }
+            joined = joinSoftWrappedSegment(joined, part);
+            lineCount++;
+            const parsed = parseCandidate({ text: joined, scoreBoost: 36 });
+            if (parsed != null && parsed.isDirectory !== true) {
+                bestMultilineMatch = parsed;
+                // 若当前已拼出完整文件 + 位置后缀且后面不再继续，记录并继续观察是否还有 `.ts` / `:行号` 续行
+                const lookahead =
+                    partIdx + 1 < rawLines.length ? stripWrappingPunctuation(stripTuiLineFrame(rawLines[partIdx + 1])) : "";
+                if (hasFileExtensionTail(joined) && !/^[:.#]/.test(lookahead)) {
+                    break;
+                }
+            }
+        }
+
+        if (lineCount >= 2 && bestMultilineMatch != null) {
+            return bestMultilineMatch;
+        }
+    }
+    return null;
+}
+
+function joinSoftWrappedSegment(previousPath: string, nextPart: string): string {
+    if (previousPath.endsWith("/") || previousPath.endsWith("\\")) {
+        return `${previousPath}${nextPart.replace(/^[\\/]+/, "")}`;
+    }
+    if (nextPart.startsWith("/") || nextPart.startsWith("\\")) {
+        return `${previousPath}${nextPart}`;
+    }
+    return `${previousPath}${nextPart}`;
 }
 
 function parseIndentedMultilinePathReference(text: string): ScoredParsedFileReference | null {

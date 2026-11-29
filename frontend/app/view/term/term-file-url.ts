@@ -113,5 +113,16 @@ export function terminalFilePath(uri: string): string | null {
 
 /** 链接 hover 提示文案。 */
 export function terminalLinkHint(uri: string, modKey: string): string {
-    return isFileUrl(uri) ? `${modKey}-click to open in default app` : `${modKey}-click to open link`;
+    if (isFileUrl(uri)) {
+        return `${modKey}-click to open in default app`;
+    }
+    if (/^https?:\/\//i.test(uri.trim())) {
+        return `${modKey}-click to open link`;
+    }
+    const trimmed = uri.trim();
+    if (trimmed !== "" && (/^(?:vscode:\/\/file\/|file\/{2,3}|file:\/|[A-Za-z]:[\\/]|\/|~\/|\\\\)/i.test(trimmed) || /[\\/]/.test(trimmed))) {
+        const display = trimmed.length > 64 ? `...${trimmed.slice(-61)}` : trimmed;
+        return `${modKey}-click to open ${display}`;
+    }
+    return `${modKey}-click to open link`;
 }

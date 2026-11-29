@@ -89,6 +89,20 @@ describe("parseAgentPathRef", () => {
         expect(parseAgentPathRef("javascript:alert(1)")).toMatchObject({ kind: "other" });
     });
 
+    it("extracts line and column numbers from file:// URLs", () => {
+        expect(parseAgentPathRef("file:///E:/code/a.ts:42:5")).toMatchObject({
+            kind: "file",
+            filePath: "E:/code/a.ts",
+            lineNumber: 42,
+            columnNumber: 5,
+        });
+        expect(parseAgentPathRef("file:///Users/nita/a.ts#L19")).toMatchObject({
+            kind: "file",
+            filePath: "/Users/nita/a.ts",
+            lineNumber: 19,
+        });
+    });
+
     it("returns null for text that is not a path", () => {
         expect(parseAgentPathRef("hello world")).toBeNull();
         expect(parseAgentPathRef("and/or")).toBeNull();

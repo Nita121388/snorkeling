@@ -18,6 +18,8 @@ import { deriveAgentStatusView } from "@/app/agent-status/agent-status-view";
 import { WaveAIModel } from "@/app/aipanel/waveai-model";
 import { heroHeaderName } from "@/app/block/block-title";
 import { BlockNodeModel } from "@/app/block/blocktypes";
+import { openAgentPathRef } from "@/app/element/agent-path-open";
+import { parseAgentPathRef } from "@/app/element/agent-path-ref";
 import { makeSelectionSearchInFilesMenuItem } from "@/app/element/selection-copy-overlay";
 import { SessionOverviewModel } from "@/app/session-overview/session-overview-model";
 import { appHandleKeyDown } from "@/app/store/keymodel";
@@ -1262,47 +1264,97 @@ export class TermViewModel implements ViewModel {
 
         const hoveredLinkUri = this.termRef.current?.hoveredLinkUri;
         if (hoveredLinkUri) {
-            const nativeFilePath = isFileUrl(hoveredLinkUri) ? terminalFilePath(hoveredLinkUri) : null;
-            if (nativeFilePath != null) {
+            const hoveredRef = parseAgentPathRef(hoveredLinkUri);
+            if (hoveredRef?.kind === "file" && hoveredRef.filePath != null) {
+                const blockMeta = globalStore.get(this.blockAtom)?.meta as Record<string, unknown> | undefined;
+                const connection = typeof blockMeta?.["connection"] === "string" ? blockMeta["connection"].trim() : null;
+                const baseDir = typeof blockMeta?.["cmd:cwd"] === "string" ? blockMeta["cmd:cwd"].trim() : null;
+                const filePath = hoveredRef.filePath;
+                const isAbsolute =
+                    filePath.startsWith("/") ||
+                    /^[A-Za-z]:[\\/]/.test(filePath) ||
+                    filePath.startsWith("\\\\");
+                const nativeFilePath = isAbsolute
+                    ? filePath
+                    : baseDir
+                      ? `${baseDir.replace(/\\/g, "/").replace(/\/+$/, "")}/${filePath.replace(/\\/g, "/").replace(/^\.\//, "")}`
+                      : null;
                 menu.push({
-                    label: "Open File in Default App",
+                    label: "Open in Preview",
                     click: () => {
-                        getApi().openNativePath(nativeFilePath);
+                        fireAndForget(() =>
+                            openAgentPathRef(hoveredRef.refText, {
+                                connection,
+                                baseDir,
+                                onFeedback: () => {},
+                            })
+                        );
                     },
                 });
+                if (nativeFilePath != null) {
+                    menu.push({
+                        label: "Open File in Default App",
+                        click: () => {
+                            getApi().openNativePath(nativeFilePath);
+                        },
+                    });
+                    menu.push({
+                        label: "Show in Folder",
+                        click: () => {
+                            getApi().revealNativePath(nativeFilePath);
+                        },
+                    });
+                }
                 menu.push({
-                    label: "Show in Folder",
+                    label: "Copy File Path",
                     click: () => {
-                        getApi().revealNativePath(nativeFilePath);
+                        fireAndForget(() => copyText(hoveredRef.refText));
                     },
                 });
                 menu.push({ type: "separator" });
             } else {
-                let hoveredURL: URL = null;
-                try {
-                    hoveredURL = new URL(hoveredLinkUri);
-                } catch (e) {
-                    // not a valid URL
-                }
-                if (hoveredURL) {
+                const nativeFilePath = isFileUrl(hoveredLinkUri) ? terminalFilePath(hoveredLinkUri) : null;
+                if (nativeFilePath != null) {
                     menu.push({
-                        label: hoveredURL.hostname ? "Open URL (" + hoveredURL.hostname + ")" : "Open URL",
+                        label: "Open File in Default App",
                         click: () => {
-                            createBlock({
-                                meta: {
-                                    view: "web",
-                                    url: hoveredURL.toString(),
-                                },
-                            });
+                            getApi().openNativePath(nativeFilePath);
                         },
                     });
                     menu.push({
-                        label: "Open URL in External Browser",
+                        label: "Show in Folder",
                         click: () => {
-                            getApi().openExternal(hoveredURL.toString());
+                            getApi().revealNativePath(nativeFilePath);
                         },
                     });
                     menu.push({ type: "separator" });
+                } else {
+                    let hoveredURL: URL = null;
+                    try {
+                        hoveredURL = new URL(hoveredRef?.url ?? hoveredLinkUri);
+                    } catch (e) {
+                        // not a valid URL
+                    }
+                    if (hoveredURL) {
+                        menu.push({
+                            label: hoveredURL.hostname ? "Open URL (" + hoveredURL.hostname + ")" : "Open URL",
+                            click: () => {
+                                createBlock({
+                                    meta: {
+                                        view: "web",
+                                        url: hoveredURL.toString(),
+                                    },
+                                });
+                            },
+                        });
+                        menu.push({
+                            label: "Open URL in External Browser",
+                            click: () => {
+                                getApi().openExternal(hoveredURL.toString());
+                            },
+                        });
+                        menu.push({ type: "separator" });
+                    }
                 }
             }
         }
