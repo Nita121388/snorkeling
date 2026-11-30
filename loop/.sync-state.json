@@ -1,7 +1,7 @@
 {
-  "lastAttemptAt": "2026-11-25T08:53:47.537Z",
+  "lastAttemptAt": "2026-11-29T23:01:06.129Z",
   "lastOkAt": "2026-11-25T03:00:25.417Z",
-  "failures": 1141,
+  "failures": 4222,
   "error": "hub 拒收（400）：{\"error\":\"不在同步白名单内：map/features/acs.md\"}",
   "lastOkManifest": [
     {

@@ -3,17 +3,17 @@ id: F-1116-hero-identity-inject
 title: "Hero 登场身份注入：据点根级 AGENTS.md 带 CHARTER 摘要"
 type: arch
 priority: P1
-status: open
+status: released
 origin: self
 source: "2026-11-16 会话：hero 对 hi 泛泛回复，headless pi 实测注入面无身份正文"
 task: 11-16-hero-identity-inject
+feature: hero-identity
 order: 100
 touch: [pkg/hero/scaffold.go, pkg/hero/scaffold_identity_test.go, frontend/app/workspace/hero-launch.ts, .trellis/tasks/11-16-hero-identity-inject/**, loop/**]
 rollback: null
 budget: {minutes: 60, retries: 2}
 releaseCandidate: false
 createdAt: "2026-11-16T03:12:35Z"
-feature: hero-identity
 ---
 
 # Hero 登场身份注入：据点根级 AGENTS.md 带 CHARTER 摘要

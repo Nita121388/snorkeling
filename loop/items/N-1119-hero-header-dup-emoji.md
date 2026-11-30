@@ -5,7 +5,7 @@ type: fix-small
 priority: P2
 severity: S3
 solution: fixed
-status: accepted
+status: released
 origin: self
 source: "nita 2026-11-19 确认：保留 agent Block 左上角 emoji，胶囊内 Hero 名前缀 emoji 去掉"
 task: 11-18-hero-block-header-display
@@ -15,7 +15,7 @@ touch: [frontend/app/workspace/hero-launch.ts, frontend/app/workspace/hero-launc
 rollback: null
 budget: {minutes: 45, retries: 2}
 releaseCandidate: false
-score: {value: 5, by: nita, at: "2026-11-25T03:47:12Z", note: null}
+score: {value: 4, by: nita, at: "2026-11-28T13:26:33Z", note: null}
 createdAt: "2026-11-19T05:31:38Z"
 ---
 
