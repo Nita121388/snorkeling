@@ -1,5 +1,40 @@
 # HANDOFF — 接手必读（2026-11-30 更新）
 
+## 2026-11-30 16:20（nita 下班前）：`N-1130-wavesrv-respawn-fix` 已建包 + 红证入库，**生产代码未改，晚上继续**
+
+> nita 下班前指示「记录进度、提交推送、晚上继续」。本段是那一次的收工点。
+
+**状态**：loop 包 `N-1130-wavesrv-respawn-fix`（bug / **P0**）已建，挂 Trellis 任务 `11-30-wavesrv-respawn-fix`；
+G2 器具门 **clear**（红证 `.trellis/tasks/11-30-wavesrv-respawn-fix/red-proof.txt`），`queue run --dry-run` 准入通过。
+**尚未执行 `ledger add ... pick`，也尚未改任何生产文件**——开工第一件事就是取件。
+
+| 项 | 数字/状态 |
+|---|---|
+| 设计（唯一技术来源） | `design/plans/wavesrv-oom-respawn-fix-2026-11-30.md` |
+| 执行清单 | `.trellis/tasks/11-30-wavesrv-respawn-fix/implement.md`（7 步逐文件 + 命令 + 真机 A1 步骤） |
+| 红证 C1 `ws.test.ts` | **9 failed / 9**（缺 `retargetAndReconnect` / `resetEndpointCache` / Node `error` 监听 / shutdown·sendPing 保护） |
+| 红证 C2 `emain-wavesrv.test.ts` | **4 failed / 8**（原限流 4 例仍绿；红的正是二次 respawn 不触发 hook、并发 exit 重复 spawn、旧 proc 迟到 exit 未忽略、恢复顺序/session 去重） |
+| 回归基线 | `npx vitest run emain/` = 9 files / 80 passed / 6 skipped（~33s）；tsc 57 = 基线 |
+| touch 白名单 | ws.ts / ws.test.ts / endpoints.ts / wshrpcutil-base.ts / authkey.ts / emain-tabview.ts / emain-wavesrv.ts / emain-wavesrv.test.ts / emain.ts / verify-ledger.md |
+
+**晚上开工顺序**（完整命令见 implement.md）：
+
+```bash
+node E:/primary/projects/loop/bin/loop.mjs queue run --id N-1130-wavesrv-respawn-fix --emit-pick --root E:/code/snorkeling
+# 按 implement.md §1 改 7 个文件（endpoints → ws → wshrpcutil-base → authkey → emain-tabview → emain-wavesrv → emain.ts）
+node E:/primary/projects/loop/bin/loop.mjs queue prove --id N-1130-wavesrv-respawn-fix --json --root E:/code/snorkeling
+# 真机 A1（隔离 dev 实例杀 2 次 wavesrv，严禁 kill 生产实例）→ 结论入 docs/project/verify-ledger.md
+node E:/primary/projects/loop/bin/loop.mjs ledger add --id N-1130-wavesrv-respawn-fix --action verify --to green --evidence <摘要> --root E:/code/snorkeling
+```
+
+**坑（已确认，别重踩）**：prove 单条命令 120s 超时（emain 全量 ~33s，OK）；`emain-window.ts` 不在白名单 → design §3.6 第 5 步
+`invalidateFullConfigCache` 跳过（30s TTL 自愈，配置来自磁盘不随进程漂移）——理由要写进完成记录；
+判据写法一律 `&& echo MARKER`，不要 `| tail -N`（L-0008）。
+
+> 与上文「redraw 图标变 restart」调查的交集：重连窗口是那条的触发面，本包落地后要重测。
+
+---
+
 ## 2026-11-30 傍晚：进行中 —— Agent TUI Block 头部 redraw 图标「变 restart」调查
 
 > nita 报障：agent TUI 块右上角的 redraw icon 会莫名其妙变成 restart。**只做了代码取证，未改代码，未真机复现。**

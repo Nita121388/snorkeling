@@ -1,0 +1,59 @@
+# G2 红证 — N-1130-wavesrv-respawn-fix
+# 采于 2026-11-30T16:19:27+08:00（生产代码尚未修改，仅有新单测）
+
+## C1 npx vitest run frontend/app/store/ws.test.ts
+ × frontend/app/store/ws.test.ts > WSControl Node ws error handling (缺陷 1) > registers an error listener on the Node socket so ECONNREFUSED is not thrown as uncaughtException 125ms
+ × frontend/app/store/ws.test.ts > WSControl Node ws error handling (缺陷 1) > still drives reconnect from the close event that follows an error 6ms
+ × frontend/app/store/ws.test.ts > WSControl Node ws error handling (缺陷 1) > sendPing does not throw when the socket died between open and the ping tick 15ms
+ × frontend/app/store/ws.test.ts > WSControl Node ws error handling (缺陷 1) > shutdown is safe when no socket exists (respawn race) 5ms
+   → expected [Function] to not throw an error but 'TypeError: Cannot read properties of …' was thrown
+ × frontend/app/store/ws.test.ts > WSControl.retargetAndReconnect (缺陷 2：respawn 换端口) > connects to the new endpoint immediately, resets backoff state, and detaches the old socket 3ms
+ × frontend/app/store/ws.test.ts > WSControl.retargetAndReconnect (缺陷 2：respawn 换端口) > fires the registered reconnect handlers on the new connection (RPC routes + WPS resubscribe) 3ms
+ × frontend/app/store/ws.test.ts > WSControl.retargetAndReconnect (缺陷 2：respawn 换端口) > recovers from the permanent give-up state (reconnectTimes > 20) 11ms
+ × frontend/app/store/ws.test.ts > endpoints main-process cache invalidation (缺陷 2) > reads process.env on every call in the Electron main process (respawned port is visible) 268ms
+ × frontend/app/store/ws.test.ts > endpoints main-process cache invalidation (缺陷 2) > keeps the renderer single-read cache, and resetEndpointCache forces a re-read 2ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 9 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  frontend/app/store/ws.test.ts > WSControl Node ws error handling (缺陷 1) > registers an error listener on the Node socket so ECONNREFUSED is not thrown as uncaughtException
+AssertionError: expected 0 to be greater than 0
+ FAIL  frontend/app/store/ws.test.ts > WSControl Node ws error handling (缺陷 1) > still drives reconnect from the close event that follows an error
+ FAIL  frontend/app/store/ws.test.ts > WSControl Node ws error handling (缺陷 1) > sendPing does not throw when the socket died between open and the ping tick
+AssertionError: expected [Function] to not throw an error but 'Error: WebSocket is not open' was thrown
+ FAIL  frontend/app/store/ws.test.ts > WSControl Node ws error handling (缺陷 1) > shutdown is safe when no socket exists (respawn race)
+AssertionError: expected [Function] to not throw an error but 'TypeError: Cannot read properties of …' was thrown
+"TypeError: Cannot read properties of undefined (reading 'close')"
+ FAIL  frontend/app/store/ws.test.ts > WSControl.retargetAndReconnect (缺陷 2：respawn 换端口) > connects to the new endpoint immediately, resets backoff state, and detaches the old socket
+TypeError: control.retargetAndReconnect is not a function
+ FAIL  frontend/app/store/ws.test.ts > WSControl.retargetAndReconnect (缺陷 2：respawn 换端口) > fires the registered reconnect handlers on the new connection (RPC routes + WPS resubscribe)
+TypeError: control.retargetAndReconnect is not a function
+ FAIL  frontend/app/store/ws.test.ts > WSControl.retargetAndReconnect (缺陷 2：respawn 换端口) > recovers from the permanent give-up state (reconnectTimes > 20)
+AssertionError: expected 2 to be 1 // Object.is equality
+ FAIL  frontend/app/store/ws.test.ts > endpoints main-process cache invalidation (缺陷 2) > reads process.env on every call in the Electron main process (respawned port is visible)
+TypeError: ep.resetEndpointCache is not a function
+ FAIL  frontend/app/store/ws.test.ts > endpoints main-process cache invalidation (缺陷 2) > keeps the renderer single-read cache, and resetEndpointCache forces a re-read
+TypeError: ep.resetEndpointCache is not a function
+ Test Files  1 failed (1)
+      Tests  9 failed (9)
+
+## C2 npx vitest run emain/emain-wavesrv.test.ts
+stdout | emain/emain-wavesrv.test.ts > wavesrv respawn recovery chain (缺陷 2/3) > fires the reload hook on every respawn, not just the first (onSrvStartHook is not one-shot)
+stdout | emain/emain-wavesrv.test.ts > wavesrv respawn recovery chain (缺陷 2/3) > fires the reload hook on every respawn, not just the first (onSrvStartHook is not one-shot)
+stdout | emain/emain-wavesrv.test.ts > wavesrv respawn recovery chain (缺陷 2/3) > fires the reload hook on every respawn, not just the first (onSrvStartHook is not one-shot)
+stdout | emain/emain-wavesrv.test.ts > wavesrv respawn recovery chain (缺陷 2/3) > fires the reload hook on every respawn, not just the first (onSrvStartHook is not one-shot)
+stdout | emain/emain-wavesrv.test.ts > wavesrv respawn recovery chain (缺陷 2/3) > fires the reload hook on every respawn, not just the first (onSrvStartHook is not one-shot)
+stdout | emain/emain-wavesrv.test.ts > wavesrv respawn recovery chain (缺陷 2/3) > fires the reload hook on every respawn, not just the first (onSrvStartHook is not one-shot)
+stdout | emain/emain-wavesrv.test.ts > wavesrv respawn recovery chain (缺陷 2/3) > fires the reload hook on every respawn, not just the first (onSrvStartHook is not one-shot)
+stdout | emain/emain-wavesrv.test.ts > wavesrv respawn recovery chain (缺陷 2/3) > fires the reload hook on every respawn, not just the first (onSrvStartHook is not one-shot)
+stdout | emain/emain-wavesrv.test.ts > wavesrv respawn recovery chain (缺陷 2/3) > fires the reload hook on every respawn, not just the first (onSrvStartHook is not one-shot)
+ × emain/emain-wavesrv.test.ts > wavesrv respawn recovery chain (缺陷 2/3) > fires the reload hook on every respawn, not just the first (onSrvStartHook is not one-shot) 32ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  emain/emain-wavesrv.test.ts > wavesrv respawn recovery chain (缺陷 2/3) > fires the reload hook on every respawn, not just the first (onSrvStartHook is not one-shot)
+AssertionError: expected "spy" to be called 2 times, but got 1 times
+    274|         // 修复前：第一次 respawn 后 onSrvStartHook = null，第二次永远不触发
+ FAIL  emain/emain-wavesrv.test.ts > wavesrv respawn recovery chain (缺陷 2/3) > dedupes concurrent exit handling while a respawn is in flight
+AssertionError: expected 3 to be 2 // Object.is equality
+ FAIL  emain/emain-wavesrv.test.ts > wavesrv respawn recovery chain (缺陷 2/3) > ignores a late exit event from the previous (already replaced) wavesrv proc
+AssertionError: expected 3 to be 2 // Object.is equality
+ FAIL  emain/emain-wavesrv.test.ts > wavesrv respawn recovery chain (缺陷 2/3) > recovers in strict order: endpoint cache → authkey sessions → main-process WS → tab reloads
+AssertionError: expected null to be an instance of Set
+ Test Files  1 failed (1)
+      Tests  4 failed | 4 passed (8)
