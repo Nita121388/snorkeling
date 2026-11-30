@@ -239,57 +239,114 @@ type opencodeConfig struct {
 	} `json:"provider"`
 }
 
+type opencodeStateModelEntry struct {
+	ProviderID string `json:"providerID"`
+	ModelID    string `json:"modelID"`
+}
+
+type opencodeStateModels struct {
+	Favorite []opencodeStateModelEntry `json:"favorite"`
+	Recent   []opencodeStateModelEntry `json:"recent"`
+}
+
 func discoverOpencode() []wconfig.AgentModelConfigType {
 	dir := resolveOpencodeDir()
 	var cfg opencodeConfig
-	loaded := readJSONCFile(filepath.Join(dir, "opencode.jsonc"), &cfg) ||
+	loadedCfg := readJSONCFile(filepath.Join(dir, "opencode.jsonc"), &cfg) ||
 		readJSONFile(filepath.Join(dir, "opencode.json"), &cfg)
-	if !loaded {
-		return nil
-	}
-
-	providers := make([]string, 0, len(cfg.Provider))
-	for p := range cfg.Provider {
-		providers = append(providers, p)
-	}
-	sort.Strings(providers)
 
 	var out []wconfig.AgentModelConfigType
-	for _, p := range providers {
-		ids := make([]string, 0, len(cfg.Provider[p].Models))
-		for id := range cfg.Provider[p].Models {
-			ids = append(ids, id)
+	if loadedCfg {
+		providers := make([]string, 0, len(cfg.Provider))
+		for p := range cfg.Provider {
+			providers = append(providers, p)
 		}
-		sort.Strings(ids)
-		for _, id := range ids {
-			label := cfg.Provider[p].Models[id].Name
-			if label == "" {
-				label = id
+		sort.Strings(providers)
+
+		for _, p := range providers {
+			ids := make([]string, 0, len(cfg.Provider[p].Models))
+			for id := range cfg.Provider[p].Models {
+				ids = append(ids, id)
+			}
+			sort.Strings(ids)
+			for _, id := range ids {
+				label := cfg.Provider[p].Models[id].Name
+				if label == "" {
+					label = id
+				}
+				out = append(out, wconfig.AgentModelConfigType{
+					Id:       id,
+					Label:    label,
+					Provider: p,
+					Default:  cfg.Model != "" && (cfg.Model == id || cfg.Model == p+"/"+id),
+				})
+			}
+		}
+		if cfg.Model != "" {
+			id := cfg.Model
+			if idx := strings.LastIndex(id, "/"); idx >= 0 {
+				id = id[idx+1:]
+			}
+			if !containsModel(out, id) {
+				out = append([]wconfig.AgentModelConfigType{{Id: id, Label: id, Default: true}}, out...)
+			}
+		}
+	}
+
+	// Read OpenCode's lightweight state file (<XDG_STATE_HOME or ~/.local/state>/opencode/model.json)
+	// so users who rely on built-in/authenticated providers without hand-listing models in
+	// opencode.json[c] still get instant model discovery.
+	var state opencodeStateModels
+	if readJSONFile(filepath.Join(resolveOpencodeStateDir(), "model.json"), &state) {
+		hasDefault := false
+		for _, m := range out {
+			if m.Default {
+				hasDefault = true
+				break
+			}
+		}
+		appendEntry := func(e opencodeStateModelEntry) {
+			modelID := strings.TrimSpace(e.ModelID)
+			providerID := strings.TrimSpace(e.ProviderID)
+			if modelID == "" {
+				return
+			}
+			canonical := modelID
+			if providerID != "" && !strings.Contains(modelID, "/") {
+				canonical = providerID + "/" + modelID
+			}
+			if containsModel(out, canonical) || containsModel(out, modelID) {
+				return
+			}
+			isDefault := false
+			if !hasDefault {
+				isDefault = true
+				hasDefault = true
 			}
 			out = append(out, wconfig.AgentModelConfigType{
-				Id:       id,
-				Label:    label,
-				Provider: p,
-				Default:  cfg.Model != "" && (cfg.Model == id || cfg.Model == p+"/"+id),
+				Id:       canonical,
+				Label:    modelID,
+				Provider: providerID,
+				Default:  isDefault,
 			})
 		}
-	}
-	if cfg.Model != "" {
-		id := cfg.Model
-		if idx := strings.LastIndex(id, "/"); idx >= 0 {
-			id = id[idx+1:]
+		for _, e := range state.Favorite {
+			appendEntry(e)
 		}
-		if !containsModel(out, id) {
-			out = append([]wconfig.AgentModelConfigType{{Id: id, Label: id, Default: true}}, out...)
+		for _, e := range state.Recent {
+			appendEntry(e)
 		}
 	}
+
 	return dedupeDiscoveryModels(out)
 }
 
 func resolveOpencodeDir() string {
-	if v := strings.TrimSpace(os.Getenv("OPENCODE_HOME")); v != "" {
-		if abs, err := wavebase.ExpandHomeDir(v); err == nil {
-			return abs
+	for _, envVar := range []string{"OPENCODE_HOME", "OPENCODE_CONFIG_DIR"} {
+		if v := strings.TrimSpace(os.Getenv(envVar)); v != "" {
+			if abs, err := wavebase.ExpandHomeDir(v); err == nil {
+				return abs
+			}
 		}
 	}
 	if v := strings.TrimSpace(os.Getenv("XDG_CONFIG_HOME")); v != "" {
@@ -299,6 +356,16 @@ func resolveOpencodeDir() string {
 	}
 	home, _ := os.UserHomeDir()
 	return filepath.Join(home, ".config", "opencode")
+}
+
+func resolveOpencodeStateDir() string {
+	if v := strings.TrimSpace(os.Getenv("XDG_STATE_HOME")); v != "" {
+		if abs, err := wavebase.ExpandHomeDir(v); err == nil {
+			return filepath.Join(abs, "opencode")
+		}
+	}
+	home, _ := os.UserHomeDir()
+	return filepath.Join(home, ".local", "state", "opencode")
 }
 
 // --- gemini ---------------------------------------------------------------

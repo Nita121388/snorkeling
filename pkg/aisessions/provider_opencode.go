@@ -189,6 +189,76 @@ func (p *OpenCodeProvider) ParseSummary(ctx context.Context, file SessionFile) (
 	return summary, true
 }
 
+// CurrentModelState returns the active model/provider for an OpenCode session
+// via a bounded SQLite tail query on recent messages (falling back to session.model).
+func (p *OpenCodeProvider) CurrentModelState(ctx context.Context, filePath string) (ModelState, bool) {
+	if ctx.Err() != nil {
+		return ModelState{}, false
+	}
+	_, sessionID, ok := parseSessionFilePath(filePath)
+	if !ok || sessionID == "" {
+		return ModelState{}, false
+	}
+	db, err := p.openDB()
+	if err != nil {
+		return ModelState{}, false
+	}
+	defer db.Close()
+
+	rows, err := db.QueryContext(ctx, `
+SELECT data
+FROM message
+WHERE session_id = ?
+ORDER BY time_created DESC, id DESC
+LIMIT 20`, sessionID)
+	if err == nil {
+		defer rows.Close()
+		for rows.Next() {
+			if ctx.Err() != nil {
+				return ModelState{}, false
+			}
+			var raw string
+			if err := rows.Scan(&raw); err != nil {
+				continue
+			}
+			var dm map[string]any
+			if json.Unmarshal([]byte(raw), &dm) != nil {
+				continue
+			}
+			modelID := strValue(dm, "modelID")
+			providerID := strValue(dm, "providerID")
+			if modelID == "" {
+				if nested, ok := dm["model"].(map[string]any); ok {
+					modelID = strValue(nested, "modelID")
+					if modelID == "" {
+						modelID = strValue(nested, "id")
+					}
+					if providerID == "" {
+						providerID = strValue(nested, "providerID")
+					}
+				}
+			}
+			if modelID != "" {
+				if providerID == "" {
+					var modelJSON string
+					if err := db.QueryRowContext(ctx, `SELECT COALESCE(model,'') FROM session WHERE id = ?`, sessionID).Scan(&modelJSON); err == nil {
+						_, providerID = parseOpenCodeModel(modelJSON)
+					}
+				}
+				return ModelState{Model: modelID, Provider: providerID}, true
+			}
+		}
+	}
+
+	var modelJSON string
+	if err := db.QueryRowContext(ctx, `SELECT COALESCE(model,'') FROM session WHERE id = ?`, sessionID).Scan(&modelJSON); err == nil {
+		if modelID, providerID := parseOpenCodeModel(modelJSON); modelID != "" {
+			return ModelState{Model: modelID, Provider: providerID}, true
+		}
+	}
+	return ModelState{}, false
+}
+
 func (p *OpenCodeProvider) loadSummaryByID(ctx context.Context, db *sql.DB, sessionID string) (SessionSummary, error) {
 	row := db.QueryRowContext(ctx, openCodeSessionSelect+`
 WHERE id = ?`, sessionID)

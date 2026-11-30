@@ -21,7 +21,7 @@ const (
 	HookTargetPi       = "pi"
 
 	hookInstallBaseName  = "snorkeling-agent-status"
-	hookInstallVersion   = 23
+	hookInstallVersion   = 24
 	codexHomeEnvVar      = "CODEX_HOME"
 	claudeConfigEnvVar   = "CLAUDE_CONFIG_DIR"
 	openCodeConfigEnvVar = "OPENCODE_CONFIG_DIR"
@@ -330,13 +330,19 @@ func InstallOpenCodeHooks() (HookInstallResult, error) {
 	if !isDir(dir) {
 		return HookInstallResult{}, fmt.Errorf("opencode config directory not found at %s. install OpenCode first", dir)
 	}
-	pluginDir := filepath.Join(dir, "plugin")
+	pluginDir := filepath.Join(dir, "plugins")
 	if err := os.MkdirAll(pluginDir, 0o755); err != nil {
 		return HookInstallResult{}, err
 	}
 	hookPath := filepath.Join(pluginDir, openCodePluginInstallName())
 	if err := writeHookScriptContent(hookPath, openCodePluginSource()); err != nil {
 		return HookInstallResult{}, err
+	}
+	// Clean up obsolete singular plugin/ file if Snorkeling previously wrote one.
+	legacyPath := filepath.Join(dir, "plugin", openCodePluginInstallName())
+	if legacyBytes, readErr := os.ReadFile(legacyPath); readErr == nil &&
+		strings.Contains(string(legacyBytes), integrationIdMarker+HookTargetOpenCode) {
+		_ = os.Remove(legacyPath)
 	}
 	return HookInstallResult{
 		Provider:  HookTargetOpenCode,
@@ -356,7 +362,7 @@ func checkOpenCodeHooks() HookStatus {
 		status.NeedsInstall = true
 		return status
 	}
-	status.HookPath = filepath.Join(dir, "plugin", openCodePluginInstallName())
+	status.HookPath = filepath.Join(dir, "plugins", openCodePluginInstallName())
 	if !isDir(dir) {
 		status.Reason = fmt.Sprintf("opencode config directory not found at %s", dir)
 		status.NeedsInstall = true
@@ -459,40 +465,132 @@ func piExtensionInstallName() string {
 }
 
 // openCodePluginSource generates an OpenCode plugin (auto-discovered from
-// <config>/plugin/*.ts) that maps OpenCode events to wsh agentstatus reports.
-// The plugin is a plain async event module (no external imports) so OpenCode can
-// load it without npm install; wsh resolution mirrors the shell hook fallback
-// chain (WAVETERM_WSHBINDIR, then install dirs, then PATH).
+// <config>/plugins/*.ts) that maps OpenCode lifecycle hooks and events to wsh
+// agentstatus reports. Uses only Node built-in ESM imports so OpenCode (Bun)
+// loads it cleanly without npm install; wsh resolution mirrors the shell hook
+// fallback chain (WAVETERM_WSHBINDIR, then install dirs, then PATH).
 func openCodePluginSource() string {
 	return fmt.Sprintf(`// installed by Snorkeling
 // managed by Snorkeling; reinstalling the integration overwrites this file.
 // %s%s
 // %s%d
 
-export default async () => ({
+import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
+
+const THINK_TTL_MS = 120000; // thinking reports expire after 2min without renewal
+const TOOL_TTL_MS = 300000;  // tool reports expire after 5min without renewal
+const ERROR_TTL_MS = 60000;  // model-error reports self-clear after 1min
+const RENEW_MIN_MS = 30000;  // rate-limit event-driven working renewals
+
+let current = null; // {phase, toolName, sessionId}
+let lastRenewAt = 0;
+
+function hasSnorkelingEnv() {
+  return Boolean(process.env.WAVETERM_BLOCKID && process.env.WAVETERM_JWT);
+}
+
+export const SnorkelingAgentStatusPlugin = async () => ({
   event: async ({ event }) => {
-    const blockId = process.env.WAVETERM_BLOCKID;
-    const jwt = process.env.WAVETERM_JWT;
-    if (!blockId || !jwt) return;
+    if (!hasSnorkelingEnv() || !event) return;
+    if (event.type === "message.part.updated") {
+      renewWorking(extractSessionId(event));
+      return;
+    }
     const mapped = mapEvent(event);
     if (!mapped) return;
-    report(mapped.state, mapped.phase, mapped.sessionId);
+    report(mapped.state, mapped.phase, mapped.sessionId, mapped.opts);
+  },
+  "chat.message": async (input) => {
+    if (!hasSnorkelingEnv()) return;
+    const sessionId = typeof input?.sessionID === "string" ? input.sessionID : "";
+    report("release", "none", sessionId, { source: "provider" });
+    report("working", "thinking", sessionId, { ttlMs: THINK_TTL_MS });
+  },
+  "tool.execute.before": async (input) => {
+    if (!hasSnorkelingEnv()) return;
+    const sessionId = typeof input?.sessionID === "string" ? input.sessionID : "";
+    const toolName = typeof input?.tool === "string" ? input.tool : "";
+    report("working", "tool", sessionId, { toolName, ttlMs: TOOL_TTL_MS });
+  },
+  "tool.execute.after": async (input) => {
+    if (!hasSnorkelingEnv()) return;
+    const sessionId = typeof input?.sessionID === "string" ? input.sessionID : "";
+    report("working", "thinking", sessionId, { ttlMs: THINK_TTL_MS });
+  },
+  "permission.ask": async (input) => {
+    if (!hasSnorkelingEnv()) return;
+    const sessionId = typeof input?.sessionID === "string" ? input.sessionID : "";
+    report("blocked", "approval", sessionId);
   },
 });
+
+export default SnorkelingAgentStatusPlugin;
+
+function extractSessionId(event) {
+  const props = event?.properties;
+  if (typeof props?.sessionID === "string") return props.sessionID;
+  if (typeof event?.properties.sessionID === "string") return event.properties.sessionID;
+  if (typeof props?.part?.sessionID === "string") return props.part.sessionID;
+  return "";
+}
 
 function mapEvent(event) {
   if (!event) return null;
   // OpenCode carries the conversation id on every event's properties. Reporting
-  // it lets Snorkeling resolve session-scoped emoji personas even when the launch
-  // command has no --session flag (fresh sessions, resumptions).
-  const sessionId = typeof event?.properties?.sessionID === "string" ? event.properties.sessionID : "";
-  if (event.type === "permission.asked") return { state: "blocked", phase: "approval", sessionId };
-  if (event.type === "permission.replied") return { state: "working", phase: "thinking", sessionId };
+  // it lets Snorkeling bind the block to the live session (model + emoji persona).
+  const sessionId = extractSessionId(event);
+  if (event.type === "permission.asked" || event.type === "permission.updated") {
+    return { state: "blocked", phase: "approval", sessionId };
+  }
+  if (event.type === "permission.replied") {
+    return { state: "working", phase: "thinking", sessionId, opts: { ttlMs: THINK_TTL_MS } };
+  }
+  if (event.type === "session.idle") {
+    return { state: "idle", phase: "none", sessionId };
+  }
+  if (event.type === "session.error") {
+    const errName = typeof event?.properties?.error?.name === "string" ? event.properties.error.name : "session-error";
+    return {
+      state: "error",
+      phase: "none",
+      sessionId,
+      opts: { ttlMs: ERROR_TTL_MS, source: "provider", reason: errName },
+    };
+  }
   if (event.type !== "session.status") return null;
   const statusType = event?.properties?.status?.type;
-  if (statusType === "busy" || statusType === "retry") return { state: "working", phase: "thinking", sessionId };
-  if (statusType === "idle") return { state: "idle", phase: "none", sessionId };
+  if (statusType === "busy") {
+    return { state: "working", phase: "thinking", sessionId, opts: { ttlMs: THINK_TTL_MS } };
+  }
+  if (statusType === "retry") {
+    const msg = String(event?.properties?.status?.message || "").toLowerCase();
+    if (msg.includes("429") || msg.includes("rate")) {
+      return {
+        state: "rate-limited",
+        phase: "none",
+        sessionId,
+        opts: { ttlMs: ERROR_TTL_MS, source: "provider", reason: "retry-rate-limit" },
+      };
+    }
+    return { state: "working", phase: "thinking", sessionId, opts: { ttlMs: THINK_TTL_MS } };
+  }
+  if (statusType === "idle") {
+    return { state: "idle", phase: "none", sessionId };
+  }
   return null;
+}
+
+function renewWorking(sessionId) {
+  if (!current) return;
+  const now = Date.now();
+  if (now - lastRenewAt < RENEW_MIN_MS) return;
+  lastRenewAt = now;
+  const phase = current.phase === "tool" ? "tool" : "thinking";
+  report("working", phase, sessionId || current.sessionId, {
+    toolName: phase === "tool" ? current.toolName : "",
+    ttlMs: phase === "tool" ? TOOL_TTL_MS : THINK_TTL_MS,
+  });
 }
 
 function resolveWsh() {
@@ -517,25 +615,33 @@ function resolveWsh() {
 
 function exists(p) {
   try {
-    return require("node:fs").existsSync(p);
+    return existsSync(p);
   } catch {
     return false;
   }
 }
 
-function report(state, phase, sessionId) {
+function report(state, phase, sessionId, opts) {
   const wsh = resolveWsh();
+  const source = opts?.source || "hook";
   const args = [
     "agentstatus", state,
     "--provider", "opencode",
-    "--source", "hook",
+    "--source", source,
     "--phase", phase,
   ];
   if (sessionId) args.push("--session-id", sessionId);
-  // watchdog: a working report not renewed within 5min decays to stale
-  if (state === "working") args.push("--ttl-ms", "300000");
+  if (opts?.toolName) args.push("--tool", opts.toolName);
+  if (opts?.reason) args.push("--reason", opts.reason);
+  const ttlMs = opts?.ttlMs ?? (state === "working" ? TOOL_TTL_MS : 0);
+  if (ttlMs > 0) args.push("--ttl-ms", String(ttlMs));
+  if (state === "working") {
+    current = { phase, toolName: opts?.toolName || "", sessionId: sessionId || current?.sessionId || "" };
+    lastRenewAt = Date.now();
+  } else if (state === "idle" || state === "release") {
+    if (source === "hook") current = null;
+  }
   try {
-    const { spawn } = require("node:child_process");
     const child = spawn(wsh, args, { stdio: "ignore", detached: true });
     // spawn failures (e.g. wsh missing from PATH) surface async via the "error"
     // event; with no handler they become an uncaughtException that kills the
@@ -1109,26 +1215,16 @@ func configDirFromEnvOrHome(envName string, homeRelative string) (string, error)
 	return filepath.Join(home, homeRelative), nil
 }
 
-// openCodeConfigDir returns the OpenCode global config directory (where plugins
-// and opencode.json live). OpenCode resolves it as <xdgConfig>/opencode, honoring
-// OPENCODE_CONFIG_DIR overrides. On Windows the default is %APPDATA%\opencode.
-// The plugin subdir is auto-discovered by OpenCode, so no opencode.json edit is
-// needed to enable the integration.
+// openCodeConfigDir returns the OpenCode global config directory (where plugins/
+// and opencode.json[c] live). OpenCode resolves it as <xdgConfig>/opencode (which
+// defaults to ~/.config/opencode on all OSes including Windows, confirmed via
+// `opencode debug paths`), honoring OPENCODE_CONFIG_DIR overrides. On Windows,
+// %APPDATA%\opencode is retained only as a fallback when ~/.config/opencode does
+// not exist.
 func openCodeConfigDir() (string, error) {
 	if value := strings.TrimSpace(os.Getenv(openCodeConfigEnvVar)); value != "" {
 		return expandTilde(value)
 	}
-	if runtime.GOOS == "windows" {
-		if appData := strings.TrimSpace(os.Getenv("APPDATA")); appData != "" {
-			return filepath.Join(appData, "opencode"), nil
-		}
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return "", err
-		}
-		return filepath.Join(home, "AppData", "Roaming", "opencode"), nil
-	}
-	// XDG config home, fall back to ~/.config
 	if xdg := strings.TrimSpace(os.Getenv("XDG_CONFIG_HOME")); xdg != "" {
 		return filepath.Join(xdg, "opencode"), nil
 	}
@@ -1136,7 +1232,23 @@ func openCodeConfigDir() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(home, ".config", "opencode"), nil
+	dotConfig := filepath.Join(home, ".config", "opencode")
+	if isDir(dotConfig) {
+		return dotConfig, nil
+	}
+	if runtime.GOOS == "windows" {
+		if appData := strings.TrimSpace(os.Getenv("APPDATA")); appData != "" {
+			legacy := filepath.Join(appData, "opencode")
+			if isDir(legacy) {
+				return legacy, nil
+			}
+		}
+		legacyRoaming := filepath.Join(home, "AppData", "Roaming", "opencode")
+		if isDir(legacyRoaming) {
+			return legacyRoaming, nil
+		}
+	}
+	return dotConfig, nil
 }
 
 // piAgentConfigDir returns the Pi agent config directory where global extensions are

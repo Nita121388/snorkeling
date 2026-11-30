@@ -514,3 +514,68 @@ func TestWindowsHookScriptsRotateLogBeforeGrowth(t *testing.T) {
 		t.Fatalf("PowerShell hook script must cap/rotate snorkeling-agentstatus-hook.log at 5MB:\n%s", ps)
 	}
 }
+
+func TestOpenCodeConfigDirPrefersDotConfigOverAppData(t *testing.T) {
+	home := t.TempDir()
+	dotConfig := filepath.Join(home, ".config", "opencode")
+	if err := os.MkdirAll(dotConfig, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	appData := filepath.Join(home, "AppData", "Roaming")
+	t.Setenv(openCodeConfigEnvVar, "")
+	t.Setenv("XDG_CONFIG_HOME", "")
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("APPDATA", appData)
+
+	got, err := openCodeConfigDir()
+	if err != nil {
+		t.Fatalf("openCodeConfigDir: %v", err)
+	}
+	if got != dotConfig {
+		t.Fatalf("openCodeConfigDir() = %q, want %q (opencode uses ~/.config/opencode on all OSes)", got, dotConfig)
+	}
+}
+
+func TestInstallOpenCodeHooksWritesPluralPluginsDirAndRichHooks(t *testing.T) {
+	cfgDir := filepath.Join(t.TempDir(), "opencode")
+	legacyDir := filepath.Join(cfgDir, "plugin")
+	if err := os.MkdirAll(legacyDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	legacyFile := filepath.Join(legacyDir, openCodePluginInstallName())
+	if err := os.WriteFile(legacyFile, []byte("// "+integrationIdMarker+HookTargetOpenCode+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(openCodeConfigEnvVar, cfgDir)
+
+	result, err := InstallOpenCodeHooks()
+	if err != nil {
+		t.Fatalf("InstallOpenCodeHooks: %v", err)
+	}
+	wantPath := filepath.Join(cfgDir, "plugins", openCodePluginInstallName())
+	if result.HookPath != wantPath {
+		t.Fatalf("HookPath = %q, want %q (plural plugins/)", result.HookPath, wantPath)
+	}
+	if _, err := os.Stat(legacyFile); !os.IsNotExist(err) {
+		t.Fatalf("expected legacy singular plugin file %q to be cleaned up, stat err=%v", legacyFile, err)
+	}
+	scriptBytes, err := os.ReadFile(wantPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	script := string(scriptBytes)
+	for _, want := range []string{
+		`import { spawn } from "node:child_process"`,
+		`"tool.execute.before"`,
+		`"tool.execute.after"`,
+		`"chat.message"`,
+		`"session.idle"`,
+		`"session.error"`,
+		`"permission.updated"`,
+	} {
+		if !strings.Contains(script, want) {
+			t.Fatalf("opencode plugin missing %q:\n%s", want, script)
+		}
+	}
+}

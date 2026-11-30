@@ -217,6 +217,8 @@ func isolateAgentDirs(t *testing.T) string {
 	t.Setenv("CODEX_HOME", dir)
 	t.Setenv("CLAUDE_CONFIG_DIR", dir)
 	t.Setenv("OPENCODE_HOME", dir)
+	t.Setenv("OPENCODE_CONFIG_DIR", dir)
+	t.Setenv("XDG_STATE_HOME", dir)
 	t.Setenv("GEMINI_CONFIG_DIR", dir)
 	return dir
 }

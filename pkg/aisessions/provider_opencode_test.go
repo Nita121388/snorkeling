@@ -545,6 +545,24 @@ func TestOpenCodeProvider_MessagesCarryModel(t *testing.T) {
 	}
 }
 
+func TestOpenCodeProvider_CurrentModelState(t *testing.T) {
+	db := createTestOpenCodeDBV2(t)
+	defer db.Close()
+	path := persistDBToTempFile(t, db)
+
+	p := NewOpenCodeProvider(path)
+	state, ok := p.CurrentModelState(context.Background(), p.sessionFilePath("session-1"))
+	if !ok {
+		t.Fatal("expected CurrentModelState ok=true for session-1")
+	}
+	if state.Model != "claude-sonnet-4" {
+		t.Fatalf("Model = %q, want claude-sonnet-4", state.Model)
+	}
+	if state.Provider != "anthropic" {
+		t.Fatalf("Provider = %q, want anthropic", state.Provider)
+	}
+}
+
 func TestOpenCodeProvider_DeltaIncremental(t *testing.T) {
 	db := createTestOpenCodeDBV2(t)
 	defer db.Close()

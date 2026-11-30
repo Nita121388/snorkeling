@@ -125,6 +125,34 @@ func TestDiscoverOpencodeJSONC(t *testing.T) {
 	}
 }
 
+func TestDiscoverOpencodeStateModelJSON(t *testing.T) {
+	dir := isolateAgentDirs(t)
+	stateDir := t.TempDir()
+	t.Setenv("XDG_STATE_HOME", stateDir)
+	writeFile(t, dir, "opencode.jsonc", `{"$schema": "https://opencode.ai/config.json"}`)
+	if err := os.MkdirAll(filepath.Join(stateDir, "opencode"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(stateDir, "opencode"), "model.json", `{
+	  "favorite": [{"providerID": "opencode-go", "modelID": "glm-5.3-flash"}],
+	  "recent": [
+	    {"providerID": "opencode", "modelID": "deepseek-v4.1-flash-free"},
+	    {"providerID": "opencode-go", "modelID": "glm-5.3-flash"}
+	  ]
+	}`)
+
+	models := discoverModels("opencode")
+	if len(models) != 2 {
+		t.Fatalf("expected 2 discovered models from model.json, got %#v", models)
+	}
+	if models[0].Id != "opencode-go/glm-5.3-flash" || models[0].Provider != "opencode-go" || !models[0].Default {
+		t.Fatalf("first model = %#v, want favorite opencode-go/glm-5.3-flash default=true", models[0])
+	}
+	if models[1].Id != "opencode/deepseek-v4.1-flash-free" || models[1].Provider != "opencode" {
+		t.Fatalf("second model = %#v", models[1])
+	}
+}
+
 func TestDiscoverGeminiSettings(t *testing.T) {
 	dir := isolateAgentDirs(t)
 	writeFile(t, dir, "settings.json", `{"model":{"name":"gemini-2.5-pro"}}`)

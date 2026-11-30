@@ -1,0 +1,24 @@
+﻿--- FAIL: TestOpenCodeConfigDirPrefersDotConfigOverAppData (0.00s)
+    hookinstall_test.go:536: openCodeConfigDir() = "E:\\code\\snorkeling\\.cache\\tmp\\TestOpenCodeConfigDirPrefersDotConfigOverAppData3866199222\\001\\AppData\\Roaming\\opencode", want "E:\\code\\snorkeling\\.cache\\tmp\\TestOpenCodeConfigDirPrefersDotConfigOverAppData3866199222\\001\\.config\\opencode" (opencode uses ~/.config/opencode on all OSes)
+--- FAIL: TestInstallOpenCodeHooksWritesPluralPluginsDirAndRichHooks (0.01s)
+    hookinstall_test.go:558: HookPath = "E:\\code\\snorkeling\\.cache\\tmp\\TestInstallOpenCodeHooksWritesPluralPluginsDirAndRichHooks842481791\\001\\opencode\\plugin\\snorkeling-agent-status.ts", want "E:\\code\\snorkeling\\.cache\\tmp\\TestInstallOpenCodeHooksWritesPluralPluginsDirAndRichHooks842481791\\001\\opencode\\plugins\\snorkeling-agent-status.ts" (plural plugins/)
+FAIL
+FAIL	github.com/wavetermdev/waveterm/pkg/agentstatus	4.381s
+FAIL
+--- FAIL: TestDiscoverOpencodeStateModelJSON (0.00s)
+    discovery_test.go:133: write model.json: open E:\code\snorkeling\.cache\tmp\TestDiscoverOpencodeStateModelJSON2193399672\002\opencode\model.json: The system cannot find the path specified.
+FAIL
+FAIL	github.com/wavetermdev/waveterm/pkg/agentcatalog	2.926s
+FAIL
+powershell : # github.com/wavetermdev/waveterm/pkg/aisessions [github.com/wavetermdev/waveterm/pkg/aisessions.test]
+At line:1 char:129
++ ...  {}; $out = powershell -NoProfile -ExecutionPolicy Bypass -Command ". ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (# github.com/wa...isessions.test]:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+pkg\aisessions\provider_opencode_test.go:554:17: p.CurrentModelState undefined (type *OpenCodeProvider has no field or 
+method CurrentModelState)
+FAIL	github.com/wavetermdev/waveterm/pkg/aisessions [build failed]
+FAIL
+
