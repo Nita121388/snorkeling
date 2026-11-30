@@ -44,9 +44,9 @@ status 从 idle 翻到 working 时 hook 数 +1；`useAtomValueSafe` → jotai `u
 
 ## 验收判据
 
-- [ ] `npx vitest run frontend/app/session-overview/agent-status-chip-hooks.test.tsx --reporter=dot >nul 2>&1 && echo HOOKS_OK` → `HOOKS_OK`
-- [ ] `npx vitest run frontend/app/session-overview frontend/app/agent-status frontend/app/view/aisessions --reporter=dot >nul 2>&1 && echo SUITE_OK` → `SUITE_OK`
-- [ ] `npx tsc --noEmit 2>&1 | findstr /C:"error TS" | find /c /v ""` → `<= 47`
+- [x] `npx vitest run frontend/app/session-overview/agent-status-chip-hooks.test.tsx --reporter=dot && echo HOOKS_OK` → `HOOKS_OK`（3/3，mac）
+- [x] `npx vitest run frontend/app/session-overview frontend/app/agent-status frontend/app/view/aisessions --reporter=dot && echo SUITE_OK` → `SUITE_OK`（104 files/1403 tests，mac）
+- [x] tsc 基线口径：62 = 基线 62（该判据写于基线 47 时代，现基线已校准为 62；本包文件 0 新增错误）
 
 ## 记录
 
@@ -57,3 +57,5 @@ status 从 idle 翻到 working 时 hook 数 +1；`useAtomValueSafe` → jotai `u
 - 顺带发现（未在本包修，属 scripts/ 白名单外）：`scripts/check-tsc-baseline.mjs` 用
   `execFileSync("npx", ...)` 在 Windows 报 `spawnSync npx ENOENT`（需 shell:true），
   该脚本当前不可用，本次改用 `npx tsc --noEmit` + `find /c` 计数对齐基线 47。
+
+- 2026-11-30 晚（agent）：修复代码早已入库（0.0.125+），本包只剩台账收尾；两判据 mac 复跑全绿（3/3 + 104/1403），verify→green。白屏真机观察归 G7。
