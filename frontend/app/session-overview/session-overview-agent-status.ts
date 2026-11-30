@@ -1,3 +1,5 @@
+import { isAgentProfileDisabled } from "@/app/workspace/agent-launch";
+
 const AgentStatusHookProviders = ["codex", "claude", "opencode", "pi"];
 const AgentStatusHookProviderSet = new Set(AgentStatusHookProviders);
 
@@ -10,16 +12,19 @@ function normalizeAgentProviderName(provider: string): string {
     return provider.trim().toLowerCase();
 }
 
-export function agentStatusHookProvidersForInstall(): string[] {
-    return [...AgentStatusHookProviders];
+export function agentStatusHookProvidersForInstall(settings?: SettingsType | null): string[] {
+    return AgentStatusHookProviders.filter((provider) => !isAgentProfileDisabled(settings, provider));
 }
 
-export function agentStatusHookProvidersForBlocks(blocks: AgentStatusHookBlock[]): string[] {
+export function agentStatusHookProvidersForBlocks(
+    blocks: AgentStatusHookBlock[],
+    settings?: SettingsType | null
+): string[] {
     const present = new Set<string>();
     for (const block of blocks) {
         if (!block.isAgentLike) continue;
         const provider = normalizeAgentProviderName(block.agentProvider);
-        if (AgentStatusHookProviderSet.has(provider)) {
+        if (AgentStatusHookProviderSet.has(provider) && !isAgentProfileDisabled(settings, provider)) {
             present.add(provider);
         }
     }

@@ -2492,6 +2492,7 @@ function SessionOverviewPanel({ blockId, model }: ViewComponentProps<SessionOver
     const overviewModel = SessionOverviewModel.getInstance();
     const workspace = jotai.useAtomValue(atoms.workspace);
     const activeTabId = jotai.useAtomValue(atoms.staticTabId);
+    const settings = jotai.useAtomValue(atoms.settingsAtom);
     const displayLimit = jotai.useAtomValue(overviewModel.displayLimitAtom);
     const viewedAt = jotai.useAtomValue(overviewModel.blockViewedAtAtom);
     const agentStatusAckedFp = jotai.useAtomValue(overviewModel.agentStatusAckedFpAtom);
@@ -2572,7 +2573,7 @@ function SessionOverviewPanel({ blockId, model }: ViewComponentProps<SessionOver
         });
     }, [blockId, detailBlocks, displayedTabGroups.length, overviewVisible]);
     const details = useSessionDetails(detailBlocks, refreshSeq, overviewVisible);
-    const agentStatusHookProviders = useMemo(() => agentStatusHookProvidersForInstall(), []);
+    const agentStatusHookProviders = useMemo(() => agentStatusHookProvidersForInstall(settings), [settings]);
     const agentStatusHookInstall = useAgentStatusHookInstallState(agentStatusHookProviders, overviewVisible);
     const agentStatusHookProviderLabel = agentStatusHookInstall.statuses
         .map((status) => formatAgentProvider(status.provider))

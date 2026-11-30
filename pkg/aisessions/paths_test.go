@@ -234,3 +234,41 @@ func TestSourceStatuses_UserOverrideLabelAndDisable(t *testing.T) {
 		t.Error("disabled declarative entry should not appear in source statuses")
 	}
 }
+
+func TestDefaultProvidersAndSourceStatuses_UnaffectedByAgentProfileDisabled(t *testing.T) {
+	home := isolateHome(t)
+	antigravityDir := filepath.Join(home, ".gemini", "antigravity-cli")
+	if err := os.MkdirAll(antigravityDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(antigravityDir, "conversation_summaries.db"), []byte("placeholder"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	settings := wconfig.SettingsType{
+		AgentProfiles: map[string]wconfig.AgentProfileConfigType{
+			"codex":       {Disabled: true},
+			"claude":      {Disabled: true},
+			"antigravity": {Disabled: true},
+		},
+	}
+
+	providers := defaultProvidersWithSettings(settings)
+	seen := make(map[string]bool)
+	for _, p := range providers {
+		seen[p.Source()] = true
+	}
+	for _, src := range []string{SourceCodex, SourceClaude, SourceAntigravity} {
+		if !seen[src] {
+			t.Errorf("agent:profiles.%s.disabled=true must NOT disable AI Sessions scanning for %s", src, src)
+		}
+	}
+
+	statuses := sourceStatusesWithSettings(settings)
+	for _, src := range []string{SourceCodex, SourceClaude, SourceAntigravity} {
+		st, ok := sourceStatusFor(statuses, src)
+		if !ok || !st.Available {
+			t.Errorf("source status for %s = (%+v, %v), want available=true even when launch profile is disabled", src, st, ok)
+		}
+	}
+}

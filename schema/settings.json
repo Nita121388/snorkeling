@@ -55,6 +55,9 @@
             "type": "string"
           },
           "type": "object"
+        },
+        "disabled": {
+          "type": "boolean"
         }
       },
       "additionalProperties": false,

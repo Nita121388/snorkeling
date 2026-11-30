@@ -897,6 +897,7 @@ declare global {
         models?: AgentModelConfigType[];
         modelflag?: string;
         env?: {[key: string]: string};
+        disabled?: boolean;
     };
 
     // wshrpc.AgentPropValue
@@ -3096,6 +3097,7 @@ declare global {
         env?: {[key: string]: string};
         source: string;
         default?: boolean;
+        disabled?: boolean;
     };
 
     // aisessions.ProjectPathSummary

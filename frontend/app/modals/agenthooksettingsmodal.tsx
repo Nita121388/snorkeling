@@ -2,18 +2,30 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { Modal } from "@/app/modals/modal";
+import { atoms } from "@/app/store/global";
 import { modalsModel } from "@/app/store/modalmodel";
 import { BlockServiceType } from "@/app/store/services";
+import { RpcApi } from "@/app/store/wshclientapi";
+import { TabRpcClient } from "@/app/store/wshrpcutil";
 import { getAgentIcon } from "@/app/view/term/agent-logo";
 import { useAgentPersonas } from "@/app/agent-persona/use-agent-personas";
+import { invalidateAgentCatalog } from "@/app/workspace/agent-catalog";
+import { buildAgentProfilesWithDisabled, getAllAgentProfileOptions } from "@/app/workspace/agent-launch";
 import type { CcSwitchAppType, CcSwitchVendor } from "@/app/workspace/ccswitch-vendors";
 import { loadCcSwitchVendors } from "@/app/workspace/ccswitch-vendors";
+import { useAgentCommandPaths } from "@/app/workspace/use-agent-profile-options";
 import { copyText } from "@/util/clipboard";
 import { offset as offsetMiddleware, useClick, useDismiss, useFloating, useInteractions } from "@floating-ui/react";
+import * as jotai from "jotai";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { i18n } from "@/i18n/config";
 import { useTranslation } from "react-i18next";
-import { agentHookActionLabel, agentHookStatusLabel, vendorIsolationStateLabel } from "./agentsettings-utils";
+import {
+    agentHookActionLabel,
+    agentHookStatusLabel,
+    buildAgentManagementRows,
+    vendorIsolationStateLabel,
+} from "./agentsettings-utils";
 
 const AgentHookProviderOrder = ["codex", "claude", "opencode", "pi"];
 
@@ -145,10 +157,14 @@ function VendorSelect({
 function AgentHookSettingsModal({ initialAppType = "claude", initialVendorId = "" }: AgentHookSettingsModalProps) {
     const { t } = useTranslation("modals");
     const service = useMemo(() => new BlockServiceType(), []);
+    const settings = jotai.useAtomValue(atoms.settingsAtom);
+    const allProfiles = useMemo(() => getAllAgentProfileOptions(settings), [settings]);
+    const commandPaths = useAgentCommandPaths(settings, { includeDisabled: true });
     const [activeTab, setActiveTab] = useState<"hooks" | "details">("hooks");
     const [statuses, setStatuses] = useState<HookStatus[]>([]);
     const [loading, setLoading] = useState(true);
     const [updatingProvider, setUpdatingProvider] = useState("");
+    const [togglingProvider, setTogglingProvider] = useState("");
     const [error, setError] = useState("");
     const [notice, setNotice] = useState("");
     const [appType, setAppType] = useState<CcSwitchAppType>(initialAppType === "codex" ? "codex" : "claude");
@@ -206,6 +222,34 @@ function AgentHookSettingsModal({ initialAppType = "claude", initialVendorId = "
             }
         },
         [refresh, service]
+    );
+
+    const toggleAgentEnabled = useCallback(
+        async (profileName: string, currentlyDisabled: boolean) => {
+            const nextDisabled = !currentlyDisabled;
+            setTogglingProvider(profileName);
+            setError("");
+            setNotice("");
+            try {
+                const nextProfiles = buildAgentProfilesWithDisabled(
+                    settings?.["agent:profiles"],
+                    profileName,
+                    nextDisabled
+                );
+                await RpcApi.SetConfigCommand(TabRpcClient, { "agent:profiles": nextProfiles });
+                invalidateAgentCatalog();
+            } catch (nextError) {
+                setError(nextError instanceof Error ? nextError.message : String(nextError));
+            } finally {
+                setTogglingProvider("");
+            }
+        },
+        [settings]
+    );
+
+    const managementRows = useMemo(
+        () => buildAgentManagementRows(allProfiles, commandPaths, statuses),
+        [allProfiles, commandPaths, statuses]
     );
 
     const closeModal = useCallback(() => modalsModel.popModal(), []);
@@ -307,8 +351,12 @@ function AgentHookSettingsModal({ initialAppType = "claude", initialVendorId = "
                 <div className="min-h-0 flex-1 overflow-y-auto py-4">
                     {activeTab === "hooks" ? (
                         <div className="overflow-x-auto">
-                            <div className="min-w-[520px]">
-                                <div className="grid grid-cols-[minmax(130px,1fr)_80px_80px_130px_76px] gap-3 border-b border-border px-2 pb-2 text-xxs font-medium text-muted">
+                            <div className="mb-3 text-xs text-muted">
+                                {t("modals:agentHookSettings.toggleHint")}
+                            </div>
+                            <div className="min-w-[560px]">
+                                <div className="grid grid-cols-[54px_minmax(150px,1fr)_72px_72px_130px_76px] gap-3 border-b border-border px-2 pb-2 text-xxs font-medium text-muted">
+                                    <span>{t("modals:agentHookSettings.colEnabled")}</span>
                                     <span>{t("modals:agentHookSettings.colAgent")}</span>
                                     <span>{t("modals:agentHookSettings.colInstalled")}</span>
                                     <span>{t("modals:agentHookSettings.colRequired")}</span>
@@ -316,51 +364,101 @@ function AgentHookSettingsModal({ initialAppType = "claude", initialVendorId = "
                                     <span />
                                 </div>
 
-                                {loading && statuses.length === 0 ? (
+                                {loading && managementRows.length === 0 ? (
                                     <div className="px-2 py-8 text-center text-xs text-muted">
                                         {t("common:common.loading")}
                                     </div>
-                                ) : statuses.length === 0 ? (
+                                ) : managementRows.length === 0 ? (
                                     <div className="px-2 py-8 text-center text-xs text-muted">
                                         {t("modals:agentHookSettings.noIntegrations")}
                                     </div>
                                 ) : (
-                                    statuses.map((status) => {
-                                        const provider = normalizeProvider(status.provider);
-                                        const actionLabel = agentHookActionLabel(status);
+                                    managementRows.map((row) => {
+                                        const provider = normalizeProvider(row.name);
+                                        const status = row.hookStatus;
+                                        const actionLabel = status ? agentHookActionLabel(status) : null;
                                         const updating = updatingProvider === provider;
+                                        const toggling = togglingProvider === row.name;
+                                        const enabled = !row.disabled;
                                         return (
                                             <div
-                                                key={provider}
-                                                className="grid min-h-14 grid-cols-[minmax(130px,1fr)_80px_80px_130px_76px] items-center gap-3 border-b border-border/60 px-2 py-2 text-xs last:border-b-0"
+                                                key={row.name}
+                                                className={`grid min-h-14 grid-cols-[54px_minmax(150px,1fr)_72px_72px_130px_76px] items-center gap-3 border-b border-border/60 px-2 py-2 text-xs last:border-b-0 ${
+                                                    row.disabled ? "opacity-60" : ""
+                                                }`}
                                             >
+                                                <div className="flex items-center">
+                                                    <button
+                                                        type="button"
+                                                        role="switch"
+                                                        aria-checked={enabled}
+                                                        aria-label={i18n.t("modals:agentHookSettings.toggleAgentAria", {
+                                                            provider: row.label,
+                                                        })}
+                                                        disabled={toggling}
+                                                        onClick={() => void toggleAgentEnabled(row.name, row.disabled)}
+                                                        className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent ${
+                                                            enabled ? "bg-accent" : "bg-border"
+                                                        }`}
+                                                    >
+                                                        <span
+                                                            className={`inline-block h-3.5 w-3.5 rounded-full bg-white shadow transition-transform ${
+                                                                enabled ? "translate-x-4.5" : "translate-x-1"
+                                                            }`}
+                                                        />
+                                                    </button>
+                                                </div>
                                                 <div className="flex min-w-0 items-center gap-2 font-medium text-foreground">
                                                     <span className="flex h-5 w-5 shrink-0 items-center justify-center">
                                                         <AgentProviderIcon provider={provider} />
                                                     </span>
-                                                    <span className="truncate">{providerLabel(provider)}</span>
+                                                    <div className="min-w-0">
+                                                        <div className="truncate">{row.label}</div>
+                                                        <div
+                                                            className="truncate text-xxs font-normal text-muted"
+                                                            title={row.cliPath ?? row.cmd}
+                                                        >
+                                                            {row.cliDetected
+                                                                ? i18n.t("modals:agentHookSettings.cliDetected", {
+                                                                      cmd: row.cmd,
+                                                                  })
+                                                                : t("modals:agentHookSettings.statusCliMissing")}
+                                                        </div>
+                                                    </div>
                                                 </div>
                                                 <span className="text-secondary">
-                                                    {formatHookVersion(status.installedVersion)}
+                                                    {status ? formatHookVersion(status.installedVersion) : "-"}
                                                 </span>
                                                 <span className="text-secondary">
-                                                    {formatHookVersion(status.requiredVersion)}
+                                                    {status ? formatHookVersion(status.requiredVersion) : "-"}
                                                 </span>
                                                 <div className="min-w-0">
-                                                    <div className={status.current ? "text-success" : "text-secondary"}>
-                                                        {agentHookStatusLabel(status)}
-                                                    </div>
-                                                    {!status.current && status.reason ? (
-                                                        <div
-                                                            className="mt-0.5 truncate text-xxs text-muted"
-                                                            title={status.reason}
-                                                        >
-                                                            {status.reason}
+                                                    {status ? (
+                                                        <>
+                                                            <div
+                                                                className={
+                                                                    status.current ? "text-success" : "text-secondary"
+                                                                }
+                                                            >
+                                                                {agentHookStatusLabel(status)}
+                                                            </div>
+                                                            {!status.current && status.reason ? (
+                                                                <div
+                                                                    className="mt-0.5 truncate text-xxs text-muted"
+                                                                    title={status.reason}
+                                                                >
+                                                                    {status.reason}
+                                                                </div>
+                                                            ) : null}
+                                                        </>
+                                                    ) : (
+                                                        <div className="text-muted">
+                                                            {t("modals:agentHookSettings.hookNotRequired")}
                                                         </div>
-                                                    ) : null}
+                                                    )}
                                                 </div>
                                                 <div className="flex justify-end">
-                                                    {actionLabel ? (
+                                                    {status && actionLabel && !row.disabled ? (
                                                         <button
                                                             type="button"
                                                             className="h-7 min-w-16 rounded-sm bg-action px-2 text-xs font-medium text-actiontext hover:bg-actionhover transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-default focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent"

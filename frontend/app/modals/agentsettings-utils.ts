@@ -2,6 +2,41 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { i18n } from "@/i18n/config";
+import type { AgentProfileManagementOption } from "@/app/workspace/agent-launch";
+
+export type AgentManagementRow = {
+    name: string;
+    label: string;
+    cmd: string;
+    disabled: boolean;
+    cliDetected: boolean;
+    cliPath: string | null;
+    hookStatus: HookStatus | null;
+};
+
+export function buildAgentManagementRows(
+    profiles: readonly AgentProfileManagementOption[],
+    commandPaths: Record<string, string | null | undefined>,
+    hookStatuses: readonly HookStatus[]
+): AgentManagementRow[] {
+    const hookByProvider = new Map(
+        hookStatuses.map((status) => [status.provider.trim().toLowerCase(), status] as const)
+    );
+    return profiles.map((profile) => {
+        const key = profile.name.trim().toLowerCase();
+        const rawPath = commandPaths[profile.name] ?? commandPaths[key] ?? null;
+        const cliPath = typeof rawPath === "string" && rawPath.trim() !== "" ? rawPath.trim() : null;
+        return {
+            name: profile.name,
+            label: profile.label,
+            cmd: profile.cmd,
+            disabled: profile.disabled,
+            cliDetected: cliPath != null,
+            cliPath,
+            hookStatus: hookByProvider.get(key) ?? null,
+        };
+    });
+}
 
 export function agentHookStatusLabel(status: HookStatus): string {
     if (!status.supported) return i18n.t("modals:agentHookSettings.statusCliMissing");

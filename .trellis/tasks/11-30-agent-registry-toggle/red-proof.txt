@@ -1,0 +1,173 @@
+﻿=== GO RED PROOF ===
+powershell : # github.com/wavetermdev/waveterm/pkg/agentcatalog [github.com/wavetermdev/waveterm/pkg/agentcatalog.test]
+At line:3 char:10
++ $out += (powershell -NoProfile -ExecutionPolicy Bypass -Command ". .\ ...
++          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (# github.com/wa...ntcatalog.test]:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+pkg\agentcatalog\catalog_test.go:272:16: unknown field Disabled in struct literal of type wconfig.AgentProfileConfigTyp
+e
+pkg\agentcatalog\catalog_test.go:273:32: unknown field Disabled in struct literal of type wconfig.AgentProfileConfigTyp
+e
+pkg\agentcatalog\catalog_test.go:283:10: undefined: ListAllWithSettings
+pkg\agentcatalog\catalog_test.go:305:16: resolved.Disabled undefined (type ProfileInfo has no field or method Disabled)
+FAIL	github.com/wavetermdev/waveterm/pkg/agentcatalog [build failed]
+FAIL
+
+=== VITEST RED PROOF ===
+
+[1m[46m RUN [49m[22m [36mv3.2.4 [39m[90mE:/code/snorkeling[39m
+
+ [32m✓[39m frontend/app/session-overview/session-overview-agent-status.test.ts[2m > [22magentStatusHookProvidersForInstall[2m > [22mchecks every supported provider in install order[32m 8[2mms[22m[39m
+ [32m✓[39m frontend/app/session-overview/session-overview-agent-status.test.ts[2m > [22magentStatusHookProvidersForBlocks[2m > [22mincludes Claude agent blocks[32m 1[2mms[22m[39m
+ [32m✓[39m frontend/app/session-overview/session-overview-agent-status.test.ts[2m > [22magentStatusHookProvidersForBlocks[2m > [22mkeeps supported providers in install order[32m 1[2mms[22m[39m
+ [32m✓[39m frontend/app/session-overview/session-overview-agent-status.test.ts[2m > [22magentStatusHookProvidersForBlocks[2m > [22mincludes opencode and pi provider blocks[32m 1[2mms[22m[39m
+ [32m✓[39m frontend/app/session-overview/session-overview-agent-status.test.ts[2m > [22magentStatusHookStatusesNeedingInstall[2m > [22mreturns every supported pending provider in provider order[32m 2[2mms[22m[39m
+ [31m×[39m frontend/app/session-overview/session-overview-agent-status.test.ts[2m > [22magentStatusHookStatusesNeedingInstall[2m > [22mskips disabled providers when computing install targets and block hook providers[32m 34[2mms[22m[39m
+[31m   → expected [ 'codex', 'claude', 'opencode', 'pi' ] to deeply equal [ 'claude', 'pi' ][39m
+ [32m✓[39m frontend/app/modals/agenthooksettingsmodal.test.ts[2m > [22magent hook settings status[2m > [22mlabels current hooks without an action[32m 8[2mms[22m[39m
+ [32m✓[39m frontend/app/modals/agenthooksettingsmodal.test.ts[2m > [22magent hook settings status[2m > [22moffers updates for older hook versions[32m 2[2mms[22m[39m
+ [32m✓[39m frontend/app/modals/agenthooksettingsmodal.test.ts[2m > [22magent hook settings status[2m > [22moffers installation when no hook is installed[32m 2[2mms[22m[39m
+ [32m✓[39m frontend/app/modals/agenthooksettingsmodal.test.ts[2m > [22magent hook settings status[2m > [22mdoes not offer an action when the agent CLI is unavailable[32m 1[2mms[22m[39m
+ [32m✓[39m frontend/app/modals/agenthooksettingsmodal.test.ts[2m > [22magent hook settings status[2m > [22moffers repair when the installed version is current but configuration is incomplete[32m 1[2mms[22m[39m
+ [32m✓[39m frontend/app/modals/agenthooksettingsmodal.test.ts[2m > [22magent hook settings status[2m > [22mlabels vendor isolation diagnostic states[32m 1[2mms[22m[39m
+ [31m×[39m frontend/app/modals/agenthooksettingsmodal.test.ts[2m > [22magent hook settings status[2m > [22mbuilds unified agent management rows with toggle, cli detection, and optional hook status[32m 11[2mms[22m[39m
+[31m   → (0 , buildAgentManagementRows) is not a function[39m
+ [32m✓[39m frontend/app/workspace/agent-launch.test.ts[2m > [22magent launch context[2m > [22mextracts context only from terminal blocks[32m 3[2mms[22m[39m
+ [32m✓[39m frontend/app/workspace/agent-launch.test.ts[2m > [22magent launch context[2m > [22muses focused terminal context first[32m 1[2mms[22m[39m
+ [32m✓[39m frontend/app/workspace/agent-launch.test.ts[2m > [22magent launch context[2m > [22mfalls back to the latest terminal context in tab when focused block is not terminal[32m 0[2mms[22m[39m
+ [32m✓[39m frontend/app/workspace/agent-launch.test.ts[2m > [22magent launch context[2m > [22mfalls back to tab connection when no terminal context exists[32m 0[2mms[22m[39m
+ [32m✓[39m frontend/app/workspace/agent-launch.test.ts[2m > [22magent launch context[2m > [22mfalls back to tab connection when focused block has no usable connection[32m 0[2mms[22m[39m
+ [32m✓[39m frontend/app/workspace/agent-launch.test.ts[2m > [22magent launch context[2m > [22mcollects terminal launch targets in tab order when focused block is not Files[32m 4[2mms[22m[39m
+ [32m✓[39m frontend/app/workspace/agent-launch.test.ts[2m > [22magent launch context[2m > [22mtreats connection "local" as a local launch target (canonical local connection)[32m 1[2mms[22m[39m
+ [32m✓[39m frontend/app/workspace/agent-launch.test.ts[2m > [22magent launch context[2m > [22madds focused Files target when no terminal target exists[32m 2[2mms[22m[39m
+ [32m✓[39m frontend/app/workspace/agent-launch.test.ts[2m > [22magent launch context[2m > [22mfalls back to Files targets in latest-first order when focused block is unavailable[32m 3[2mms[22m[39m
+ [32m✓[39m frontend/app/workspace/agent-launch.test.ts[2m > [22magent launch context[2m > [22mincludes multiple Files targets when multiple previews are present[32m 2[2mms[22m[39m
+ [32m✓[39m frontend/app/workspace/agent-launch.test.ts[2m > [22magent launch context[2m > [22mkeeps dotted Files directory paths as launch directories when directory metadata is known[32m 0[2mms[22m[39m
+ [32m✓[39m frontend/app/workspace/agent-launch.test.ts[2m > [22magent launch context[2m > [22muses the parent directory for known Files file paths[32m 0[2mms[22m[39m
+ [32m✓[39m frontend/app/workspace/agent-launch.test.ts[2m > [22magent launch context[2m > [22mtreats the Files explorer root as a directory even when the current file is not[32m 0[2mms[22m[39m
+ [32m✓[39m frontend/app/workspace/agent-launch.test.ts[2m > [22magent launch context[2m > [22mkeeps one target when Files and terminal context share a directory[32m 1[2mms[22m[39m
+ [32m✓[39m frontend/app/workspace/agent-launch.test.ts[2m > [22magent launch context[2m > [22mshows both Files and Agent directories when they differ[32m 1[2mms[22m[39m
+ [32m✓[39m frontend/app/workspace/agent-launch.test.ts[2m > [22magent launch context[2m > [22mdedupes local tilde and absolute home paths without exposing block ids[32m 1[2mms[22m[39m
+ [32m✓[39m frontend/app/workspace/agent-launch.test.ts[2m > [22magent launch context[2m > [22mrequires selection when Files and terminal contexts do not match[32m 0[2mms[22m[39m
+ [32m✓[39m frontend/app/workspace/agent-launch.test.ts[2m > [22magent launch context[2m > [22madds the user's home directory as the default launch target[32m 1[2mms[22m[39m
+ [32m✓[39m frontend/app/workspace/agent-launch.test.ts[2m > [22magent launch context[2m > [22mdoes not duplicate the home target when terminal context is already home[32m 1[2mms[22m[39m
+ [32m✓[39m frontend/app/workspace/agent-launch.test.ts[2m > [22magent launch context[2m > [22mdoes not duplicate the home target when local terminal context uses the absolute home path[32m 0[2mms[22m[39m
+ [32m✓[39m frontend/app/workspace/agent-launch.test.ts[2m > [22magent launch context[2m > [22mkeeps a remote absolute path separate from the local home target[32m 0[2mms[22m[39m
+ [32m✓[39m frontend/app/workspace/agent-launch.test.ts[2m > [22magent launch context[2m > [22mbuilds default codex command block when no profile configured[32m 1[2mms[22m[39m
+ [32m✓[39m frontend/app/workspace/agent-launch.test.ts[2m > [22magent launch context[2m > [22mapplies configured agent profile cmd/model/env[32m 0[2mms[22m[39m
+ [32m✓[39m frontend/app/workspace/agent-launch.test.ts[2m > [22magent launch context[2m > [22mnormalizes Windows shim executables when resolving agent provider[32m 0[2mms[22m[39m
+ [32m✓[39m frontend/app/workspace/agent-launch.test.ts[2m > [22magent launch context[2m > [22muses the provider command instead of a Windows shim on remote targets[32m 1[2mms[22m[39m
+ [32m✓[39m frontend/app/workspace/agent-launch.test.ts[2m > [22magent launch context[2m > [22mbuilds an agent block for an explicit profile without changing the default profile[32m 1[2mms[22m[39m
+ [32m✓[39m frontend/app/workspace/agent-launch.test.ts[2m > [22magent launch context[2m > [22mapplies an explicit profile to a selected launch target[32m 1[2mms[22m[39m
+ [32m✓[39m frontend/app/workspace/agent-launch.test.ts[2m > [22magent launch context[2m > [22mbuilds a terminal block for a selected launch target[32m 1[2mms[22m[39m
+ [32m✓[39m frontend/app/workspace/agent-launch.test.ts[2m > [22magent launch context[2m > [22mclears inherited connection when building a local terminal target[32m 0[2mms[22m[39m
+ [32m✓[39m frontend/app/workspace/agent-launch.test.ts[2m > [22magent launch context[2m > [22mbuilds agent and terminal blocks for the default home launch target[32m 0[2mms[22m[39m
+ [32m✓[39m frontend/app/workspace/agent-launch.test.ts[2m > [22magent launch context[2m > [22mexcludes the Home fallback from selectable launch target defaults[32m 1[2mms[22m[39m
+ [32m✓[39m frontend/app/workspace/agent-launch.test.ts[2m > [22magent launch context[2m > [22mkeeps Home in creatable launch targets even though it cannot be a default[32m 1[2mms[22m[39m
+ [32m✓[39m frontend/app/workspace/agent-launch.test.ts[2m > [22magent launch context[2m > [22mresolves the stored launch target default key and falls back to the first selectable target[32m 1[2mms[22m[39m
+ [32m✓[39m frontend/app/workspace/agent-launch.test.ts[2m > [22magent launch context[2m > [22monly returns detected agent profile options[32m 1[2mms[22m[39m
+ [32m✓[39m frontend/app/workspace/agent-launch.test.ts[2m > [22magent launch context[2m > [22mresolves remote agent commands on the target connection before launch[32m 1[2mms[22m[39m
+ [32m✓[39m frontend/app/workspace/agent-launch.test.ts[2m > [22magent launch context[2m > [22mresolves local agent commands to an absolute path before launch[32m 0[2mms[22m[39m
+ [32m✓[39m frontend/app/workspace/agent-launch.test.ts[2m > [22magent launch context[2m > [22mresolves local agent commands with a null connection[32m 0[2mms[22m[39m
+ [32m✓[39m frontend/app/workspace/agent-launch.test.ts[2m > [22magent launch context[2m > [22mkeeps the bare cmd when local resolution returns empty (no throw)[32m 0[2mms[22m[39m
+ [32m✓[39m frontend/app/workspace/agent-launch.test.ts[2m > [22magent launch context[2m > [22mkeeps the bare cmd when the local resolved path contains spaces[32m 0[2mms[22m[39m
+ [32m✓[39m frontend/app/workspace/agent-launch.test.ts[2m > [22magent launch context[2m > [22mkeeps the bare cmd when the local resolved path is a Windows shim[32m 0[2mms[22m[39m
+ [32m✓[39m frontend/app/workspace/agent-launch.test.ts[2m > [22magent launch context[2m > [22mreports missing remote agent commands before launch[32m 2[2mms[22m[39m
+ [32m✓[39m frontend/app/workspace/agent-launch.test.ts[2m > [22magent launch context[2m > [22mkeeps system mode global and pins an explicit vendor model[32m 1[2mms[22m[39m
+ [32m✓[39m frontend/app/workspace/agent-launch.test.ts[2m > [22mwithLaunchEnv[2m > [22mreturns the blockDef untouched when launch env is empty (zero-invasive)[32m 0[2mms[22m[39m
+ [32m✓[39m frontend/app/workspace/agent-launch.test.ts[2m > [22mwithLaunchEnv[2m > [22mlayers launch env on top of the existing cmd:env without touching other meta[32m 0[2mms[22m[39m
+ [32m✓[39m frontend/app/workspace/agent-launch.test.ts[2m > [22mwithLaunchEnv[2m > [22mcreates cmd:env when the block has none (terminal launch path)[32m 0[2mms[22m[39m
+ [32m✓[39m frontend/app/workspace/agent-launch.test.ts[2m > [22mbuildGuiChatBlockMeta (Pi GUI directory follows selection)[2m > [22muses the selected target cwd over the workspace context[32m 0[2mms[22m[39m
+ [32m✓[39m frontend/app/workspace/agent-launch.test.ts[2m > [22mbuildGuiChatBlockMeta (Pi GUI directory follows selection)[2m > [22muses the selected target connection over the workspace context[32m 0[2mms[22m[39m
+ [32m✓[39m frontend/app/workspace/agent-launch.test.ts[2m > [22mbuildGuiChatBlockMeta (Pi GUI directory follows selection)[2m > [22mcarries both cwd and connection from a remote file target[32m 0[2mms[22m[39m
+ [32m✓[39m frontend/app/workspace/agent-launch.test.ts[2m > [22mbuildGuiChatBlockMeta (Pi GUI directory follows selection)[2m > [22mfalls back to workspace cwd when the target has none[32m 0[2mms[22m[39m
+ [32m✓[39m frontend/app/workspace/agent-launch.test.ts[2m > [22mbuildGuiChatBlockMeta (Pi GUI directory follows selection)[2m > [22msets no cwd when the target and workspace both lack one[32m 0[2mms[22m[39m
+ [32m✓[39m frontend/app/workspace/agent-launch.test.ts[2m > [22mbuildGuiChatBlockMeta (Pi GUI directory follows selection)[2m > [22mdoes not write an empty cwd when target cwd is whitespace[32m 0[2mms[22m[39m
+ [31m×[39m frontend/app/workspace/agent-launch.test.ts[2m > [22magent profile disable toggle[2m > [22momits disabled profiles from detection commands and active options[32m 11[2mms[22m[39m
+[31m   → (0 , isAgentProfileDisabled) is not a function[39m
+ [31m×[39m frontend/app/workspace/agent-launch.test.ts[2m > [22magent profile disable toggle[2m > [22mtoggles disabled without losing other profile fields[32m 1[2mms[22m[39m
+[31m   → (0 , buildAgentProfilesWithDisabled) is not a function[39m
+node.exe : 
+At line:1 char:1
++ & "D:\SoftWare\NodeJS/node.exe" "C:\Users\chemclin\AppData\Roaming\np ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 4 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m frontend/app/modals/agenthooksettingsmodal.test.ts[2m > [22magent hook settings status[2m 
+> [22mbuilds unified agent management rows with toggle, cli detection, and optional hook status
+[31m[1mTypeError[22m: (0 , buildAgentManagementRows) is not a function[39m
+[36m [2m❯[22m frontend/app/modals/agenthooksettingsmodal.test.ts:[2m67:22[22m[39m
+    [90m 65| [39m
+    [90m 66| [39m    it("builds unified agent management rows with toggle, cli detectio…
+    [90m 67| [39m        [35mconst[39m rows [33m=[39m [34mbuildAgentManagementRows[39m(
+    [90m   | [39m                     [31m^[39m
+    [90m 68| [39m            [
+    [90m 69| [39m                { name: "codex", label: "Codex", cmd: "codex", isDefau…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m frontend/app/session-overview/session-overview-agent-status.test.ts[2m > [22magentStatusHoo
+kStatusesNeedingInstall[2m > [22mskips disabled providers when computing install targets and block hook providers
+[31m[1mAssertionError[22m: expected [ 'codex', 'claude', 'opencode', 'pi' ] to deeply equal [ 'claude', 'pi' ][39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[2m  [[22m
+[31m+   "codex",[39m
+[2m    "claude",[22m
+[31m+   "opencode",[39m
+[2m    "pi",[22m
+[2m  ][22m
+
+[36m [2m❯[22m frontend/app/session-overview/session-overview-agent-status.test.ts:[2m67:62[22m[39m
+    [90m 65| [39m        } [35mas[39m [33mSettingsType[39m[33m;[39m
+    [90m 66| [39m
+    [90m 67| [39m        expect(agentStatusHookProvidersForInstall(settings)).toEqual([…
+    [90m   | [39m                                                             [31m^[39m
+    [90m 68| [39m        [34mexpect[39m(
+    [90m 69| [39m            [34magentStatusHookProvidersForBlocks[39m(
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m frontend/app/workspace/agent-launch.test.ts[2m > [22magent profile disable toggle[2m > [2
+2momits disabled profiles from detection commands and active options
+[31m[1mTypeError[22m: (0 , isAgentProfileDisabled) is not a function[39m
+[36m [2m❯[22m frontend/app/workspace/agent-launch.test.ts:[2m1077:16[22m[39m
+    [90m1075| [39m        } [35mas[39m [33mSettingsType[39m[33m;[39m
+    [90m1076| [39m
+    [90m1077| [39m        [34mexpect[39m([34misAgentProfileDisabled[39m(settings[33m,[39m [32m"gemini"[39m))
+[33m.[39m[34mtoBe[39m([35mtrue[39m)[33m;[39m
+    [90m   | [39m               [31m^[39m
+    [90m1078| [39m        [34mexpect[39m([34misAgentProfileDisabled[39m(settings[33m,[39m [32m"claude"[39m))
+[33m.[39m[34mtoBe[39m([35mfalse[39m)[33m;[39m
+    [90m1079| [39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m frontend/app/workspace/agent-launch.test.ts[2m > [22magent profile disable toggle[2m > [2
+2mtoggles disabled without losing other profile fields
+[31m[1mTypeError[22m: (0 , buildAgentProfilesWithDisabled) is not a function[39m
+[36m [2m❯[22m frontend/app/workspace/agent-launch.test.ts:[2m1110:31[22m[39m
+    [90m1108| [39m            claude[33m:[39m { disabled[33m:[39m [35mtrue[39m }[33m,[39m
+    [90m1109| [39m        }[33m;[39m
+    [90m1110| [39m        const disabledCodex = buildAgentProfilesWithDisabled(existing,…
+    [90m   | [39m                              [31m^[39m
+    [90m1111| [39m        expect(disabledCodex.codex).toEqual({ cmd: "codex", model: "gp…
+    [90m1112| [39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m3 failed[39m[22m[90m (3)[39m
+[2m      Tests [22m [1m[31m4 failed[39m[22m[2m | [22m[1m[32m62 passed[39m[22m[90m (66)[39m
+[2m   Start at [22m 09:42:31
+[2m   Duration [22m 13.54s[2m (transform 2.73s, setup 206ms, collect 8.97s, tests 140ms, environment 1ms, prepare 1.82s)[22m
+
+JUNIT report written to E:/code/snorkeling/test-results.xml
+

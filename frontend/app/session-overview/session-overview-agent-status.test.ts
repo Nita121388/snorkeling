@@ -55,4 +55,25 @@ describe("agentStatusHookStatusesNeedingInstall", () => {
             statuses[0],
         ]);
     });
+
+    it("skips disabled providers when computing install targets and block hook providers", () => {
+        const settings = {
+            "agent:profiles": {
+                codex: { disabled: true },
+                opencode: { disabled: true },
+            },
+        } as SettingsType;
+
+        expect(agentStatusHookProvidersForInstall(settings)).toEqual(["claude", "pi"]);
+        expect(
+            agentStatusHookProvidersForBlocks(
+                [
+                    { isAgentLike: true, agentProvider: "codex" },
+                    { isAgentLike: true, agentProvider: "claude" },
+                    { isAgentLike: true, agentProvider: "opencode" },
+                ],
+                settings
+            )
+        ).toEqual(["claude"]);
+    });
 });

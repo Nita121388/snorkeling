@@ -32,6 +32,8 @@ export interface AgentProfileInfo {
     source?: string;
     /** True for the profile named by `agent:defaultprofile`. */
     default?: boolean;
+    /** True when disabled via `agent:profiles.<name>.disabled`. */
+    disabled?: boolean;
 }
 
 const CACHE_TTL_MS = 60 * 1000;

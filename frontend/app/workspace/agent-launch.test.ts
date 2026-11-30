@@ -13,10 +13,14 @@ import {
     createDefaultAgentBlockDef,
     createTerminalBlockDefForTarget,
     extractTerminalContextMeta,
+    getAgentProfileDetectionCommands,
     getAgentProfileOptions,
+    getAllAgentProfileOptions,
     getLaunchCreatableTargets,
     getLaunchTargetDefaultKey,
     getSelectableLaunchTargets,
+    isAgentProfileDisabled,
+    buildAgentProfilesWithDisabled,
     resolveAgentBlockCommandForLaunch,
     resolveDefaultLaunchTarget,
     resolveWorkspaceAgentContextMeta,
@@ -1057,5 +1061,57 @@ describe("buildGuiChatBlockMeta (Pi GUI directory follows selection)", () => {
     it("does not write an empty cwd when target cwd is whitespace", () => {
         const meta = buildGuiChatBlockMeta(target({ cwd: "   " }), { "cmd:cwd": "/workspace" });
         expect(meta["cmd:cwd"]).toBe("/workspace");
+    });
+});
+
+describe("agent profile disable toggle", () => {
+    it("omits disabled profiles from detection commands and active options", () => {
+        const settings = {
+            "agent:profiles": {
+                gemini: { disabled: true },
+                codex: { disabled: true },
+                custom: { cmd: "my-cli", disabled: true },
+            },
+        } as SettingsType;
+
+        expect(isAgentProfileDisabled(settings, "gemini")).toBe(true);
+        expect(isAgentProfileDisabled(settings, "claude")).toBe(false);
+
+        const activeDetection = getAgentProfileDetectionCommands(settings);
+        expect(activeDetection.gemini).toBeUndefined();
+        expect(activeDetection.codex).toBeUndefined();
+        expect(activeDetection.custom).toBeUndefined();
+        expect(activeDetection.claude).toBe("claude");
+
+        const allDetection = getAgentProfileDetectionCommands(settings, { includeDisabled: true });
+        expect(allDetection.gemini).toBe("gemini");
+        expect(allDetection.codex).toBe("codex");
+        expect(allDetection.custom).toBe("my-cli");
+
+        const activeOptions = getAgentProfileOptions(settings, {
+            codex: "/usr/bin/codex",
+            claude: "/usr/bin/claude",
+            gemini: "/usr/bin/gemini",
+            custom: "/usr/bin/my-cli",
+        });
+        expect(activeOptions.map((o) => o.name)).toEqual(["claude"]);
+
+        const allOptions = getAllAgentProfileOptions(settings);
+        expect(allOptions.find((o) => o.name === "gemini")?.disabled).toBe(true);
+        expect(allOptions.find((o) => o.name === "claude")?.disabled).toBe(false);
+        expect(allOptions.find((o) => o.name === "custom")).toMatchObject({ cmd: "my-cli", disabled: true });
+    });
+
+    it("toggles disabled without losing other profile fields", () => {
+        const existing = {
+            codex: { cmd: "codex", model: "gpt-5" },
+            claude: { disabled: true },
+        };
+        const disabledCodex = buildAgentProfilesWithDisabled(existing, "codex", true);
+        expect(disabledCodex.codex).toEqual({ cmd: "codex", model: "gpt-5", disabled: true });
+
+        const reenabledClaude = buildAgentProfilesWithDisabled(disabledCodex, "claude", false);
+        expect(reenabledClaude.claude).toBeUndefined();
+        expect(reenabledClaude.codex).toEqual({ cmd: "codex", model: "gpt-5", disabled: true });
     });
 });

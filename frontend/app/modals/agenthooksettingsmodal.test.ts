@@ -1,6 +1,11 @@
 import { i18n, initI18n } from "@/i18n/config";
 import { beforeAll, describe, expect, it } from "vitest";
-import { agentHookActionLabel, agentHookStatusLabel, vendorIsolationStateLabel } from "./agentsettings-utils";
+import {
+    agentHookActionLabel,
+    agentHookStatusLabel,
+    buildAgentManagementRows,
+    vendorIsolationStateLabel,
+} from "./agentsettings-utils";
 
 beforeAll(async () => {
     // Pattern I: labels come from `i18n.t(...)`, so expectations are recomputed.
@@ -56,5 +61,38 @@ describe("agent hook settings status", () => {
         expect(vendorIsolationStateLabel("global")).toBe(i18n.t("modals:agentHookSettings.stateGlobal"));
         expect(vendorIsolationStateLabel("missing")).toBe(i18n.t("modals:agentHookSettings.stateMissing"));
         expect(vendorIsolationStateLabel("unknown")).toBe(i18n.t("modals:agentHookSettings.stateUnavailable"));
+    });
+
+    it("builds unified agent management rows with toggle, cli detection, and optional hook status", () => {
+        const rows = buildAgentManagementRows(
+            [
+                { name: "codex", label: "Codex", cmd: "codex", isDefault: false, disabled: true },
+                { name: "gemini", label: "Gemini", cmd: "gemini", isDefault: false, disabled: false },
+                { name: "custom", label: "Custom CLI", cmd: "my-cli", isDefault: false, disabled: false },
+            ],
+            { codex: "/usr/bin/codex", gemini: null, custom: "/usr/local/bin/my-cli" },
+            [makeStatus({ provider: "codex" })]
+        );
+
+        expect(rows).toHaveLength(3);
+        expect(rows[0]).toMatchObject({
+            name: "codex",
+            disabled: true,
+            cliDetected: true,
+            hookStatus: expect.objectContaining({ provider: "codex", current: true }),
+        });
+        expect(rows[1]).toMatchObject({
+            name: "gemini",
+            disabled: false,
+            cliDetected: false,
+            hookStatus: null,
+        });
+        expect(rows[2]).toMatchObject({
+            name: "custom",
+            label: "Custom CLI",
+            disabled: false,
+            cliDetected: true,
+            hookStatus: null,
+        });
     });
 });

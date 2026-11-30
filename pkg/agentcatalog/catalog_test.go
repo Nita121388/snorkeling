@@ -264,3 +264,46 @@ func TestResolveEnvIsCopiedNotShared(t *testing.T) {
 		}
 	})
 }
+
+func TestListSkipsDisabledProfilesButListAllAndResolveKeepThem(t *testing.T) {
+	withSettings(t, wconfig.SettingsType{
+		AgentDefaultProfile: "codex",
+		AgentProfiles: map[string]wconfig.AgentProfileConfigType{
+			"codex":   {Disabled: true},
+			"myagent": {Cmd: "myagent", Disabled: true},
+		},
+	}, func(s wconfig.SettingsType) {
+		active := ListWithSettings(s)
+		for _, p := range active {
+			if p.Name == "codex" || p.Name == "myagent" {
+				t.Fatalf("disabled profile %q should be omitted from ListWithSettings", p.Name)
+			}
+		}
+
+		all := ListAllWithSettings(s)
+		foundCodex := false
+		foundMyAgent := false
+		for _, p := range all {
+			if p.Name == "codex" {
+				foundCodex = true
+				if !p.Disabled {
+					t.Fatal("expected codex to have Disabled=true in ListAllWithSettings")
+				}
+			}
+			if p.Name == "myagent" {
+				foundMyAgent = true
+				if !p.Disabled {
+					t.Fatal("expected myagent to have Disabled=true in ListAllWithSettings")
+				}
+			}
+		}
+		if !foundCodex || !foundMyAgent {
+			t.Fatalf("ListAllWithSettings missing disabled profiles: codex=%v myagent=%v", foundCodex, foundMyAgent)
+		}
+
+		resolved := ResolveWithSettings("codex", s)
+		if !resolved.Disabled || resolved.Cmd != "codex" {
+			t.Fatalf("ResolveWithSettings(codex) = %#v, want Disabled=true Cmd=codex", resolved)
+		}
+	})
+}

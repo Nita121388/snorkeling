@@ -18,11 +18,15 @@ import { fireAndForget } from "@/util/util";
 import { useEffect, useMemo, useState } from "react";
 
 /** 各 profile 的命令探测结果（null = 未找到）。 */
-export function useAgentCommandPaths(settings: SettingsType | null | undefined): Record<string, string | null> {
+export function useAgentCommandPaths(
+    settings: SettingsType | null | undefined,
+    opts?: { includeDisabled?: boolean }
+): Record<string, string | null> {
+    const includeDisabled = opts?.includeDisabled === true;
     const [agentCommandPaths, setAgentCommandPaths] = useState<Record<string, string | null>>({});
     const env = useWaveEnv();
     useEffect(() => {
-        const detectionCommands = getAgentProfileDetectionCommands(settings);
+        const detectionCommands = getAgentProfileDetectionCommands(settings, { includeDisabled });
         const entries = Object.entries(detectionCommands);
         let cancelled = false;
         if (entries.length === 0) {
@@ -50,7 +54,7 @@ export function useAgentCommandPaths(settings: SettingsType | null | undefined):
         return () => {
             cancelled = true;
         };
-    }, [env.services.client, settings]);
+    }, [env.services.client, includeDisabled, settings]);
     return agentCommandPaths;
 }
 

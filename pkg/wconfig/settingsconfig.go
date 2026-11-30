@@ -73,6 +73,9 @@ type AgentProfileConfigType struct {
 	Models    []AgentModelConfigType `json:"models,omitempty"`
 	ModelFlag string                 `json:"modelflag,omitempty"`
 	CmdEnv    map[string]string      `json:"env,omitempty"`
+	// Disabled hides this agent from launch/creation/probe/hook-prompt surfaces
+	// while keeping AI Sessions scanning, listing, and filtering unaffected.
+	Disabled bool `json:"disabled,omitempty"`
 }
 
 // AgentSessionProviderColumnsType maps SessionSummary fields onto the source

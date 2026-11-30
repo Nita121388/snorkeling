@@ -52,6 +52,8 @@ type ProfileInfo struct {
 	Source string `json:"source"`
 	// Default marks the profile named by `agent:defaultprofile` (defaults to "pi").
 	Default bool `json:"default,omitempty"`
+	// Disabled marks profiles hidden from launch/creation surfaces via `agent:profiles.<name>.disabled`.
+	Disabled bool `json:"disabled,omitempty"`
 }
 
 type builtinProfile struct {
@@ -83,15 +85,26 @@ func RegisterModelResolver(r ModelResolver) {
 	}
 }
 
-// List returns every known profile, sorted by name.
+// List returns every active (non-disabled) known profile, sorted by name.
 func List() []ProfileInfo {
 	settings := wconfig.ReadFullConfig().Settings
 	return ListWithSettings(settings)
 }
 
-// ListWithSettings is List for an already-loaded settings snapshot. Tests and RPC
-// callers that already hold a config can use it to avoid a second read.
+// ListWithSettings is List for an already-loaded settings snapshot. Disabled
+// profiles are omitted from creation/launch listings while remaining resolvable
+// via ResolveWithSettings and visible via ListAllWithSettings.
 func ListWithSettings(settings wconfig.SettingsType) []ProfileInfo {
+	return listWithSettings(settings, false)
+}
+
+// ListAllWithSettings returns every known profile (including disabled ones),
+// sorted by name, for management UIs that need to toggle disabled agents back on.
+func ListAllWithSettings(settings wconfig.SettingsType) []ProfileInfo {
+	return listWithSettings(settings, true)
+}
+
+func listWithSettings(settings wconfig.SettingsType, includeDisabled bool) []ProfileInfo {
 	configured := settings.AgentProfiles
 
 	names := make([]string, 0, len(builtinProfiles)+len(configured))
@@ -119,6 +132,9 @@ func ListWithSettings(settings wconfig.SettingsType) []ProfileInfo {
 	result := make([]ProfileInfo, 0, len(names))
 	for _, name := range names {
 		info := resolveWithConfig(name, configured[name])
+		if !includeDisabled && info.Disabled {
+			continue
+		}
 		info.Default = name == defaultName
 		result = append(result, info)
 	}
@@ -152,6 +168,7 @@ func resolveWithConfig(name string, cfg wconfig.AgentProfileConfigType) ProfileI
 		info.ModelFlag = builtin.ModelFlag
 		info.Label = builtin.Label
 	}
+	info.Disabled = cfg.Disabled
 	if cfg.Cmd != "" {
 		info.Cmd = cfg.Cmd
 		info.Source = "config"

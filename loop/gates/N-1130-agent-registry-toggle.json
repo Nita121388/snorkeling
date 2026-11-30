@@ -1,0 +1,17 @@
+{
+  "g1": {
+    "at": "2026-11-30T01:38:19Z",
+    "by": "nita",
+    "verdict": "confirmed",
+    "prdHash": "e362fbb00c4a"
+  },
+  "g2": {
+    "redProof": ".trellis/tasks/11-30-agent-registry-toggle/red-proof.txt",
+    "at": "2026-11-30T01:43:06Z"
+  },
+  "g5": {
+    "ok": true,
+    "executedAt": "2026-11-30T01:43:23Z",
+    "by": "compliance"
+  }
+}

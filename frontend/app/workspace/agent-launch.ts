@@ -41,11 +41,13 @@ export type AgentLaunchContext = {
 type AgentContextMeta = Pick<MetaType, "connection" | "cmd:cwd">;
 
 type AgentProfileConfig = {
+    label?: string;
     cmd?: string;
     args?: string[];
     model?: string;
     modelflag?: string;
     env?: Record<string, string>;
+    disabled?: boolean;
 };
 
 export type AgentProfileOption = {
@@ -53,6 +55,10 @@ export type AgentProfileOption = {
     label: string;
     cmd: string;
     isDefault: boolean;
+};
+
+export type AgentProfileManagementOption = AgentProfileOption & {
+    disabled: boolean;
 };
 
 export type AgentCommandResolver = (command: string, connection: string, cwd: string) => Promise<string>;
@@ -168,6 +174,9 @@ function normalizeProfile(rawProfile: unknown): AgentProfileConfig | null {
     const profile = rawProfile as Record<string, unknown>;
     const normalized: AgentProfileConfig = {};
 
+    if (typeof profile.label === "string" && !isBlank(profile.label)) {
+        normalized.label = profile.label.trim();
+    }
     if (typeof profile.cmd === "string" && !isBlank(profile.cmd)) {
         normalized.cmd = profile.cmd.trim();
     }
@@ -185,7 +194,61 @@ function normalizeProfile(rawProfile: unknown): AgentProfileConfig | null {
     if (Object.keys(env).length > 0) {
         normalized.env = env;
     }
+    if (profile.disabled === true) {
+        normalized.disabled = true;
+    }
     return normalized;
+}
+
+export function isAgentProfileDisabled(
+    settings: SettingsType | null | undefined,
+    profileName: string
+): boolean {
+    const normalizedName = profileName.trim().toLowerCase();
+    if (!normalizedName) {
+        return false;
+    }
+    const profiles = settings?.["agent:profiles"];
+    if (profiles == null) {
+        return false;
+    }
+    const direct = profiles[normalizedName] ?? profiles[profileName.trim()];
+    if (direct != null) {
+        return direct.disabled === true;
+    }
+    for (const [key, value] of Object.entries(profiles)) {
+        if (key.trim().toLowerCase() === normalizedName) {
+            return value?.disabled === true;
+        }
+    }
+    return false;
+}
+
+export function buildAgentProfilesWithDisabled(
+    existingProfiles: Record<string, AgentProfileConfigType> | null | undefined,
+    profileName: string,
+    disabled: boolean
+): Record<string, AgentProfileConfigType> {
+    const key = profileName.trim().toLowerCase();
+    const next: Record<string, AgentProfileConfigType> = { ...(existingProfiles ?? {}) };
+    if (!key) {
+        return next;
+    }
+    const current = next[key];
+    if (disabled) {
+        next[key] = { ...(current ?? {}), disabled: true };
+        return next;
+    }
+    if (current == null) {
+        return next;
+    }
+    const { disabled: _removed, ...rest } = current;
+    if (Object.keys(rest).length === 0) {
+        delete next[key];
+    } else {
+        next[key] = rest;
+    }
+    return next;
 }
 
 function getConfiguredDefaultProfileName(settings?: SettingsType): string {
@@ -239,9 +302,16 @@ function getAgentProfileCandidateConfig(
     };
 }
 
-export function getAgentProfileDetectionCommands(settings?: SettingsType): Record<string, string> {
+export function getAgentProfileDetectionCommands(
+    settings?: SettingsType,
+    opts?: { includeDisabled?: boolean }
+): Record<string, string> {
+    const includeDisabled = opts?.includeDisabled === true;
     const commands: Record<string, string> = {};
     for (const profileName of getAgentProfileNames(settings)) {
+        if (!includeDisabled && isAgentProfileDisabled(settings, profileName)) {
+            continue;
+        }
         const profile = getAgentProfileCandidateConfig(settings, profileName);
         if (!isBlank(profile?.cmd)) {
             commands[profileName] = profile!.cmd!.trim();
@@ -293,6 +363,9 @@ export function getAgentProfileOptions(
     const detectedCommands = makeDetectedAgentCommandSet(availableCommands);
     const options: AgentProfileOption[] = [];
     for (const profileName of getAgentProfileNames(settings)) {
+        if (isAgentProfileDisabled(settings, profileName)) {
+            continue;
+        }
         const profile = getAgentProfileCandidateConfig(settings, profileName);
         if (profile == null || isBlank(profile.cmd)) {
             continue;
@@ -302,9 +375,28 @@ export function getAgentProfileOptions(
         }
         options.push({
             name: profileName,
-            label: BuiltinAgentProfileLabels[profileName] ?? profileName,
+            label: profile.label ?? BuiltinAgentProfileLabels[profileName] ?? profileName,
             cmd: profile.cmd!.trim(),
             isDefault: profileName === defaultProfileName,
+        });
+    }
+    return options;
+}
+
+export function getAllAgentProfileOptions(settings?: SettingsType): AgentProfileManagementOption[] {
+    const defaultProfileName = getConfiguredDefaultProfileName(settings);
+    const options: AgentProfileManagementOption[] = [];
+    for (const profileName of getAgentProfileNames(settings)) {
+        const profile = getAgentProfileCandidateConfig(settings, profileName);
+        if (profile == null || isBlank(profile.cmd)) {
+            continue;
+        }
+        options.push({
+            name: profileName,
+            label: profile.label ?? BuiltinAgentProfileLabels[profileName] ?? profileName,
+            cmd: profile.cmd!.trim(),
+            isDefault: profileName === defaultProfileName,
+            disabled: isAgentProfileDisabled(settings, profileName),
         });
     }
     return options;
