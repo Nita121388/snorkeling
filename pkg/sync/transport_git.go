@@ -231,7 +231,9 @@ func (t *GitTransport) Pull(ctx context.Context, sinceRev float64) (*syncproto.S
 	// changes. --autostash covers the case where a previous write landed but the commit did not.
 	if _, err := t.runGit(ctx, "pull", "--rebase", "--autostash", "origin", branch); err != nil {
 		// An empty remote has no branch yet; that is "nothing to pull", not a failure.
-		if !isMissingRemoteRef(err) {
+		// The English stderr match is only a fast path: git localizes its messages
+		// (e.g. zh "无法找到远程引用"), so confirm against the remote itself.
+		if !t.isNothingToPull(ctx, branch, err) {
 			return nil, err
 		}
 	}
@@ -311,7 +313,7 @@ func (t *GitTransport) Push(ctx context.Context, req syncproto.PushRequest) (*Pu
 		// Rebase onto the remote and retry exactly once: a second failure is a real problem
 		// (auth, permissions, protected branch) and must be surfaced.
 		if _, rebaseErr := t.runGit(ctx, "pull", "--rebase", "--autostash", "origin", branch); rebaseErr != nil {
-			if !isMissingRemoteRef(rebaseErr) {
+			if !t.isNothingToPull(ctx, branch, rebaseErr) {
 				return nil, rebaseErr
 			}
 		}
@@ -320,6 +322,24 @@ func (t *GitTransport) Push(ctx context.Context, req syncproto.PushRequest) (*Pu
 		}
 	}
 	return outcome, nil
+}
+
+// isNothingToPull decides whether a failed pull means "the remote simply has
+// no such branch yet". The English stderr match is only a fast path: git
+// localizes its messages (zh "无法找到远程引用", ja "リモート参照..."), so when the
+// message is not recognized, probe the remote with ls-remote — a reachable
+// remote without that branch gets the same "nothing to pull" verdict, stated
+// in a language-independent way. An unreachable remote (probe fails) surfaces
+// the original pull error.
+func (t *GitTransport) isNothingToPull(ctx context.Context, branch string, pullErr error) bool {
+	if isMissingRemoteRef(pullErr) {
+		return true
+	}
+	out, err := t.runGit(ctx, "ls-remote", "--heads", "origin", branch)
+	if err != nil {
+		return false
+	}
+	return strings.TrimSpace(out) == ""
 }
 
 // isMissingRemoteRef reports the "remote has no such branch yet" family of errors, which is the

@@ -29,12 +29,14 @@ feature: fsmonitor-guard
 
 ## 验收判据
 
-- [ ] `go build ./... && echo BUILD_OK` → `BUILD_OK`
-- [ ] `go test -count=1 ./pkg/wshrpc/wshremote/ ./pkg/sync/ ./pkg/hero/ >NUL 2>&1 && echo PKG_TESTS_OK` → `PKG_TESTS_OK`
-- [ ] `go test -count=1 -v -run "Fsmonitor|GitGlobalConfigArgs:None" ./pkg/wshrpc/wshremote/ ./pkg/sync/ ./pkg/hero/ >NUL 2>&1 && echo FSMONITOR_ASSERTS_OK` → `FSMONITOR_ASSERTS_OK`
+- [x] `go build ./... && echo BUILD_OK` → `BUILD_OK`
+- [x] `go test -count=1 ./pkg/wshrpc/wshremote/ ./pkg/sync/ ./pkg/hero/ && echo PKG_TESTS_OK` → `PKG_TESTS_OK`（mac，去 Windows 重定向）
+- [x] `go test -count=1 -v -run "Fsmonitor|GitGlobalConfigArgs" ./pkg/wshrpc/wshremote/ ./pkg/sync/ ./pkg/hero/ && echo FSMONITOR_ASSERTS_OK` → `FSMONITOR_ASSERTS_OK`
 
 ## 记录
 
 - 2026-11-20 G2 红证（改动前源）：三处新断言全红 —— vcs 断言 FAIL（argv 只有 `-c core.quotePath=false`）、sync 编译红 `undefined: gitGlobalConfigArgs`、hero 编译红 `undefined: gitArgs`。
 - 2026-11-20 实施：vcs.go `newVcsCommand` 追加 `-c core.fsmonitor=false`；transport_git.go 提取 `gitGlobalConfigArgs()`；hero/sync.go 提取 `gitArgs()`。旧断言 `TestNewVcsCommandDisablesGitPathQuoting` 改按「跳过全部 -c 对后找子命令」适配。
 - 未做：系统级 gitconfig、存量 daemon 清理、设置开关（口径见 prd R3）。
+
+- 2026-11-30 晚（agent）：实施代码早已随 4bd9c4ae5 入库，本包只剩台账收尾。收尾时发现并修 pkg/sync 跨平台红：isMissingRemoteRef 只匹配英文 git 文案，中文 git（"致命错误：无法找到远程引用 main"）下空远端首次 Push 误判失败（Windows 英文 git 下测试绿掩盖了它）——Pull/Push 两处改为 ls-remote 语言无关探测（isNothingToPull），加回归锁 TestGitTransportNothingToPullToleratesLocalizedGit。三判据在 mac 中文 locale 下全绿。

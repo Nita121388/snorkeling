@@ -5,6 +5,7 @@ package sync
 
 import (
 	"context"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -223,5 +224,39 @@ func TestGitGlobalConfigArgsDisableFsmonitor(t *testing.T) {
 	}
 	if !hasQuotePathOff {
 		t.Fatalf("expected quotePath disable to be preserved, got %v", args)
+	}
+}
+
+// TestGitTransportNothingToPullToleratesLocalizedGit locks the language-independent
+// empty-remote probe: git localizes its stderr (zh "致命错误：无法找到远程引用 main"),
+// and the English message match alone used to turn a fresh empty remote into a hard
+// Pull failure on machines with a non-English locale. The ls-remote probe must return
+// "nothing to pull" regardless of the pull error's language.
+func TestGitTransportNothingToPullToleratesLocalizedGit(t *testing.T) {
+	remote := newBareRepo(t)
+	clone := filepath.Join(t.TempDir(), "clone")
+	tr := gitTestTransport(t, remote, clone)
+
+	// Materialize the managed clone (clone of the empty remote), as Pull would.
+	if err := tr.ensureClone(context.Background()); err != nil {
+		t.Fatalf("clone: %v", err)
+	}
+	branch := tr.currentBranch(context.Background())
+
+	// An error message in any language — here Chinese — for a missing remote ref.
+	localizedErr := errors.New("致命错误：无法找到远程引用 " + branch)
+	if !tr.isNothingToPull(context.Background(), branch, localizedErr) {
+		t.Fatalf("empty remote with localized git stderr must be 'nothing to pull', branch %s", branch)
+	}
+
+	// A real problem (remote does have the branch) must NOT be swallowed.
+	if _, err := tr.Push(context.Background(), syncproto.PushRequest{
+		DeviceId: "dev-a", DeviceName: "A",
+		Items: []syncproto.SnapshotItem{{Id: "ct1", Text: "x", UpdatedAt: 1000}},
+	}); err != nil {
+		t.Fatalf("push: %v", err)
+	}
+	if tr.isNothingToPull(context.Background(), branch, errors.New("some real failure")) {
+		t.Fatalf("a remote that has the branch must not be treated as empty")
 	}
 }
