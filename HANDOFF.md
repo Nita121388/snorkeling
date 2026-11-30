@@ -1,4 +1,18 @@
-# HANDOFF — 接手必读（2026-11-28 更新）
+# HANDOFF — 接手必读（2026-11-30 更新）
+
+## 2026-11-30 傍晚：进行中 —— Agent TUI Block 头部 redraw 图标「变 restart」调查
+
+> nita 报障：agent TUI 块右上角的 redraw icon 会莫名其妙变成 restart。**只做了代码取证，未改代码，未真机复现。**
+
+- 详细记录（含根因候选、证据行号、真机确认步骤、修复方案 S1/S2/S3）：
+  `docs/project/agent-block-redraw-restart-investigation.md`
+- 一句话判断：代码里没有 "restart" 图标，最可能是 `shellProcStatus` 掉回/卡在 `init` →
+  `controller: "cmd"` 的 agent 块显示 ▶「Click to Start Command」，点一下就是 `forceRestartController`
+  （SIGTERM + 重建）。与 `31c664236` 修的 Enter 误重启是**同一根因**，那次没收口 header 图标这条路径；
+  `GetControllerStatus` 调用（`term-model.ts:587`）缺 `.catch`、状态 `version` 守卫不自愈是放大器。
+- 与进行中的 `N-1130-wavesrv-respawn-fix` 有交集（重连窗口正是触发面），那包落地后要重测本条。
+
+---
 
 ## 2026-11-28：项目地图节点 emoji + 页内 picker（引擎新增，本仓已接入）
 
