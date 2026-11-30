@@ -69,14 +69,18 @@ describe("R8: antigravity 会话行不渲染恢复入口（行为守卫）", () 
         );
     }
 
-    it("renders resume entries for a known source (pi)", () => {
-        const markup = renderRow("pi");
-        expect(markup).toContain(">Resume<");
-        expect(markup).toContain("Copy resume command");
+    it("renders resume entries for known sources (pi and antigravity)", () => {
+        const piMarkup = renderRow("pi");
+        expect(piMarkup).toContain(">Resume<");
+        expect(piMarkup).toContain("Copy resume command");
+
+        const agyMarkup = renderRow("antigravity");
+        expect(agyMarkup).toContain(">Resume<");
+        expect(agyMarkup).toContain("Copy resume command");
     });
 
-    it("hides resume entries for a declarative source (antigravity)", () => {
-        const markup = renderRow("antigravity");
+    it("hides resume entries for an unknown declarative source (custom-sqlite)", () => {
+        const markup = renderRow("custom-sqlite");
         expect(markup).not.toContain(">Resume<");
         expect(markup).not.toContain("Copy resume command");
         expect(markup).not.toContain("codex");

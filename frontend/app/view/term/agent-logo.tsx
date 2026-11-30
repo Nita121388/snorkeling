@@ -8,7 +8,7 @@ import {
     getSessionEmojiSnapshot,
     normalizeSessionEmojiKey,
 } from "@/app/agent-persona/session-persona-store";
-import { ClaudeLogo, GeminiLogo, OpenAILogo, OpencodeLogo, PiLogo } from "@/app/view/aisessions/controls";
+import { AntigravityLogo, ClaudeLogo, GeminiLogo, OpenAILogo, OpencodeLogo, PiLogo } from "@/app/view/aisessions/controls";
 import * as React from "react";
 import { normalizeAgentProvider } from "./agent-meta";
 
@@ -100,6 +100,9 @@ export function getAgentLogoByProvider(provider: string): { icon: React.ReactNod
             return { icon: React.createElement(OpencodeLogo), iconColor: "#e0b956" };
         case "pi":
             return { icon: React.createElement(PiLogo), iconColor: "#888888" };
+        case "antigravity":
+        case "agy":
+            return { icon: React.createElement(AntigravityLogo), iconColor: "#4ea1f3" };
         default:
             return null;
     }

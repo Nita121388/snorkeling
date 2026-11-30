@@ -162,6 +162,19 @@ func TestDiscoverGeminiSettings(t *testing.T) {
 	}
 }
 
+func TestDiscoverAntigravitySettings(t *testing.T) {
+	dir := isolateAgentDirs(t)
+	writeFile(t, dir, "settings.json", `{"model":"gemini-3.8-pro","colorScheme":"dark"}`)
+	models := discoverModels("antigravity")
+	if len(models) != 1 || models[0].Id != "gemini-3.8-pro" || !models[0].Default {
+		t.Fatalf("antigravity models = %#v", models)
+	}
+	p := ResolveWithSettings("antigravity", wconfig.SettingsType{})
+	if p.Source != "builtin" || p.Cmd != "agy" || p.Label != "Antigravity" || p.ModelFlag != "--model" {
+		t.Fatalf("unexpected antigravity builtin profile: %#v", p)
+	}
+}
+
 func TestConfigModelsOverrideDiscovery(t *testing.T) {
 	dir := isolateAgentDirs(t)
 	writeFile(t, dir, "models.json", `{"providers":{"deepseek":{"models":[{"id":"from-discovery"}]}}}`)

@@ -1,6 +1,6 @@
 import { isAgentProfileDisabled } from "@/app/workspace/agent-launch";
 
-const AgentStatusHookProviders = ["codex", "claude", "opencode", "pi"];
+const AgentStatusHookProviders = ["codex", "claude", "opencode", "pi", "antigravity"];
 const AgentStatusHookProviderSet = new Set(AgentStatusHookProviders);
 
 type AgentStatusHookBlock = {

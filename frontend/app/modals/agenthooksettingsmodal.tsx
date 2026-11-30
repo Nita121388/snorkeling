@@ -27,7 +27,7 @@ import {
     vendorIsolationStateLabel,
 } from "./agentsettings-utils";
 
-const AgentHookProviderOrder = ["codex", "claude", "opencode", "pi"];
+const AgentHookProviderOrder = ["codex", "claude", "opencode", "pi", "antigravity"];
 
 function normalizeProvider(provider: string): string {
     return provider.trim().toLowerCase();
@@ -43,6 +43,8 @@ function providerLabel(provider: string): string {
             return "OpenCode";
         case "pi":
             return "Pi";
+        case "antigravity":
+            return "Antigravity";
         default:
             return provider;
     }

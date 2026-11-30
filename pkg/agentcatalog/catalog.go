@@ -63,11 +63,12 @@ type builtinProfile struct {
 }
 
 var builtinProfiles = map[string]builtinProfile{
-	"codex":    {Label: "Codex", Cmd: "codex", ModelFlag: "--model"},
-	"claude":   {Label: "Claude Code", Cmd: "claude", ModelFlag: "--model"},
-	"gemini":   {Label: "Gemini", Cmd: "gemini", ModelFlag: "--model"},
-	"opencode": {Label: "OpenCode", Cmd: "opencode", ModelFlag: "--model"},
-	"pi":       {Label: "Pi", Cmd: "pi", ModelFlag: "--model"},
+	"antigravity": {Label: "Antigravity", Cmd: "agy", ModelFlag: "--model"},
+	"codex":       {Label: "Codex", Cmd: "codex", ModelFlag: "--model"},
+	"claude":      {Label: "Claude Code", Cmd: "claude", ModelFlag: "--model"},
+	"gemini":      {Label: "Gemini", Cmd: "gemini", ModelFlag: "--model"},
+	"opencode":    {Label: "OpenCode", Cmd: "opencode", ModelFlag: "--model"},
+	"pi":          {Label: "Pi", Cmd: "pi", ModelFlag: "--model"},
 }
 
 // ModelResolver is the extension point for slow/dynamic discovery (CLI probes

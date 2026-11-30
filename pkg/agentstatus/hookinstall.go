@@ -14,20 +14,24 @@ import (
 )
 
 const (
-	HookTargetAll      = "all"
-	HookTargetCodex    = "codex"
-	HookTargetClaude   = "claude"
-	HookTargetOpenCode = "opencode"
-	HookTargetPi       = "pi"
+	HookTargetAll         = "all"
+	HookTargetCodex       = "codex"
+	HookTargetClaude      = "claude"
+	HookTargetOpenCode    = "opencode"
+	HookTargetPi          = "pi"
+	HookTargetAntigravity = "antigravity"
 
-	hookInstallBaseName  = "snorkeling-agent-status"
-	hookInstallVersion   = 24
-	codexHomeEnvVar      = "CODEX_HOME"
-	claudeConfigEnvVar   = "CLAUDE_CONFIG_DIR"
-	openCodeConfigEnvVar = "OPENCODE_CONFIG_DIR"
-	piConfigEnvVar       = "PI_CODING_AGENT_DIR"
-	integrationIdMarker  = "SNORKELING_AGENT_STATUS_INTEGRATION_ID="
-	versionMarker        = "SNORKELING_AGENT_STATUS_INTEGRATION_VERSION="
+	hookInstallBaseName      = "snorkeling-agent-status"
+	hookInstallVersion       = 24
+	codexHomeEnvVar          = "CODEX_HOME"
+	claudeConfigEnvVar       = "CLAUDE_CONFIG_DIR"
+	openCodeConfigEnvVar     = "OPENCODE_CONFIG_DIR"
+	piConfigEnvVar           = "PI_CODING_AGENT_DIR"
+	antigravityCliDirEnvVar  = "ANTIGRAVITY_CLI_CONFIG_DIR"
+	antigravityHooksDirEnvVar = "ANTIGRAVITY_HOOKS_DIR"
+	antigravityHookEntryName = "snorkeling-agentstatus"
+	integrationIdMarker      = "SNORKELING_AGENT_STATUS_INTEGRATION_ID="
+	versionMarker            = "SNORKELING_AGENT_STATUS_INTEGRATION_VERSION="
 )
 
 type HookInstallResult struct {
@@ -102,6 +106,12 @@ func InstallHooks(target string) ([]HookInstallResult, error) {
 			return nil, err
 		}
 		return []HookInstallResult{result}, nil
+	case HookTargetAntigravity:
+		result, err := InstallAntigravityHooks()
+		if err != nil {
+			return nil, err
+		}
+		return []HookInstallResult{result}, nil
 	default:
 		return nil, fmt.Errorf("unsupported agentstatus hook target %q", target)
 	}
@@ -110,7 +120,7 @@ func InstallHooks(target string) ([]HookInstallResult, error) {
 func CheckHooks(target string) (*HookStatusResult, error) {
 	switch strings.TrimSpace(strings.ToLower(target)) {
 	case "", HookTargetAll:
-		return &HookStatusResult{Statuses: []HookStatus{checkCodexHooks(), checkClaudeHooks(), checkOpenCodeHooks(), checkPiHooks()}}, nil
+		return &HookStatusResult{Statuses: []HookStatus{checkCodexHooks(), checkClaudeHooks(), checkOpenCodeHooks(), checkPiHooks(), checkAntigravityHooks()}}, nil
 	case HookTargetCodex:
 		return &HookStatusResult{Statuses: []HookStatus{checkCodexHooks()}}, nil
 	case HookTargetClaude:
@@ -119,6 +129,8 @@ func CheckHooks(target string) (*HookStatusResult, error) {
 		return &HookStatusResult{Statuses: []HookStatus{checkOpenCodeHooks()}}, nil
 	case HookTargetPi:
 		return &HookStatusResult{Statuses: []HookStatus{checkPiHooks()}}, nil
+	case HookTargetAntigravity:
+		return &HookStatusResult{Statuses: []HookStatus{checkAntigravityHooks()}}, nil
 	default:
 		return nil, fmt.Errorf("unsupported agentstatus hook target %q", target)
 	}
@@ -452,6 +464,200 @@ func checkPiHooks() HookStatus {
 	status.NeedsInstall = !status.Current
 	if !status.Current {
 		status.Reason = "pi extension is missing or outdated"
+	}
+	return status
+}
+
+func antigravityCliDir() (string, error) {
+	if value := strings.TrimSpace(os.Getenv(antigravityCliDirEnvVar)); value != "" {
+		return expandTilde(value)
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(home, ".gemini", "antigravity-cli"), nil
+}
+
+func antigravityHooksDir() (string, error) {
+	if value := strings.TrimSpace(os.Getenv(antigravityHooksDirEnvVar)); value != "" {
+		return expandTilde(value)
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(home, ".gemini", "config"), nil
+}
+
+func antigravityHookInstallName() string {
+	if runtime.GOOS == "windows" {
+		return hookInstallBaseName + "-antigravity.ps1"
+	}
+	return hookInstallBaseName + "-antigravity.sh"
+}
+
+func antigravityHookSpecs() []agentStatusHookSpec {
+	return []agentStatusHookSpec{
+		{event: "SessionStart", action: "working", phase: "thinking"},
+		{event: "PreInvocation", action: "working", phase: "thinking"},
+		{event: "PreToolUse", action: "working", phase: "tool", matcher: "*"},
+		{event: "PostToolUse", action: "working", phase: "thinking", matcher: "*"},
+		{event: "Stop", action: "idle", phase: "none"},
+	}
+}
+
+func antigravityHookEntry(hookPath string) map[string]any {
+	entry := map[string]any{
+		"enabled": true,
+	}
+	for _, spec := range antigravityHookSpecs() {
+		handler := map[string]any{
+			"type":    "command",
+			"command": claudeHookCommand(hookPath, spec.action, spec.phase),
+			"timeout": 10,
+		}
+		rule := map[string]any{
+			"hooks": []any{handler},
+		}
+		if spec.matcher != "" {
+			rule["matcher"] = spec.matcher
+		}
+		entry[spec.event] = []any{rule}
+	}
+	return entry
+}
+
+func antigravityHookCommandsInstalled(hooksPath string, hookPath string) bool {
+	root, err := readJSONObjectFile(hooksPath)
+	if err != nil {
+		return false
+	}
+	entry, ok := root[antigravityHookEntryName].(map[string]any)
+	if !ok {
+		return false
+	}
+	for _, spec := range antigravityHookSpecs() {
+		wantCmd := claudeHookCommand(hookPath, spec.action, spec.phase)
+		rawList, ok := entry[spec.event].([]any)
+		if !ok || len(rawList) == 0 {
+			return false
+		}
+		matched := false
+		for _, item := range rawList {
+			rule, ok := item.(map[string]any)
+			if !ok {
+				continue
+			}
+			handlers, ok := rule["hooks"].([]any)
+			if !ok {
+				continue
+			}
+			for _, h := range handlers {
+				hm, ok := h.(map[string]any)
+				if !ok {
+					continue
+				}
+				if cmd, _ := hm["command"].(string); cmd == wantCmd {
+					matched = true
+					break
+				}
+			}
+			if matched {
+				break
+			}
+		}
+		if !matched {
+			return false
+		}
+	}
+	return true
+}
+
+func InstallAntigravityHooks() (HookInstallResult, error) {
+	cliDir, err := antigravityCliDir()
+	if err != nil {
+		return HookInstallResult{}, err
+	}
+	if !isDir(cliDir) {
+		return HookInstallResult{}, fmt.Errorf("antigravity config directory not found at %s. install Antigravity CLI first", cliDir)
+	}
+	hooksDir, err := antigravityHooksDir()
+	if err != nil {
+		return HookInstallResult{}, err
+	}
+	scriptsDir := filepath.Join(hooksDir, "hooks")
+	if err := os.MkdirAll(scriptsDir, 0o755); err != nil {
+		return HookInstallResult{}, err
+	}
+	hookPath := filepath.Join(scriptsDir, antigravityHookInstallName())
+	if err := writeHookScriptContent(hookPath, agentStatusHookScript(HookTargetAntigravity)); err != nil {
+		return HookInstallResult{}, err
+	}
+	hooksPath := filepath.Join(hooksDir, "hooks.json")
+	root, err := readJSONObjectFile(hooksPath)
+	if err != nil {
+		return HookInstallResult{}, err
+	}
+	root[antigravityHookEntryName] = antigravityHookEntry(hookPath)
+	if err := writeJSONFile(hooksPath, root); err != nil {
+		return HookInstallResult{}, err
+	}
+	return HookInstallResult{
+		Provider:  HookTargetAntigravity,
+		HookPath:  hookPath,
+		HooksPath: hooksPath,
+	}, nil
+}
+
+func checkAntigravityHooks() HookStatus {
+	status := HookStatus{
+		Provider:        HookTargetAntigravity,
+		RequiredVersion: hookInstallVersion,
+	}
+	cliDir, err := antigravityCliDir()
+	if err != nil {
+		status.Reason = err.Error()
+		status.NeedsInstall = true
+		return status
+	}
+	hooksDir, err := antigravityHooksDir()
+	if err != nil {
+		status.Reason = err.Error()
+		status.NeedsInstall = true
+		return status
+	}
+	status.HookPath = filepath.Join(hooksDir, "hooks", antigravityHookInstallName())
+	status.HooksPath = filepath.Join(hooksDir, "hooks.json")
+	if !isDir(cliDir) {
+		status.Reason = fmt.Sprintf("antigravity config directory not found at %s", cliDir)
+		status.NeedsInstall = true
+		return status
+	}
+	status.Supported = true
+	script, err := os.ReadFile(status.HookPath)
+	if err != nil {
+		if os.IsNotExist(err) {
+			status.Reason = "hook script not installed"
+		} else {
+			status.Reason = err.Error()
+		}
+		status.NeedsInstall = true
+		return status
+	}
+	status.Installed = true
+	status.InstalledVersion = hookScriptVersion(string(script))
+	hookOk := strings.Contains(string(script), integrationIdMarker+HookTargetAntigravity) &&
+		status.InstalledVersion >= hookInstallVersion
+	hooksFileOk := antigravityHookCommandsInstalled(status.HooksPath, status.HookPath)
+	status.Current = hookOk && hooksFileOk
+	status.NeedsInstall = !status.Current
+	if !status.Current {
+		if !hookOk {
+			status.Reason = "hook script is missing or outdated"
+		} else {
+			status.Reason = "antigravity hook commands are missing"
+		}
 	}
 	return status
 }
@@ -855,7 +1061,7 @@ func claudeHookCommand(path string, action string, phase string) string {
 
 func agentStatusHookScript(provider string) string {
 	if runtime.GOOS == "windows" {
-		if provider == HookTargetClaude {
+		if provider == HookTargetClaude || provider == HookTargetAntigravity {
 			return agentStatusPowerShellHookScript(provider)
 		}
 		return agentStatusBatchHookScript(provider)
@@ -1018,17 +1224,36 @@ if ($Phase -notin $validPhases) {
     else { $Phase = "unknown" }
 }
 
+$sessionId = ""
+$toolName = ""
+try {
+    if ([Console]::IsInputRedirected) {
+        $stdinText = [Console]::In.ReadToEnd()
+        if (-not [string]::IsNullOrWhiteSpace($stdinText)) {
+            $parsed = $stdinText | ConvertFrom-Json -ErrorAction SilentlyContinue
+            if ($parsed) {
+                if ($parsed.session_id) { $sessionId = [string]$parsed.session_id }
+                elseif ($parsed.conversationId) { $sessionId = [string]$parsed.conversationId }
+                if ($parsed.tool_name) { $toolName = [string]$parsed.tool_name }
+                elseif ($parsed.toolName) { $toolName = [string]$parsed.toolName }
+            }
+        }
+    }
+} catch {}
+
+$extraArgs = @()
+if ($sessionId) { $extraArgs += @("--session-id", $sessionId.Trim()) }
+if ($toolName) { $extraArgs += @("--tool", $toolName.Trim()) }
 if ($Action -eq "working") {
     if ($Phase -eq "thinking") {
-        & $wshBin agentstatus $Action --provider "%s" --source hook --phase $Phase --ttl-ms 120000 *> $null
+        $extraArgs += @("--ttl-ms", "120000")
     } else {
-        & $wshBin agentstatus $Action --provider "%s" --source hook --phase $Phase --ttl-ms 300000 *> $null
+        $extraArgs += @("--ttl-ms", "300000")
     }
-} else {
-    & $wshBin agentstatus $Action --provider "%s" --source hook --phase $Phase *> $null
 }
+& $wshBin agentstatus $Action --provider "%s" --source hook --phase $Phase @extraArgs *> $null
 exit $LASTEXITCODE
-`, integrationIdMarker, provider, versionMarker, hookInstallVersion, provider, provider, provider, provider)
+`, integrationIdMarker, provider, versionMarker, hookInstallVersion, provider, provider)
 }
 
 func agentStatusShellHookScript(provider string) string {
@@ -1136,12 +1361,12 @@ if provider == "claude" and hook_event_name == "SubagentStop":
 if provider == "claude" and hook_input.get("agent_id") and action in ("idle", "release"):
     raise SystemExit(0)
 
-tool_name = hook_input.get("tool_name")
+tool_name = hook_input.get("tool_name") or hook_input.get("toolName")
 if not isinstance(tool_name, str):
     tool_name = ""
 tool_name = tool_name.strip()
 
-session_id = hook_input.get("session_id")
+session_id = hook_input.get("session_id") or hook_input.get("conversationId")
 if not isinstance(session_id, str):
     session_id = ""
 session_id = session_id.strip()

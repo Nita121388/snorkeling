@@ -26,7 +26,7 @@ var agentStatusCmd = &cobra.Command{
 }
 
 var agentStatusInstallHooksCmd = &cobra.Command{
-	Use:   "install-hooks [codex|claude|opencode|pi|all]",
+	Use:   "install-hooks [codex|claude|opencode|pi|antigravity|all]",
 	Short: "install agent status hooks that report agent status",
 	Args:  cobra.MaximumNArgs(1),
 	RunE:  agentStatusInstallHooksRun,

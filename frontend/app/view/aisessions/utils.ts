@@ -736,6 +736,7 @@ function quotePowerShellValue(value: string): string {
 // Agent resume binaries by source. Non-claude sources previously fell through to
 // "codex", which launched the wrong agent when resuming an opencode/pi session.
 const AgentResumeCmdBySource: Record<string, string> = {
+    antigravity: "agy",
     claude: "claude",
     codex: "codex",
     opencode: "opencode",
@@ -838,7 +839,13 @@ export function restoreCommandForSession(summary: SessionSummary): string {
     if (summary.source === "codex") {
         return `codex resume ${summary.id}`;
     }
-    // R8：声明式/未知来源没有恢复命令，返回空串（调用方隐藏复制入口），
+    if (summary.source === "antigravity") {
+        const resumeCommand = `agy --conversation ${summary.id}`;
+        if (!summary.projectPath) return resumeCommand;
+        const quotedPath = isWindows() ? quoteWindowsPath(summary.projectPath) : quoteShellPath(summary.projectPath);
+        return `cd ${quotedPath}\n${resumeCommand}`;
+    }
+    // R8：未知来源没有恢复命令，返回空串（调用方隐藏复制入口），
     // 绝不回退 `codex resume`——那是错误 agent 启动（与后端 D4 语义对齐）。
     return "";
 }

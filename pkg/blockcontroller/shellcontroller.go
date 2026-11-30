@@ -62,10 +62,11 @@ const (
 )
 
 const (
-	AgentProviderCodex    = "codex"
-	AgentProviderClaude   = "claude"
-	AgentProviderOpenCode = "opencode"
-	AgentProviderPi       = "pi"
+	AgentProviderCodex       = "codex"
+	AgentProviderClaude      = "claude"
+	AgentProviderOpenCode    = "opencode"
+	AgentProviderPi          = "pi"
+	AgentProviderAntigravity = "antigravity"
 )
 
 type AgentRunInfo struct {
@@ -1082,6 +1083,8 @@ func resolveAgentCmdAndArgs(
 			cmdArgs = append([]string{"--session", sessionId}, cmdArgs...)
 		case AgentProviderPi:
 			cmdArgs = append([]string{"--session-id", sessionId}, cmdArgs...)
+		case AgentProviderAntigravity:
+			cmdArgs = append([]string{"--conversation", sessionId}, stripAntigravitySessionArgs(cmdArgs)...)
 		}
 		return cmdStr, cmdArgs, agentRunInfo, nil
 	}
@@ -1095,6 +1098,9 @@ func resolveAgentCmdAndArgs(
 
 func getAgentProvider(blockMeta waveobj.MetaMapType, cmd string) string {
 	provider := strings.TrimSpace(strings.ToLower(blockMeta.GetString(MetaKey_AgentProvider, "")))
+	if provider == "agy" {
+		return AgentProviderAntigravity
+	}
 	if provider != "" {
 		return provider
 	}
@@ -1108,7 +1114,33 @@ func getAgentProvider(blockMeta waveobj.MetaMapType, cmd string) string {
 	for _, suffix := range []string{".exe", ".cmd", ".bat", ".ps1"} {
 		base = strings.TrimSuffix(base, suffix)
 	}
+	if base == "agy" {
+		return AgentProviderAntigravity
+	}
 	return base
+}
+
+func stripAntigravitySessionArgs(args []string) []string {
+	out := make([]string, 0, len(args))
+	skipNext := false
+	for _, arg := range args {
+		if skipNext {
+			skipNext = false
+			continue
+		}
+		switch arg {
+		case "--conversation":
+			skipNext = true
+			continue
+		case "-c", "--continue":
+			continue
+		}
+		if strings.HasPrefix(arg, "--conversation=") {
+			continue
+		}
+		out = append(out, arg)
+	}
+	return out
 }
 
 func ensureClaudeSessionIdArg(args []string, sessionId string) []string {

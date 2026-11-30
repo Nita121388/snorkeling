@@ -4,7 +4,7 @@
 type TermCommandMeta = Record<string, unknown>;
 
 type AgentSessionIdSource = "agent:sessionid" | "cmd" | "shell:lastcmd" | "none";
-type AgentSessionProvider = "codex" | "claude" | "opencode" | "pi" | "";
+type AgentSessionProvider = "codex" | "claude" | "opencode" | "pi" | "antigravity" | "";
 
 type AgentCommandResolution = {
     sessionId: string;
@@ -456,6 +456,35 @@ function parsePiSessionId(tokens: string[]): AgentCommandResolution {
     return parseResumeCommandSessionId(tokens, "pi");
 }
 
+function parseAntigravitySessionId(tokens: string[]): AgentCommandResolution {
+    const exeIdx = executableTokenIndex(tokens);
+    const executable = commandBaseName(tokens[exeIdx] ?? "");
+    if (executable !== "agy" && executable !== "antigravity") {
+        return emptyCommandResolution("unsupported-executable", {
+            executable,
+            tokenCount: tokens.length,
+            segmentCount: 1,
+        });
+    }
+    const flagValue = parseFlagValue(tokens.slice(exeIdx + 1), new Set(["--conversation"]));
+    if (flagValue.matched && flagValue.value !== "") {
+        return {
+            sessionId: flagValue.value,
+            provider: "antigravity",
+            executable,
+            reason: "matched-antigravity-conversation-flag",
+            tokenCount: tokens.length,
+            segmentCount: 1,
+        };
+    }
+    return emptyCommandResolution("missing-antigravity-conversation", {
+        provider: "antigravity",
+        executable,
+        tokenCount: tokens.length,
+        segmentCount: 1,
+    });
+}
+
 function resolveAgentSessionIdFromTokens(tokens: string[], segmentCount: number): AgentCommandResolution {
     if (tokens.length === 0) {
         return emptyCommandResolution("empty-command", { segmentCount });
@@ -472,6 +501,9 @@ function resolveAgentSessionIdFromTokens(tokens: string[], segmentCount: number)
     }
     if (executable === "pi") {
         return { ...parsePiSessionId(tokens), segmentCount };
+    }
+    if (executable === "agy" || executable === "antigravity") {
+        return { ...parseAntigravitySessionId(tokens), segmentCount };
     }
     return emptyCommandResolution("unsupported-executable", {
         executable,
@@ -540,7 +572,16 @@ function resolveAgentCommandFromMeta(meta: TermCommandMeta): AgentCommandResolut
 
 function providerFromMeta(meta: TermCommandMeta): AgentSessionProvider {
     const provider = stringValue(meta["agent:provider"]).toLowerCase();
-    if (provider === "codex" || provider === "claude" || provider === "opencode" || provider === "pi") {
+    if (provider === "agy") {
+        return "antigravity";
+    }
+    if (
+        provider === "codex" ||
+        provider === "claude" ||
+        provider === "opencode" ||
+        provider === "pi" ||
+        provider === "antigravity"
+    ) {
         return provider;
     }
     return "";

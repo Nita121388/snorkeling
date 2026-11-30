@@ -86,7 +86,10 @@ const OpenCodeSessionValueFlags = new Set(["--session"]);
 
 const PiSessionValueFlags = new Set(["--session-id", "--session", "--resume", "-r", "--fork"]);
 
-const GenericSessionValueFlags = new Set(["--resume", "-r", "--session", "--session-id"]);
+const AntigravitySessionValueFlags = new Set(["--conversation"]);
+const AntigravitySessionBareFlags = new Set(["-c", "--continue"]);
+
+const GenericSessionValueFlags = new Set(["--resume", "-r", "--session", "--session-id", "--conversation"]);
 
 function trimmedString(value: unknown): string {
     return typeof value === "string" ? value.trim() : "";
@@ -146,13 +149,14 @@ export function resolveAgentProvider(meta?: MetaType | Record<string, unknown>):
     const record = (meta ?? {}) as MetaRecord;
     const provider = trimmedString(record[AGENT_PROVIDER_META_KEY]).toLowerCase();
     if (provider !== "") {
-        return provider;
+        return provider === "agy" ? "antigravity" : provider;
     }
     const cmd = trimmedString(record[CMD_META_KEY]);
     if (cmd === "") {
         return "";
     }
-    return commandBaseName(cmd);
+    const base = commandBaseName(cmd);
+    return base === "agy" ? "antigravity" : base;
 }
 
 /** 跳过 codex 的一个选项（连同其取值），返回下一个待检查的下标。对齐后端 skipCodexOptionArgs。 */
@@ -321,6 +325,9 @@ export function stripAgentResumeArgs(provider: string, args: string[]): string[]
             return stripValueFlags(source, OpenCodeSessionValueFlags);
         case "pi":
             return stripValueFlags(source, PiSessionValueFlags);
+        case "antigravity":
+        case "agy":
+            return stripBareFlags(stripValueFlags(source, AntigravitySessionValueFlags), AntigravitySessionBareFlags);
         default:
             return stripResumeSubcommand(stripValueFlags(source, GenericSessionValueFlags));
     }

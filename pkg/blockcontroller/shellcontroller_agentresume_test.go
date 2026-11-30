@@ -654,3 +654,33 @@ func TestGetAgentProviderRecognizesOpenCodeAndPi(t *testing.T) {
 		}
 	}
 }
+
+func TestResolveAgentCmdAndArgsAntigravity(t *testing.T) {
+	for _, cmd := range []string{
+		"agy",
+		"agy.exe",
+		`D:\Apps\agy\bin\agy.exe`,
+	} {
+		if got := getAgentProvider(waveobj.MetaMapType{}, cmd); got != AgentProviderAntigravity {
+			t.Fatalf("expected antigravity provider for %q, got %q", cmd, got)
+		}
+	}
+	meta := waveobj.MetaMapType{
+		waveobj.MetaKey_Cmd:     "agy",
+		waveobj.MetaKey_CmdArgs: []any{"--model", "gemini-3.8-pro", "--conversation", "old-id", "-c"},
+		MetaKey_AgentAutoResume: true,
+		MetaKey_AgentProvider:   AgentProviderAntigravity,
+		MetaKey_AgentSessionId:  "ag-conv-42",
+	}
+	cmdStr, args, info, err := resolveAgentCmdAndArgs("block-ag-1", meta, true, "")
+	if err != nil {
+		t.Fatalf("resolveAgentCmdAndArgs antigravity: %v", err)
+	}
+	if cmdStr != "agy" || info == nil || info.Provider != AgentProviderAntigravity {
+		t.Fatalf("unexpected antigravity launch: cmd=%q info=%+v", cmdStr, info)
+	}
+	wantArgs := []string{"--conversation", "ag-conv-42", "--model", "gemini-3.8-pro"}
+	if len(args) != len(wantArgs) || args[0] != wantArgs[0] || args[1] != wantArgs[1] || args[2] != wantArgs[2] || args[3] != wantArgs[3] {
+		t.Fatalf("antigravity resume args = %v, want %v", args, wantArgs)
+	}
+}

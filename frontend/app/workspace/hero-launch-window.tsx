@@ -29,6 +29,7 @@ import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 const ProfileLabels: Record<string, string> = {
+    antigravity: "Antigravity",
     codex: "Codex",
     claude: "Claude",
     gemini: "Gemini",
@@ -451,10 +452,10 @@ export const HeroLaunchFloatingWindow = memo(function HeroLaunchFloatingWindow({
                             type="button"
                             disabled={selectedHero == null}
                             className={clsx(
-                                "rounded px-3 py-1 text-xs text-white transition-opacity",
+                                "rounded px-3 py-1 text-xs text-actiontext transition-opacity",
                                 selectedHero == null
-                                    ? "cursor-not-allowed bg-accent/40"
-                                    : "cursor-pointer bg-accent hover:opacity-90"
+                                    ? "cursor-not-allowed bg-action/40"
+                                    : "cursor-pointer bg-action hover:bg-actionhover"
                             )}
                             onClick={launch}
                         >

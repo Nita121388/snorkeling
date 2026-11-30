@@ -1,0 +1,23 @@
+﻿--- FAIL: TestDiscoverAntigravitySettings (0.01s)
+    discovery_test.go:170: antigravity models = []wconfig.AgentModelConfigType(nil)
+FAIL
+FAIL	github.com/wavetermdev/waveterm/pkg/agentcatalog	5.214s
+FAIL
+powershell : # github.com/wavetermdev/waveterm/pkg/agentstatus [github.com/wavetermdev/waveterm/pkg/agentstatus.test]
+At line:1 char:129
++ ...  {}; $out = powershell -NoProfile -ExecutionPolicy Bypass -Command ". ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (# github.com/wa...entstatus.test]:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+pkg\agentstatus\hookinstall_test.go:596:11: undefined: antigravityCliDirEnvVar
+pkg\agentstatus\hookinstall_test.go:597:11: undefined: antigravityHooksDirEnvVar
+pkg\agentstatus\hookinstall_test.go:599:14: undefined: InstallAntigravityHooks
+pkg\agentstatus\hookinstall_test.go:603:21: undefined: HookTargetAntigravity
+pkg\agentstatus\hookinstall_test.go:604:52: undefined: HookTargetAntigravity
+pkg\agentstatus\hookinstall_test.go:618:21: undefined: antigravityHookEntryName
+pkg\agentstatus\hookinstall_test.go:619:50: undefined: antigravityHookEntryName
+pkg\agentstatus\hookinstall_test.go:622:31: undefined: HookTargetAntigravity
+FAIL	github.com/wavetermdev/waveterm/pkg/agentstatus [build failed]
+FAIL
+

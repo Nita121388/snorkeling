@@ -41,6 +41,8 @@ func discoverModels(name string) []wconfig.AgentModelConfigType {
 		return discoverOpencode()
 	case "gemini":
 		return discoverGemini()
+	case "antigravity":
+		return discoverAntigravity()
 	default:
 		return nil
 	}
@@ -394,6 +396,57 @@ func discoverGemini() []wconfig.AgentModelConfigType {
 		return nil
 	}
 	return []wconfig.AgentModelConfigType{{Id: id, Label: id, Default: true}}
+}
+
+// --- antigravity ----------------------------------------------------------
+
+func discoverAntigravity() []wconfig.AgentModelConfigType {
+	dir := resolveConfigDir("ANTIGRAVITY_CLI_CONFIG_DIR", ".gemini", "antigravity-cli")
+	var settings map[string]any
+	if !readJSONFile(filepath.Join(dir, "settings.json"), &settings) {
+		return nil
+	}
+	var out []wconfig.AgentModelConfigType
+	defaultID := ""
+	switch v := settings["model"].(type) {
+	case string:
+		defaultID = strings.TrimSpace(v)
+	case map[string]any:
+		if name, ok := v["name"].(string); ok {
+			defaultID = strings.TrimSpace(name)
+		}
+	}
+	if defaultID != "" {
+		out = append(out, wconfig.AgentModelConfigType{Id: defaultID, Label: defaultID, Default: true})
+	}
+	if customCfg, ok := settings["customModelsConfig"].(map[string]any); ok {
+		if rawModels, ok := customCfg["models"].([]any); ok {
+			for _, item := range rawModels {
+				m, ok := item.(map[string]any)
+				if !ok {
+					continue
+				}
+				id, _ := m["id"].(string)
+				if strings.TrimSpace(id) == "" {
+					id, _ = m["name"].(string)
+				}
+				id = strings.TrimSpace(id)
+				if id == "" {
+					continue
+				}
+				label, _ := m["displayName"].(string)
+				if strings.TrimSpace(label) == "" {
+					label = id
+				}
+				out = append(out, wconfig.AgentModelConfigType{
+					Id:      id,
+					Label:   strings.TrimSpace(label),
+					Default: id == defaultID,
+				})
+			}
+		}
+	}
+	return dedupeDiscoveryModels(out)
 }
 
 // --- helpers --------------------------------------------------------------

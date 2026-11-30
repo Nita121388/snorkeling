@@ -294,6 +294,9 @@ export function formatAgentProvider(provider: string): string {
             return "Opencode";
         case "pi":
             return "Pi";
+        case "antigravity":
+        case "agy":
+            return "Antigravity";
         default:
             return normalized
                 .split(/[-_\s]+/)

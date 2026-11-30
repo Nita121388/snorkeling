@@ -411,6 +411,8 @@ const ProviderDisplayLabels: Record<string, string> = {
     "gemini-cli": "Gemini",
     opencode: "OpenCode",
     pi: "Pi",
+    antigravity: "Antigravity",
+    agy: "Antigravity",
     cursor: "Cursor",
     copilot: "Copilot",
     aider: "Aider",

@@ -112,6 +112,20 @@ export function PiLogo() {
     );
 }
 
+export function AntigravityLogo() {
+    return (
+        <svg
+            className="h-4 w-4"
+            viewBox="0 0 24 24"
+            fill="currentColor"
+            aria-hidden="true"
+            xmlns="http://www.w3.org/2000/svg"
+        >
+            <path d="M12 2.2 3.8 20.8h3.4l1.9-4.5h5.8l1.9 4.5h3.4L12 2.2Zm0 6.1 1.9 4.7h-3.8L12 8.3Z" />
+        </svg>
+    );
+}
+
 /**
  * 「一键展开 / 全部收起」子会话的全局开关（方案见 design.md §1）。
  *

@@ -92,10 +92,11 @@ const (
 // session with the codex binary is a guaranteed wrong-agent launch, not a
 // reasonable default.
 var resumeCmdBySource = map[string]string{
-	aisessions.SourceClaude:   "claude",
-	aisessions.SourceCodex:    "codex",
-	aisessions.SourceOpenCode: "opencode",
-	aisessions.SourcePi:       "pi",
+	aisessions.SourceAntigravity: "agy",
+	aisessions.SourceClaude:      "claude",
+	aisessions.SourceCodex:       "codex",
+	aisessions.SourceOpenCode:    "opencode",
+	aisessions.SourcePi:          "pi",
 }
 
 // ResolveRestoreContext resolves what a resume of this session needs: the

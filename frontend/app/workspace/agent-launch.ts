@@ -64,6 +64,10 @@ export type AgentProfileManagementOption = AgentProfileOption & {
 export type AgentCommandResolver = (command: string, connection: string, cwd: string) => Promise<string>;
 
 const BuiltinAgentProfiles: Record<string, AgentProfileConfig> = {
+    antigravity: {
+        cmd: "agy",
+        modelflag: "--model",
+    },
     codex: {
         cmd: "codex",
         modelflag: "--model",
@@ -87,6 +91,7 @@ const BuiltinAgentProfiles: Record<string, AgentProfileConfig> = {
 };
 
 const BuiltinAgentProfileLabels: Record<string, string> = {
+    antigravity: "Antigravity",
     codex: "Codex",
     claude: "Claude Code",
     gemini: "Gemini",
@@ -404,13 +409,14 @@ export function getAllAgentProfileOptions(settings?: SettingsType): AgentProfile
 
 function resolveAgentProvider(settings?: SettingsType, cmd?: string): string {
     if (!isBlank(cmd)) {
-        return extractCommandBaseName(cmd!);
+        const base = extractCommandBaseName(cmd!);
+        return base === "agy" ? "antigravity" : base;
     }
     const defaultProfileName = isBlank(settings?.["agent:defaultprofile"])
         ? DefaultAgentProfile
         : settings?.["agent:defaultprofile"]?.trim().toLowerCase();
     if (!isBlank(defaultProfileName)) {
-        return defaultProfileName!;
+        return defaultProfileName! === "agy" ? "antigravity" : defaultProfileName!;
     }
     return DefaultAgentProfile;
 }

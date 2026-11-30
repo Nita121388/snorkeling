@@ -7,7 +7,7 @@ import {
 
 describe("agentStatusHookProvidersForInstall", () => {
     it("checks every supported provider in install order", () => {
-        expect(agentStatusHookProvidersForInstall()).toEqual(["codex", "claude", "opencode", "pi"]);
+        expect(agentStatusHookProvidersForInstall()).toEqual(["codex", "claude", "opencode", "pi", "antigravity"]);
     });
 });
 
@@ -64,7 +64,7 @@ describe("agentStatusHookStatusesNeedingInstall", () => {
             },
         } as SettingsType;
 
-        expect(agentStatusHookProvidersForInstall(settings)).toEqual(["claude", "pi"]);
+        expect(agentStatusHookProvidersForInstall(settings)).toEqual(["claude", "pi", "antigravity"]);
         expect(
             agentStatusHookProvidersForBlocks(
                 [

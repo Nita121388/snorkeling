@@ -380,6 +380,9 @@ func agentProviderName(profile agentcatalog.ProfileInfo) string {
 	for _, suffix := range []string{".exe", ".cmd", ".bat", ".ps1"} {
 		base = strings.TrimSuffix(base, suffix)
 	}
+	if base == "agy" {
+		return "antigravity"
+	}
 	if base != "" {
 		return base
 	}

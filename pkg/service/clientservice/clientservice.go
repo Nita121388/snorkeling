@@ -54,6 +54,7 @@ type candidateDir struct {
 // a plain exec.LookPath.
 var candidateDirSpecs = []candidateDir{
 	{homeRel: ".opencode/bin"},
+	{homeRel: ".gemini/antigravity-cli/bin"},
 	{homeRel: ".local/bin"},
 	{homeRel: "bin"},
 	{homeRel: ".npm-global/bin"},

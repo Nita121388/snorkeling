@@ -84,7 +84,17 @@ export function getAgentProviderKey(rawProvider: string): string {
     return p === "" ? "agent" : p;
 }
 
-const AGENT_TYPE_PROVIDERS = new Set(["agent", "pi", "codex", "opencode", "claude", "anthropic", "gemini"]);
+const AGENT_TYPE_PROVIDERS = new Set([
+    "agent",
+    "pi",
+    "codex",
+    "opencode",
+    "claude",
+    "anthropic",
+    "gemini",
+    "antigravity",
+    "agy",
+]);
 
 export type AgentModelIdentity = {
     provider: string;

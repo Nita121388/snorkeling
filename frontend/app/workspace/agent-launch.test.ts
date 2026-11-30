@@ -1114,4 +1114,26 @@ describe("agent profile disable toggle", () => {
         expect(reenabledClaude.claude).toBeUndefined();
         expect(reenabledClaude.codex).toEqual({ cmd: "codex", model: "gpt-5", disabled: true });
     });
+
+    it("detects built-in antigravity profile via agy and normalizes agent:provider to antigravity", () => {
+        const detection = getAgentProfileDetectionCommands({});
+        expect(detection.antigravity).toBe("agy");
+
+        const options = getAgentProfileOptions({}, { antigravity: "D:\\Apps\\agy\\bin\\agy.exe" });
+        expect(options).toEqual([
+            {
+                name: "antigravity",
+                label: "Antigravity",
+                cmd: "agy",
+                isDefault: false,
+            },
+        ]);
+
+        const blockDef = createDefaultAgentBlockDef(
+            { "agent:defaultprofile": "antigravity" } as SettingsType,
+            { inheritWorkspaceContext: false }
+        );
+        expect(blockDef.meta?.cmd).toBe("agy");
+        expect((blockDef.meta as Record<string, unknown>)["agent:provider"]).toBe("antigravity");
+    });
 });

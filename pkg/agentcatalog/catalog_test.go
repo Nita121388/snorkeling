@@ -220,6 +220,7 @@ func isolateAgentDirs(t *testing.T) string {
 	t.Setenv("OPENCODE_CONFIG_DIR", dir)
 	t.Setenv("XDG_STATE_HOME", dir)
 	t.Setenv("GEMINI_CONFIG_DIR", dir)
+	t.Setenv("ANTIGRAVITY_CLI_CONFIG_DIR", dir)
 	return dir
 }
 

@@ -579,6 +579,7 @@ function showNoDetectedAgentError() {
 }
 
 const AgentProfileColors: Record<string, string> = {
+    antigravity: "#4ea1f3",
     codex: "#74a7cb",
     claude: "#cc685c",
     gemini: "#8e7cc3",

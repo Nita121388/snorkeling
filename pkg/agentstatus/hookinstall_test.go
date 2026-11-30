@@ -456,14 +456,14 @@ func TestCheckHooksAllReturnsFourProviders(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CheckHooks(all) returned error: %v", err)
 	}
-	if len(result.Statuses) != 4 {
-		t.Fatalf("expected 4 provider statuses, got %d: %+v", len(result.Statuses), result)
+	if len(result.Statuses) != 5 {
+		t.Fatalf("expected 5 provider statuses, got %d: %+v", len(result.Statuses), result)
 	}
 	providers := map[string]bool{}
 	for _, status := range result.Statuses {
 		providers[status.Provider] = true
 	}
-	for _, want := range []string{HookTargetCodex, HookTargetClaude, HookTargetOpenCode, HookTargetPi} {
+	for _, want := range []string{HookTargetCodex, HookTargetClaude, HookTargetOpenCode, HookTargetPi, HookTargetAntigravity} {
 		if !providers[want] {
 			t.Fatalf("CheckHooks(all) missing provider %q", want)
 		}
@@ -577,5 +577,53 @@ func TestInstallOpenCodeHooksWritesPluralPluginsDirAndRichHooks(t *testing.T) {
 		if !strings.Contains(script, want) {
 			t.Fatalf("opencode plugin missing %q:\n%s", want, script)
 		}
+	}
+}
+
+func TestInstallAndCheckAntigravityHooks(t *testing.T) {
+	cliDir := filepath.Join(t.TempDir(), "antigravity-cli")
+	hooksDir := filepath.Join(t.TempDir(), "config")
+	if err := os.MkdirAll(cliDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(hooksDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	existingHooks := `{"my-custom-linter":{"PostToolUse":[{"matcher":"run_command","hooks":[{"type":"command","command":"echo ok"}]}]}}`
+	if err := os.WriteFile(filepath.Join(hooksDir, "hooks.json"), []byte(existingHooks), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(antigravityCliDirEnvVar, cliDir)
+	t.Setenv(antigravityHooksDirEnvVar, hooksDir)
+
+	res, err := InstallAntigravityHooks()
+	if err != nil {
+		t.Fatalf("InstallAntigravityHooks: %v", err)
+	}
+	if res.Provider != HookTargetAntigravity {
+		t.Fatalf("provider = %q, want %q", res.Provider, HookTargetAntigravity)
+	}
+
+	raw, err := os.ReadFile(filepath.Join(hooksDir, "hooks.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var parsed map[string]any
+	if err := json.Unmarshal(raw, &parsed); err != nil {
+		t.Fatalf("invalid hooks.json: %v", err)
+	}
+	if _, ok := parsed["my-custom-linter"]; !ok {
+		t.Fatalf("existing user hook my-custom-linter was clobbered: %s", string(raw))
+	}
+	if _, ok := parsed[antigravityHookEntryName]; !ok {
+		t.Fatalf("missing %s entry in hooks.json: %s", antigravityHookEntryName, string(raw))
+	}
+
+	statusRes, err := CheckHooks(HookTargetAntigravity)
+	if err != nil {
+		t.Fatalf("CheckHooks(antigravity): %v", err)
+	}
+	if len(statusRes.Statuses) != 1 || !statusRes.Statuses[0].Current || statusRes.Statuses[0].NeedsInstall {
+		t.Fatalf("expected antigravity hook current: %+v", statusRes)
 	}
 }
