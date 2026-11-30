@@ -406,3 +406,30 @@ export function getSpareTab(fullConfig: FullConfigType): WaveTabView {
         return new WaveTabView(fullConfig);
     }
 }
+
+// resetTabViewsForBackendRespawn is called right after a respawned wavesrv is
+// ready: the pre-loaded HotSpareTab renderer still holds the old (dead) random
+// port, so destroy it (the next getSpareTab recreates it against the new
+// port), and hand back the still-alive cached tab views so the caller can
+// refresh their sessions and reload each of them exactly once.
+export function resetTabViewsForBackendRespawn(): WaveTabView[] {
+    if (HotSpareTab != null) {
+        try {
+            console.log("respawn: destroying hot spare tab (stale endpoint)");
+            HotSpareTab.destroy();
+        } catch (e) {
+            console.log("respawn: error destroying hot spare tab", e);
+        }
+        HotSpareTab = null;
+    }
+    const aliveTabViews: WaveTabView[] = [];
+    for (const tabView of wcvCache.values()) {
+        if (tabView == null || tabView.isDestroyed) {
+            continue;
+        }
+        if (tabView.webContents != null && !tabView.webContents.isDestroyed()) {
+            aliveTabViews.push(tabView);
+        }
+    }
+    return aliveTabViews;
+}

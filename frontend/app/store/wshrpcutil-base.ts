@@ -130,6 +130,16 @@ function shutdownWshrpc() {
     globalWS?.shutdown();
 }
 
+// reconnectElectronWshrpc re-points the Electron main-process WS at the new
+// wavesrv endpoint after a respawn (the backend rebinds a random port).
+function reconnectElectronWshrpc(): void {
+    const newEndpoint = getWSServerEndpoint();
+    if (newEndpoint == null || globalWS == null) {
+        return;
+    }
+    globalWS.retargetAndReconnect(newEndpoint);
+}
+
 class UpstreamWshRpcProxy implements AbstractWshClient {
     recvRpcMessage(msg: RpcMessage): void {
         const wsMsg: WSRpcCommand = { wscommand: "rpc", message: msg };
@@ -137,4 +147,12 @@ class UpstreamWshRpcProxy implements AbstractWshClient {
     }
 }
 
-export { DefaultRouter, initElectronWshrpc, sendRpcCommand, sendRpcResponse, setDefaultRouter, shutdownWshrpc };
+export {
+    DefaultRouter,
+    initElectronWshrpc,
+    reconnectElectronWshrpc,
+    sendRpcCommand,
+    sendRpcResponse,
+    setDefaultRouter,
+    shutdownWshrpc,
+};

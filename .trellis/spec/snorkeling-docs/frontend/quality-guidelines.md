@@ -1164,3 +1164,13 @@ getNodeByBlockId 恒 null**——2026-11-27 实踩：Overview 看板关非当前
 - 空 tab（`blockids=[]`）不渲染 TileLayout，`registerTileLayout` 里的自愈永远不会跑；
   需要清理 dangling 时把入口放在 `TabContent` 挂载层，并做成 single-flight，避免与
   TileLayout 挂载路径并发清同一个节点。
+
+## wavesrv respawn 恢复链：端点/WS/AuthKey 三处缓存必须同步失效（2026-11-30, task 11-30-wavesrv-respawn-fix）
+
+wavesrv 每次启动绑定**新随机端口**并写 `process.env`；主进程任何在启动期缓存端点的代码都会锁死死端口。修复闪退链路后立下的硬规则：
+
+- **`frontend/util/endpoints.ts`**：主进程（`globalThis.window == null`）必须每次直读 `process.env`，不得用 `lazy()` memoize；渲染进程保留单次缓存（同步 IPC 昂贵，reload 后模块重建自动拿新端口）。**空值语义保持旧实现**（env 未设返回 `http://undefined` 字符串而非 null）——`wos.ts` 以 `webEndpoint == null → throw` 判定，返回 null 会把"未连接"升级成异常。
+- **Node `ws`（EventEmitter）必须挂 `error` 监听**：`wsutil.ts` 的主进程 socket 在 `emit("error")` 无监听时同步抛 uncaughtException → emain `setUserConfirmedQuit(true)+quit` → 整窗闪退。挂 `onerror` 只 dlog，重连一律由紧随其后的 `onclose` 驱动（backoff 状态机单点）。
+- **respawn 恢复顺序固定**（`reloadAllWaveWindows`）：`resetEndpointCache()` → 对去重后的全部活跃 session（defaultSession ∪ 各窗口 Tab ∪ wcvCache）重注册 X-AuthKey 注入（filter urls 捕获了旧端口）→ `reconnectElectronWshrpc()`（主进程 WS 换端点 + 重宣路由 + WPS 重订阅）→ reload 全部未销毁 webContents（按 id 去重）。`onSrvStartHook` 不得一次性清零（二次崩溃同样要恢复）；`proc.on("exit")` 必须 `proc === waveSrvProc` 才处理（旧进程迟到 exit 不许拉起第二个后端）。
+- **重连定时器回调要复查放弃状态**：`reconnect()` 里 setTimeout 回调执行时 `reconnectTimes > 20` 仍需跳过 connectNow，否则挂起的旧定时器会在永久放弃后复活死端口。
+- 真机验证杀 wavesrv 必须**先 `ps eww <pid>` 确认 env 指向 `.runcfg/<隔离 profile>`** 再动手，严禁按进程名盲杀（生产实例同名）。

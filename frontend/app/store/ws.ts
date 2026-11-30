@@ -47,6 +47,8 @@ class WSControl {
     eoOpts: ElectronOverrideOpts;
     noReconnect: boolean = false;
     onOpenTimeoutId: NodeJS.Timeout = null;
+    reconnectTimeoutId: NodeJS.Timeout = null;
+    pingIntervalId: NodeJS.Timeout = null;
 
     constructor(
         baseHostPort: string,
@@ -59,12 +61,34 @@ class WSControl {
         this.stableId = stableId;
         this.open = false;
         this.eoOpts = electronOverrideOpts;
-        setInterval(this.sendPing.bind(this), 5000);
+        this.pingIntervalId = setInterval(this.sendPing.bind(this), 5000);
     }
 
     shutdown() {
         this.noReconnect = true;
-        this.wsConn.close();
+        if (this.reconnectTimeoutId) {
+            clearTimeout(this.reconnectTimeoutId);
+            this.reconnectTimeoutId = null;
+        }
+        if (this.pingIntervalId) {
+            clearInterval(this.pingIntervalId);
+            this.pingIntervalId = null;
+        }
+        if (this.onOpenTimeoutId) {
+            clearTimeout(this.onOpenTimeoutId);
+            this.onOpenTimeoutId = null;
+        }
+        // respawn race: the socket may already be gone (never connected, or
+        // terminated by retargetAndReconnect before shutdown ran).
+        if (this.wsConn != null) {
+            const conn = this.wsConn;
+            this.wsConn = null;
+            try {
+                conn.close();
+            } catch (e) {
+                dlog("shutdown close error:", e);
+            }
+        }
     }
 
     connectNow(desc: string) {
@@ -91,8 +115,31 @@ class WSControl {
         this.wsConn.onclose = (e: CloseEvent) => {
             this.onclose(e);
         };
-        // turns out onerror is not necessary (onclose always follows onerror)
-        // this.wsConn.onerror = this.onerror;
+        // Node `ws` inherits EventEmitter: an unhandled 'error' event (e.g.
+        // ECONNREFUSED while wavesrv is restarting) throws synchronously as an
+        // uncaughtException and kills the Electron main process. The browser
+        // WebSocket only needs onclose (onerror always precedes it), but the
+        // Node socket must always have an 'error' listener.
+        const nodeConn = this.wsConn as any;
+        if (typeof nodeConn.on === "function" && typeof nodeConn.onerror !== "function") {
+            nodeConn.on("error", (err: Error) => {
+                this.onerror(err);
+            });
+        } else if (typeof this.wsConn.onerror !== "function") {
+            this.wsConn.onerror = (e: Event) => {
+                this.onerror(e);
+            };
+        }
+    }
+
+    onerror(err: unknown) {
+        // Never rethrow and never drive reconnect here: `onclose` always
+        // follows and owns the backoff state machine.
+        try {
+            dlog("connection error:", err instanceof Error ? err.message : String(err));
+        } catch (e) {
+            // dlog must never throw during a transport failure.
+        }
     }
 
     reconnect(forceClose?: boolean) {
@@ -101,7 +148,7 @@ class WSControl {
         }
         if (this.open) {
             if (forceClose) {
-                this.wsConn.close(); // this will force a reconnect
+                this.wsConn?.close(); // this will force a reconnect
             }
             return;
         }
@@ -121,9 +168,65 @@ class WSControl {
         if (timeout > 0) {
             dlog(sprintf("sleeping %ds", timeout));
         }
-        setTimeout(() => {
+        if (this.reconnectTimeoutId) {
+            clearTimeout(this.reconnectTimeoutId);
+        }
+        this.reconnectTimeoutId = setTimeout(() => {
+            this.reconnectTimeoutId = null;
+            // The give-up verdict may have landed between scheduling and firing
+            // (e.g. many failed attempts while wavesrv was down); re-check so a
+            // stale retry cannot resurrect the dead endpoint.
+            if (this.reconnectTimes > 20) {
+                dlog("reconnect timer fired after giving up; skipping");
+                return;
+            }
             this.connectNow(String(this.reconnectTimes));
         }, timeout * 1000);
+    }
+
+    // retargetAndReconnect is called by the Electron main process right after a
+    // respawned wavesrv reports its new random port. It swaps the endpoint,
+    // clears the backoff/give-up state, detaches the dead socket and connects to
+    // the new backend immediately. `onopen` then re-runs every registered
+    // reconnect handler (RPC route re-announce + WPS resubscribe).
+    retargetAndReconnect(newBaseHostPort: string) {
+        if (newBaseHostPort != null) {
+            this.baseHostPort = newBaseHostPort;
+        }
+        this.noReconnect = false;
+        this.reconnectTimes = 0;
+        this.open = false;
+        this.opening = false;
+        if (this.reconnectTimeoutId) {
+            clearTimeout(this.reconnectTimeoutId);
+            this.reconnectTimeoutId = null;
+        }
+        if (this.onOpenTimeoutId) {
+            clearTimeout(this.onOpenTimeoutId);
+            this.onOpenTimeoutId = null;
+        }
+        const oldConn = this.wsConn;
+        if (oldConn != null) {
+            // Detach handlers so a late close/error from the dead socket cannot
+            // drive the state machine; keep the Node error listener in place so
+            // a late ECONNREFUSED never becomes an uncaughtException.
+            oldConn.onopen = null;
+            oldConn.onmessage = null;
+            oldConn.onclose = null;
+            const anyConn = oldConn as any;
+            try {
+                if (typeof anyConn.terminate === "function") {
+                    anyConn.terminate();
+                } else {
+                    oldConn.close();
+                }
+            } catch (e) {
+                dlog("retarget: old socket close error:", e);
+            }
+        }
+        this.wsConn = null;
+        dlog("retargeting connection to", this.baseHostPort);
+        this.connectNow("wavesrv-respawn");
     }
 
     onclose(event: CloseEvent) {
@@ -200,7 +303,17 @@ class WSControl {
         if (!this.open) {
             return;
         }
-        this.wsConn.send(JSON.stringify({ type: "ping", stime: Date.now() }));
+        const conn = this.wsConn as any;
+        // The backend can die between the open flag being set and the ping
+        // tick; a raw send would throw "WebSocket is not open".
+        if (conn == null || (typeof conn.readyState === "number" && conn.readyState !== 1)) {
+            return;
+        }
+        try {
+            conn.send(JSON.stringify({ type: "ping", stime: Date.now() }));
+        } catch (e) {
+            dlog("ping failed:", e);
+        }
     }
 
     sendMessage(data: WSCommandType) {

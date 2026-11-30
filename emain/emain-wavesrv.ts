@@ -4,8 +4,12 @@
 import * as electron from "electron";
 import * as child_process from "node:child_process";
 import * as readline from "readline";
-import { WebServerEndpointVarName, WSServerEndpointVarName } from "../frontend/util/endpoints";
-import { AuthKey, WaveAuthKeyEnv } from "./authkey";
+import {
+    resetEndpointCache,
+    WebServerEndpointVarName,
+    WSServerEndpointVarName,
+} from "../frontend/util/endpoints";
+import { AuthKey, WaveAuthKeyEnv, refreshAuthKeyRequestInjection } from "./authkey";
 import { getForceQuit, getGlobalIsQuitting, getUserConfirmedQuit, setForceQuit, setUserConfirmedQuit } from "./emain-activity";
 import { getAllWaveWindows } from "./emain-window";
 import {
@@ -25,6 +29,8 @@ import {
     WaveAppPathVarName,
     WaveAppResourcesPathVarName,
 } from "./emain-util";
+import { resetTabViewsForBackendRespawn } from "./emain-tabview";
+import { reconnectElectronWshrpc } from "../frontend/app/store/wshrpcutil-base";
 import { isQuittingForUpdate, updater } from "./updater";
 
 let isWaveSrvDead = false;
@@ -75,6 +81,14 @@ let onSrvStartHook: (() => void) | null = null;
 // handlesSrvExit decides between "normal quit path" and "abnormal death →
 // respawn". Called from the child process exit event.
 function handleSrvExit() {
+    // Idempotence guard: while a respawn is already in flight, any further exit
+    // events (duplicates, or a late one from an already-replaced proc that
+    // slipped past the proc identity check) must not schedule a second
+    // concurrent launchWaveSrv.
+    if (respawnInFlight) {
+        console.log("wavesrv exit ignored: respawn already in flight");
+        return;
+    }
     if (updater?.status == "installing" || isQuittingForUpdate()) {
         return;
     }
@@ -176,9 +190,16 @@ function launchWaveSrv(opts: { isRespawn?: boolean } = {}): Promise<boolean> {
         env: envCopy,
     });
     proc.on("exit", (e) => {
-        // The exit handler is registered per-launch; on respawns, let the
-        // shared handleSrvExit decide (it distinguishes quit vs. another
-        // abnormal death and applies the rate limit).
+        // The exit handler is registered per-launch, but a replaced proc can
+        // still deliver a late exit event; only the currently-tracked wavesrv
+        // proc may drive the shared exit decision, otherwise a late exit would
+        // spawn yet another backend next to the healthy respawned one.
+        if (proc !== waveSrvProc) {
+            console.log("ignoring exit event from replaced wavesrv proc");
+            return;
+        }
+        // On exits the shared handleSrvExit decides: it distinguishes quit vs.
+        // another abnormal death and applies the rate limit.
         handleSrvExit();
     });
     proc.on("spawn", (e) => {
@@ -223,11 +244,10 @@ function launchWaveSrv(opts: { isRespawn?: boolean } = {}): Promise<boolean> {
             if (opts.isRespawn) {
                 isWaveSrvDead = false;
                 console.log("wavesrv respawn ready; reloading windows");
-                const hook = onSrvStartHook;
-                onSrvStartHook = null;
-                if (hook != null) {
-                    hook();
-                }
+                // Persistent hook: fire it on EVERY respawn (not one-shot),
+                // otherwise the second crash would restart the backend but
+                // leave stale windows/main-process WS pointing at dead ports.
+                onSrvStartHook?.();
             }
             return;
         }
@@ -306,14 +326,51 @@ export function getRespawnLimitsForTest(): {
 
 /** reloadAllWaveWindows refreshes every renderer so endpoint caches reset. */
 export function reloadAllWaveWindows(): void {
+    // Strict recovery order after a wavesrv respawn (the backend rebinds a new
+    // random port):
+    //   1. reset the shared endpoint cache (belt-and-braces: the main process
+    //      reads process.env live now, but the reset keeps semantics explicit)
+    //   2. re-register the X-AuthKey webRequest injection for every live session
+    //      (the captured filter URLs still pointed at the dead port)
+    //   3. re-point the main-process WSControl at the new endpoint (re-announces
+    //      RPC routes + resubscribes WPS)
+    //   4. reload every non-destroyed tab webContents (window tabs ∪ cached
+    //      tab views, deduped) so renderers re-read the new port
+    resetEndpointCache();
+    const sessions = new Set<Electron.Session>();
+    sessions.add(electron.session.defaultSession);
+    const webContentsToReload: Electron.WebContents[] = [];
+    const seenWebContentsIds = new Set<number>();
+    const collectTabView = (tabView: { webContents: Electron.WebContents }) => {
+        if (tabView?.webContents == null || tabView.webContents.isDestroyed()) {
+            return;
+        }
+        if (!seenWebContentsIds.has(tabView.webContents.id)) {
+            seenWebContentsIds.add(tabView.webContents.id);
+            webContentsToReload.push(tabView.webContents);
+        }
+        sessions.add(tabView.webContents.session);
+    };
     for (const w of getAllWaveWindows()) {
         if (w == null || w.isDestroyed()) {
             continue;
         }
         for (const tabView of w.allLoadedTabViews.values()) {
-            if (!tabView.webContents.isDestroyed()) {
-                tabView.webContents.reload();
-            }
+            collectTabView(tabView);
+        }
+    }
+    // Destroy the stale hot-spare tab (its renderer holds the dead port) and
+    // collect the still-alive cached tab views.
+    for (const cachedTabView of resetTabViewsForBackendRespawn()) {
+        collectTabView(cachedTabView);
+    }
+    refreshAuthKeyRequestInjection(sessions);
+    reconnectElectronWshrpc();
+    for (const webContents of webContentsToReload) {
+        try {
+            webContents.reload();
+        } catch (e) {
+            console.log("respawn reload error", e);
         }
     }
 }

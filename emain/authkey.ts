@@ -21,3 +21,19 @@ export function configureAuthKeyRequestInjection(session: Electron.Session) {
         callback({ requestHeaders: details.requestHeaders });
     });
 }
+
+// refreshAuthKeyRequestInjection re-registers the X-AuthKey injection for every
+// active session after a wavesrv respawn: the filter was captured with the old
+// (now dead) random port, and without a refresh every reloaded tab would get
+// 401-rejected by the new backend. Calling onBeforeSendHeaders again on the
+// same session replaces the previous listener, so no explicit removal exists.
+export function refreshAuthKeyRequestInjection(sessions: Iterable<Electron.Session>): void {
+    const seen = new Set<Electron.Session>();
+    for (const session of sessions) {
+        if (session == null || seen.has(session)) {
+            continue;
+        }
+        seen.add(session);
+        configureAuthKeyRequestInjection(session);
+    }
+}

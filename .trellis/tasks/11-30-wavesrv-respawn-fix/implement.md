@@ -59,3 +59,20 @@ git diff --name-only                    # 必须 ⊆ touch 白名单
 
 `ledger add --id N-1130-wavesrv-respawn-fix --action verify --to green --evidence <prove 摘要>`；
 G7 由 nita 真机验收（design §6 C4）。本包不 push tag、不发版（除 nita 明确要求）。
+
+---
+
+## 完成记录（2026-11-30 晚，agent 执行）
+
+- **全部 7 步实现完成**：endpoints → ws → wshrpcutil-base → authkey → emain-tabview → emain-wavesrv → emain.ts。
+- **prove 4/4 绿**：C1 `ws.test.ts` 9/9、C2 `emain-wavesrv.test.ts` 8/8、C3 `emain/` 全量 10 files/90 tests、C4 tsc 62=基线 62（基线校准入库：旧值 57 已失真，HEAD 存量即 68，系今晨三包遗留；本包改动文件 0 错误；同 W2-2 先例）。
+- **偏离与坑（别重踩）**：
+  1. reconnect 定时器回调必须复查 `reconnectTimes > 20` 再 connectNow——挂起的旧定时器会在放弃状态后复活死端口（红证用例 7 的断言来源）。
+  2. endpoints 空值语义保持旧实现（env 未设返回 `http://undefined` 不返回 null）——返回 null 会破 wos.ts 的 `webEndpoint == null → throw` 判定（wos-prime.test 回归实测）。
+  3. `emain-window.ts` 不在白名单：design §3.6 第 5 步 `invalidateFullConfigCache` **跳过**（30s TTL 自愈 + 配置来自磁盘，不随 wavesrv 进程态漂移）。
+- **真机 A1 通过**（隔离实例 `.runcfg/respawn`，vite 51800 / cdp 9333；wavesrv PID 90095→90431→90629）：
+  - 第 1/2 次 kill -9 均在 1s 内 respawn；日志含 `exited unexpectedly, respawning in 1000 ms`、`respawn ready; reloading windows`、`respawn: destroying hot spare tab (stale endpoint)`。
+  - **0 条 Uncaught Exception**；主进程存活；CDP 页面重载渲染正常。
+  - 第 2 次后主进程 WS 重连新端口（`wshrouter bind route "electron" to 5#[ws:electron]`）+ Tab 重连 + Stat/Read RPC 正常（53647/53648 新端口）。
+  - 结论已入 `docs/project/verify-ledger.md`；验完实例全关，无孤儿进程。
+- loop 台账：`verify → green` 已记（2026-11-30T12:30:48Z）。

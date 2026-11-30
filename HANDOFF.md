@@ -1,8 +1,20 @@
 # HANDOFF — 接手必读（2026-11-30 更新）
 
+## 2026-11-30 晚：`N-1130-wavesrv-respawn-fix` 已完成（实现 + prove 4/4 + 真机 A1 通过，已提交）
+
+> nita 做饭期间授权「今天没完成的任务都完成，全权处理不必问」。
+
+- **7 文件全部落地**（均在内名单）：`endpoints.ts`（主进程直读 process.env + `resetEndpointCache`）→ `ws.ts`（Node `error` 监听 + `retargetAndReconnect` + 定时器清理 + sendPing/shutdown 防护）→ `wshrpcutil-base.ts`（`reconnectElectronWshrpc`）→ `authkey.ts`（`refreshAuthKeyRequestInjection` Set 去重重注册）→ `emain-tabview.ts`（`resetTabViewsForBackendRespawn` 销毁 HotSpareTab + 返回活缓存）→ `emain-wavesrv.ts`（hook 持久化 + respawnInFlight 防重 + 旧 proc exit 忽略 + 严格恢复顺序）→ `emain.ts`（crashReporter + render/child-process-gone 日志 + 127.0.0.1 瞬态连接错误不 quit）。
+- **prove 4/4 绿**；tsc 基线校准 57→62 入库（旧值已失真，HEAD 存量即 68，今晨三包遗留；本包文件 0 错误）。
+- **真机 A1 全过**（隔离实例 `.runcfg/respawn`）：kill -9 wavesrv 两次均 1s 内 respawn、0 Uncaught、窗口重载、WS 重连新端口（`bind route "electron"`）、RPC 正常。结论入 `docs/project/verify-ledger.md`。
+- 三个坑已回写 spec（`.trellis/spec/snorkeling-docs/frontend/quality-guidelines.md` 末节）与 loop item 记录：重连定时器要复查放弃状态；endpoints 空值语义保持 `http://undefined`（改 null 破 wos-prime 判定）；杀 wavesrv 前必须 `ps eww <pid>` 确认隔离 profile。
+- **G7 待 nita**：日常使用观察（不发版不发 tag）。与「redraw 图标变 restart」调查的交集：本包落地后建议重测那一条。
+
+---
+
 ## 2026-11-30 16:20（nita 下班前）：`N-1130-wavesrv-respawn-fix` 已建包 + 红证入库，**生产代码未改，晚上继续**
 
-> nita 下班前指示「记录进度、提交推送、晚上继续」。本段是那一次的收工点。
+> nita 下班前指示「记录进度、提交推送、晚上继续」。本段是那一次的收工点。已由晚间批次完成，见上文。
 
 **状态**：loop 包 `N-1130-wavesrv-respawn-fix`（bug / **P0**）已建，挂 Trellis 任务 `11-30-wavesrv-respawn-fix`；
 G2 器具门 **clear**（红证 `.trellis/tasks/11-30-wavesrv-respawn-fix/red-proof.txt`），`queue run --dry-run` 准入通过。

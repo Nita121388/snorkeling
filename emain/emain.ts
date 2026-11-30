@@ -375,6 +375,22 @@ process.on("uncaughtException", (error) => {
         return;
     }
 
+    // Second line of defense (root fix lives in ws.ts: the Node `ws` socket
+    // always carries an 'error' listener): a transient transport error against
+    // the local wavesrv loopback (ECONNREFUSED/ECONNRESET/EPIPE on 127.0.0.1)
+    // must never translate into a full app quit — wavesrv respawns with a new
+    // random port and everything recovers. Without this, a dead backend turned
+    // every reconnect attempt into an "Uncaught Exception → quit" window flash.
+    const msg = error?.message ?? "";
+    const errCode = (error as NodeJS.ErrnoException)?.code;
+    if (
+        (errCode === "ECONNREFUSED" || errCode === "ECONNRESET" || errCode === "EPIPE") &&
+        msg.includes("127.0.0.1")
+    ) {
+        console.log("Ignoring transient local-backend connection error:", errCode, msg);
+        return;
+    }
+
     caughtException = true;
     console.log("Uncaught Exception, shutting down: ", error);
     console.log("Stack Trace:", error.stack);
@@ -398,6 +414,32 @@ globalEvents.on("windows-updated", () => {
 });
 
 async function appMain() {
+    // Local-only Crashpad dumps: without this, a main-process native crash
+    // leaves no trace at all (two of the three 2026-11-30 OOM crashes vanished
+    // with zero logs and zero dumps). No upload; reports land under
+    // <userData>/Crashpad/reports for post-mortem debugging.
+    try {
+        electron.crashReporter.start({ uploadToServer: false, compress: false });
+    } catch (e) {
+        console.log("crashReporter.start failed", e);
+    }
+    // Log renderer/child process deaths into waveapp.log so a vanishing
+    // window or helper process is diagnosable from the log alone.
+    electronApp.on("render-process-gone", (_event, webContents, details) => {
+        console.log("render-process-gone", {
+            webContentsId: webContents?.id,
+            reason: details?.reason,
+            exitCode: details?.exitCode,
+        });
+    });
+    electronApp.on("child-process-gone", (_event, details) => {
+        console.log("child-process-gone", {
+            type: details?.type,
+            reason: details?.reason,
+            exitCode: details?.exitCode,
+            name: details?.name,
+        });
+    });
     // Set disableHardwareAcceleration as early as possible, if required.
     const launchSettings = getLaunchSettings();
     // Initialize main-process i18n before any menu construction — `makeAndSetAppMenu()`
