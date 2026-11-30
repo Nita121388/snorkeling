@@ -109,3 +109,34 @@ hover 前很难区分「重绘」与「重启」，视觉上会被读成"变了"
 - 判据草案：单测 —— `shellProcStatus === "init"` 且后端返回存活的 controller status 时，
   header 按钮不产生 `ControllerDestroyCommand`；`GetControllerStatus` reject 时
   `shellProcStatus` 不得被当作"确认可重启"。
+
+---
+
+## 6. 重测分析（2026-11-30 晚，N-1130-wavesrv-respawn-fix 落地后，commit 75bc3b4d0）
+
+N-1130 已落地（实现 + prove 4/4 + 真机 A1 隔离实例验证通过，见
+`docs/project/verify-ledger.md` 2026-11-30 20:26 行）。对本条报障的触发面影响：
+
+**已消除的大头**：
+
+1. respawn 后主进程 WS 现在会重连新端口（`retargetAndReconnect` + `bind route "electron"`，
+   A1 实测），`connStatus` 不再长期掉线——`endIconButtons` 的 `connStatus != "connected"`
+   守卫不再长期隐藏按钮后又闪回。
+2. AuthKey 注入会随新端口重注册（修复前新端口的请求金 401，重载的 renderer 也拿不到数据）。
+3. respawn 必然 reload 窗口 → renderer 全量重建 → 块模型重新初始化时重新拉
+   `GetControllerStatus`，version 单调守卫随模型重建归零（旧渲染器卡旧 version 的死角消失）。
+
+**C1 残留（未修复，仍可触发）**：
+
+- `term-model.ts:596` `GetControllerStatus(blockId).then(...)` **仍无 `.catch`**：renderer
+  reload 后与后端的启动竞态期（wavesrv 刚 ready、块尚未恢复）若首次拉取 reject，
+  `shellProcFullStatus` 停留 null → `shellProcStatus = "init"` → 右端显示 ▶ Start →
+  点它就是 `forceRestartController()` = 杀 agent 重启（与 31c664236 修的 Enter 路径同根因）。
+- `updateShellProcStatus` 的 version 单调守卫在**未 reload 的长驻 renderer**（远程连接、
+  窗口最小化等 reload 未及的场景）下仍不自愈。
+
+**结论**：触发面从「每次 wavesrv 重启/断连都可能」缩小到「reload 后启动竞态 + 长驻
+renderer 事件丢失」两个窄窗口。S1（init 不直接 forceRestart，先复核或走确认弹窗）与
+S2（GetControllerStatus 补 .catch + 重连补拉）的修复建议维持有效，等 nita 拍板建包
+（bug / P1，touch 见 §5）。真 agent 会话下的 header 行为观察归 G7（nita 日常使用中观察：
+respawn/断连恢复后 agent 块右上角是否出现 ▶「Click to Start Command」）。
