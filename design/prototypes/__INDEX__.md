@@ -39,6 +39,7 @@
 - `commontext/commontext-send-agent-block/` — 同步状态：● 已落地（2026-11-10，`frontend/app/commontext/commontext-send-button.tsx` + `pending-input.ts` + `term.tsx`）
 - `commontext/commontext-send-compact/` — 同步状态：◐ 部分落地（2026-11-18，A 档常显 + 目录候选随 Tab；B 折叠档未实现）
 - `commontext/notebook-unify/` — 同步状态：▲ 设计活跃（2026-11-30，未实现）｜CommonText × Session Note 融合为「随手记」。**F 一框流**为唯一用户面（一个捕获框 + 时间流，零决策捕获、归属自动盖章、`#` 自动成标签、未整理弱计数、回顾抽屉）；A–E（统一 scope / 收件箱 / 双轨桥接 / 便笺贴纸 / AI 备忘流）退为内部决策参考；`smoke.mjs` 入库（24 项断言，当前 20 PASS / 4 待修，见 README 进度快照）｜跨域：aisessions note（见该域 `session-note-*` 镜像源）
+- `commontext/commontext-emoji-select/` — 同步状态：▲ 设计活跃（2026-11-30，等 nita 拍板 Q1）｜CommonText 三个 emoji 入口候选：列表行 emoji 槽（Q1a 主推荐，写 `CommonTextItem.emoji`）+ 详情头 PageIconSlot 对照（已实现）+ 发送目标卡 emoji（Q1b，读会话 emoji 同源显示面）；picker 与右键搜索词编辑器 1:1 镜像真实组件；关联任务 .trellis/tasks/11-30-emoji-external-surface｜镜像源：commontext-compose-modal.tsx, commontext-page-icon.tsx, commontext-send-button.tsx, emoji-picker.tsx
 - `commontext/commontext-search-virtual.html` — （单文件原型）
 
 ## connections-settings
@@ -77,6 +78,7 @@
 - `overview-dashboard/agent-card-hierarchy/` — 同步状态：▲ 设计活跃（2026-11-22）｜属性行去名字前缀（select/status 胶囊、单 emoji 直显）+ 卡面浮起（表面色/阴影/hover 抬升）+ 卡内四段层次（度量轨上抬分割线）｜变体 A 卡面浮起 / B + 状态左轨，暗/亮双主题｜镜像源：overview-board.tsx, overview-board-model.ts, session-overview.scss
 - `overview-dashboard/overview-add-agent-card/` — 同步状态：● 已落地（2026-11-20，overview-add-agent{,-modal} + board/panel 接线）｜Tab 分组看板底部「＋ 新建」占位卡 → 居中弹窗（chrome 与 New Agent 弹窗同款：profile chip 行 + 模型框 + 可滚动路径候选列表）→ 建块入该 Tab｜镜像源：frontend/app/session-overview/overview-board.tsx, session-overview.tsx, commontext-send-button.tsx
 - `overview-dashboard/overview-group-views/` — 同步状态：（待确认）
+- `overview-dashboard/overview-emoji-select/` — 同步状态：▲ 设计活跃（2026-11-30，等 nita 拍板 Q2）｜Overview 两个缺 emoji 入口的原型：看板卡 emoji 热区（agent 卡现状对照 + Q2 非 agent 卡变体开关）+ 新建 Agent 弹窗顶部 PageIconSlot 式 emoji 槽（随 `AgentLaunchRequest.emoji` 创建链路）；picker 与右键搜索词编辑器 1:1 镜像真实组件；关联任务 .trellis/tasks/11-30-emoji-external-surface｜镜像源：overview-board.tsx, overview-add-agent-modal.tsx, emoji-picker.tsx, commontext-page-icon.tsx
 - `overview-dashboard/overview-kanban/` — 
 - `overview-dashboard/tab-group-more-actions/` — 同步状态：▲ 设计活跃（2026-11-24，等 nita 拍板）｜**Overview 分区模型**：用「打开的 Tab / 更多 Tab（默认折叠一行入口）」两段替代右上角「本次打开的 Tab」过滤按钮；配套组头右键「收藏到更多 / 查看更多」+ Tab 栏「更多」下拉「★ 已收藏」分区；含三视图影响矩阵与 D1–D6｜镜像源：session-overview.tsx, overview-tab-groups.ts, overview-board.tsx, session-overview-model.ts, tab-more-menu.tsx, tab-more-model.ts, tab-collapse-state.ts, emain/tab-collapse-store.ts
 

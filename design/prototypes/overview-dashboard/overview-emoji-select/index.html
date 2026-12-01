@@ -1,0 +1,776 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Overview · emoji 选择原型（看板卡热区 + 新建 Agent 弹窗）</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+<style>
+  /* ============================================================
+     镜像源：
+       frontend/app/session-overview/overview-board.tsx          (BoardAvatar emoji 热区 / 卡结构)
+       frontend/app/session-overview/overview-add-agent-modal.tsx (新建弹窗 chrome)
+       frontend/app/element/block-editor/components/emoji-picker.tsx (picker + 右键 alias 编辑器)
+       frontend/app/commontext/commontext-page-icon.tsx          (PageIconSlot 槽模式)
+       frontend/app/element/markdown-transform/emoji-aliases.ts    (aliases 数据层)
+     本原型聚焦「emoji 选择入口」：看板卡热区（含 Q2 非 agent 卡变体）+ 新建弹窗 emoji 槽。
+     ============================================================ */
+  :root {
+    --bg: #222222;
+    --fg: #f7f7f7;
+    --secondary: rgb(195, 200, 194);
+    --muted: rgb(140, 145, 140);
+    --accent: rgb(88, 193, 66);
+    --accent-hover: rgb(118, 223, 96);
+    --border: rgba(255, 255, 255, 0.16);
+    --border-soft: rgba(255, 255, 255, 0.08);
+    --modal-bg: #2a2a2a;
+    --panel: #141618;
+    --hover-bg: rgba(255, 255, 255, 0.06);
+    --surface-soft: rgba(255, 255, 255, 0.04);
+    --highlight-bg: rgba(88, 193, 66, 0.12);
+    --danger: #e5534b;
+    --font-mono: "Hack", "JetBrains Mono", "Consolas", monospace;
+    --font-sans: "Inter", -apple-system, "Segoe UI", "PingFang SC", sans-serif;
+  }
+  [data-theme="light"] {
+    --bg: #ebe5d9;
+    --fg: #4c3924;
+    --secondary: #675033;
+    --muted: #777167;
+    --accent: #a76fca;
+    --accent-hover: #955ab8;
+    --border: #ded8ca;
+    --border-soft: #e6e0d2;
+    --modal-bg: #fffdf8;
+    --panel: #faf7f0;
+    --hover-bg: rgba(167, 111, 202, 0.10);
+    --surface-soft: #f0ede6;
+    --highlight-bg: rgba(167, 111, 202, 0.20);
+    --danger: #c93c37;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font: 14px/1.5 var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    padding: 20px 22px 100px;
+  }
+
+  /* ── 顶栏 ───────────────────────────────── */
+  .topbar {
+    display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+    padding: 0 0 14px; border-bottom: 1px solid var(--border-soft); margin-bottom: 22px;
+  }
+  .brand { display: flex; align-items: baseline; gap: 10px; flex: 1; min-width: 320px; }
+  .brand h1 { font-size: 15px; font-weight: 600; margin: 0; letter-spacing: .2px; }
+  .brand .sub { font-size: 12px; color: var(--muted); }
+  .brand .sub code {
+    font-family: var(--font-mono); font-size: 11px;
+    background: var(--surface-soft); padding: 1px 5px; border-radius: 4px;
+  }
+  .controls { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+  .toggle { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; color: var(--secondary); cursor: pointer; user-select: none; }
+  .toggle input { accent-color: var(--accent); }
+  .seg { display: inline-flex; background: var(--surface-soft); border: 1px solid var(--border-soft); border-radius: 7px; padding: 2px; }
+  .seg button {
+    appearance: none; border: 0; background: transparent; color: var(--secondary);
+    font: inherit; font-size: 12px; padding: 5px 10px; border-radius: 5px; cursor: pointer;
+  }
+  .seg button.active { background: var(--modal-bg); color: var(--fg); box-shadow: 0 1px 2px rgba(0,0,0,.25); }
+
+  h2.sec { font-size: 13px; font-weight: 600; color: var(--secondary); margin: 26px 0 4px; }
+  p.sec-sub { font-size: 12px; color: var(--muted); margin: 0 0 12px; }
+
+  /* ── 看板列（镜像 overview-board 列结构，简化） ── */
+  .board { display: flex; gap: 16px; align-items: flex-start; }
+  .column {
+    width: 340px; background: var(--panel);
+    border: 1px solid var(--border-soft); border-radius: 12px; padding: 10px;
+  }
+  .column-head {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 12px; color: var(--muted); padding: 2px 4px 10px;
+  }
+  .column-head .count {
+    background: var(--surface-soft); border-radius: 9px; padding: 0 7px; font-size: 11px;
+    color: var(--secondary);
+  }
+  .card {
+    position: relative;
+    background: var(--modal-bg);
+    border: 1px solid var(--border-soft);
+    border-radius: 10px;
+    padding: 10px 12px;
+    margin-bottom: 8px;
+    cursor: pointer;
+    transition: border-color .12s ease, transform .12s ease;
+  }
+  .card:hover { border-color: var(--border); }
+  .card.is-entering { animation: card-enter .38s cubic-bezier(.2,.8,.3,1); }
+  @keyframes card-enter {
+    from { opacity: 0; transform: translateY(10px) scale(.97); }
+    to   { opacity: 1; transform: none; }
+  }
+  .card-head { display: flex; align-items: center; gap: 9px; min-height: 28px; }
+  .card-title {
+    font-size: 13px; font-weight: 550; flex: 1; overflow: hidden;
+    text-overflow: ellipsis; white-space: nowrap;
+  }
+  .card-preview { font-size: 11.5px; color: var(--muted); margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 10.5px; padding: 1.5px 8px; border-radius: 999px;
+    background: var(--surface-soft); color: var(--secondary); border: 1px solid var(--border-soft);
+    white-space: nowrap;
+  }
+  .chip.run { background: var(--highlight-bg); color: var(--accent); border-color: transparent; }
+
+  /* emoji 头像热区（镜像 BoardAvatar + onPickEmoji） */
+  .avatar {
+    width: 28px; height: 28px; border-radius: 8px; flex: none;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 17px; line-height: 1; cursor: pointer;
+    background: var(--surface-soft); border: 1px solid transparent;
+    transition: border-color .12s ease, background .12s ease;
+  }
+  .avatar:hover { border-color: var(--accent); background: var(--hover-bg); }
+  .avatar.fallback { color: var(--muted); font-size: 12px; font-weight: 600; }
+  .avatar.ghost { border-style: dashed; opacity: 0; }
+  .card:hover .avatar.ghost { opacity: .75; }
+  .avatar.small { width: 24px; height: 24px; font-size: 14px; border-radius: 7px; }
+
+  /* ＋ 新建占位卡 */
+  .add-card {
+    border: 1px dashed var(--border); border-radius: 10px;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 12px; color: var(--muted); font-size: 12.5px; cursor: pointer;
+    transition: color .12s, border-color .12s, background .12s;
+  }
+  .add-card:hover { color: var(--accent); border-color: var(--accent); background: var(--highlight-bg); }
+
+  /* ── 居中弹窗（镜像 Modal + hero-launch-window chrome） ── */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 500;
+    display: none; align-items: center; justify-content: center;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    width: 560px; max-width: calc(100vw - 48px);
+    background: var(--modal-bg); border: 1px solid var(--border);
+    border-radius: 14px; box-shadow: 0 18px 50px rgba(0,0,0,.4);
+    overflow: hidden; animation: modal-in .18s ease;
+  }
+  @keyframes modal-in { from { opacity: 0; transform: translateY(8px) scale(.985); } to { opacity: 1; transform: none; } }
+  .modal-head {
+    display: flex; align-items: center; gap: 12px; padding: 14px 18px 0;
+  }
+  .modal-title { font-size: 14px; font-weight: 600; }
+  .modal-body { padding: 12px 18px 16px; }
+  .modal-foot {
+    display: flex; justify-content: flex-end; gap: 8px;
+    padding: 12px 18px; border-top: 1px solid var(--border-soft);
+  }
+  .btn {
+    appearance: none; font: inherit; font-size: 12.5px; border-radius: 8px;
+    padding: 6px 16px; cursor: pointer; border: 1px solid var(--border-soft);
+    background: var(--surface-soft); color: var(--fg);
+  }
+  .btn:hover { background: var(--hover-bg); }
+  .btn.primary { background: var(--accent); border-color: transparent; color: #10230c; font-weight: 600; }
+  [data-theme="light"] .btn.primary { color: #fff; }
+  .btn.primary:hover { background: var(--accent-hover); }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+
+  .field-label { font-size: 11px; color: var(--muted); margin: 12px 0 6px; }
+  .chips { display: flex; gap: 7px; flex-wrap: wrap; }
+  .chip-select {
+    position: relative; display: inline-flex; align-items: center; gap: 7px;
+    font-size: 12.5px; padding: 5px 12px; border-radius: 8px; cursor: pointer;
+    border: 1px solid var(--border-soft); background: var(--surface-soft); color: var(--secondary);
+    transition: all .1s ease;
+  }
+  .chip-select:hover { background: var(--hover-bg); }
+  .chip-select.selected { background: var(--highlight-bg); color: var(--fg); border-color: transparent; }
+  .chip-select.selected::before {
+    content: ""; position: absolute; left: 0; top: 20%; bottom: 20%; width: 2px;
+    background: var(--accent); border-radius: 2px;
+  }
+  .model-input {
+    width: 100%; height: 28px; font: inherit; font-size: 12.5px;
+    background: var(--surface-soft); color: var(--fg);
+    border: 1px solid var(--border-soft); border-radius: 8px; padding: 0 10px;
+  }
+  .model-input:focus { outline: 1px solid var(--accent); }
+  .paths {
+    border: 1px solid var(--border-soft); border-radius: 8px;
+    max-height: 132px; overflow-y: auto;
+  }
+  .path-row {
+    display: flex; align-items: center; gap: 9px; padding: 7px 10px;
+    font-size: 12px; color: var(--secondary); cursor: pointer; border-left: 2px solid transparent;
+  }
+  .path-row:hover { background: var(--hover-bg); }
+  .path-row.selected { background: var(--highlight-bg); border-left-color: var(--accent); color: var(--fg); }
+  .path-row .p { font-family: var(--font-mono); font-size: 11px; }
+
+  /* 弹窗内 emoji 槽（PageIconSlot 模式，紧凑档） */
+  .emoji-slot-row { display: flex; align-items: center; gap: 12px; padding-top: 2px; }
+  .page-icon-slot {
+    width: 34px; height: 34px; border-radius: 8px; flex: none;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 21px; cursor: pointer; line-height: 1;
+    border: 1px solid transparent; background: transparent;
+    transition: background .12s, border-color .12s;
+  }
+  .page-icon-slot:hover { background: var(--hover-bg); border-color: var(--border-soft); }
+  .page-icon-slot.empty::after { content: "🙂"; opacity: 0; }
+  .page-icon-slot.empty { position: relative; }
+  .page-icon-slot.empty::before {
+    content: "\f118"; font-family: "Font Awesome 6 Free"; font-weight: 900;
+    font-size: 17px; color: var(--muted); opacity: .55;
+  }
+  .page-icon-slot.empty:hover::before { opacity: 1; color: var(--accent); }
+  .slot-hint { font-size: 11px; color: var(--muted); }
+
+  /* ── emoji picker（镜像 emoji-picker.tsx mode="document"） ── */
+  .emoji-picker {
+    position: fixed; z-index: 10020; width: 320px;
+    background: var(--modal-bg); border: 1px solid var(--border);
+    border-radius: 12px; box-shadow: 0 12px 36px rgba(0,0,0,.4);
+    display: none; flex-direction: column; overflow: hidden;
+  }
+  .emoji-picker.open { display: flex; }
+  .emoji-searchrow { display: flex; align-items: center; gap: 6px; padding: 10px 10px 6px; }
+  .emoji-search {
+    flex: 1; height: 28px; font: inherit; font-size: 12.5px;
+    background: var(--surface-soft); color: var(--fg);
+    border: 1px solid var(--border-soft); border-radius: 7px; padding: 0 10px;
+  }
+  .emoji-search:focus { outline: 1px solid var(--accent); }
+  .emoji-remove-btn {
+    appearance: none; border: 1px solid var(--border-soft); background: var(--surface-soft);
+    color: var(--muted); width: 28px; height: 28px; border-radius: 7px; cursor: pointer; font-size: 12px;
+  }
+  .emoji-remove-btn:hover:not(:disabled) { color: var(--danger); }
+  .emoji-remove-btn:disabled { opacity: .35; cursor: not-allowed; }
+  .emoji-categories {
+    display: flex; gap: 2px; padding: 2px 10px 6px; border-bottom: 1px solid var(--border-soft);
+  }
+  .emoji-cat-tab {
+    appearance: none; border: 0; background: transparent; cursor: pointer;
+    font-size: 14px; padding: 4px 7px; border-radius: 6px; opacity: .55; line-height: 1;
+  }
+  .emoji-cat-tab:hover { background: var(--hover-bg); opacity: 1; }
+  .emoji-cat-tab.is-active { background: var(--highlight-bg); opacity: 1; }
+  .emoji-list { max-height: 264px; overflow-y: auto; padding: 6px 10px 10px; }
+  .emoji-group { font-size: 11px; color: var(--muted); padding: 8px 2px 4px; }
+  .emoji-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; }
+  .emoji-item {
+    appearance: none; border: 0; background: transparent; cursor: pointer;
+    font-size: 17px; line-height: 1; aspect-ratio: 1; border-radius: 7px;
+    display: flex; align-items: center; justify-content: center; position: relative;
+  }
+  .emoji-item:hover, .emoji-item.is-active { background: var(--hover-bg); }
+  .emoji-item.has-alias::after {
+    content: ""; position: absolute; right: 4px; bottom: 4px;
+    width: 4px; height: 4px; border-radius: 50%; background: var(--accent);
+  }
+  .emoji-empty { font-size: 12px; color: var(--muted); text-align: center; padding: 22px 0; }
+  .emoji-alias-strip {
+    display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+    font-size: 11px; color: var(--muted); padding: 6px 12px 8px;
+  }
+  .alias-chip {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 11px; padding: 1.5px 8px; border-radius: 999px;
+    background: var(--highlight-bg); color: var(--accent); border: 1px solid transparent;
+  }
+  .alias-chip.editable { background: var(--surface-soft); color: var(--secondary); border-color: var(--border-soft); cursor: default; }
+  .alias-chip.editable button {
+    appearance: none; border: 0; background: transparent; color: var(--muted);
+    cursor: pointer; font-size: 10px; padding: 0; display: inline-flex;
+  }
+  .alias-chip.editable button:hover { color: var(--danger); }
+
+  /* 右键 alias 编辑器（镜像 markdown-emoji-alias-editor 单面板换入） */
+  .alias-editor { padding: 12px; }
+  .alias-head { display: flex; align-items: center; gap: 10px; padding-bottom: 10px; }
+  .alias-head-char { font-size: 26px; line-height: 1; }
+  .alias-head-names { display: flex; flex-direction: column; font-size: 11.5px; color: var(--muted); }
+  .alias-head-names .primary { font-size: 12.5px; color: var(--fg); font-weight: 550; }
+  .alias-chips { display: flex; gap: 5px; flex-wrap: wrap; padding-bottom: 8px; }
+  .alias-input {
+    width: 100%; height: 28px; font: inherit; font-size: 12px; margin-bottom: 6px;
+    background: var(--surface-soft); color: var(--fg);
+    border: 1px solid var(--border-soft); border-radius: 7px; padding: 0 9px;
+  }
+  .alias-input:focus { outline: 1px solid var(--accent); }
+  .alias-hintrow { font-size: 10.5px; color: var(--muted); padding: 2px 0 8px; }
+  .alias-actions { display: flex; gap: 8px; align-items: center; }
+  .alias-actions .spacer { flex: 1; }
+  .alias-actions .btn { padding: 4px 12px; font-size: 11.5px; }
+  .btn.danger { color: var(--danger); background: transparent; border-color: transparent; }
+  .btn.danger:hover:not(:disabled) { background: var(--hover-bg); }
+  .btn.danger:disabled { opacity: .35; }
+
+  /* ── 事件日志 ── */
+  .log {
+    margin-top: 26px; border-top: 1px solid var(--border-soft); padding-top: 12px;
+    font-family: var(--font-mono); font-size: 11px; color: var(--muted);
+    max-height: 160px; overflow-y: auto;
+  }
+  .log .row { padding: 2px 0; }
+  .log .row b { color: var(--secondary); font-weight: 550; }
+  .legend {
+    margin-top: 20px; font-size: 11.5px; color: var(--muted);
+    border: 1px solid var(--border-soft); border-radius: 10px; padding: 10px 14px;
+    background: var(--panel);
+  }
+  .legend b { color: var(--secondary); }
+  .legend ul { margin: 6px 0 0; padding-left: 18px; }
+  .legend li { margin: 2px 0; }
+  .badge-q {
+    display: inline-block; font-size: 10px; padding: 0 6px; border-radius: 5px;
+    background: var(--highlight-bg); color: var(--accent); vertical-align: 1px; margin-left: 5px;
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">
+    <h1>Overview · emoji 选择原型</h1>
+    <span class="sub">看板卡热区 <code>overview-board.tsx</code> · 新建弹窗 <code>overview-add-agent-modal.tsx</code> · picker <code>emoji-picker.tsx</code></span>
+  </div>
+  <div class="controls">
+    <label class="toggle"><input type="checkbox" id="q2-toggle" /> Q2 变体：非 agent 卡也开 emoji 槽</label>
+    <div class="seg">
+      <button id="theme-dark" class="active">Dark</button>
+      <button id="theme-light">Light</button>
+    </div>
+  </div>
+</div>
+
+<h2 class="sec">1 · 看板卡 emoji 热区</h2>
+<p class="sec-sub">agent 卡点头像即换 emoji（现状已有）；开 Q2 开关后 term 卡出现同款热区（<span class="badge-q">Q2 待拍板</span>）。右键 picker 里的 emoji = 编辑搜索词（aliases）。</p>
+
+<div class="board">
+  <div class="column" id="col-main">
+    <div class="column-head">主 Tab <span class="count" id="col-count">4</span></div>
+
+    <div class="card" data-kind="agent" data-session="s1">
+      <div class="card-head">
+        <div class="avatar emoji-avatar" title="点击更换 emoji">🐛</div>
+        <span class="card-title">wavesrv OOM 修复</span>
+        <span class="chip run"><i class="fa-regular fa-circle-play"></i>运行中</span>
+      </div>
+      <div class="card-preview">自动重启 + GOMEMLIMIT，scanTitle 超大行…</div>
+    </div>
+
+    <div class="card" data-kind="agent" data-session="s2">
+      <div class="card-head">
+        <div class="avatar emoji-avatar" title="点击更换 emoji">🛡️</div>
+        <span class="card-title">alias 后端化</span>
+        <span class="chip"><i class="fa-regular fa-clock"></i>空闲</span>
+      </div>
+      <div class="card-preview">localStorage → ai_emoji_alias 表 + wsh 通道</div>
+    </div>
+
+    <div class="card" data-kind="agent" data-session="s3">
+      <div class="card-head">
+        <div class="avatar fallback" title="点击设置 emoji">pi</div>
+        <span class="card-title">无 emoji 的 agent 卡</span>
+        <span class="chip"><i class="fa-regular fa-clock"></i>空闲</span>
+      </div>
+      <div class="card-preview">fallback 态：provider 文字徽标占位，点击可设</div>
+    </div>
+
+    <div class="card" data-kind="term" data-session="s4">
+      <div class="card-head">
+        <div class="avatar emoji-avatar q2-only ghost" title="点击设置块 emoji">📝</div>
+        <span class="card-title">term 块（非 agent）</span>
+      </div>
+      <div class="card-preview">Q2 关闭时无 emoji 热区；打开后同款交互</div>
+    </div>
+
+    <div class="add-card" id="open-add-modal"><i class="fa-solid fa-plus"></i> 新建</div>
+  </div>
+
+  <div class="column" style="width: 300px;">
+    <div class="column-head">对照 · hero 折叠组</div>
+    <div class="card" data-kind="agent">
+      <div class="card-head">
+        <div class="avatar emoji-avatar" title="点击更换 emoji">🧭</div>
+        <span class="card-title">hero 常驻会话</span>
+      </div>
+      <div class="card-preview">组头 emoji 已实现（11-23 批次），本原型不重复</div>
+    </div>
+  </div>
+</div>
+
+<h2 class="sec">2 · 新建 Agent 弹窗 · 顶部 emoji 槽</h2>
+<p class="sec-sub">点上方「＋ 新建」打开。emoji 槽复用 <code>PageIconSlot</code> 模式（与 CommonText / 文档头同一 picker、同一 recents / aliases 池）；随创建请求写入。</p>
+
+<!-- ── 弹窗 ── -->
+<div class="modal-backdrop" id="modal-backdrop">
+  <div class="modal">
+    <div class="modal-head">
+      <div class="page-icon-slot empty" id="modal-emoji-slot" title="选择 emoji（可选）"></div>
+      <div>
+        <div class="modal-title">新建 Agent</div>
+        <div class="slot-hint">emoji 可选，创建时写入会话</div>
+      </div>
+    </div>
+    <div class="modal-body">
+      <div class="field-label">选择 agent 类型</div>
+      <div class="chips" id="profile-chips">
+        <div class="chip-select selected"><span>🐚</span> pi</div>
+        <div class="chip-select"><span>🦀</span> codex</div>
+        <div class="chip-select"><span>⌨️</span> opencode</div>
+        <div class="chip-select"><span>🤖</span> claude</div>
+      </div>
+      <div class="field-label">模型</div>
+      <input class="model-input" value="自动（可能按项目偏好）" />
+      <div class="field-label">选择一个路径。</div>
+      <div class="paths">
+        <div class="path-row selected"><i class="fa-solid fa-folder-open"></i><span class="p">随 Tab（E:\code\snorkeling）</span></div>
+        <div class="path-row"><i class="fa-solid fa-folder"></i><span class="p">E:\code\snorkeling\frontend</span></div>
+        <div class="path-row"><i class="fa-solid fa-folder"></i><span class="p">E:\primary\projects\loop</span></div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" id="modal-cancel">取消</button>
+      <button class="btn primary" id="modal-create">创建</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── emoji picker（共享单例） ── -->
+<div class="emoji-picker" id="emoji-picker"></div>
+
+<div class="legend">
+  <b>原型说明</b>
+  <ul>
+    <li><b>看板热区</b>：agent 卡点头像 → picker（<code>overview-board.tsx</code> 已有，本原型 1:1 镜像）；<b>Q2 开关</b>演示放开到非 agent 卡后的观感——注意 emoji 与 provider 徽标的语义竞争。</li>
+    <li><b>新建弹窗 emoji 槽</b>：弹窗头左侧 <code>PageIconSlot</code> 紧凑档；选中后随 <code>AgentLaunchRequest.emoji</code> 走创建链路（design.md §7）。</li>
+    <li><b>右键 = 搜索词编辑</b>：picker 内任意 emoji 右键 → alias 编辑器（chips + note + 清除/保存）；保存后立即可被搜索命中，带 <code>has-alias</code> 绿点标记。</li>
+    <li><b>alias 演示即 R1</b>：真实实现里这些词表会被 <code>wsh emoji alias set</code> / MCP 写同一份（后端真源），picker 只是显示面。</li>
+  </ul>
+</div>
+
+<div class="log" id="log"></div>
+
+<script>
+/* ── 词表数据（镜像 markdown-transform/emoji.ts 的小型子集） ── */
+const GROUPS = [
+  { id: 1, label: "笑脸与情感", icon: "😀" },
+  { id: 3, label: "动物与自然", icon: "🐶" },
+  { id: 4, label: "食物与饮料", icon: "🍎" },
+  { id: 6, label: "活动", icon: "⚽" },
+  { id: 7, label: "物品", icon: "💡" },
+  { id: 8, label: "符号", icon: "✅" },
+];
+const CATALOG = [
+  ["😀","grinning","笑脸","smiling face with open mouth"],["😄","smile","笑得合不拢嘴","smiling face with open mouth and smiling eyes"],["😉","wink","眨眼","winking face"],["😊","blush","害羞微笑","smiling face with smiling eyes"],["😍","heart_eyes","花痴","smiling face with heart-shaped eyes"],["🤔","thinking","思考","thinking face"],["😴","sleeping","睡着","sleeping face"],["😭","sob","嚎啕大哭","loudly crying face"],
+  ["🐶","dog","狗","dog face"],["🐱","cat","猫","cat face"],["🦀","crab","螃蟹","crab"],["🐌","snail","蜗牛","snail"],["🐙","octopus","章鱼","octopus"],["🦋","butterfly","蝴蝶","butterfly"],["🌱","seedling","幼苗","seedling"],["🌸","cherry_blossom","樱花","cherry blossom"],
+  ["🍎","apple","苹果","red apple"],["🍋","lemon","柠檬","lemon"],["🍑","peach","桃子","peach"],["🍞","bread","面包","bread"],["🍜","ramen","拉面","steaming bowl"],["☕","coffee","咖啡","hot beverage"],["🍺","beer","啤酒","beer mug"],["🍵","tea","茶","teacup without handle"],
+  ["⚽","soccer","足球","soccer ball"],["🏆","trophy","奖杯","trophy"],["🎯","dart","靶心","direct hit"],["🎮","video_game","游戏","video game"],["🎲","game_die","骰子","game die"],["🧩","jigsaw","拼图","puzzle piece"],["🚀","rocket","火箭","rocket"],["🛠️","hammer_and_wrench","工具","hammer and wrench"],
+  ["💡","bulb","灯泡","electric light bulb"],["🔋","battery","电池","battery"],["🔧","wrench","扳手","wrench"],["🔍","mag","放大镜","left-pointing magnifying glass"],["📌","pushpin","图钉","pushpin"],["📎","paperclip","回形针","paperclip"],["🖥️","desktop","台式机","desktop computer"],["🧭","compass","指南针","compass"],
+  ["✅","white_check_mark","勾选","check mark button"],["❌","x","叉","cross mark"],["⚠️","warning","警告","warning sign"],["❤️","heart","红心","red heart"],["🔥","fire","火","fire"],["⭐","star","星星","star"],["🐛","bug","虫子","bug"],["🛡️","shield","盾牌","shield"],["🐚","shell","贝壳","spiral shell"],["📝","memo","备忘","memo"],["📮","postbox","信箱","postbox"],["🧪","test_tube","试管","test tube"],
+].map(([char, shortcode, labelZh, labelEn]) => ({ char, shortcode, labelZh, labelEn, group: 8 }));
+</script>
+<script>
+/* 真实分组（镜像 emoji.ts 的 group 归属） */
+(function () {
+  const byGroup = [
+    ["😀","😄","😉","😊","😍","🤔","😴","😭"],
+    ["🐶","🐱","🦀","🐌","🐙","🦋","🌱","🌸"],
+    ["🍎","🍋","🍑","🍞","🍜","☕","🍺","🍵"],
+    ["⚽","🏆","🎯","🎮","🎲","🧩","🚀","🛠️"],
+    ["💡","🔋","🔧","🔍","📌","📎","🖥️","🧭"],
+    ["✅","❌","⚠️","❤️","🔥","⭐","🐛","🛡️","🐚","📝","📮","🧪"],
+  ];
+  const idx = {};
+  byGroup.forEach((chars, gi) => chars.forEach((c) => (idx[c] = GROUPS[gi].id)));
+  for (const e of CATALOG) e.group = idx[e.char] ?? 8;
+})();
+</script>
+<script>
+/* ── alias 词表（镜像 emoji-aliases.ts；真实实现里由后端 RPC 提供） ── */
+let aliasMap = {
+  "✅": { aliases: ["已解决", "done"], note: "回归通过", updatedAt: 1 },
+  "🐛": { aliases: ["bug", "虫子"], note: "", updatedAt: 1 },
+  "🔥": { aliases: ["性能", "perf"], note: "", updatedAt: 1 },
+  "🧪": { aliases: ["测试", "试验"], note: "", updatedAt: 1 },
+};
+let recents = ["🐛", "✅", "🚀"];
+
+/* ── 状态 ── */
+const picker = document.getElementById("emoji-picker");
+let pickerCtx = null; // { onPick, allowRemove, onRemove }
+let query = "";
+let editingChar = null;
+let draftAliases = [], draftNote = "", draftInput = "";
+
+const logEl = document.getElementById("log");
+function log(msg) {
+  const t = new Date().toTimeString().slice(0, 8);
+  logEl.insertAdjacentHTML("afterbegin", `<div class="row"><b>${t}</b> ${msg}</div>`);
+}
+
+/* ── picker 渲染 ── */
+function getAlias(char) {
+  for (const k of [char, char.replace(/[\u{1F3FB}-\u{1F3FF}]/gu, ""), char + "\uFE0F", char.replace(/\uFE0F/gu, "")]) {
+    if (k && aliasMap[k]) return aliasMap[k];
+  }
+  return null;
+}
+
+function buildItems() {
+  const q = query.trim().toLowerCase();
+  const items = [];
+  if (!q) {
+    if (recents.length) {
+      items.push({ header: "最近使用" });
+      for (const ch of recents) {
+        const e = CATALOG.find((x) => x.char === ch);
+        if (e) items.push({ entry: e, alias: getAlias(ch)?.aliases[0] });
+      }
+    }
+    for (const g of GROUPS) {
+      items.push({ header: g.label });
+      for (const e of CATALOG) if (e.group === g.id) items.push({ entry: e, alias: getAlias(e.char)?.aliases[0] });
+    }
+    return items;
+  }
+  for (const e of CATALOG) {
+    const al = getAlias(e.char);
+    const hit =
+      e.labelZh.includes(q) || e.labelEn.toLowerCase().includes(q) ||
+      e.shortcode.includes(q) || e.char === q ||
+      (al && al.aliases.some((a) => a.toLowerCase().includes(q)));
+    if (hit) items.push({ entry: e, alias: al ? al.aliases.find((a) => a.toLowerCase().includes(q)) : undefined });
+  }
+  return items;
+}
+
+function renderPicker() {
+  if (editingChar != null) { renderAliasEditor(); return; }
+  const items = buildItems();
+  const matchedAliases = [...new Set(items.filter((i) => i.alias).map((i) => i.alias))].slice(0, 4);
+  const q = query.trim();
+  let html = `<div class="emoji-searchrow">
+      <input class="emoji-search" id="emoji-search-input" placeholder="搜索 emoji（支持你的搜索词）" value="${query.replace(/"/g, "&quot;")}" />
+      <button class="emoji-remove-btn" id="emoji-remove" title="移除 emoji" ${pickerCtx?.allowRemove ? "" : "disabled"}><i class="fa-regular fa-trash-can"></i></button>
+    </div>`;
+  if (!q && GROUPS.length > 1) {
+    html += `<div class="emoji-categories">${GROUPS.map((g) => `<button class="emoji-cat-tab" data-group="${g.id}" title="${g.label}">${g.icon}</button>`).join("")}</div>`;
+  }
+  if (matchedAliases.length) {
+    html += `<div class="emoji-alias-strip"><span>已按你的词命中：</span>${matchedAliases.map((a) => `<span class="alias-chip">${a}</span>`).join("")}</div>`;
+  }
+  html += `<div class="emoji-list" id="emoji-list">`;
+  if (!items.length) html += `<div class="emoji-empty">没有匹配的 emoji</div>`;
+  let gridOpen = false;
+  for (const it of items) {
+    if (it.header) {
+      if (gridOpen) html += `</div>`;
+      html += `<div class="emoji-group">${it.header}</div><div class="emoji-grid">`;
+      gridOpen = true; continue;
+    }
+    if (!gridOpen) { html += `<div class="emoji-grid">`; gridOpen = true; }
+    const al = getAlias(it.entry.char);
+    const title = [it.entry.labelZh, it.entry.labelEn, al ? al.aliases.join(" · ") : "", al?.note ?? ""].filter(Boolean).join(" · ");
+    html += `<button class="emoji-item ${al ? "has-alias" : ""}" data-char="${it.entry.char}" title="${title.replace(/"/g, "&quot;")}">${it.entry.char}</button>`;
+  }
+  if (gridOpen) html += `</div>`;
+  html += `</div>`;
+  picker.innerHTML = html;
+
+  const input = picker.querySelector("#emoji-search-input");
+  input.addEventListener("input", (e) => { query = e.target.value; renderPicker(); picker.querySelector("#emoji-search-input").focus(); });
+  input.addEventListener("keydown", (e) => { if (e.key === "Escape") closePicker(); });
+  picker.querySelectorAll(".emoji-cat-tab").forEach((tab) =>
+    tab.addEventListener("click", () => {
+      const groupEl = [...picker.querySelectorAll(".emoji-group")].find((el) => el.textContent === GROUPS.find((g) => g.id == tab.dataset.group).label);
+      groupEl?.scrollIntoView({ block: "start" });
+    })
+  );
+  picker.querySelectorAll(".emoji-item").forEach((btn) => {
+    btn.addEventListener("click", () => pickEmoji(btn.dataset.char));
+    btn.addEventListener("contextmenu", (e) => { e.preventDefault(); openAliasEditor(btn.dataset.char); });
+  });
+  picker.querySelector("#emoji-remove").addEventListener("click", () => { pickerCtx?.onRemove?.(); closePicker(); });
+  input.focus();
+}
+
+function renderAliasEditor() {
+  const e = CATALOG.find((x) => x.char === editingChar);
+  picker.innerHTML = `<div class="alias-editor">
+    <div class="alias-head">
+      <span class="alias-head-char">${e.char}</span>
+      <div class="alias-head-names"><span class="primary">${e.labelZh}</span><span>${e.labelEn} · :${e.shortcode}:</span></div>
+    </div>
+    <div class="alias-chips">${draftAliases.map((a) => `<span class="alias-chip editable">${a}<button data-remove="${a}" title="移除"><i class="fa-solid fa-xmark"></i></button></span>`).join("")}</div>
+    <input class="alias-input" id="alias-input" placeholder="加搜索词，回车确认（逗号/分号分隔）" />
+    <input class="alias-input" id="alias-note" placeholder="备注（可选，显示在 tooltip）" value="${draftNote.replace(/"/g, "&quot;")}" />
+    <div class="alias-hintrow">最多 12 条 · 每条 ≤24 字 · 全局词表（所有设备/窗口共享）</div>
+    <div class="alias-actions">
+      <button class="btn danger" id="alias-clear" ${draftAliases.length || draftNote ? "" : "disabled"}>清除</button>
+      <span class="spacer"></span>
+      <button class="btn" id="alias-cancel">取消</button>
+      <button class="btn primary" id="alias-save" ${draftAliases.length || draftNote ? "" : "disabled"}>保存</button>
+    </div>
+  </div>`;
+  const input = picker.querySelector("#alias-input");
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      const parts = input.value.split(/[,，;；\n\t]+/).map((s) => s.trim()).filter(Boolean);
+      for (const p of parts) if (!draftAliases.some((a) => a.toLowerCase() === p.toLowerCase())) draftAliases.push(p);
+      input.value = "";
+      renderAliasEditor();
+      picker.querySelector("#alias-input").focus();
+    } else if (e.key === "Escape") { editingChar = null; renderPicker(); }
+  });
+  picker.querySelector("#alias-note").addEventListener("input", (e) => (draftNote = e.target.value));
+  picker.querySelectorAll("[data-remove]").forEach((b) => b.addEventListener("click", () => { draftAliases = draftAliases.filter((a) => a !== b.dataset.remove); renderAliasEditor(); }));
+  picker.querySelector("#alias-cancel").addEventListener("click", () => { editingChar = null; renderPicker(); });
+  picker.querySelector("#alias-clear").addEventListener("click", () => { delete aliasMap[editingChar]; editingChar = null; log(`清除 <b>${"alias"}</b> 词表`); renderPicker(); });
+  picker.querySelector("#alias-save").addEventListener("click", () => {
+    aliasMap[editingChar] = { aliases: draftAliases, note: draftNote.trim(), updatedAt: Date.now() };
+    log(`保存搜索词 <b>${editingChar}</b> → ${draftAliases.join(" · ") || "（仅备注）"} <i style="opacity:.6">（真实实现：wsh emoji alias set ${editingChar} …）</i>`);
+    editingChar = null;
+    renderPicker();
+  });
+  input.focus();
+}
+
+function openAliasEditor(char) { editingChar = char; const al = getAlias(char); draftAliases = [...(al?.aliases ?? [])]; draftNote = al?.note ?? ""; renderAliasEditor(); }
+
+function pickEmoji(char) {
+  recents = [char, ...recents.filter((c) => c !== char)].slice(0, 24);
+  pickerCtx?.onPick?.(char);
+  closePicker();
+}
+
+function openPicker(anchorEl, ctx) {
+  pickerCtx = ctx;
+  query = ""; editingChar = null;
+  const r = anchorEl.getBoundingClientRect();
+  const w = Math.min(320, window.innerWidth - 16);
+  const left = Math.min(Math.max(8, r.left), window.innerWidth - w - 8);
+  const below = window.innerHeight - r.bottom;
+  const top = below > 360 ? r.bottom + 6 : Math.max(8, r.top - 370);
+  picker.style.left = left + "px";
+  picker.style.top = top + "px";
+  picker.classList.add("open");
+  renderPicker();
+}
+function closePicker() { picker.classList.remove("open"); pickerCtx = null; editingChar = null; }
+
+document.addEventListener("mousedown", (e) => {
+  if (!picker.classList.contains("open")) return;
+  if (picker.contains(e.target)) return;
+  if (e.target.closest(".emoji-avatar, .page-icon-slot")) return;
+  closePicker();
+});
+
+/* ── 看板卡热区 ── */
+document.querySelectorAll(".emoji-avatar").forEach((av) => {
+  av.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const card = av.closest(".card");
+    const isAgent = card.dataset.kind === "agent";
+    openPicker(av, {
+      allowRemove: isAgent && !av.classList.contains("ghost"),
+      onRemove: () => { av.textContent = ""; av.classList.add("fallback"); av.textContent = "pi"; log(`移除卡 emoji（source=user 路径）`); },
+      onPick: (char) => {
+        av.classList.remove("fallback", "ghost");
+        av.textContent = char;
+        log(`${isAgent ? "agent 卡" : "term 卡（Q2）"} 设 emoji <b>${char}</b> → 落点 <code>SessionEmojiSet / ${isAgent ? "source=user+偏好计数" : "块装饰（Q2 语义待定）"}</code>`);
+      },
+    });
+  });
+});
+
+/* Q2 开关 */
+const q2 = document.getElementById("q2-toggle");
+q2.addEventListener("change", () => {
+  document.querySelectorAll(".q2-only").forEach((el) => (el.style.display = q2.checked ? "" : "none"));
+  log(`Q2 变体：<b>${q2.checked ? "开" : "关"}</b>（非 agent 卡 ${q2.checked ? "出现" : "隐藏"} emoji 热区）`);
+});
+q2.dispatchEvent(new Event("change"));
+
+/* ── 新建弹窗 ── */
+const backdrop = document.getElementById("modal-backdrop");
+const slot = document.getElementById("modal-emoji-slot");
+let modalEmoji = "";
+document.getElementById("open-add-modal").addEventListener("click", () => backdrop.classList.add("open"));
+document.getElementById("modal-cancel").addEventListener("click", () => backdrop.classList.remove("open"));
+backdrop.addEventListener("mousedown", (e) => { if (e.target === backdrop) backdrop.classList.remove("open"); });
+document.querySelectorAll("#profile-chips .chip-select").forEach((c) =>
+  c.addEventListener("click", () => {
+    document.querySelectorAll("#profile-chips .chip-select").forEach((x) => x.classList.remove("selected"));
+    c.classList.add("selected");
+  })
+);
+document.querySelectorAll(".path-row").forEach((r) =>
+  r.addEventListener("click", () => {
+    document.querySelectorAll(".path-row").forEach((x) => x.classList.remove("selected"));
+    r.classList.add("selected");
+  })
+);
+slot.addEventListener("click", (e) => {
+  e.stopPropagation();
+  openPicker(slot, {
+    allowRemove: modalEmoji !== "",
+    onRemove: () => { modalEmoji = ""; slot.textContent = ""; slot.classList.add("empty"); log("弹窗 emoji 槽清空"); },
+    onPick: (char) => { modalEmoji = char; slot.textContent = char; slot.classList.remove("empty"); log(`弹窗选中 emoji <b>${char}</b>（随 AgentLaunchRequest.emoji 提交）`); },
+  });
+});
+document.getElementById("modal-create").addEventListener("click", () => {
+  backdrop.classList.remove("open");
+  const col = document.getElementById("col-main");
+  const count = document.getElementById("col-count");
+  const profile = document.querySelector("#profile-chips .chip-select.selected").textContent.trim().split(/\s+/).pop();
+  const card = document.createElement("div");
+  card.className = "card is-entering";
+  card.dataset.kind = "agent";
+  card.innerHTML = `<div class="card-head">
+      <div class="avatar emoji-avatar" title="点击更换 emoji">${modalEmoji || "pi"}</div>
+      <span class="card-title">新 ${profile} 会话</span>
+      <span class="chip"><i class="fa-regular fa-clock"></i>空闲</span>
+    </div>
+    <div class="card-preview">${modalEmoji ? `emoji=${modalEmoji}（source=ai → 弹窗补 user 写路径）` : "未设 emoji（fallback 文字徽标）"}</div>`;
+  col.insertBefore(card, col.querySelector(".add-card"));
+  count.textContent = String(parseInt(count.textContent) + 1);
+  const av = card.querySelector(".emoji-avatar");
+  av.classList.toggle("fallback", !modalEmoji);
+  av.addEventListener("click", (e) => {
+    e.stopPropagation();
+    openPicker(av, {
+      allowRemove: !!modalEmoji,
+      onRemove: () => { modalEmoji = ""; av.textContent = "pi"; av.classList.add("fallback"); },
+      onPick: (char) => { av.textContent = char; av.classList.remove("fallback"); },
+    });
+  });
+  log(`创建 agent 卡（profile=<b>${profile}</b>${modalEmoji ? `， emoji=<b>${modalEmoji}</b>` : ""}）— <code>wsh agent create --emoji</code> 同一落点`);
+  modalEmoji = "";
+});
+
+/* ── 主题 ── */
+document.getElementById("theme-dark").addEventListener("click", () => setTheme("dark"));
+document.getElementById("theme-light").addEventListener("click", () => setTheme("light"));
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  document.getElementById("theme-dark").classList.toggle("active", t === "dark");
+  document.getElementById("theme-light").classList.toggle("active", t === "light");
+}
+
+log("原型就绪：① 点卡上头像 ② ＋ 新建 → 弹窗头 emoji 槽 ③ picker 里右键任意 emoji 编辑搜索词");
+</script>
+</body>
+</html>
