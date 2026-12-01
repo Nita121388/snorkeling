@@ -417,7 +417,7 @@ function ScheduledTaskEditorModal({ task, isNew, onSave }: ScheduledTaskEditorMo
                         {t("modals:modal.cancel")}
                     </button>
                     <button
-                        className={`${btnCls} bg-accent text-[var(--accent-foreground)]`}
+                        className="px-3 py-1 text-xs rounded bg-action text-actiontext hover:bg-actionhover cursor-pointer disabled:cursor-default"
                         disabled={saving || !form.name}
                         onClick={save}
                     >

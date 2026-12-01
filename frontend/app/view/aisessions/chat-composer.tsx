@@ -954,7 +954,7 @@ function ChatComposerInner({
                                 <>
                                     <button
                                         type="button"
-                                        className="ml-auto flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-accent text-white hover:bg-accent/85"
+                                        className="ml-auto flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-action text-actiontext hover:bg-actionhover"
                                         title={t("aisessions:composer.stop")}
                                         aria-label={t("aisessions:composer.stop")}
                                         onClick={handleAbort}
@@ -968,7 +968,7 @@ function ChatComposerInner({
                                     className={cn(
                                         "ml-auto flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-all",
                                         canSubmit
-                                            ? "cursor-pointer bg-accent text-primary-contrast hover:brightness-110"
+                                            ? "cursor-pointer bg-action text-actiontext hover:bg-actionhover"
                                             : "cursor-default bg-surface-strong text-secondary"
                                     )}
                                     title={t("aisessions:composer.send")}

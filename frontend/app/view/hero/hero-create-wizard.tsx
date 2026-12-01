@@ -140,10 +140,10 @@ function HeroCreateWizard({ source, sessionTitle, projectPath, onClose }: HeroCr
                             type="button"
                             disabled={nameError !== ""}
                             className={clsx(
-                                "rounded px-3 py-1 text-xs text-white transition-opacity",
+                                "rounded px-3 py-1 text-xs text-actiontext transition-opacity",
                                 nameError !== ""
-                                    ? "cursor-not-allowed bg-accent/40"
-                                    : "cursor-pointer bg-accent hover:opacity-90"
+                                    ? "cursor-not-allowed bg-action/40"
+                                    : "cursor-pointer bg-action hover:bg-actionhover"
                             )}
                             onClick={goPreview}
                         >
@@ -152,7 +152,7 @@ function HeroCreateWizard({ source, sessionTitle, projectPath, onClose }: HeroCr
                     ) : (
                         <button
                             type="button"
-                            className="cursor-pointer rounded bg-accent px-3 py-1 text-xs text-white hover:opacity-90"
+                            className="cursor-pointer rounded bg-action px-3 py-1 text-xs text-actiontext hover:bg-actionhover"
                             onClick={close}
                         >
                             {i18n.t("hero:wizard.done")}
