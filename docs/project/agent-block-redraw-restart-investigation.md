@@ -140,3 +140,21 @@ renderer 事件丢失」两个窄窗口。S1（init 不直接 forceRestart，先
 S2（GetControllerStatus 补 .catch + 重连补拉）的修复建议维持有效，等 nita 拍板建包
 （bug / P1，touch 见 §5）。真 agent 会话下的 header 行为观察归 G7（nita 日常使用中观察：
 respawn/断连恢复后 agent 块右上角是否出现 ▶「Click to Start Command」）。
+
+---
+
+## 7. 收口（2026-12-01，N-1201-term-header-init-start）
+
+按 §4 的 S1 + S2 落地，只改前端一个生产文件 + 一个纯函数文件，未动后端：
+
+| 项 | 落点 |
+|---|---|
+| 决策点（唯一真相） | `frontend/app/view/term/term-init-start.ts` `decideInitStart(probe)`：复核失败 → `noop`（只重绘）、后端无 controller → `start`、其它状态 → `adopt` |
+| init 分支不再直接杀进程 | `term-model.ts` `endIconButtons` init → `startControllerIfAbsent()`（先复核） |
+| 首次拉取补 catch | `term-model.ts` 构造函数 `GetControllerStatus(...).catch(warn)` |
+| 重连补拉 | `connStatus` 订阅只吃 `false → true` 跃迁 → `refreshControllerStatusFromBackend()`，用 `force` 采纳（绕开 version 单调守卫死角） |
+| 规范 | `.trellis/spec/snorkeling-docs/frontend/quality-guidelines.md` 新增「header 右端按钮不得直接 SIGTERM」 |
+
+判据（机器）：`term-init-start` 7 项 + `term-redraw` 11 项全绿；`frontend/app/view/term/` 205/205；
+`tsc 62 = 基线 62`。真机 G7 归 nita：agent 会话正常时点右上角按钮 → 进程 PID 不变；
+respawn / 断连恢复后不出现 ▶ `Click to Start Command`（若出现，点它也不得改变 PID）。

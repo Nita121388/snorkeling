@@ -68,6 +68,7 @@ import { getAgentIcon } from "./agent-logo";
 import { isAgentTerminalMeta, normalizeAgentProvider } from "./agent-meta";
 import { extractAgentCommandFromTerminalText, resolveAgentSessionId } from "./agent-session";
 import { shouldRestartControllerOnEnter } from "./term-enter-restart";
+import { decideInitStart } from "./term-init-start";
 import {
     formatTerminalSessionDebugInfo,
     runAISessionsRpcProbe,
@@ -206,6 +207,10 @@ export class TermViewModel implements ViewModel {
     shellProcFullStatus: jotai.PrimitiveAtom<BlockControllerRuntimeStatus>;
     shellProcStatus: jotai.Atom<string>;
     shellProcStatusUnsubFn: () => void;
+    /** connStatus 订阅退订函数（重连补拉 controller 状态用）。 */
+    connStatusUnsubFn: () => void;
+    /** 上一次连接的 connected 判定，用于只吃 false → true 跃迁。 */
+    lastConnConnected: boolean;
     agentStatusAtom: jotai.Atom<AgentStatus | null>;
     blockJobStatusAtom: jotai.PrimitiveAtom<BlockJobStatusData>;
     blockJobStatusVersionTs: number;
@@ -557,9 +562,12 @@ export class TermViewModel implements ViewModel {
             let click: () => void = null;
             const noun = isCmd ? "Command" : "Shell";
             if (shellProcStatus == "init") {
+                // init 既可能是「真的没起来」，也可能是「前端状态未知」。旧实现直接
+                // forceRestartController，会把正在跑的 agent SIGTERM 掉（nita 报障
+                // 「redraw 图标变 restart」）。点击后先向后端复核（term-init-start）。
                 iconName = "play";
                 title = "Click to Start " + noun;
-                click = () => fireAndForget(() => this.forceRestartController());
+                click = () => fireAndForget(() => this.startControllerIfAbsent());
             } else if (shellProcStatus == "running") {
                 // Redraw TUI: repaint the terminal buffer and nudge the running
                 // TUI process to redraw itself via SIGWINCH. Never restarts the
@@ -589,8 +597,26 @@ export class TermViewModel implements ViewModel {
         });
         this.shellProcFullStatus = jotai.atom(null) as jotai.PrimitiveAtom<BlockControllerRuntimeStatus>;
         const initialShellProcStatus = services.BlockService.GetControllerStatus(blockId);
-        initialShellProcStatus.then((rts) => {
-            this.updateShellProcStatus(rts);
+        initialShellProcStatus
+            .then((rts) => {
+                this.updateShellProcStatus(rts);
+            })
+            // 不补 catch 的话，一次启动竞态（wavesrv 刚 ready / 块尚未恢复）就会让
+            // shellProcFullStatus 停在 null → header 永远显示 ▶ Start（见 term-init-start.ts）。
+            .catch((error) => {
+                console.warn(`initial controller status failed (${blockId})`, error);
+            });
+        // 连接从非 connected 变 connected（重连 / wavesrv respawn 恢复）时补拉一次
+        // 后端真值：长驻 renderer 的 version 单调守卫会拒绝采纳重置过的 version，
+        // 于是状态可能永远卡在旧值或 init。
+        this.lastConnConnected = globalStore.get(this.connStatus)?.status === "connected";
+        this.connStatusUnsubFn = globalStore.sub(this.connStatus, () => {
+            const connected = globalStore.get(this.connStatus)?.status === "connected";
+            const wasConnected = this.lastConnConnected;
+            this.lastConnConnected = connected;
+            if (connected && !wasConnected) {
+                fireAndForget(() => this.refreshControllerStatusFromBackend("reconnect"));
+            }
         });
         this.shellProcStatusUnsubFn = waveEventSubscribeSingle({
             eventType: "controllerstatus",
@@ -886,14 +912,64 @@ export class TermViewModel implements ViewModel {
         globalStore.set(this.blockJobStatusAtom, status);
     }
 
-    updateShellProcStatus(fullStatus: BlockControllerRuntimeStatus) {
+    updateShellProcStatus(fullStatus: BlockControllerRuntimeStatus, opts?: { force?: boolean }) {
         if (fullStatus == null) {
             return;
         }
         const curStatus = globalStore.get(this.shellProcFullStatus);
-        if (curStatus == null || curStatus.version < fullStatus.version) {
+        // force：只有「主动向后端复核拿到的真值」才允许无条件采纳（version 可能因
+        // wavesrv respawn 重置而比本地旧）。事件流仍走 version 单调守卫。
+        if (opts?.force === true || curStatus == null || curStatus.version < fullStatus.version) {
             globalStore.set(this.shellProcFullStatus, fullStatus);
         }
+    }
+
+    /** 向后端复核 controller 状态；不抛异常（失败即「状态未知」）。 */
+    private async probeControllerStatus(): Promise<{
+        ok: boolean;
+        status: string | null;
+        raw: BlockControllerRuntimeStatus | null;
+    }> {
+        try {
+            const raw = await services.BlockService.GetControllerStatus(this.blockId);
+            return { ok: true, status: raw?.shellprocstatus ?? null, raw: raw ?? null };
+        } catch (error) {
+            console.warn(`probe controller status failed (${this.blockId})`, error);
+            return { ok: false, status: null, raw: null };
+        }
+    }
+
+    /**
+     * header 「▶ Start」（shellProcStatus === "init"）的实际动作。
+     * 决策表见 term-init-start.ts：不确定（复核失败）不杀进程。
+     */
+    async startControllerIfAbsent() {
+        const probe = await this.probeControllerStatus();
+        switch (decideInitStart({ ok: probe.ok, status: probe.status })) {
+            case "adopt":
+                // 后端有存活 controller：只是前端状态未知，采纳即可，绝不动进程。
+                this.updateShellProcStatus(probe.raw, { force: true });
+                return;
+            case "start":
+                await this.forceRestartController();
+                return;
+            default:
+                // 复核失败：状态未知 → 只做前端重绘（与 redraw 语义一致，不碰进程）。
+                this.redrawTUI();
+                return;
+        }
+    }
+
+    /** 连接恢复后补拉后端真值（只读，不 resync / 不 destroy）。 */
+    async refreshControllerStatusFromBackend(reason: string) {
+        const probe = await this.probeControllerStatus();
+        if (!probe.ok || probe.raw == null) {
+            if (!probe.ok) {
+                console.warn(`refresh controller status skipped (${reason}) for ${this.blockId}`);
+            }
+            return;
+        }
+        this.updateShellProcStatus(probe.raw, { force: true });
     }
 
     getVDomModel(): VDomModel {
@@ -923,6 +999,7 @@ export class TermViewModel implements ViewModel {
     dispose() {
         DefaultRouter.unregisterRoute(makeFeBlockRouteId(this.blockId));
         this.shellProcStatusUnsubFn?.();
+        this.connStatusUnsubFn?.();
         AgentStatusStore.getInstance().release(this.blockId);
         this.blockJobStatusUnsubFn?.();
         this.termBPMUnsubFn?.();

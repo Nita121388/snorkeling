@@ -1,0 +1,38 @@
+# G2 红证 — N-1201-term-header-init-start
+# 采于 2026-12-01T09:22:51+0800（生产代码尚未修改，仅有新测试）
+
+## C1+C2 npx vitest run frontend/app/view/term/term-init-start.test.ts frontend/app/view/term/term-redraw.test.ts
+
+ × frontend/app/view/term/term-redraw.test.ts > TermViewModel.startControllerIfAbsent (init 态按钮) > adopts the live backend status instead of killing a running agent 3ms
+   → vm.startControllerIfAbsent is not a function
+ × frontend/app/view/term/term-redraw.test.ts > TermViewModel.startControllerIfAbsent (init 态按钮) > does not restart when the probe itself fails (unknown state must not kill) 1ms
+   → vm.startControllerIfAbsent is not a function
+ × frontend/app/view/term/term-redraw.test.ts > TermViewModel.startControllerIfAbsent (init 态按钮) > still starts normally when the backend confirms there is no controller 1ms
+   → vm.startControllerIfAbsent is not a function
+ × frontend/app/view/term/term-redraw.test.ts > TermViewModel.startControllerIfAbsent (init 态按钮) > starts when the backend controller exists but never started the process 2ms
+   → vm.startControllerIfAbsent is not a function
+ × frontend/app/view/term/term-redraw.test.ts > TermViewModel.refreshControllerStatusFromBackend > force-adopts the backend truth (version may have been reset by a respawn) 1ms
+   → vm.refreshControllerStatusFromBackend is not a function
+ × frontend/app/view/term/term-redraw.test.ts > TermViewModel.refreshControllerStatusFromBackend > stays silent when the probe fails 1ms
+   → vm.refreshControllerStatusFromBackend is not a function
+ × frontend/app/view/term/term-redraw.test.ts > TermViewModel.refreshControllerStatusFromBackend > ignores a null status (no controller yet) 1ms
+   → vm.refreshControllerStatusFromBackend is not a function
+ FAIL  frontend/app/view/term/term-init-start.test.ts [ frontend/app/view/term/term-init-start.test.ts ]
+Caused by: Error: Failed to load url ./term-init-start (resolved id: ./term-init-start) in E:/code/snorkeling/frontend/app/view/term/term-init-start.test.ts. Does the file exist?
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 7 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  frontend/app/view/term/term-redraw.test.ts > TermViewModel.startControllerIfAbsent (init 态按钮) > adopts the live backend status instead of killing a running agent
+TypeError: vm.startControllerIfAbsent is not a function
+ FAIL  frontend/app/view/term/term-redraw.test.ts > TermViewModel.startControllerIfAbsent (init 态按钮) > does not restart when the probe itself fails (unknown state must not kill)
+TypeError: vm.startControllerIfAbsent is not a function
+ FAIL  frontend/app/view/term/term-redraw.test.ts > TermViewModel.startControllerIfAbsent (init 态按钮) > still starts normally when the backend confirms there is no controller
+TypeError: vm.startControllerIfAbsent is not a function
+ FAIL  frontend/app/view/term/term-redraw.test.ts > TermViewModel.startControllerIfAbsent (init 态按钮) > starts when the backend controller exists but never started the process
+TypeError: vm.startControllerIfAbsent is not a function
+ FAIL  frontend/app/view/term/term-redraw.test.ts > TermViewModel.refreshControllerStatusFromBackend > force-adopts the backend truth (version may have been reset by a respawn)
+TypeError: vm.refreshControllerStatusFromBackend is not a function
+ FAIL  frontend/app/view/term/term-redraw.test.ts > TermViewModel.refreshControllerStatusFromBackend > stays silent when the probe fails
+TypeError: vm.refreshControllerStatusFromBackend is not a function
+ FAIL  frontend/app/view/term/term-redraw.test.ts > TermViewModel.refreshControllerStatusFromBackend > ignores a null status (no controller yet)
+TypeError: vm.refreshControllerStatusFromBackend is not a function
+ Test Files  2 failed (2)
+      Tests  7 failed | 6 passed (13)

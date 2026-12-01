@@ -1,4 +1,20 @@
-# HANDOFF — 接手必读（2026-11-30 更新）
+# HANDOFF — 接手必读（2026-12-01 更新）
+
+## 2026-12-01 上午：`N-1201-term-header-init-start` 已收口（bug / P1）
+
+> 接续 11-30 的「redraw 图标变 restart」调查（`docs/project/agent-block-redraw-restart-investigation.md` §7）。
+
+- **根因定案**：代码里没有 restart 字形；`shellProcStatus === "init"` 时 header 右端是 ▶ Start，
+  而 click 是 `forceRestartController()`。init 既可能是真没起来、也可能是前端状态未知
+  （首次 `GetControllerStatus` 无 `.catch`、`version` 单调守卫在重连后拒收真值），于是点一下就杀掉运行中的 agent。
+- **修法**：`decideInitStart()`（`term-init-start.ts`，纯函数）—— 复核失败 → 只重绘、
+  后端无 controller → 启动、其它状态 → 采纳后端状态不动进程；首次拉取补 `.catch`；
+  `connStatus` `false → true` 跃迁时 `force` 补拉。规范新增「header 右端按钮不得直接 SIGTERM」。
+- **判据**：`term-init-start` 7/7 + `term-redraw` 11/11 + `term/` 205/205 + `tsc 62 = 基线 62`。
+- **G7 待 nita**：agent 正常时点 header 按钮 → agent 进程 PID 不变；respawn / 断连恢复后
+  不出现 ▶ `Click to Start Command`（出现了点它也不得改变 PID）。
+
+---
 
 ## 2026-11-30 晚：`N-1130-wavesrv-respawn-fix` 已完成（实现 + prove 4/4 + 真机 A1 通过，已提交）
 

@@ -1174,3 +1174,23 @@ wavesrv 每次启动绑定**新随机端口**并写 `process.env`；主进程任
 - **respawn 恢复顺序固定**（`reloadAllWaveWindows`）：`resetEndpointCache()` → 对去重后的全部活跃 session（defaultSession ∪ 各窗口 Tab ∪ wcvCache）重注册 X-AuthKey 注入（filter urls 捕获了旧端口）→ `reconnectElectronWshrpc()`（主进程 WS 换端点 + 重宣路由 + WPS 重订阅）→ reload 全部未销毁 webContents（按 id 去重）。`onSrvStartHook` 不得一次性清零（二次崩溃同样要恢复）；`proc.on("exit")` 必须 `proc === waveSrvProc` 才处理（旧进程迟到 exit 不许拉起第二个后端）。
 - **重连定时器回调要复查放弃状态**：`reconnect()` 里 setTimeout 回调执行时 `reconnectTimes > 20` 仍需跳过 connectNow，否则挂起的旧定时器会在永久放弃后复活死端口。
 - 真机验证杀 wavesrv 必须**先 `ps eww <pid>` 确认 env 指向 `.runcfg/<隔离 profile>`** 再动手，严禁按进程名盲杀（生产实例同名）。
+
+## header 右端按钮不得直接 SIGTERM（2026-12-01, N-1201-term-header-init-start）
+
+- **硬规则**：block header 右端（`endIconButtons` 的 reveal / pinned 区）只放**无害**动作——重绘、分屏、
+  「…」菜单、Close。任何会 `ControllerDestroyCommand` + `forcerestart` 的动作必须走「…」菜单 + 确认弹窗
+  （`RestartConfirmModal`）。header 是**随手可点**的区域，不能挂会中断进程的重操作。
+- **为什么**：`shellProcStatus === "init"` 有两个来源，UI 上无法区分——
+  ① 后端确实没有 controller；② 前端状态未知（首次 `GetControllerStatus` reject、
+  首条 `controllerstatus` 事件丢失、`version` 单调守卫在重连后不肯采纳重置过的 version）。
+  把 `init` 当作"可以重启"就是把"看不清"当成"可以杀"，一次点击就把运行中的 agent SIGTERM 掉
+  （nita 报障「redraw 图标莫名其妙变成 restart」的真身）。
+- **落地位置**：`frontend/app/view/term/term-init-start.ts` 的 `decideInitStart(probe)` 是唯一决策点——
+  `ok=false → noop`（只重绘，不碰进程）、后端无 controller → `start`、其它任何状态 → `adopt`
+  （采纳后端状态，不动进程）。与 `term-enter-restart.ts` 的 `shouldRestartControllerOnEnter`
+  同构（Enter 路径的同根因前科：`31c664236`）。新增 header 动作按这个形状抽纯函数 + 单测锁决策表。
+- **状态自愈**：首次拉 `GetControllerStatus` 必须 `.catch` 留痕（静默停在 `init` 等于永远显示 ▶ Start）；
+  连接 `false → true` 跃迁要补拉一次并用 `force` 语义采纳（wavesrv respawn 后 version 归零，
+  单调守卫会拒收后端真值）。
+- **判据模板**：`npx vitest run frontend/app/view/term/term-init-start.test.ts && echo INIT_START_OK`
+  → `INIT_START_OK`（纯函数四象限：复核失败 / 无 controller / init / 其它状态）。
