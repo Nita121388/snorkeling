@@ -68,3 +68,16 @@
    - 增量推送必须配一个「远端被重置」自愈：远端 rev 掉到 0 而本地还记着 syncedrev 时，
      只推 pending 等于永远不推，且**没有任何报错**。开工前先问一句：
      「这套过滤在远端失忆时会发生什么？」
+
+8. **全局 emoji 词表：一个表、一个语义、外部可写。**（2026-12-01, N-1201-emoji-alias-surface）
+   `ai_emoji_alias`（char → aliases_json + note + updated_at）是右键「这个 emoji 对我什么意思」
+   的**全局个人字典**，所有窗口、`wsh emoji alias *`、`snorkeling_emoji_alias_*` MCP 工具共用；
+   **不要**把它挂到 `SessionEmoji*` 家族或会话级 props（那是「会话人设」，语义不同）。
+   - 校验只有两套且必须共享黄金向量：Go `NormalizeEmojiAliasList` / `NormalizeEmojiAliasNote`
+     与 TS `normalizeAliases` / `normalizeAliasNote`，同一份 `fixtures/emoji-alias-golden.json`
+     两边都跑。两侧有意不同的地方（TS 静默截断超限、Go 报错）留在各自单测里，不进黄金向量。
+   - 外部写通道（CLI/MCP）**超限必须报错**（>12 条 / 单条 >24 字），不允许静默截断：
+     调用方是 agent，不知道写残了等于数据丢了。note >80 字静默截断并回 `truncated=true`。
+   - 写是整行覆盖（last write wins），不做 merge；空 aliases + 空 note = 删除。
+   - 写操作默认 dry-run，`--yes`/`confirm` 才落库（与 `wsh session emoji set` 同惯例）。
+   - 前端不再以 localStorage 为源：见 frontend `state-management.md` 的「后端为唯一真源」四条。

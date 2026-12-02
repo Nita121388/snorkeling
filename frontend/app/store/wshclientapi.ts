@@ -426,6 +426,30 @@ export class RpcApiType {
         return client.wshRpcCall("electronsystembell", null, opts);
     }
 
+    // command "emojialiasget" [call]
+    EmojiAliasGetCommand(client: WshClient, data: EmojiAliasGetRequest, opts?: RpcOpts): Promise<EmojiAliasGetResult> {
+        if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "emojialiasget", data, opts);
+        return client.wshRpcCall("emojialiasget", data, opts);
+    }
+
+    // command "emojialiaslist" [call]
+    EmojiAliasListCommand(client: WshClient, data: EmojiAliasListRequest, opts?: RpcOpts): Promise<EmojiAliasListResult> {
+        if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "emojialiaslist", data, opts);
+        return client.wshRpcCall("emojialiaslist", data, opts);
+    }
+
+    // command "emojialiasremove" [call]
+    EmojiAliasRemoveCommand(client: WshClient, data: EmojiAliasRemoveRequest, opts?: RpcOpts): Promise<EmojiAliasRemoveResult> {
+        if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "emojialiasremove", data, opts);
+        return client.wshRpcCall("emojialiasremove", data, opts);
+    }
+
+    // command "emojialiasset" [call]
+    EmojiAliasSetCommand(client: WshClient, data: EmojiAliasSetRequest, opts?: RpcOpts): Promise<EmojiAliasSetResult> {
+        if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "emojialiasset", data, opts);
+        return client.wshRpcCall("emojialiasset", data, opts);
+    }
+
     // command "eventpublish" [call]
     EventPublishCommand(client: WshClient, data: WaveEvent, opts?: RpcOpts): Promise<void> {
         if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "eventpublish", data, opts);

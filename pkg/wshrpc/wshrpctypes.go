@@ -122,6 +122,11 @@ type WshRpcInterface interface {
 	SessionEmojiInjectCommand(ctx context.Context, data SessionEmojiInjectRequest) (*SessionEmojiInjectResult, error)
 	SessionEmojiRecommendationsCommand(ctx context.Context, data SessionEmojiRecommendationsRequest) (*SessionEmojiRecommendationsResult, error)
 	SessionEmojiPrefsCommand(ctx context.Context, data SessionEmojiPrefsRequest) (*SessionEmojiPrefsResult, error)
+	// emoji alias dictionary (global personal word list; wsh emoji alias + MCP)
+	EmojiAliasGetCommand(ctx context.Context, data EmojiAliasGetRequest) (*EmojiAliasGetResult, error)
+	EmojiAliasSetCommand(ctx context.Context, data EmojiAliasSetRequest) (*EmojiAliasSetResult, error)
+	EmojiAliasRemoveCommand(ctx context.Context, data EmojiAliasRemoveRequest) (*EmojiAliasRemoveResult, error)
+	EmojiAliasListCommand(ctx context.Context, data EmojiAliasListRequest) (*EmojiAliasListResult, error)
 	// agent control surface (UI observe + navigate, used by wsh ui/block/tab *)
 	UIActiveCommand(ctx context.Context, data UIActiveRequest) (*UIActiveSnapshot, error)
 	UIStateCommand(ctx context.Context, data UIStateRequest) (*UIStateSnapshot, error)
@@ -1238,6 +1243,79 @@ type SessionEmojiPrefsResult struct {
 	Persona     map[string]int `json:"persona,omitempty"`
 	Global      map[string]int `json:"global,omitempty"`
 	PrefVersion int64          `json:"prefVersion"`
+}
+
+// ---- Emoji alias dictionary (global personal word list) DTOs ----
+// N-1201-emoji-alias-surface: the right-click "what does this emoji mean to
+// me" word list is a GLOBAL personal dictionary — one table for every window,
+// CLI and MCP call; it is NOT session-scoped. The backend (ai_emoji_alias) is
+// the single source of truth; the frontend store keeps its localStorage copy
+// only as a migration source and offline fallback.
+
+// EmojiAliasGetRequest reads one emoji's alias record.
+type EmojiAliasGetRequest struct {
+	Char string `json:"char"`
+}
+
+// EmojiAliasGetResult: Found=false means the emoji has no aliases yet (not an
+// error — an empty record must render identically to "never set").
+type EmojiAliasGetResult struct {
+	Found     bool     `json:"found"`
+	Char      string   `json:"char"`
+	Aliases   []string `json:"aliases,omitempty"`
+	Note      string   `json:"note,omitempty"`
+	UpdatedAt int64    `json:"updatedAt,omitempty"`
+}
+
+// EmojiAliasSetRequest overwrites one emoji's alias record. An empty alias
+// list with an empty note removes the record (the same rule the UI applies).
+// DryRun=true validates and reports without writing.
+type EmojiAliasSetRequest struct {
+	Char   string   `json:"char"`
+	Aliases []string `json:"aliases"`
+	Note   string   `json:"note,omitempty"`
+	DryRun bool     `json:"dryrun,omitempty"`
+}
+
+// EmojiAliasSetResult mirrors the stored row; Truncated marks a note that was
+// clipped to the 80-char budget (aliases over the caps are rejected, never
+// silently clipped — external writers must hear about it).
+type EmojiAliasSetResult struct {
+	Char      string   `json:"char"`
+	Aliases   []string `json:"aliases,omitempty"`
+	Note      string   `json:"note,omitempty"`
+	UpdatedAt int64    `json:"updatedAt,omitempty"`
+	Removed   bool     `json:"removed"`
+	DryRun    bool     `json:"dryRun"`
+	Truncated bool     `json:"truncated"`
+}
+
+// EmojiAliasRemoveRequest deletes one emoji's alias record.
+type EmojiAliasRemoveRequest struct {
+	Char   string `json:"char"`
+	DryRun bool   `json:"dryrun,omitempty"`
+}
+
+type EmojiAliasRemoveResult struct {
+	Char   string `json:"char"`
+	Removed bool  `json:"removed"`
+	DryRun  bool  `json:"dryRun"`
+}
+
+// EmojiAliasListRequest reads the whole dictionary.
+type EmojiAliasListRequest struct{}
+
+// EmojiAliasItem is one dictionary row.
+type EmojiAliasItem struct {
+	Char      string   `json:"char"`
+	Aliases   []string `json:"aliases"`
+	Note      string   `json:"note,omitempty"`
+	UpdatedAt int64    `json:"updatedAt,omitempty"`
+}
+
+type EmojiAliasListResult struct {
+	Aliases []EmojiAliasItem `json:"aliases"`
+	Count   int              `json:"count"`
 }
 
 // ---- Agent Control Surface: UI observe + navigate DTOs ----

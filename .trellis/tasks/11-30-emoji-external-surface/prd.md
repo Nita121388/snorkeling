@@ -1,3 +1,5 @@
+> **Confirmed: 2026-12-02 @nita**
+
 # Emoji 外部可写与三面可设 emoji（aliases CLI / Overview / CommonText / agent 创建）
 
 ## Goal
@@ -52,12 +54,12 @@
 ### R4 Overview 看板 emoji 入口
 
 - R4.1 「新建 Agent」弹窗（`overview-add-agent-modal.tsx`）加 emoji 选择器，选中 emoji 随创建请求写入。
-- R4.2 看板卡的 emoji 热区覆盖面：**待确认**——当前只对 agent 卡开放，是否扩展到其它块类型（见 Open Questions Q2）。
+- R4.2 看板卡的 emoji 热区覆盖面：**已定 = 不放开**（仅 agent 卡 + 新建 Agent 弹窗）。emoji 语义是「会话人设」，放开到 term/chat 块会稀释成「块装饰」。
 
 ### R5 CommonText emoji 入口
 
-- R5.1 现状已够用（compose modal 详情 head 有 `PageIconSlot`）。要补的层**待确认**（Q1）。
-- R5.2 若确认为「目标卡/列表行」，则复用 `PageIconSlot` 同一数据槽（`CommonTextItem.emoji`），不新开存储。
+- R5.1 **已定 Q1 = (a)**：补 CommonText **列表行**的页面 emoji 显示 + 点击改写；compose modal 详情头的现有 `PageIconSlot` 保持不变。
+- R5.2 复用 `PageIconSlot` 同一数据槽（`CommonTextItem.emoji`），不新开存储、不新增 RPC。
 
 ### R6 创建 agent 时设 emoji
 
@@ -118,7 +120,7 @@ wsh mcp list --json | rg 'snorkeling_emoji_alias_(list|get|set|remove)'   # 期�
 ### AC6 Overview / CommonText / agent create
 
 - R4.1：`npm run test -- overview-add-agent-modal` 期望全绿 + 新增断言「选中 emoji 进入 create 请求体」。
-- R5.1：按 Q1 结论定断言（待定）。
+- R5.1（Q1=a）：`npm run test -- commontext` 期望全绿 + 新增断言「列表行渲染 emoji」与「点选 picker 后写回 `CommonTextItem.emoji`」。
 - R6：
 ```bash
 wsh agent create --profile pi --cwd . --emoji 🐛 --json
@@ -134,19 +136,15 @@ wsh session emoji get <new-key> --json     # 期望 emoji == "🐛"，source == 
 - 前端 `emoji-aliases.ts` 的导出符号与语义保持不变，现有 `emoji.test.ts` / `emoji-picker.dom.test.tsx` 应当零改动通过。
 - 写操作必须带 dry-run 语义，与 `wsh session emoji set` 的 `--yes` / MCP `confirm` 惯例一致。
 
-## Open Questions（需用户拍板）
+## 决策记录（2026-12-01 已拍板）
 
 > 交互原型（2026-11-30，浏览器直接打开）：
 > - `design/prototypes/overview-dashboard/overview-emoji-select/index.html`（看板热区 Q2 变体 + 新建弹窗 emoji 槽）
 > - `design/prototypes/commontext/commontext-emoji-select/index.html`（列表行槽 Q1a + 目标卡 Q1b + 详情头对照）
 > 两份都内置右键搜索词编辑器演示（即 R1 的 UI 面）。
 
-- **Q1**：CommonText 要补的 emoji 面具体是哪一层？
-  (a) 列表行显示/可改页面 emoji；(b) 发送目标卡（send popover 里的目标）显示 emoji；
-  (c) 现有 compose modal 详情 head 已有，只是要求「外部 agent 也能设」（那就归入 R1/R3 的 CommonText 页面 emoji 版本）；
-  (d) 其它。
-- **Q2**：Overview 看板卡 emoji 热区是否要放开到非 agent 卡（term/chat 块）？
-  放开会把「emoji = 会话人设」语义稀释成「块装饰」，需要明确取舍。
+- **Q1 = (a)**：CommonText 补「列表行显示 + 可改页面 emoji」。理由：复用已有 `CommonTextItem.emoji` 字段，零新存储、零新 RPC；发送目标卡 (b) 与列表行同源可后续顺手加；(c) 依赖 commontext 维度的新写通道，工作量独立，本次不做。
+- **Q2 = 不放开**：Overview emoji 热区保持仅 agent 卡 + 新建 Agent 弹窗。理由：emoji 语义是「会话人设」，放开到 term/chat 块会稀释成「块装饰」；需要块装饰时走目录装饰协议（idxbadges），不混进 emoji。
 
 ## Notes
 

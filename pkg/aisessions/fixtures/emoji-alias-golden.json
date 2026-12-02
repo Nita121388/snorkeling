@@ -1,0 +1,20 @@
+{
+  "comment": "Shared emoji-alias normalization vectors. Both runtimes test against this file: Go (pkg/aisessions/emoji_alias_store_test.go, NormalizeEmojiAliasList) and TS (frontend/app/element/markdown-transform/emoji-alias-golden.test.ts, normalizeAliases). Only cases where the two sides agree belong here: the TS twin silently truncates over-limit lists/aliases (UI convenience) while the Go side rejects them (external writers must hear about it), so over-limit cases live in each side's own unit tests.",
+  "cases": [
+    { "name": "trim and drop empties", "input": ["  Done ", "", "   "], "expect": ["Done"] },
+    { "name": "case-insensitive dedupe keeps first spelling", "input": ["Done", "done", "DONE"], "expect": ["Done"] },
+    { "name": "collapse inner whitespace", "input": ["code   review"], "expect": ["code review"] },
+    { "name": "keep order of input", "input": ["b", "a", "c"], "expect": ["b", "a", "c"] },
+    { "name": "CJK words survive untouched", "input": [" 已解决 ", "验收通过"], "expect": ["已解决", "验收通过"] },
+    { "name": "mixed language dedupe is not cross-language", "input": ["done", "已完成"], "expect": ["done", "已完成"] },
+    { "name": "tabs and newlines collapse to one space", "input": ["a\tb\nc"], "expect": ["a b c"] },
+    { "name": "exactly at the count cap is accepted", "input": ["a1", "a2", "a3", "a4", "a5", "a6", "a7", "a8", "a9", "a10", "a11", "a12"], "expect": ["a1", "a2", "a3", "a4", "a5", "a6", "a7", "a8", "a9", "a10", "a11", "a12"] },
+    { "name": "duplicates do not count toward the cap", "input": ["a", "a", "b", "b", "c"], "expect": ["a", "b", "c"] },
+    { "name": "trailing/leading whitespace-only entry is dropped", "input": [" ", "\t", "x"], "expect": ["x"] }
+  ],
+  "noteCases": [
+    { "name": "trim note", "input": "  回归通过  ", "expect": "回归通过" },
+    { "name": "collapse note whitespace", "input": "a   b\tc", "expect": "a b c" },
+    { "name": "empty note", "input": "   ", "expect": "" }
+  ]
+}

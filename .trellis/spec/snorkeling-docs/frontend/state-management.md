@@ -166,13 +166,30 @@ reload 完成后再调第二个纯函数。两个函数的 `enabled` 默认参�
 
 ---
 
-## localStorage 外部 store 范式（2026-11-03, task 11-02-emoji-alias-picker-search）
+## localStorage 外部 store 范式（2026-11-03, task 11-02-emoji-alias-picker-search；2026-12-01 更新：后端化）
 
 「一个模块 + 一个 localStorage 键 + 内存快照 + 单调版本号 + 订阅者」是本项目的标准做法。
 **canonical 实例**：`frontend/app/element/markdown-transform/emoji-aliases.ts`
 （同构的还有 `agent-persona/persona-store.ts`、`agent-persona/session-persona-store.ts`）。
 
-必须遵守的四条：
+**2026-12-01 更新（N-1201-emoji-alias-surface）**：canonical 实例已升级为**后端为唯一真源**，
+localStorage 只承担两个职责：迁移源（首次启动回放后端缺的条目，成功后清 key）与
+离线兑底 + 跨窗口镜像（每次写仍镜像写入，`storage` 事件继续生效）。升级时必须遵守的
+额外四条（都在 `emoji-aliases.ts` 里落地）：
+
+5. **后端桥懒加载 + 可注入**：RPC 面经一个窄接口（`EmojiAliasBackend`）从 `getBackend()`
+   动态 `import()` 拿（不能静态 import —— 该模块被无渲染器的单测直接跑）；测试用
+   `__setEmojiAliasBackendForTests` 注入假后端，`appRuntime()`（有 `document`）才碰真 RPC。
+6. **乐观写 + 失败回滚**：先更新快照 + 写镜像 + 广播（UI 即时响应），再异步 push 后端；
+   后端拒绝时**用写前快照回滚**（镜像和内存都要回滚，且要传“写前值”，不能从已污染的
+   localStorage 读回来）；后端返回的归一化结果（截断的 note、服务端 updatedAt）回填快照。
+7. **有在途写时不刷新**：hydration（后台拉全表）在 `pendingChars.size > 0` 时直接让位
+   （置 `hydrationStarted = false` 改天再来），不要和乐观写赛跑 —— 否则后台回包会把
+   刚回滚掉的条目又“复活”一遍。
+8. **迁移只补不覆盖**：只回放后端缺的 key，全部成功才清 localStorage key；任一条失败
+   保留 key 等下次启动重试；不认识的版本信封（`isEmojiAliasStorageForeign`）永不迁移永不覆写。
+
+必须遵守的四条（原版）：
 
 1. **版本信封**：存 `{ version: 1, ... }` 而不是裸数据。读到不认识的 `version` 时
    **返回空表但绝不覆写**，否则新版本写的数据会被旧版本静默清掉。

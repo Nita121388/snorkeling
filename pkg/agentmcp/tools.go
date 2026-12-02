@@ -59,6 +59,10 @@ type Backend interface {
 	SessionEmojiRecommendations(ctx context.Context, req wshrpc.SessionEmojiRecommendationsRequest) (*wshrpc.SessionEmojiRecommendationsResult, error)
 	SessionEmojiPrefs(ctx context.Context, req wshrpc.SessionEmojiPrefsRequest) (*wshrpc.SessionEmojiPrefsResult, error)
 	RecordEmojiPick(ctx context.Context, req wshrpc.SessionEmojiRecordPickRequest) (*wshrpc.SessionEmojiRecordPickResult, error)
+	EmojiAliasGet(ctx context.Context, req wshrpc.EmojiAliasGetRequest) (*wshrpc.EmojiAliasGetResult, error)
+	EmojiAliasSet(ctx context.Context, req wshrpc.EmojiAliasSetRequest) (*wshrpc.EmojiAliasSetResult, error)
+	EmojiAliasRemove(ctx context.Context, req wshrpc.EmojiAliasRemoveRequest) (*wshrpc.EmojiAliasRemoveResult, error)
+	EmojiAliasList(ctx context.Context, req wshrpc.EmojiAliasListRequest) (*wshrpc.EmojiAliasListResult, error)
 	ScheduledTaskList(ctx context.Context) ([]wconfig.ScheduledTaskType, error)
 	ScheduledTaskCreate(ctx context.Context, task wconfig.ScheduledTaskType) (wconfig.ScheduledTaskType, error)
 	ScheduledTaskRun(ctx context.Context, taskID string) (*wshrpc.ScheduledTaskRunResult, error)
@@ -105,6 +109,10 @@ func num(desc string) map[string]any {
 
 func boolean(desc string) map[string]any {
 	return map[string]any{"type": "boolean", "description": desc}
+}
+
+func arr(items map[string]any, desc string) map[string]any {
+	return map[string]any{"type": "array", "items": items, "description": desc}
 }
 
 func readOnly(title string) *Annotations {
@@ -595,6 +603,81 @@ func toolSpecs() []toolSpec {
 				return be.RecordEmojiPick(ctx, wshrpc.SessionEmojiRecordPickRequest{Identifier: raw.Identifier, Emoji: raw.Emoji})
 			},
 		},
+		// Emoji alias dictionary (global personal word list). Deliberately NOT
+		// under the session emoji family: this is one personal dictionary for
+		// every window/CLI/MCP call, not per session, not per provider.
+		{
+			Name:        "snorkeling_emoji_alias_list",
+			Description: "List the whole GLOBAL personal emoji dictionary (aliases = the user's own search words for an emoji, e.g. ✅ → 已解决). This is one dictionary shared by every window and every picker — NOT session-scoped, so do not set it per session. Check this before writing so you reuse the words the user already uses.",
+			Scope:       ScopeObserve,
+			Annotations: &Annotations{Title: "Emoji: alias list (global dictionary)"},
+			Schema:      obj(map[string]any{}),
+			Invoke: func(ctx context.Context, be Backend, args json.RawMessage) (any, error) {
+				return be.EmojiAliasList(ctx, wshrpc.EmojiAliasListRequest{})
+			},
+		},
+		{
+			Name:        "snorkeling_emoji_alias_get",
+			Description: "Read one emoji's record from the GLOBAL personal emoji dictionary (aliases + note + updatedAt). found=false means the emoji has no aliases yet. Global scope: one dictionary for the whole app, not per session.",
+			Scope:       ScopeObserve,
+			Annotations: &Annotations{Title: "Emoji: alias get"},
+			Schema: obj(map[string]any{
+				"emoji": str("one emoji grapheme"),
+			}, "emoji"),
+			Invoke: func(ctx context.Context, be Backend, args json.RawMessage) (any, error) {
+				raw, err := decode[emojiAliasCharArgs](args)
+				if err != nil {
+					return nil, err
+				}
+				return be.EmojiAliasGet(ctx, wshrpc.EmojiAliasGetRequest{Char: raw.Emoji})
+			},
+		},
+		{
+			Name:        "snorkeling_emoji_alias_set",
+			Description: "Write one emoji's search words into the GLOBAL personal emoji dictionary (whole-row overwrite, last write wins). Writes immediately affect the emoji picker search in every open window. Limits: at most 12 aliases, each at most 24 chars, note at most 80 chars; over-limit input is rejected (never silently clipped). Empty aliases + empty note removes the record. Dry-run unless confirm.",
+			Scope:       ScopeData,
+			Annotations: &Annotations{Title: "Emoji: alias set (global dictionary)", DestructiveHint: true},
+			Schema: obj(map[string]any{
+				"emoji":   str("one emoji grapheme"),
+				"aliases": arr(map[string]any{"type": "string"}, "one search word; at most 12 total, each at most 24 chars"),
+				"note":    str("optional one-line explanation (max 80 chars)"),
+				"confirm": boolean("confirm the write (default false = dry-run)"),
+				"dryrun":  boolean("force a preview, even with confirm"),
+			}, "emoji"),
+			Invoke: func(ctx context.Context, be Backend, args json.RawMessage) (any, error) {
+				raw, err := decode[emojiAliasSetArgs](args)
+				if err != nil {
+					return nil, err
+				}
+				return be.EmojiAliasSet(ctx, wshrpc.EmojiAliasSetRequest{
+					Char:    raw.Emoji,
+					Aliases: raw.Aliases,
+					Note:    raw.Note,
+					DryRun:  raw.DryRun || !raw.Confirm,
+				})
+			},
+		},
+		{
+			Name:        "snorkeling_emoji_alias_remove",
+			Description: "Delete one emoji's record from the GLOBAL personal emoji dictionary. Idempotent: removing an unset emoji is a no-op (removed=false). Dry-run unless confirm.",
+			Scope:       ScopeData,
+			Annotations: &Annotations{Title: "Emoji: alias remove", DestructiveHint: true},
+			Schema: obj(map[string]any{
+				"emoji":   str("one emoji grapheme"),
+				"confirm": boolean("confirm the removal (default false = dry-run)"),
+				"dryrun":  boolean("force a preview, even with confirm"),
+			}, "emoji"),
+			Invoke: func(ctx context.Context, be Backend, args json.RawMessage) (any, error) {
+				raw, err := decode[emojiAliasRemoveArgs](args)
+				if err != nil {
+					return nil, err
+				}
+				return be.EmojiAliasRemove(ctx, wshrpc.EmojiAliasRemoveRequest{
+					Char:   raw.Emoji,
+					DryRun: raw.DryRun || !raw.Confirm,
+				})
+			},
+		},
 		{
 			Name:        "snorkeling_agent_create",
 			Description: "Launch a TUI agent block from the agent catalog (profile + optional model). The block is a normal, visible block in the target tab. Optional message delivers text to the new TUI after it goes quiet.",
@@ -882,6 +965,25 @@ type sessionEmojiRecordPickArgs struct {
 // sessionEmojiGetArgs is the shared read-side shape for the emoji tools.
 type sessionEmojiGetArgs struct {
 	Identifier string `json:"identifier"`
+}
+
+// emojiAliasCharArgs is the read-side shape of the global emoji dictionary.
+type emojiAliasCharArgs struct {
+	Emoji string `json:"emoji"`
+}
+
+type emojiAliasSetArgs struct {
+	Emoji   string   `json:"emoji"`
+	Aliases []string `json:"aliases"`
+	Note    string   `json:"note"`
+	Confirm bool     `json:"confirm"`
+	DryRun  bool     `json:"dryrun"`
+}
+
+type emojiAliasRemoveArgs struct {
+	Emoji   string `json:"emoji"`
+	Confirm bool   `json:"confirm"`
+	DryRun  bool   `json:"dryrun"`
 }
 
 type sessionEmojiSetArgs struct {

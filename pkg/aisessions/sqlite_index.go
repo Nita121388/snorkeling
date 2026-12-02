@@ -330,6 +330,18 @@ func (idx *SQLiteIndex) init(ctx context.Context, existedBeforeOpen bool) error 
 			injected_by  TEXT NOT NULL DEFAULT '',
 			injected_at  INTEGER NOT NULL
 		)`,
+		// Global personal emoji dictionary (right-click "what does this emoji mean
+		// to me"). One row per emoji grapheme; backend is the single source of
+		// truth for the frontend picker and the wsh/MCP write surfaces
+		// (N-1201-emoji-alias-surface). CREATE TABLE IF NOT EXISTS keeps older
+		// databases migrating in place; the frontend falls back to its
+		// localStorage cache until this table is created.
+		`CREATE TABLE IF NOT EXISTS ai_emoji_alias (
+			char         TEXT PRIMARY KEY,
+			aliases_json TEXT NOT NULL,
+			note         TEXT NOT NULL DEFAULT '',
+			updated_at   INTEGER NOT NULL
+		)`,
 	}
 	for _, stmt := range stmts {
 		if _, err := idx.db.ExecContext(ctx, stmt); err != nil {

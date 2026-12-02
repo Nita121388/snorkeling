@@ -128,6 +128,22 @@ func (f *fakeBackend) RecordEmojiPick(ctx context.Context, req wshrpc.SessionEmo
 	return &wshrpc.SessionEmojiRecordPickResult{SessionKey: "fake-key", Emoji: req.Emoji}, nil
 }
 
+func (f *fakeBackend) EmojiAliasGet(ctx context.Context, req wshrpc.EmojiAliasGetRequest) (*wshrpc.EmojiAliasGetResult, error) {
+	return &wshrpc.EmojiAliasGetResult{Found: false, Char: req.Char}, nil
+}
+
+func (f *fakeBackend) EmojiAliasSet(ctx context.Context, req wshrpc.EmojiAliasSetRequest) (*wshrpc.EmojiAliasSetResult, error) {
+	return &wshrpc.EmojiAliasSetResult{Char: req.Char, Aliases: req.Aliases, Note: req.Note, DryRun: req.DryRun}, nil
+}
+
+func (f *fakeBackend) EmojiAliasRemove(ctx context.Context, req wshrpc.EmojiAliasRemoveRequest) (*wshrpc.EmojiAliasRemoveResult, error) {
+	return &wshrpc.EmojiAliasRemoveResult{Char: req.Char, Removed: true, DryRun: req.DryRun}, nil
+}
+
+func (f *fakeBackend) EmojiAliasList(ctx context.Context, req wshrpc.EmojiAliasListRequest) (*wshrpc.EmojiAliasListResult, error) {
+	return &wshrpc.EmojiAliasListResult{Aliases: []wshrpc.EmojiAliasItem{}, Count: 0}, nil
+}
+
 func (f *fakeBackend) AgentLaunch(ctx context.Context, req wshrpc.AgentLaunchRequest) (*wshrpc.AgentLaunchResult, error) {
 	f.launchCalls++
 	f.lastLaunchReq = req
@@ -222,8 +238,8 @@ func TestToolsListShapeAndScopes(t *testing.T) {
 	s, _ := newServer(nil)
 	res := resultMap(t, mustHandle(t, s, `{"jsonrpc":"2.0","id":2,"method":"tools/list"}`))
 	tools, _ := res["tools"].([]any)
-	if len(tools) != 31 {
-		t.Fatalf("expected 31 tools, got %d", len(tools))
+	if len(tools) != 35 {
+		t.Fatalf("expected 35 tools, got %d", len(tools))
 	}
 	seen := map[string]bool{}
 	for _, raw := range tools {
@@ -671,5 +687,24 @@ func TestToolsIncludeSessionWait(t *testing.T) {
 	}
 	if !names["snorkeling_session_wait"] {
 		t.Errorf("missing tool %q", "snorkeling_session_wait")
+	}
+}
+
+// N-1201-emoji-alias-surface: the four global emoji dictionary tools must be
+// registered (read x2 + write x2). They are NOT session-scoped tools.
+func TestToolsIncludeEmojiAliasDictionary(t *testing.T) {
+	names := map[string]bool{}
+	for _, spec := range toolSpecs() {
+		names[spec.Name] = true
+	}
+	for _, want := range []string{
+		"snorkeling_emoji_alias_list",
+		"snorkeling_emoji_alias_get",
+		"snorkeling_emoji_alias_set",
+		"snorkeling_emoji_alias_remove",
+	} {
+		if !names[want] {
+			t.Errorf("missing tool %q", want)
+		}
 	}
 }

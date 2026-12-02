@@ -1,0 +1,17 @@
+{
+  "g2": {
+    "redProof": "2026-12-01 实测：grep -ril 'ai_emoji_alias' pkg cmd → 0 命中；npx vitest run frontend/app/element/markdown-transform/emoji-alias-golden.test.ts → exit=1（无测试文件，特性未实现）",
+    "at": "2026-12-02T00:46:50Z"
+  },
+  "g5": {
+    "ok": true,
+    "executedAt": "2026-12-02T00:46:50Z",
+    "by": "compliance"
+  },
+  "g1": {
+    "at": "2026-12-02T01:32:27Z",
+    "by": "nita",
+    "verdict": "confirmed",
+    "prdHash": "3a62c9169c48"
+  }
+}

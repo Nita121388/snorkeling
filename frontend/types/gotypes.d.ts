@@ -2446,6 +2446,69 @@ declare global {
         height: number;
     };
 
+    // wshrpc.EmojiAliasGetRequest
+    type EmojiAliasGetRequest = {
+        char: string;
+    };
+
+    // wshrpc.EmojiAliasGetResult
+    type EmojiAliasGetResult = {
+        found: boolean;
+        char: string;
+        aliases?: string[];
+        note?: string;
+        updatedAt?: number;
+    };
+
+    // wshrpc.EmojiAliasItem
+    type EmojiAliasItem = {
+        char: string;
+        aliases: string[];
+        note?: string;
+        updatedAt?: number;
+    };
+
+    // wshrpc.EmojiAliasListRequest
+    type EmojiAliasListRequest = object;
+
+    // wshrpc.EmojiAliasListResult
+    type EmojiAliasListResult = {
+        aliases: EmojiAliasItem[];
+        count: number;
+    };
+
+    // wshrpc.EmojiAliasRemoveRequest
+    type EmojiAliasRemoveRequest = {
+        char: string;
+        dryrun?: boolean;
+    };
+
+    // wshrpc.EmojiAliasRemoveResult
+    type EmojiAliasRemoveResult = {
+        char: string;
+        removed: boolean;
+        dryRun: boolean;
+    };
+
+    // wshrpc.EmojiAliasSetRequest
+    type EmojiAliasSetRequest = {
+        char: string;
+        aliases: string[];
+        note?: string;
+        dryrun?: boolean;
+    };
+
+    // wshrpc.EmojiAliasSetResult
+    type EmojiAliasSetResult = {
+        char: string;
+        aliases?: string[];
+        note?: string;
+        updatedAt?: number;
+        removed: boolean;
+        dryRun: boolean;
+        truncated: boolean;
+    };
+
     // syncconflict.Entry
     type Entry = {
         id: string;

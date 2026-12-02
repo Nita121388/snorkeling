@@ -429,6 +429,30 @@ func ElectronSystemBellCommand(w *wshutil.WshRpc, opts *wshrpc.RpcOpts) error {
 	return err
 }
 
+// command "emojialiasget", wshserver.EmojiAliasGetCommand
+func EmojiAliasGetCommand(w *wshutil.WshRpc, data wshrpc.EmojiAliasGetRequest, opts *wshrpc.RpcOpts) (*wshrpc.EmojiAliasGetResult, error) {
+	resp, err := sendRpcRequestCallHelper[*wshrpc.EmojiAliasGetResult](w, "emojialiasget", data, opts)
+	return resp, err
+}
+
+// command "emojialiaslist", wshserver.EmojiAliasListCommand
+func EmojiAliasListCommand(w *wshutil.WshRpc, data wshrpc.EmojiAliasListRequest, opts *wshrpc.RpcOpts) (*wshrpc.EmojiAliasListResult, error) {
+	resp, err := sendRpcRequestCallHelper[*wshrpc.EmojiAliasListResult](w, "emojialiaslist", data, opts)
+	return resp, err
+}
+
+// command "emojialiasremove", wshserver.EmojiAliasRemoveCommand
+func EmojiAliasRemoveCommand(w *wshutil.WshRpc, data wshrpc.EmojiAliasRemoveRequest, opts *wshrpc.RpcOpts) (*wshrpc.EmojiAliasRemoveResult, error) {
+	resp, err := sendRpcRequestCallHelper[*wshrpc.EmojiAliasRemoveResult](w, "emojialiasremove", data, opts)
+	return resp, err
+}
+
+// command "emojialiasset", wshserver.EmojiAliasSetCommand
+func EmojiAliasSetCommand(w *wshutil.WshRpc, data wshrpc.EmojiAliasSetRequest, opts *wshrpc.RpcOpts) (*wshrpc.EmojiAliasSetResult, error) {
+	resp, err := sendRpcRequestCallHelper[*wshrpc.EmojiAliasSetResult](w, "emojialiasset", data, opts)
+	return resp, err
+}
+
 // command "eventpublish", wshserver.EventPublishCommand
 func EventPublishCommand(w *wshutil.WshRpc, data wps.WaveEvent, opts *wshrpc.RpcOpts) error {
 	_, err := sendRpcRequestCallHelper[any](w, "eventpublish", data, opts)

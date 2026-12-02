@@ -167,6 +167,22 @@ func (b rpcBackend) SessionEmojiMigrate(ctx context.Context, req wshrpc.SessionE
 	return wshclient.SessionEmojiMigrateCommand(RpcClient, req, b.opts())
 }
 
+func (b rpcBackend) EmojiAliasGet(ctx context.Context, req wshrpc.EmojiAliasGetRequest) (*wshrpc.EmojiAliasGetResult, error) {
+	return wshclient.EmojiAliasGetCommand(RpcClient, req, b.opts())
+}
+
+func (b rpcBackend) EmojiAliasSet(ctx context.Context, req wshrpc.EmojiAliasSetRequest) (*wshrpc.EmojiAliasSetResult, error) {
+	return wshclient.EmojiAliasSetCommand(RpcClient, req, b.opts())
+}
+
+func (b rpcBackend) EmojiAliasRemove(ctx context.Context, req wshrpc.EmojiAliasRemoveRequest) (*wshrpc.EmojiAliasRemoveResult, error) {
+	return wshclient.EmojiAliasRemoveCommand(RpcClient, req, b.opts())
+}
+
+func (b rpcBackend) EmojiAliasList(ctx context.Context, req wshrpc.EmojiAliasListRequest) (*wshrpc.EmojiAliasListResult, error) {
+	return wshclient.EmojiAliasListCommand(RpcClient, req, b.opts())
+}
+
 func (b rpcBackend) AgentLaunch(ctx context.Context, req wshrpc.AgentLaunchRequest) (*wshrpc.AgentLaunchResult, error) {
 	return wshclient.AgentLaunchCommand(RpcClient, req, b.opts())
 }

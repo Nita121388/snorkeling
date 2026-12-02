@@ -1,5 +1,23 @@
 # HANDOFF — 接手必读（2026-12-01 更新）
 
+## 2026-12-01 上午：`N-1201-emoji-alias-surface` Phase A 完成（feature / P2）
+
+- **范围**：emoji 搜索词（右键词表）后端化 —— `ai_emoji_alias` 表（sqlite_index.go ensure 链）+
+  `NormalizeEmojiAliasList/Note`（Go 校验）+ 4 个 RPC（`EmojiAliasGet/Set/Remove/List`，resolvers 走
+  `pkg/wshrpc/wshserver/emoji_alias_commands.go`）+ CLI `wsh emoji alias get/set/remove/list`
+  （`cmd/wsh/cmd/wshcmd-emoji.go`，默认 dry-run）+ MCP 四工具 `snorkeling_emoji_alias_*`（tools.go +
+  wshcmd-mcp.go）+ 前端 `emoji-aliases.ts` 内部换源（后端唯一真源；localStorage 只做迁移源 +
+  离线兜底镜像；导出 API 零改动）+ 黄金向量双跑（`pkg/aisessions/fixtures/emoji-alias-golden.json`，
+  Go/TS 同文件）。生成物已 `task generate` 刷新（wshclient.go / gotypes.d.ts / wshclientapi.ts）。
+- **判据 prove 5/5 绿**（2026-12-01）：Go EmojiAlias 测试组 / build 触达包 / agentmcp（工具数 35，
+  含四工具注册断言）/ vitest emoji-aliases+emoji 53 通过 / golden 14+9；tsc `62 = 基线 62`。
+- **Phase B/C 未做**（三面 UI 入口，Q1/Q2 已拍板写进 prd.md）：B = agent create 带 emoji
+  （RPC 字段 + CLI `--emoji` + MCP 参数 + New Agent 弹窗槽）；C = CommonText 列表行 emoji（Q1=a）。
+  看板非 agent 卡热区不放开（Q2）。
+- **真机验证 skipped**：nita 指示本机性能不够（2026-12-01），且本包 UI 面属 Phase B/C；ledger 已记。
+- **G7 待 nita**：真机跑 `wsh emoji alias set ✅ --alias 已解决 --yes --json` → 重开 app 的 picker
+  搜「已解决」命中（迁移 + 跨面一致性）；`wsh mcp serve` 侧 tools/list 含 4 个 snorkeling_emoji_alias_*。
+
 ## 2026-12-01 上午：`N-1201-term-header-init-start` 已收口（bug / P1）
 
 > 接续 11-30 的「redraw 图标变 restart」调查（`docs/project/agent-block-redraw-restart-investigation.md` §7）。
