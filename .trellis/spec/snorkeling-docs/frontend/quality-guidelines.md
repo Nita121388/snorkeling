@@ -128,6 +128,15 @@ Questions to answer:
 
 ---
 
+## 同类菜单行高必须单一来源，不许各定各的（2026-12-02, task 12-02-inline-tab-dropdown-rowheight）
+
+- 同类 UI（“列出若干条目、每行可点”的菜单）的行高必须有一个可指认的对齐对象，并在 CSS 注释里写明。实测：Tab 化 Block 的「更多」下拉与「＋」菜单在 `block.scss` 里各写 28px，主 Tab 栏的 TabMoreMenu 在 Tailwind 里另写 `h-[30px]`，三处 26→24→28→30 漂移了四轮，用户视觉上直接感知“这个矮”。
+- 新增/修改菜单行高前先 grep 现有同类行高：`rg -n "h-\[30px\]|height: 2.?px" frontend/app/block/block.scss frontend/app/tab/`。
+- 行高历史只能前进不能回退：24px 在 Windows 字体渲染下被实测过太挤（点击目标太瘦）——往小改前先查注释里的历史记录，回退前人回退过的值 = 重踩一次同一个坑。
+- 验证台：`scripts/verify/inline-tab-rowheight/`（三块 MergeInlineTab 并组后真机量 `getBoundingClientRect().height`）。本包真机 skipped（用户豁免：本机性能不够），只做了静态 sass 编译断言 + 19 条单测；性能恢复后补跑。
+
+---
+
 ## Forbidden Patterns
 
 <!-- Patterns that should never be used and why -->

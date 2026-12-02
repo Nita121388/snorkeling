@@ -1935,7 +1935,9 @@
     align-items: center;
     gap: 8px;
     width: 100%;
-    height: 28px;
+    // 行高与「更多」下拉 (.inline-tab-block-dropdown-item) 对齐, 且统一到主 Tab 栏
+    // TabMoreMenu 的 30px, 三处菜单行高一档。
+    height: 30px;
     padding: 0 8px;
     border: 0;
     border-radius: 5px;
@@ -2033,9 +2035,10 @@
     align-items: center;
     gap: 6px;
     width: 100%;
-    // 行高与「＋」菜单 (.inline-tab-block-addmenu-item) 对齐: 24px 在 Windows 的
-    // 字体渲染下显得非常挤, 且不适合作为鼠标点击目标。
-    height: 28px;
+    // 行高与「＋」菜单 (.inline-tab-block-addmenu-item) 对齐, 并统一到主 Tab 栏
+    // TabMoreMenu (tab-more-menu.tsx, h-[30px]) 的行高。历史: 26 -> 24(挤, 已回退)
+    // -> 28 -> 30。
+    height: 30px;
     padding: 0 8px;
     border: 0;
     border-radius: 5px;
