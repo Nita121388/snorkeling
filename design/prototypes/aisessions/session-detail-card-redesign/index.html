@@ -1,0 +1,1094 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Snorkeling · 会话详情悬浮卡 = Agent Card 同构变体</title>
+<style>
+/* ══════════════════════════════════════════════════════════════════
+   Tokens — 逐值对齐 frontend/app/theme.scss
+   ══════════════════════════════════════════════════════════════════ */
+*{box-sizing:border-box;letter-spacing:0}
+:root,[data-theme="dark"]{
+  color-scheme:dark;
+  --main-bg:#222;
+  --main-text:#f7f7f7;
+  --secondary:rgb(195,200,194);
+  --muted:rgba(195,200,194,.62);
+  --border:rgba(255,255,255,.16);
+  --border-soft:rgba(255,255,255,.1);
+  --hover-bg:rgba(255,255,255,.1);
+  --surface-soft:rgba(255,255,255,.04);
+  --surface:rgba(255,255,255,.06);
+  --surface-strong:rgba(255,255,255,.08);
+  --block-bg:rgb(0,0,0);
+  --form-bg:#222;
+  --form-text:#f7f7f7;
+  --accent:#58c142;
+  --success:rgb(78,154,6);
+  --error:rgb(229,77,46);
+  --warning:rgb(224,185,86);
+  --shadow:rgba(0,0,0,.55);
+  --src-claude:#cc685c;
+  --src-codex:#74a7cb;
+  --src-pi:#96a096;
+  --agent-working:#3b82f6;
+  --agent-stale:#a855f7;
+  --mono:"Hack","Microsoft YaHei",ui-monospace,monospace;
+  --stage-grid:rgba(255,255,255,.045);
+}
+[data-theme="light"]{
+  color-scheme:light;
+  --main-bg:#f2eee5;
+  --main-text:#3a3227;
+  --secondary:#635c52;
+  --muted:rgba(99,92,82,.7);
+  --border:#dcd6c9;
+  --border-soft:#e6e0d3;
+  --hover-bg:rgba(158,96,197,.1);
+  --surface-soft:#fdfbf6;
+  --surface:#fffdf8;
+  --surface-strong:#f2eee5;
+  --block-bg:#fffdf8;
+  --form-bg:#f2eee5;
+  --form-text:#3a3227;
+  --accent:#9e60c5;
+  --success:#2e7d32;
+  --error:#d32f2f;
+  --warning:#e65100;
+  --shadow:rgba(69,48,30,.2);
+  --src-claude:#b0552f;
+  --src-codex:#1d4ed8;
+  --src-pi:#6b7280;
+  --agent-working:#2563eb;
+  --agent-stale:#a855f7;
+  --stage-grid:rgba(58,50,39,.06);
+}
+[data-theme="monochrome"]{
+  color-scheme:light;
+  --main-bg:#fafafa;
+  --main-text:#0a0a0a;
+  --secondary:#4a4a4a;
+  --muted:rgba(74,74,74,.66);
+  --border:rgba(0,0,0,.14);
+  --border-soft:rgba(0,0,0,.1);
+  --hover-bg:rgba(0,0,0,.05);
+  --surface-soft:#f7f7f7;
+  --surface:#f0f0f0;
+  --surface-strong:#efefef;
+  --block-bg:#fff;
+  --form-bg:#f5f5f5;
+  --form-text:#0a0a0a;
+  --accent:#1a1a1a;
+  --success:#4a6a4a;
+  --error:#8a6a6a;
+  --warning:#8a7a4a;
+  --shadow:rgba(0,0,0,.16);
+  --src-claude:#8a6a6a;
+  --src-codex:#5a6a8a;
+  --src-pi:#7a7a7a;
+  --agent-working:#5a6a8a;
+  --agent-stale:#7a6a8a;
+  --stage-grid:rgba(0,0,0,.06);
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   页面外壳
+   ══════════════════════════════════════════════════════════════════ */
+html,body{margin:0;min-height:100%}
+body{
+  background:var(--main-bg);color:var(--main-text);
+  font:14px/1.5 Inter,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+button{font:inherit;color:inherit;background:none;border:none;padding:0;cursor:pointer}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
+
+.page{max-width:1080px;margin:0 auto;padding:34px 24px 96px}
+.page-head{display:flex;align-items:flex-start;gap:20px}
+.page-head h1{margin:0 0 8px;font-size:20px;font-weight:700;letter-spacing:-.01em}
+.lead{margin:0;max-width:700px;font-size:13px;line-height:1.68;color:var(--secondary)}
+.lead code{
+  font-family:var(--mono);font-size:11.5px;
+  background:var(--surface-soft);border:1px solid var(--border-soft);
+  border-radius:5px;padding:1px 5px;color:var(--main-text);
+}
+.toolbar{margin-left:auto;flex-shrink:0;display:flex;flex-direction:column;gap:8px;align-items:flex-end}
+.seg{display:inline-flex;padding:2px;border:1px solid var(--border);border-radius:9px;background:var(--surface-soft)}
+.seg button{
+  height:24px;padding:0 10px;border-radius:7px;font-size:11.5px;color:var(--secondary);
+  transition:background .12s ease,color .12s ease;
+}
+.seg button:hover{color:var(--main-text)}
+.seg button[aria-pressed="true"]{background:var(--surface-strong);color:var(--main-text);box-shadow:inset 0 0 0 1px var(--border-soft)}
+
+.legend{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0 28px}
+.lg{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:999px;border:1px solid var(--border-soft);font-size:11px;color:var(--muted)}
+.lg i{width:7px;height:7px;border-radius:50%}
+.lg.a i{background:var(--accent)}
+.lg.b i{background:var(--src-codex)}
+.lg.c i{background:var(--warning)}
+.lg.d i{background:var(--error)}
+
+/* ── 表格 ── */
+table.diag{width:100%;border-collapse:collapse;margin:0 0 34px;font-size:12px}
+table.diag th,table.diag td{padding:8px 10px;border-bottom:1px solid var(--border-soft);text-align:left;vertical-align:top}
+table.diag th{font-size:10.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
+table.diag td:first-child{width:158px;color:var(--main-text);font-weight:550}
+table.diag td:nth-child(2){color:var(--secondary)}
+table.diag th:last-child{width:64px}
+table.diag code{font-family:var(--mono);font-size:11px;color:var(--main-text);background:var(--surface-soft);border-radius:4px;padding:1px 4px}
+.sev{display:inline-flex;align-items:center;height:19px;padding:0 7px;border-radius:999px;font-size:10px;font-weight:600}
+.sev.hi{background:color-mix(in srgb,var(--error) 14%,transparent);color:var(--error);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--error) 32%,transparent)}
+.sev.mid{background:color-mix(in srgb,var(--warning) 14%,transparent);color:var(--warning);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--warning) 32%,transparent)}
+.sev.lo{background:var(--surface);color:var(--secondary);box-shadow:inset 0 0 0 1px var(--border-soft)}
+
+/* ══════════════════════════════════════════════════════════════════
+   方案区块
+   ══════════════════════════════════════════════════════════════════ */
+.scene{margin:0 0 44px}
+.scene-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 8px}
+.v-tag{display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:999px;font-size:11px;font-weight:600}
+.v-tag.base{background:color-mix(in srgb,var(--error) 12%,transparent);color:var(--error);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--error) 30%,transparent)}
+.v-tag.rec{display:inline-flex;align-items:center;gap:5px;background:color-mix(in srgb,var(--accent) 13%,transparent);color:var(--accent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 32%,transparent)}
+.v-tag.alt{background:var(--surface);color:var(--secondary);box-shadow:inset 0 0 0 1px var(--border-soft)}
+.scene-head h2{margin:0;font-size:15px;font-weight:650}
+.v-meta{margin-left:auto;font-family:var(--mono);font-size:11.5px;color:var(--muted)}
+.v-desc{margin:0 0 12px;max-width:800px;font-size:12.5px;line-height:1.62;color:var(--muted)}
+.v-desc b{color:var(--secondary);font-weight:600}
+
+.stage{
+  display:flex;align-items:flex-start;gap:26px;padding:20px 22px;
+  border:1px dashed var(--border);border-radius:10px;
+  background-image:radial-gradient(var(--stage-grid) 1px,transparent 1px);
+  background-size:14px 14px;
+  overflow-x:auto;
+}
+.stage-col{display:flex;flex-direction:column;gap:8px;flex:0 0 auto}
+.stage-col>figcaption{font-size:10.5px;color:var(--muted);line-height:1.45;max-width:340px}
+
+/* 触发元素：复刻块框头 / 侧栏行 */
+.anchor{
+  display:flex;align-items:center;gap:8px;width:232px;height:30px;padding:0 7px;
+  border:1px solid var(--border);border-radius:8px;background:var(--surface-soft);
+  font:700 11px/normal Inter,sans-serif;color:var(--secondary);cursor:default;
+  transition:background .12s ease,color .12s ease;
+}
+.anchor i{opacity:.5;font-size:12px}
+.anchor .an-txt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.anchor:hover{background:var(--surface);color:var(--main-text)}
+.anchor:hover i{opacity:.9}
+.anchor-note{font-size:10.5px;line-height:1.5;color:var(--muted);max-width:232px}
+
+/* ══════════════════════════════════════════════════════════════════
+   基线卡（逐值照抄 info-card.scss + property-list.scss）
+   ══════════════════════════════════════════════════════════════════ */
+.base-card{
+  flex:0 0 auto;width:400px;min-width:200px;max-width:400px;
+  border:1px solid var(--border);border-radius:6px;background:var(--block-bg);color:var(--main-text);
+  font-size:12px;padding:6px 8px;
+  box-shadow:0 2px 8px rgba(0,0,0,.12);
+}
+.sect{padding:0 0 4px}
+.sect:last-child{padding-bottom:0}
+.ic-head{display:flex;align-items:center;gap:6px;margin-bottom:4px;min-width:0}
+.ic-icon{font-size:10px;color:var(--accent);flex-shrink:0}
+.ic-title{font-size:11px;color:var(--secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.ic-meta{margin-left:auto;max-width:220px;overflow:hidden;color:var(--main-text);text-overflow:ellipsis;white-space:nowrap}
+.ic-preview{
+  display:block;width:100%;text-align:left;border:1px solid transparent;border-radius:4px;
+  background:transparent;color:var(--main-text);font-size:12px;padding:4px 6px;cursor:pointer;
+}
+.ic-preview:hover{border-color:var(--accent);background:var(--hover-bg)}
+.ic-text{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.bare-meta{font-size:12px;line-height:1.5;color:var(--main-text);margin:0 0 4px;word-break:break-word}
+
+/* Notion 属性行（基线用） */
+.pl{display:flex;flex-direction:column;gap:1px;font-size:12px;line-height:20px;min-width:0}
+.pl .prow{display:flex;align-items:flex-start;gap:8px;min-height:28px;padding:3px 4px;border-radius:3px;min-width:0}
+.pl .prow:hover{background:var(--hover-bg)}
+.prow__name{flex:0 0 116px;width:116px;min-width:0;color:var(--secondary);font-size:11px;line-height:20px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prow__val{flex:1 1 auto;min-width:0;display:flex;align-items:flex-start;position:relative}
+.p-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.p-clamp{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;overflow:hidden;word-break:break-word}
+.p-chips{display:flex;flex-wrap:wrap;gap:4px;min-width:0}
+.chip{
+  display:inline-flex;align-items:center;height:20px;padding:0 6px;border-radius:3px;
+  font-size:12px;line-height:20px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  background:var(--surface-soft);color:var(--main-text);
+}
+/* Notion 9 色硬编码（现状）：只能用于浅色面 */
+.chip.gray{background:#e3e2e0;color:#32302c}
+.chip.blue{background:#d3e5ef;color:#183347}
+.chip.green{background:#dbeddb;color:#1c3829}
+.chip.purple{background:#e8deee;color:#412454}
+/* 主题化 chip（新方案）：色相固定，明度跟主题 */
+.chip.tint{
+  --tone:var(--secondary);
+  background:color-mix(in srgb,var(--tone) 13%,transparent);
+  color:color-mix(in srgb,var(--tone) 72%,var(--main-text));
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tone) 24%,transparent);
+}
+.chip.tint.is-blue{--tone:var(--agent-working)}
+.chip.tint.is-green{--tone:var(--success)}
+.chip.tint.is-purple{--tone:var(--agent-stale)}
+.p-check{display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;border:1px solid var(--border);border-radius:3px;color:#fff;font-size:9px}
+.p-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 4px 2px}
+.ghost-btn{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:3px;color:var(--secondary);font-size:10px}
+.ghost-btn:hover{background:var(--hover-bg);color:var(--main-text)}
+
+/* ══════════════════════════════════════════════════════════════════
+   Agent Card —— 逐值照抄 info-card.scss 的 .info-card.agent-card
+   （2026-11-03 已落地的 hybrid 版；这张就是「参照物」）
+   ══════════════════════════════════════════════════════════════════ */
+.info-card.agent-card{
+  position:relative;flex:0 0 auto;
+  width:340px;min-width:340px;max-width:min(340px,calc(100vw - 24px));
+  padding:11px 12px 0;border:1px solid var(--border);border-radius:9px;
+  background:var(--block-bg);color:var(--main-text);font-size:12px;
+  box-shadow:0 2px 8px rgba(0,0,0,.12);
+  transition:border-color .12s ease,box-shadow .12s ease;
+}
+.info-card.agent-card:hover{
+  border-color:color-mix(in srgb,var(--border) 55%,var(--secondary));
+  box-shadow:0 10px 26px -22px var(--shadow);
+}
+.agent-card-head-section{padding-bottom:0}
+.agent-card-head{display:flex;align-items:flex-start;gap:9px;min-width:0}
+.agent-card-avatar{
+  flex:0 0 30px;width:30px;height:30px;display:inline-grid;place-items:center;
+  padding:0;border:none;border-radius:9px;background:var(--form-bg);
+  box-shadow:inset 0 0 0 1px var(--border);
+  color:var(--main-text);font-size:16px;line-height:1;
+}
+.agent-card-avatar.is-brand{font-family:var(--mono);font-size:15px}
+.agent-card-avatar.is-logo svg,.agent-card-avatar.is-logo i{width:16px;height:16px;font-size:16px}
+.agent-card-avatar.is-emoji{background:color-mix(in srgb,var(--form-bg) 70%,transparent)}
+.agent-card-id{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:1px;padding-top:1px}
+.agent-card-name{font-size:13px;font-weight:600;color:var(--main-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.agent-card-sub{
+  font-family:var(--mono);font-size:10.5px;line-height:1.4;color:var(--secondary);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.agent-card-actions{flex:0 0 auto;margin-left:auto;display:flex;align-items:center;gap:1px}
+.agent-card-icon-btn{
+  flex:0 0 auto;display:inline-grid;place-items:center;width:20px;height:20px;padding:0;
+  border:none;border-radius:5px;background:transparent;color:var(--secondary);font-size:11px;
+  cursor:pointer;opacity:.8;
+  transition:opacity .12s ease,background .12s ease,color .12s ease;
+}
+.agent-card-icon-btn:hover{opacity:1;background:var(--hover-bg);color:var(--main-text)}
+.agent-card-icon-btn.is-star.is-on{color:var(--warning);opacity:1}
+.agent-card-expand-btn{opacity:.8}
+
+/* 状态 chip（agent card 有，会话卡没有） */
+.agent-status-chip{
+  display:inline-flex;align-items:center;gap:5px;height:20px;margin-right:2px;padding:0 7px;
+  border-radius:999px;font-size:10.5px;line-height:1;white-space:nowrap;
+  color:var(--agent-working);
+  background:color-mix(in srgb,var(--agent-working) 11%,transparent);
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--agent-working) 26%,transparent);
+}
+.agent-status-dot{width:6px;height:6px;flex:0 0 6px;border-radius:50%;background:currentColor;animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,currentColor 50%,transparent)}50%{box-shadow:0 0 0 4px transparent}}
+
+/* 标题引用块 = 卡片主体 */
+.agent-card-title-wrap{position:relative;min-width:0}
+.agent-card-title-block{
+  margin:10px 0 8px;padding-left:9px;
+  border-left:2px solid color-mix(in srgb,var(--info-card-accent,var(--secondary)) 55%,transparent);
+  font-size:12.5px;line-height:1.5;color:var(--main-text);
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word;
+}
+.agent-card-title-block.is-editable{
+  cursor:text;border-radius:2px;transition:background-color .12s ease;
+}
+.agent-card-title-block.is-editable:hover{background:color-mix(in srgb,var(--main-text) 5%,transparent)}
+.agent-card-title-block.is-loading{color:var(--secondary);font-size:11px;opacity:.65}
+
+/* ── agent 布局属性行（property-list.scss: .property-list--agent）── */
+.property-list--agent{
+  --property-name-width:68px;
+  display:flex;flex-direction:column;gap:0;
+  font-size:11.5px;line-height:1.45;min-width:0;
+}
+.property-list--agent .property-row{
+  display:flex;align-items:center;gap:7px;min-width:0;
+  min-height:26px;padding:0 4px;margin:0 -4px;border-radius:4px;
+  color:var(--main-text);
+}
+.property-list--agent .property-row.is-editable:hover{background:var(--hover-bg)}
+.property-row__icon{
+  flex:0 0 12px;width:12px;display:inline-flex;align-items:center;justify-content:center;
+  color:var(--secondary);font-size:10px;opacity:.9;
+}
+.property-list--agent .property-row__name{
+  flex:0 0 var(--property-name-width);width:var(--property-name-width);min-width:0;
+  color:var(--secondary);font-size:11px;line-height:26px;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.property-list--agent .property-row__value{
+  flex:1 1 auto;min-width:0;position:relative;
+  display:flex;align-items:center;justify-content:flex-end;
+  padding-right:18px;text-align:right;
+}
+.property-list--agent .property-text{
+  min-width:0;max-width:68%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  text-align:right;
+}
+.property-list--agent .property-list__mono{font-family:var(--mono);font-size:10.5px}
+.property-list--agent .property-clamp{
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;
+  white-space:normal;overflow:hidden;word-break:break-word;max-width:74%;text-align:right;
+}
+.property-list--agent .property-row.is-note{align-items:flex-start}
+.property-list--agent .property-row.is-note .property-row__icon,
+.property-list--agent .property-row.is-note .property-row__name{margin-top:2px;line-height:1.45}
+.property-list--agent .property-chips{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;min-width:0}
+.property-list--agent .property-chip{
+  display:inline-flex;align-items:center;height:18px;padding:0 6px;border-radius:3px;
+  font-size:11px;line-height:18px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.property-list--agent .property-empty--dash{color:var(--secondary);font-style:normal;opacity:1}
+.property-list--agent .property-row__tool{
+  position:absolute;right:0;top:50%;transform:translateY(-50%);
+  display:inline-grid;place-items:center;width:18px;height:18px;border-radius:3px;
+  color:var(--secondary);font-size:10px;opacity:0;transition:opacity .12s ease;
+}
+.property-list--agent .property-row:hover .property-row__tool{opacity:1}
+.property-list--agent .property-row.is-note .property-row__tool{top:2px;transform:none}
+
+/* ── footer：Add property 左 / AI + sid + copy 右 ── */
+.property-footer{
+  display:flex;align-items:center;gap:6px;flex-wrap:wrap;
+  margin-top:8px;padding:8px 0 9px;border-top:1px solid var(--border);
+  font-size:11px;
+}
+.property-add--inline{flex:0 0 auto;padding:0;color:var(--secondary);font-size:11px}
+.property-add--inline:hover{background:transparent;color:var(--main-text)}
+.property-footer__right{margin-left:auto;display:flex;align-items:center;gap:2px;min-width:0}
+.agent-card-session{display:inline-flex;align-items:center;gap:2px;min-width:0}
+.agent-card-sid{
+  font-family:var(--mono);font-size:10px;color:var(--secondary);
+  max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.agent-card-copy-btn{
+  flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;
+  width:20px;height:20px;border:none;border-radius:4px;background:transparent;
+  color:var(--secondary);cursor:pointer;font-size:11px;
+  transition:background .15s ease,color .15s ease;
+}
+.agent-card-copy-btn:hover{background:var(--hover-bg);color:var(--main-text)}
+
+/* ══════════════════════════════════════════════════════════════════
+   方案 A 的落地差异（新增点只有这三处，其余 100% 复用 agent-card）
+   ══════════════════════════════════════════════════════════════════ */
+/* 1) 来源头像用厂牌色（pi 灰绿 / claude 陶土 / codex 蓝），不换几何 */
+.session-detail-card .agent-card-avatar{color:var(--src,var(--secondary))}
+/* 2) 额外的两行（Connection / Path）与属性行同骨架，共用 .property-row。
+   路径值复用 aisessions/utils.ts 的 shortenPathForChip（保尾 + …开头），
+   再放宽 max-width 一档，尾段才能落地。 */
+.property-list--agent .property-row.is-path .property-row__name{line-height:26px}
+.property-list--agent .property-row.is-path .property-text{max-width:78%}
+/* 3) 空态：summary 未就绪时用 agent-card 的 loading 占位，不整段消失 */
+.session-detail-card .sdc-empty{
+  margin:10px 0 8px;font-size:12.5px;line-height:1.5;color:var(--secondary);opacity:.75;
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   方案 B（最小修补）：保留现结构，只修层级 / 定宽 / 分隔
+   ══════════════════════════════════════════════════════════════════ */
+.card-b{
+  flex:0 0 auto;width:320px;min-width:320px;
+  border:1px solid var(--border);border-radius:8px;background:var(--block-bg);
+  font-size:12px;padding:10px 11px;
+  box-shadow:0 6px 18px -14px var(--shadow);
+}
+.b-title{display:flex;align-items:baseline;gap:6px;min-width:0}
+.b-title h3{
+  margin:0;font-size:13px;font-weight:600;line-height:1.4;color:var(--main-text);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;
+}
+.b-sub{display:flex;align-items:center;gap:5px;margin-top:3px;font-size:11px;line-height:1.5;color:var(--secondary)}
+.b-sub .sep{opacity:.45}
+.b-rule{height:1px;margin:9px -11px;background:var(--border)}
+.b-props{display:flex;flex-direction:column;gap:1px;font-size:12px;line-height:1.45}
+.b-props .prow{display:flex;align-items:center;gap:8px;min-height:26px;padding:2px 4px;margin:0 -4px;border-radius:4px;min-width:0}
+.b-props .prow:hover{background:var(--hover-bg)}
+.b-props .prow.is-note{align-items:flex-start}
+.b-props .prow__name{flex:0 0 88px;width:88px;color:var(--secondary);font-size:11px;line-height:1.6;text-align:left}
+.b-props .prow__val{flex:1 1 auto;min-width:0;display:flex;align-items:center}
+.b-props .prow.is-note .prow__val{align-items:flex-start}
+.b-path{
+  display:flex;align-items:center;gap:6px;width:100%;margin-top:8px;padding:4px 6px;
+  border-radius:5px;color:var(--secondary);font-family:var(--mono);font-size:10.5px;text-align:left;
+}
+.b-path:hover{background:var(--hover-bg);color:var(--main-text)}
+.b-path span{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.b-foot{display:flex;align-items:center;gap:6px;margin-top:8px;padding-top:8px;border-top:1px solid var(--border);font-size:11px}
+
+/* ══════════════════════════════════════════════════════════════════
+   方案 C（极简）
+   ══════════════════════════════════════════════════════════════════ */
+.card-c{
+  flex:0 0 auto;width:300px;min-width:300px;padding:10px 11px;
+  border:1px solid var(--border);border-radius:9px;background:var(--block-bg);
+  box-shadow:0 6px 18px -14px var(--shadow);
+}
+.c-top{display:flex;align-items:center;gap:8px;min-width:0}
+.c-dot{width:7px;height:7px;flex:0 0 7px;border-radius:50%;background:var(--src-pi)}
+.c-title{flex:1 1 auto;min-width:0;font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.c-count{font-family:var(--mono);font-size:10px;color:var(--secondary);flex:0 0 auto}
+.c-note{
+  margin-top:7px;font-size:11.5px;line-height:1.55;color:var(--main-text);
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+}
+.c-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:7px}
+.c-more{display:flex;align-items:center;gap:5px;width:100%;margin-top:8px;padding:3px 0;font-size:10.5px;color:var(--secondary)}
+.c-more:hover{color:var(--main-text)}
+.c-path{display:flex;align-items:center;gap:6px;margin-top:6px;font-family:var(--mono);font-size:10px;color:var(--muted);min-width:0}
+.c-path span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* ══════════════════════════════════════════════════════════════════
+   落地要点 / 标注 / 放大
+   ══════════════════════════════════════════════════════════════════ */
+.notes{margin-top:12px;border:1px solid var(--border-soft);border-radius:8px;background:var(--surface-soft)}
+.notes>summary{
+  padding:7px 11px;font-size:11.5px;color:var(--secondary);cursor:pointer;list-style:none;
+  display:flex;align-items:center;gap:6px;
+}
+.notes>summary::-webkit-details-marker{display:none}
+.notes>summary::before{content:"▸";font-size:9px;opacity:.7}
+.notes[open]>summary::before{content:"▾"}
+.notes>summary:hover{color:var(--main-text)}
+.notes-body{padding:0 12px 11px;font-size:11.5px;line-height:1.6;color:var(--secondary)}
+.notes-body ul{margin:0;padding-left:16px}
+.notes-body li{margin:3px 0}
+.notes-body code{font-family:var(--mono);font-size:10.5px;color:var(--main-text);background:var(--surface);border-radius:4px;padding:1px 4px}
+
+body.annot [data-anno]{position:relative;outline:1px dashed color-mix(in srgb,var(--src-codex) 60%,transparent);outline-offset:1px}
+body.annot [data-anno]:hover{outline-color:color-mix(in srgb,var(--src-codex) 95%,transparent)}
+body.annot [data-anno]:hover::after{
+  content:attr(data-anno);position:absolute;left:-1px;top:-18px;
+  font-family:var(--mono);font-size:9px;line-height:1;padding:3px 5px;border-radius:4px;
+  background:color-mix(in srgb,var(--src-codex) 88%,#000);color:#fff;
+  white-space:nowrap;pointer-events:none;z-index:6;
+}
+body.zoom .info-card,body.zoom .card-b,body.zoom .card-c,body.zoom .base-card{zoom:1.15}
+
+
+/* ── 图标：单色线性图标，复刻 FontAwesome 的 10–12px 观感 ── */
+.ic{width:12px;height:12px;flex:0 0 auto;display:block;fill:none;stroke:currentColor;stroke-width:1.35;stroke-linecap:round;stroke-linejoin:round}
+.ic.is-fill{fill:currentColor;stroke:none}
+.property-row__icon .ic,.property-row__tool .ic{width:12px;height:12px}
+.property-row__tool .ic{width:10px;height:10px}
+.ic-icon .ic{width:10px;height:10px}
+.ghost-btn .ic{width:10px;height:10px}
+.agent-card-icon-btn .ic{width:11px;height:11px}
+.agent-card-copy-btn .ic{width:11px;height:11px}
+
+/* 深链聚焦：?only=base|a|b|c|edge|table 只留对应的那张卡（评审用） */
+body[data-only="base"] #scene-map,
+body[data-only="base"] #scene-a,
+body[data-only="base"] #scene-map,
+body[data-only="base"] #scene-b,
+body[data-only="base"] #scene-map,
+body[data-only="base"] #scene-c,
+body[data-only="base"] #scene-map,
+body[data-only="base"] #scene-edge,
+body[data-only="base"] #scene-map,
+body[data-only="base"] #scene-table,
+body[data-only="a"] #scene-map,
+body[data-only="a"] #scene-base,
+body[data-only="a"] #scene-map,
+body[data-only="a"] #scene-b,
+body[data-only="a"] #scene-map,
+body[data-only="a"] #scene-c,
+body[data-only="a"] #scene-map,
+body[data-only="a"] #scene-edge,
+body[data-only="a"] #scene-map,
+body[data-only="a"] #scene-table,
+body[data-only="b"] #scene-map,
+body[data-only="b"] #scene-base,
+body[data-only="b"] #scene-map,
+body[data-only="b"] #scene-a,
+body[data-only="b"] #scene-map,
+body[data-only="b"] #scene-c,
+body[data-only="b"] #scene-map,
+body[data-only="b"] #scene-edge,
+body[data-only="b"] #scene-map,
+body[data-only="b"] #scene-table,
+body[data-only="c"] #scene-map,
+body[data-only="c"] #scene-base,
+body[data-only="c"] #scene-map,
+body[data-only="c"] #scene-a,
+body[data-only="c"] #scene-map,
+body[data-only="c"] #scene-b,
+body[data-only="c"] #scene-map,
+body[data-only="c"] #scene-edge,
+body[data-only="c"] #scene-map,
+body[data-only="c"] #scene-table,
+body[data-only="edge"] #scene-map,
+body[data-only="edge"] #scene-base,
+body[data-only="edge"] #scene-map,
+body[data-only="edge"] #scene-a,
+body[data-only="edge"] #scene-map,
+body[data-only="edge"] #scene-b,
+body[data-only="edge"] #scene-map,
+body[data-only="edge"] #scene-c,
+body[data-only="edge"] #scene-map,
+body[data-only="edge"] #scene-table,
+body[data-only="table"] #scene-base,
+body[data-only="table"] #scene-a,
+body[data-only="table"] #scene-b,
+body[data-only="table"] #scene-c,
+body[data-only="table"] #scene-edge{display:none}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.1"/><path d="M8 4.6V8.1l2.3 1.5"/></symbol>
+  <symbol id="i-calendar" viewBox="0 0 16 16"><rect x="2.4" y="3.4" width="11.2" height="10" rx="2"/><path d="M2.4 6.7h11.2M5.6 2.2v2.3M10.4 2.2v2.3"/></symbol>
+  <symbol id="i-tag" viewBox="0 0 16 16"><path d="M2.7 8.5 7.5 3.7a1.9 1.9 0 0 1 1.3-.5h2.5a2 2 0 0 1 2 2v2.5c0 .5-.2 1-.6 1.3l-4.8 4.8a1.5 1.5 0 0 1-2.1 0L2.7 10.6a1.5 1.5 0 0 1 0-2.1Z"/><circle cx="10.7" cy="5.3" r="1.05"/></symbol>
+  <symbol id="i-note" viewBox="0 0 16 16"><path d="M3 4.2h10M3 8h7.2M3 11.8h9"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 16 16"><path d="M2.4 5.3a1.8 1.8 0 0 1 1.8-1.8h2l1.6 1.8h4.8a1.8 1.8 0 0 1 1.8 1.8v4.2a1.8 1.8 0 0 1-1.8 1.8H4.2a1.8 1.8 0 0 1-1.8-1.8Z"/></symbol>
+  <symbol id="i-conn" viewBox="0 0 16 16"><rect x="2.4" y="3.8" width="11.2" height="4" rx="1.4"/><rect x="2.4" y="9.4" width="11.2" height="2.8" rx="1.4"/><circle cx="4.6" cy="5.8" r=".7"/></symbol>
+  <symbol id="i-comment" viewBox="0 0 16 16"><path d="M2.6 5.4A2.4 2.4 0 0 1 5 3h6a2.4 2.4 0 0 1 2.4 2.4v3.2A2.4 2.4 0 0 1 11 11H7l-3 2.6V11H5a2.4 2.4 0 0 1-2.4-2.4Z"/></symbol>
+  <symbol id="i-expand" viewBox="0 0 16 16"><path d="M6 2.9H3V6M10 2.9h3V6M6 13.1H3V10M10 13.1h3V10"/></symbol>
+  <symbol id="i-star" viewBox="0 0 16 16"><path d="m8 2.7 1.65 3.4 3.75.5-2.75 2.6.7 3.7L8 11.3 4.65 12.9l.7-3.7L2.6 6.6l3.75-.5Z"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 16 16"><path d="M6.4 9.6 9.6 6.4M9.6 6.4H6.2M9.6 6.4v3.4"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 16 16"><rect x="5.7" y="5.7" width="7.3" height="7.3" rx="1.6"/><path d="M10.3 5.3v-.7a1.6 1.6 0 0 0-1.6-1.6H4.5a1.6 1.6 0 0 0-1.6 1.6v4.2a1.6 1.6 0 0 0 1.6 1.6h.7"/></symbol>
+  <symbol id="i-sparkle" viewBox="0 0 16 16"><path d="M8 2.6 9.3 6l3.4 1.3L9.3 8.6 8 12l-1.3-3.4L3.3 7.3 6.7 6Z"/><path d="M12.6 2.2v2.2M11.5 3.3h2.2"/></symbol>
+</svg>
+<div class="page">
+
+  <div class="page-head">
+    <div>
+      <h1>会话详情悬浮卡 = Agent Card 的同构变体</h1>
+      <p class="lead">
+        结论先行：<b>不再单独设计一套样式</b>，而是让 <code>SessionDetailInfoCard</code> 直接复用
+        <code>.info-card.agent-card</code> 的骨架 —— 同一套类名、同一条 26px 属性行、同一个
+        <code>SessionNoteSection variant="hover"</code>、同一个 footer。会话卡只比 agent 卡多两行
+        （Connection / Path），少一个状态 chip。
+      </p>
+    </div>
+    <div class="toolbar">
+      <div class="seg" role="group" aria-label="主题">
+        <button type="button" data-theme-btn="dark" aria-pressed="true">暗色</button>
+        <button type="button" data-theme-btn="light" aria-pressed="false">浅色</button>
+        <button type="button" data-theme-btn="monochrome" aria-pressed="false">单色</button>
+      </div>
+      <div class="seg" role="group" aria-label="显示">
+        <button type="button" id="btn-annot" aria-pressed="false">标注</button>
+        <button type="button" id="btn-zoom" aria-pressed="false">1.15×</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="legend">
+    <span class="lg d"><i></i>基线：现状</span>
+    <span class="lg a"><i></i>A · agent card 同构（推荐）</span>
+    <span class="lg b"><i></i>B · 仅 CSS 修补</span>
+    <span class="lg c"><i></i>C · 极简</span>
+  </div>
+
+  <!-- ══════════════ 字段映射 ══════════════ -->
+  <table class="diag" id="scene-map">
+    <thead>
+      <tr><th>Agent Card 槽位</th><th>会话详情卡怎么填</th><th>是否改动</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>头像（30px，厂牌 logo / emoji）</td><td>来源 logo（pi / claude / codex），无 logo 退化为字母；色取 <code>--src-*</code></td><td><span class="sev lo">复用</span></td></tr>
+      <tr><td><code>.agent-card-name</code>（13px/600，provider 名）</td><td>来源名：Pi / Claude Code / Codex</td><td><span class="sev lo">复用</span></td></tr>
+      <tr><td><code>.agent-card-sub</code>（mono 10.5，model · titleSource）</td><td><code>128 条消息 · 2 小时前</code> + 同一个 titleSource 小标</td><td><span class="sev lo">复用</span></td></tr>
+      <tr><td>状态 chip（20px 胶囊 + 圆点）</td><td><b>没有</b>：会话详情不表达运行态（那是 agent 块的事）</td><td><span class="sev mid">移除</span></td></tr>
+      <tr><td><svg class="ic"><use href="#i-star"/></svg> 收藏 / <svg class="ic"><use href="#i-expand"/></svg> 放大</td><td>同一位置同样两个按钮（<code>marked</code> 是会话属性）</td><td><span class="sev lo">复用</span></td></tr>
+      <tr><td>标题引用块（2 行 clamp + 左侧状态色线）</td><td>会话标题，可点改名（<code>onRenameTitle</code>）</td><td><span class="sev lo">复用</span></td></tr>
+      <tr><td>属性行（icon 12px + name 68px + 值右对齐，26px）</td><td>Updated / Created / Tags / Note 同顺序同图标</td><td><span class="sev lo">复用</span></td></tr>
+      <tr><td>—</td><td><b>新增 2 行</b>：Connection（远程时才出现）/ Path，骨架与属性行完全一致</td><td><span class="sev mid">新增</span></td></tr>
+      <tr><td>footer（+ Add property ｜ <svg class="ic"><use href="#i-sparkle"/></svg> ｜ session id ｜ copy）</td><td>完全同一行</td><td><span class="sev lo">复用</span></td></tr>
+    </tbody>
+  </table>
+
+  <!-- ══════════════ 基线 ══════════════ -->
+  <section class="scene" id="scene-base">
+    <div class="scene-head">
+      <span class="v-tag base">基线</span>
+      <h2>现状：另一套卡（6px 圆角 / Notion 属性表 / 两遍标题）</h2>
+      <span class="v-meta">200–400px 自适应 · 高 ≈ 340px</span>
+    </div>
+    <p class="v-desc">
+      现状详情卡与 agent 卡是两套语言：圆角、阴影、行骨架、字号档位、chip 配色全部不同。
+      这张是逐值复刻 —— 注意标题上下各一遍、`pi · 128 条消息` 那行没有任何样式、以及 Notion 9 色 chip 在暗色底上的亮度。
+    </p>
+
+    <div class="stage">
+      <div class="stage-col">
+        <div class="anchor"><i>▣</i><span class="an-txt">会话详情</span></div>
+        <div class="anchor-note">hover 这里出现右侧卡片</div>
+      </div>
+
+      <div class="base-card">
+        <div class="sect">
+          <div class="ic-head">
+            <i class="ic-icon"><svg class="ic"><use href="#i-comment"/></svg></i>
+            <span class="ic-title">把 LiCA500 复孔结果显示逻辑抽成独立纯函数</span>
+          </div>
+          <div class="bare-meta">pi · 128 条消息</div>
+        </div>
+        <div class="sect">
+          <div class="ic-head">
+            <i class="ic-icon"><svg class="ic"><use href="#i-tag"/></svg></i>
+            <span class="ic-title">把 LiCA500 复孔结果显示逻辑抽成独立纯函数</span>
+            <span class="ic-meta">
+              <button class="ghost-btn" title="AI 生成标题"><svg class="ic"><use href="#i-sparkle"/></svg></button>
+              <button class="ghost-btn" title="AI 生成属性"><svg class="ic"><use href="#i-sparkle"/></svg></button>
+            </span>
+          </div>
+          <div class="pl">
+            <div class="prow"><span class="prow__name">Title Source</span><span class="prow__val"><span class="chip gray">AI</span></span></div>
+            <div class="prow"><span class="prow__name">Starred</span><span class="prow__val"><span class="p-check"></span></span></div>
+            <div class="prow"><span class="prow__name">Created</span><span class="prow__val"><span class="p-text">2026-11-20 14:02</span></span></div>
+            <div class="prow"><span class="prow__name">Updated</span><span class="prow__val"><span class="p-text">2 小时前</span></span></div>
+            <div class="prow">
+              <span class="prow__name">Tags</span>
+              <span class="prow__val"><span class="p-chips">
+                <span class="chip green">refactor</span><span class="chip blue">lica500</span><span class="chip purple">display</span>
+              </span></span>
+            </div>
+            <div class="prow" style="align-items:flex-start">
+              <span class="prow__name">Note</span>
+              <span class="prow__val"><span class="p-text p-clamp">复孔结果在 DisplayResult 与 SubResult 之间来回转换，先把纯函数抽出来再改 UI。</span></span>
+            </div>
+          </div>
+          <div class="p-actions">
+            <button class="ghost-btn" title="添加属性">＋</button>
+            <span class="ic-title">添加属性</span>
+            <button class="ghost-btn" title="自动填充"><svg class="ic"><use href="#i-sparkle"/></svg></button>
+            <span class="ic-title">自动填充</span>
+          </div>
+        </div>
+        <div class="sect">
+          <div class="ic-head"><i class="ic-icon"><svg class="ic"><use href="#i-folder"/></svg></i><span class="ic-title">路径</span></div>
+          <button class="ic-preview"><span class="ic-text">D:\Code\LiCA500\2024ToMain\Main-Merge-V3\ChemClin.LICA500\ProjectHelper</span></button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════════ 方案 A ══════════════ -->
+  <section class="scene" id="scene-a">
+    <div class="scene-head">
+      <span class="v-tag rec">推荐 · A</span>
+      <h2>同构：把会话详情卡渲染成 agent card</h2>
+      <span class="v-meta">340px 定宽 · 9px 圆角 · 高 ≈ 292px</span>
+    </div>
+    <p class="v-desc">
+      左右两张卡<b>共用同一段 CSS</b>（`.info-card.agent-card` + `.property-list--agent` + `.property-footer`），
+      差别只在数据。<code>SessionNoteSection</code> 已经支持 <code>variant="hover"</code>，会话卡直接用它就能拿到
+      「标题引用块 + 4 行属性 + footer」；路径与连接作为同骨架的第 5、6 行补在下面。
+    </p>
+
+    <div class="stage">
+      <div class="stage-col">
+        <div class="anchor"><i>▣</i><span class="an-txt">会话详情</span></div>
+        <div class="anchor-note">触发点：块框头 / Inline Tab / 侧栏行</div>
+      </div>
+
+      <!-- ── 新：会话详情卡 ── -->
+      <figure class="stage-col" style="margin:0">
+        <div class="info-card agent-card session-detail-card" style="--info-card-accent:var(--src-pi);--src:var(--src-pi)">
+          <div class="info-card-section agent-card-head-section">
+            <div class="agent-card-head">
+              <span class="agent-card-avatar is-brand" data-anno="来源 logo（同 30px 槽位）">π</span>
+              <div class="agent-card-id">
+                <span class="agent-card-name">Pi</span>
+                <span class="agent-card-sub" data-anno="mono 10.5 · 同 agent sub">128 条消息 · 2 小时前</span>
+              </div>
+              <div class="agent-card-actions" data-anno="<svg class="ic"><use href="#i-star"/></svg> / <svg class="ic"><use href="#i-expand"/></svg>（同位置）">
+                <button class="agent-card-icon-btn is-star" aria-pressed="false" title="收藏"><i><svg class="ic"><use href="#i-star"/></svg></i></button>
+                <button class="agent-card-icon-btn agent-card-expand-btn" title="在弹窗中打开卡片"><i><svg class="ic"><use href="#i-expand"/></svg></i></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="info-card-section">
+            <div class="agent-card-title-wrap">
+              <div class="agent-card-title-block is-editable" data-anno="标题引用块（可点改名）">把 LiCA500 复孔结果显示逻辑抽成独立纯函数</div>
+            </div>
+
+            <div class="property-list--agent">
+              <div class="property-row is-editable">
+                <span class="property-row__icon"><svg class="ic"><use href="#i-clock"/></svg></span>
+                <span class="property-row__name">Updated</span>
+                <span class="property-row__value"><span class="property-text">2 小时前</span></span>
+              </div>
+              <div class="property-row is-editable">
+                <span class="property-row__icon"><svg class="ic"><use href="#i-calendar"/></svg></span>
+                <span class="property-row__name">Created</span>
+                <span class="property-row__value"><span class="property-text">2026-11-20 14:02</span></span>
+              </div>
+              <div class="property-row is-editable">
+                <span class="property-row__icon"><svg class="ic"><use href="#i-tag"/></svg></span>
+                <span class="property-row__name">Tags</span>
+                <span class="property-row__value">
+                  <span class="property-chips">
+                    <span class="property-chip chip tint is-green">refactor</span>
+                    <span class="property-chip chip tint is-blue">lica500</span>
+                    <span class="property-chip chip tint is-purple">display</span>
+                  </span>
+                </span>
+              </div>
+              <div class="property-row is-note is-editable">
+                <span class="property-row__icon"><svg class="ic"><use href="#i-note"/></svg></span>
+                <span class="property-row__name">Note</span>
+                <span class="property-row__value">
+                  <span class="property-clamp">复孔结果在 DisplayResult 与 SubResult 之间来回转换，先把纯函数抽出来再改 UI。</span>
+                  <button class="property-row__tool" title="在弹窗中编辑 note"><svg class="ic"><use href="#i-expand"/></svg></button>
+                </span>
+              </div>
+              <div class="property-row is-path is-editable" data-anno="新增行：与属性行同骨架">
+                <span class="property-row__icon"><svg class="ic"><use href="#i-folder"/></svg></span>
+                <span class="property-row__name">Path</span>
+                <button class="property-row__value" style="background:none;border:none;text-align:right">
+                  <span class="property-text property-list__mono" title="D:\Code\LiCA500\2024ToMain\Main-Merge-V3\ChemClin.LICA500\ProjectHelper">…\ChemClin.LICA500\ProjectHelper</span>
+                  <span class="property-row__tool"><svg class="ic"><use href="#i-arrow"/></svg></span>
+                </button>
+              </div>
+            </div>
+
+            <div class="property-footer">
+              <button class="property-add--inline">＋ Add property</button>
+              <div class="property-footer__right">
+                <button class="agent-card-icon-btn" title="AI 自动填充属性"><svg class="ic"><use href="#i-sparkle"/></svg></button>
+                <span class="agent-card-session">
+                  <span class="agent-card-sid" title="0192f3a1-7b6c-74a9-8e3f-1c2b3a4d5e6f">0192f3a1…5e6f</span>
+                  <button class="agent-card-copy-btn" title="复制 session id"><svg class="ic"><use href="#i-copy"/></svg></button>
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <figcaption>← 会话详情卡（新）</figcaption>
+      </figure>
+
+      <!-- ── 参照物：真实 agent card ── -->
+      <figure class="stage-col" style="margin:0">
+        <div class="info-card agent-card" style="--info-card-accent:var(--agent-working)">
+          <div class="info-card-section agent-card-head-section">
+            <div class="agent-card-head">
+              <span class="agent-card-avatar is-logo" style="color:var(--src-codex)"><i>◆</i></span>
+              <div class="agent-card-id">
+                <span class="agent-card-name">Codex CLI</span>
+                <span class="agent-card-sub">gpt-5.1-codex · AI</span>
+              </div>
+              <div class="agent-card-actions">
+                <span class="agent-status-chip"><span class="agent-status-dot"></span>Working 3m</span>
+                <button class="agent-card-icon-btn is-star is-on" title="取消收藏"><i><svg class="ic is-fill"><use href="#i-star"/></svg></i></button>
+                <button class="agent-card-icon-btn agent-card-expand-btn" title="放大"><i><svg class="ic"><use href="#i-expand"/></svg></i></button>
+              </div>
+            </div>
+          </div>
+          <div class="info-card-section">
+            <div class="agent-card-title-wrap">
+              <div class="agent-card-title-block is-editable">把 wsh 安装探测从同步 RPC 改成带超时的异步探针</div>
+            </div>
+            <div class="property-list--agent">
+              <div class="property-row is-editable">
+                <span class="property-row__icon"><svg class="ic"><use href="#i-clock"/></svg></span><span class="property-row__name">Updated</span>
+                <span class="property-row__value"><span class="property-text">3 分钟前</span></span>
+              </div>
+              <div class="property-row is-editable">
+                <span class="property-row__icon"><svg class="ic"><use href="#i-calendar"/></svg></span><span class="property-row__name">Created</span>
+                <span class="property-row__value"><span class="property-text">2026-12-01 09:41</span></span>
+              </div>
+              <div class="property-row is-editable">
+                <span class="property-row__icon"><svg class="ic"><use href="#i-tag"/></svg></span><span class="property-row__name">Tags</span>
+                <span class="property-row__value"><span class="property-chips">
+                  <span class="property-chip chip tint is-blue">wsh</span>
+                  <span class="property-chip chip tint is-green">remote</span>
+                </span></span>
+              </div>
+              <div class="property-row is-note is-editable">
+                <span class="property-row__icon"><svg class="ic"><use href="#i-note"/></svg></span><span class="property-row__name">Note</span>
+                <span class="property-row__value">
+                  <span class="property-clamp">macOS 上自动复制 wsh 会卡住 30s，改成先探测版本再决定是否复制。</span>
+                  <button class="property-row__tool" title="在弹窗中编辑"><svg class="ic"><use href="#i-expand"/></svg></button>
+                </span>
+              </div>
+            </div>
+            <div class="property-footer">
+              <button class="property-add--inline">＋ Add property</button>
+              <div class="property-footer__right">
+                <button class="agent-card-icon-btn" title="AI 自动填充"><svg class="ic"><use href="#i-sparkle"/></svg></button>
+                <span class="agent-card-session">
+                  <span class="agent-card-sid" title="3f7c9d21-ab12-4c3e-9f7a-2b8e1d4c5a6f">3f7c9d21…5a6f</span>
+                  <button class="agent-card-copy-btn" title="复制 session id"><svg class="ic"><use href="#i-copy"/></svg></button>
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <figcaption>← 参照物：已落地的 Agent Card（<code>agent-hover-card.tsx</code>）</figcaption>
+      </figure>
+    </div>
+
+    <details class="notes" open>
+      <summary>落地方式（几乎不用写新 CSS）</summary>
+      <div class="notes-body">
+        <ul>
+          <li><code>SessionDetailInfoCard</code> 的 <code>&lt;InfoCard className="session-detail-card"&gt;</code> 改成
+            <code>&lt;InfoCard className="agent-card session-detail-card" style={{ "--info-card-accent": sourceAccent }}&gt;</code>，
+            头部照抄 agent 卡（头像槽位 / name / sub / actions），会话卡不渲染状态 chip。</li>
+          <li>主体直接 <code>&lt;SessionNoteSection variant="hover" canEditProperties onRenameTitle={…}
+            footerExtra={sid + copy} /&gt;</code> —— 标题引用块、4 行属性、footer 全部现成；
+            现状 <code>variant="detail"</code> 的 Notion 表随之退场。</li>
+          <li>Connection / Path 用同一段 <code>&lt;div className="property-list--agent"&gt;</code> 追加两行
+            （<code>.property-row</code> 骨架复用，不写新样式；Path 值加 <code>.property-list__mono</code> 一个 modifier，
+            截断复用 <code>aisessions/utils.ts</code> 的 <code>shortenPathForChip</code>——保尾的 … 开头，不是右侧省略）。</li>
+          <li>来源名 / 头像复用 <code>agent-identity.ts</code> 的 vendor 解析与 <code>agent-logo.ts</code> 的 logo 映射，
+            不新增一套来源图标。</li>
+          <li>star 与 titleSource 不再出现在属性行里（<code>agent</code> 布局本来就藏了这两行），分别落在右上角和副行。</li>
+        </ul>
+      </div>
+    </details>
+  </section>
+
+  <!-- ══════════════ 方案 B ══════════════ -->
+  <section class="scene" id="scene-b">
+    <div class="scene-head">
+      <span class="v-tag alt">备选 · B</span>
+      <h2>不换骨架，只把现状修到能看</h2>
+      <span class="v-meta">320px 定宽 · 圆角 8px</span>
+    </div>
+    <p class="v-desc">
+      如果暂时不想让详情卡走 <code>variant="hover"</code>（担心属性内联编辑行为变化），就只做四件事：定宽、
+      删掉重复标题、<code>.session-detail-card-meta</code> 补 11px 副行样式、三段之间加 hairline。
+      代价是它仍然是<b>另一套卡</b>，和 agent 卡并排还是能看出两种语言。
+    </p>
+
+    <div class="stage">
+      <div class="stage-col">
+        <div class="anchor"><i>▣</i><span class="an-txt">会话详情</span></div>
+        <div class="anchor-note">纯 CSS + 删一行重复标题</div>
+      </div>
+
+      <div class="card-b">
+        <div class="b-title">
+          <h3>把 LiCA500 复孔结果显示逻辑抽成独立纯函数</h3>
+          <button class="ghost-btn" title="AI 生成"><svg class="ic"><use href="#i-sparkle"/></svg></button>
+        </div>
+        <div class="b-sub"><span>pi</span><span class="sep">·</span><span>128 条消息</span><span class="sep">·</span><span>2 小时前</span></div>
+        <div class="b-rule"></div>
+        <div class="b-props">
+          <div class="prow"><span class="prow__name">Title Source</span><span class="prow__val"><span class="chip gray">AI</span></span></div>
+          <div class="prow">
+            <span class="prow__name">Tags</span>
+            <span class="prow__val"><span class="p-chips">
+              <span class="chip tint is-green">refactor</span><span class="chip tint is-blue">lica500</span><span class="chip tint is-purple">display</span>
+            </span></span>
+          </div>
+          <div class="prow is-note">
+            <span class="prow__name">Note</span>
+            <span class="prow__val"><span class="p-text p-clamp">复孔结果在 DisplayResult 与 SubResult 之间来回转换，先把纯函数抽出来再改 UI。</span></span>
+          </div>
+          <div class="prow"><span class="prow__name">Updated</span><span class="prow__val"><span class="p-text">2 小时前</span></span></div>
+        </div>
+        <div class="b-rule"></div>
+        <button class="b-path">
+          <i><svg class="ic"><use href="#i-folder"/></svg></i><span>D:\Code\LiCA500\2024ToMain\Main-Merge-V3\ChemClin.LICA500\ProjectHelper</span><i style="opacity:.5"><svg class="ic"><use href="#i-arrow"/></svg></i>
+        </button>
+        <div class="b-foot">
+          <button class="property-add--inline">＋ 添加属性</button>
+          <div class="property-footer__right">
+            <button class="agent-card-icon-btn" title="AI 自动填充"><svg class="ic"><use href="#i-sparkle"/></svg></button>
+            <span class="agent-card-sid" title="0192f3a1-7b6c-74a9-8e3f-1c2b3a4d5e6f">0192f3a1…5e6f</span>
+            <button class="agent-card-copy-btn" title="复制"><svg class="ic"><use href="#i-copy"/></svg></button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════════ 方案 C ══════════════ -->
+  <section class="scene" id="scene-c">
+    <div class="scene-head">
+      <span class="v-tag alt">备选 · C</span>
+      <h2>极简：hover 只读身份 + note</h2>
+      <span class="v-meta">300px 定宽 · 高 ≈ 150px</span>
+    </div>
+    <p class="v-desc">
+      与 agent 卡的语言最远，只在「侧栏这种一秒划过一个」的场景成立；会话详情块本身就是详情视图，用 C 会逼用户多点一次。
+      列在这里只是为了说明取舍。
+    </p>
+
+    <div class="stage">
+      <div class="stage-col">
+        <div class="anchor"><i>▣</i><span class="an-txt">会话详情</span></div>
+        <div class="anchor-note">hover 即读，不鼓励在卡里编辑</div>
+      </div>
+
+      <div class="card-c">
+        <div class="c-top">
+          <span class="c-dot"></span>
+          <span class="c-title">把 LiCA500 复孔结果显示逻辑抽成独立纯函数</span>
+          <span class="c-count">128</span>
+          <button class="ghost-btn" title="在弹窗中打开"><svg class="ic"><use href="#i-expand"/></svg></button>
+        </div>
+        <div class="c-note">复孔结果在 DisplayResult 与 SubResult 之间来回转换，先把纯函数抽出来再改 UI。</div>
+        <div class="c-chips">
+          <span class="chip tint is-green">refactor</span><span class="chip tint is-blue">lica500</span><span class="chip tint is-purple">display</span>
+        </div>
+        <button class="c-more">6 个属性 <span style="opacity:.6">›</span></button>
+        <div class="c-path"><i><svg class="ic"><use href="#i-folder"/></svg></i><span>…\ChemClin.LICA500\ProjectHelper</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════════ 远程 / 边界 ══════════════ -->
+  <section class="scene" id="scene-edge">
+    <div class="scene-head">
+      <span class="v-tag alt">边界态</span>
+      <h2>远程会话 / 新对话 / 摘要未就绪</h2>
+      <span class="v-meta">同一骨架的三个填充</span>
+    </div>
+    <p class="v-desc">
+      Connection 只在远程时出现（本机会话整行不渲染，不是显示「—」）；新对话没有 session id 时 footer 只留
+      <code>＋ Add property</code>；摘要未就绪时用 <code>.agent-card-title-block.is-loading</code> 占位，卡片不塌成半张。
+    </p>
+
+    <div class="stage">
+      <figure class="stage-col" style="margin:0">
+        <div class="info-card agent-card session-detail-card" style="--info-card-accent:var(--src-claude);--src:var(--src-claude)">
+          <div class="info-card-section agent-card-head-section">
+            <div class="agent-card-head">
+              <span class="agent-card-avatar is-brand">C</span>
+              <div class="agent-card-id">
+                <span class="agent-card-name">Claude Code</span>
+                <span class="agent-card-sub">64 条消息 · 20 分钟前</span>
+              </div>
+              <div class="agent-card-actions">
+                <button class="agent-card-icon-btn is-star" title="收藏"><i><svg class="ic"><use href="#i-star"/></svg></i></button>
+                <button class="agent-card-icon-btn agent-card-expand-btn" title="放大"><i><svg class="ic"><use href="#i-expand"/></svg></i></button>
+              </div>
+            </div>
+          </div>
+          <div class="info-card-section">
+            <div class="agent-card-title-wrap">
+              <div class="agent-card-title-block is-editable">wsh 连接器在 macOS 上重装后版本不匹配</div>
+            </div>
+            <div class="property-list--agent">
+              <div class="property-row">
+                <span class="property-row__icon"><svg class="ic"><use href="#i-conn"/></svg></span>
+                <span class="property-row__name">Connection</span>
+                <span class="property-row__value"><span class="property-text property-list__mono" title="ubu@192.168.1.20">ubu@192.168.1.20</span></span>
+              </div>
+              <div class="property-row is-editable">
+                <span class="property-row__icon"><svg class="ic"><use href="#i-tag"/></svg></span><span class="property-row__name">Tags</span>
+                <span class="property-row__value"><span class="property-chips">
+                  <span class="property-chip chip tint is-blue">remote</span><span class="property-chip chip tint">wsh</span>
+                </span></span>
+              </div>
+              <div class="property-row is-note is-editable">
+                <span class="property-row__icon"><svg class="ic"><use href="#i-note"/></svg></span><span class="property-row__name">Note</span>
+                <span class="property-row__value"><span class="property-clamp">远端 ~/.snorkeling/bin/wsh 是 0.4.2，本机 0.4.5；scp 覆盖后要重启 connserver。</span></span>
+              </div>
+              <div class="property-row is-path is-editable">
+                <span class="property-row__icon"><svg class="ic"><use href="#i-folder"/></svg></span><span class="property-row__name">Path</span>
+                <span class="property-row__value"><span class="property-text property-list__mono" title="/Users/ubu/code/snorkeling/wsh">/Users/ubu/code/snorkeling/wsh</span></span>
+              </div>
+            </div>
+            <div class="property-footer">
+              <button class="property-add--inline">＋ Add property</button>
+              <div class="property-footer__right">
+                <button class="agent-card-icon-btn" title="AI 自动填充"><svg class="ic"><use href="#i-sparkle"/></svg></button>
+                <span class="agent-card-session">
+                  <span class="agent-card-sid" title="3f7c9d21-ab12-4c3e-9f7a-2b8e1d4c5a6f">3f7c9d21…5a6f</span>
+                  <button class="agent-card-copy-btn" title="复制"><svg class="ic"><use href="#i-copy"/></svg></button>
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <figcaption>远程会话：Connection 行插在 Tags 之前</figcaption>
+      </figure>
+
+      <figure class="stage-col" style="margin:0">
+        <div class="info-card agent-card session-detail-card" style="--src:var(--secondary)">
+          <div class="info-card-section agent-card-head-section">
+            <div class="agent-card-head">
+              <span class="agent-card-avatar is-logo"><i>◇</i></span>
+              <div class="agent-card-id">
+                <span class="agent-card-name">新会话</span>
+                <span class="agent-card-sub">尚未绑定会话</span>
+              </div>
+              <div class="agent-card-actions">
+                <button class="agent-card-icon-btn agent-card-expand-btn" title="放大"><i><svg class="ic"><use href="#i-expand"/></svg></i></button>
+              </div>
+            </div>
+          </div>
+          <div class="info-card-section">
+            <div class="agent-card-title-block is-loading">正在加载会话信息…</div>
+            <div class="property-footer">
+              <button class="property-add--inline">＋ Add property</button>
+            </div>
+          </div>
+        </div>
+        <figcaption>新对话 / 摘要未就绪：占位不塌卡</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ══════════════ 对照表 ══════════════ -->
+  <section class="scene" id="scene-table">
+    <div class="scene-head">
+      <span class="v-tag alt">对照</span>
+      <h2>数字对照</h2>
+    </div>
+    <table class="diag">
+      <thead>
+        <tr><th>指标</th><th>基线</th><th>A（推荐）</th><th>B</th><th>C</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>与 Agent Card 的关系</td><td>另一套卡</td><td>同一段 CSS / 同一套类名</td><td>部分对齐（圆角/字号近）</td><td>无</td></tr>
+        <tr><td>宽度</td><td>200–400 自适应</td><td>340 定宽</td><td>320 定宽</td><td>300 定宽</td></tr>
+        <tr><td>圆角 / 阴影</td><td>6px / 0 2px 8px .12</td><td>9px / hover 加深（同 agent）</td><td>8px / 0 6px 18px</td><td>9px / 0 6px 18px</td></tr>
+        <tr><td>高度（同数据）</td><td>≈ 340px</td><td>≈ 292px</td><td>≈ 318px</td><td>≈ 150px</td></tr>
+        <tr><td>标题出现次数</td><td>2</td><td>1</td><td>1</td><td>1</td></tr>
+        <tr><td>属性行骨架</td><td>Notion 表（28px / name 116px 左对齐）</td><td>agent 行（26px / name 68px 值右对齐）</td><td>折中（26px / name 88px 左对齐）</td><td>折叠</td></tr>
+        <tr><td>空值表达</td><td>Empty（斜体英文）</td><td>—（与 agent 一致）</td><td>Empty</td><td>不显示</td></tr>
+        <tr><td>chip 配色</td><td>Notion 9 色硬编码</td><td>主题化 tint</td><td>主题化 tint</td><td>主题化 tint</td></tr>
+        <tr><td>新增 CSS</td><td>—</td><td>≈ 30 行（Path 等宽 + 来源色）</td><td>≈ 40 行</td><td>≈ 60 行（新组件）</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+</div>
+
+<script>
+const themeBtns = document.querySelectorAll("[data-theme-btn]");
+themeBtns.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.documentElement.setAttribute("data-theme", btn.getAttribute("data-theme-btn"));
+    themeBtns.forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+  });
+});
+const toggle = (btn, cls) => {
+  btn.addEventListener("click", () => {
+    const on = document.body.classList.toggle(cls);
+    btn.setAttribute("aria-pressed", String(on));
+  });
+};
+toggle(document.getElementById("btn-annot"), "annot");
+toggle(document.getElementById("btn-zoom"), "zoom");
+const q = new URLSearchParams(location.search);
+if (q.get("theme")) {
+  const hit = document.querySelector(`[data-theme-btn="${q.get("theme")}"]`);
+  if (hit) hit.click();
+}
+if (q.get("annot") === "1") document.getElementById("btn-annot").click();
+if (q.get("zoom") === "1") document.getElementById("btn-zoom").click();
+if (q.get("only")) document.body.dataset.only = q.get("only");
+</script>
+</body>
+</html>

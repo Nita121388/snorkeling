@@ -122,6 +122,7 @@ app 外的 `wsh` 没有 token，`--token-file` 是唯一入口。台子里的铸
 | `agent-property-scope` | `verify.mjs` | Agent 属性 scope：浮层面板（3 范围默认 session / 类型下拉 9 项 / Esc）+ UI 与外部写入（agent card set 同链）落 settings.json + codex 跨 Agent 过滤（ai-sessions 用临时目录隔离，独立 profile + 端口 9235） | —       |
 | `theme-monochrome`     | `verify.mjs` | 三主题矩阵：dark/light token 基线不变 + monochrome 目标值生效 + 终端 default-monochrome 16 色可读可辨（另有 check.py 纯静态判据，不启 GUI） | ✅       |
 | `aisessions-run-indicator` | `verify.mjs` | AI Sessions 行内运行指示：左列单点（非 animate-spin 四点）/ 右侧徽章在 row-meta 末尾且 ml-auto 贴右 / 徽章高 15px / 无第二个 GUI Chat spinner | ✅       |
+| `session-detail-card` | `verify.mjs` | 会话详情悬浮卡 agent-card 同构化：类名含 `agent-card` / 定宽 340 / 圆角 9px / 头部有来源名与副行且无状态 chip / 标题引用块恰好 1 个、无 marquee、无 `.session-detail-card-meta` / `property-list--agent` 行骨架 + Path 行 mono 与 title 全路径 / footer 在 / 带色 chip 的 computed background 不是 Notion 硬编码浅色（独立 profile + 端口 9271）。未取得真机绿跑：2026-12-03 用户明示本机性能差不跑 Electron，判据已写进脚本，待性能恢复后补跑 | ✅ |
 | `aisessions-detail-binding` | `verify.mjs` | 会话详情块绑定错位：双击非第一行 → 详情面板 `data-detail-session-key` 逐字等于被点行（不是列表第一行）/ 再双击另一行 → 面板切到新行 | —       |
 | `aisessions-declarative-source` | `verify.mjs` | 声明式 provider（agent:sessionproviders）的会话可见（`antigravity:` key 行 ≥2）/ 来源筛选面板出现配置 label / 选中后只剩该来源 / 双击详情挂载不崩（无正文属已知降级） | ✅       |
 | `antigravity-runstate` | `verify.mjs` | 外部会话运行态：fixture provider 注入（settings 预埋 + node:sqlite 造数，不碰真实数据）→ RUNNING（新鲜）行有 `[data-external-running]` 指示 / IDLE 行无指示 / 陈旧 RUNNING（>5min TTL）行无指示（防 agent 崩溃永久 running）；--attach 无法注入 fixture 整体 skip | —       |
