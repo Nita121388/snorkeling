@@ -515,6 +515,20 @@
     }
 }
 
+/* 会话详情卡（SessionDetailInfoCard，2026-12-03 同构化）：
+   头像不可点（没有 emoji picker 入口），把 agent 卡头像的 pointer / hover 描边亮起收回去 ——
+   只有真正可点的按钮才给交互反馈。右上角无状态 chip（详情卡不表达 agent 运行态）。
+   来源色：标题引用线用 style 注入的 --info-card-accent，头像厂牌色由 agentIcon.iconColor
+   inline 注入（与 AgentHoverCard 完全同一手法）。
+   追加的 Connection / Path 两行在 property-list.scss（.property-list__mono / .is-path）。 */
+.info-card.agent-card.session-detail-card .agent-card-avatar {
+    cursor: default;
+
+    &:hover {
+        box-shadow: inset 0 0 0 1px var(--border-color);
+    }
+}
+
 /* ── Session id：footer 右组里的一段（不再单独占一行） ── */
 .agent-card-session {
     display: inline-flex;

@@ -12,7 +12,7 @@
 //  - Note Block        → NoteInfoCard（极简：图标 + 文件路径）
 //  - Preview Block     → PreviewInfoCard（目录 → 文件夹图标；文件 → 文件图标，均带路径
 //                          + Git 分区：当前分支 / 未提交变更，见 repo-line.tsx）
-//  - Session Detail    ～ SessionDetailInfoCard（会话标题 / tags / note / 路径）
+//  - Session Detail    ～ SessionDetailInfoCard（agent card 同构：来源身份 / note+tags / Connection / 路径）
 //  - GUI Chat Block    ～ SessionDetailInfoCard（同一份会话身份 + note/tags）
 //  - Agent Block       ～ AgentHoverCard（完整：provider / model / status / note）
 //  - 其它 Block        ～ null（由调用方 fallback 到原生 title tooltip）
@@ -142,10 +142,10 @@ export function BlockInfoCard({
         return <PreviewInfoCard blockData={blockData} onOpen={onOpen} />;
     }
     if (isSessionDetailBlockMeta(meta)) {
-        return <SessionDetailInfoCard blockData={blockData} onOpen={onOpen} />;
+        return <SessionDetailInfoCard blockId={blockId} blockData={blockData} onOpen={onOpen} />;
     }
     if (isChatBlockMeta(meta)) {
-        return <SessionDetailInfoCard blockData={blockData} onOpen={onOpen} />;
+        return <SessionDetailInfoCard blockId={blockId} blockData={blockData} onOpen={onOpen} />;
     }
     if (isAgentTerminalMeta(blockData?.meta)) {
         return <AgentHoverCard blockId={blockId} blockData={blockData} mode={mode} />;

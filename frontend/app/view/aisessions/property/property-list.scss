@@ -4,7 +4,8 @@
 // PropertyList — Notion 式属性行。
 // 布局/尺寸对齐 design/plans/aisession-notion-properties.md §2.4；颜色尽量复用主题
 // token（--main-text-color / --secondary-text-color / --border-color / --hover-bg-color），
-// select chip 用 Notion 9 色调色板（浅底深字，浅/深主题都可读）。
+// select chip 用「色相名 + 主题变量 + color-mix」三层取色（见下方 --chip-* 定义）：
+// 深 / 浅 / 单色三主题都可读，同一个 tag 跨主题色相稳定。
 
 .property-list {
     --property-name-width: 116px;
@@ -119,6 +120,52 @@
     min-width: 0;
 }
 
+/*
+ * Chip 主题化（2026-12-03）：旧版是 Notion 9 色硬编码（浅底深字），
+ * 暗色卡面上是发光小亮块。现在「色相名」→ 主题变量 → color-mix 三层取色：
+ *   - 色 9 个 `--chip-*` 变量按主题（dark / light / monochrome）分别定义，
+ *     同一个 tag 跨主题色相稳定（色相名不变，只是明度按主题重定）；
+ *   - 底色 = 色相 14% 透明混、文字 = 色相 72% 混主文字色、描边 = 色相 26%，
+ *     深 / 浅 / 单色三主题都可读，且不依赖具体卡面背景色。
+ * tag → 色相名的稳定哈希（property-model.ts 的 TAG_COLORS）不变。
+ */
+:root,
+[data-theme="dark"] {
+    --chip-blue: #3b82f6;
+    --chip-green: rgb(78, 154, 6);
+    --chip-yellow: #b8892e;
+    --chip-orange: #d9822b;
+    --chip-red: #e54d2e;
+    --chip-purple: #a855f7;
+    --chip-pink: #d6669b;
+    --chip-brown: #a4744a;
+    --chip-gray: #8a8f89;
+}
+
+[data-theme="light"] {
+    --chip-blue: #2f6f9f;
+    --chip-green: #4a7a2b;
+    --chip-yellow: #8a6a10;
+    --chip-orange: #b25c1f;
+    --chip-red: #b03a2e;
+    --chip-purple: #7b4ba8;
+    --chip-pink: #a84a76;
+    --chip-brown: #8a5a3b;
+    --chip-gray: #6b6b6b;
+}
+
+[data-theme="monochrome"] {
+    --chip-blue: #5f6a70;
+    --chip-green: #676d63;
+    --chip-yellow: #7a7365;
+    --chip-orange: #706a62;
+    --chip-red: #745c58;
+    --chip-purple: #6b6472;
+    --chip-pink: #726068;
+    --chip-brown: #6a6460;
+    --chip-gray: #6e6e6e;
+}
+
 .property-chip {
     display: inline-flex;
     align-items: center;
@@ -131,45 +178,48 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    // 无色调（自定义多选值没登记 color）保持中性面：不因为 chip 主题化把概览看板的
+    // 无 tone 胶囊一起染成灰相 + 加描边。
     background: var(--surface-soft-color, #e3e2e0);
     color: var(--main-text-color, #32302c);
 }
 
+/*
+ * 有色调 chip：色相名 → --chip-*（按主题重定明度）→ color-mix 取「14% 底 / 72% 字 /
+ * 26% 描边」。只挂在 .property-chip--<color> 上，基础 .property-chip 仍是中性面。
+ */
+@mixin chip-tone($tone) {
+    background: color-mix(in srgb, var(#{$tone}) 14%, transparent);
+    color: color-mix(in srgb, var(#{$tone}) 72%, var(--main-text-color));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(#{$tone}) 26%, transparent);
+}
+
 .property-chip--gray {
-    background: #e3e2e0;
-    color: #32302c;
+    @include chip-tone(--chip-gray);
 }
 .property-chip--brown {
-    background: #eee0da;
-    color: #603b2c;
+    @include chip-tone(--chip-brown);
 }
 .property-chip--orange {
-    background: #fadec9;
-    color: #854a2e;
+    @include chip-tone(--chip-orange);
 }
 .property-chip--yellow {
-    background: #fdecc8;
-    color: #6b4e11;
+    @include chip-tone(--chip-yellow);
 }
 .property-chip--green {
-    background: #dbeddb;
-    color: #1c3829;
+    @include chip-tone(--chip-green);
 }
 .property-chip--blue {
-    background: #d3e5ef;
-    color: #183347;
+    @include chip-tone(--chip-blue);
 }
 .property-chip--purple {
-    background: #e8deee;
-    color: #412454;
+    @include chip-tone(--chip-purple);
 }
 .property-chip--pink {
-    background: #f5e0e9;
-    color: #4c2337;
+    @include chip-tone(--chip-pink);
 }
 .property-chip--red {
-    background: #ffe2dd;
-    color: #5d1715;
+    @include chip-tone(--chip-red);
 }
 
 .property-checkbox {
@@ -908,6 +958,18 @@
     .property-more {
         margin: 2px -4px 0;
     }
+
+    /* Path 行：长路径比 Tags 值占更宽（78%），但右侧 18px 操作栏仍然让出来。 */
+    .property-row.is-path .property-text {
+        max-width: 78%;
+    }
+}
+
+/* 等宽值字体（Connection / Path 行）：比正文小半号，长路径 / 主机名靠
+   text-overflow 收尾。挂在 .property-list 下，notion 布局未来也能复用。 */
+.property-list__mono {
+    font-family: var(--mono-font, Consolas, "Courier New", monospace);
+    font-size: 10.5px;
 }
 
 /* 底部单行：Add property 左 / AI + id + copy 右 */

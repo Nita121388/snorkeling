@@ -54,7 +54,7 @@ import { resolveBoardTabMenuVisibility } from "./overview-board-tab-menu";
 import type { OverviewTimelineSegment } from "./overview-timeline-model";
 import { SessionMetrics } from "./session-metrics";
 import "./session-overview.scss";
-// 看板卡的属性胶囊复用 property-chip 的 Notion 9 色调色板（浅底深字）。
+// 看板卡的属性胶囊复用 property-chip 的 9 色相主题调色板（色相名固定 + 主题变量取色）。
 // 显式 import：悬浮卡（真正引入者）不一定挂载，看板不能依赖它的存在。
 import "@/app/view/aisessions/property/property-list.scss";
 
@@ -536,7 +536,7 @@ function BoardCardImpl({
                     </span>
                 ) : null}
             </span>
-            {/* 自定义属性：只读展示（status/select 用 Notion 9 色胶囊；多值 chips；其余单行文本）。
+            {/* 自定义属性：只读展示（status/select 用 9 色相胶囊；多值 chips；其余单行文本）。
                 最多 3 条 + 溢出计数，卡片高度不因属性多而跳动（与 tags 同策略）。 */}
             {card.propRows.visible.length > 0 ? (
                 <span
