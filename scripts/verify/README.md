@@ -126,6 +126,7 @@ app 外的 `wsh` 没有 token，`--token-file` 是唯一入口。台子里的铸
 | `aisessions-declarative-source` | `verify.mjs` | 声明式 provider（agent:sessionproviders）的会话可见（`antigravity:` key 行 ≥2）/ 来源筛选面板出现配置 label / 选中后只剩该来源 / 双击详情挂载不崩（无正文属已知降级） | ✅       |
 | `antigravity-runstate` | `verify.mjs` | 外部会话运行态：fixture provider 注入（settings 预埋 + node:sqlite 造数，不碰真实数据）→ RUNNING（新鲜）行有 `[data-external-running]` 指示 / IDLE 行无指示 / 陈旧 RUNNING（>5min TTL）行无指示（防 agent 崩溃永久 running）；--attach 无法注入 fixture 整体 skip | —       |
 | `agent-session-rail` | `verify.mjs` | 会话轨水平滚动轴回归：用 >37 条用户消息的真实会话播种 TUI 轨，断言 overflow-x hidden / 无横向溢出 / 竖滚动条真出现（独立 profile + 端口 9233） | ✅       |
+| `agent-card-squares` | `verify.mjs` | 悬浮卡会话方块条（F-1203）：缓存命中 hover 出方块且 Detail RPC=0 / hover 风暴×20 仍 0 请求 / 快划×5 门限内 0 请求且无方块 / 冷会话长停留恰好 1 次 Detail / 点方块开消息详情弹窗 / 方块条高≤24px（性能为第一判据，Detail 计数靠 patch AISessionsServiceType.prototype；慢机适配：List 脚本侧重试 + 等待放宽 30s；独立 profile + 端口 9269） | — 未跑 |
 | `header-hover-latch`   | `verify.mjs` | Files block header 锁存式悬停分区：无硬切 / 可达性（可见+溢出=总数）/ 横穿全宽不翻区 / 宽限内保持方向 / 与 isHovered 解耦 / 右锁让位腾宽（A3–A7） | ✅       |
 | `sync-conflict-copy`   | `verify.mjs` | Settings → Sync 冲突行 Copy for Agent（title 含计数）/ payload 走 Go 渲染源（SyncConflictsCopy == RenderAll，含 Task + 输出契约）/ Review 抽屉逐条复制+粘回 resolve / conflicts=0 零态不渲染（造 store 文件驱动） | ✅       |
 | `sync-diagnostics-copy` | `verify.mjs` | 同步诊断复制：none 传输 probe 短路 / 不可达 server 的 checks+fix payload / 失败 run 的 lastError+journal payload（跑真实失败 sync）/ JournalTail n 上限与 CLI 行格式 | ✅       |

@@ -23,6 +23,14 @@ import { getAgentIcon } from "@/app/view/term/agent-logo";
 import { normalizeAgentProvider } from "@/app/view/term/agent-meta";
 import { AgentCardTitleSourceMark } from "@/app/view/term/agent-card-title-source-mark";
 import { modalsModel } from "@/app/store/modalmodel";
+import {
+    HoverSquaresDwellMs,
+    HoverSquaresLimit,
+    openSessionMessageDetail,
+    useSessionRecentMessages,
+} from "@/app/session-overview/use-session-recent-messages";
+import { SessionMessageSquares } from "@/app/session-overview/session-message-squares";
+import "@/app/session-overview/session-overview.scss";
 import { copyText } from "@/util/clipboard";
 import { i18n } from "@/i18n/config";
 import { cn } from "@/util/util";
@@ -148,6 +156,26 @@ const AgentHoverCard = React.memo(({ blockId, blockData, mode, embedded = false,
         },
         [agentStatus, blockId, noteState, statusView]
     );
+    // 最近消息方块（F-1203）：与看板卡 / 整卡弹窗同一份管线。整卡弹窗自己另画方块区，
+    // embedded 时这里不取数也不渲染（避免同一弹窗里两份方块）。
+    const squaresSessionId = embedded ? "" : sessionId;
+    const recentSquares = useSessionRecentMessages(squaresSessionId, {
+        dwellMs: HoverSquaresDwellMs,
+        limit: HoverSquaresLimit,
+    });
+    // 点方块 = 看那条消息；消息滚出缓存 → 整会话详情兑底（与整卡弹窗同一收口）。
+    const openSquareMessage = React.useCallback(
+        (seq: number) => {
+            openSessionMessageDetail({
+                sessionId,
+                connection,
+                seq,
+                title: noteState.title,
+            });
+        },
+        [connection, noteState.title, sessionId]
+    );
+
     const personas = useAgentPersonas();
     const sessionEmojis = useSessionEmojis();
     const agentIcon = getAgentIcon(rawProvider === "" ? "agent" : rawProvider, {
@@ -316,6 +344,18 @@ const AgentHoverCard = React.memo(({ blockId, blockData, mode, embedded = false,
                     </div>
                 </InfoCardSection>
             )}
+            {/* 最近消息方块（F-1203）：身位与看板卡一致 —— 身份 → 最近动作 → 备注。
+                空态纪律：无 sessionId / 还没拉到 / 拉不到时 items 为空，整段不渲染（不留空行）。 */}
+            {recentSquares.items.length > 0 ? (
+                <InfoCardSection>
+                    <SessionMessageSquares
+                        surface="hover"
+                        items={recentSquares.items}
+                        overflow={recentSquares.overflow}
+                        onOpen={openSquareMessage}
+                    />
+                </InfoCardSection>
+            ) : null}
             {/* Note + tags section（与会话详情卡片共用）；悬浮卡也允许内联编辑，
                 编辑时 InfoCardPortal 的 cardProps 焦点保活会防止 hover 离开打断。
                 session id + 复制通过 footerExtra 进到「Add property」同一行。

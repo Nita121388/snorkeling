@@ -738,3 +738,10 @@
 | 2026-12-03 03:23 | antigravity-hooks-format | ✅ 6/6 | offline | `20261203T03233-antigravity-hooks-format` | 95f927071 |
 | 2026-12-03 03:29 | antigravity-hooks-format | ✅ 6/6 | offline | `20261203T03294-antigravity-hooks-format` | 95f927071 |
 | 2026-12-03 03:50 | antigravity-hooks-format | ✅ 6/6 | offline | `20261203T03503-antigravity-hooks-format` | 95f927071 |
+| 2026-12-03 04:17 | agent-card-squares | ❌ fatal（未跑） | launch+reset | `20261203T04094-agent-card-squares` | e39cc2e8e |
+| 2026-12-03 04:26 | agent-card-squares | ❌ 1/1（fatal） | attach | `20261203T04260-agent-card-squares` | e39cc2e8e |
+| 2026-12-03 04:51 | agent-card-squares | ❌ 1/1（fatal） | attach | `20261203T04510-agent-card-squares` | e39cc2e8e |
+| 2026-12-03 04:55 | agent-card-squares | ❌ 1/1（fatal） | attach | `20261203T04550-agent-card-squares` | e39cc2e8e |
+| 2026-12-03 05:00 | agent-card-squares | ❌ 1/1（fatal） | attach | `20261203T05001-agent-card-squares` | e39cc2e8e |
+| 2026-12-03 05:05 | agent-card-squares | ❌ 15/17 | attach | `20261203T05030-agent-card-squares` | e39cc2e8e |
+| 2026-12-03 | agent-card-squares（悬浮卡会话方块条 F-1203） | ⏭ skipped（nita 2026-12-03：「不用真机验证 本机性能不足」）。L1 证据：新增 DOM 契约 9/9 · session-overview + agentcardmodal 回归 386/386 · tsc 62=基线；验证台 `scripts/verify/agent-card-squares/` 已就绪但**脚本未取得绿跑**（本机 aisessions RPC 单次 8~10s / tabview 冷启 291s，历次 attach 均因环境 fatal 或断面未打开而失败），待性能恢复后回归 | vitest + tsc | `loop/red/F-1203-agent-card-squares.txt` | 见本次提交 |

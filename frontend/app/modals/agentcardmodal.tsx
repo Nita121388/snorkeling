@@ -22,17 +22,15 @@ import { ackAgentStatus } from "@/app/agent-status/agent-status-ack";
 import { resolveBlockSessionId } from "@/app/block/block-info-card-meta";
 import { EditableTitle } from "@/app/element/info-card/editable-title";
 import { Modal } from "@/app/modals/modal";
-import { buildRecentMessageSquares, readableMessages } from "@/app/session-overview/session-message-items";
 import { SessionMessageSquares } from "@/app/session-overview/session-message-squares";
 import { SessionMetrics } from "@/app/session-overview/session-metrics";
 import { normalizeTimeMs } from "@/app/session-overview/session-time";
 import { jumpToOverviewBlock } from "@/app/session-overview/session-overview-model";
 import {
-    getCachedSessionDetail,
-    loadCachedSessionDetail,
-} from "@/app/session-overview/session-overview-session-cache";
+    openSessionMessageDetail,
+    useSessionRecentMessages,
+} from "@/app/session-overview/use-session-recent-messages";
 import { modalsModel } from "@/app/store/modalmodel";
-import { AISessionsServiceType } from "@/app/store/services";
 import { useAgentStatusForCard, useSessionNoteState } from "@/app/store/session-note-hook";
 import { AgentHoverCard } from "@/app/view/term/agent-hover-card";
 import * as React from "react";
@@ -48,44 +46,12 @@ type AgentCardModalProps = {
 };
 
 /**
- * 该会话的最近消息方块（11-25 R3）：与看板卡同一份缓存与裁断管线。
+ * 该会话的最近消息方块（11-25 R3）：与看板卡 / 悬浮卡同一份缓存与裁断管线。
  *
- * 数据源纪律（design §R3）：先用 `getCachedSessionDetail` 的同步缓存初值（看板已拉过的
- * 会话直接命中，零请求），缺失时用 `loadCachedSessionDetail(service, sessionId, {tail:100})`
- * 拉取（与看板 detail 同一个 TTL / 并发队列 / single-flight）。失败保持空态 —— 不渲染空行、
- * 不弹错误行（弹窗是「放大看板卡」，不是全功能会话页）。
- *
- * 返回 `items + overflow` 供共用组件 `SessionMessageSquares` 直接消费。
+ * 管线本体在 `session-overview/use-session-recent-messages.ts`（F-1203 从本文件迁出，
+ * 悬浮卡共用同一份）。弹窗是**刻意打开**的表面，所以 dwellMs 取默认 0（立即取），
+ * 上限也沿用看板的 10 条。
  */
-function useSessionRecentMessages(sessionId: string): {
-    items: ReturnType<typeof buildRecentMessageSquares>["items"];
-    overflow: number;
-} {
-    const service = React.useMemo(() => new AISessionsServiceType(), []);
-    const [detail, setDetail] = React.useState<SessionDetail | null>(() =>
-        sessionId !== "" ? getCachedSessionDetail(sessionId) : null
-    );
-    React.useEffect(() => {
-        if (sessionId === "") {
-            setDetail(null);
-            return;
-        }
-        let cancelled = false;
-        // 同步缓存初值：避免每次打开弹窗都闪一下空态。
-        setDetail(getCachedSessionDetail(sessionId));
-        loadCachedSessionDetail(service, sessionId, { tail: 100 })
-            .then((loaded) => {
-                if (!cancelled) setDetail(loaded);
-            })
-            .catch(() => {
-                // 会话不存在 / 加载失败：保留缓存值（可能为 null）→ 空态不渲染。
-            });
-        return () => {
-            cancelled = true;
-        };
-    }, [sessionId, service]);
-    return React.useMemo(() => buildRecentMessageSquares(detail), [detail]);
-}
 
 function AgentCardModal({ blockId, blockData, tabId }: AgentCardModalProps) {
     const { t } = useTranslation("modals");
@@ -140,21 +106,15 @@ function AgentCardModal({ blockId, blockData, tabId }: AgentCardModalProps) {
     const openMessageDetail = React.useCallback(
         (seq: number) => {
             if (sessionId === "") return;
-            const detail = getCachedSessionDetail(sessionId);
-            const message = readableMessages(detail).find((item) => item.seq === seq) ?? null;
-            if (message == null) {
-                openSessionDetail();
-                return;
-            }
-            modalsModel.pushModal("AISessionMessageDetailModal", {
+            openSessionMessageDetail({
                 sessionId,
-                connection: connection !== "" ? connection : undefined,
-                message,
+                connection,
+                seq,
                 title: noteState.title,
                 onJump: handleMessageJump,
             });
         },
-        [connection, handleMessageJump, noteState.title, openSessionDetail, sessionId]
+        [connection, handleMessageJump, noteState.title, sessionId]
     );
 
     // 改名成功后 ack 掉自己制造的这次更新（详见 agent-hover-card 的同名逻辑）。

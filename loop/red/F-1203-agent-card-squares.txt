@@ -1,0 +1,25 @@
+# F-1203-agent-card-squares · G2 红证
+
+被测对象：当前代码的 AgentHoverCard（尚未渲染会话方块条）。
+红现象：9 个契约全部失败（feature 不存在 → 方块/门限/点击语义都还没有）。
+
+## 命令
+```
+npx vitest run frontend/app/view/term/agent-hover-card-squares.dom.test.tsx
+```
+
+## 实测输出（摘）
+```
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 9 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  frontend/app/view/term/agent-hover-card-squares.dom.test.tsx > AgentHoverCard 会话方块条（F-1203） > 缓存命中 → 同步渲染方块，Detail RPC = 0（零请求）
+ FAIL  frontend/app/view/term/agent-hover-card-squares.dom.test.tsx > AgentHoverCard 会话方块条（F-1203） > 无 sessionId → 整段不渲染，也不取数
+ FAIL  frontend/app/view/term/agent-hover-card-squares.dom.test.tsx > AgentHoverCard 会话方块条（F-1203） > 缓存 miss + 卡开 < 250ms 就卸载（快速划过）→ Detail RPC = 0
+ FAIL  frontend/app/view/term/agent-hover-card-squares.dom.test.tsx > AgentHoverCard 会话方块条（F-1203） > 缓存 miss + 停留超过门限 → 恰好 1 次 Detail，数据到达后补上方块
+ FAIL  frontend/app/view/term/agent-hover-card-squares.dom.test.tsx > AgentHoverCard 会话方块条（F-1203） > 溢出 → 悬浮卡上限 8 条 + `+n`
+ FAIL  frontend/app/view/term/agent-hover-card-squares.dom.test.tsx > AgentHoverCard 会话方块条（F-1203） > embedded（整卡弹窗内）→ 不在卡内渲染方块，避免与弹窗自己的方块区重复
+ FAIL  frontend/app/view/term/agent-hover-card-squares.dom.test.tsx > AgentHoverCard 会话方块条（F-1203） > 点击方块 → push AISessionMessageDetailModal（点中的那条消息）
+ FAIL  frontend/app/view/term/agent-hover-card-squares.dom.test.tsx > AgentHoverCard 会话方块条（F-1203） > 缓存里找不到那条消息（滚出窗口）→ 退回 AISessionDetailModal，不留死点击
+ FAIL  frontend/app/view/term/agent-hover-card-squares.dom.test.tsx > AgentHoverCard 会话方块条（F-1203） > 无消息（只有 tool/空文本）→ 方块行不渲染（不留空行）
+ Test Files  1 failed (1)
+      Tests  9 failed (9)
+```

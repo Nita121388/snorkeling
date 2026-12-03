@@ -1,0 +1,17 @@
+{
+  "g1": {
+    "at": "2026-12-03T03:15:45Z",
+    "by": "nita",
+    "verdict": "confirmed",
+    "prdHash": "9494def45b19"
+  },
+  "g2": {
+    "redProof": "loop/red/F-1203-agent-card-squares.txt：agent-hover-card-squares.dom.test.tsx 对当前 AgentHoverCard 跑 9/9 全红（方块条/门限/点击语义均未实现）",
+    "at": "2026-12-03T03:30:33Z"
+  },
+  "g5": {
+    "ok": true,
+    "executedAt": "2026-12-03T03:30:35Z",
+    "by": "compliance"
+  }
+}

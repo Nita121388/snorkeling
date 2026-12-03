@@ -1,5 +1,14 @@
 # HANDOFF — 接手必读（2026-12-03 更新）
 
+## 2026-12-03 下午：`F-1203-agent-card-squares` 已完成（prove 3/3 绿，G7 待 nita）
+
+- **范围**：Overview 会话方块条（`SessionMessageSquares`）接到第 4 个表面 —— agent Block 悬浮卡（`AgentHoverCard`，GUI header hover 与 TUI SessionRail 共用）。取数管线从 `agentcardmodal.tsx` 迁出共享（`session-overview/use-session-recent-messages.ts`），弹窗/悬浮卡同一份缓存（TTL + single-flight）。
+- **性能护栏（nita 硬约束「不一定影响性能」）**：①250ms 停留门限（快划零 RPC）+ 卡内上限 8 条 + `+n`；②缓存命中同步渲染、0 请求；③**零 scss 改动**（`agent-hover-card.tsx` 直接 import `session-overview.scss`，Vite 去重，构建产物零增量）；④零新依赖/零轮询/零 watcher；⑤`embedded`（整卡弹窗内）不取数不渲染，避与弹窗自己的方块区重复。
+- **判据 prove 3/3 绿**：新增 DOM 契约 9/9（含「<250ms 卸载 → Detail RPC=0」「点方块 → 开那条消息、滚出窗口兑底整会话」）· session-overview + agentcardmodal 回归 386/386 · tsc 62=基线 62。
+- **真机验证 skipped**：nita 2026-12-03 指示本机性能不足（aisessions RPC 单次 8~10s、tabview 冷启 291s）。验证台 `scripts/verify/agent-card-squares/` 已就绪但未取得绿跑，待性能恢复后回归；`docs/project/verify-ledger.md` 已记 skipped。
+- **白名单补登 1 次**（新 hook 文件）。另：工作树中存在**他人未提交 WIP**（`agent-card-chip` 包的 session-detail-info-card / info-card.scss / property-list.scss / design 原型等），本包提交只收自己白名单内文件。
+- **G7 待 nita**：日常使用 hover agent 块 → 卡上出现方块条，点方块开那条消息；顺手确认快划无卡顿。
+
 ## 2026-12-03：`N-1203-antigravity-hooks-format-logo` 已完成（prove 3/3 绿，G7 待 nita）
 
 - **根因**：11-30 包写入 `~/.gemini/config/hooks.json` 的结构 agy 拒绝——非工具事件

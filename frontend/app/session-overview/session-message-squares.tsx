@@ -11,7 +11,8 @@
 // 契约（design §2.1）：
 //   · 纯展示 + 一个 `onOpen(seq)` 回调，不自己拿数据、不自己开弹窗；
 //   · `overflow > 0` 渲染 `+n`（卡片高度不随消息数跳动）；
-//   · `surface="board"` 时给方块补 `data-board-message-square`（真机验证探针锚点）；
+//   · `surface="board"` 时给方块补 `data-board-message-square`，`surface="hover"` 补
+//     `data-hover-message-square`（各表面真机验证探针锚点，互不串面）；
 //   · 方块必须 `stopPropagation`（否则会触发看板卡的整卡点击 → 开卡片弹窗）；
 //   · error / 空 / loading 三态由调用方给文案，本组件只决定结构（与列表 11-22 版
 //     逐字符一致：muted 纯文本 vs strip + 可选 spinner）。
@@ -31,7 +32,7 @@ export type SessionMessageSquareItem = {
 };
 
 export type SessionMessageSquaresProps = {
-    surface: "row" | "board" | "modal";
+    surface: "row" | "board" | "modal" | "hover";
     items: readonly SessionMessageSquareItem[];
     /** 已裁掉的条数（渲染 `+n`）。 */
     overflow: number;
@@ -79,6 +80,7 @@ export function SessionMessageSquares({
                     title={item.preview}
                     aria-label={item.label}
                     data-board-message-square={surface === "board" ? "" : undefined}
+                    data-hover-message-square={surface === "hover" ? "" : undefined}
                     onClick={(event) => {
                         // 方块是"内容"，点它只打开这条消息：绝不冒泡成整卡点击。
                         event.stopPropagation();
