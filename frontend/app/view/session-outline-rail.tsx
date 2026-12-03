@@ -10,6 +10,7 @@
 // - 动效：140ms ease-out CSS transition（Paseo web 同款，不用 rAF 弹簧）
 
 import { i18n } from "@/i18n/config";
+import { formatDateTimeToSecond } from "@/util/datetimeutil";
 import { cn } from "@/util/util";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -28,6 +29,8 @@ const MAGNIFY_RADIUS = 3;
 export type OutlinePrompt = {
     seq: number;
     preview: string;
+    /** 该条用户消息的发生时间（秒或毫秒），预览气泡头部展示；缺省则不显示时间。 */
+    timestamp?: number | null;
 };
 
 /** Dock 式余弦衰减：指针处 1，半径处平滑到 0。 */
@@ -35,6 +38,19 @@ export function tickMagnification(slotDistance: number): number {
     const distance = Math.abs(slotDistance);
     if (!Number.isFinite(distance) || distance >= MAGNIFY_RADIUS) return 0;
     return (1 + Math.cos((Math.PI * distance) / MAGNIFY_RADIUS)) / 2;
+}
+
+/**
+ * 预览气泡头部的「会话级序号/总数」。outline 只回最近 N 条，需要把未进轨的
+ * 旧消息数补到序号上（第 51 条 / 共 100 条），而不是轨内序号（1/50）。
+ */
+export function outlinePreviewPosition(
+    index: number,
+    railPromptCount: number,
+    totalCount?: number | null
+): { ordinal: number; total: number } {
+    const total = Math.max(totalCount ?? railPromptCount, railPromptCount);
+    return { ordinal: index + 1 + (total - railPromptCount), total };
 }
 
 // —— hover-intent（Paseo 原版逐行移植）——
@@ -172,10 +188,17 @@ function prefersReducedMotionCached(): boolean {
 export const SessionOutlineRail = memo(function SessionOutlineRail({
     prompts,
     activeSeq,
+    totalCount,
     onJump,
 }: {
     prompts: OutlinePrompt[];
     activeSeq: number | null;
+    /**
+     * 可选：该会话用户消息总数（含未进轨的旧消息）。
+     * outline RPC 只回最近 N 条（limit），传入 userMessageCount 后预览头部的
+     * 「序号/总数」才是会话级真实序号（如 51/100 而不是 1/50）。缺省 = 轨上条数。
+     */
+    totalCount?: number | null;
     /**
      * 可选：点击 tick 跳转消息位置（GUI 会话详情）。
      * 缺省时（如 TUI 消息轨）点击 = 固定/取消固定该消息的完整预览气泡。
@@ -189,7 +212,9 @@ export const SessionOutlineRail = memo(function SessionOutlineRail({
     const [pinnedSeq, setPinnedSeq] = useState<number | null>(null);
     const [previewState, setPreviewState] = useState<{
         rect: DOMRect;
+        index: number;
         preview: string;
+        timestamp: number | null;
         pinned: boolean;
     } | null>(null);
     const railRef = useRef<HTMLDivElement>(null);
@@ -286,7 +311,13 @@ export const SessionOutlineRail = memo(function SessionOutlineRail({
             return;
         }
         const rect = pill.getBoundingClientRect();
-        setPreviewState({ rect, preview: prompts[index]?.preview ?? "", pinned });
+        setPreviewState({
+            rect,
+            index,
+            preview: prompts[index]?.preview ?? "",
+            timestamp: prompts[index]?.timestamp ?? null,
+            pinned,
+        });
     }, [hoveredIndex, pinnedSeq, prompts, onJump]);
 
     // 滚动/resize 时刷新预览位置
@@ -315,6 +346,8 @@ export const SessionOutlineRail = memo(function SessionOutlineRail({
     // 而恢复的老会话通常 >=2 条消息一直显示 —— 两者在 TUI 右侧中间出现可见的不一致。
     if (prompts.length < 1) return null;
     const attentionIndex = hoveredIndex;
+    const previewPosition =
+        previewState == null ? null : outlinePreviewPosition(previewState.index, prompts.length, totalCount);
 
     return (
         <>
@@ -353,9 +386,11 @@ export const SessionOutlineRail = memo(function SessionOutlineRail({
                 createPortal(
                     <div
                         className={cn(
-                            "pointer-events-auto fixed z-50 rounded-lg border border-border bg-panel px-3 py-2 text-xs leading-4 text-primary shadow-xl",
+                            // 浮层用不透明主题底（modalbg）+ 背景模糊：旧写法 bg-panel 是半透明色，
+                            // 盖在深色终端文字上会透底，浅色主题里显灰显脏。
+                            "pointer-events-auto fixed z-50 flex max-h-[340px] flex-col overflow-hidden rounded-xl border border-border/70 bg-modalbg/95 text-primary shadow-2xl backdrop-blur-2xl",
                             "select-text",
-                            previewState.pinned && "ring-1 ring-primary/30"
+                            previewState.pinned && "ring-1 ring-primary/25"
                         )}
                         onMouseEnter={() => {
                             previewHoveredRef.current = true;
@@ -371,18 +406,22 @@ export const SessionOutlineRail = memo(function SessionOutlineRail({
                             right: window.innerWidth - previewState.rect.left + 6,
                             top: previewState.rect.top + previewState.rect.height / 2,
                             transform: "translateY(-50%)",
-                            maxHeight: 320,
-                            overflowY: "auto",
                         }}
                     >
-                        <div className="flex items-start gap-2">
-                            <span className="min-w-0 flex-1 whitespace-pre-wrap break-words">
-                                {previewState.preview}
+                        <div className="flex shrink-0 items-center gap-2 border-b border-border/60 px-3 py-1.5">
+                            <span className="text-[10px] font-semibold leading-none tabular-nums text-secondary">
+                                {previewPosition.ordinal}/{previewPosition.total}
                             </span>
+                            {previewState.timestamp ? (
+                                <span className="text-[10px] leading-none tabular-nums text-muted">
+                                    {formatDateTimeToSecond(previewState.timestamp)}
+                                </span>
+                            ) : null}
+                            <span className="min-w-0 flex-1" />
                             {previewState.pinned ? (
                                 <button
                                     type="button"
-                                    className="shrink-0 rounded px-1 text-secondary hover:bg-hover hover:text-primary"
+                                    className="-mr-1 shrink-0 rounded p-1 text-secondary transition-colors hover:bg-hover hover:text-primary"
                                     aria-label={
                                         copied ? i18n.t("common:common.copied") : i18n.t("common:common.copyMessage")
                                     }
@@ -402,9 +441,14 @@ export const SessionOutlineRail = memo(function SessionOutlineRail({
                                         })();
                                     }}
                                 >
-                                    <i className={cn("fa-sharp fa-solid", copied ? "fa-check" : "fa-copy")} />
+                                    <i
+                                        className={cn("fa-sharp fa-solid text-[11px]", copied ? "fa-check" : "fa-copy")}
+                                    />
                                 </button>
                             ) : null}
+                        </div>
+                        <div className="min-h-0 overflow-y-auto px-3.5 py-2.5 text-xs leading-relaxed whitespace-pre-wrap break-words">
+                            {previewState.preview}
                         </div>
                     </div>,
                     document.body

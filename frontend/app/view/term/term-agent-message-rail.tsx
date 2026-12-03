@@ -220,12 +220,15 @@ const TermAgentMessageRail = React.memo(({ blockId, blockData, termWrap }: TermA
     const prompts: OutlinePrompt[] = userMessages.map((message) => ({
         seq: message.seq,
         preview: userOutlinePreview(message.text),
+        timestamp: message.timestamp,
     }));
     const activeSeq = prompts.length > 0 ? prompts[prompts.length - 1].seq : null;
 
     return (
         <div className={cn("term-agent-msg-rail", prompts.length >= 2 && "has-messages")}>
-            <SessionOutlineRail prompts={prompts} activeSeq={activeSeq} />
+            {/* totalCount: outline 只拉最近 50 条（limit），传会话级 userMessageCount
+                后预览头部的「序号/总数」才是真实序号（如 51/80），而非轨内序号。 */}
+            <SessionOutlineRail prompts={prompts} activeSeq={activeSeq} totalCount={outline?.userMessageCount} />
         </div>
     );
 });

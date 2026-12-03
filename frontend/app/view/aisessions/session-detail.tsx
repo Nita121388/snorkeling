@@ -691,7 +691,12 @@ export function SessionDetailPane({
     );
     // PreviewRail 数据：用户消息即 prompt 刻度
     const outlinePrompts = useMemo<OutlinePrompt[]>(
-        () => outlineMessages.map((message) => ({ seq: message.seq, preview: outlinePreview(message) })),
+        () =>
+            outlineMessages.map((message) => ({
+                seq: message.seq,
+                preview: outlinePreview(message),
+                timestamp: message.timestamp,
+            })),
         [outlineMessages]
     );
     const detailSearchMatches = useMemo(

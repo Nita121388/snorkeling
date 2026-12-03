@@ -4,6 +4,7 @@ import { copyText as writeTextToClipboard } from "@/util/clipboard";
 import { AgentEmojiMetaKey } from "@/app/view/term/agent-logo";
 import { AgentHeroIdMetaKey, AgentHeroNameMetaKey } from "@/app/workspace/hero-launch";
 import { formatFileSize } from "@/util/fileformat";
+import { formatDateTimeToSecond, normalizeTimestamp } from "@/util/datetimeutil";
 import { isWindows } from "@/util/platformutil";
 import { i18n } from "@/i18n/config";
 import { buildSessionTree, type SessionTreeNode } from "./session-tree";
@@ -856,19 +857,9 @@ export function shortSessionId(id: string): string {
     return `${id.slice(0, 8)}...${id.slice(-4)}`;
 }
 
-export function formatDateTimeToSecond(timestamp: number): string {
-    if (!timestamp) return i18n.t("aisessions:relative.never");
-    const normalized = normalizeTimestamp(timestamp);
-    const date = new Date(normalized);
-    if (Number.isNaN(date.getTime())) return i18n.t("aisessions:relative.invalidTime");
-    const year = date.getFullYear();
-    const month = pad2(date.getMonth() + 1);
-    const day = pad2(date.getDate());
-    const hour = pad2(date.getHours());
-    const minute = pad2(date.getMinutes());
-    const second = pad2(date.getSeconds());
-    return `${year}-${month}-${day} ${hour}:${minute}:${second}`;
-}
+// 实现已平移到 @/util/datetimeutil（叶子模块，供消息轨预览气泡等共用）。
+// 这里保留 re-export，既有 import 路径（./utils）零改动。
+export { formatDateTimeToSecond };
 
 export function formatSessionDate(timestamp: number): string {
     if (!timestamp) return i18n.t("aisessions:relative.never");
@@ -887,11 +878,6 @@ export { formatFileSize };
 
 function pad2(value: number): string {
     return value.toString().padStart(2, "0");
-}
-
-function normalizeTimestamp(timestamp: number): number {
-    const normalized = timestamp < 1_000_000_000_000 ? timestamp * 1000 : timestamp;
-    return Number.isFinite(normalized) ? normalized : 0;
 }
 
 export function getErrorMessage(error: unknown): string {
