@@ -309,9 +309,10 @@ function prepareFixtures() {
         path.join(geminiHooksDir, "hooks.json"),
         `${JSON.stringify(
             {
+                // N-1203：agy 接受的合法结构 —— SessionStart 非工具事件要裸 handler，不能套 hooks 包装。
                 "user-custom-hook": {
                     enabled: true,
-                    SessionStart: [{ hooks: [{ type: "command", command: "echo user-hook" }] }],
+                    SessionStart: [{ type: "command", command: "echo user-hook" }],
                 },
             },
             null,
@@ -417,9 +418,15 @@ async function main() {
         const wantedEvents = ["SessionStart", "PreInvocation", "PreToolUse", "PostToolUse", "Stop"];
         const missing = wantedEvents.filter((evt) => !Array.isArray(entry?.[evt]) || entry[evt].length === 0);
         const commandsOk = wantedEvents.every((evt) =>
-            (entry?.[evt] ?? []).some((rule) =>
-                (rule?.hooks ?? []).some((h) => typeof h?.command === "string" && h.command.includes("agentstatus"))
-            )
+            (entry?.[evt] ?? []).some((item) => {
+                // N-1203：非工具事件是裸 handler（command 在条目上），工具事件是 matcher+hooks 包装。
+                if (typeof item?.command === "string" && item.command.includes("agentstatus")) {
+                    return true;
+                }
+                return (item?.hooks ?? []).some(
+                    (h) => typeof h?.command === "string" && h.command.includes("agentstatus")
+                );
+            })
         );
         check(
             "antigravity-install-preserves-user-hook",

@@ -1,0 +1,43 @@
+# 红证 — N-1203-antigravity-hooks-format-logo (2026-12-03)
+
+## A. 现状：agy 自己拒绝 SNORKELING 写入的 hooks.json（生产证据）
+$ grep "Failed to parse hooks file" ~/.gemini/antigravity-cli/cli.log | tail -2
+W1203 10:53:47.327287   73032 hooks.go:318] Failed to parse hooks file C:\Users\chemclin\.gemini\config\hooks.json: invalid hook "snorkeling-agentstatus": command hook must specify 'command'
+W1203 10:54:55.297446   74276 hooks.go:318] Failed to parse hooks file C:\Users\chemclin\.gemini\config\hooks.json: invalid hook "snorkeling-agentstatus": command hook must specify 'command'
+
+$ grep -c "provider=antigravity" %LOCALAPPDATA%/snorkeling-agentstatus-hook.log
+0
+0（hook 脚本从未被调用）
+总行数: 1752598
+
+## B. 离线复现：当前生产 hooks.json 交给 agy plugin validate
+Validating redproof (tmp\redproof-agy\plugin.json)
+
+  ✗ hooks.json: invalid hook "snorkeling-agentstatus": command hook must specify 'command'. The loader skips this whole file
+  ✗ hooks.json: invalid hook "snorkeling-agentstatus": command hook must specify 'command'. The loader skips this whole file
+  ✗ hooks.json: invalid hook "snorkeling-agentstatus": command hook must specify 'command'. The loader skips this whole file
+  · plugin.json: no logo: the plugin shows a generic icon. Add "logo": "assets/logo.svg" (a .png, .svg, .jpg, .jpeg or .webp file inside the plugin)
+
+  skills 0 · agents 0 · rules 0 · hooks 0 · mcpServers 0 · sidecars 0
+
+## C. Go 结构断言红（旧结构 vs 黄金夹具）
+$ powershell ... go test -p 1 ./pkg/agentstatus/...
+
+--- FAIL: TestAntigravityHookEntryMatchesGoldenShape (0.05s)
+    hookinstall_test.go:680: antigravity hooks entry shape drifted from golden fixture:
+FAIL
+FAIL	github.com/wavetermdev/waveterm/pkg/agentstatus	8.012s
+FAIL
+
+
+
+## D. 前端 Logo 断言红（通用字母 A vs 官方字形）
+$ npx vitest run frontend/app/view/term/agent-logo.test.ts
+ [31m×[39m frontend/app/view/term/agent-logo.test.ts[2m > [22mAntigravity brand mark[2m > [22mrenders the official Antigravity glyph path[32m 104[2mms[22m[39m
+[31m   → expected '<svg class="h-4 w-4" viewBox="0 0 24 …' to contain 'M89.6992 93.695'[39m
+ [31m×[39m frontend/app/view/term/agent-logo.test.ts[2m > [22mAntigravity brand mark[2m > [22mbrands antigravity with the official blue #3186FF[32m 3[2mms[22m[39m
+[31m   → expected '#4ea1f3' to be '#3186FF' // Object.is equality[39m
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 2 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+[31m[1mAssertionError[22m: expected '<svg class="h-4 w-4" viewBox="0 0 24 …' to contain 'M89.6992 93.695'[39m
+[31m[1mAssertionError[22m: expected '#4ea1f3' to be '#3186FF' // Object.is equality[39m
+[2m      Tests [22m [1m[31m2 failed[39m[22m[2m | [22m[1m[32m11 passed[39m[22m[90m (13)[39m

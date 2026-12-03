@@ -507,6 +507,17 @@ func antigravityHookSpecs() []agentStatusHookSpec {
 	}
 }
 
+// antigravityHookEntry 生成 agy（Antigravity CLI）接受的 hooks.json entry。
+//
+// 结构契约（N-1203，官方文档 https://antigravity.google/docs/hooks + agy 1.5.22
+// `plugin validate` 离线逐变体验证，黄金夹具 fixtures/antigravity-hooks-entry.json）：
+//   - 工具事件（PreToolUse / PostToolUse，spec.matcher != ""）→ 条目是
+//     { "matcher": "*", "hooks": [ { type, command, timeout } ] }
+//   - 非工具事件（SessionStart / PreInvocation / Stop）→ 条目是**裸 handler**
+//     { "type": "command", "command": ..., "timeout": ... }。
+//     给它们套 matcher/hooks 包装会被 agy 当 handler 解析，报
+//     「invalid hook ...: command hook must specify 'command'」并**跳过整个
+//     hooks.json**（2026-12-03 生产事故根因：hook 从未触发，状态永不更新）。
 func antigravityHookEntry(hookPath string) map[string]any {
 	entry := map[string]any{
 		"enabled": true,
@@ -517,15 +528,45 @@ func antigravityHookEntry(hookPath string) map[string]any {
 			"command": claudeHookCommand(hookPath, spec.action, spec.phase),
 			"timeout": 10,
 		}
-		rule := map[string]any{
-			"hooks": []any{handler},
-		}
 		if spec.matcher != "" {
-			rule["matcher"] = spec.matcher
+			// 工具事件：matcher + hooks 包装。
+			entry[spec.event] = []any{map[string]any{
+				"matcher": spec.matcher,
+				"hooks":   []any{handler},
+			}}
+		} else {
+			// 非工具事件：裸 handler，绝不套包装（见函数注释）。
+			entry[spec.event] = []any{handler}
 		}
-		entry[spec.event] = []any{rule}
 	}
 	return entry
+}
+
+// antigravityEventCommands 从一个事件条目数组里抽出全部 command 字符串，
+// 同时容忍包装式（rule.hooks[].command）与裸式（item.command）两种形态 ——
+// 这样 check 逻辑不用关心某个事件属于哪一类。
+func antigravityEventCommands(items []any) []string {
+	var cmds []string
+	for _, item := range items {
+		obj, ok := item.(map[string]any)
+		if !ok {
+			continue
+		}
+		if handlerList, ok := obj["hooks"].([]any); ok {
+			for _, h := range handlerList {
+				if hm, ok := h.(map[string]any); ok {
+					if cmd, _ := hm["command"].(string); cmd != "" {
+						cmds = append(cmds, cmd)
+					}
+				}
+			}
+			continue
+		}
+		if cmd, _ := obj["command"].(string); cmd != "" {
+			cmds = append(cmds, cmd)
+		}
+	}
+	return cmds
 }
 
 func antigravityHookCommandsInstalled(hooksPath string, hookPath string) bool {
@@ -544,26 +585,9 @@ func antigravityHookCommandsInstalled(hooksPath string, hookPath string) bool {
 			return false
 		}
 		matched := false
-		for _, item := range rawList {
-			rule, ok := item.(map[string]any)
-			if !ok {
-				continue
-			}
-			handlers, ok := rule["hooks"].([]any)
-			if !ok {
-				continue
-			}
-			for _, h := range handlers {
-				hm, ok := h.(map[string]any)
-				if !ok {
-					continue
-				}
-				if cmd, _ := hm["command"].(string); cmd == wantCmd {
-					matched = true
-					break
-				}
-			}
-			if matched {
+		for _, cmd := range antigravityEventCommands(rawList) {
+			if cmd == wantCmd {
+				matched = true
 				break
 			}
 		}

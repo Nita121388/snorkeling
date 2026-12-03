@@ -1,4 +1,24 @@
-# HANDOFF — 接手必读（2026-12-01 更新）
+# HANDOFF — 接手必读（2026-12-03 更新）
+
+## 2026-12-03：`N-1203-antigravity-hooks-format-logo` 已完成（prove 3/3 绿，G7 待 nita）
+
+- **根因**：11-30 包写入 `~/.gemini/config/hooks.json` 的结构 agy 拒绝——非工具事件
+  （SessionStart/PreInvocation/Stop）套了 `{matcher,hooks:[...]}` 包装，agy 报
+  `invalid hook ...: command hook must specify 'command'` 并**跳过整文件**
+  （1,752,598 行 hook 日志中 antigravity 触发 0 次）。正确结构 = 混合式：
+  工具事件（Pre/PostToolUse）matcher+hooks 包装，非工具事件裸 handler。
+- **修复**：`antigravityHookEntry()`/`antigravityHookCommandsInstalled()` 按新结构；黄金夹具
+  `pkg/agentstatus/fixtures/antigravity-hooks-entry.json` + Go 形状断言 + 离线校验台
+  `scripts/verify/antigravity-hooks-format/verify.mjs`（真 agy `plugin validate --strict`，零额度）双侧夹住。
+- **Logo**：`AntigravityLogo` 换官方字形（antigravity.google/favicon.svg 主 path），品牌色统一 `#3186FF`。
+- **连带**：`agent-1130-trio` 验证台断言与用户 hook fixture 同步新结构；spec 新增
+  `.trellis/spec/snorkeling-docs/backend/agentstatus-antigravity-hooks-contract.md`。
+- **判据**：prove 3/3 绿（go agentstatus / agy validate / vitest logo 13）；tsc 62=基线62（人工证据：
+  实测 1m55s，超 prove 单条 120s 上限，不能作判据）。
+- **坑（已回写 spec）**：判据命令里 `powershell -Command "… && …"` 在 PS 5.1 非法（prove 走 cmd.exe）→
+  用 `;` + `if ($LASTEXITCODE -eq 0)`；首包 N-1203 因判据写坏 drop 重开为 v2（id 不可复用）。
+- **G7 待 nita**：块内跑 `agy`（hook 会自动重装：旧结构判 needsInstall）→ 块头/列表状态徽章跟随
+  working/tool/idle 变化；AI Sessions 列表 Antigravity 行显示官方蓝色双弧 A 而非字母 A。
 
 ## 2026-12-01 上午：`N-1201-emoji-alias-surface` Phase A 完成（feature / P2）
 

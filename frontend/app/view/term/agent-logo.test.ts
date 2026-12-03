@@ -126,3 +126,24 @@ describe("getAgentIcon priority", () => {
         });
     });
 });
+
+// N-1203：Antigravity 必须用官方品牌字形（antigravity.google/favicon.svg 的双弧交叉 A，
+// 主字形 path 起点为 "M89.6992 93.695"），而不是通用几何字母 A；
+// 品牌色统一官方蓝 #3186FF。
+describe("Antigravity brand mark", () => {
+    it("renders the official Antigravity glyph path", async () => {
+        const React = await import("react");
+        const { renderToStaticMarkup } = await import("react-dom/server");
+        const controls = await import("@/app/view/aisessions/controls");
+        const markup = renderToStaticMarkup(React.createElement(controls.AntigravityLogo));
+        expect(markup).toContain("M89.6992 93.695");
+        // 通用字母 A 的旧字形必须彻底消失。
+        expect(markup).not.toContain("M12 2.2 3.8 20.8");
+    });
+
+    it("brands antigravity with the official blue #3186FF", async () => {
+        const { getAgentLogoByProvider } = await import("./agent-logo");
+        expect(getAgentLogoByProvider("antigravity")?.iconColor).toBe("#3186FF");
+        expect(getAgentLogoByProvider("agy")?.iconColor).toBe("#3186FF");
+    });
+});

@@ -627,3 +627,116 @@ func TestInstallAndCheckAntigravityHooks(t *testing.T) {
 		t.Fatalf("expected antigravity hook current: %+v", statusRes)
 	}
 }
+
+// normalizeHookCommands 把任意嵌套结构里的 command 字符串叶子归一成 <CMD>，
+// 让形状断言不受安装路径/平台命令外壳影响。
+func normalizeHookCommands(v any) any {
+	switch x := v.(type) {
+	case map[string]any:
+		out := map[string]any{}
+		for k, val := range x {
+			if k == "command" {
+				if _, ok := val.(string); ok {
+					out[k] = "<CMD>"
+					continue
+				}
+			}
+			out[k] = normalizeHookCommands(val)
+		}
+		return out
+	case []any:
+		out := make([]any, len(x))
+		for i, val := range x {
+			out[i] = normalizeHookCommands(val)
+		}
+		return out
+	default:
+		return v
+	}
+}
+
+// TestAntigravityHookEntryMatchesGoldenShape 锁 N-1203 的结构契约：
+// agy（Antigravity CLI）会拒绝给非工具事件（SessionStart/PreInvocation/Stop）套
+// {matcher, hooks:[...]} 包装 —— 报 "invalid hook ...: command hook must specify
+// 'command'" 并**跳过整个 hooks.json**，于是状态 hook 从未触发（2026-12-03 已用
+// `agy plugin validate` 离线复现）。唯一形状真源是
+// fixtures/antigravity-hooks-entry.json，Go 侧与 scripts/verify/antigravity-hooks-format 双侧夹住。
+func TestAntigravityHookEntryMatchesGoldenShape(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("fixtures", "antigravity-hooks-entry.json"))
+	if err != nil {
+		t.Fatalf("read golden fixture: %v", err)
+	}
+	var wantRoot map[string]any
+	if err := json.Unmarshal(raw, &wantRoot); err != nil {
+		t.Fatalf("parse golden fixture: %v", err)
+	}
+
+	entry := antigravityHookEntry(filepath.Join("C:", "hooks", "snorkeling-agent-status-antigravity.ps1"))
+	gotRoot := map[string]any{antigravityHookEntryName: entry}
+
+	gotJSON, _ := json.MarshalIndent(normalizeHookCommands(gotRoot), "", "  ")
+	wantJSON, _ := json.MarshalIndent(normalizeHookCommands(wantRoot), "", "  ")
+	if string(gotJSON) != string(wantJSON) {
+		t.Fatalf("antigravity hooks entry shape drifted from golden fixture:\ngot (commands normalized):\n%s\nwant:\n%s", gotJSON, wantJSON)
+	}
+
+	// 结构硬断言（比黄金比对更直白，报错更好读）：
+	// 非工具事件必须是裸 handler；工具事件必须是 matcher+hooks 包装。
+	var hookEntry map[string]any
+	if err := json.Unmarshal(gotJSON, &hookEntry); err != nil {
+		t.Fatal(err)
+	}
+	entryMap, _ := hookEntry[antigravityHookEntryName].(map[string]any)
+	if entryMap == nil {
+		t.Fatalf("fixture missing %s: %s", antigravityHookEntryName, gotJSON)
+	}
+	for _, evt := range []string{"SessionStart", "PreInvocation", "Stop"} {
+		items, _ := entryMap[evt].([]any)
+		if len(items) == 0 {
+			t.Fatalf("%s must be a non-empty array of bare handlers", evt)
+		}
+		for _, item := range items {
+			handler, ok := item.(map[string]any)
+			if !ok {
+				t.Fatalf("%s item must be an object: %v", evt, item)
+			}
+			if _, hasHooks := handler["hooks"]; hasHooks {
+				t.Fatalf("%s handler must be bare (no hooks wrapper): %v", evt, handler)
+			}
+			if _, hasMatcher := handler["matcher"]; hasMatcher {
+				t.Fatalf("%s handler must not carry a matcher: %v", evt, handler)
+			}
+			if _, hasCommand := handler["command"]; !hasCommand {
+				t.Fatalf("%s handler must specify command: %v", evt, handler)
+			}
+		}
+	}
+	for _, evt := range []string{"PreToolUse", "PostToolUse"} {
+		items, _ := entryMap[evt].([]any)
+		if len(items) == 0 {
+			t.Fatalf("%s must be a non-empty array of matcher+hooks rules", evt)
+		}
+		for _, item := range items {
+			rule, ok := item.(map[string]any)
+			if !ok {
+				t.Fatalf("%s rule must be an object: %v", evt, item)
+			}
+			if _, hasMatcher := rule["matcher"]; !hasMatcher {
+				t.Fatalf("%s rule must carry a matcher: %v", evt, rule)
+			}
+			hooks, hasHooks := rule["hooks"].([]any)
+			if !hasHooks || len(hooks) == 0 {
+				t.Fatalf("%s rule must carry a non-empty hooks list: %v", evt, rule)
+			}
+			for _, h := range hooks {
+				handler, ok := h.(map[string]any)
+				if !ok {
+					t.Fatalf("%s handler must be an object: %v", evt, h)
+				}
+				if _, hasCommand := handler["command"]; !hasCommand {
+					t.Fatalf("%s handler must specify command: %v", evt, handler)
+				}
+			}
+		}
+	}
+}

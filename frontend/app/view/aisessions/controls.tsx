@@ -112,16 +112,27 @@ export function PiLogo() {
     );
 }
 
+/**
+ * 官方 Google Antigravity 标识（双弧交叉 A）。
+ *
+ * 字形取自 https://antigravity.google/favicon.svg（2026-12-03 抓取）：主字形是单一路径，
+ * 官方原图在 136×136 viewBox 里、字形组 translate(12 10)。外圈底色与内部彩虹渐变辉光
+ * 在本项目的 16px 单色图标制式里省略（与 Claude/OpenAI/Gemini 同制式）。
+ *
+ * N-1203：此前这里是通用几何字母「A」(`M12 2.2 3.8 20.8 ...`)，不是品牌标识。
+ */
 export function AntigravityLogo() {
     return (
         <svg
             className="h-4 w-4"
-            viewBox="0 0 24 24"
+            viewBox="0 0 136 136"
             fill="currentColor"
             aria-hidden="true"
             xmlns="http://www.w3.org/2000/svg"
         >
-            <path d="M12 2.2 3.8 20.8h3.4l1.9-4.5h5.8l1.9 4.5h3.4L12 2.2Zm0 6.1 1.9 4.7h-3.8L12 8.3Z" />
+            <g transform="translate(12 10)">
+                <path d="M89.6992 93.695C94.3659 97.195 101.366 94.8617 94.9492 88.445C75.6992 69.7783 79.7825 18.445 55.8659 18.445C31.9492 18.445 36.0325 69.7783 16.7825 88.445C9.78251 95.445 17.3658 97.195 22.0325 93.695C40.1159 81.445 38.9492 59.8617 55.8659 59.8617C72.7825 59.8617 71.6159 81.445 89.6992 93.695Z" />
+            </g>
         </svg>
     );
 }

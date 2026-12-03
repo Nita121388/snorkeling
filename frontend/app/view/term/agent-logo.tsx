@@ -102,7 +102,8 @@ export function getAgentLogoByProvider(provider: string): { icon: React.ReactNod
             return { icon: React.createElement(PiLogo), iconColor: "#888888" };
         case "antigravity":
         case "agy":
-            return { icon: React.createElement(AntigravityLogo), iconColor: "#4ea1f3" };
+            // N-1203：官方品牌蓝（antigravity.google favicon.svg 字形 fill），此前是 #4ea1f3。
+            return { icon: React.createElement(AntigravityLogo), iconColor: "#3186FF" };
         default:
             return null;
     }

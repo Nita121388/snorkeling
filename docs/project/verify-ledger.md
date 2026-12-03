@@ -734,3 +734,7 @@
 | 2026-12-02 07:03 | agent-session-rail | ❌ fatal（未跑） | launch+reset | `20261202T06562-agent-session-rail` | cd1a1543c |
 | 2026-12-02 07:10 | agent-session-rail | ❌ fatal（未跑） | launch+reset | `20261202T07073-agent-session-rail` | cd1a1543c |
 | 2026-12-02 07:30 | agent-session-rail | ❌ fatal（未跑） | launch+reset | `20261202T07253-agent-session-rail` | a925980fb |
+| 2026-12-03 03:07 | antigravity-hooks-format | ✅ 1/1 | offline | `20261203T03070-antigravity-hooks-format` | 95f927071 |
+| 2026-12-03 03:23 | antigravity-hooks-format | ✅ 6/6 | offline | `20261203T03233-antigravity-hooks-format` | 95f927071 |
+| 2026-12-03 03:29 | antigravity-hooks-format | ✅ 6/6 | offline | `20261203T03294-antigravity-hooks-format` | 95f927071 |
+| 2026-12-03 03:50 | antigravity-hooks-format | ✅ 6/6 | offline | `20261203T03503-antigravity-hooks-format` | 95f927071 |
