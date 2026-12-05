@@ -2,7 +2,7 @@
 
 # 工作项索引
 
-> 生成于 2026-12-03T05:35:06Z · 真相源 `loop/items/*.md`（人写）+ `loop/gates.json`（机器写）
+> 生成于 2026-12-05T08:30:38Z · 真相源 `loop/items/*.md`（人写）+ `loop/gates.json`（机器写）
 
 ## P0（14）
 
@@ -85,10 +85,11 @@
 - [ ] `N-1119-scheduled-task-agent` — 定时任务 agent 化：CLI/MCP 创建 + headless/建块双模式 + 启动补跑 · feature · self · 需求（G1）待办
 - [ ] `F-1113-persona-create-ui-r2` — A2 创建向导：两步向导 + 三入口 + 同源文件树预览 · feature · self · 门已清
 
-## P2（34）
+## P2（35）
 
 - [ ] `N-1105-queue-failopen` — queue.json 解析失败不再静默清空（回退 last-good 快照） · bug · internal · 门已清
 - [x] `N-1106-agent-tag-catalog` — Agent 卡片标签候选：全局清单 + 计数 · feature · self · 门已清
+- [ ] `F-1205-hero-model-ambiguous` — Hero/定时任务的裸模型名在多 provider 认证下登场直接失败 · bug · self · 器具（G2）待办
 - [ ] `N-1117-conn-typeahead-row-rail-r3` — 连接下拉：右栏图标居右对齐 + hover 一键复制 + 使用次数排序 + 打开时加载骨架 · fix-small · self · 门已清
 - [ ] `N-1124-overview-agent-fuse` — 看板 agent 卡与列表融合：会话方块条共用组件 + 移除恢复 icon · fix-small · internal · 门已清
 - [ ] `N-1124-schedtask-entry-fix` — 定时任务入口回归右侧 widget + 弹窗版式对齐 CommonText（11-24-schedtask-entry-fix） · fix-small · self · 门已清

@@ -2,7 +2,7 @@
 
 # QUEUE
 
-> 生成于 2026-12-03T05:35:06Z · 真相源 `loop/queue.json`（人/看板经 `bin/queue.mjs` 写）
+> 生成于 2026-12-05T08:30:38Z · 真相源 `loop/queue.json`（人/看板经 `bin/queue.mjs` 写）
 
 | 包 | 优先级 | 类型 | 门 | 门状态 | 运行 | 说明 |
 |---|---|---|---|---|---|---|
@@ -83,6 +83,7 @@
 | `F-1113-persona-create-ui-r2` | P1 | feature | 3/3 | clear | accepted | A2 创建向导：两步向导 + 三入口 + 同源文件树预览 |
 | `N-1105-queue-failopen` | P2 | bug | 1/1 | clear | accepted | queue.json 解析失败不再静默清空（回退 last-good 快照） |
 | `N-1106-agent-tag-catalog` | P2 | feature | 3/3 | clear | released | Agent 卡片标签候选：全局清单 + 计数 |
+| `F-1205-hero-model-ambiguous` | P2 | bug | 0/1 | blocked:g2 | idle | 器具（G2）：no-red-proof |
 | `N-1117-conn-typeahead-row-rail-r3` | P2 | fix-small | 1/1 | clear | green | 连接下拉：右栏图标居右对齐 + hover 一键复制 + 使用次数排序 + 打开时加载骨架 |
 | `N-1124-overview-agent-fuse` | P2 | fix-small | 1/1 | clear | idle | 看板 agent 卡与列表融合：会话方块条共用组件 + 移除恢复 icon |
 | `N-1124-schedtask-entry-fix` | P2 | fix-small | 1/1 | clear | idle | 定时任务入口回归右侧 widget + 弹窗版式对齐 CommonText（11-24-schedtask-entry-fix） |

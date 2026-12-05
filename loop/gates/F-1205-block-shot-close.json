@@ -1,0 +1,17 @@
+{
+  "g1": {
+    "at": "2026-12-05T10:35:48Z",
+    "by": "nita",
+    "verdict": "confirmed",
+    "prdHash": "3132dcd51399"
+  },
+  "g2": {
+    "redProof": "loop/red/F-1205-block-shot-close.txt：go test ./pkg/agentcontrol/ -run \"BlockShot|BlockClose\" → build failed（undefined: CaptureBlockShot / wshrpc.BlockShotRequest / captureBlockShotFn）— 新能力全不存在",
+    "at": "2026-12-05T10:35:41Z"
+  },
+  "g5": {
+    "ok": true,
+    "executedAt": "2026-12-05T10:36:57Z",
+    "by": "compliance"
+  }
+}

@@ -1,0 +1,17 @@
+# F-1205 red proof — 2026-12-05T10:34:56Z
+# cmd: go test ./pkg/agentcontrol/ -run "BlockShot|BlockClose" -count=1
+
+# github.com/wavetermdev/waveterm/pkg/agentcontrol [github.com/wavetermdev/waveterm/pkg/agentcontrol.test]
+pkg\agentcontrol\block_ops_test.go:141:10: undefined: captureBlockShotFn
+pkg\agentcontrol\block_ops_test.go:142:2: undefined: captureBlockShotFn
+pkg\agentcontrol\block_ops_test.go:148:21: undefined: captureBlockShotFn
+pkg\agentcontrol\block_ops_test.go:150:14: undefined: CaptureBlockShot
+pkg\agentcontrol\block_ops_test.go:150:60: undefined: wshrpc.BlockShotRequest
+pkg\agentcontrol\block_ops_test.go:174:10: undefined: captureBlockShotFn
+pkg\agentcontrol\block_ops_test.go:175:2: undefined: captureBlockShotFn
+pkg\agentcontrol\block_ops_test.go:176:21: undefined: captureBlockShotFn
+pkg\agentcontrol\block_ops_test.go:179:14: undefined: CaptureBlockShot
+pkg\agentcontrol\block_ops_test.go:179:60: undefined: wshrpc.BlockShotRequest
+pkg\agentcontrol\block_ops_test.go:179:60: too many errors
+FAIL	github.com/wavetermdev/waveterm/pkg/agentcontrol [build failed]
+FAIL
