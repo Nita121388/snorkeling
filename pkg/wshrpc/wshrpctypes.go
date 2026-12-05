@@ -132,6 +132,8 @@ type WshRpcInterface interface {
 	UIStateCommand(ctx context.Context, data UIStateRequest) (*UIStateSnapshot, error)
 	BlockReadCommand(ctx context.Context, data BlockReadRequest) (*BlockReadResult, error)
 	BlockOpenCommand(ctx context.Context, data BlockOpenRequest) (*BlockOpenResult, error)
+	BlockShotCommand(ctx context.Context, data BlockShotRequest) (*BlockShotResult, error)
+	BlockCloseCommand(ctx context.Context, data BlockCloseRequest) (*BlockCloseResult, error)
 	TabListCommand(ctx context.Context, data TabListRequest) (*TabListResult, error)
 	TabCreateCommand(ctx context.Context, data TabCreateRequest) (*TabCreateResult, error)
 	TabActivateCommand(ctx context.Context, data TabActivateRequest) (*TabActivateResult, error)
@@ -1438,6 +1440,52 @@ type BlockOpenResult struct {
 	SyncState string   `json:"syncstate,omitempty"` // db-only | layout-applied
 	WaitedMs  int      `json:"waitedms,omitempty"`
 	Warnings  []string `json:"warnings,omitempty"`
+}
+
+// BlockShotRequest captures the pixels of one block via the existing
+// captureblockscreenshot tab-route RPC (frontend TabClient -> emain
+// capture-screenshot -> webContents.capturePage). Read-only.
+type BlockShotRequest struct {
+	BlockId  string `json:"blockid"`
+	OutFile  string `json:"outfile,omitempty"`  // write the PNG here instead of returning a data url
+	MaxBytes int    `json:"maxbytes,omitempty"` // data-url cap (default 8 MiB); file writes are not capped
+}
+
+type BlockShotResult struct {
+	Version  int      `json:"version"`
+	Ok       bool     `json:"ok"`
+	BlockId  string   `json:"blockid"`
+	TabId    string   `json:"tabid,omitempty"`
+	Format   string   `json:"format"` // "png"
+	Width    int      `json:"width,omitempty"`
+	Height   int      `json:"height,omitempty"`
+	Bytes    int      `json:"bytes,omitempty"`
+	DataUrl  string   `json:"dataurl,omitempty"` // data:image/png;base64,... (unless outfile was set)
+	Path     string   `json:"path,omitempty"`  // set when outfile was written
+	Warnings []string `json:"warnings,omitempty"`
+}
+
+// BlockCloseRequest closes one block through the same backend path the
+// shellcontroller uses (wcore.DeleteBlock + queued layout remove action).
+// Guards: views that may hold unsaved state (preview/edit/aifilediff) and the
+// last block of a tab are refused without Force.
+type BlockCloseRequest struct {
+	BlockId string `json:"blockid"`
+	Force   bool   `json:"force,omitempty"`
+	Wait    bool   `json:"wait,omitempty"`
+	WaitMs  int    `json:"waitms,omitempty"`
+}
+
+type BlockCloseResult struct {
+	Version    int      `json:"version"`
+	Ok         bool     `json:"ok"`
+	BlockId    string   `json:"blockid"`
+	TabId      string   `json:"tabid,omitempty"`
+	View       string   `json:"view,omitempty"`
+	SyncState  string   `json:"syncstate"` // db-only | layout-queued | layout-applied
+	WaitedMs   int      `json:"waitedms,omitempty"`
+	BlockCount int      `json:"blockcount"` // remaining blocks in the tab
+	Warnings   []string `json:"warnings,omitempty"`
 }
 
 // AgentLaunchRequest is the programmatic agent-block creation surface. It

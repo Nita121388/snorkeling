@@ -171,6 +171,12 @@ func BadgeWatchPidCommand(w *wshutil.WshRpc, data wshrpc.CommandBadgeWatchPidDat
 	return err
 }
 
+// command "blockclose", wshserver.BlockCloseCommand
+func BlockCloseCommand(w *wshutil.WshRpc, data wshrpc.BlockCloseRequest, opts *wshrpc.RpcOpts) (*wshrpc.BlockCloseResult, error) {
+	resp, err := sendRpcRequestCallHelper[*wshrpc.BlockCloseResult](w, "blockclose", data, opts)
+	return resp, err
+}
+
 // command "blockinfo", wshserver.BlockInfoCommand
 func BlockInfoCommand(w *wshutil.WshRpc, data string, opts *wshrpc.RpcOpts) (*wshrpc.BlockInfoData, error) {
 	resp, err := sendRpcRequestCallHelper[*wshrpc.BlockInfoData](w, "blockinfo", data, opts)
@@ -192,6 +198,12 @@ func BlockOpenCommand(w *wshutil.WshRpc, data wshrpc.BlockOpenRequest, opts *wsh
 // command "blockread", wshserver.BlockReadCommand
 func BlockReadCommand(w *wshutil.WshRpc, data wshrpc.BlockReadRequest, opts *wshrpc.RpcOpts) (*wshrpc.BlockReadResult, error) {
 	resp, err := sendRpcRequestCallHelper[*wshrpc.BlockReadResult](w, "blockread", data, opts)
+	return resp, err
+}
+
+// command "blockshot", wshserver.BlockShotCommand
+func BlockShotCommand(w *wshutil.WshRpc, data wshrpc.BlockShotRequest, opts *wshrpc.RpcOpts) (*wshrpc.BlockShotResult, error) {
+	resp, err := sendRpcRequestCallHelper[*wshrpc.BlockShotResult](w, "blockshot", data, opts)
 	return resp, err
 }
 

@@ -43,6 +43,8 @@ type Backend interface {
 	UIState(ctx context.Context, req wshrpc.UIStateRequest) (*wshrpc.UIStateSnapshot, error)
 	BlockRead(ctx context.Context, req wshrpc.BlockReadRequest) (*wshrpc.BlockReadResult, error)
 	BlockOpen(ctx context.Context, req wshrpc.BlockOpenRequest) (*wshrpc.BlockOpenResult, error)
+	BlockShot(ctx context.Context, req wshrpc.BlockShotRequest) (*wshrpc.BlockShotResult, error)
+	BlockClose(ctx context.Context, req wshrpc.BlockCloseRequest) (*wshrpc.BlockCloseResult, error)
 	TabList(ctx context.Context, req wshrpc.TabListRequest) (*wshrpc.TabListResult, error)
 	TabCreate(ctx context.Context, req wshrpc.TabCreateRequest) (*wshrpc.TabCreateResult, error)
 	TabActivate(ctx context.Context, req wshrpc.TabActivateRequest) (*wshrpc.TabActivateResult, error)
@@ -377,6 +379,43 @@ func toolSpecs() []toolSpec {
 					return nil, err
 				}
 				return be.BlockOpen(ctx, req)
+			},
+		},
+		{
+			Name:        "snorkeling_block_shot",
+			Description: "Capture one block as a PNG. Returns width/height + a data url, or writes a file when outfile is set (preferred for big shots). The block must be in a rendered tab: activate the tab first if the route is unavailable.",
+			Scope:       ScopeObserve,
+			Annotations: readOnly("Block: screenshot"),
+			Schema: obj(map[string]any{
+				"blockid":  str("full block id (use ui state to list ids)"),
+				"outfile":  str("write the PNG here and return the path instead of a data url"),
+				"maxbytes": num("data-url cap in bytes (default 8 MiB)"),
+			}, "blockid"),
+			Invoke: func(ctx context.Context, be Backend, args json.RawMessage) (any, error) {
+				req, err := decode[wshrpc.BlockShotRequest](args)
+				if err != nil {
+					return nil, err
+				}
+				return be.BlockShot(ctx, req)
+			},
+		},
+		{
+			Name:        "snorkeling_block_close",
+			Description: "Close one block through the same path the UI uses. Refuses preview/edit/aifilediff views (may hold unsaved state) and the last block of a tab unless force is set; check syncstate before telling the user it is gone.",
+			Scope:       ScopeNavigate,
+			Annotations: &Annotations{Title: "Block: close", DestructiveHint: true},
+			Schema: obj(map[string]any{
+				"blockid": str("full block id (use ui state to list ids)"),
+				"force":   boolean("override the unsaved-view and last-block guards"),
+				"wait":    boolean("wait until the block leaves the layout"),
+				"waitms":  num("wait budget in ms (default 5000)"),
+			}, "blockid"),
+			Invoke: func(ctx context.Context, be Backend, args json.RawMessage) (any, error) {
+				req, err := decode[wshrpc.BlockCloseRequest](args)
+				if err != nil {
+					return nil, err
+				}
+				return be.BlockClose(ctx, req)
 			},
 		},
 		{

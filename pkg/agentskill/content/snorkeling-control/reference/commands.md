@@ -138,6 +138,16 @@ Flags: `--json`
 
 - A bare rootdir reports initialized=false; it is a valid state, not an error.
 
+### `wsh block shot`
+
+Capture one block as a PNG (width/height included); returns a data url or writes --out <file>.
+
+Flags: `<block|this>`, `--out <file>`, `--max-bytes <n>`, `--json`
+
+- The block must be in a rendered tab; if the route is unavailable, run tab activate first.
+- Known frontend bug: a tab with a single block captures the whole tab container, not the block rectangle.
+- Prefer --out for big screenshots: a base64 data url floods the context.
+
 
 ## Navigate
 
@@ -150,6 +160,16 @@ Flags: `--view <term|web|preview|edit|agent>`, `--tab active|new|<id>`, `--split
 - --split and --replace are mutually exclusive.
 - syncState: db-only = written; layout-queued = written but NOT drawn yet; layout-applied = on screen.
 - Never report a block as open on layout-queued.
+
+### `wsh block close`
+
+Close one block through the same backend path the UI uses (delete + queued layout remove).
+
+Flags: `<block|this>`, `--force`, `--wait`, `--wait-ms <ms>`, `--json`
+
+- Refused without --force for preview/edit/aifilediff blocks (they may hold unsaved state) and for the last block of a tab (it would leave an empty tab).
+- syncState: db-only = deleted; layout-queued = deleted but the frontend has not dropped it yet; layout-applied = gone from the screen.
+- Never report a block as closed on layout-queued.
 
 ### `wsh block refresh`
 

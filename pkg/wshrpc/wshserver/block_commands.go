@@ -8,10 +8,23 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/wavetermdev/waveterm/pkg/agentcontrol"
 	"github.com/wavetermdev/waveterm/pkg/waveobj"
 	"github.com/wavetermdev/waveterm/pkg/wshrpc"
 	"github.com/wavetermdev/waveterm/pkg/wstore"
 )
+
+// BlockShotCommand captures one block's pixels through the tab route.
+func (ws *WshServer) BlockShotCommand(ctx context.Context, data wshrpc.BlockShotRequest) (*wshrpc.BlockShotResult, error) {
+	return agentcontrol.CaptureBlockShot(ctx, data)
+}
+
+// BlockCloseCommand closes one block behind the unsaved-state / last-block
+// guards. Delegates to agentcontrol so the MCP facade and the CLI share one
+// implementation.
+func (ws *WshServer) BlockCloseCommand(ctx context.Context, data wshrpc.BlockCloseRequest) (*wshrpc.BlockCloseResult, error) {
+	return agentcontrol.CloseBlock(ctx, data)
+}
 
 // BlockOpenCommand is an orchestration layer, not a second create path: it
 // resolves --tab, validates meta, optionally dedupes, then hands off to the

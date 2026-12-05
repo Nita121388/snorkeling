@@ -78,6 +78,8 @@ var commandScopes = map[string]string{
 	"tablist":         Observe,
 
 	"blockopen":   Navigate,
+	"blockshot":   Observe,
+	"blockclose":  Navigate,
 	"tabcreate":   Navigate,
 	"tabactivate": Navigate,
 

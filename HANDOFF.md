@@ -1,4 +1,14 @@
-# HANDOFF — 接手必读（2026-12-03 更新）
+# HANDOFF — 接手必读（2026-12-05 更新）
+
+## 2026-12-05 晚：`F-1205-block-shot-close` 已完成实现（prove 5/5 绿，G7 待 nita）
+
+- **范围**：外部 agent 两个新能力 —— `blockshot`（截指定 Block 的 PNG）与 `blockclose`（关闭指定 Block）。两条底层链路本来就齐（`captureblockscreenshot` 前端 TabClient → emain `capturePage`；`wcore.DeleteBlock` + `LayoutAction Remove`），本包只补「编排 + 护栏 + 权限 + 入口 + 文档」：`pkg/agentcontrol/block_ops.go`（tab 路由 + 关块护栏 + poll-to-applied）→ `wshserver/block_commands.go` 两行转调 → `agentscope.commandScopes`（`blockshot=observe`、`blockclose=navigate`）→ `wsh block shot|close` → MCP `snorkeling_block_shot|snorkeling_block_close`（工具数 35→37）→ agentguide + 内嵌 skill 的 `reference/commands.md`（生成物，drift 测试守着）。
+- **为什么编排在 agentcontrol**：`wshserver` 不能 import `wshclient`（反向成环），沿用 `ui.go` 的 seam 变量 + tab 路由范式；测试可替换 seam，不启 WshRouter。
+- **关块三道护栏**（后端只看得到视图与块数）：`preview/edit/aifilediff` 默认 `E_CONFLICT`（界面 × 有 `confirmClose`，后端看不到脏标记）、tab 最后一块默认 `E_CONFLICT`（会留空 tab）、两处都要 `--force` 才放行且回 warning。**不做破坏性档位**：`destructive` 仍未授予 token。
+- **判据 prove 5/5 绿**：agentscope · agentcontrol 新测试 12 个（截图 dataurl/宽高/落文件/超限/路由失败/未知块 + 关块删除入队/最后一块/--force/脏视图/wait 双态）· agentmcp 37 工具 · agentguide+agentskill · `go build ./cmd/wsh/`。外加 `go vet ./pkg/... ./cmd/wsh/...` 全绿（blast radius：接口新方法所有实现者都型检过）。
+- **真机验证 skipped**：nita 2026-12-05「本机不需要真机验证 本机性能不好」；`docs/project/verify-ledger.md` 已记 skipped 与将来要补的两条断言。
+- **既有红（非本包）**：`pkg/wshrpc/wshserver` 的 `TestScheduledTaskHeroHeadlessCwd` 在本机红 —— stash 对照 HEAD 同败（`fork/exec printcwd.sh: not a valid Win32 application`），Windows 环境问题。
+- **G7 待 nita**：真机用 `wsh block shot <block> --out tmp/x.png` 截一个 agent 块；`wsh block close <block>` 先试 preview 块（应被拒）再 `--force --wait`（应报 `layout-applied`）。
 
 ## 2026-12-03 下午：`F-1203-agent-card-squares` 已完成（prove 3/3 绿，G7 待 nita）
 

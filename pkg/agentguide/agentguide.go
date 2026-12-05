@@ -177,6 +177,28 @@ func Commands() []Command {
 			},
 		},
 		{
+			Cmd:   "block close",
+			Scope: "navigate",
+			Summary: "Close one block through the same backend path the UI uses (delete + queued layout remove).",
+			Flags: []string{"<block|this>", "--force", "--wait", "--wait-ms <ms>", "--json"},
+			Notes: []string{
+				"Refused without --force for preview/edit/aifilediff blocks (they may hold unsaved state) and for the last block of a tab (it would leave an empty tab).",
+				"syncState: db-only = deleted; layout-queued = deleted but the frontend has not dropped it yet; layout-applied = gone from the screen.",
+				"Never report a block as closed on layout-queued.",
+			},
+		},
+		{
+			Cmd:   "block shot",
+			Scope: "observe",
+			Summary: "Capture one block as a PNG (width/height included); returns a data url or writes --out <file>.",
+			Flags: []string{"<block|this>", "--out <file>", "--max-bytes <n>", "--json"},
+			Notes: []string{
+				"The block must be in a rendered tab; if the route is unavailable, run tab activate first.",
+				"Known frontend bug: a tab with a single block captures the whole tab container, not the block rectangle.",
+				"Prefer --out for big screenshots: a base64 data url floods the context.",
+			},
+		},
+		{
 			Cmd:     "block refresh",
 			Scope:   "navigate",
 			Summary: "Bump a block's refresh marker so it re-reads its source (Files tree: index.md + .index/badges.js).",

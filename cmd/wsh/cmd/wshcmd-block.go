@@ -38,6 +38,12 @@ var (
 	blockConn     string
 	blockMetaSets []string
 	blockMetaFlag string
+
+	blockShotOut       string
+	blockShotMaxBytes   int
+	blockCloseForce     bool
+	blockCloseWait      bool
+	blockCloseWaitMs    int
 )
 
 var blockCmd = &cobra.Command{
@@ -64,7 +70,7 @@ var blockOpenCmd = &cobra.Command{
 func init() {
 	blockCmd.PersistentFlags().BoolVar(&blockJSON, "json", false, "output as JSON")
 	blockCmd.PersistentFlags().Int64Var(&blockTimeout, "timeout", 8000, "RPC timeout in milliseconds")
-	blockCmd.AddCommand(blockReadCmd, blockOpenCmd, blockRefreshCmd)
+	blockCmd.AddCommand(blockReadCmd, blockOpenCmd, blockRefreshCmd, blockShotCmd, blockCloseCmd)
 
 	blockReadCmd.Flags().IntVar(&blockTail, "tail", 80, "lines to return for terminal blocks")
 	blockReadCmd.Flags().IntVar(&blockMaxBytes, "max-bytes", 65536, "content byte cap")
@@ -86,7 +92,108 @@ func init() {
 	blockOpenCmd.Flags().StringVar(&blockConn, "conn", "", "meta.connection")
 	blockOpenCmd.Flags().StringArrayVar(&blockMetaSets, "meta", nil, "extra meta key=value (repeatable)")
 
+	blockShotCmd.Flags().StringVar(&blockShotOut, "out", "", "write the PNG to this file (and return the path) instead of printing a data url")
+	blockShotCmd.Flags().IntVar(&blockShotMaxBytes, "max-bytes", 0, "data-url cap in bytes (default 8 MiB; file writes are not capped)")
+	blockCloseCmd.Flags().BoolVar(&blockCloseForce, "force", false, "override the unsaved-view and last-block guards")
+	blockCloseCmd.Flags().BoolVar(&blockCloseWait, "wait", false, "wait until the block disappears from the layout")
+	blockCloseCmd.Flags().IntVar(&blockCloseWaitMs, "wait-ms", 0, "wait budget in ms (default 5000)")
+
 	rootCmd.AddCommand(blockCmd)
+}
+
+var blockShotCmd = &cobra.Command{
+	Use:     "shot <block|this>",
+	Short:   "Capture one block as a PNG (data url, or --out file)",
+	Args:    cobra.ExactArgs(1),
+	RunE:    blockShotRun,
+	PreRunE: preRunSetupRpcClient,
+}
+
+var blockCloseCmd = &cobra.Command{
+	Use:     "close <block|this>",
+	Short:   "Close one block (guards: unsaved views and last block need --force)",
+	Args:    cobra.ExactArgs(1),
+	RunE:    blockCloseRun,
+	PreRunE: preRunSetupRpcClient,
+}
+
+func blockResolveTarget(arg string) (string, error) {
+	blockId := strings.TrimSpace(arg)
+	if blockId == "" {
+		return "", fmt.Errorf("block id is required")
+	}
+	if blockId == "this" {
+		blockId = strings.TrimSpace(os.Getenv("WAVETERM_BLOCKID"))
+		if blockId == "" {
+			return "", fmt.Errorf("no WAVETERM_BLOCKID and argument is 'this'")
+		}
+	}
+	if oref, err := resolveSimpleId(blockId); err == nil && oref.OType == waveobj.OType_Block {
+		return oref.OID, nil
+	}
+	return blockId, nil
+}
+
+func blockShotRun(cmd *cobra.Command, args []string) (rtnErr error) {
+	defer func() { sendActivity("block shot", rtnErr == nil) }()
+	blockId, err := blockResolveTarget(args[0])
+	if err != nil {
+		return err
+	}
+	res, err := wshclient.BlockShotCommand(RpcClient, wshrpc.BlockShotRequest{
+		BlockId:  blockId,
+		OutFile:  strings.TrimSpace(blockShotOut),
+		MaxBytes: blockShotMaxBytes,
+	}, blockRpcOpts())
+	if err != nil {
+		return err
+	}
+	if blockJSON {
+		return blockWriteJSON(res)
+	}
+	w := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
+	defer w.Flush()
+	fmt.Fprintf(w, "block\t%s\n", res.BlockId)
+	fmt.Fprintf(w, "tab\t%s\n", res.TabId)
+	fmt.Fprintf(w, "format\t%s %dx%d %d bytes\n", res.Format, res.Width, res.Height, res.Bytes)
+	if res.Path != "" {
+		fmt.Fprintf(w, "path\t%s\n", res.Path)
+	} else {
+		fmt.Fprintf(w, "dataurl\t%d bytes\n", len(res.DataUrl))
+	}
+	for _, warn := range res.Warnings {
+		fmt.Fprintf(w, "warning\t%s\n", warn)
+	}
+	return nil
+}
+
+func blockCloseRun(cmd *cobra.Command, args []string) (rtnErr error) {
+	defer func() { sendActivity("block close", rtnErr == nil) }()
+	blockId, err := blockResolveTarget(args[0])
+	if err != nil {
+		return err
+	}
+	res, err := wshclient.BlockCloseCommand(RpcClient, wshrpc.BlockCloseRequest{
+		BlockId: blockId,
+		Force:   blockCloseForce,
+		Wait:    blockCloseWait,
+		WaitMs:  blockCloseWaitMs,
+	}, blockRpcOpts())
+	if err != nil {
+		return err
+	}
+	if blockJSON {
+		return blockWriteJSON(res)
+	}
+	w := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
+	defer w.Flush()
+	fmt.Fprintf(w, "block\t%s closed\n", res.BlockId)
+	fmt.Fprintf(w, "tab\t%s (%d blocks left)\n", res.TabId, res.BlockCount)
+	fmt.Fprintf(w, "syncstate\t%s\n", res.SyncState)
+	for _, warn := range res.Warnings {
+		fmt.Fprintf(w, "warning\t%s\n", warn)
+	}
+	return nil
 }
 
 func blockRpcOpts() *wshrpc.RpcOpts {

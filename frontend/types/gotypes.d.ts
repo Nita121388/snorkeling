@@ -1290,6 +1290,27 @@ declare global {
         jobid?: string;
     };
 
+    // wshrpc.BlockCloseRequest
+    type BlockCloseRequest = {
+        blockid: string;
+        force?: boolean;
+        wait?: boolean;
+        waitms?: number;
+    };
+
+    // wshrpc.BlockCloseResult
+    type BlockCloseResult = {
+        version: number;
+        ok: boolean;
+        blockid: string;
+        tabid?: string;
+        view?: string;
+        syncstate: string;
+        waitedms?: number;
+        blockcount: number;
+        warnings?: string[];
+    };
+
     // blockcontroller.BlockControllerRuntimeStatus
     type BlockControllerRuntimeStatus = {
         blockid: string;
@@ -1374,6 +1395,28 @@ declare global {
         truncated: boolean;
         bytes: number;
         payload: {[key: string]: any};
+        warnings?: string[];
+    };
+
+    // wshrpc.BlockShotRequest
+    type BlockShotRequest = {
+        blockid: string;
+        outfile?: string;
+        maxbytes?: number;
+    };
+
+    // wshrpc.BlockShotResult
+    type BlockShotResult = {
+        version: number;
+        ok: boolean;
+        blockid: string;
+        tabid?: string;
+        format: string;
+        width?: number;
+        height?: number;
+        bytes?: number;
+        dataurl?: string;
+        path?: string;
         warnings?: string[];
     };
 
@@ -3051,17 +3094,17 @@ declare global {
         "waveai:maxoutputtokens"?: number;
     };
 
-    // hero.Origin
-    type Origin = {
-        deviceId?: string;
-        deviceName?: string;
-        platform?: string;
-    };
-
     // syncproto.Origin
     type Origin = {
         deviceid?: string;
         devicename?: string;
+        platform?: string;
+    };
+
+    // hero.Origin
+    type Origin = {
+        deviceId?: string;
+        deviceName?: string;
         platform?: string;
     };
 

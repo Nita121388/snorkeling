@@ -168,6 +168,12 @@ export class RpcApiType {
         return client.wshRpcCall("badgewatchpid", data, opts);
     }
 
+    // command "blockclose" [call]
+    BlockCloseCommand(client: WshClient, data: BlockCloseRequest, opts?: RpcOpts): Promise<BlockCloseResult> {
+        if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "blockclose", data, opts);
+        return client.wshRpcCall("blockclose", data, opts);
+    }
+
     // command "blockinfo" [call]
     BlockInfoCommand(client: WshClient, data: string, opts?: RpcOpts): Promise<BlockInfoData> {
         if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "blockinfo", data, opts);
@@ -190,6 +196,12 @@ export class RpcApiType {
     BlockReadCommand(client: WshClient, data: BlockReadRequest, opts?: RpcOpts): Promise<BlockReadResult> {
         if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "blockread", data, opts);
         return client.wshRpcCall("blockread", data, opts);
+    }
+
+    // command "blockshot" [call]
+    BlockShotCommand(client: WshClient, data: BlockShotRequest, opts?: RpcOpts): Promise<BlockShotResult> {
+        if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "blockshot", data, opts);
+        return client.wshRpcCall("blockshot", data, opts);
     }
 
     // command "blockslist" [call]
