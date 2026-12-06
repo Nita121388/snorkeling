@@ -50,6 +50,20 @@ const (
 
 const NeedJwtConst = "NEED-JWT"
 
+// WshRemoteProtocolVersion is the protocol version of the remote wsh surface
+// (connserver / wshremote / wshfs RPC contract and remote behavior). It is
+// INDEPENDENT of the app build version: bump it ONLY on a breaking remote
+// protocol change. Without it, every app release bumps wavebase.WaveVersion and
+// forces a full wsh re-upload to every configured remote even when the remote
+// protocol did not change at all.
+const WshRemoteProtocolVersion = "1"
+
+// MinCompatibleWshRemoteProtocolVersion is the oldest remote wsh protocol this
+// client accepts without reinstalling the remote wsh. A remote reporting
+// `wsh version --proto` >= this is considered up to date regardless of its
+// build number. Setting WAVETERM_WSHFORCEUPDATE still forces a reinstall.
+const MinCompatibleWshRemoteProtocolVersion = "1"
+
 var ConfigHome_VarCache string          // caches WAVETERM_CONFIG_HOME
 var DataHome_VarCache string            // caches WAVETERM_DATA_HOME
 var AppPath_VarCache string             // caches WAVETERM_APP_PATH

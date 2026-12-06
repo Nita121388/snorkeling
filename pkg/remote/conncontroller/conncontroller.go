@@ -164,6 +164,10 @@ var ConnServerCmdTemplate = strings.TrimSpace(
 		// gzip stream to `cat`). Old clients ignore unknown trailing tokens only via
 		// the os/arch parser, which tolerates the marker.
 		"\"$wshbin\" version 2> /dev/null || (echo -n \"not-installed \"; if command -v gzip >/dev/null 2>&1; then echo -n \"gzip \"; fi; uname -sm; exit 0);",
+		// Optional protocol probe: old wsh binaries reject the unknown flag (stderr
+		// suppressed) and print nothing, so old remotes keep the exact same output
+		// and fall back to the semver comparison client-side.
+		"\"$wshbin\" version --proto 2> /dev/null || true;",
 		"exec \"$wshbin\" connserver --conn %s %s %s",
 	}, "\n"))
 
@@ -185,6 +189,10 @@ var WindowsConnServerPowerShellTemplate = strings.TrimSpace(
 		`$VersionExitCode = $LASTEXITCODE`,
 		`Write-Diag ("wsh version exit=" + $VersionExitCode)`,
 		`if ($VersionExitCode -ne 0) { Write-Diag "wsh version failed"; Write-Output "not-installed windows $Arch"; exit 0 }`,
+		// Optional protocol probe; old binaries fail on the unknown flag and print
+		// nothing (stderr suppressed), preserving the old output shape.
+		`Write-Diag "probing wsh protocol version"`,
+		`& $WshPath version --proto 2>$null`,
 		`Write-Diag "starting connserver"`,
 		`& $WshPath connserver --conn %s %s %s`,
 		`$ConnserverExitCode = $LASTEXITCODE`,
@@ -434,10 +442,22 @@ func (conn *SSHConn) OpenDomainSocketListener(ctx context.Context) error {
 	return nil
 }
 
-// expects the output of `wsh version` which looks like `wsh v0.10.4` or "not-installed [os] [arch]"
+// expects the output of `wsh version` which looks like `wsh v0.10.4` or "not-installed [gzip] [os] [arch]"
 // returns (up-to-date, semver, osArchStr, error)
 // if not up to date, or error, version might be ""
 func IsWshVersionUpToDate(logCtx context.Context, wshVersionLine string) (bool, string, string, error) {
+	return IsWshVersionUpToDateWithProto(logCtx, wshVersionLine, "")
+}
+
+// IsWshVersionUpToDateWithProto is the protocol-aware variant. A remote that
+// reports `wsh version --proto` >= MinCompatibleWshRemoteProtocolVersion is
+// considered up to date even when its build number is behind the app build
+// (the remote protocol did not change, so re-uploading wsh on every app release
+// is pure waste). An old remote prints no (or a malformed) proto line and
+// safely falls back to the original semver comparison, which triggers the
+// normal install/upgrade path. The bare `wsh version` output and its 2-token
+// parse are untouched.
+func IsWshVersionUpToDateWithProto(logCtx context.Context, wshVersionLine string, wshProtoLine string) (bool, string, string, error) {
 	wshVersionLine = strings.TrimSpace(wshVersionLine)
 	if strings.HasPrefix(wshVersionLine, "not-installed") {
 		return false, "not-installed", strings.TrimSpace(strings.TrimPrefix(wshVersionLine, "not-installed")), nil
@@ -448,10 +468,44 @@ func IsWshVersionUpToDate(logCtx context.Context, wshVersionLine string) (bool, 
 	}
 	clientVersion := parts[1]
 	expectedVersion := fmt.Sprintf("v%s", wavebase.WaveVersion)
-	if semver.Compare(clientVersion, expectedVersion) < 0 {
-		return false, clientVersion, "", nil
+	if semver.Compare(clientVersion, expectedVersion) >= 0 {
+		return true, clientVersion, "", nil
 	}
-	return true, clientVersion, "", nil
+	// The remote build is behind, but a compatible remote protocol makes the
+	// reinstall unnecessary. Old remotes (no --proto support) fail to parse here
+	// and keep the semver-based upgrade result below.
+	if protoVersion, ok := parseWshProtoVersionLine(wshProtoLine); ok {
+		minRemote := "v" + wavebase.MinCompatibleWshRemoteProtocolVersion
+		if semver.Compare(protoVersion, minRemote) >= 0 {
+			return true, clientVersion, "", nil
+		}
+	}
+	return false, clientVersion, "", nil
+}
+
+// isWshProtoVersionLine matches the single output line of `wsh version --proto`:
+// "wsh-proto <n>". The plain version line ("wsh v…") must NOT match.
+func isWshProtoVersionLine(line string) bool {
+	line = strings.TrimSpace(line)
+	return strings.HasPrefix(line, "wsh-proto ")
+}
+
+// parseWshProtoVersionLine strictly parses "wsh-proto <n>" into a comparable
+// "v<n>" semver string. Anything malformed is rejected so it can never claim
+// protocol compatibility by accident.
+func parseWshProtoVersionLine(wshProtoLine string) (string, bool) {
+	if !isWshProtoVersionLine(wshProtoLine) {
+		return "", false
+	}
+	parts := strings.Fields(strings.TrimSpace(wshProtoLine))
+	if len(parts) != 2 {
+		return "", false
+	}
+	v := "v" + parts[1]
+	if !semver.IsValid(v) {
+		return "", false
+	}
+	return v, true
 }
 
 // for testing only -- trying to determine the env difference when attaching or not attaching a pty to an ssh session
@@ -778,6 +832,16 @@ func readJwtStatusLine(ctx context.Context, linesChan chan utilfn.LineOutput, re
 	}, recentStdout, recentStderr)
 }
 
+// readWshProtoVersionLine reads the optional `wsh version --proto` line printed
+// by new remotes between the version line and the connserver start. Old remotes
+// print nothing, so this times out quietly and the caller keeps the semver
+// fallback. Callers only invoke it when the remote build is behind (i.e. an
+// install would otherwise happen), so the timeout never touches the healthy
+// up-to-date connect path.
+func readWshProtoVersionLine(ctx context.Context, linesChan chan utilfn.LineOutput, recentStdout *recentLinesBuffer, recentStderr *recentLinesBuffer) (string, error) {
+	return readMatchingLineWithTimeout(ctx, linesChan, 3*time.Second, isWshProtoVersionLine, recentStdout, recentStderr)
+}
+
 func makeConnServerStartDiag(connServerMode string, startConnServerMode string, isWindowsRemote bool, windowsDetectDiag string, wshPath string, routerFlag string, commandKind string) string {
 	return fmt.Sprintf("requestedMode=%s startMode=%s windows=%v windowsDetect=%q wshPath=%s routerFlag=%s commandKind=%s",
 		connServerMode, startConnServerMode, isWindowsRemote, windowsDetectDiag, wshPath, routerFlag, commandKind)
@@ -920,6 +984,20 @@ func (conn *SSHConn) startConnServerWithPlatform(ctx context.Context, afterUpdat
 	if err != nil {
 		sshSession.Close()
 		return false, "", "", wrapConnServerStartError(fmt.Errorf("error checking wsh version: %w", err), startDiag)
+	}
+	// A remote whose build is behind may still speak a compatible remote protocol.
+	// Read the optional `wsh version --proto` line (old remotes print nothing; the
+	// short read then times out and the semver fallback above stands). The
+	// up-to-date hot path never pays for this read.
+	if !isUpToDate && clientVersion != "not-installed" {
+		protoLine, protoErr := readWshProtoVersionLine(ctx, linesChan, recentStdout, recentStderr)
+		if protoErr == nil && isWshProtoVersionLine(protoLine) {
+			protoUpToDate, protoVersion, protoOsArchStr, protoCheckErr := IsWshVersionUpToDateWithProto(ctx, versionLine, protoLine)
+			if protoCheckErr == nil {
+				isUpToDate, clientVersion, osArchStr = protoUpToDate, protoVersion, protoOsArchStr
+				conn.Infof(ctx, "remote proto line %q → up-to-date: %v\n", strings.TrimSpace(protoLine), isUpToDate)
+			}
+		}
 	}
 	if isUpToDate && !afterUpdate && os.Getenv(wavebase.WaveWshForceUpdateVarName) != "" {
 		isUpToDate = false

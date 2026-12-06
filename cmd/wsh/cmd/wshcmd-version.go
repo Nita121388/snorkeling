@@ -16,10 +16,11 @@ import (
 
 var versionVerbose bool
 var versionJSON bool
+var versionProto bool
 
 // versionCmd represents the version command
 var versionCmd = &cobra.Command{
-	Use:   "version [-v] [--json]",
+	Use:   "version [-v] [--json] [--proto]",
 	Short: "Print the version number of wsh",
 	RunE:  runVersionCmd,
 }
@@ -27,10 +28,17 @@ var versionCmd = &cobra.Command{
 func init() {
 	versionCmd.Flags().BoolVarP(&versionVerbose, "verbose", "v", false, "Display full version information")
 	versionCmd.Flags().BoolVar(&versionJSON, "json", false, "Output version information in JSON format")
+	versionCmd.Flags().BoolVar(&versionProto, "proto", false, "Print the remote wsh protocol version (no RPC)")
 	rootCmd.AddCommand(versionCmd)
 }
 
 func runVersionCmd(cmd *cobra.Command, args []string) error {
+	if versionProto {
+		// Single-line protocol probe used by the connserver start flow. Must not
+		// change the bare `wsh version` output above (2-token contract).
+		WriteStdout("wsh-proto %s\n", wavebase.WshRemoteProtocolVersion)
+		return nil
+	}
 	if !versionVerbose && !versionJSON {
 		WriteStdout("wsh v%s\n", wavebase.WaveVersion)
 		return nil
