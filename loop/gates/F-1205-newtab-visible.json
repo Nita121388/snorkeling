@@ -1,0 +1,6 @@
+{
+  "g2": {
+    "redProof": "npx vitest run frontend/app/session-overview/overview-new-tab.test.ts -> 3 failed | 5 passed (8): createTabAndMarkOpened 未导出（TypeError: not a function）@ 2026-12-05",
+    "at": "2026-12-06T08:32:24Z"
+  }
+}

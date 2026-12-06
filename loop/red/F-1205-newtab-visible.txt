@@ -1,0 +1,7 @@
+# F-1205-newtab-visible red proof — 2026-12-05
+# cmd: npx vitest run frontend/app/session-overview/overview-new-tab.test.ts --maxWorkers=1
+# 结果：Tests 3 failed | 5 passed (8)
+# 失败：createTabAndMarkOpened 为 undefined（TypeError: not a function）——
+#   新 Tab 建完不标记「本次已打开」→ isTabHiddenFromBar 判 collected → Tab 栏进「更多」、
+#   Overview 默认不展示（用户以为没建成）。
+# 绿后：同命令 8 passed。

@@ -22,6 +22,26 @@ export type NewTabPlan = {
     error: "template-unsupported" | null;
 };
 
+/**
+ * 建 Tab 并立即标记「本次已打开」（F-1205 R6，2026-12-05）。
+ *
+ * 为什么需要它：`CreateTab(activateTab=false)` 不会触发激活链路里的
+ * `markTabOpenedThisLaunch`，于是新 Tab 被 `isTabHiddenFromBar` 判成 collected ——
+ * Tab 栏收进「更多」、Overview 默认不展示，用户以为没建成。
+ * 语义：建成功才标记；建失败（抛错）或返回空 id 不标记，异常原样上抛（弹窗保留可重试）。
+ * 手动「收起到更多」不受影响：收起集合的优先级高于未打开判定。
+ */
+export async function createTabAndMarkOpened(
+    createTab: () => Promise<string>,
+    markOpened: (tabId: string) => void
+): Promise<string> {
+    const tabId = await createTab();
+    if (tabId) {
+        markOpened(tabId);
+    }
+    return tabId;
+}
+
 export function planNewTab(args: { kind: NewTabKind; name: string; fallbackName: string }): NewTabPlan {
     const name = args.name?.trim() ?? "";
     const fallback = args.fallbackName?.trim() ?? "";

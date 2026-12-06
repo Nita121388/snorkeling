@@ -27,7 +27,7 @@ import { AISessionsServiceType, BlockServiceType, ClientService, ObjectService, 
 import { RpcApi } from "@/app/store/wshclientapi";
 import { TabRpcClient } from "@/app/store/wshrpcutil";
 import { primeSessionNote } from "@/app/store/session-note-cache";
-import { openedThisLaunchTabIdsAtom } from "@/app/tab/tab-open-state";
+import { markTabOpenedThisLaunch, openedThisLaunchTabIdsAtom } from "@/app/tab/tab-open-state";
 // F-1205：Overview 的 Tab 可见性对齐 Tab 栏——复用同一份判定（"收进「更多」" = 默认不展示）。
 import { collapsedTabIdsAtom } from "@/app/tab/tab-collapse-state";
 import type { TabMoreVisibilityContext } from "@/app/tab/tab-more-model";
@@ -60,6 +60,7 @@ import { planBlockRemoval } from "./block-removal";
 import { buildAddAgentLaunchContext } from "./overview-add-agent";
 import { OverviewAddAgentModal, type AddAgentSubmitRequest } from "./overview-add-agent-modal";
 import { OverviewNewTabModal, type NewTabSubmitRequest } from "./overview-new-tab-modal";
+import { createTabAndMarkOpened } from "./overview-new-tab";
 import { OverviewBoard } from "./overview-board";
 import { OverviewScheduledTasksSection } from "./overview-scheduled-tasks-panel";
 import {
@@ -3171,7 +3172,13 @@ function SessionOverviewPanel({ blockId, model }: ViewComponentProps<SessionOver
             }
             // activateTab=false：建完不切过去，用户留在 Overview（PRD R1.1/R3 不抢焦点）。
             // 抛出异常 = 创建失败（弹窗保留可重试）；成功由这里收尾（关弹窗 + 刷新组）。
-            const tabId = await WorkspaceService.CreateTab(workspaceId, request.name, false);
+            // F-1205 R6：建完立即标记「本次已打开」——不激活但两边都要立刻可见
+            // （否则 isTabHiddenFromBar 判成 collected：Tab 栏进「更多」、Overview 不展示，像没建成）。
+            // 手动「收起到更多」仍然生效（收起优先级高于未打开判定）。
+            const tabId = await createTabAndMarkOpened(
+                () => WorkspaceService.CreateTab(workspaceId, request.name, false),
+                markTabOpenedThisLaunch
+            );
             if (request.addAgent && request.profileName != null) {
                 const settings = globalStore.get(atoms.settingsAtom);
                 const rawBlockDef = createAgentBlockDefForProfile(

@@ -140,6 +140,12 @@ setCollapsed({ ...collapsed, [tabId]: !cur });
 - **board 同口径**：看板卡片源就是列表的 `displayedTabGroups`（五套分组 status/tab/provider/project/tags
   都从它派生），删组后看板同步消失；「列表看不见、看板还有」不许出现。看板 `group="tab"` 的列头
   语义不变（见 §11）：列 = 有卡的列。
+- **新建 Tab 立即可见（12-06-f-1205-newtab-visible）**：Overview「＋ 新建 Tab」走
+  `CreateTab(..., activateTab=false)`（不抢焦点），但**建成功后必须调 `markTabOpenedThisLaunch(tabId)`**——
+  否则 `isTabHiddenFromBar` 判成 collected，Tab 栏进「更多」、Overview 默认不展示，用户以为没建成。
+  落点固定用 `overview-new-tab.ts: createTabAndMarkOpened(createTab, markOpened)`（纯函数，单测锁
+  「建完必标记 / 抛错不标记 / 空 id 不标记」），不要在调用点手写两行。手动「收起到更多」不受影响：
+  `isTabHiddenFromBar` 里收起优先级高于「本次未打开」。
 - **验证台陷阱（overview-ux）**：台自建 Tab 全部 `activateTab=false` → 在新语义下全部是
   `collected`（默认不展示）→ 台子必须**先点开 👁（fa-eye）再数组头**，否则「组头数 == tabids 数」
   永远不成立；断言 4 改为「👁 关只删 collected（empty 免疫）、开回恢复基线」。
