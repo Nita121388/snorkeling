@@ -132,7 +132,7 @@ export class SessionOverviewModel {
 		AgentStatusAckedFpStorage,
 		{ getOnInit: true },
 	) as jotai.PrimitiveAtom<Record<string, string>>;
-	hideUnopenedTabsAtom = jotai.atom(readBoolean(HideUnopenedTabsStorageKey)) as jotai.PrimitiveAtom<boolean>;
+	showCollectedTabsAtom = jotai.atom(readBoolean(ShowCollectedTabsStorageKey)) as jotai.PrimitiveAtom<boolean>;
 	agentsOnlyAtom = jotai.atom(readBoolean(AgentsOnlyStorageKey)) as jotai.PrimitiveAtom<boolean>;
 
 	private constructor() {}
@@ -176,9 +176,9 @@ export class SessionOverviewModel {
 		}
 	}
 
-	setHideUnopenedTabs(value: boolean): void {
-		globalStore.set(this.hideUnopenedTabsAtom, value);
-		writeBoolean(HideUnopenedTabsStorageKey, value);
+	setShowCollectedTabs(value: boolean): void {
+		globalStore.set(this.showCollectedTabsAtom, value);
+		writeBoolean(ShowCollectedTabsStorageKey, value);
 	}
 
 	setAgentsOnly(value: boolean): void {
@@ -321,7 +321,9 @@ export function mergeVisibleTabIdsWithSessionOverview(
 
 const DisplayLimitStorageKey = "snorkeling:session-overview:display-limit";
 const ViewedAtStorageKey = "snorkeling:session-overview:block-viewed-at";
-const HideUnopenedTabsStorageKey = "snorkeling:session-overview:hide-unopened-tabs";
+// F-1205：旧 hide-unopened-tabs（本次启动未打开单信号）已退役；新口径对齐 Tab 栏「更多」收纳，
+// 默认 false = 已收纳的 Tab 组不展示（nita 2026-12-05 拍板）。旧 key 语义不同，不迁移。
+const ShowCollectedTabsStorageKey = "snorkeling:session-overview:show-collected-tabs";
 const AgentsOnlyStorageKey = "snorkeling:session-overview:agents-only";
 const DefaultDisplayLimit = 20;
 const MinDisplayLimit = 5;

@@ -87,8 +87,8 @@
         "groupProject": "Directory",
         "groupTags": "Tags",
         "filters": "Overview filters",
-        "hideUnopened": "Hide tabs not opened this launch",
-        "openedTabs": "Opened Tabs",
+        "showCollectedTabsTitle": "Show tabs collected into \"More\" (hidden by default)",
+        "showCollectedTabs": "Collected tabs",
         "agentsOnlyTitle": "Show only agent and agent terminal blocks",
         "agents": "Agents",
         "messages": "Messages",
@@ -103,6 +103,7 @@
         "viewBoardTitle": "Board view",
         "viewTimelineTitle": "Timeline view",
         "tabUnopened": "Unopened",
+        "tabCollected": "In More",
         "tabBlockCount": "{{n}} blocks",
         "tabAgentsCount": "{{n}} agents",
         "tabSummary": "{{tabs}} tabs ({{shown}} shown) · {{agents}} agents",
@@ -136,7 +137,8 @@
         "cardSendPasteImageRemote": "Image paste is not supported for remote blocks",
         "cardSaveCommonText_saved": "Saved to Common Text",
         "cardSaveCommonText_duplicate": "Already exists, not saved again",
-        "cardSaveCommonText_failed": "Save failed"    },
+        "cardSaveCommonText_failed": "Save failed"
+    },
     "dialog": {
         "badgeNotification": "Notification",
         "openOverview": "Open Overview",

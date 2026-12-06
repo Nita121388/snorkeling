@@ -11,10 +11,10 @@
 // 渲染组数」——这些只有数 DOM 和服务调用次数才说得清。
 //
 // 断言（7 条，全部走真实 DOM + CDP）：
-//   1. tab-group-count-matches-tabids   组头 DOM 数 == workspace.tabids 数（👁 关时）
+//   1. tab-group-count-matches-tabids   组头 DOM 数 == tabids 数（👁 开时；台自建 Tab 全未激活→collected）
 //   2. agents-only-keeps-groups         🤖 开关前后组头数不变（且按钮真的按下去）
 //   3. empty-tab-group-shows-no-blocks  只含 Overview 块的 Tab：组存在 + status=empty + 可见 noBlocks
-//   4. hide-unopened-only-deletes-unopened 👁 开只删 unopened 组（empty/live 不受影响）
+//   4. hide-collected-only-deletes-collected 👁 关只删 collected 组（empty/loading 免疫）；开回恢复基线
 //   5. tab-summary-consistent           汇总行 N == tabids 数、M == 渲染组数
 //   6. firstpaint-groups-fast           刷新后 1.2s 内组头数 == tabids 数（tab-first 首帧不缺席）
 //   7. firstpaint-getobjects-le3        首屏批量 prime：GetObjects 服务调用 1..3 次（旧路径是 ~190 次单件 GetObject）
@@ -27,7 +27,8 @@
 //      （10-12 = F-1122-overview-card-send 的真机入口；可对话 agent 由台内自起：AgentLaunchCommand + ControllerResync）
 //
 // 组头标记（实现已落地，本台子只读）：
-//   `[data-overview-tab-group="<tabId>"]` + `data-overview-tab-status="live|empty|unopened|loading"`
+//   `[data-overview-tab-group="<tabId>"]` + `data-overview-tab-status="live|empty|unopened|collected|loading"`
+//   （F-1205：`collected` = 已被收进 Tab 栏「更多」，默认不展示，👁 开关才放出来）
 //   汇总行 `[data-overview-tab-summary]`
 //
 // 用法：
@@ -215,7 +216,7 @@ function panelProbe(blockId) {
     })()`;
 }
 
-/** 点过滤器按钮（按图标类找，避免依赖 locale 文案）：`fa-robot` = 🤖 agentsOnly、`fa-eye-slash` = 👁。 */
+/** 点过滤器按钮（按图标类找，避免依赖 locale 文案）：`fa-robot` = 🤖 agentsOnly、`fa-eye` = 👁 放出已收纳 Tab。 */
 function clickFilterProbe(blockId, iconClass) {
     return `(() => {
         const blk = document.querySelector('[data-blockid="' + ${JSON.stringify(blockId)} + '"]');
@@ -308,7 +309,7 @@ const cleanseStorageProbe = `(() => {
         "snorkeling.overview.boardGroup",
         "snorkeling.overview.timelineRange",
         "snorkeling:session-overview:agents-only",
-        "snorkeling:session-overview:hide-unopened-tabs",
+        "snorkeling:session-overview:show-collected-tabs",
     ];
     const removed = [];
     for (const key of keys) {
@@ -580,9 +581,27 @@ async function main() {
         }
     );
 
-    let st = resolved ?? (await evalRetry(panelProbe(overviewBlockId)));
+    // F-1205：台自建 Tab 全部 activateTab=false → 本启动未打开 → 判定 `collected`（收进「更多」）。
+    // 新语义下默认不展示它们，所以本台先点开 👁（显示已收纳 Tab）再数组头——
+    // 否则断言 1 的"组头数 == tabids 数"永远不成立，后续断言也拿不到自建组。
+    const clickedShowFirst = await client.evaluate(clickFilterProbe(overviewBlockId, "fa-eye"));
+    const showCollectedOn = await waitFor(
+        client,
+        panelProbe(overviewBlockId),
+        (snapshot) =>
+            (snapshot?.filterButtons ?? []).find((b) => b.icons.some((c) => c.includes("fa-eye")))?.pressed === "true",
+        8000,
+        250
+    );
+    check(
+        "show-collected-toggle-on",
+        clickedShowFirst?.ok === true && showCollectedOn != null,
+        { clicked: clickedShowFirst, note: "👁 是放出已收纳 Tab 的唯一入口（F-1205）" }
+    );
+
+    let st = showCollectedOn ?? (await evalRetry(panelProbe(overviewBlockId)));
     const listPressed = (st?.viewModes ?? []).find((m) => m.mode === "list")?.pressed;
-    const hidePressedBefore = (st?.filterButtons ?? []).find((b) => b.icons.some((c) => c.includes("fa-eye-slash")))?.pressed;
+    const showCollectedPressedBefore = (st?.filterButtons ?? []).find((b) => b.icons.some((c) => c.includes("fa-eye")))?.pressed;
     const agentsPressedBefore = (st?.filterButtons ?? []).find((b) => b.icons.some((c) => c.includes("fa-robot")))?.pressed;
 
     // ── 断言 1：组头数 == tabids 数（👁 关）──────────────────────────────────
@@ -590,13 +609,13 @@ async function main() {
         "tab-group-count-matches-tabids",
         st?.groups?.length === st?.tabIds?.length &&
             st.groups.length === expectedTabs &&
-            hidePressedBefore === "false" &&
+            showCollectedPressedBefore === "true" &&
             listPressed === "true",
         {
             groups: st?.groups?.length,
             tabids: st?.tabIds?.length,
             expected: expectedTabs,
-            hideUnopenedPressed: hidePressedBefore,
+            showCollectedPressed: showCollectedPressedBefore,
             viewModeListPressed: listPressed,
             statuses: st?.groups?.map((g) => g.status),
             note: `组头 = ${st?.groups?.length} / tabids = ${st?.tabIds?.length}（👁 关、list 视图）`,
@@ -726,44 +745,60 @@ async function main() {
     );
     await shot(client, "03-overview-only-empty-group");
 
-    // ── 断言 4：👁 只删 unopened 组（empty 免疫）────────────────────────────
+    // ── 断言 4：👁 关只删 collected 组（empty 免疫），开回恢复基线 ─────────
     st = await evalRetry(panelProbe(overviewBlockId));
-    const statusesBeforeHide = (st?.groups ?? []).map((g) => g.status);
-    const expectedAfterHide = (st?.groups ?? []).filter((g) => g.status !== "unopened").length;
-    const clickedHide = await client.evaluate(clickFilterProbe(overviewBlockId, "fa-eye-slash"));
-    const hiddenState = await waitFor(
+    const statusesBeforeToggle = (st?.groups ?? []).map((g) => g.status);
+    const collectedCount = statusesBeforeToggle.filter((x) => x === "collected").length;
+    const expectedOnCount = (st?.groups ?? []).length;
+    const expectedOffCount = expectedOnCount - collectedCount;
+    // 关 👁：collected 组消失，empty/live/unopened 免疫（台自建 Tab 未激活 → collectedCount 必须 > 0；
+    // status=empty 的 overview-only Tab 是免疫对照组，必须留在 DOM 里）
+    const clickedOff = await client.evaluate(clickFilterProbe(overviewBlockId, "fa-eye"));
+    const offState = await waitFor(
         client,
         panelProbe(overviewBlockId),
         (snapshot) =>
-            (snapshot?.filterButtons ?? []).find((b) => b.icons.some((c) => c.includes("fa-eye-slash")))?.pressed === "true",
+            (snapshot?.filterButtons ?? []).find((b) => b.icons.some((c) => c.includes("fa-eye")))?.pressed === "false",
         8000,
         250
     );
-    const groupsAfterHide = hiddenState?.groups ?? [];
+    const groupsAfterOff = offState?.groups ?? [];
     check(
-        "hide-unopened-only-deletes-unopened",
-        clickedHide?.ok === true &&
-            groupsAfterHide.length === expectedAfterHide &&
-            groupsAfterHide.every((g) => g.status !== "unopened") &&
-            groupsAfterHide.some((g) => g.status === "empty") &&
-            statusesBeforeHide.includes("unopened"),
+        "hide-collected-only-deletes-collected",
+        clickedOff?.ok === true &&
+            collectedCount > 0 &&
+            groupsAfterOff.length === expectedOffCount &&
+            groupsAfterOff.every((g) => g.status !== "collected") &&
+            groupsAfterOff.some((g) => g.status === "empty"),
         {
-            statusesBefore: statusesBeforeHide,
-            expectedAfter: expectedAfterHide,
-            groupsAfter: groupsAfterHide.length,
-            statusesAfter: groupsAfterHide.map((g) => g.status),
-            note: "👁 是唯一有删组权力的过滤器，且只删 unopened（empty/live 免疫）",
+            statusesBefore: statusesBeforeToggle,
+            collectedCount,
+            expectedOffCount,
+            groupsAfterOff: groupsAfterOff.length,
+            statusesAfterOff: groupsAfterOff.map((g) => g.status),
+            note: "👁 关只删 collected 组（empty/loading 免疫）；台自建 Tab 未激活 → collectedCount 必须 > 0（F-1205）",
         }
     );
-    // 关回 👁（断言 5/6 用默认态）
-    await client.evaluate(clickFilterProbe(overviewBlockId, "fa-eye-slash"));
-    await waitFor(
+    // 开回 👁：collected 组回来，组数回到基线（不残留、不丢组）；后续断言（5-12）用 👁 开的态
+    const clickedShowBack = await client.evaluate(clickFilterProbe(overviewBlockId, "fa-eye"));
+    const onState = await waitFor(
         client,
         panelProbe(overviewBlockId),
         (snapshot) =>
-            (snapshot?.filterButtons ?? []).find((b) => b.icons.some((c) => c.includes("fa-eye-slash")))?.pressed === "false",
+            (snapshot?.filterButtons ?? []).find((b) => b.icons.some((c) => c.includes("fa-eye")))?.pressed === "true",
         8000,
         250
+    );
+    const groupsAfterOn = onState?.groups ?? [];
+    check(
+        "show-collected-restores-baseline",
+        clickedShowBack?.ok === true && groupsAfterOn.length === expectedOnCount,
+        {
+            baseline: expectedOnCount,
+            groupsAfterOn: groupsAfterOn.length,
+            statusesAfterOn: groupsAfterOn.map((g) => g.status),
+            note: "👁 开回后 collected 组必须全部回来（与 Tab 栏「更多」收纳一一对应）",
+        }
     );
 
     // ── 断言 5：汇总行 N/M 自洽 ────────────────────────────────────────────
@@ -1222,7 +1257,7 @@ async function main() {
     }
 
     // ── 断言 10：点 agent 行 → 展开体 + composer 聚焦；Esc 收起 ─────────────────
-    // 目标行用播种的 agent 行（假 sessionid 也能展开，不发送）。该组是 unopened → 默认折叠，先展开组。
+    // 目标行用播种的 agent 行（假 sessionid 也能展开，不发送）。该组未激活 → collected（👁 开着）默认折叠，先展开组。
     const seededAgentTabId = seeded.tabs.find((tab) => tab.kind === "agent")?.tabId ?? "";
     const agentGroupToggle = await client.evaluate(clickGroupToggleProbe(overviewBlockId, seededAgentTabId));
     const agentGroupOpen = await waitFor(
@@ -1361,7 +1396,7 @@ async function main() {
             2000
         );
         if (groupShown?.found === true && (metaReady?.sessionId ?? "") !== "") {
-            // 新 Tab 没激活过 → 组 unopened 默认折叠：展开组，行才进 DOM
+            // 新 Tab 没激活过 → 组 collected 默认折叠（👁 开着才显示）：展开组，行才进 DOM
             await client.evaluate(clickGroupToggleProbe(overviewBlockId, piTabId));
             const piGroupOpen = await waitFor(
                 client,
@@ -1570,10 +1605,10 @@ async function main() {
             },
             // 真机观察到的产品缺陷（若 empty-tab-group-shows-no-blocks FAIL，根因在这里）：
             // toggleTabCollapsed 只翻「显式记忆」（undefined→true→undefined），而
-            // isGroupCollapsed 对 empty/unopened 默认返回 true → 默认折叠的组怎么点都不展开，
+            // isGroupCollapsed 对 empty/unopened/collected 默认返回 true → 默认折叠的组怎么点都不展开，
             // noBlocks 行永远不可达。对照组 live-group-toggle-works PASS，排除台子点击链路问题。
             productFinding:
-                "toggleTabCollapsed(session-overview.tsx) 只翻显式折叠记忆，翻不过 isGroupCollapsed 的「empty/unopened 默认折叠」——默认折叠的组点了没反应，noBlocks 行不可达",
+                "toggleTabCollapsed(session-overview.tsx) 只翻显式折叠记忆，翻不过 isGroupCollapsed 的「empty/unopened/collected 默认折叠」——默认折叠的组点了没反应，noBlocks 行不可达",
         },
         cleanup: () => closeInstance(),
     });

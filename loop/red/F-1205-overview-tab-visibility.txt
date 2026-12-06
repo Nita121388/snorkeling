@@ -1,0 +1,7 @@
+# F-1205 red proof — 2026-12-05T09:11Z
+# cmd: npx vitest run frontend/app/session-overview/overview-tab-groups.test.ts
+# 结果：Test Files 1 failed (1) / Tests 11 failed | 2 passed (13)
+# 失败原因：buildTabGroups 无 barContext / showCollectedTabs 入参
+#   TypeError: Cannot read properties of undefined (reading 'has')  ← args.openedThisLaunch 已不存在
+#   以及 status "collected" / hiddenInBar 字段缺失导致断言红。
+# 绿后（2026-12-05T15:xxZ）：同命令 13 passed；prove 3/3 绿。

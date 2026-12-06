@@ -1,0 +1,17 @@
+{
+  "g2": {
+    "redProof": "npx vitest run frontend/app/session-overview/overview-tab-groups.test.ts -> 11 failed | 2 passed (13); buildTabGroups 无 barContext/showCollectedTabs 入参 (TypeError on args.openedThisLaunch) @ 2026-12-05",
+    "at": "2026-12-05T09:12:49Z"
+  },
+  "g1": {
+    "at": "2026-12-06T08:06:01Z",
+    "by": "nita",
+    "verdict": "confirmed",
+    "prdHash": "80e22f769ba1"
+  },
+  "g5": {
+    "ok": true,
+    "executedAt": "2026-12-06T08:06:02Z",
+    "by": "compliance"
+  }
+}

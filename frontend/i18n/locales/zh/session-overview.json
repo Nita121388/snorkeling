@@ -87,8 +87,8 @@
         "groupProject": "目录",
         "groupTags": "标签",
         "filters": "总览筛选",
-        "hideUnopened": "隐藏本次启动未打开的 Tab",
-        "openedTabs": "本次打开的 Tab",
+        "showCollectedTabsTitle": "显示已收进「更多」的 Tab（默认隐藏）",
+        "showCollectedTabs": "已收纳 Tab",
         "agentsOnlyTitle": "只显示 agent 与 agent 终端块",
         "agents": "Agent",
         "messages": "消息",
@@ -103,6 +103,7 @@
         "viewBoardTitle": "看板视图",
         "viewTimelineTitle": "时间线视图",
         "tabUnopened": "未打开",
+        "tabCollected": "已收进更多",
         "tabBlockCount": "{{n}} 块",
         "tabAgentsCount": "{{n}} agents",
         "tabSummary": "共 {{tabs}} Tab（显示 {{shown}}）· {{agents}} 个 agent",
@@ -136,7 +137,8 @@
         "cardSendPasteImageRemote": "远端块暂不支持粘贴图片",
         "cardSaveCommonText_saved": "已存到 Common Text",
         "cardSaveCommonText_duplicate": "已存在，未重复保存",
-        "cardSaveCommonText_failed": "保存失败"    },
+        "cardSaveCommonText_failed": "保存失败"
+    },
     "dialog": {
         "badgeNotification": "通知",
         "openOverview": "打开总览",

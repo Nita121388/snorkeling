@@ -287,7 +287,10 @@
 
     // 未打开（本次启动未激活且非当前 Tab）：灰化组头，视觉语言对齐 Tab 栏的
     // `.unopened-this-launch`（opacity + grayscale），不隐藏组、不隐藏跳转按钮。
-    &.is-unopened {
+    &.is-unopened,
+    // 已收进「更多」（F-1205）：与 Tab 栏下拉里的 dimmed 行同一视觉语言 ——
+    // 开关放出来后能一眼认出"这些是收起来的"。
+    &.is-collected {
         > .session-overview-tab-title {
             > .session-overview-tab-toggle {
                 > .session-overview-tab-name,
@@ -2309,7 +2312,9 @@
     border-radius: 10px;
     outline: 1px dashed rgb(from var(--accent-color) r g b / 0.35);
     outline-offset: 2px;
-    transition: outline-color 120ms ease, background-color 120ms ease;
+    transition:
+        outline-color 120ms ease,
+        background-color 120ms ease;
 }
 
 .session-overview-board-column.is-drop-active {
@@ -3638,7 +3643,9 @@
         height: 6px;
         border-radius: 50%;
         background: var(--secondary-text-color);
-        transition: transform 120ms ease, background-color 120ms ease;
+        transition:
+            transform 120ms ease,
+            background-color 120ms ease;
     }
 
     &.is-on {

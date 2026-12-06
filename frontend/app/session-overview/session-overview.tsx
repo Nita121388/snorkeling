@@ -28,6 +28,10 @@ import { RpcApi } from "@/app/store/wshclientapi";
 import { TabRpcClient } from "@/app/store/wshrpcutil";
 import { primeSessionNote } from "@/app/store/session-note-cache";
 import { openedThisLaunchTabIdsAtom } from "@/app/tab/tab-open-state";
+// F-1205：Overview 的 Tab 可见性对齐 Tab 栏——复用同一份判定（"收进「更多」" = 默认不展示）。
+import { collapsedTabIdsAtom } from "@/app/tab/tab-collapse-state";
+import type { TabMoreVisibilityContext } from "@/app/tab/tab-more-model";
+import { getTabsWithUnreadDotsAtom } from "@/app/agent-status/agent-status-tab-aggregate";
 import {
     AiSessionNoteUpdatedEvent,
     dispatchAISessionNoteUpdated,
@@ -2331,7 +2335,8 @@ function TabGroupSection({
             className={cn(
                 "session-overview-tab-group",
                 collapsed && "is-collapsed",
-                group.status === "unopened" && "is-unopened",
+                (group.status === "unopened" || group.status === "collected") && "is-unopened",
+                group.status === "collected" && "is-collected",
                 group.status === "loading" && "is-loading"
             )}
         >
@@ -2357,7 +2362,13 @@ function TabGroupSection({
                     <i className={makeIconClass("table-columns", false)} />
                     <span className="session-overview-tab-name">{group.tabName}</span>
                     <strong>{group.blockCount}</strong>
-                    {group.status === "unopened" ? (
+                    {group.status === "collected" ? (
+                        <span className="session-overview-tab-status-badge is-collected">
+                            {t("session-overview:panel.tabCollected")}
+                            {" · "}
+                            {i18n.t("session-overview:panel.tabBlockCount", { n: group.blockCount })}
+                        </span>
+                    ) : group.status === "unopened" ? (
                         <span className="session-overview-tab-status-badge">
                             {t("session-overview:panel.tabUnopened")}
                             {" · "}
@@ -2496,12 +2507,14 @@ function SessionOverviewPanel({ blockId, model }: ViewComponentProps<SessionOver
     const displayLimit = jotai.useAtomValue(overviewModel.displayLimitAtom);
     const viewedAt = jotai.useAtomValue(overviewModel.blockViewedAtAtom);
     const agentStatusAckedFp = jotai.useAtomValue(overviewModel.agentStatusAckedFpAtom);
-    const hideUnopenedTabs = jotai.useAtomValue(overviewModel.hideUnopenedTabsAtom);
+    const showCollectedTabs = jotai.useAtomValue(overviewModel.showCollectedTabsAtom);
     const agentsOnly = jotai.useAtomValue(overviewModel.agentsOnlyAtom);
     const viewMode = jotai.useAtomValue(overviewViewModeAtom);
     const boardGroup = jotai.useAtomValue(overviewBoardGroupAtom);
     const timelineRange = jotai.useAtomValue(overviewTimelineRangeAtom) ?? OverviewTimelineRangeDefault;
     const openedThisLaunchTabIds = jotai.useAtomValue(openedThisLaunchTabIdsAtom);
+    // Tab 栏收纳态：与 VTabBar /「更多」下拉同一份判定输入（F-1205）。
+    const tabBarCollapsedTabIds = jotai.useAtomValue(collapsedTabIdsAtom);
     const blocks = useOverviewBlocks(workspace);
     const overviewVisible = useCurrentOverviewBlockVisible(blockId);
     const refreshSeq = jotai.useAtomValue(model.refreshSeqAtom);
@@ -2515,9 +2528,23 @@ function SessionOverviewPanel({ blockId, model }: ViewComponentProps<SessionOver
     const tabIndex = useOverviewTabIndex(workspace);
     const workspaceTabIds = workspace?.tabids ?? [];
     const tabIdsKey = workspaceTabIds.join("\n");
+    // 未读点派生 atom 复用 VTabBar 的 getTabsWithUnreadDotsAtom（Tab 栏已 acquire 全部 block 状态，
+    // 这里只读同一个 store，零额外 RPC；依赖用稳定 key 避免每次渲染新 atom）。
+    const tabBarUnreadTabIdsAtom = useMemo(() => getTabsWithUnreadDotsAtom(workspaceTabIds), [tabIdsKey]);
+    const tabBarUnreadTabIds = jotai.useAtomValue(tabBarUnreadTabIdsAtom);
     // tab-first 分组（2026-11-22）：组头常驻，只要 Tab 在 workspace.tabids 里就画。
-    // 删组权力只给 hideUnopenedTabs（且只删 unopened 组）；agentsOnly 只过滤组内行。
-    // 旧实现末尾的 `blocks.length > 0` 过滤就是"没打开过的 Tab 不显示"的根因之一。
+    // 2026-12-05（F-1205）：删组权力从 `hideUnopenedTabs 删 unopened` 换成
+    // `showCollectedTabs=false 删 collected`；collected 的判定与 Tab 栏「更多」共用同一纯函数
+    // （激活 > 未读点 > 手动收起 > 本次未打开），两边不再各说各话。agentsOnly 仍只过滤组内行。
+    const tabBarContext = useMemo<TabMoreVisibilityContext>(
+        () => ({
+            activeTabId: activeTabId ?? null,
+            openedThisLaunch: openedThisLaunchTabIds,
+            unreadTabIds: tabBarUnreadTabIds,
+            collapsedTabIds: tabBarCollapsedTabIds,
+        }),
+        [activeTabId, openedThisLaunchTabIds, tabBarUnreadTabIds, tabBarCollapsedTabIds]
+    );
     const displayedTabGroups = useMemo(
         () =>
             buildTabGroups({
@@ -2525,30 +2552,22 @@ function SessionOverviewPanel({ blockId, model }: ViewComponentProps<SessionOver
                 tabById: tabIndex.tabById,
                 blocks,
                 overviewBlockIds: tabIndex.overviewBlockIds,
-                openedThisLaunch: openedThisLaunchTabIds,
-                activeTabId: activeTabId ?? null,
-                hideUnopenedTabs,
+                barContext: tabBarContext,
+                showCollectedTabs,
                 agentsOnly,
             }),
-        [
-            workspaceTabIds,
-            tabIndex,
-            blocks,
-            openedThisLaunchTabIds,
-            activeTabId,
-            hideUnopenedTabs,
-            agentsOnly,
-        ]
+        [workspaceTabIds, tabIndex, blocks, tabBarContext, showCollectedTabs, agentsOnly]
     );
     const [collapsedTabIds, setCollapsedTabIds] = useState<Record<string, boolean>>({});
-    // 折叠态默认值：显式记忆优先；否则 empty / unopened 组默认折叠（live 默认展开）。
+    // 折叠态默认值：显式记忆优先；否则 empty / unopened / collected 组默认折叠（live 默认展开）。
+    // collected 组默认折叠：用户把开关打开是想"扫一眼有哪些被收起来了"，不是让它们全部展开刷屏。
     const isGroupCollapsed = React.useCallback(
         (tabId: string, status: OverviewTabGroup["status"]): boolean => {
             const explicit = collapsedTabIds[tabId];
             if (explicit !== undefined) {
                 return explicit;
             }
-            return status === "empty" || status === "unopened";
+            return status === "empty" || status === "unopened" || status === "collected";
         },
         [collapsedTabIds]
     );
@@ -2907,7 +2926,7 @@ function SessionOverviewPanel({ blockId, model }: ViewComponentProps<SessionOver
         () => displayedTabGroups.reduce((count, group) => count + group.blocks.length, 0),
         [displayedTabGroups]
     );
-    // 汇总行 K：只算当前渲染出来的组（hideUnopenedTabs / agentsOnly 已作用在 blocks 上）。
+    // 汇总行 K：只算当前渲染出来的组（showCollectedTabs / agentsOnly 已作用在 groups 上）。
     const totalAgentCount = useMemo(
         () => displayedTabGroups.reduce((count, group) => count + group.agentCount, 0),
         [displayedTabGroups]
@@ -2925,7 +2944,9 @@ function SessionOverviewPanel({ blockId, model }: ViewComponentProps<SessionOver
         ? ""
         : ` · ${aggregateStatusLabel(workspaceAgentAggregate)}`;
     // Board view consumes the same pre-collapse filtered groups as list view, so
-    // agentsOnly / hideUnopenedTabs keep their exact meaning (collapse is list-only)。
+    // agentsOnly / showCollectedTabs keep their exact meaning (collapse is list-only)。
+    // 已收进「更多」的 Tab 组在列表层就被删了 → 看板五种分组下同步消失，
+    // 不会出现「列表看不见、看板还有」的撕裂。
     // 但只保留"列表里会显示成完整行"的 block（agent 会话 / terminal）：其他 block 在
     // 列表里只是一枚 compact 图标，搬到看板会变成没有 sessionId、点不动的空卡片，
     // 把「空闲」列塞满（真机验证实测 1 行 vs 5 卡）。
@@ -3307,15 +3328,18 @@ function SessionOverviewPanel({ blockId, model }: ViewComponentProps<SessionOver
                             </div>
                         ) : null}
                         <div className="session-overview-filter-group" aria-label={t("session-overview:panel.filters")}>
+                            {/* F-1205：旧「本次打开的 Tab」筛选退役——它的口径（本次未打开）已被
+                                Tab 栏「更多」收纳覆盖。现在这里是一个「放出已收纳 Tab」开关：
+                                默认关闭 = 与 Tab 栏保持一致（收进「更多」的 Tab 不在 Overview 占位）。 */}
                             <button
                                 type="button"
-                                className={cn("session-overview-filter-button", hideUnopenedTabs && "is-active")}
-                                onClick={() => overviewModel.setHideUnopenedTabs(!hideUnopenedTabs)}
-                                aria-pressed={hideUnopenedTabs}
-                                title={t("session-overview:panel.hideUnopened")}
+                                className={cn("session-overview-filter-button", showCollectedTabs && "is-active")}
+                                onClick={() => overviewModel.setShowCollectedTabs(!showCollectedTabs)}
+                                aria-pressed={showCollectedTabs}
+                                title={t("session-overview:panel.showCollectedTabsTitle")}
                             >
-                                <i className={makeIconClass("eye-slash", false)} />
-                                <span>{t("session-overview:panel.openedTabs")}</span>
+                                <i className={makeIconClass("eye", false)} />
+                                <span>{t("session-overview:panel.showCollectedTabs")}</span>
                             </button>
                             <button
                                 type="button"
