@@ -5,6 +5,7 @@ package remote
 
 import (
 	"bytes"
+	"compress/gzip"
 	"context"
 	"crypto/sha256"
 	"errors"
@@ -551,6 +552,9 @@ func GetClientPlatform(ctx context.Context, shell genconn.ShellClient) (string, 
 }
 
 func GetClientPlatformFromOsArchStr(ctx context.Context, osArchStr string) (string, string, error) {
+	// The not-installed version line may carry the gzip capability marker
+	// ("not-installed gzip linux x86_64"); tolerate it on every call path.
+	_, osArchStr = SplitGzipMarker(osArchStr)
 	parts := strings.Fields(strings.TrimSpace(osArchStr))
 	if len(parts) != 2 {
 		return "", "", fmt.Errorf("unexpected output from uname: %s", osArchStr)
@@ -593,7 +597,7 @@ func getRemoteWshInstallDiagnosticCmdForOs(clientOs string) string {
 
 var installTemplateRawDefault = strings.TrimSpace(`
 mkdir -p {{.installDir}} || exit 1;
-cat > {{.tempPath}} || { status=$?; rm -f {{.tempPath}}; exit $status; };
+{{.receiveCmd}} || { status=$?; rm -f {{.tempPath}}; exit $status; };
 actual_size=$(wc -c < {{.tempPath}} | tr -d '[:space:]') || { rm -f {{.tempPath}}; exit 1; };
 if [ "$actual_size" != "{{.expectedSize}}" ]; then
     echo "wsh install size mismatch: expected {{.expectedSize}}, got ${actual_size}" >&2;
@@ -624,14 +628,81 @@ func appendWshUploadDiag(stage string, kv ...any) {
 	pslog.Append("ssh-wsh-upload", fields...)
 }
 
+// prepareWindowsGzipUpload produces (or reuses) a pre-compressed copy of the local
+// wsh binary so the Windows SFTP upload moves ~60% fewer bytes (measured: 19.1MB ->
+// 7.4MB). The cache lives under the app caches dir keyed by source mtime+size, so a
+// rebuilt binary always recompresses; a cache hit costs one stat. Any failure is
+// non-fatal: callers fall back to the original uncompressed upload path.
+func prepareWindowsGzipUpload(wshLocalPath string, wshSize int64) (gzPath string, gzSize int64, err error) {
+	srcInfo, err := os.Stat(wshLocalPath)
+	if err != nil {
+		return "", 0, err
+	}
+	if srcInfo.Size() != wshSize || wshSize <= 0 {
+		return "", 0, fmt.Errorf("local wsh binary size changed: stat=%d expected=%d", srcInfo.Size(), wshSize)
+	}
+	cacheDir := filepath.Join(wavebase.GetWaveCachesDir(), "wsh-gzip")
+	if err := os.MkdirAll(cacheDir, 0o755); err != nil {
+		return "", 0, fmt.Errorf("cannot create wsh gzip cache dir: %w", err)
+	}
+	name := fmt.Sprintf("%s.%d.%d.gz", strings.ReplaceAll(filepath.Base(wshLocalPath), " ", "_"), srcInfo.ModTime().UnixNano(), wshSize)
+	gzPath = filepath.Join(cacheDir, name)
+	if st, statErr := os.Stat(gzPath); statErr == nil && st.Size() > 0 && !st.ModTime().Before(srcInfo.ModTime()) {
+		return gzPath, st.Size(), nil
+	}
+	src, err := os.Open(wshLocalPath)
+	if err != nil {
+		return "", 0, err
+	}
+	defer src.Close()
+	tmpFile, err := os.CreateTemp(cacheDir, "wsh-gzip-*.tmp")
+	if err != nil {
+		return "", 0, err
+	}
+	tmpName := tmpFile.Name()
+	discardTmp := func() {
+		_ = tmpFile.Close()
+		_ = os.Remove(tmpName)
+	}
+	gz := gzip.NewWriter(tmpFile)
+	if _, err := io.Copy(gz, src); err != nil {
+		discardTmp()
+		return "", 0, fmt.Errorf("cannot gzip local wsh binary: %w", err)
+	}
+	if err := gz.Close(); err != nil {
+		discardTmp()
+		return "", 0, fmt.Errorf("cannot finish gzip stream: %w", err)
+	}
+	if err := tmpFile.Close(); err != nil {
+		_ = os.Remove(tmpName)
+		return "", 0, err
+	}
+	if err := os.Rename(tmpName, gzPath); err != nil {
+		// Another writer may have won the race; reuse their cache file.
+		if st, statErr := os.Stat(gzPath); statErr == nil && st.Size() > 0 {
+			return gzPath, st.Size(), nil
+		}
+		_ = os.Remove(tmpName)
+		return "", 0, err
+	}
+	st, err := os.Stat(gzPath)
+	if err != nil {
+		return "", 0, err
+	}
+	return gzPath, st.Size(), nil
+}
+
 // cpWshToWindowsRemote installs the bundled wsh.exe on a Windows remote using the
 // hardened install path shared with the manual install flow.
 //
 // Steps (each over its own ssh session or SFTP channel):
 //  1. Compute the local wsh.exe size + SHA-256 by seeking through `input`.
-//  2. Run the prepare script through PowerShell stdin (creates
-//     ~/.snorkeling/{tmp,bin}, asserts they are safe dirs).
-//  3. Upload `input` over the Windows remote's SFTP subsystem into $TempPath.
+//  2. Open the SFTP subsystem (concurrent writes, 64-request window) and create
+//     ~/.snorkeling/{tmp/wsh-auto,bin} through it (no standalone PowerShell
+//     prepare session).
+//  3. Upload `input` over the Windows remote's SFTP subsystem into $TempPath —
+//     gzip-compressed when a cached compressed copy is available (falls back to
+//     the raw binary if compression cannot be prepared).
 //  4. Run the install script through PowerShell stdin: verifies uploaded size+SHA-256, takes the install lock, atomically
 //     replaces the existing wsh.exe (with a backup), runs `wsh version` to confirm the
 //     exact expected version line, rolls back to the backup on any failure, and cleans
@@ -665,7 +736,7 @@ func cpWshToWindowsRemote(ctx context.Context, client *ssh.Client, input *os.Fil
 		return fmt.Errorf("cannot rewind local wsh binary after hashing: %w", err)
 	}
 	expectedVersion := fmt.Sprintf("wsh v%s", wavebase.WaveVersion)
-	prepareScript, installScript, cleanupScript := shellutil.BuildWindowsWshInstallScripts(remoteTempPath, remoteWshPath, inputSize, expectedSHA256, expectedVersion)
+	_, installScript, cleanupScript := shellutil.BuildWindowsWshInstallScripts(remoteTempPath, remoteWshPath, inputSize, expectedSHA256, expectedVersion)
 	runPowerShellScript := func(script string) (string, string, error) {
 		session, err := client.NewSession()
 		if err != nil {
@@ -684,26 +755,15 @@ func cpWshToWindowsRemote(ctx context.Context, client *ssh.Client, input *os.Fil
 		return stdoutBuf.String(), stderrBuf.String(), err
 	}
 
-	// 2. prepare: make sure remote tmp/bin dirs exist and are plain directories.
-	appendWshUploadDiag("prepare-start")
-	prepareStdout, prepareStderr, err := runPowerShellScript(prepareScript)
-	if err != nil {
-		appendWshUploadDiag("prepare-failed", "error", err.Error())
-		blocklogger.Debugf(ctx, "[conndebug] wsh upload stage=prepare-failed error=%v\n", err)
-		remainingMs := int64(-1)
-		if deadline, ok := ctx.Deadline(); ok {
-			remainingMs = time.Until(deadline).Milliseconds()
-		}
-		return fmt.Errorf("remote wsh prepare failed: %w (context remaining: %dms; stdout: %s; stderr: %s)", err, remainingMs, strings.TrimSpace(prepareStdout), strings.TrimSpace(prepareStderr))
-	}
-	appendWshUploadDiag("prepare-complete")
-	blocklogger.Debugf(ctx, "[conndebug] wsh upload stage=prepare-complete\n")
-	blocklogger.Infof(ctx, "[conndebug] wsh upload stage=prepare-complete os=windows remote_path=%s\n", remoteTempPath)
-
-	// 3. Upload the binary through the remote SFTP subsystem. SFTP gives the binary
-	// an explicit remote file lifecycle and avoids PowerShell stdin EOF handling.
+	// 2. SFTP subsystem: concurrent write pipeline + remote directory preparation
+	//    through the already-open SFTP channel (no standalone PowerShell prepare
+	//    session — the install script head still asserts the same
+	//    Assert-SafeInstallDirectory / reparse-point checks as a fail-closed backstop).
 	appendWshUploadDiag("sftp-client-create-start")
-	sftpClient, err := sftp.NewClient(client)
+	sftpClient, err := sftp.NewClient(client,
+		sftp.UseConcurrentWrites(true),
+		sftp.MaxConcurrentRequestsPerFile(64),
+	)
 	if err != nil {
 		appendWshUploadDiag("sftp-client-create-failed", "error", err.Error())
 		return fmt.Errorf("%w: failed to open SFTP subsystem: %v", ErrWindowsAutoWshInstallRequiresManual, err)
@@ -725,14 +785,51 @@ func cpWshToWindowsRemote(ctx context.Context, client *ssh.Client, input *os.Fil
 		return fmt.Errorf("%w: failed to resolve remote SFTP home: %v", ErrWindowsAutoWshInstallRequiresManual, err)
 	}
 	sftpTempPath := makeWindowsSFTPPath(remoteHomePath, remoteTempPath)
+	for _, remoteDir := range []string{"~/.snorkeling/tmp/wsh-auto", "~/.snorkeling/bin"} {
+		sftpDir := makeWindowsSFTPPath(remoteHomePath, remoteDir)
+		if err := sftpClient.MkdirAll(sftpDir); err != nil {
+			appendWshUploadDiag("sftp-mkdir-failed", "dir", remoteDir, "error", err.Error())
+			return fmt.Errorf("remote wsh prepare failed: cannot ensure remote directory %s: %w", remoteDir, err)
+		}
+	}
+	appendWshUploadDiag("prepare-complete")
+	blocklogger.Debugf(ctx, "[conndebug] wsh upload stage=prepare-complete\n")
+	blocklogger.Infof(ctx, "[conndebug] wsh upload stage=prepare-complete os=windows remote_path=%s\n", remoteTempPath)
+
+	// 3. Upload the binary through the remote SFTP subsystem. Prefer a cached
+	//    gzip-compressed copy (~60% smaller); any gzip preparation failure falls
+	//    back to the original uncompressed upload path (scripts included).
 	appendWshUploadDiag("sftp-client-created", "remote_home", remoteHomePath, "remote_path", sftpTempPath)
 	blocklogger.Debugf(ctx, "[conndebug] wsh upload stage=sftp-client-created remote_home=%s remote_path=%s\n", remoteHomePath, sftpTempPath)
-	blocklogger.Infof(ctx, "[conndebug] wsh upload stage=sftp-upload-start remote_path=%s bytes=%d\n", sftpTempPath, inputSize)
+	var uploadInput io.Reader = input
+	uploadSize := inputSize
+	gzipUpload := false
+	if gzPath, gzSize, gzErr := prepareWindowsGzipUpload(input.Name(), inputSize); gzErr == nil {
+		if gzFile, openErr := os.Open(gzPath); openErr == nil {
+			gzipUpload = true
+			uploadInput = gzFile
+			uploadSize = gzSize
+			defer func() { _ = gzFile.Close() }()
+			remoteDecPath := getRemoteWshTempPath("windows", remoteWshPath)
+			_, installScript, cleanupScript = shellutil.BuildWindowsWshGzipInstallScripts(remoteTempPath, remoteDecPath, remoteWshPath, inputSize, expectedSHA256, expectedVersion)
+			appendWshUploadDiag("gzip-upload-selected", "gz_bytes", gzSize, "raw_bytes", inputSize)
+			blocklogger.Debugf(ctx, "[conndebug] wsh upload stage=gzip-upload-selected gz_bytes=%d raw_bytes=%d\n", gzSize, inputSize)
+		} else {
+			appendWshUploadDiag("gzip-open-failed", "error", openErr.Error())
+		}
+	} else {
+		appendWshUploadDiag("gzip-prepare-fallback", "error", gzErr.Error())
+		blocklogger.Debugf(ctx, "[conndebug] wsh upload stage=gzip-prepare-fallback error=%v\n", gzErr)
+	}
+	if !gzipUpload {
+		blocklogger.Debugf(ctx, "[conndebug] wsh upload stage=plain-upload-selected bytes=%d\n", inputSize)
+	}
+	blocklogger.Infof(ctx, "[conndebug] wsh upload stage=sftp-upload-start remote_path=%s bytes=%d\n", sftpTempPath, uploadSize)
 	uploadErr := uploadFileViaSFTP(ctx, func(path string) (io.WriteCloser, error) {
 		return sftpClient.Create(path)
 	}, func() {
 		_ = closeSFTP()
-	}, sftpTempPath, input, inputSize, onProgress)
+	}, sftpTempPath, uploadInput, uploadSize, onProgress)
 	closeErr := closeSFTP()
 	if uploadErr != nil {
 		appendWshUploadDiag("sftp-upload-failed", "error", uploadErr.Error(), "duration_ms", time.Since(uploadStarted).Milliseconds())
@@ -759,10 +856,46 @@ func cpWshToWindowsRemote(ctx context.Context, client *ssh.Client, input *os.Fil
 	appendWshUploadDiag("install-complete", "stdout_bytes", len(strings.TrimSpace(installStdout)), "stderr_bytes", len(strings.TrimSpace(installStderr)), "duration_ms", time.Since(uploadStarted).Milliseconds())
 	return nil
 }
-
 type sftpCopyResult struct {
 	written int64
 	err     error
+}
+
+func buildPosixWshInstallCommand(remoteWshPath string, remoteTempPath string, expectedSize int64, diagnosticsCmd string, gzipSupported bool) (string, error) {
+	// The receiver MUST match the sender's encoding: a gzip stream must never be
+	// fed into a plain `cat`, and a raw stream must not go through `gzip -dc`.
+	receiveCmd := "cat > " + remoteTempPath
+	if gzipSupported {
+		receiveCmd = "gzip -dc > " + remoteTempPath
+	}
+	installWords := map[string]string{
+		"installDir":   filepath.ToSlash(filepath.Dir(remoteWshPath)),
+		"tempPath":     remoteTempPath,
+		"installPath":  remoteWshPath,
+		"expectedSize": fmt.Sprintf("%d", expectedSize),
+		"diagnostics":  diagnosticsCmd,
+		"receiveCmd":   receiveCmd,
+	}
+	var installCmd bytes.Buffer
+	if err := installTemplate.Execute(&installCmd, installWords); err != nil {
+		return "", fmt.Errorf("failed to prepare install command: %w", err)
+	}
+	return installCmd.String(), nil
+}
+
+// SplitGzipMarker splits the optional "gzip" capability marker carried by the
+// not-installed version line ("not-installed gzip linux x86_64"). The marker is
+// emitted by the connserver start template with zero extra RTT so the install
+// path knows it may stream a gzip-compressed upload.
+func SplitGzipMarker(osArchStr string) (bool, string) {
+	trimmed := strings.TrimSpace(osArchStr)
+	if trimmed == "gzip" {
+		return true, ""
+	}
+	if strings.HasPrefix(trimmed, "gzip ") {
+		return true, strings.TrimSpace(strings.TrimPrefix(trimmed, "gzip "))
+	}
+	return false, trimmed
 }
 
 func uploadFileViaSFTP(ctx context.Context, openFile func(string) (io.WriteCloser, error), abortTransport func(), remotePath string, input io.Reader, inputSize int64, onProgress func(written, total int64)) error {
@@ -787,7 +920,7 @@ func uploadFileViaSFTP(ctx context.Context, openFile func(string) (io.WriteClose
 	timer := time.NewTimer(UploadMaxTimeout + 60*time.Second)
 	defer timer.Stop()
 
-	pwd := newProgressWriter(remoteFile, inputSize, onProgress)
+	pr := newProgressReader(input, inputSize, onProgress)
 
 	stopCh := make(chan struct{})
 	var wg sync.WaitGroup
@@ -804,7 +937,7 @@ func uploadFileViaSFTP(ctx context.Context, openFile func(string) (io.WriteClose
 			case <-stopCh:
 				return
 			case <-ticker.C:
-				current := pwd.written.Load()
+				current := pr.written.Load()
 				delta := current - lastWritten
 				lastWritten = current
 
@@ -849,17 +982,19 @@ func uploadFileViaSFTP(ctx context.Context, openFile func(string) (io.WriteClose
 
 	copyDone := make(chan sftpCopyResult, 1)
 	go func() {
-		var writer io.Writer = remoteFile
-		if onProgress != nil {
-			writer = pwd
-		}
-		written, copyErr := io.Copy(writer, input)
+		// Progress is counted on the READER side (pr). Wrapping the destination
+		// (an *sftp.File) in a plain io.Writer would hide its io.ReaderFrom
+		// implementation and force io.Copy onto the serial 32KiB write path —
+		// the bug this fixed: 19.1MB ≈ 596 sequential RTTs on a stop-and-wait
+		// protocol. io.Copy(remoteFile, pr) dispatches to ReadFrom, which uses the
+		// concurrent write window because progressReader exposes Size().
+		written, copyErr := io.Copy(remoteFile, pr)
 		copyDone <- sftpCopyResult{written: written, err: copyErr}
 	}()
 	select {
 	case <-ctx.Done():
 		ctxErr := ctx.Err()
-		appendWshUploadDiag("sftp-upload-canceled", "written", pwd.written.Load(), "context_error", ctxErr.Error())
+		appendWshUploadDiag("sftp-upload-canceled", "written", pr.written.Load(), "context_error", ctxErr.Error())
 		close(stopCh)
 		wg.Wait()
 		if abortTransport != nil {
@@ -867,9 +1002,9 @@ func uploadFileViaSFTP(ctx context.Context, openFile func(string) (io.WriteClose
 		}
 		_ = remoteFile.Close()
 		<-copyDone
-		return fmt.Errorf("remote wsh upload canceled: %w (transferred %d/%d bytes)", ctxErr, pwd.written.Load(), inputSize)
+		return fmt.Errorf("remote wsh upload canceled: %w (transferred %d/%d bytes)", ctxErr, pr.written.Load(), inputSize)
 	case <-timer.C:
-		appendWshUploadDiag("sftp-upload-timeout", "written", pwd.written.Load(), "context_error", context.DeadlineExceeded.Error())
+		appendWshUploadDiag("sftp-upload-timeout", "written", pr.written.Load(), "context_error", context.DeadlineExceeded.Error())
 		close(stopCh)
 		wg.Wait()
 		if abortTransport != nil {
@@ -877,7 +1012,7 @@ func uploadFileViaSFTP(ctx context.Context, openFile func(string) (io.WriteClose
 		}
 		_ = remoteFile.Close()
 		<-copyDone
-		return fmt.Errorf("remote wsh upload timed out: %w (transferred %d/%d bytes)", context.DeadlineExceeded, pwd.written.Load(), inputSize)
+		return fmt.Errorf("remote wsh upload timed out: %w (transferred %d/%d bytes)", context.DeadlineExceeded, pr.written.Load(), inputSize)
 	case result := <-copyDone:
 		close(stopCh)
 		wg.Wait()
@@ -1071,36 +1206,61 @@ func CleanupRemoteWshTemp(ctx context.Context, client *ssh.Client, clientOs stri
 	return nil
 }
 
-// progressWriter wraps an io.Writer and reports byte progress at most every 500ms.
-// Throttle keeps updateWshInstallState churn low; the frontend overlay doesn't need 60fps.
-// onUpdate is called from Write — it must be safe to call from the writer goroutine
-// (in our case the upload io.Copy goroutine) and should not block on slow ops.
+// progressReader wraps an io.Reader and counts the bytes read through it so the
+// upload-progress watchdog (and the UI) can observe transfer progress. Progress
+// is counted on the READER side so io.Copy(remoteFile, reader) still dispatches to
+// *sftp.File.ReadFrom (the 64-request concurrent write pipeline); wrapping the
+// writer side used to hide ReaderFrom and degrade the transfer to serial 32KiB
+// stop-and-wait writes (19.1MB ≈ 596 sequential RTTs).
+//
+// Throttle: onUpdate fires at most every 500ms so updateWshInstallState churn stays
+// low; the frontend overlay doesn't need 60fps. onUpdate may be nil — the watchdog
+// counter `written` is maintained regardless, because uploadFileViaSFTP's adaptive
+// deadline goroutine always reads it.
 //
 // written is atomic.Int64 (the first field, for guaranteed 8-byte alignment) so a
-// concurrent upload-progress watchdog goroutine in uploadFileViaSFTP can read it
-// without racing the io.Copy goroutine's writes. atomic.Int64 is required for
-// race-detector cleanliness — a plain int64 would be a data race.
-type progressWriter struct {
+// concurrent watchdog goroutine can read it without racing the reader goroutine.
+// atomic.Int64 is required for race-detector cleanliness — a plain int64 would be a
+// data race. Read() itself is only ever called from one goroutine (the sftp
+// ReadFrom slice goroutine or the plain io.Copy goroutine), so the throttle
+// fields do not need their own lock.
+//
+// Size() makes *sftp.File.ReadFrom use its concurrent-write path: it only engages
+// concurrency when the reader exposes Len/Size/Stat or is *io.LimitedReader.
+type progressReader struct {
 	written  atomic.Int64
-	dest     io.Writer
+	src      io.Reader
 	total    int64
 	last     time.Time
 	onUpdate func(written, total int64)
 }
 
-func newProgressWriter(dest io.Writer, total int64, onUpdate func(written, total int64)) *progressWriter {
-	return &progressWriter{
-		dest:     dest,
+func newProgressReader(src io.Reader, total int64, onUpdate func(written, total int64)) *progressReader {
+	return &progressReader{
+		src:      src,
 		total:    total,
 		last:     time.Now(),
 		onUpdate: onUpdate,
 	}
 }
 
-func (p *progressWriter) Write(buf []byte) (int, error) {
-	n, err := p.dest.Write(buf)
-	p.written.Add(int64(n))
-	if time.Since(p.last) >= 500*time.Millisecond {
+// Size reports the bytes remaining. *sftp.File.ReadFrom uses this to size its
+// concurrent write window (only meaningful before the first Read, which is
+// exactly when ReadFrom consults it).
+func (p *progressReader) Size() int64 {
+	remaining := p.total - p.written.Load()
+	if remaining < 0 {
+		return 0
+	}
+	return remaining
+}
+
+func (p *progressReader) Read(buf []byte) (int, error) {
+	n, err := p.src.Read(buf)
+	if n > 0 {
+		p.written.Add(int64(n))
+	}
+	if p.onUpdate != nil && time.Since(p.last) >= 500*time.Millisecond {
 		p.onUpdate(p.written.Load(), p.total)
 		p.last = time.Now()
 	}
@@ -1121,12 +1281,41 @@ func CpWshToRemote(ctx context.Context, client *ssh.Client, clientOs string, cli
 	return CpWshToRemoteWithProgress(ctx, client, clientOs, clientArch, nil)
 }
 
+// WshUploadOpts carries optional per-upload behavior. The zero value preserves the
+// historical uncompressed behavior.
+type WshUploadOpts struct {
+	// OnProgress observes transferred bytes (best-effort, ~2Hz). May be nil.
+	OnProgress func(written, total int64)
+	// GzipSupported (POSIX remotes only) streams a gzip-compressed upload and
+	// decompresses it with `gzip -dc` on the remote. Callers must have confirmed
+	// support first (the not-installed version line carries the capability marker,
+	// or ProbeGzipSupport is used on the rare manual-update path). Windows remotes
+	// compress through the SFTP + .NET GZipStream path independently of this flag.
+	GzipSupported bool
+}
+
+// ProbeGzipSupport checks (one short SSH session) whether the remote can run gzip.
+// Only the rare manual-update path needs this probe; the connect hot path gets the
+// capability for free in the not-installed version line (zero extra RTT).
+func ProbeGzipSupport(ctx context.Context, client *ssh.Client) bool {
+	probeCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	stdout, _, err := runRemoteCommandOutput(probeCtx, client, `command -v gzip >/dev/null 2>&1 && echo gzip-ok || true`)
+	return err == nil && strings.Contains(stdout, "gzip-ok")
+}
+
 // CpWshToRemoteWithProgress copies the bundled wsh binary to the remote, reporting byte
 // progress via onProgress (best-effort: called at most ~2Hz). onProgress may be nil.
-// It also pre-cleans any stale .temp residue from a prior interrupted upload before
-// starting, so a half-written temp file beside the wsh binary does not interfere.
-// See CleanupRemoteWshTemp for why this matters.
+// The pre-upload stale-.temp sweep (CleanupRemoteWshTemp) is no longer on this hot
+// path: it runs as a background task after the connserver is up (see
+// conncontroller.cleanupRemoteWshTempAsync). Each upload uses a unique temp name, so
+// residue from an interrupted install never interferes with the next one.
 func CpWshToRemoteWithProgress(ctx context.Context, client *ssh.Client, clientOs string, clientArch string, onProgress func(written, total int64)) error {
+	return CpWshToRemoteWithProgressOpts(ctx, client, clientOs, clientArch, WshUploadOpts{OnProgress: onProgress})
+}
+
+func CpWshToRemoteWithProgressOpts(ctx context.Context, client *ssh.Client, clientOs string, clientArch string, opts WshUploadOpts) error {
+	onProgress := opts.OnProgress
 	deadline, ok := ctx.Deadline()
 	if ok {
 		blocklogger.Debugf(ctx, "[conndebug] CpWshToRemote, timeout: %v\n", time.Until(deadline))
@@ -1134,12 +1323,6 @@ func CpWshToRemoteWithProgress(ctx context.Context, client *ssh.Client, clientOs
 	wshLocalPath, err := shellutil.GetLocalWshBinaryPath(wavebase.WaveVersion, clientOs, clientArch)
 	if err != nil {
 		return err
-	}
-	// Best-effort sweep of stale .temp residue from any prior interrupted install, BEFORE we
-	// create the upload session. See CleanupRemoteWshTemp for why. Done first (before os.Open)
-	// so a half-written temp file cannot sit beside the wsh binary while we install.
-	if cleanupErr := CleanupRemoteWshTemp(ctx, client, clientOs); cleanupErr != nil {
-		blocklogger.Debugf(ctx, "[conndebug] cleanupRemoteWshTemp ignored before upload: %v\n", cleanupErr)
 	}
 	input, err := os.Open(wshLocalPath)
 	if err != nil {
@@ -1159,20 +1342,13 @@ func CpWshToRemoteWithProgress(ctx context.Context, client *ssh.Client, clientOs
 	if clientOs == "windows" {
 		return cpWshToWindowsRemote(ctx, client, input, inputInfo.Size(), remoteWshPath, remoteTempPath, diagnosticsCmd, onProgress)
 	}
-	installWords := map[string]string{
-		"installDir":   filepath.ToSlash(filepath.Dir(remoteWshPath)),
-		"tempPath":     remoteTempPath,
-		"installPath":  remoteWshPath,
-		"expectedSize": fmt.Sprintf("%d", inputInfo.Size()),
-		"diagnostics":  diagnosticsCmd,
+	installCmdStr, err := buildPosixWshInstallCommand(remoteWshPath, remoteTempPath, inputInfo.Size(), diagnosticsCmd, opts.GzipSupported)
+	if err != nil {
+		return err
 	}
-	var installCmd bytes.Buffer
-	if err := installTemplate.Execute(&installCmd, installWords); err != nil {
-		return fmt.Errorf("failed to prepare install command: %w", err)
-	}
-	blocklogger.Infof(ctx, "[conndebug] copying %q to remote server %q\n", wshLocalPath, remoteWshPath)
+	blocklogger.Infof(ctx, "[conndebug] copying %q to remote server %q (gzip=%v)\n", wshLocalPath, remoteWshPath, opts.GzipSupported)
 	genCmd, err := genconn.MakeSSHCmdClient(client, genconn.CommandSpec{
-		Cmd: installCmd.String(),
+		Cmd: installCmdStr,
 	})
 	if err != nil {
 		return fmt.Errorf("failed to create remote command: %w", err)
@@ -1193,12 +1369,21 @@ func CpWshToRemoteWithProgress(ctx context.Context, client *ssh.Client, clientOs
 	go func() {
 		defer close(copyDone)
 		defer stdin.Close()
-		var writer io.Writer = stdin
-		if onProgress != nil {
-			writer = newProgressWriter(stdin, inputInfo.Size(), onProgress)
+		var reader io.Reader = newProgressReader(input, inputInfo.Size(), onProgress)
+		var sink io.Writer = stdin
+		var gz *gzip.Writer
+		if opts.GzipSupported {
+			gz = gzip.NewWriter(stdin)
+			sink = gz
 		}
-		if _, err := io.Copy(writer, input); err != nil && err != io.EOF {
-			copyDone <- fmt.Errorf("failed to copy data: %w", err)
+		_, copyErr := io.Copy(sink, reader)
+		if gz != nil {
+			if closeErr := gz.Close(); copyErr == nil {
+				copyErr = closeErr
+			}
+		}
+		if copyErr != nil && copyErr != io.EOF {
+			copyDone <- fmt.Errorf("failed to copy data: %w", copyErr)
 		} else {
 			copyDone <- nil
 		}

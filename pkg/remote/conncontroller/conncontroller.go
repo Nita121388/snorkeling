@@ -159,7 +159,11 @@ var ConnServerCmdTemplate = strings.TrimSpace(
 		"wshbin=%s;",
 		"case \"$(uname -s 2> /dev/null)\" in MINGW*|MSYS*|CYGWIN*) if [ -x %s ]; then wshbin=%s; fi;; esac;",
 		"if [ ! -x \"$wshbin\" ] && [ -x %s ]; then wshbin=%s; fi;",
-		"\"$wshbin\" version 2> /dev/null || (echo -n \"not-installed \"; uname -sm; exit 0);",
+		// The not-installed line carries the gzip capability marker with zero extra
+		// RTT so the install path can stream a compressed upload (and never feeds a
+		// gzip stream to `cat`). Old clients ignore unknown trailing tokens only via
+		// the os/arch parser, which tolerates the marker.
+		"\"$wshbin\" version 2> /dev/null || (echo -n \"not-installed \"; if command -v gzip >/dev/null 2>&1; then echo -n \"gzip \"; fi; uname -sm; exit 0);",
 		"exec \"$wshbin\" connserver --conn %s %s %s",
 	}, "\n"))
 
@@ -786,12 +790,27 @@ func wrapConnServerStartError(err error, diag string) error {
 	return fmt.Errorf("%w (connserver start diag: %s)", err, diag)
 }
 
+// StartConnServer is the backwards-compatible entry point: it performs its own
+// platform detection, then delegates to startConnServerWithPlatform. The connect
+// hot path (tryEnableWsh) already paid for that detection and calls the internal
+// method directly, so it no longer runs the same three serial SSH sessions.
+func (conn *SSHConn) StartConnServer(ctx context.Context, afterUpdate bool, connServerMode string) (bool, string, string, error) {
+	client := conn.GetClient()
+	if client == nil {
+		return false, "", "", fmt.Errorf("ssh client is not connected")
+	}
+	isWindowsRemote, windowsDetectDiag := detectWindowsRemoteWithDiagnostics(ctx, client)
+	return conn.startConnServerWithPlatform(ctx, afterUpdate, connServerMode, isWindowsRemote, windowsDetectDiag)
+}
+
 // returns (needsInstall, clientVersion, osArchStr, error)
 // if wsh is not installed, the clientVersion will be "not-installed", and it will also return an osArchStr
 // if clientVersion is set, then no osArchStr will be returned
 // if connServerMode is ConnServerMode_DomainSocketRouter, starts connserver with --router-domainsocket.
 // if connServerMode is ConnServerMode_StdioRouter, starts connserver with --router.
-func (conn *SSHConn) StartConnServer(ctx context.Context, afterUpdate bool, connServerMode string) (bool, string, string, error) {
+// isWindowsRemote/windowsDetectDiag come from the caller's single platform probe;
+// this method performs no platform detection of its own.
+func (conn *SSHConn) startConnServerWithPlatform(ctx context.Context, afterUpdate bool, connServerMode string, isWindowsRemote bool, windowsDetectDiag string) (bool, string, string, error) {
 	conn.Infof(ctx, "running StartConnServer (mode=%s)...\n", connServerMode)
 	allowed := WithLockRtn(conn, func() bool {
 		return conn.Status == Status_Connecting
@@ -806,7 +825,6 @@ func (conn *SSHConn) StartConnServer(ctx context.Context, afterUpdate bool, conn
 	wshPath := conn.getWshPath()
 	sockName := conn.GetDomainSocketName()
 	startConnServerMode := connServerMode
-	isWindowsRemote, windowsDetectDiag := detectWindowsRemoteWithDiagnostics(ctx, client)
 	conn.Infof(ctx, "windows remote detect: isWindows=%v diag=%s\n", isWindowsRemote, windowsDetectDiag)
 	if isWindowsRemote && startConnServerMode == ConnServerMode_DomainSocketRouter {
 		startConnServerMode = ConnServerMode_StdioRouter
@@ -860,13 +878,6 @@ func (conn *SSHConn) StartConnServer(ctx context.Context, afterUpdate bool, conn
 	startCmd := makePosixConnServerCmd(wshPath, conn.GetName(), devFlag, routerFlag)
 	if isWindowsRemote {
 		commandKind = "windows-powershell"
-		startDiag := makeConnServerStartDiag(connServerMode, startConnServerMode, isWindowsRemote, windowsDetectDiag, wshPath, routerFlag, commandKind)
-		conn.Infof(ctx, "running windows connserver start probe\n")
-		probeDiag, err := probeWindowsConnServerStart(ctx, client, wshPath)
-		if err != nil {
-			return false, "", "", wrapConnServerStartError(err, startDiag)
-		}
-		conn.Infof(ctx, "windows connserver start probe succeeded: %s\n", probeDiag)
 		startCmd = makeWindowsConnServerCmd(wshPath, conn.GetName(), devFlag, routerFlag)
 	}
 	startDiag := makeConnServerStartDiag(connServerMode, startConnServerMode, isWindowsRemote, windowsDetectDiag, wshPath, routerFlag, commandKind)
@@ -1047,8 +1058,18 @@ func (conn *SSHConn) UpdateWsh(ctx context.Context, clientDisplayName string, re
 	uploadTimeout := remote.UploadMaxTimeout + 60*time.Second
 	uploadCtx, uploadCancel := context.WithTimeout(ctx, uploadTimeout)
 	defer uploadCancel()
-	err := remote.CpWshToRemoteWithProgress(uploadCtx, client, remoteInfo.ClientOs, remoteInfo.ClientArch, func(written, total int64) {
-		conn.updateWshInstallState(WshInstallStatus_Uploading, fmt.Sprintf("Uploading wsh binary: %d/%d bytes", written, total), "", true)
+	// The manual-update path has no not-installed line to read the gzip capability
+	// from, so it pays one short probe on POSIX remotes (rare, user-triggered). The
+	// connect hot path (InstallWsh) gets the capability for free.
+	gzipSupported := false
+	if remoteInfo.ClientOs != "windows" {
+		gzipSupported = remote.ProbeGzipSupport(ctx, client)
+	}
+	err := remote.CpWshToRemoteWithProgressOpts(uploadCtx, client, remoteInfo.ClientOs, remoteInfo.ClientArch, remote.WshUploadOpts{
+		OnProgress:    func(written, total int64) {
+			conn.updateWshInstallState(WshInstallStatus_Uploading, fmt.Sprintf("Uploading wsh binary: %d/%d bytes", written, total), "", true)
+		},
+		GzipSupported: gzipSupported,
 	})
 	if err != nil {
 		conn.updateWshInstallState(WshInstallStatus_Failed, diagnoseWshInstallError(err), wshInstallErrorCode(err), true)
@@ -1114,6 +1135,10 @@ func (conn *SSHConn) InstallWsh(ctx context.Context, osArchStr string) error {
 	}
 	var clientOs, clientArch string
 	var err error
+	// The not-installed version line may carry the gzip capability marker
+	// ("not-installed gzip linux x86_64") — split it off before parsing the
+	// platform and use it to stream a compressed upload.
+	gzipSupported, osArchStr := remote.SplitGzipMarker(osArchStr)
 	if osArchStr != "" {
 		conn.updateWshInstallState(WshInstallStatus_DetectingPlatform, fmt.Sprintf("Using detected remote platform: %s", osArchStr), "", true)
 		clientOs, clientArch, err = remote.GetClientPlatformFromOsArchStr(ctx, osArchStr)
@@ -1144,8 +1169,11 @@ func (conn *SSHConn) InstallWsh(ctx context.Context, osArchStr string) error {
 	uploadTimeout := remote.UploadMaxTimeout + 60*time.Second
 	uploadCtx, uploadCancel := context.WithTimeout(ctx, uploadTimeout)
 	defer uploadCancel()
-	err = remote.CpWshToRemoteWithProgress(uploadCtx, client, clientOs, clientArch, func(written, total int64) {
-		conn.updateWshInstallState(WshInstallStatus_Uploading, fmt.Sprintf("Uploading wsh binary: %d/%d bytes", written, total), "", true)
+	err = remote.CpWshToRemoteWithProgressOpts(uploadCtx, client, clientOs, clientArch, remote.WshUploadOpts{
+		OnProgress: func(written, total int64) {
+			conn.updateWshInstallState(WshInstallStatus_Uploading, fmt.Sprintf("Uploading wsh binary: %d/%d bytes", written, total), "", true)
+		},
+		GzipSupported: gzipSupported,
 	})
 	if err != nil {
 		conn.Infof(ctx, "ERROR copying wsh binary to remote: %v\n", err)
@@ -1429,9 +1457,11 @@ func (conn *SSHConn) tryEnableWsh(ctx context.Context, clientDisplayName string)
 		}
 	}
 	connServerMode := ConnServerMode_DomainSocketRouter
+	var isWindowsRemote bool
+	var windowsDetectDiag string
 	client := conn.GetClient()
 	if client != nil {
-		isWindowsRemote, windowsDetectDiag := detectWindowsRemoteWithDiagnostics(ctx, client)
+		isWindowsRemote, windowsDetectDiag = detectWindowsRemoteWithDiagnostics(ctx, client)
 		conn.Infof(ctx, "windows remote detect before router setup: isWindows=%v diag=%s\n", isWindowsRemote, windowsDetectDiag)
 		if isWindowsRemote {
 			conn.Infof(ctx, "using stdio connserver router for windows remote\n")
@@ -1451,7 +1481,10 @@ func (conn *SSHConn) tryEnableWsh(ctx context.Context, clientDisplayName string)
 			connServerMode = ConnServerMode_StdioRouter
 		}
 	}
-	needsInstall, clientVersion, osArchStr, err := conn.StartConnServer(ctx, false, connServerMode)
+	// The platform probe above is the ONLY one in the connect flow; pass the result
+	// through so startConnServerWithPlatform doesn't re-detect (3 serial SSH
+	// sessions used to run for the same information).
+	needsInstall, clientVersion, osArchStr, err := conn.startConnServerWithPlatform(ctx, false, connServerMode, isWindowsRemote, windowsDetectDiag)
 	if err != nil {
 		conn.Infof(ctx, "ERROR starting conn server: %v\n", err)
 		err = fmt.Errorf("error starting conn server: %w", err)
@@ -1469,7 +1502,7 @@ func (conn *SSHConn) tryEnableWsh(ctx context.Context, clientDisplayName string)
 			return WshCheckResult{NoWshReason: "error installing wsh/connserver", NoWshCode: errorCode, WshError: err}
 		}
 		conn.updateWshInstallState(WshInstallStatus_RestartingServer, "Restarting remote connserver", "", true)
-		needsInstall, clientVersion, _, err = conn.StartConnServer(ctx, true, connServerMode)
+		needsInstall, clientVersion, _, err = conn.startConnServerWithPlatform(ctx, true, connServerMode, isWindowsRemote, windowsDetectDiag)
 		if err != nil {
 			conn.Infof(ctx, "ERROR starting conn server (after install): %v\n", err)
 			err = fmt.Errorf("error starting conn server (after install): %w", err)
@@ -1483,11 +1516,38 @@ func (conn *SSHConn) tryEnableWsh(ctx context.Context, clientDisplayName string)
 			return WshCheckResult{NoWshReason: "connserver not installed properly", NoWshCode: NoWshCode_InstallVerifyError, WshError: err}
 		}
 		conn.updateWshInstallState(WshInstallStatus_Complete, "wsh installed and connserver started", "", true)
+		conn.cleanupRemoteWshTempAsync(isWindowsRemote)
 		return WshCheckResult{WshEnabled: true, ClientVersion: clientVersion}
 	} else {
 		conn.clearWshInstallState()
+		conn.cleanupRemoteWshTempAsync(isWindowsRemote)
 		return WshCheckResult{WshEnabled: true, ClientVersion: clientVersion}
 	}
+}
+
+// cleanupRemoteWshTempAsync sweeps stale upload temp residue in the background
+// once the connserver is up. It used to run synchronously on the pre-upload hot
+// path (one extra serial SSH session — on Windows remotes a full PowerShell cold
+// start — before every install). Best-effort: failures are logged and dropped.
+func (conn *SSHConn) cleanupRemoteWshTempAsync(isWindowsRemote bool) {
+	client := conn.GetClient()
+	if client == nil {
+		return
+	}
+	clientOs := "posix"
+	if isWindowsRemote {
+		clientOs = "windows"
+	}
+	go func() {
+		defer func() {
+			panichandler.PanicHandler("conncontroller:cleanupRemoteWshTemp", recover())
+		}()
+		cleanupCtx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		if err := remote.CleanupRemoteWshTemp(cleanupCtx, client, clientOs); err != nil {
+			conn.Debugf(cleanupCtx, "[conndebug] background cleanupRemoteWshTemp failed: %v\n", err)
+		}
+	}()
 }
 
 func (conn *SSHConn) getConnectionConfig() (wconfig.ConnKeywords, bool) {

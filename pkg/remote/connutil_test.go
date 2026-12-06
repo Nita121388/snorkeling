@@ -13,7 +13,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
@@ -498,79 +497,6 @@ func TestComputeAdaptiveTimeout_ZeroProgress(t *testing.T) {
 	}
 }
 
-// TestProgressWriter_AtomicWriteStress exercises the atomic.Int64 counter
-// under concurrent writers and a concurrent reader (the watchdog pattern),
-// verifying the value never regresses and the final tally is exact. With
-// the race detector (CGO_ENABLED=1 + gcc available) this surfaces any
-// data race on `written`; without it, it still verifies counting.
-func TestProgressWriter_AtomicWriteStress(t *testing.T) {
-	const writers = 4
-	const chunksPerWriter = 250
-	const chunk = 4096
-	// bytes.Buffer is NOT safe for concurrent writers, so wrap it with a
-	// mutex. The point of this test is progressWriter's counter atomicity,
-	// not the underlying sink's thread-safety.
-	var mu sync.Mutex
-	var sink bytes.Buffer
-	pw := newProgressWriter(writerFunc(func(p []byte) (int, error) {
-		mu.Lock()
-		defer mu.Unlock()
-		return sink.Write(p)
-	}), int64(writers*chunksPerWriter*chunk), func(int64, int64) {})
-	done := make(chan struct{})
-	go func() {
-		// Watchdog-style reader: polls written like the real goroutine.
-		ticker := time.NewTicker(time.Millisecond)
-		defer ticker.Stop()
-		var last int64
-		for {
-			select {
-			case <-done:
-				return
-			case <-ticker.C:
-				now := pw.written.Load()
-				if now < last {
-					t.Errorf("written regressed: %d -> %d", last, now)
-					return
-				}
-				last = now
-			}
-		}
-	}()
-	var wg sync.WaitGroup
-	for i := 0; i < writers; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			payload := make([]byte, chunk)
-			for i := range payload {
-				payload[i] = byte(i)
-			}
-			for j := 0; j < chunksPerWriter; j++ {
-				n, err := pw.Write(payload)
-				if err != nil || n != chunk {
-					t.Errorf("Write returned n=%d err=%v", n, err)
-					return
-				}
-			}
-		}()
-	}
-	wg.Wait()
-	close(done)
-	want := int64(writers * chunksPerWriter * chunk)
-	if got := pw.written.Load(); got != want {
-		t.Fatalf("written=%d, want %d", got, want)
-	}
-	if sink.Len() != int(want) {
-		t.Fatalf("sink.len=%d, want %d", sink.Len(), want)
-	}
-}
-
-// writerFunc adapts a func([]byte) (int, error) to io.Writer.
-type writerFunc func(p []byte) (int, error)
-
-func (f writerFunc) Write(p []byte) (int, error) { return f(p) }
-
 // TestUploadFileViaSFTPWatchdog_SlowUploadSucceeds verifies the adaptive
 // watchdog lets a slow-but-alive upload complete inside the 90s floor that
 // the static deadline would have aborted. We can't easily make the real
@@ -611,3 +537,331 @@ func TestUploadFileViaSFTPWatchdog_SlowUploadSucceeds(t *testing.T) {
 		t.Fatal("adaptive upload hung")
 	}
 }
+
+// --- N-1205-wsh-sftp-pipeline red/green contract tests ---
+
+// readPackageSource loads a Go source file from the package directory so
+// source-contract tests can lock structural invariants that have no cheaper
+// observable behavior (e.g. which side of io.Copy gets wrapped).
+func readPackageSource(t *testing.T, name string) string {
+	t.Helper()
+	src, err := os.ReadFile(name)
+	if err != nil {
+		t.Fatalf("cannot read %s: %v", name, err)
+	}
+	return string(src)
+}
+
+// extractFuncSource returns the source text of a function starting at the
+// line that contains marker (up to the next top-level "func " declaration).
+func extractFuncSource(t *testing.T, src string, marker string) string {
+	t.Helper()
+	idx := strings.Index(src, marker)
+	if idx < 0 {
+		t.Fatalf("source marker %q not found", marker)
+	}
+	rest := src[idx:]
+	if end := strings.Index(rest[len(marker):], "\nfunc "); end >= 0 {
+		return rest[:len(marker)+end]
+	}
+	return rest
+}
+
+// readerFromSFTPFile implements io.ReaderFrom in addition to Write, so the
+// test can prove io.Copy dispatches into the *sftp.File.ReadFrom concurrent
+// pipeline instead of degrading to serial 32KiB Write chunks.
+type readerFromSFTPFile struct {
+	bytes.Buffer
+	readFromCalls int
+	writeCalls    int
+	closeCount    int
+}
+
+func (f *readerFromSFTPFile) Write(p []byte) (int, error) {
+	f.writeCalls++
+	return f.Buffer.Write(p)
+}
+
+func (f *readerFromSFTPFile) ReadFrom(r io.Reader) (int64, error) {
+	f.readFromCalls++
+	return f.Buffer.ReadFrom(r)
+}
+
+func (f *readerFromSFTPFile) Close() error {
+	f.closeCount++
+	return nil
+}
+
+// TestUploadFileViaSFTPPreservesReaderFromPipeline proves that progress
+// accounting is taken on the input (Reader) side so io.Copy(remoteFile, reader)
+// still hits *sftp.File.ReadFrom (the 64-request concurrent write pipeline).
+// A writer-side progress wrapper (the old bug) hides ReaderFrom and degrades
+// the transfer to a 32KiB stop-and-wait protocol.
+func TestUploadFileViaSFTPPreservesReaderFromPipeline(t *testing.T) {
+	payload := strings.Repeat("wsh-", 32*1024) // 128 KiB, larger than one copy buffer
+	remoteFile := &readerFromSFTPFile{}
+	var lastWritten, lastTotal int64
+	err := uploadFileViaSFTP(
+		context.Background(),
+		func(string) (io.WriteCloser, error) { return remoteFile, nil },
+		func() {},
+		"/C:/Users/nita/.snorkeling/tmp/wsh.exe.temp",
+		strings.NewReader(payload),
+		int64(len(payload)),
+		func(written, total int64) { lastWritten, lastTotal = written, total },
+	)
+	if err != nil {
+		t.Fatalf("expected SFTP upload to succeed, got %v", err)
+	}
+	if remoteFile.readFromCalls != 1 {
+		t.Fatalf("expected io.Copy to dispatch to ReadFrom exactly once (concurrent pipeline), got %d ReadFrom calls", remoteFile.readFromCalls)
+	}
+	if remoteFile.writeCalls != 0 {
+		t.Fatalf("expected no serial Write calls when the destination implements ReaderFrom, got %d", remoteFile.writeCalls)
+	}
+	if remoteFile.String() != payload {
+		t.Fatalf("expected uploaded payload to round-trip exactly")
+	}
+	if remoteFile.closeCount != 1 {
+		t.Fatalf("expected remote file to close once, got %d", remoteFile.closeCount)
+	}
+	if lastWritten != int64(len(payload)) || lastTotal != int64(len(payload)) {
+		t.Fatalf("expected final progress %d/%d, got %d/%d", len(payload), len(payload), lastWritten, lastTotal)
+	}
+}
+
+// TestProgressReaderCountsBytesWithoutCallback proves the watchdog counter is
+// maintained even when the caller supplies no progress callback: the reader
+// must always advance `written` so the adaptive watchdog can observe progress.
+func TestProgressReaderCountsBytesWithoutCallback(t *testing.T) {
+	payload := "hello wsh upload"
+	pr := newProgressReader(strings.NewReader(payload), int64(len(payload)), nil)
+	out, err := io.ReadAll(pr)
+	if err != nil {
+		t.Fatalf("read through progressReader: %v", err)
+	}
+	if string(out) != payload {
+		t.Fatalf("expected payload round-trip, got %q", string(out))
+	}
+	if got := pr.written.Load(); got != int64(len(payload)) {
+		t.Fatalf("expected written=%d, got %d", len(payload), got)
+	}
+}
+
+// TestProgressReaderThrottlesCallbacks asserts the progress callback fires at
+// most ~2Hz (500ms throttle) while every byte is still counted atomically.
+func TestProgressReaderThrottlesCallbacks(t *testing.T) {
+	var calls int
+	pr := newProgressReader(strings.NewReader("wsh"), 3, func(int64, int64) { calls++ })
+	if _, err := io.ReadAll(pr); err != nil {
+		t.Fatalf("read through progressReader: %v", err)
+	}
+	if calls > 1 {
+		t.Fatalf("expected at most one throttled callback for a fast read, got %d", calls)
+	}
+	if got := pr.written.Load(); got != 3 {
+		t.Fatalf("expected written=3, got %d", got)
+	}
+}
+
+// TestProgressReaderSizeReportsRemaining locks the Size() contract that makes
+// *sftp.File.ReadFrom engage its concurrent-write path (it only does so when
+// the reader exposes Len/Size/Stat or is *io.LimitedReader).
+func TestProgressReaderSizeReportsRemaining(t *testing.T) {
+	pr := newProgressReader(strings.NewReader("abcdef"), 6, nil)
+	if got := pr.Size(); got != 6 {
+		t.Fatalf("expected Size()=6 before any read, got %d", got)
+	}
+	if _, err := io.ReadFull(pr, make([]byte, 2)); err != nil {
+		t.Fatalf("read through progressReader: %v", err)
+	}
+	if got := pr.Size(); got != 4 {
+		t.Fatalf("expected Size()=4 after reading 2 of 6 bytes, got %d", got)
+	}
+}
+
+// TestWshInstallSpeedupUploadWrapsReaderNotWriter is the source-contract
+// half of the pipeline fix: uploadFileViaSFTP must wrap the input (Reader)
+// with the progress counter and hand the raw *sftp.File to io.Copy.
+func TestWshInstallSpeedupUploadWrapsReaderNotWriter(t *testing.T) {
+	src := readPackageSource(t, "connutil.go")
+	body := extractFuncSource(t, src, "func uploadFileViaSFTP(")
+	if strings.Contains(body, "newProgressWriter(") {
+		t.Fatal("uploadFileViaSFTP must not wrap the writer side: that hides *sftp.File.ReadFrom and degrades the transfer to serial 32KiB writes")
+	}
+	if !strings.Contains(body, "newProgressReader(") {
+		t.Fatal("uploadFileViaSFTP must count progress on the input reader side (newProgressReader)")
+	}
+	if !strings.Contains(body, "io.Copy(remoteFile") {
+		t.Fatal("uploadFileViaSFTP must io.Copy(remoteFile, reader) so the sftp.File.ReadFrom pipeline is used")
+	}
+}
+
+// TestWshInstallSpeedupSFTPClientEnablesConcurrentWrites locks the SFTP
+// client options: concurrent writes plus a 64-request write window.
+func TestWshInstallSpeedupSFTPClientEnablesConcurrentWrites(t *testing.T) {
+	src := readPackageSource(t, "connutil.go")
+	body := extractFuncSource(t, src, "func cpWshToWindowsRemote(")
+	for _, want := range []string{
+		"sftp.UseConcurrentWrites(true)",
+		"sftp.MaxConcurrentRequestsPerFile(64)",
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("cpWshToWindowsRemote SFTP client must enable %s", want)
+		}
+	}
+}
+
+// TestWshInstallSpeedupWindowsPrepareUsesSFTP: the standalone PowerShell
+// prepare session must be gone; directory creation goes through the already
+// open SFTP channel and the install script head keeps the safety assertions.
+func TestWshInstallSpeedupWindowsPrepareUsesSFTP(t *testing.T) {
+	src := readPackageSource(t, "connutil.go")
+	body := extractFuncSource(t, src, "func cpWshToWindowsRemote(")
+	if strings.Contains(body, "runPowerShellScript(prepareScript)") {
+		t.Fatal("cpWshToWindowsRemote must not run a standalone PowerShell prepare session; use the SFTP channel (MkdirAll) instead")
+	}
+	if !strings.Contains(body, "MkdirAll(") {
+		t.Fatal("cpWshToWindowsRemote must create remote dirs via the SFTP client (MkdirAll)")
+	}
+}
+
+// TestWshInstallSpeedupGzipFallbackKeepsPlainScripts: the compressed upload is
+// best-effort; if gzip preparation fails the original uncompressed scripts must
+// still be selected (never a gzip stream into the plain install script).
+func TestWshInstallSpeedupGzipFallbackKeepsPlainScripts(t *testing.T) {
+	src := readPackageSource(t, "connutil.go")
+	body := extractFuncSource(t, src, "func cpWshToWindowsRemote(")
+	if !strings.Contains(body, "BuildWindowsWshInstallScripts(") {
+		t.Fatal("cpWshToWindowsRemote must keep the uncompressed install scripts as the fallback")
+	}
+	if !strings.Contains(body, "BuildWindowsWshGzipInstallScripts(") {
+		t.Fatal("cpWshToWindowsRemote must switch to the gzip install scripts when the compressed upload is selected")
+	}
+	if !strings.Contains(body, "gzip-prepare-fallback") {
+		t.Fatal("cpWshToWindowsRemote must log the gzip preparation fallback path")
+	}
+}
+
+// TestWshInstallSpeedupUploadSkipsSyncCleanup: the stale-temp sweep must not
+// block the upload hot path (one extra serial SSH/PowerShell session); it
+// runs as a background task after the connection succeeds.
+func TestWshInstallSpeedupUploadSkipsSyncCleanup(t *testing.T) {
+	src := readPackageSource(t, "connutil.go")
+	body := extractFuncSource(t, src, "func CpWshToRemoteWithProgressOpts(")
+	if strings.Contains(body, "CleanupRemoteWshTemp(") {
+		t.Fatal("CpWshToRemoteWithProgressOpts must not synchronously call CleanupRemoteWshTemp before upload; the sweep moves to a post-connect background task")
+	}
+}
+
+// TestSplitGzipMarkerFromOsArchStr locks the capability-marker format carried
+// in the not-installed version line: "not-installed gzip <os> <arch>".
+func TestSplitGzipMarkerFromOsArchStr(t *testing.T) {
+	gzip, clean := SplitGzipMarker("gzip linux x86_64")
+	if !gzip || clean != "linux x86_64" {
+		t.Fatalf("expected (true, linux x86_64), got (%v, %q)", gzip, clean)
+	}
+	gzip, clean = SplitGzipMarker("MINGW64_NT-10.0-26200 x86_64")
+	if gzip || clean != "MINGW64_NT-10.0-26200 x86_64" {
+		t.Fatalf("expected (false, unchanged) for no marker, got (%v, %q)", gzip, clean)
+	}
+	gzip, clean = SplitGzipMarker("")
+	if gzip || clean != "" {
+		t.Fatalf("expected (false, empty) for empty input, got (%v, %q)", gzip, clean)
+	}
+}
+
+// TestGetClientPlatformFromOsArchStrToleratesGzipMarker: every existing
+// parser of the osArch string must stay safe if the gzip marker rides along.
+func TestGetClientPlatformFromOsArchStrToleratesGzipMarker(t *testing.T) {
+	clientOs, clientArch, err := GetClientPlatformFromOsArchStr(context.Background(), "gzip linux x86_64")
+	if err != nil {
+		t.Fatalf("GetClientPlatformFromOsArchStr must tolerate the gzip capability marker: %v", err)
+	}
+	if clientOs != "linux" || clientArch != "x64" {
+		t.Fatalf("expected linux/x64, got %s/%s", clientOs, clientArch)
+	}
+}
+
+// TestPosixWshInstallCommandGzipNegotiation locks both receive variants:
+// gzip-negotiated remotes decompress on the fly ("gzip -dc > temp"),
+// non-negotiated remotes keep the exact original "cat > temp". The size
+// check always compares the DEcompressed byte count against the original
+// expected size, and the compressed stream is never fed to cat.
+func TestPosixWshInstallCommandGzipNegotiation(t *testing.T) {
+	const remoteWshPath = "~/.snorkeling/bin/wsh"
+	const tempPath = "~/.snorkeling/bin/wsh.123.456.temp"
+	const expectedSize = int64(18604216)
+	gzipCmd, err := buildPosixWshInstallCommand(remoteWshPath, tempPath, expectedSize, "diag-cmd", true)
+	if err != nil {
+		t.Fatalf("buildPosixWshInstallCommand(gzip=true): %v", err)
+	}
+	if !strings.Contains(gzipCmd, "gzip -dc > "+tempPath) {
+		t.Fatalf("gzip variant must stream through gzip -dc: %q", gzipCmd)
+	}
+	if strings.Contains(gzipCmd, "cat > ") {
+		t.Fatalf("gzip variant must not contain the raw cat receiver: %q", gzipCmd)
+	}
+	plainCmd, err := buildPosixWshInstallCommand(remoteWshPath, tempPath, expectedSize, "diag-cmd", false)
+	if err != nil {
+		t.Fatalf("buildPosixWshInstallCommand(gzip=false): %v", err)
+	}
+	if !strings.Contains(plainCmd, "cat > "+tempPath) {
+		t.Fatalf("fallback variant must keep the exact cat receiver: %q", plainCmd)
+	}
+	if strings.Contains(plainCmd, "gzip -dc") {
+		t.Fatalf("fallback variant must never reference gzip -dc: %q", plainCmd)
+	}
+	for name, cmd := range map[string]string{"gzip": gzipCmd, "plain": plainCmd} {
+		if !strings.Contains(cmd, "18604216") {
+			t.Fatalf("%s variant must verify the decompressed size against the original binary size", name)
+		}
+		if !strings.Contains(cmd, "mv "+tempPath+" "+remoteWshPath) {
+			t.Fatalf("%s variant must move the temp into place", name)
+		}
+	}
+}
+
+// TestProgressReaderAtomicCountStress exercises the progressReader counter
+// under a concurrent watchdog-style reader; with the race detector this
+// surfaces any data race on `written`.
+func TestProgressReaderAtomicCountStress(t *testing.T) {
+	const chunks = 1000
+	const chunk = 4096
+	payload := make([]byte, chunks*chunk)
+	for i := range payload {
+		payload[i] = byte(i)
+	}
+	pr := newProgressReader(bytes.NewReader(payload), int64(len(payload)), nil)
+	done := make(chan struct{})
+	go func() {
+		ticker := time.NewTicker(time.Millisecond)
+		defer ticker.Stop()
+		var last int64
+		for {
+			select {
+			case <-done:
+				return
+			case <-ticker.C:
+				now := pr.written.Load()
+				if now < last {
+					t.Errorf("written regressed: %d -> %d", last, now)
+					return
+				}
+				last = now
+			}
+		}
+	}()
+	out, err := io.ReadAll(pr)
+	close(done)
+	if err != nil {
+		t.Fatalf("read through progressReader: %v", err)
+	}
+	if len(out) != len(payload) {
+		t.Fatalf("payload round-trip mismatch: got %d bytes, want %d", len(out), len(payload))
+	}
+	if got := pr.written.Load(); got != int64(len(payload)) {
+		t.Fatalf("written=%d, want %d", got, len(payload))
+	}
+}
+

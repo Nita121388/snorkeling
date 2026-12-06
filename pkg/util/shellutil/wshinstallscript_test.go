@@ -250,3 +250,105 @@ func TestWshFileMetadataSumsRealFile(t *testing.T) {
 		t.Fatal("WshFileMetadata must error on a missing path")
 	}
 }
+
+// --- N-1205-wsh-sftp-pipeline: compressed Windows install scripts ---
+
+// TestBuildWindowsWshGzipInstallScriptsHardeningMarkers locks the compressed
+// install variant: it must carry the SAME hardening skeleton as the
+// uncompressed path, replace the second full-file pass (Get-FileHash) with a
+// single streaming GZipStream decompress that also computes the SHA-256, and
+// verify the DEcompressed size against the original binary size.
+func TestBuildWindowsWshGzipInstallScriptsHardeningMarkers(t *testing.T) {
+	const tempPath = "~/.snorkeling/tmp/wsh-auto/wsh.exe.050101.000000.0000.temp"
+	const decPath = "~/.snorkeling/tmp/wsh-auto/wsh.exe.050101.000000.001.temp"
+	const wshPath = "$HOME/.snorkeling/bin/wsh.exe"
+	const expectedSize = int64(18604216)
+	const expectedSHA256 = "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789"
+	const expectedVersion = "wsh v0.14.6-beta.0.snorkeling.0.0.145"
+
+	prepareCmd, installCmd, cleanupCmd := BuildWindowsWshGzipInstallScripts(tempPath, decPath, wshPath, expectedSize, expectedSHA256, expectedVersion)
+	_ = prepareCmd
+
+	installScript := decodePowerShellEncodedCommand(t, installCmd)
+
+	type marker struct {
+		name     string
+		fragment string
+	}
+	markers := []marker{
+		{"stop-on-error", `$ErrorActionPreference = "Stop"`},
+		{"safe-dir-guard", `function Assert-SafeInstallDirectory`},
+		{"gzip-stream-decompress", `[System.IO.Compression.GZipStream]`},
+		{"streaming-sha256", `[System.Security.Cryptography.SHA256]::Create()`},
+		{"streaming-hash-block", `TransformBlock`},
+		{"decompressed-size-check", `$TotalBytes -ne $ExpectedSize`},
+		{"decompressed-hash-check", `$ActualHash -ne $ExpectedHash`},
+		{"install-lock-file", `.wsh-manual-install.lock`},
+		{"install-lock-exclusive-open", `[System.IO.FileShare]::None`},
+		{"existing-file-regular-check", `existing wsh path is not a regular file`},
+		{"atomic-replace", `[System.IO.File]::Replace($DecompressedPath, $WshPath, $BackupPath, $true)`},
+		{"backup-path-guid", `$BackupPath = $WshPath + ".backup-" + [Guid]::NewGuid()`},
+		{"version-verify", `& $WshPath version`},
+		{"version-exact-match", `$_ -ceq $ExpectedVersion`},
+		{"rollback-replace", `[System.IO.File]::Replace($BackupPath, $WshPath, $null, $true)`},
+		{"rollback-remove", `Remove-Item -LiteralPath $WshPath -ErrorAction Stop`},
+		{"install-failure-throw", `throw ("wsh install failed:`},
+		{"plain-stderr", `[Console]::Error.WriteLine(("wsh-install-error stage={0}: {1}"`},
+		{"temp-finally-cleanup", `finally {`},
+		{"reparse-point-trap-reject", `refusing to clean non-regular wsh temp path`},
+	}
+	var missing []string
+	for _, m := range markers {
+		if !strings.Contains(installScript, m.fragment) {
+			missing = append(missing, m.name)
+		}
+	}
+	if len(missing) > 0 {
+		t.Fatalf("gzip install script is missing hardening markers: %v\nfull decoded install script:\n%s", missing, installScript)
+	}
+
+	// The whole point of the compressed variant: NO second full-file pass.
+	if strings.Contains(installScript, "Get-FileHash") {
+		t.Fatal("gzip install script must hash the decompressed stream in the same pass; Get-FileHash (a second full-file read) must not appear")
+	}
+	if !strings.Contains(installScript, "18604216") {
+		t.Fatal("gzip install script must reference the original (decompressed) expected size")
+	}
+	if !strings.Contains(installScript, expectedSHA256) {
+		t.Fatal("gzip install script must reference the original (decompressed) expected SHA-256")
+	}
+	if !strings.Contains(installScript, expectedVersion) {
+		t.Fatal("gzip install script must reference the expected version line")
+	}
+
+	// Both temp paths (compressed upload + decompressed staging) must be
+	// cleaned up by the install finally block and by the cleanup script.
+	cleanupScript := decodePowerShellEncodedCommand(t, cleanupCmd)
+	for _, want := range []string{"Remove-Item -LiteralPath $TempPath", "Remove-Item -LiteralPath $DecompressedPath"} {
+		if !strings.Contains(cleanupScript, want) && !strings.Contains(installScript, want) {
+			t.Fatalf("decompressed staging file must be cleaned up somewhere: %q", want)
+		}
+	}
+	if strings.Contains(cleanupScript, "*") && strings.Contains(cleanupScript, "Remove-Item -Path") {
+		t.Fatalf("cleanup script must not use wildcard Remove-Item:\n%s", cleanupScript)
+	}
+}
+
+// TestBuildWindowsWshInstallScriptsUncompressedSemanticsUnchanged: the manual
+// install path keeps the uncompressed contract; the gzip variant is a
+// separate entry point (this is the guard demanded by the design doc: the
+// manual flow shares BuildWindowsWshInstallScripts and scp-uploads raw wsh.exe).
+func TestBuildWindowsWshInstallScriptsUncompressedSemanticsUnchanged(t *testing.T) {
+	const tempPath = "~/.snorkeling/tmp/wsh.exe.050101.000000.0000.tmp"
+	const wshPath = "$HOME/.snorkeling/bin/wsh.exe"
+	prepareCmd, installCmd, cleanupCmd := BuildWindowsWshInstallScripts(tempPath, wshPath, 12345, strings.Repeat("a", 64), "wsh v0.14.5-beta.4.snorkeling.0.0.47")
+	_ = prepareCmd
+	_ = cleanupCmd
+	installScript := decodePowerShellEncodedCommand(t, installCmd)
+	if !strings.Contains(installScript, "Get-FileHash -LiteralPath $TempPath -Algorithm SHA256") {
+		t.Fatal("uncompressed install script must keep its exact original verify stage (Get-FileHash on the raw temp file)")
+	}
+	if strings.Contains(installScript, "GZipStream") {
+		t.Fatal("uncompressed install script must not grow gzip decompression logic")
+	}
+}

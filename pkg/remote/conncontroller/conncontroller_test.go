@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -176,5 +177,94 @@ func TestWrapConnServerStartErrorIncludesDiag(t *testing.T) {
 		if !strings.Contains(errStr, want) {
 			t.Fatalf("expected wrapped error to contain %q, got %q", want, errStr)
 		}
+	}
+}
+
+// --- N-1205-wsh-sftp-pipeline red/green contract tests ---
+
+// readConnControllerSource loads the package source for source-contract
+// tests that lock session-count invariants (probe/detect dedup) which have
+// no cheaper observable behavior without a live SSH server.
+func readConnControllerSource(t *testing.T) string {
+	t.Helper()
+	src, err := os.ReadFile("conncontroller.go")
+	if err != nil {
+		t.Fatalf("cannot read conncontroller.go: %v", err)
+	}
+	return string(src)
+}
+
+func extractConnControllerFunc(t *testing.T, src string, marker string) string {
+	t.Helper()
+	idx := strings.Index(src, marker)
+	if idx < 0 {
+		t.Fatalf("source marker %q not found", marker)
+	}
+	rest := src[idx:]
+	if end := strings.Index(rest[len(marker):], "\nfunc "); end >= 0 {
+		return rest[:len(marker)+end]
+	}
+	return rest
+}
+
+// TestConnServerCmdTemplateReportsGzipCapability: the not-installed branch
+// must carry the gzip capability back to the client with zero extra RTT so
+// the install path can stream gzip instead of raw bytes.
+func TestConnServerCmdTemplateReportsGzipCapability(t *testing.T) {
+	if !strings.Contains(ConnServerCmdTemplate, "command -v gzip") {
+		t.Fatal("ConnServerCmdTemplate must probe gzip availability in the not-installed branch")
+	}
+	cmd := fmt.Sprintf(
+		ConnServerCmdTemplate,
+		shellutil.SoftQuote("~/.snorkeling/bin/wsh"),
+		shellutil.SoftQuote("~/.snorkeling/bin/wsh.exe"),
+		shellutil.SoftQuote("~/.snorkeling/bin/wsh.exe"),
+		shellutil.SoftQuote("~/.snorkeling/bin/wsh.exe"),
+		shellutil.SoftQuote("~/.snorkeling/bin/wsh.exe"),
+		shellutil.HardQuote("break@100.65.122.71"),
+		"",
+		"--router",
+	)
+	if !strings.Contains(cmd, "not-installed ") {
+		t.Fatalf("template must keep the not-installed marker for old clients")
+	}
+	if !strings.Contains(cmd, "gzip ") {
+		t.Fatalf("template must emit the gzip capability marker: %q", cmd)
+	}
+}
+
+// TestWshInstallSpeedupTryEnableWshPassesPlatform: tryEnableWsh already pays
+// for one windows-remote detection (router mode choice); StartConnServer must
+// receive that result instead of detecting again (3 serial SSH sessions -> 1).
+func TestWshInstallSpeedupTryEnableWshPassesPlatform(t *testing.T) {
+	src := readConnControllerSource(t)
+	body := extractConnControllerFunc(t, src, "func (conn *SSHConn) tryEnableWsh(")
+	if !strings.Contains(body, "startConnServerWithPlatform(") {
+		t.Fatal("tryEnableWsh must pass the detected platform into startConnServerWithPlatform instead of re-detecting inside StartConnServer")
+	}
+	if strings.Contains(body, "conn.StartConnServer(") {
+		t.Fatal("tryEnableWsh must not call the re-detecting StartConnServer wrapper")
+	}
+}
+
+// TestWshInstallSpeedupNoWindowsProbeSession: the standalone connserver-start
+// probe session duplicated every check the start template already performs
+// (one extra PowerShell cold start before and after install).
+func TestWshInstallSpeedupNoWindowsProbeSession(t *testing.T) {
+	src := readConnControllerSource(t)
+	body := extractConnControllerFunc(t, src, "func (conn *SSHConn) startConnServerWithPlatform(")
+	if strings.Contains(body, "probeWindowsConnServerStart(") {
+		t.Fatal("startConnServerWithPlatform must not run the standalone windows connserver probe; the start template's Write-Diag covers the same checks")
+	}
+}
+
+// TestWshInstallSpeedupAsyncTempCleanup: the stale .temp sweep must not sit
+// on the pre-upload hot path; it becomes a background task scheduled after
+// the connserver comes up.
+func TestWshInstallSpeedupAsyncTempCleanup(t *testing.T) {
+	src := readConnControllerSource(t)
+	body := extractConnControllerFunc(t, src, "func (conn *SSHConn) tryEnableWsh(")
+	if !strings.Contains(body, "cleanupRemoteWshTempAsync(") {
+		t.Fatal("tryEnableWsh must schedule the stale-temp cleanup as a background task after the connserver is up")
 	}
 }
