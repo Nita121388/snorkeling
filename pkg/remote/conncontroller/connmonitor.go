@@ -46,6 +46,11 @@ func MakeConnMonitor(conn *SSHConn, client *ssh.Client) *ConnMonitor {
 		cancelFunc:    cancelFunc,
 		inputNotifyCh: make(chan int64, 1),
 	}
+	// The activity clock starts at creation: the first keepalive/stall decision
+	// must not assume "never active" (the zero-value guard in checkConnection
+	// remains as harmless defense, but the contract is that the clock is live
+	// from the moment the monitor exists).
+	cm.LastActivityTime.Store(time.Now().UnixMilli())
 	go cm.keepAliveMonitor()
 	return cm
 }
