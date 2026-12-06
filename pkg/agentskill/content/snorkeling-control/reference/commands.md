@@ -142,11 +142,12 @@ Flags: `--json`
 
 Capture one block as a PNG (width/height included); returns a data url or writes --out <file>.
 
-Flags: `<block|this>`, `--out <file>`, `--max-bytes <n>`, `--json`
+Flags: `<block|this>`, `--out <name>.png`, `--max-bytes <n>`, `--json`
 
 - The block must be in a rendered tab; if the route is unavailable, run tab activate first.
 - Known frontend bug: a tab with a single block captures the whole tab container, not the block rectangle.
-- Prefer --out for big screenshots: a base64 data url floods the context.
+- Prefer --out for big screenshots: a base64 data url floods the context. --out takes a bare file name; the PNG lands under <data-dir>/agent-shots and the path comes back in `path`.
+- The command is observe-scope, so outfile cannot leave the agent-shots directory.
 
 
 ## Navigate

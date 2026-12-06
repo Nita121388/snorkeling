@@ -383,12 +383,12 @@ func toolSpecs() []toolSpec {
 		},
 		{
 			Name:        "snorkeling_block_shot",
-			Description: "Capture one block as a PNG. Returns width/height + a data url, or writes a file when outfile is set (preferred for big shots). The block must be in a rendered tab: activate the tab first if the route is unavailable.",
+			Description: "Capture one block as a PNG. Returns width/height + a data url, or writes a file when outfile is set (preferred for big shots; the file lands under the app data dir's agent-shots and outfile is a bare file name). The block must be in a rendered tab: activate the tab first if the route is unavailable. warnings[tab-not-active] means the rect may be stale.",
 			Scope:       ScopeObserve,
 			Annotations: readOnly("Block: screenshot"),
 			Schema: obj(map[string]any{
 				"blockid":  str("full block id (use ui state to list ids)"),
-				"outfile":  str("write the PNG here and return the path instead of a data url"),
+				"outfile":  str("bare file name; writes <data-dir>/agent-shots/<name> and returns the path instead of a data url"),
 				"maxbytes": num("data-url cap in bytes (default 8 MiB)"),
 			}, "blockid"),
 			Invoke: func(ctx context.Context, be Backend, args json.RawMessage) (any, error) {

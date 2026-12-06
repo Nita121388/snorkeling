@@ -134,6 +134,29 @@ func TestUIAndNavigateCommandsAreDiscoverable(t *testing.T) {
 	}
 }
 
+// TestBlockShotCloseCommandsAreDiscoverable guards the block pixel/close entries:
+// an agent that cannot discover `block shot` / `block close` cannot capture what
+// the user is looking at or clean up blocks it opened.
+func TestBlockShotCloseCommandsAreDiscoverable(t *testing.T) {
+	for name, text := range map[string]string{
+		"guide":  GuideText(),
+		"prompt": ExternalAgentPrompt(),
+	} {
+		for _, want := range []string{"wsh block shot", "wsh block close"} {
+			if !strings.Contains(text, want) {
+				t.Fatalf("%s text must advertise %q:\n%s", name, want, text)
+			}
+		}
+	}
+	// the guards must be documented, not just the command names
+	guide := GuideText()
+	for _, want := range []string{"--force", "unsaved state"} {
+		if !strings.Contains(guide, want) {
+			t.Fatalf("guide must document the block close guard %q", want)
+		}
+	}
+}
+
 // TestSessionAnnotateCommandIsDiscoverable guards the annotate write entry:
 // an agent that cannot discover `session annotate` cannot write timeline
 // conclusions back at all.

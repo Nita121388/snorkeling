@@ -126,16 +126,18 @@ wsh agent mcp-config --host claude --out ~/.claude/mcp.json
 把这段并进你宿主的 MCP 配置即可。**token 放 `env`，不要放 `args`** —— 参数会出现在
 宿主的进程列表和配置文件里。
 
-MCP 暴露 12 个工具 + 2 个资源：
+MCP 暴露 37 个工具 + 2 个资源：
 
 | 工具 | scope |
 |---|---|
 | `snorkeling_ui_active` / `snorkeling_ui_state` | observe |
 | `snorkeling_block_read` | observe |
+| `snorkeling_block_shot` | observe |
 | `snorkeling_session_live` / `_get` / `_list` | observe |
 | `snorkeling_tab_list` | observe |
 | `snorkeling_agent_card_get` | observe |
 | `snorkeling_block_open` | navigate |
+| `snorkeling_block_close` | navigate |
 | `snorkeling_tab_create` / `snorkeling_tab_activate` | navigate |
 | `snorkeling_agent_card_set` | data |
 

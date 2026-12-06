@@ -7,8 +7,8 @@
 //   - screenshot: frontend TabClient.handle_captureblockscreenshot -> emain
 //     "capture-screenshot" -> webContents.capturePage(rect). We only add the
 //     tab-route hop plus a file/base64 shape that an external agent can use.
-//   - close: wcore.DeleteBlock + QueueLayoutActionForTab(Remove) + update
-//     events, which is what blockcontroller already does.
+//   - close: wcore.DeleteBlockAndQueueRemove (delete + queued layout remove +
+//     update events), which is what blockcontroller already uses.
 //
 // This file lives in agentcontrol (not wshserver) because wshserver cannot
 // import wshclient — wshclient imports the WshServer struct, so the tab-route
@@ -26,9 +26,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/wavetermdev/waveterm/pkg/wavebase"
 	"github.com/wavetermdev/waveterm/pkg/waveobj"
 	"github.com/wavetermdev/waveterm/pkg/wcore"
-	"github.com/wavetermdev/waveterm/pkg/wps"
 	"github.com/wavetermdev/waveterm/pkg/wshrpc"
 	"github.com/wavetermdev/waveterm/pkg/wshrpc/wshclient"
 	"github.com/wavetermdev/waveterm/pkg/wshutil"
@@ -38,10 +38,10 @@ import (
 const (
 	blockShotDefaultMaxBytes = 8 << 20 // 8 MiB data-url cap
 	blockCloseDefaultWaitMs  = 5000
-	// Views whose frontend model can hold unsaved state. The GUI's × button
-	// asks viewModel.confirmClose(); the backend cannot see that flag, so the
-	// conservative rule is "refuse unless --force".
-	unsavedStateViewSet = "preview|edit|aifilediff"
+	// agentShotsDirName is the only place blockshot may write a file: the
+	// command sits in the observe scope, so an outfile must not turn it into an
+	// arbitrary-path write (the agent-access doc defines observe as read-only).
+	agentShotsDirName = "agent-shots"
 )
 
 // FE-route seams. Variables so unit tests can substitute without spinning up
@@ -86,6 +86,12 @@ func CaptureBlockShot(ctx context.Context, req wshrpc.BlockShotRequest) (*wshrpc
 		Format:  "png",
 	}
 
+	// A shot of a block in a non-active tab can carry a stale frontend rect;
+	// say so instead of letting the agent trust the pixels.
+	if !isActiveTab(ctx, tabId) {
+		rtn.Warnings = append(rtn.Warnings, "tab-not-active")
+	}
+
 	dataUrl, err := captureBlockShotFn(tabId, blockId)
 	if err != nil {
 		return nil, newError(CodeNoRoute, "capturing block %q: %v", blockId, err).
@@ -103,10 +109,17 @@ func CaptureBlockShot(ctx context.Context, req wshrpc.BlockShotRequest) (*wshrpc
 	rtn.Ok = true
 
 	if out := strings.TrimSpace(req.OutFile); out != "" {
-		if werr := writePngFile(out, raw); werr != nil {
-			return nil, newError(CodeUsage, "writing %q: %v", out, werr)
+		outPath, oerr := shotOutPath(out)
+		if oerr != nil {
+			return nil, oerr
 		}
-		rtn.Path = out
+		if werr := os.MkdirAll(filepath.Dir(outPath), 0o755); werr != nil {
+			return nil, newError(CodeUsage, "preparing %q: %v", outPath, werr)
+		}
+		if werr := os.WriteFile(outPath, raw, 0o644); werr != nil {
+			return nil, newError(CodeUsage, "writing %q: %v", outPath, werr)
+		}
+		rtn.Path = outPath
 		return rtn, nil
 	}
 
@@ -116,7 +129,7 @@ func CaptureBlockShot(ctx context.Context, req wshrpc.BlockShotRequest) (*wshrpc
 	}
 	if len(dataUrl) > maxBytes {
 		return nil, newError(CodeUsage, "screenshot too large (%d bytes > %d)", len(dataUrl), maxBytes).
-			WithHint("pass --out <file> to write the PNG to disk instead of returning a data url")
+			WithHint("pass --out <name>.png to write the PNG under the app data dir instead of a data url")
 	}
 	rtn.DataUrl = dataUrl
 	return rtn, nil
@@ -176,7 +189,7 @@ func CloseBlock(ctx context.Context, req wshrpc.BlockCloseRequest) (*wshrpc.Bloc
 		rtn.SyncState = blockCloseSyncStateQueued
 	}
 
-	blockCount, derr := deleteBlockAndQueueRemove(ctx, tabId, blockId)
+	blockCount, derr := wcore.DeleteBlockAndQueueRemove(ctx, blockId, tabId)
 	if derr != nil {
 		return nil, newError(CodeInternal, "closing block %q: %v", blockId, derr)
 	}
@@ -212,26 +225,34 @@ const (
 	blockCloseSyncStateApplied = "layout-applied"
 )
 
-// deleteBlockAndQueueRemove mirrors wshserver.DeleteBlockCommand's write path
-// (that command lives in wshserver, which this package cannot import without a
-// cycle). Returns the remaining block count for the tab.
-func deleteBlockAndQueueRemove(ctx context.Context, tabId, blockId string) (int, error) {
-	ctx = waveobj.ContextWithUpdates(ctx)
-	if err := wcore.DeleteBlock(ctx, blockId, true); err != nil {
-		return -1, err
+// shotOutPath constrains blockshot's outfile to a bare file name inside
+// <DataHome>/agent-shots. Separators, ".." fragments and absolute paths are
+// refused: an observe-scope command must not write outside the app data dir.
+func shotOutPath(requested string) (string, error) {
+	name := strings.TrimSpace(requested)
+	if name == "" || name == "." {
+		name = fmt.Sprintf("blockshot-%d.png", time.Now().UnixMilli())
 	}
-	if err := wcore.QueueLayoutActionForTab(ctx, tabId, waveobj.LayoutActionData{
-		ActionType: wcore.LayoutActionDataType_Remove,
-		BlockId:    blockId,
-	}); err != nil {
-		return -1, err
+	if strings.ContainsAny(name, "/\\") || strings.Contains(name, "..") || name != filepath.Base(name) {
+		return "", newError(CodeUsage, "outfile %q must be a bare file name", name).
+			WithHint("screenshots are written under " + filepath.Join(wavebase.GetWaveDataDir(), agentShotsDirName))
 	}
-	wps.Broker.SendUpdateEvents(waveobj.ContextGetUpdatesRtn(ctx))
-	tab, terr := wstore.DBGet[*waveobj.Tab](ctx, tabId)
-	if terr != nil || tab == nil {
-		return 0, nil
+	return filepath.Join(wavebase.GetWaveDataDir(), agentShotsDirName, name), nil
+}
+
+// isActiveTab reports whether tabId is its workspace's active tab. Unknown
+// (no workspace row / lookup error) counts as active: a missing opinion must
+// not fabricate a warning.
+func isActiveTab(ctx context.Context, tabId string) bool {
+	wsId, err := wstore.DBFindWorkspaceForTabId(ctx, tabId)
+	if err != nil || wsId == "" {
+		return true
 	}
-	return len(tab.BlockIds), nil
+	ws, err := wstore.DBGet[*waveobj.Workspace](ctx, wsId)
+	if err != nil || ws == nil {
+		return true
+	}
+	return ws.ActiveTabId == tabId
 }
 
 // layoutRemoveApplied is the close-side counterpart of
@@ -288,14 +309,4 @@ func decodePngDataUrl(dataUrl string) ([]byte, error) {
 		return nil, fmt.Errorf("empty screenshot payload")
 	}
 	return raw, nil
-}
-
-func writePngFile(outFile string, raw []byte) error {
-	dir := filepath.Dir(outFile)
-	if dir != "" && dir != "." {
-		if err := os.MkdirAll(dir, 0o755); err != nil {
-			return err
-		}
-	}
-	return os.WriteFile(outFile, raw, 0o644)
 }

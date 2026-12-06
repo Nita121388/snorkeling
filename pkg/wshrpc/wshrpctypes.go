@@ -1273,10 +1273,10 @@ type EmojiAliasGetResult struct {
 // list with an empty note removes the record (the same rule the UI applies).
 // DryRun=true validates and reports without writing.
 type EmojiAliasSetRequest struct {
-	Char   string   `json:"char"`
+	Char    string   `json:"char"`
 	Aliases []string `json:"aliases"`
-	Note   string   `json:"note,omitempty"`
-	DryRun bool     `json:"dryrun,omitempty"`
+	Note    string   `json:"note,omitempty"`
+	DryRun  bool     `json:"dryrun,omitempty"`
 }
 
 // EmojiAliasSetResult mirrors the stored row; Truncated marks a note that was
@@ -1299,9 +1299,9 @@ type EmojiAliasRemoveRequest struct {
 }
 
 type EmojiAliasRemoveResult struct {
-	Char   string `json:"char"`
-	Removed bool  `json:"removed"`
-	DryRun  bool  `json:"dryRun"`
+	Char    string `json:"char"`
+	Removed bool   `json:"removed"`
+	DryRun  bool   `json:"dryRun"`
 }
 
 // EmojiAliasListRequest reads the whole dictionary.
@@ -1461,7 +1461,7 @@ type BlockShotResult struct {
 	Height   int      `json:"height,omitempty"`
 	Bytes    int      `json:"bytes,omitempty"`
 	DataUrl  string   `json:"dataurl,omitempty"` // data:image/png;base64,... (unless outfile was set)
-	Path     string   `json:"path,omitempty"`  // set when outfile was written
+	Path     string   `json:"path,omitempty"`    // set when outfile was written
 	Warnings []string `json:"warnings,omitempty"`
 }
 

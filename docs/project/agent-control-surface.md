@@ -222,9 +222,16 @@ wsh block open --view <term|web|preview|edit|agent>
 wsh tab list     [--workspace <id>] [--json]
 wsh tab create   [--workspace <id>] [--name <s>] [--activate] [--wait] [--json]
 wsh tab activate <tabid> [--wait] [--json]
+wsh block shot   <block|this> [--out <name>.png] [--max-bytes 8388608] [--json]
+wsh block close  <block|this> [--force] [--wait] [--wait-ms N] [--json]
 ```
 
-Nothing here writes user data; it only observes and changes UI structure.
+Nothing here writes user data: it observes, changes UI structure, and captures
+pixels. Two writes need the `--force` override — closing a `preview/edit/aifilediff`
+block (may hold unsaved state the backend cannot see) and closing a tab's last
+block (would leave an empty tab). `block shot --out` only writes under
+`<data-dir>/agent-shots/`; the shot of a non-active tab carries the
+`tab-not-active` warning (the frontend rect may be stale).
 
 `ui active` returns **two separate objects**, because the interesting case is that
 they differ (`self` = the calling block, from `WAVETERM_BLOCKID`; `active` = the

@@ -177,10 +177,10 @@ func Commands() []Command {
 			},
 		},
 		{
-			Cmd:   "block close",
-			Scope: "navigate",
+			Cmd:     "block close",
+			Scope:   "navigate",
 			Summary: "Close one block through the same backend path the UI uses (delete + queued layout remove).",
-			Flags: []string{"<block|this>", "--force", "--wait", "--wait-ms <ms>", "--json"},
+			Flags:   []string{"<block|this>", "--force", "--wait", "--wait-ms <ms>", "--json"},
 			Notes: []string{
 				"Refused without --force for preview/edit/aifilediff blocks (they may hold unsaved state) and for the last block of a tab (it would leave an empty tab).",
 				"syncState: db-only = deleted; layout-queued = deleted but the frontend has not dropped it yet; layout-applied = gone from the screen.",
@@ -188,14 +188,15 @@ func Commands() []Command {
 			},
 		},
 		{
-			Cmd:   "block shot",
-			Scope: "observe",
+			Cmd:     "block shot",
+			Scope:   "observe",
 			Summary: "Capture one block as a PNG (width/height included); returns a data url or writes --out <file>.",
-			Flags: []string{"<block|this>", "--out <file>", "--max-bytes <n>", "--json"},
+			Flags:   []string{"<block|this>", "--out <name>.png", "--max-bytes <n>", "--json"},
 			Notes: []string{
 				"The block must be in a rendered tab; if the route is unavailable, run tab activate first.",
 				"Known frontend bug: a tab with a single block captures the whole tab container, not the block rectangle.",
-				"Prefer --out for big screenshots: a base64 data url floods the context.",
+				"Prefer --out for big screenshots: a base64 data url floods the context. --out takes a bare file name; the PNG lands under <data-dir>/agent-shots and the path comes back in `path`.",
+				"The command is observe-scope, so outfile cannot leave the agent-shots directory.",
 			},
 		},
 		{

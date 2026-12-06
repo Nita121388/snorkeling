@@ -49,10 +49,14 @@
 
 ---
 
-## 4. 前端路由调用必须可注入
+## 4. 前端路由调用必须可注入，且只能从 agentcontrol 发
 
-ACS 需要读前端真相（焦点块 `getfocusedblockdata`、终端回滚 `termgetscrollbacklines`），
-走 `wshrpc.RpcOpts{Route: wshutil.MakeTabRouteId(tabId)}`。
+ACS 需要读前端真相（焦点块 `getfocusedblockdata`、终端回滚 `termgetscrollbacklines`、块截屏
+`captureblockscreenshot`），走 `wshrpc.RpcOpts{Route: wshutil.MakeTabRouteId(tabId)}`。
+
+**wshserver 不能 import wshclient**（wshclient 反向 import wshserver 的 `WshServer` 结构体，成环）：
+凡是要路由到 electron/tab 的编排（如 `blockshot` 的 tab 路由）必须放 `pkg/agentcontrol`，
+wshserver 只留一行转调（`block_commands.go` 先例）。
 
 **`wshclient.GetBareRpcClient()` 在测试进程里会 panic**（`WshRouter` 未初始化），因此这类调用
 必须收成包级变量以便替换：
@@ -60,6 +64,7 @@ ACS 需要读前端真相（焦点块 `getfocusedblockdata`、终端回滚 `term
 ```go
 var focusedBlockDataFn = func(tabId string) (*wshrpc.FocusedBlockData, error) { ... }
 var termScrollbackFn   = func(tabId string, data wshrpc.TermScrollbackData) (*..., error) { ... }
+var captureBlockShotFn = func(tabId, blockId string) (string, error) { ... }
 ```
 
 新增第 3 条前端路由调用时照此办理；不要在 `agentcontrol` 里直接硬调 `GetBareRpcClient()`。
@@ -82,6 +87,12 @@ var termScrollbackFn   = func(tabId string, data wshrpc.TermScrollbackData) (*..
 - `block open --wait`：轮询 `wcore.LayoutAppliedToFrontend` = 布局动作队列排空 **且** `leaforder` 含该块。
   **不能用 `tab.BlockIds` 含该块作为判据**：后端写完行就成立，前端可能还没消费动作
   （2026-11-08 实测 `BlockIds=4` 而 `leaforder=1`）。
+- `block close --wait`（F-1205）：关块方向的判据是 `agentcontrol.layoutRemoveApplied` =
+  队列排空 **且** leaforder 与 `tab.BlockIds` 均已不含该块（`LayoutAppliedToFrontend` 在关块后
+  必然为 false，不能复用）。
+- **关块护栏（后端只看得到视图与块数）**：`preview/edit/aifilediff` 与「tab 最后一块」默认
+  `E_CONFLICT`，都要 `--force` 放行并回 warning——界面 × 按钮的 `confirmClose` 后端看不到，
+  宁可拒绝也不静默丢未保存内容。
 - 三态：`db-only`（未 `--wait`）/ `layout-queued`（超时，写入成功但前端未应用，带 `layout-not-applied`）/
   `layout-applied`。把未渲染的情况报成 `layout-applied` 等于对 Agent 说谎。
 - 超时进 `warnings`，**不报错**（写入已经成功）。
@@ -104,7 +115,8 @@ CLI 必须把 `Code` 映射成稳定退出码，`--json` 时输出结构化错�
 3. CLI 放 `cmd/wsh/cmd/wshcmd-<area>.go`，`--json` + `--timeout` 与既有命令一致。
 4. `node scripts/run-task.mjs generate` 刷新 `wshclient` / `gotypes.d.ts` / `wshclientapi.ts`
    （**只允许新增行**；出现删除说明手改了生成物或改坏了既有类型）。
-5. 广告到 `pkg/agentcap`（`GuideText` / `ExternalAgentPrompt`）——不可发现的命令等于不存在。
+5. 广告到 `pkg/agentcap`（`GuideText` / `ExternalAgentPrompt`）——不可发现的命令等于不存在；
+   `agentcap_test.go` 的 `TestXxxCommandsAreDiscoverable` 系列守着（F-1205 补齐 block shot/close 时加的）。
 6. 改动了线上形状 → 更新 `pkg/agentcontrol/testdata/*.golden.json`。
 7. 纯逻辑单测 + DB fixture 测试（`ui_e2e_test.go` 的 `setupUIStore` 模式）+ 低成本 golden。
 

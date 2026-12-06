@@ -123,6 +123,22 @@ Observing And Navigating The UI (read-only except structure changes)
                               layout-queued (wait timed out: written, the frontend has NOT applied it),
                               layout-applied (frontend consumed the action and the block is in its
                               layout leaf order). Do not treat layout-queued as "on screen".
+- wsh block shot <block|this> --out <name>.png --json
+                              -> captures one block as a PNG (width/height/bytes included).
+                              Without --out the result is a data:image/png;base64 url capped by
+                              --max-bytes (default 8 MiB); prefer --out so a big shot does not
+                              flood the context. --out is a bare file name: the PNG is written
+                              under <data-dir>/agent-shots and the path comes back (observe
+                              scope must not write outside the app data dir). The block must be
+                              in a rendered tab; if the route is unavailable, run
+                              wsh tab activate <tabid> first. warnings[tab-not-active] means
+                              the captured rect may be stale.
+- wsh block close <block|this> [--force] [--wait] --json
+                              -> closes one block through the same backend path the UI uses.
+                              Refused without --force for preview/edit/aifilediff blocks (they
+                              may hold unsaved state the backend cannot see) and for the last
+                              block of a tab (it would leave an empty tab behind). syncState has
+                              the same meaning as block open; only layout-applied means gone.
 - wsh tab list|create|activate [--wait] --json -> tab management. --wait polls the backend
   Workspace.ActiveTabId, never a frontend claim.
 
@@ -474,6 +490,9 @@ Rules:
   to inspect a block instead of guessing.
 - Use wsh block open / wsh tab create to navigate; check syncState (layout-queued means
   the frontend has not applied it yet).
+- Use wsh block shot to capture a block as a PNG (pass --out <name>.png for big shots), and
+  wsh block close to close a block; closing a preview/edit/aifilediff block or the last
+  block of a tab needs --force.
 - Use wsh agent card get for a session card, and wsh agent card set to write it;
   writes are dry-run unless --yes and require --expected-hash, and never overwrite
   a user-authored title/property without --force.

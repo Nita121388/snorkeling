@@ -39,11 +39,11 @@ var (
 	blockMetaSets []string
 	blockMetaFlag string
 
-	blockShotOut       string
-	blockShotMaxBytes   int
-	blockCloseForce     bool
-	blockCloseWait      bool
-	blockCloseWaitMs    int
+	blockShotOut      string
+	blockShotMaxBytes int
+	blockCloseForce   bool
+	blockCloseWait    bool
+	blockCloseWaitMs  int
 )
 
 var blockCmd = &cobra.Command{
@@ -92,7 +92,7 @@ func init() {
 	blockOpenCmd.Flags().StringVar(&blockConn, "conn", "", "meta.connection")
 	blockOpenCmd.Flags().StringArrayVar(&blockMetaSets, "meta", nil, "extra meta key=value (repeatable)")
 
-	blockShotCmd.Flags().StringVar(&blockShotOut, "out", "", "write the PNG to this file (and return the path) instead of printing a data url")
+	blockShotCmd.Flags().StringVar(&blockShotOut, "out", "", "bare file name; writes <data-dir>/agent-shots/<name> and returns the path instead of a data url")
 	blockShotCmd.Flags().IntVar(&blockShotMaxBytes, "max-bytes", 0, "data-url cap in bytes (default 8 MiB; file writes are not capped)")
 	blockCloseCmd.Flags().BoolVar(&blockCloseForce, "force", false, "override the unsaved-view and last-block guards")
 	blockCloseCmd.Flags().BoolVar(&blockCloseWait, "wait", false, "wait until the block disappears from the layout")
@@ -144,7 +144,7 @@ func blockShotRun(cmd *cobra.Command, args []string) (rtnErr error) {
 		BlockId:  blockId,
 		OutFile:  strings.TrimSpace(blockShotOut),
 		MaxBytes: blockShotMaxBytes,
-	}, blockRpcOpts())
+	}, &wshrpc.RpcOpts{Timeout: rpcWaitTimeout(0)})
 	if err != nil {
 		return err
 	}
@@ -173,12 +173,16 @@ func blockCloseRun(cmd *cobra.Command, args []string) (rtnErr error) {
 	if err != nil {
 		return err
 	}
+	waitMs := 0
+	if blockCloseWait {
+		waitMs = blockCloseWaitMs
+	}
 	res, err := wshclient.BlockCloseCommand(RpcClient, wshrpc.BlockCloseRequest{
 		BlockId: blockId,
 		Force:   blockCloseForce,
 		Wait:    blockCloseWait,
 		WaitMs:  blockCloseWaitMs,
-	}, blockRpcOpts())
+	}, &wshrpc.RpcOpts{Timeout: rpcWaitTimeout(waitMs)})
 	if err != nil {
 		return err
 	}

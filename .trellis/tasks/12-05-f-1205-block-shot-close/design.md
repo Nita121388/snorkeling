@@ -64,13 +64,20 @@ type BlockCloseResult struct {
 | 关 preview/edit/aifilediff 未带 --force | `E_CONFLICT` | view %q may hold unsaved state; re-run with --force |
 | 关最后一个块未带 --force | `E_CONFLICT` | last block in tab; switch tab or pass --force |
 | 截图回包超 MaxBytes（未给 --out） | `E_USAGE` | screenshot too large (%d bytes); pass --out to write a file |
-| 前端无渲染路由（块在不可见 tab） | `E_NOT_FOUND` | tab route unavailable; run `wsh tab activate <tabid>` first |
+| 前端无渲染路由（块在不可见 tab） | `E_NO_ROUTE` | tab route unavailable; run `wsh tab activate <tabid>` first |
 
-## 关闭块为什么不复用 wshserver.DeleteBlockCommand
+## 关闭块为什么下沉到 wcore
 
-`DeleteBlockCommand` 是 wshserver 方法，agentcontrol 不能反向 import。三处重复逻辑（DB 删 + enqueue layout remove +
-发 update 事件）在本包内**只写一份**：`agentcontrol.deleteBlockAndQueue`，由 `blockclose` 使用；
-`wshserver.DeleteBlockCommand` 保持原样不动（本包白名单也不含 wshserver.go，避免扩大回归面）。
+`DeleteBlockCommand` 是 wshserver 方法，agentcontrol 不能反向 import；但把「DB 删 + enqueue layout remove +
+发 update 事件」抄进 agentcontrol 会违反 ACS 契约 §1 硬规则 2（这套组合必须留在 wcore，否则事件顺序会与
+UI 路径漂移）。收尾时按 check 意见改成 `wcore.DeleteBlockAndQueueRemove(ctx, blockId, tabId)`：
+`wshserver.DeleteBlockCommand` 与 `blockclose` 共用一份，入队失败降级为日志（DB 行已删，不能报失败）。
+
+## 截图落盘边界（check 后补）
+
+`blockshot` 是 observe 档（只读定义），`--out` 不能变成任意路径写：只接受裸文件名，
+实际写到 `<DataHome>/agent-shots/<name>`，结果回绝对路径。路径分隔符、`..`、绝对路径一律 `E_USAGE`。
+非激活 tab 的块回 `tab-not-active` warning（rect 可能是陈旧值）。
 
 ## 同步状态
 

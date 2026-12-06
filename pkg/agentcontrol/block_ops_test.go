@@ -17,10 +17,10 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/wavetermdev/waveterm/pkg/wavebase"
-	"github.com/wavetermdev/waveterm/pkg/wcore"
 	"github.com/google/uuid"
+	"github.com/wavetermdev/waveterm/pkg/wavebase"
 	"github.com/wavetermdev/waveterm/pkg/waveobj"
+	"github.com/wavetermdev/waveterm/pkg/wcore"
 	"github.com/wavetermdev/waveterm/pkg/wshrpc"
 	"github.com/wavetermdev/waveterm/pkg/wstore"
 )
@@ -102,9 +102,9 @@ func newBlockOpsFixture(t *testing.T, views ...string) *blockOpsFixture {
 	leaves := make([]waveobj.LeafOrderEntry, 0, len(blockIds))
 	for _, id := range blockIds {
 		if err := wstore.DBInsert(ctx, &waveobj.Block{
-			OID:       id,
+			OID:        id,
 			ParentORef: waveobj.MakeORef(waveobj.OType_Tab, f.tabId).String(),
-			Meta:      waveobj.MetaMapType{waveobj.MetaKey_View: f.blocks[id]},
+			Meta:       waveobj.MetaMapType{waveobj.MetaKey_View: f.blocks[id]},
 		}); err != nil {
 			t.Fatal(err)
 		}
@@ -178,15 +178,19 @@ func TestBlockShotWritesFileInsteadOfDataUrl(t *testing.T) {
 	captureBlockShotFn = func(_, _ string) (string, error) { return pngDataUrl(t, 4, 3), nil }
 	t.Cleanup(func() { captureBlockShotFn = prev })
 
-	out := filepath.Join(t.TempDir(), "block.png")
-	res, err := CaptureBlockShot(context.Background(), wshrpc.BlockShotRequest{BlockId: blockId, OutFile: out})
+	// outfile is a bare name; the handler pins it under <DataHome>/agent-shots
+	res, err := CaptureBlockShot(context.Background(), wshrpc.BlockShotRequest{BlockId: blockId, OutFile: "block.png"})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	if res.DataUrl != "" {
 		t.Fatal("expected dataurl to be empty when writing a file")
 	}
-	data, rerr := os.ReadFile(out)
+	wantDir := filepath.Join(wavebase.GetWaveDataDir(), "agent-shots")
+	if filepath.Dir(res.Path) != wantDir {
+		t.Fatalf("expected the shot under %q, got %q", wantDir, res.Path)
+	}
+	data, rerr := os.ReadFile(res.Path)
 	if rerr != nil {
 		t.Fatalf("expected file to exist: %v", rerr)
 	}
@@ -195,6 +199,60 @@ func TestBlockShotWritesFileInsteadOfDataUrl(t *testing.T) {
 	}
 	if res.Bytes != len(data) {
 		t.Fatalf("expected bytes=%d, got %d", len(data), res.Bytes)
+	}
+}
+
+func TestBlockShotRefusesOutFileOutsideAgentShots(t *testing.T) {
+	f := newBlockOpsFixture(t, "term")
+	blockId := f.firstBlockId()
+	prev := captureBlockShotFn
+	captureBlockShotFn = func(_, _ string) (string, error) { return pngDataUrl(t, 4, 3), nil }
+	t.Cleanup(func() { captureBlockShotFn = prev })
+
+	// blockshot is observe-scope: an outfile must never escape agent-shots
+	for _, bad := range []string{"../evil.png", "sub/x.png", `C:\evil.png`, "..", "a/../../b.png"} {
+		_, err := CaptureBlockShot(context.Background(), wshrpc.BlockShotRequest{BlockId: blockId, OutFile: bad})
+		ce, ok := err.(*Error)
+		if !ok || ce.Code != CodeUsage {
+			t.Fatalf("outfile %q: expected E_USAGE, got %v", bad, err)
+		}
+	}
+}
+
+func TestBlockShotWarnsWhenTabIsNotActive(t *testing.T) {
+	f := newBlockOpsFixture(t, "term", "web")
+	ctx := context.Background()
+	// make a different tab the workspace's active tab
+	otherTabId := uuid.New().String()
+	otherLayoutId := uuid.New().String()
+	empty := []waveobj.LayoutActionData{}
+	if err := wstore.DBInsert(ctx, &waveobj.LayoutState{OID: otherLayoutId, PendingBackendActions: &empty}); err != nil {
+		t.Fatal(err)
+	}
+	if err := wstore.DBInsert(ctx, &waveobj.Tab{OID: otherTabId, Name: "other", LayoutState: otherLayoutId}); err != nil {
+		t.Fatal(err)
+	}
+	ws, werr := wstore.DBMustGet[*waveobj.Workspace](ctx, f.wsId)
+	if werr != nil {
+		t.Fatal(werr)
+	}
+	ws.TabIds = append(ws.TabIds, otherTabId)
+	ws.ActiveTabId = otherTabId
+	if uerr := wstore.DBUpdate(ctx, ws); uerr != nil {
+		t.Fatal(uerr)
+	}
+	t.Cleanup(func() { _ = wstore.DBDelete(ctx, waveobj.OType_Tab, otherTabId) })
+
+	prev := captureBlockShotFn
+	captureBlockShotFn = func(_, _ string) (string, error) { return pngDataUrl(t, 4, 3), nil }
+	t.Cleanup(func() { captureBlockShotFn = prev })
+
+	res, err := CaptureBlockShot(ctx, wshrpc.BlockShotRequest{BlockId: f.firstBlockId()})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !containsWarning(res.Warnings, "tab-not-active") {
+		t.Fatalf("expected tab-not-active warning, got %#v", res.Warnings)
 	}
 }
 

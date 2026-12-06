@@ -448,6 +448,34 @@ func DeleteBlock(ctx context.Context, blockId string, recursive bool) error {
 	return nil
 }
 
+// DeleteBlockAndQueueRemove deletes a block, queues the frontend layout remove
+// action for its tab, and sends the pending update events. This is the
+// "DB write + event" combination, so it stays in wcore: the shellcontroller
+// path (wshserver.DeleteBlockCommand) and the ACS blockclose path must share a
+// single implementation or their event order drifts. Returns the number of
+// blocks left in the tab.
+//
+// A queue failure is degraded, not fatal: the DB row is already gone by then, so
+// returning an error would report a failure for a deletion that happened.
+func DeleteBlockAndQueueRemove(ctx context.Context, blockId, tabId string) (int, error) {
+	ctx = waveobj.ContextWithUpdates(ctx)
+	if err := DeleteBlock(ctx, blockId, true); err != nil {
+		return -1, fmt.Errorf("error deleting block: %w", err)
+	}
+	if err := QueueLayoutActionForTab(ctx, tabId, waveobj.LayoutActionData{
+		ActionType: LayoutActionDataType_Remove,
+		BlockId:    blockId,
+	}); err != nil {
+		log.Printf("DeleteBlockAndQueueRemove: queueing layout remove for block %q: %v", blockId, err)
+	}
+	wps.Broker.SendUpdateEvents(waveobj.ContextGetUpdatesRtn(ctx))
+	tab, err := wstore.DBGet[*waveobj.Tab](ctx, tabId)
+	if err != nil || tab == nil {
+		return 0, nil
+	}
+	return len(tab.BlockIds), nil
+}
+
 // returns the updated block count for the parent object
 func deleteBlockObj(ctx context.Context, blockId string) (int, error) {
 	return wstore.WithTxRtn(ctx, func(tx *wstore.TxWrap) (int, error) {
