@@ -1,4 +1,19 @@
-# HANDOFF — 接手必读（2026-12-05 更新）
+# HANDOFF — 接手必读（2026-12-06 更新）
+
+## 2026-12-06 晚：`N-1205` SSH wsh 安装提速 Phase 1 两包 + ConnMonitor 既有红，已全部完成（prove 5/5、4/4、2/2 绿，G7 待 nita）
+
+- **范围**：`design/plans/ssh-wsh-install-speedup-2026-12-05.md` Phase 1（不上 Phase 2 的 wsh-remote 裁剪/Taskfile/前端）。按 loop 门链拆 2 包 + 1 个顺手小包，各自独立 commit：
+
+| 包 | commit | 内容 | 证据 |
+|---|---|---|---|
+| `N-1205-wsh-sftp-pipeline`（bug P1） | `03df68d82` | SFTP 进度统计移到 input 侧 `progressReader`（实现 `Size()` 触发 `*sftp.File.ReadFrom` 并发窗口；`sftp.UseConcurrentWrites(true)`+`MaxConcurrentRequestsPerFile(64)`）；POSIX `not-installed gzip` 标记零额外 RTT 协商 + `gzip -dc` 流式；Windows 缓存 `.gz` 流式上传（失败自动回退未压缩）+ `BuildWindowsWshGzipInstallScripts`（GZipStream 单趟解压+SHA256，去 `Get-FileHash` 二次全盘读）；平台探测 3 次串行→1 次透传、去掉 `probeWindowsConnServerStart` 独立 PS 会话、Windows prepare 改 SFTP `MkdirAll`、`CleanupRemoteWshTemp` 移出上传热路径后台异步 | prove **5/5**；新增单测 19（pkg/remote 13 含 `io.ReaderFrom` 命中断言 + conncontroller 4 + shellutil 2）；gzip 实测 linux 18,604,216→7,418,551B / windows 19,056,128→7,546,437B（-60%） |
+| `N-1205-wsh-proto-decouple`（bug P1） | `3f95f0c7e` | `wavebase.WshRemoteProtocolVersion`/`MinCompatible...`（仅协议破坏性变更时递增）；`wsh version --proto` 单行 `wsh-proto <n>`（裸 `wsh version` 精确 2-token 零改动）；`IsWshVersionUpToDateWithProto`（proto≥min 即 up-to-date，无/坏 proto 回退 semver；`WAVETERM_WSHFORCEUPDATE` 语义不变；旧签名保留为委托）；两个启动模板 version 后追加 `--proto` 探测（stderr 抑制，老远端输出不变） | prove **4/4**；新增单测 7（cmd 2 含裸 version 契约锁 + conncontroller 5）；Pack1 回归绿 |
+| `N-1206-connmonitor-activity-clock`（bug P2） | `acbd0a166` | 修 Phase 1 基线核对时发现的**未登记既有红**：`MakeConnMonitor` 创建时不初始化 `LastActivityTime`（a45b8178c 只加测试）；单行补初始化，`checkConnection` 零值守卫保留 | prove **2/2**（conncontroller 整包全绿） |
+
+- **反复踩到的环境坑**：① 本机 `powershell -ExecutionPolicy Bypass -EncodedCommand`（生产 `PowerShellStdinCommand` 原样形态）在系统 commit 内存吃紧时会 25s+`0xFFFFFFFF` 崩溃，连未改动既有测试都红——约 40 分钟自愈，与 11-19 OOM 同源；遇到 shellutil 实机 PS 测试红先看 `FreeVirtualMemory`，别当回归。② python 脚本改文件时 CRLF 仓库要 `newline=''` 读写，否则混用默认换行会写出坏字面量并“假修复”。
+- **真机验证 skipped**：nita 2026-12-05「不用真机验证 本机性能不足」，`docs/project/verify-ledger.md` 已记两条 skipped 与将来要补的真机断言。
+- **G7 待 nita**：① 连一台 Windows + 一台 POSIX 远端，安装日志应见 `gzip-upload-selected`、`sftp-upload-complete duration_ms` 明显下降；② App 版本 bump 后连 proto=1 远端不再重传 wsh（`WAVETERM_WSHFORCEUPDATE=1` 仍强制）；③ 裸 `wsh version` 仍精确 `wsh v<ver>`。
+- **遗留**：loop 台账（`loop/LEDGER-2026-12.jsonl`/`loop/gates/_meta.json`）为引擎自写、与其它 agent 并发，未随包提交，建议收工随 chore(loop) 一并提交；`.trellis/tasks/12-06-*` 三目录待验收后 archive。
 
 ## 2026-12-05 晚：`F-1205-block-shot-close` 已完成实现（prove 5/5 绿，G7 待 nita）
 
