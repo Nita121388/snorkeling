@@ -1,0 +1,17 @@
+=== 红证 C1: go test ./pkg/agentgate/ -count=1（新包不存在） ===
+# github.com/wavetermdev/waveterm/pkg/agentgate [github.com/wavetermdev/waveterm/pkg/agentgate.test]
+pkg/agentgate/agentgate_test.go:18:9: undefined: readTermFileFn
+pkg/agentgate/agentgate_test.go:19:2: undefined: readTermFileFn
+pkg/agentgate/agentgate_test.go:28:21: undefined: readTermFileFn
+pkg/agentgate/agentgate_test.go:35:15: undefined: ReadTermSnapshot
+pkg/agentgate/agentgate_test.go:58:15: undefined: ReadTermSnapshot
+pkg/agentgate/agentgate_test.go:61:15: undefined: ReadTermSnapshot
+pkg/agentgate/agentgate_test.go:76:15: undefined: ReadTermSnapshot
+FAIL	github.com/wavetermdev/waveterm/pkg/agentgate [build failed]
+FAIL
+
+=== 红证 C2: go test ./pkg/agentcontrol/ -run "ReadBlock|ReadTerm|Truncate" -count=1（后台快照兜底未实现） ===
+--- FAIL: TestReadBlockTermBackendSnapshotFallback (0.00s)
+FAIL
+FAIL	github.com/wavetermdev/waveterm/pkg/agentcontrol	3.254s
+FAIL

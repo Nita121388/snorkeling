@@ -1,0 +1,17 @@
+=== 红证 C1: go test ./pkg/agentdispatch/ -count=1（waiting_user 态未实现） ===
+pkg/agentdispatch/agentdispatch_gate_test.go:43:41: undefined: StateWaitingUser
+pkg/agentdispatch/agentdispatch_gate_test.go:43:41: too many errors
+FAIL	github.com/wavetermdev/waveterm/pkg/agentdispatch [build failed]
+FAIL
+
+=== 红证 C2: go test ./pkg/agentgate/ -count=1（脚本执行器/诊断包未实现） ===
+pkg/agentgate/scripts_test.go:39:7: undefined: RunDetectorScript
+pkg/agentgate/scripts_test.go:57:7: undefined: RunDetectorScript
+FAIL	github.com/wavetermdev/waveterm/pkg/agentgate [build failed]
+FAIL
+
+=== 红证 C3: go test ./pkg/wshrpc/wshserver/ -run 门用例（发送门未实现） ===
+pkg/wshrpc/wshserver/agentsend_gate_probe_test.go:22:91: undefined: gateResumePollMs
+pkg/wshrpc/wshserver/agentsend_gate_probe_test.go:22:91: too many errors
+FAIL	github.com/wavetermdev/waveterm/pkg/wshrpc/wshserver [build failed]
+FAIL

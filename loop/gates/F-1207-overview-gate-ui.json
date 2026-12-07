@@ -1,0 +1,17 @@
+{
+  "g1": {
+    "at": "2026-12-07T15:16:41Z",
+    "by": "nita",
+    "verdict": "confirmed",
+    "prdHash": "580996d9b7b6"
+  },
+  "g2": {
+    "redProof": "loop/red/F-1207-overview-gate-ui.txt：vitest 3 文件 13 failed / 13 passed —— waiting_user phase/字段/label key 未定义（overview-card-send-gate 全红）、chip waiting_user 徽章与回执透传未实现（2 红红）、panel banner 三按钮未实现（3 红）",
+    "at": "2026-12-07T15:30:42Z"
+  },
+  "g5": {
+    "ok": true,
+    "executedAt": "2026-12-07T15:30:42Z",
+    "by": "compliance"
+  }
+}

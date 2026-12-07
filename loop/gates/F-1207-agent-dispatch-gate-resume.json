@@ -1,0 +1,17 @@
+{
+  "g1": {
+    "at": "2026-12-07T12:35:27Z",
+    "by": "nita",
+    "verdict": "confirmed",
+    "prdHash": "2276aeb7544a"
+  },
+  "g2": {
+    "redProof": "loop/red/F-1207-agent-dispatch-gate-resume.txt：C1 agentdispatch → build failed（undefined StateWaitingUser/SetGate/RequestResume）；C2 agentgate → build failed（undefined RunDetectorScript/FormatDiagnosticForAgent）；C3 wshserver → build failed（undefined gateProbeQuietMs/gateBlockedError/seams）",
+    "at": "2026-12-07T12:35:27Z"
+  },
+  "g5": {
+    "ok": true,
+    "executedAt": "2026-12-07T12:35:27Z",
+    "by": "compliance"
+  }
+}

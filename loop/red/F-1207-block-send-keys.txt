@@ -1,0 +1,8 @@
+=== 红证: go test ./pkg/agentcontrol/ -run "BlockSendKeys|SendBlockKeys|BlockKeys" -count=1（原语未实现） ===
+pkg/agentcontrol/block_keys_probe_test.go:17:6: undefined: SendBlockKeys
+pkg/agentcontrol/block_keys_probe_test.go:23:62: undefined: wshrpc.BlockSendKeysResult
+FAIL	github.com/wavetermdev/waveterm/pkg/agentcontrol [build failed]
+FAIL
+
+=== 红证: go test ./pkg/agentmcp/ -count=1（工具数 38→39 待更新） ===
+ok  	github.com/wavetermdev/waveterm/pkg/agentmcp	3.132s

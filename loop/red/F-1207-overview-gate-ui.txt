@@ -1,0 +1,7 @@
+=== 红证：三组 waiting_user 前端用例（F-1207 Pack 4 未实现） ===
+
+ Test Files  3 failed (3)
+      Tests  13 failed | 13 passed (26)
+   Start at  23:30:40
+   Duration  1.89s (transform 483ms, setup 35ms, collect 1.09s, tests 115ms, environment 690ms, prepare 179ms)
+

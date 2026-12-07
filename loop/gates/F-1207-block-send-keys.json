@@ -1,0 +1,17 @@
+{
+  "g1": {
+    "at": "2026-12-07T14:09:10Z",
+    "by": "nita",
+    "verdict": "confirmed",
+    "prdHash": "0ff1ae1f0fcc"
+  },
+  "g2": {
+    "redProof": "loop/red/F-1207-block-send-keys.txt：agentcontrol → build failed（undefined SendBlockKeys / wshrpc.BlockSendKeysResult）；agentmcp → expected 38 tools 现值即基线（新工具 snorkeling_block_keys 加入后应更新为 39）",
+    "at": "2026-12-07T14:10:44Z"
+  },
+  "g5": {
+    "ok": true,
+    "executedAt": "2026-12-07T14:10:44Z",
+    "by": "compliance"
+  }
+}

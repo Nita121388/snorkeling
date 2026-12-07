@@ -1,0 +1,17 @@
+{
+  "g1": {
+    "at": "2026-12-07T11:09:54Z",
+    "by": "nita",
+    "verdict": "confirmed",
+    "prdHash": "c1bd80da3638"
+  },
+  "g2": {
+    "redProof": "loop/red/F-1207-agent-gate-screen-rules.txt：go test ./pkg/agentgate/ → build failed（undefined: readTermFileFn / ReadTermSnapshot，新包不存在）；go test ./pkg/agentcontrol/ -run ReadBlock|ReadTerm|Truncate → FAIL TestReadBlockTermBackendSnapshotFallback（expected backend-snapshot source, got <nil>）",
+    "at": "2026-12-07T11:25:21Z"
+  },
+  "g5": {
+    "ok": true,
+    "executedAt": "2026-12-07T11:25:21Z",
+    "by": "compliance"
+  }
+}
