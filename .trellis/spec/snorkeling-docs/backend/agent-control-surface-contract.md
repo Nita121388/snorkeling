@@ -227,8 +227,11 @@ CLI 必须把 `Code` 映射成稳定退出码，`--json` 时输出结构化错�
      `scheduledTaskCreateArgs` 带 `block`/`hero`，写入前调
      `scheduler.ValidateSendTargetSpec`（与 CLI 同一实现）；run 走同一个 `RunTask`。
      新增 send 入口时**只改参数与校验，不另写一份目标判定**。
-  2. **wsh CLI + 外部 token（不是 agent 的主路径）**：`scheduledtask*` 不在
-     `pkg/agentscope/commandScopes`，按 `wshadapter.go` 规则「不在表内 = 外部
-     agent token 不可达」；`wsh scheduledtask create/run` 在 app 外会被拒，
-     app 内（`WAVETERM_JWT`）与 renderer RpcApi 可用。若未来要让 CLI 也开给 token，
-     先登记 scope（create≈data、run≈launch），再补 ACL 判据。
+  2. **wsh CLI + 外部 token（不是 agent 的主路径）**：`scheduledtask*` 已于
+     2026-12-07 登记进 `pkg/agentscope/commandScopes`（list=observe、create=data、
+     run=launch，包 `F-1207-agent-scope-mcp-surface`）；`wsh scheduledtask create/run`
+     持对应 scope token 可用。`wshadapter` 同日起对未登记命令 default-deny
+     （包 `N-1207-agent-scope-default-deny`）：外部 link 调表外命令一律
+     `E_FORBIDDEN` + 审计，`wshactivity` 走豁免；app 内（`WAVETERM_JWT`）不受影响。
+     新增任何外部可达命令必须同 commit 登记 scope，漏登会当场 `E_FORBIDDEN`
+     （回归保护：`TestAgentSurfaceRegistrationComplete` + `TestEveryToolCommandIsScoped`）。
