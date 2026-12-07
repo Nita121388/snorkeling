@@ -5,12 +5,15 @@ package agentcontrol
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/wavetermdev/waveterm/pkg/filestore"
 	"github.com/wavetermdev/waveterm/pkg/wavebase"
 	"github.com/wavetermdev/waveterm/pkg/waveobj"
 	"github.com/wavetermdev/waveterm/pkg/wshrpc"
@@ -164,8 +167,8 @@ func TestBuildUIActiveSelfDistinct(t *testing.T) {
 	s := uidSeedData(t, "uiactive")
 	stubFocused(t, func(tabId string) (*wshrpc.FocusedBlockData, error) {
 		return &wshrpc.FocusedBlockData{
-			BlockId:  "focused-blk",
-			ViewType: "term",
+			BlockId:   "focused-blk",
+			ViewType:  "term",
 			BlockMeta: waveobj.MetaMapType{waveobj.MetaKey_FrameTitle: "claude"},
 		}, nil
 	})
@@ -356,5 +359,128 @@ func TestReadBlockMissingBlock(t *testing.T) {
 	_, err := ReadBlock(context.Background(), wshrpc.BlockReadRequest{BlockId: "no-such-block"})
 	if err == nil {
 		t.Fatal("expected error for missing block")
+	}
+}
+
+// TestReadBlockTermBackendSnapshotFallback covers the agent-gate Pack 1 change:
+// when the frontend term route is unreachable, BlockRead must fall back to the
+// backend VT snapshot of BlockFile_Term (redacted) instead of returning nothing.
+func setupFilestore(t *testing.T) {
+	t.Helper()
+	setupUIStore(t)
+	filestoreOnce.Do(func() {
+		// setupUIStore's temp dir is removed by whichever test ran first;
+		// re-create the db dir so InitFilestore can create its database file.
+		if err := os.MkdirAll(filepath.Join(wavebase.DataHome_VarCache, wavebase.WaveDBDir), 0o700); err != nil {
+			t.Fatalf("mkdir wave db dir: %v", err)
+		}
+		if err := filestore.InitFilestore(); err != nil {
+			t.Fatalf("init filestore: %v", err)
+		}
+	})
+}
+
+var filestoreOnce sync.Once
+
+func TestReadBlockTermBackendSnapshotFallback(t *testing.T) {
+	setupFilestore(t)
+	ctx := context.Background()
+	blkId := uuid.NewString()
+	tabId := uuid.NewString()
+	t.Cleanup(func() {
+		_ = wstore.DBDelete(ctx, waveobj.OType_Block, blkId)
+		_ = wstore.DBDelete(ctx, waveobj.OType_Tab, tabId)
+	})
+	if err := wstore.DBInsert(ctx, &waveobj.Tab{OID: tabId, Name: "t", BlockIds: []string{blkId}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := wstore.DBInsert(ctx, &waveobj.Block{
+		OID:        blkId,
+		ParentORef: waveobj.MakeORef(waveobj.OType_Tab, tabId).String(),
+		Meta:       waveobj.MetaMapType{waveobj.MetaKey_View: "term"},
+		RuntimeOpts: &waveobj.RuntimeOpts{
+			TermSize: waveobj.TermSize{Rows: 10, Cols: 60},
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	// The frontend route is gone (background tab never mounted / FE restarted).
+	stubScrollback(t, func(tabId string, data wshrpc.CommandTermGetScrollbackLinesData) (*wshrpc.CommandTermGetScrollbackLinesRtnData, error) {
+		return nil, errors.New("term-route-unavailable")
+	})
+	// A background agent TUI wrote an interactive gate + a credential.
+	raw := []byte("\x1b[2J\x1b[HLogin required\r\nPaste your API key: sk-secretvalue123456\r\n")
+	if err := filestore.WFS.MakeFile(ctx, blkId, wavebase.BlockFile_Term, nil, wshrpc.FileOpts{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := filestore.WFS.WriteFile(ctx, blkId, wavebase.BlockFile_Term, raw); err != nil {
+		t.Fatal(err)
+	}
+
+	rtn, err := ReadBlock(ctx, wshrpc.BlockReadRequest{BlockId: blkId})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rtn.Payload["source"] != "backend-snapshot" {
+		t.Fatalf("expected backend-snapshot source, got %#v", rtn.Payload["source"])
+	}
+	if rtn.Payload["warning"] != nil {
+		t.Fatalf("backend snapshot must not raise term-route-unavailable, got %#v", rtn.Payload["warning"])
+	}
+	lines, _ := rtn.Payload["lines"].(string)
+	if !strings.Contains(lines, "Login required") {
+		t.Fatalf("expected rendered screen line, got %q", lines)
+	}
+	if strings.Contains(lines, "sk-secretvalue123456") {
+		t.Fatalf("credential leaked into snapshot: %q", lines)
+	}
+	if !strings.Contains(lines, "***") {
+		t.Fatalf("expected redacted marker, got %q", lines)
+	}
+	foundWarning := false
+	for _, w := range rtn.Warnings {
+		if w == "term-backend-snapshot" {
+			foundWarning = true
+		}
+	}
+	if !foundWarning {
+		t.Fatalf("expected term-backend-snapshot warning, got %#v", rtn.Warnings)
+	}
+}
+
+// TestReadBlockTermFallbackKeepsUnavailableWhenNoTermFile: no FE route AND no
+// term file output => the original term-route-unavailable behaviour is kept.
+func TestReadBlockTermFallbackKeepsUnavailableWhenNoTermFile(t *testing.T) {
+	setupUIStore(t)
+	ctx := context.Background()
+	blkId := uuid.NewString()
+	tabId := uuid.NewString()
+	t.Cleanup(func() {
+		_ = wstore.DBDelete(ctx, waveobj.OType_Block, blkId)
+		_ = wstore.DBDelete(ctx, waveobj.OType_Tab, tabId)
+	})
+	if err := wstore.DBInsert(ctx, &waveobj.Tab{OID: tabId, Name: "t", BlockIds: []string{blkId}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := wstore.DBInsert(ctx, &waveobj.Block{
+		OID:        blkId,
+		ParentORef: waveobj.MakeORef(waveobj.OType_Tab, tabId).String(),
+		Meta:       waveobj.MetaMapType{waveobj.MetaKey_View: "term"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	stubScrollback(t, func(tabId string, data wshrpc.CommandTermGetScrollbackLinesData) (*wshrpc.CommandTermGetScrollbackLinesRtnData, error) {
+		return nil, errors.New("term-route-unavailable")
+	})
+
+	rtn, err := ReadBlock(ctx, wshrpc.BlockReadRequest{BlockId: blkId})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rtn.Payload["warning"] != "term-route-unavailable" {
+		t.Fatalf("expected term-route-unavailable, got %#v", rtn.Payload["warning"])
+	}
+	if rtn.Payload["source"] != nil {
+		t.Fatalf("no term file => no backend-snapshot source, got %#v", rtn.Payload["source"])
 	}
 }

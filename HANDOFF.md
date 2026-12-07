@@ -1,5 +1,29 @@
 # HANDOFF — 接手必读（2026-12-06 更新）
 
+## 2026-12-07 晚：Agent TUI 启动门 Pack 1 已完成（prove 4/4 绿，G7 待 nita；Pack 2-4 在路上）
+
+> 总设计：`design/plans/agent-tui-startup-gate-and-control-2026-12-07.md`；本包 = §5 Pack 1。
+> nita 2026-12-07 指令：四包依次推进，D1-D5 全按推荐默认；做饭期间「全权处理不必问」。
+
+- **范围**：新建零依赖 `pkg/agentgate`（`agentgate.go` 类型与 `ReadTermSnapshot`（64KiB 有界尾部 + 首部残片对齐）；
+  `screen.go` 轻量 VT 还原器（SGR/OSC 剧离、CUP/CUD…、ED/EL/ECH、alt-screen 开关并清屏、回绕/滚屏、CJK 双宽+占位、
+  60 行上限、ContentHash）；`redact.go` 六类密钥抹除（`sk-`/Bearer/`api[ _-]?key=`/GitHub/Slack/AKIA/JWT/URL query，
+  反例锁定 git sha 不误伤）；`keys.go` 具名按键白名单（原始 ESC 序列一律拒收）；`rules.go` + `builtin/rules.json`
+  内置规则 + `<ConfigDir>/agent-gates/*.json` 热加载（stat-only，last-good 保留，用户同 id 覆盖内置，`disabled` 关内置）；
+  `policy.go` 硬锁（auth/trust/unknown 强制 ask_user，update/onboarding 需 `autoSkipKinds` 且 ≤2 步，Suggested 留痕））
+  + `pkg/agentcontrol/ui.go` `readTermBlock` 前端路由不可达时回退后端快照（`payload.source=backend-snapshot`，
+  行已脱敏；term 文件也无内容时保持原 `term-route-unavailable`）。
+- **判据 prove 4/4 绿**：agentgate 全包（44 例）/ agentcontrol ReadBlock·ReadTerm·Truncate 子集 / vet / `go build ./cmd/wsh/`。
+- **红证**：`loop/red/F-1207-agent-gate-screen-rules.txt`（包不存在 build failed + 兜底断言红）。
+- **既有红（非本包，勿当回归）**：`TestBuildUIActiveSelfDistinct` / `TestBuildUIActiveFocusedUnavailableDegrades`
+  在 macOS 本机 HEAD 即红（UI 焦点路由相关，Windows 主开发机绿）；判据已用 `-run` 子集规避。
+- **本包无 UI/交互面，不跑真机验证台**（纯后端 + 离线单测）。
+- **G7 待 nita**：验收打分；后续 Pack 2（agentdispatch waiting_user + 发送链接入 + 诊断包）、
+  Pack 3（BlockSendKeys）、Pack 4（Overview 前端）依同一门链推进。
+- **坑（回写给自己）**：filestore 有独立 globalDB，测试里要 `filestore.InitFilestore()`（wstore init 不够）；
+  且 `setupUIStore` 的临时目录会被首个测试的 cleanup 删掉，后开的 filestore DB 要重新 `MkdirAll` db 目录。
+  VT 滚屏时新末行必须 `make` 新 buffer（`copy` 切片头会让末两行别名同一 rune 数组）。
+
 ## 2026-12-07：新开/冷 Tab 黑屏两包已完成（prove 3/3 × 2 全绿，真机 G7 待 nita）
 
 > 设计（唯一技术来源）：`design/plans/new-tab-black-screen-fix-2026-12-07.md`（§1 本机日志实锤 4 类证据、

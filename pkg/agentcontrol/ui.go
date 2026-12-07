@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/wavetermdev/waveterm/pkg/agentgate"
 	"github.com/wavetermdev/waveterm/pkg/agentstatus"
 	"github.com/wavetermdev/waveterm/pkg/blockcontroller"
 	"github.com/wavetermdev/waveterm/pkg/remote/conncontroller"
@@ -239,6 +240,9 @@ func readTermBlock(ctx context.Context, rtn *wshrpc.BlockReadResult, blk *waveob
 	// Scrollback lives in the frontend tab route for this block's tab.
 	tabId, err := wstore.DBFindTabForBlockId(ctx, blk.OID)
 	if err != nil || tabId == "" {
+		if fillTermBackendSnapshot(ctx, rtn, blk, tail, maxBytes) {
+			return
+		}
 		rtn.Payload["lines"] = []string{}
 		rtn.Payload["warning"] = "term-route-unavailable"
 		rtn.Warnings = append(rtn.Warnings, "tab-unavailable")
@@ -251,6 +255,9 @@ func readTermBlock(ctx context.Context, rtn *wshrpc.BlockReadResult, blk *waveob
 		LastCommand: lastCommand,
 	})
 	if err != nil {
+		if fillTermBackendSnapshot(ctx, rtn, blk, tail, maxBytes) {
+			return
+		}
 		rtn.Payload["lines"] = []string{}
 		rtn.Payload["warning"] = "term-route-unavailable"
 		rtn.Warnings = append(rtn.Warnings, "term-route-unavailable")
@@ -268,6 +275,37 @@ func readTermBlock(ctx context.Context, rtn *wshrpc.BlockReadResult, blk *waveob
 	if rtn.Payload["warning"] == nil && truncated {
 		rtn.Warnings = append(rtn.Warnings, "truncated-bytes")
 	}
+}
+
+// fillTermBackendSnapshot is the BlockRead fallback for a term block whose
+// frontend tab route is unavailable (background tab never mounted, FE reloaded).
+// It renders BlockFile_Term into the current visible screen via agentgate
+// (redacted) and fills the payload. Returns false when the term file has no
+// content, in which case the caller keeps the original warning behaviour.
+func fillTermBackendSnapshot(ctx context.Context, rtn *wshrpc.BlockReadResult, blk *waveobj.Block, tail, maxBytes int) bool {
+	rows, cols := 0, 0
+	if blk.RuntimeOpts != nil {
+		rows = blk.RuntimeOpts.TermSize.Rows
+		cols = blk.RuntimeOpts.TermSize.Cols
+	}
+	snap, err := agentgate.ReadTermSnapshot(ctx, blk.OID, agentgate.DefaultTailBytes, rows, cols)
+	if err != nil || len(snap.Lines) == 0 {
+		return false
+	}
+	lines := snap.Lines
+	if len(lines) > tail {
+		lines = lines[len(lines)-tail:]
+	}
+	text, truncated, nbytes := truncateLines(lines, maxBytes)
+	rtn.Payload["lines"] = text
+	rtn.Payload["totallines"] = len(snap.Lines)
+	rtn.Payload["source"] = "backend-snapshot"
+	rtn.Payload["inaltscreen"] = snap.InAltScreen
+	rtn.Payload["contenthash"] = snap.ContentHash
+	rtn.Truncated = truncated
+	rtn.Bytes = nbytes
+	rtn.Warnings = append(rtn.Warnings, "term-backend-snapshot")
+	return true
 }
 
 func readFileBlock(ctx context.Context, rtn *wshrpc.BlockReadResult, blk *waveobj.Block, maxBytes int) {

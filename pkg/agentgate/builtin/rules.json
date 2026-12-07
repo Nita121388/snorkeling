@@ -1,0 +1,127 @@
+{
+  "version": 1,
+  "provider": "*",
+  "rules": [
+    {
+      "id": "generic-starting",
+      "priority": 150,
+      "match": {
+        "anyContains": [
+          "startup is still in progress",
+          "starting up",
+          "initializing",
+          "loading..."
+        ]
+      },
+      "result": {
+        "state": "starting",
+        "confidence": 0.9,
+        "summary": "TUI is still starting up"
+      }
+    },
+    {
+      "id": "generic-trust-prompt",
+      "priority": 120,
+      "match": {
+        "anyContains": [
+          "do you trust",
+          "trust this folder",
+          "trust the authors",
+          "workspace trust",
+          "trust this workspace"
+        ]
+      },
+      "result": {
+        "state": "blocked",
+        "kind": "trust_prompt",
+        "confidence": 0.9,
+        "summary": "Workspace/folder trust prompt",
+        "action": { "type": "ask_user" }
+      }
+    },
+    {
+      "id": "generic-auth-required",
+      "priority": 110,
+      "match": {
+        "anyContains": [
+          "sign in",
+          "log in",
+          "login required",
+          "authenticate",
+          "api key",
+          "oauth",
+          "not logged in",
+          "session expired",
+          "paste your"
+        ]
+      },
+      "result": {
+        "state": "blocked",
+        "kind": "auth_required",
+        "confidence": 0.9,
+        "summary": "Login / authentication required",
+        "action": { "type": "ask_user" }
+      }
+    },
+    {
+      "id": "generic-update-prompt",
+      "priority": 100,
+      "match": {
+        "anyContains": [
+          "update available",
+          "new version available",
+          "a new version of"
+        ]
+      },
+      "result": {
+        "state": "blocked",
+        "kind": "update_prompt",
+        "confidence": 0.85,
+        "summary": "CLI update prompt",
+        "action": { "type": "ask_user" }
+      }
+    },
+    {
+      "id": "generic-onboarding",
+      "priority": 90,
+      "match": {
+        "allContains": ["welcome to"],
+        "anyContains": ["choose", "select", "get started"]
+      },
+      "result": {
+        "state": "blocked",
+        "kind": "onboarding",
+        "confidence": 0.7,
+        "summary": "First-run onboarding prompt",
+        "action": { "type": "ask_user" }
+      }
+    },
+    {
+      "id": "generic-onboarding-theme",
+      "priority": 90,
+      "match": {
+        "anyContains": ["choose a theme", "select a theme", "help us improve"]
+      },
+      "result": {
+        "state": "blocked",
+        "kind": "onboarding",
+        "confidence": 0.8,
+        "summary": "First-run onboarding prompt",
+        "action": { "type": "ask_user" }
+      }
+    },
+    {
+      "id": "claude-ready-shortcuts-hint",
+      "priority": 10,
+      "provider": "claude",
+      "match": {
+        "allContains": ["? for shortcuts"]
+      },
+      "result": {
+        "state": "ready",
+        "confidence": 0.8,
+        "summary": "Claude Code input prompt visible"
+      }
+    }
+  ]
+}
