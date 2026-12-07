@@ -3,9 +3,9 @@
 
 import { RpcApi } from "@/app/store/wshclientapi";
 import * as electron from "electron";
-import * as path from "node:path";
 import { focusedBuilderWindow, getAllBuilderWindows } from "emain/emain-builder";
 import { globalEvents } from "emain/emain-events";
+import * as path from "node:path";
 import { sprintf } from "sprintf-js";
 import * as services from "../frontend/app/store/services";
 import { initElectronWshrpc, shutdownWshrpc } from "../frontend/app/store/wshrpcutil-base";
@@ -47,8 +47,20 @@ import {
     unameArch,
     unamePlatform,
 } from "./emain-platform";
-import { ensureHotSpareTab, setMaxTabCacheSize } from "./emain-tabview";
-import { getIsWaveSrvDead, getWaveSrvProc, getWaveSrvReady, reloadAllWaveWindows, runWaveSrv, setRespawnReloadHook } from "./emain-wavesrv";
+import {
+    ensureHotSpareTab,
+    getWaveTabViewByWebContentsId,
+    handleTabViewRendererGone,
+    setMaxTabCacheSize,
+} from "./emain-tabview";
+import {
+    getIsWaveSrvDead,
+    getWaveSrvProc,
+    getWaveSrvReady,
+    reloadAllWaveWindows,
+    runWaveSrv,
+    setRespawnReloadHook,
+} from "./emain-wavesrv";
 import {
     createBrowserWindow,
     createNewWaveWindow,
@@ -383,10 +395,7 @@ process.on("uncaughtException", (error) => {
     // every reconnect attempt into an "Uncaught Exception → quit" window flash.
     const msg = error?.message ?? "";
     const errCode = (error as NodeJS.ErrnoException)?.code;
-    if (
-        (errCode === "ECONNREFUSED" || errCode === "ECONNRESET" || errCode === "EPIPE") &&
-        msg.includes("127.0.0.1")
-    ) {
+    if ((errCode === "ECONNREFUSED" || errCode === "ECONNRESET" || errCode === "EPIPE") && msg.includes("127.0.0.1")) {
         console.log("Ignoring transient local-backend connection error:", errCode, msg);
         return;
     }
@@ -431,6 +440,16 @@ async function appMain() {
             reason: details?.reason,
             exitCode: details?.exitCode,
         });
+        // 渲染进程 OOM/崩溃不会销毁 WebContents：不清理的话这具僵尸会被当成
+        // 热备或缓存 Tab 交给用户（永久黑屏 + 整窗切 Tab 死锁，见 E1/E2）
+        try {
+            const tabView = getWaveTabViewByWebContentsId(webContents?.id);
+            if (tabView != null) {
+                handleTabViewRendererGone(tabView, details);
+            }
+        } catch (e) {
+            console.log("error handling render-process-gone", e);
+        }
     });
     electronApp.on("child-process-gone", (_event, details) => {
         console.log("child-process-gone", {
@@ -439,6 +458,22 @@ async function appMain() {
             exitCode: details?.exitCode,
             name: details?.name,
         });
+        if (details?.type === "GPU") {
+            // GPU 进程崩溃重启后，合成器可能留下一帧黑屏：延迟给所有活跃 Tab
+            // 触发一次轻量重绘（绝不能因为一个窗口异常拖砸其它窗口）
+            setTimeout(() => {
+                for (const waveWindow of getAllWaveWindows()) {
+                    try {
+                        const tabView = waveWindow.activeTabView;
+                        if (tabView?.webContents != null && !tabView.webContents.isDestroyed()) {
+                            tabView.webContents.invalidate();
+                        }
+                    } catch (e) {
+                        console.log("error invalidating tab view after GPU crash", e);
+                    }
+                }
+            }, 300);
+        }
     });
     // Set disableHardwareAcceleration as early as possible, if required.
     const launchSettings = getLaunchSettings();

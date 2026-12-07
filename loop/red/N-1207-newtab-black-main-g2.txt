@@ -1,0 +1,83 @@
+# G2 红证 — N-1207-newtab-black-main（包 A · 主进程视图生命周期）
+# 采集时间: 2026-12-07T10:36:46+08:00
+# 基线: 生产代码未改动（HEAD 3cb859c39）
+
+## C1 emain/emain-tabview-health.test.ts + emain/emain-window-init-prod.test.ts
+
+stdout | emain/emain-tabview-health.test.ts > WaveTabView 健康态与死亡语义 > loadFile 失败 → 标记为 dead（load-error 出口，不再让僵尸视图流入热备/缓存）
+stdout | emain/emain-tabview-health.test.ts > WaveTabView 健康态与死亡语义 > loadFile 失败 → 标记为 dead（load-error 出口，不再让僵尸视图流入热备/缓存）
+stdout | emain/emain-tabview-health.test.ts > did-fail-load 只杀主框架真失败（不误杀普通导航） > errorCode=-3 (ERR_ABORTED) 主框架取消 / 子框架失败 → 存活
+stdout | emain/emain-tabview-health.test.ts > did-fail-load 只杀主框架真失败（不误杀普通导航） > errorCode=-3 (ERR_ABORTED) 主框架取消 / 子框架失败 → 存活
+stdout | emain/emain-tabview-health.test.ts > did-fail-load 只杀主框架真失败（不误杀普通导航） > 主框架真失败（非 -3）→ 判死
+stdout | emain/emain-tabview-health.test.ts > did-fail-load 只杀主框架真失败（不误杀普通导航） > 主框架真失败（非 -3）→ 判死
+ × emain/emain-tabview-health.test.ts > WaveTabView 健康态与死亡语义 > markDead 让 initPromise / waveReadyPromise reject、isHealthy()=false，且不产生 unhandled rejection 17ms
+   → view.isHealthy is not a function
+   → getHotSpareTab is not a function
+ × emain/emain-tabview-health.test.ts > WaveTabView 健康态与死亡语义 > webContents.isCrashed() 为 true 时 isHealthy()=false 3ms
+   → view.isHealthy is not a function
+   → getHotSpareTab is not a function
+ × emain/emain-tabview-health.test.ts > WaveTabView 健康态与死亡语义 > loadFile 失败 → 标记为 dead（load-error 出口，不再让僵尸视图流入热备/缓存） 13ms
+   → expected undefined to be true // Object.is equality
+   → getHotSpareTab is not a function
+ × emain/emain-tabview-health.test.ts > did-fail-load 只杀主框架真失败（不误杀普通导航） > errorCode=-3 (ERR_ABORTED) 主框架取消 / 子框架失败 → 存活 4ms
+   → expected undefined to be false // Object.is equality
+   → getHotSpareTab is not a function
+ × emain/emain-tabview-health.test.ts > did-fail-load 只杀主框架真失败（不误杀普通导航） > 主框架真失败（非 -3）→ 判死 6ms
+   → expected undefined to be true // Object.is equality
+   → getHotSpareTab is not a function
+ × emain/emain-tabview-health.test.ts > HotSpareTab 僵尸清理与退避重建 > 热备 OOM 死亡后不再被 getSpareTab 复用，且 OOM 退避后重建健康热备 4ms
+   → getHotSpareTab is not a function
+   → getHotSpareTab is not a function
+ × emain/emain-tabview-health.test.ts > HotSpareTab 僵尸清理与退避重建 > 非 OOM 死亡退避 1000ms 重建 1ms
+   → getHotSpareTab is not a function
+   → getHotSpareTab is not a function
+ × emain/emain-tabview-health.test.ts > HotSpareTab 僵尸清理与退避重建 > getSpareTab 发现热备已不健康时丢弃并新建健康视图 1ms
+   → getHotSpareTab is not a function
+   → getHotSpareTab is not a function
+ × emain/emain-tabview-health.test.ts > wcvCache 僵尸驱逐 > 崩溃的缓存 Tab 会从缓存与窗口移除，并通知窗口恢复 7ms
+   → expected WaveTabView{ …(22) } to be undefined
+   → getHotSpareTab is not a function
+ × emain/emain-tabview-health.test.ts > wcvCache 僵尸驱逐 > getOrCreateWebViewForTab 命中僵尸缓存时不得复用，必须驱逐并冷建健康视图 8ms
+   → expected WaveTabView{ …(22) } not to be WaveTabView{ …(22) } // Object.is equality
+   → getHotSpareTab is not a function
+ × emain/emain-tabview-health.test.ts > wcvCache 僵尸驱逐 > handleTabViewRendererGone 幂等：同一个视图重复上报只清一次缓存 2ms
+   → handleTabViewRendererGone is not a function
+   → getHotSpareTab is not a function
+ × emain/emain-tabview-health.test.ts > 初始化期免 LRU 驱逐 > isInitializing=true 的视图即使超出缓存上限也不会被驱逐 17ms
+   → expected "spy" to not be called with arguments: [ 'tab-initing' ]
+   → getHotSpareTab is not a function
+ × emain/emain-tabview-health.test.ts > 后台节流开关（黑屏 vs 后台 CPU 的平衡） > positionTabOnScreen 关闭节流、positionTabOffScreen 恢复节流 3ms
+   → expected last "spy" call to have been called with [ true ]
+   → getHotSpareTab is not a function
+ × emain/emain-window-init-prod.test.ts > 生产环境初始化硬超时 (awaitTabInitStep) > promise 正常 resolve 时透传结果，并清掉超时定时器 16ms
+   → Cannot read properties of undefined (reading 'call')
+ × emain/emain-window-init-prod.test.ts > 生产环境初始化硬超时 (awaitTabInitStep) > promise 永不 settle 时在 undefinedms 后 reject，不再永久等待 2ms
+   → Cannot read properties of undefined (reading 'call')
+ × emain/emain-window-init-prod.test.ts > 生产环境初始化硬超时 (awaitTabInitStep) > 超时常量与既有 dev 常量分离（生产 15s ≠ dev 120s） 5ms
+   → expected undefined to be 15000 // Object.is equality
+ × emain/emain-window-init-prod.test.ts > initializeTab 先离屏、就绪后才上屏 > addChildView 时视图已在 (-15000,-15000)，wave-ready 之前从不 setBounds(0,0) 2ms
+   → expected "spy" to be called 1 times, but got 0 times
+ × emain/emain-window-init-prod.test.ts > initializeTab 先离屏、就绪后才上屏 > 窗口已销毁 / 视图在挂载前变不健康 → 抛错且不挂到窗口 7ms
+   → expected [Function] to throw error matching /unhealthy/ but got 'tabView.setBounds is not a function'
+ × emain/emain-window-init-prod.test.ts > setTabViewIntoWindow 成功前不改写 activeTabView > wave-ready 之前 activeTabView 仍是旧视图，就绪后才切并做 finalizePositioning 9ms
+   → expected { waveTabId: 'tab-new', …(13) } to be { waveTabId: 'tab-old', …(13) } // Object.is equality
+ × emain/emain-window-init-prod.test.ts > setTabViewIntoWindow 成功前不改写 activeTabView > 初始化失败 → 驱逐坏视图、保持旧视图在屏、向上抛错（供队列重试） 5ms
+   → expected { waveTabId: 'tab-broken', …(13) } to be { waveTabId: 'tab-old2', …(13) } // Object.is equality
+ × emain/emain-window-init-prod.test.ts > processActionQueue 不会因初始化失败锁死 > 首个 Tab 初始化超时 → 驱逐 + 重试一次 → 仍失败也不阻塞后续 Tab 切换 26ms
+   → expected 1 to be 2 // Object.is equality
+ × emain/emain-window-init-prod.test.ts > 崩溃自愈滑窗限流 > 同 Tab 10s 内最多自动恢复 2 次 4ms
+   → evaluateCrashRecovery is not a function
+⎯⎯⎯⎯⎯⎯ Failed Tests 22 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  emain/emain-tabview-health.test.ts > WaveTabView 健康态与死亡语义 > loadFile 失败 → 标记为 dead（load-error 出口，不再让僵尸视图流入热备/缓存）
+ FAIL  emain/emain-tabview-health.test.ts > did-fail-load 只杀主框架真失败（不误杀普通导航） > errorCode=-3 (ERR_ABORTED) 主框架取消 / 子框架失败 → 存活
+ FAIL  emain/emain-tabview-health.test.ts > did-fail-load 只杀主框架真失败（不误杀普通导航） > 主框架真失败（非 -3）→ 判死
+ FAIL  emain/emain-tabview-health.test.ts > WaveTabView 健康态与死亡语义 > loadFile 失败 → 标记为 dead（load-error 出口，不再让僵尸视图流入热备/缓存）
+ FAIL  emain/emain-tabview-health.test.ts > did-fail-load 只杀主框架真失败（不误杀普通导航） > errorCode=-3 (ERR_ABORTED) 主框架取消 / 子框架失败 → 存活
+ FAIL  emain/emain-tabview-health.test.ts > did-fail-load 只杀主框架真失败（不误杀普通导航） > 主框架真失败（非 -3）→ 判死
+ FAIL  emain/emain-window-init-prod.test.ts > initializeTab 先离屏、就绪后才上屏 > 窗口已销毁 / 视图在挂载前变不健康 → 抛错且不挂到窗口
+ FAIL  emain/emain-window-init-prod.test.ts > setTabViewIntoWindow 成功前不改写 activeTabView > 初始化失败 → 驱逐坏视图、保持旧视图在屏、向上抛错（供队列重试）
+ FAIL  emain/emain-window-init-prod.test.ts > processActionQueue 不会因初始化失败锁死 > 首个 Tab 初始化超时 → 驱逐 + 重试一次 → 仍失败也不阻塞后续 Tab 切换
+The latest test that might've caused the error is "首个 Tab 初始化超时 → 驱逐 + 重试一次 → 仍失败也不阻塞后续 Tab 切换". It might mean one of the following:
+The latest test that might've caused the error is "首个 Tab 初始化超时 → 驱逐 + 重试一次 → 仍失败也不阻塞后续 Tab 切换". It might mean one of the following:
+ Test Files  2 failed (2)
+      Tests  22 failed (22)

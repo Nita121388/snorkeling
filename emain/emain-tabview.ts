@@ -124,12 +124,19 @@ export class WaveTabView extends WebContentsView {
     createdTs: number; // ts milliseconds
     initPromise: Promise<void>;
     initResolve: () => void;
+    private initReject: (err: Error) => void;
     savedInitOpts: WaveInitOpts;
     waveReadyPromise: Promise<void>;
     waveReadyResolve: () => void;
+    private waveReadyReject: (err: Error) => void;
     isInitialized: boolean = false;
     isWaveReady: boolean = false;
     isDestroyed: boolean = false;
+    // 渲染进程 OOM/崩溃不会销毁 WebContents（isDestroyed() 仍为 false，"destroyed"
+    // 永不触发），必须自己记账：isDead 的视图不得再流入热备/缓存/屏幕
+    isDead: boolean = false;
+    // initializeTab 期间置 true：保护新视图不被 LRU 驱逐（驱逐一个未就绪视图 = 用户看到黑屏）
+    isInitializing: boolean = false;
     keyboardChordMode: boolean = false;
     resetChordModeTimeout: NodeJS.Timeout = null;
 
@@ -144,35 +151,141 @@ export class WaveTabView extends WebContentsView {
         this.createdTs = Date.now();
         this.isWaveAIOpen = false;
         this.savedInitOpts = null;
-        this.initPromise = new Promise((resolve, _) => {
+        this.initPromise = new Promise((resolve, reject) => {
             this.initResolve = resolve;
+            this.initReject = reject;
         });
-        this.initPromise.then(() => {
-            this.isInitialized = true;
-            console.log("tabview init", Date.now() - this.createdTs + "ms");
-        });
-        this.waveReadyPromise = new Promise((resolve, _) => {
+        // 影子 catch（两个）：
+        //   ① markDead 主动 reject 时，闲置的 HotSpareTab 不能把拒绝变成主进程的
+        //      UnhandledPromiseRejection；
+        //   ② `.then(...)` 会派生新 promise，拒绝会被转递下去 ——— 所以派生链自己也要
+        //      在拒绝分支上吞掉（否则 vitest/node 会报 unhandled rejection）。
+        this.initPromise.then(
+            () => {
+                this.isInitialized = true;
+                console.log("tabview init", Date.now() - this.createdTs + "ms");
+                // 预热完成：闲置（未激活、不在初始化中）恢复后台节流，避免热备白耗后台 CPU
+                if (!this.isActiveTab && !this.isInitializing) {
+                    this.setBackgroundThrottling(true);
+                }
+            },
+            () => {}
+        );
+        this.initPromise.catch(() => {});
+        this.waveReadyPromise = new Promise((resolve, reject) => {
             this.waveReadyResolve = resolve;
+            this.waveReadyReject = reject;
         });
-        this.waveReadyPromise.then(() => {
-            this.isWaveReady = true;
-        });
+        this.waveReadyPromise.then(
+            () => {
+                this.isWaveReady = true;
+            },
+            () => {}
+        );
+        this.waveReadyPromise.catch(() => {});
         const wcId = this.webContents.id;
         wcIdToWaveTabMap.set(wcId, this);
+        // 初始化期（含热备预热）关闭后台节流：高负载下被节流的离屏 tabview init
+        // 实测会飙到 22s~71s（E3），节流只该发生在闲置之后
+        this.setBackgroundThrottling(false);
         if (isDevVite) {
             // dev workaround: on some Windows machines Chromium fails to resolve `localhost` (DNS err vs ::1 / DoH),
             // causing appMain to crash with ERR_NAME_NOT_RESOLVED. Force IPv4 loopback so no DNS is involved.
             const devUrl = (process.env.ELECTRON_RENDERER_URL || "").replace(/\/\/localhost(?=[:/]|$)/, "//127.0.0.1");
-            this.webContents.loadURL(`${devUrl}/index.html`);
+            this.webContents.loadURL(`${devUrl}/index.html`).catch((err) => {
+                console.log("[error] tabview loadURL failed", err);
+                this.markDead("load-error");
+            });
         } else {
-            this.webContents.loadFile(path.join(getElectronAppBasePath(), "frontend", "index.html"));
+            this.webContents.loadFile(path.join(getElectronAppBasePath(), "frontend", "index.html")).catch((err) => {
+                console.log("[error] tabview loadFile failed", err);
+                this.markDead("load-error");
+            });
         }
         this.webContents.on("destroyed", () => {
             wcIdToWaveTabMap.delete(wcId);
             removeWaveTabView(this.waveTabId);
             this.isDestroyed = true;
         });
+        // -3 = ERR_ABORTED：正常导航取消（reload / 用户改道）不是加载失败，
+        // 子框架失败也不影响主页面 —— 只有主框架真失败才判死
+        this.webContents.on(
+            "did-fail-load",
+            (_e, errorCode: number, errorDescription: string, _url: string, isMainFrame: boolean) => {
+                if (!isMainFrame || errorCode === -3) {
+                    return;
+                }
+                console.log("[error] tabview did-fail-load", this.waveTabId, errorCode, errorDescription);
+                handleTabViewRendererGone(this, { reason: `did-fail-load:${errorCode}` });
+            }
+        );
+        this.webContents.on("render-process-gone", (_e, details: { reason?: string }) => {
+            handleTabViewRendererGone(this, details);
+        });
         this.setBackgroundColor(computeBgColor(fullConfig));
+    }
+
+    /**
+     * 视图是否还可信：未显式销毁、未判死、webContents 存活且未 crash。
+     * 渲染进程 OOM 后 Electron 不会销毁 WebContents，所以除了 isDestroyed
+     * 还必须看 isDead / isCrashed。
+     */
+    isHealthy(): boolean {
+        if (this.isDestroyed || this.isDead) {
+            return false;
+        }
+        const wc = this.webContents;
+        if (wc == null) {
+            return false;
+        }
+        try {
+            if (wc.isDestroyed()) {
+                return false;
+            }
+            if (typeof wc.isCrashed === "function" && wc.isCrashed()) {
+                return false;
+            }
+        } catch (e) {
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * 判死（幂等）：让未 settle 的 init/wave-ready promise reject，
+     * 这样等着它的 initializeTab / processActionQueue 能立即失败而不是永久挂起。
+     */
+    markDead(reason: string): void {
+        if (this.isDead) {
+            return;
+        }
+        this.isDead = true;
+        console.log("[error] tabview dead", this.waveTabId, reason);
+        const err = new Error(`tabview dead: ${reason}`);
+        try {
+            this.initReject?.(err);
+        } catch (e) {
+            // reject 已 settle 的 promise 是 no-op，这里只防意外
+        }
+        try {
+            this.waveReadyReject?.(err);
+        } catch (e) {
+            // 同上
+        }
+        try {
+            wcIdToWaveTabMap.delete(this.webContents?.id);
+        } catch (e) {
+            // ignore
+        }
+    }
+
+    /** 后台节流开关：true=允许节流（闲置），false=全速（初始化期/上屏） */
+    setBackgroundThrottling(enabled: boolean): void {
+        try {
+            this.webContents?.setBackgroundThrottling?.(enabled);
+        } catch (e) {
+            // 老 Electron / 特殊环境下可能没有该方法
+        }
     }
 
     get waveTabId(): string {
@@ -211,6 +324,8 @@ export class WaveTabView extends WebContentsView {
             return;
         }
         this.setBounds({ x: 0, y: 0, width: winBounds.width, height: winBounds.height });
+        // 上屏的视图需要全速渲染
+        this.setBackgroundThrottling(false);
     }
 
     positionTabOffScreen(winBounds: Rectangle) {
@@ -229,6 +344,8 @@ export class WaveTabView extends WebContentsView {
             width: winBounds.width,
             height: winBounds.height,
         });
+        // 离屏闲置的视图恢复节流，不再占后台 CPU
+        this.setBackgroundThrottling(true);
     }
 
     isOnScreen() {
@@ -246,7 +363,10 @@ export class WaveTabView extends WebContentsView {
     }
 }
 
-let MaxCacheSize = 10;
+// win32 下 10 个缓存 Tab + 1 个热备 = 最多 11 个完整 Chromium 渲染进程，
+// 在内存紧绷的主力机上会反复触发 OOM（E2）进而不断激活僵尸视图路径，
+// 所以默认下调；`window:maxtabcachesize` 配置项仍然具有最高优先级
+let MaxCacheSize = unamePlatform === "win32" ? 6 : 10;
 const wcvCache = new Map<string, WaveTabView>();
 
 export function setMaxTabCacheSize(size: number) {
@@ -268,6 +388,10 @@ function tryEvictEntry(waveTabId: string): boolean {
         return false;
     }
     if (tabView.isActiveTab) {
+        return false;
+    }
+    // 正在初始化的视图不能驱逐（正在 wave-init 的渲染器被杀 = 用户看到黑屏）
+    if (tabView.isInitializing) {
         return false;
     }
     const lastUsedDiff = Date.now() - tabView.lastUsedTs;
@@ -314,6 +438,17 @@ export function clearTabCache() {
 // returns [tabview, initialized]
 export async function getOrCreateWebViewForTab(waveWindowId: string, tabId: string): Promise<[WaveTabView, boolean]> {
     let tabView = getWaveTabView(tabId);
+    if (tabView != null && !tabView.isHealthy()) {
+        // 渲染进程已死但 WebContents 未销毁：复用 = 永久黑屏（E2），必须驱逐后冷建
+        console.log("[error] cached tabview unhealthy, evicting and recreating", tabId);
+        evictBrokenTabView(tabId, tabView);
+        try {
+            tabView.destroy();
+        } catch (e) {
+            console.log("[error] destroying unhealthy tabview failed", e);
+        }
+        tabView = null;
+    }
     if (tabView) {
         return [tabView, true];
     }
@@ -385,7 +520,79 @@ function removeWaveTabView(waveTabId: string): void {
     wcvCache.delete(waveTabId);
 }
 
+/**
+ * 驱逐一个坏掉的缓存视图（初始化失败回滚 / 崩溃清理共用）。
+ * 只在缓存里还是同一个实例时才删，避免误删已被替换的新视图。
+ */
+export function evictBrokenTabView(waveTabId: string, tabView: WaveTabView): void {
+    if (waveTabId == null) {
+        return;
+    }
+    if (wcvCache.get(waveTabId) === tabView) {
+        wcvCache.delete(waveTabId);
+    }
+}
+
 let HotSpareTab: WaveTabView = null;
+
+// 热备重建退避：OOM 死亡后立即重建会加剧内存压力（刚 OOM 就再造一个完整渲染进程）
+const HotSpareRebuildDelayMs = 1000;
+const HotSpareOomRebuildDelayMs = 3000;
+
+function scheduleHotSpareRebuild(delayMs: number): void {
+    setTimeout(() => {
+        getFullConfigCached()
+            .then((fullConfig) => ensureHotSpareTab(fullConfig))
+            .catch((e) => {
+                console.log("[error] hot spare rebuild failed", e);
+            });
+    }, delayMs);
+}
+
+/**
+ * 渲染进程死亡 / 主框架加载失败的统一清理入口（幂等）。
+ *
+ * - 死的是 HotSpareTab：摘掉槽位、销毁、退避重建（OOM 退避更久）
+ * - 死的是 wcvCache 里的 Tab：驱逐并通知所属窗口（窗口自己决定要不要重建当前 Tab）
+ */
+export function handleTabViewRendererGone(tabView: WaveTabView, details: { reason?: string }): void {
+    if (tabView == null || tabView.isDead) {
+        return;
+    }
+    const reason = details?.reason != null ? `render-process-gone:${details.reason}` : "render-process-gone:unknown";
+    tabView.markDead(reason);
+    if (tabView === HotSpareTab) {
+        console.log("[error] hot spare tab died, discarding", details?.reason);
+        HotSpareTab = null;
+        try {
+            tabView.destroy();
+        } catch (e) {
+            console.log("[error] destroying dead hot spare failed", e);
+        }
+        scheduleHotSpareRebuild(details?.reason === "oom" ? HotSpareOomRebuildDelayMs : HotSpareRebuildDelayMs);
+        return;
+    }
+    evictBrokenTabView(tabView.waveTabId, tabView);
+    const waveWindow = getWaveWindowById(tabView.waveWindowId);
+    if (waveWindow == null) {
+        try {
+            tabView.destroy();
+        } catch (e) {
+            console.log("[error] destroying dead tabview failed", e);
+        }
+        return;
+    }
+    try {
+        waveWindow.handleTabViewGone(tabView, reason);
+    } catch (e) {
+        console.log("[error] window.handleTabViewGone failed", e);
+    }
+}
+
+/** 仅供测试/诊断：当前热备槽位（可能为 null） */
+export function getHotSpareTab(): WaveTabView {
+    return HotSpareTab;
+}
 
 export function ensureHotSpareTab(fullConfig: FullConfigType) {
     console.log("ensureHotSpareTab");
@@ -395,6 +602,17 @@ export function ensureHotSpareTab(fullConfig: FullConfigType) {
 }
 
 export function getSpareTab(fullConfig: FullConfigType): WaveTabView {
+    // 僵尸热备不得发出去：它已经死了，但 webContents 还没 Destroyed（E1）
+    if (HotSpareTab != null && !HotSpareTab.isHealthy()) {
+        console.log("getSpareTab: hot spare unhealthy, discarding");
+        const dead = HotSpareTab;
+        HotSpareTab = null;
+        try {
+            dead.destroy();
+        } catch (e) {
+            console.log("[error] destroying unhealthy hot spare failed", e);
+        }
+    }
     setTimeout(() => ensureHotSpareTab(fullConfig), 500);
     if (HotSpareTab != null) {
         const rtn = HotSpareTab;
@@ -424,7 +642,7 @@ export function resetTabViewsForBackendRespawn(): WaveTabView[] {
     }
     const aliveTabViews: WaveTabView[] = [];
     for (const tabView of wcvCache.values()) {
-        if (tabView == null || tabView.isDestroyed) {
+        if (tabView == null || tabView.isDestroyed || tabView.isDead) {
             continue;
         }
         if (tabView.webContents != null && !tabView.webContents.isDestroyed()) {

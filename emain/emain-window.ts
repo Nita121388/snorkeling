@@ -19,13 +19,34 @@ import {
 import { tmew } from "./emain-i18n";
 import { log } from "./emain-log";
 import { getElectronAppBasePath, isDev, unamePlatform } from "./emain-platform";
-import { getOrCreateWebViewForTab, getWaveTabViewByWebContentsId, WaveTabView } from "./emain-tabview";
+import {
+    evictBrokenTabView,
+    getOrCreateWebViewForTab,
+    getWaveTabViewByWebContentsId,
+    WaveTabView,
+} from "./emain-tabview";
 import { delay, ensureBoundsAreVisible, waveKeyToElectronKey } from "./emain-util";
 import { ElectronWshClient } from "./emain-wsh";
 import { createTabCollapseFileStore, TabCollapseStore } from "./tab-collapse-store";
 import { updater } from "./updater";
 
 const DevInitTimeoutMs = 120000;
+// 生产包初始化硬超时：renderer 卡死时绝不能永久锁死 processActionQueue（E1）
+export const ProdInitTimeoutMs = 15000;
+
+// 激活 Tab 崩溃自动恢复的滑窗限流：同 Tab 10s 内最多 2 次，
+// 否则 OOM 环境下会变成「崩溃→重建→又崩溃」的风暴
+export const CrashRecoveryWindowMs = 10_000;
+export const CrashRecoveryMaxInWindow = 2;
+
+/** 纯函数：给定历史恢复时间戳，判断这一次自动恢复是否放行 */
+export function evaluateCrashRecovery(history: number[], now: number): { allowed: boolean; history: number[] } {
+    const pruned = history.filter((ts) => now - ts < CrashRecoveryWindowMs);
+    if (pruned.length >= CrashRecoveryMaxInWindow) {
+        return { allowed: false, history: pruned };
+    }
+    return { allowed: true, history: [...pruned, now] };
+}
 
 export type WindowOpts = {
     unamePlatform: NodeJS.Platform;
@@ -337,6 +358,7 @@ export class WaveBrowserWindow extends BaseWindow {
     private canClose: boolean;
     private deleteAllowed: boolean;
     private actionQueue: WindowActionQueueEntry[];
+    private crashRecoveryHistory = new Map<string, number[]>();
 
     constructor(waveWindow: WaveWindow, fullConfig: FullConfigType, opts: WindowOpts) {
         const settings = fullConfig?.settings;
@@ -605,34 +627,51 @@ export class WaveBrowserWindow extends BaseWindow {
 
     private async initializeTab(tabView: WaveTabView, primaryStartupTab: boolean) {
         const clientId = await getClientId();
-        await this.awaitWithDevTimeout(tabView.initPromise, "initPromise", tabView.waveTabId);
-        const winBounds = this.getContentBounds();
-        tabView.setBounds({ x: 0, y: 0, width: winBounds.width, height: winBounds.height });
-        this.contentView.addChildView(tabView);
-        const initOpts: WaveInitOpts = {
-            tabId: tabView.waveTabId,
-            clientId: clientId,
-            windowId: this.waveWindowId,
-            activate: true,
-        };
-        if (primaryStartupTab) {
-            initOpts.primaryTabStartup = true;
+        tabView.isInitializing = true;
+        // 初始化期关闭后台节流：被节流的离屏初始化实测会飙到 22s~71s（E3）
+        tabView.setBackgroundThrottling(false);
+        try {
+            await this.awaitTabInitStep(tabView.initPromise, "initPromise", tabView.waveTabId);
+            if (this.isDestroyed()) {
+                throw new Error("window destroyed during tab init");
+            }
+            if (!tabView.isHealthy()) {
+                throw new Error(`tabview became unhealthy before attach (tab ${tabView.waveTabId})`);
+            }
+            const winBounds = this.getContentBounds();
+            // 离屏初始化：视图挂进窗口拿到真实尺寸（布局测量 100% 准确），但停在
+            // (-15000,-15000)，不会盖住正在显示的旧 Tab —— 旧代码直接 setBounds(0,0)+
+            // addChildView 会用 #222222 黑视图盖屏直到 React 首帧完成（E3）。
+            // primaryStartupTab 场景无副作用：finalizePositioning 会把它放到 (0,0)。
+            tabView.positionTabOffScreen(winBounds);
+            this.contentView.addChildView(tabView);
+            const initOpts: WaveInitOpts = {
+                tabId: tabView.waveTabId,
+                clientId: clientId,
+                windowId: this.waveWindowId,
+                activate: true,
+            };
+            if (primaryStartupTab) {
+                initOpts.primaryTabStartup = true;
+            }
+            tabView.savedInitOpts = { ...initOpts };
+            tabView.savedInitOpts.activate = false;
+            delete tabView.savedInitOpts.primaryTabStartup;
+            const startTime = Date.now();
+            console.log(
+                "before wave ready, init tab, sending wave-init",
+                tabView.waveTabId,
+                primaryStartupTab ? "(primary startup)" : ""
+            );
+            tabView.webContents.send("wave-init", initOpts);
+            await this.awaitTabInitStep(tabView.waveReadyPromise, "waveReadyPromise", tabView.waveTabId);
+            // The fullscreen listener is registered during wave initialization. Sending
+            // the event before wave-init/wave-ready can be lost for a newly created tab.
+            tabView.webContents.send("fullscreen-change", this.isFullScreen());
+            console.log("wave-ready init time", Date.now() - startTime + "ms");
+        } finally {
+            tabView.isInitializing = false;
         }
-        tabView.savedInitOpts = { ...initOpts };
-        tabView.savedInitOpts.activate = false;
-        delete tabView.savedInitOpts.primaryTabStartup;
-        const startTime = Date.now();
-        console.log(
-            "before wave ready, init tab, sending wave-init",
-            tabView.waveTabId,
-            primaryStartupTab ? "(primary startup)" : ""
-        );
-        tabView.webContents.send("wave-init", initOpts);
-        await this.awaitWithDevTimeout(tabView.waveReadyPromise, "waveReadyPromise", tabView.waveTabId);
-        // The fullscreen listener is registered during wave initialization. Sending
-        // the event before wave-init/wave-ready can be lost for a newly created tab.
-        tabView.webContents.send("fullscreen-change", this.isFullScreen());
-        console.log("wave-ready init time", Date.now() - startTime + "ms");
     }
 
     private async awaitWithDevTimeout<T>(promise: Promise<T>, name: string, tabId: string): Promise<T> {
@@ -657,12 +696,55 @@ export class WaveBrowserWindow extends BaseWindow {
         }
     }
 
+    /**
+     * 初始化等待（生产硬超时）。
+     *
+     * - isDev：沿用 awaitWithDevTimeout（120s 诊断窗口，行为由既有单测锁住，不许改）
+     * - 生产：15s 硬超时，超时即 reject —— renderer 卡死时绝不能永久锁死 processActionQueue
+     */
+    private async awaitTabInitStep<T>(promise: Promise<T>, name: string, tabId: string): Promise<T> {
+        if (isDev) {
+            return this.awaitWithDevTimeout(promise, name, tabId);
+        }
+        let timeoutHandle: NodeJS.Timeout = null;
+        const timeoutPromise = new Promise<never>((_resolve, reject) => {
+            timeoutHandle = setTimeout(() => {
+                reject(new Error(`tabview ${name} timed out after ${ProdInitTimeoutMs}ms (tab ${tabId})`));
+            }, ProdInitTimeoutMs);
+        });
+        try {
+            return await Promise.race([promise, timeoutPromise]);
+        } finally {
+            clearTimeout(timeoutHandle);
+        }
+    }
+
     private async setTabViewIntoWindow(tabView: WaveTabView, tabInitialized: boolean, primaryStartupTab = false) {
         if (this.activeTabView == tabView) {
             return;
         }
         markTabOpenedThisLaunch(tabView.waveTabId);
         const oldActiveView = this.activeTabView;
+        if (!tabInitialized) {
+            console.log("initializing a new tab", primaryStartupTab ? "(primary startup)" : "");
+            try {
+                await this.initializeTab(tabView, primaryStartupTab);
+            } catch (e) {
+                // 初始化失败：从窗口/缓存里彻底驱逐这个坏视图，保持旧视图在屏，
+                // 向上抛错交给 processActionQueue 用全新视图重试
+                this.abandonTabView(tabView);
+                throw e;
+            }
+        } else {
+            // 双保险：缓存命中也校验健康态（getOrCreateWebViewForTab 已验过一次）
+            if (!tabView.isHealthy()) {
+                console.log("[error] reusing an existing tab, but it is unhealthy", tabView.waveTabId);
+                this.abandonTabView(tabView);
+                throw new Error(`cached tab view unhealthy (tab ${tabView.waveTabId})`);
+            }
+        }
+        // —— initializeTab 成功后才切 activeTabView：期间窗口 resize 不会把未就绪的
+        // 黑视图拖上屏（旧代码在这里提前改写 activeTabView，E3 的另一半根源）
         tabView.isActiveTab = true;
         if (oldActiveView != null) {
             oldActiveView.isActiveTab = false;
@@ -674,8 +756,6 @@ export class WaveBrowserWindow extends BaseWindow {
         // state when switching to any tab view.
         tabView.webContents.send("fullscreen-change", this.isFullScreen());
         if (!tabInitialized) {
-            console.log("initializing a new tab", primaryStartupTab ? "(primary startup)" : "");
-            await this.initializeTab(tabView, primaryStartupTab);
             this.finalizePositioning();
         } else {
             console.log("reusing an existing tab, calling wave-init", tabView.waveTabId);
@@ -687,6 +767,70 @@ export class WaveBrowserWindow extends BaseWindow {
 
         // something is causing the new tab to lose focus so it requires manual refocusing
         this.refocusActiveTabWebContents();
+    }
+
+    /** 从窗口/缓存里彻底丢弃一个坏视图（初始化失败 / 缓存命中但不健康） */
+    private abandonTabView(tabView: WaveTabView): void {
+        if (tabView == null) {
+            return;
+        }
+        try {
+            if (!this.isDestroyed()) {
+                this.contentView.removeChildView(tabView);
+            }
+        } catch (e) {
+            console.log("[error] abandoning tab view: removeChildView failed", e);
+        }
+        this.allLoadedTabViews.delete(tabView.waveTabId);
+        if (this.activeTabView === tabView) {
+            this.activeTabView = null;
+        }
+        evictBrokenTabView(tabView.waveTabId, tabView);
+        try {
+            tabView.destroy();
+        } catch (e) {
+            console.log("[error] abandoning tab view: destroy failed", e);
+        }
+    }
+
+    /**
+     * 某个已挂载的 tab view 渲染进程死亡（由 emain-tabview 的崩溃清理回调）。
+     * 死的是当前激活 Tab 时，带滑窗限流地自动重建，避免永久黑屏。
+     */
+    handleTabViewGone(tabView: WaveTabView, reason: string): void {
+        if (tabView == null) {
+            return;
+        }
+        console.log("[error] tab view gone from window", this.waveWindowId, tabView.waveTabId, reason);
+        const wasActive = this.activeTabView === tabView;
+        try {
+            if (!this.isDestroyed()) {
+                this.contentView.removeChildView(tabView);
+            }
+        } catch (e) {
+            console.log("[error] removing gone tab view failed", e);
+        }
+        this.allLoadedTabViews.delete(tabView.waveTabId);
+        if (wasActive) {
+            this.activeTabView = null;
+        }
+        try {
+            tabView.destroy();
+        } catch (e) {
+            console.log("[error] destroying gone tab view failed", e);
+        }
+        if (!wasActive || this.isDestroyed()) {
+            return;
+        }
+        const tabId = tabView.waveTabId;
+        const gate = evaluateCrashRecovery(this.crashRecoveryHistory.get(tabId) ?? [], Date.now());
+        this.crashRecoveryHistory.set(tabId, gate.history);
+        if (!gate.allowed) {
+            console.log("[error] crash auto-recovery throttled, keeping window on last healthy tab", tabId);
+            return;
+        }
+        // 重新入队重建该 Tab（setInBackend=false：后端 activetabid 并没有变）
+        fireAndForget(() => this.setActiveTab(tabId, false));
     }
 
     /**
@@ -845,7 +989,18 @@ export class WaveBrowserWindow extends BaseWindow {
                 webviewMs = Date.now() - webviewStart;
                 const primaryStartupTabFlag = entry.op === "switchtab" ? (entry.primaryStartupTab ?? false) : false;
                 const setViewStart = Date.now();
-                await this.setTabViewIntoWindow(tabView, tabInitialized, primaryStartupTabFlag);
+                try {
+                    await this.setTabViewIntoWindow(tabView, tabInitialized, primaryStartupTabFlag);
+                } catch (e) {
+                    if (tabInitialized) {
+                        throw e;
+                    }
+                    // 初始化失败（超时 / 视图不健康 / 渲染进程死）：坏视图已在
+                    // setTabViewIntoWindow 里驱逐，这里用全新视图重试 1 次
+                    console.log("[tabswitch] init failed, retrying once with a fresh view", tabId, e?.message ?? e);
+                    const [retryView, retryInitialized] = await getOrCreateWebViewForTab(this.waveWindowId, tabId);
+                    await this.setTabViewIntoWindow(retryView, retryInitialized, primaryStartupTabFlag);
+                }
                 if (entry.op === "switchtab") {
                     const totalMs = Date.now() - entryStart;
                     const slowMark = totalMs > 150 ? "[SLOW] " : "";

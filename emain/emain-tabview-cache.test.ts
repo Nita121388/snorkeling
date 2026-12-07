@@ -19,12 +19,14 @@ vi.mock("electron", () => ({
         webContents = {
             on: vi.fn(),
             send: vi.fn(),
-            loadURL: vi.fn(),
-            loadFile: vi.fn(),
+            loadURL: vi.fn(() => Promise.resolve()),
+            loadFile: vi.fn(() => Promise.resolve()),
             close: vi.fn(),
             setZoomFactor: vi.fn(),
             setWindowOpenHandler: vi.fn(),
             isDestroyed: vi.fn(() => false),
+            isCrashed: vi.fn(() => false),
+            setBackgroundThrottling: vi.fn(),
             session: {},
             id: Math.floor(Math.random() * 100000),
         };
@@ -62,13 +64,7 @@ vi.mock("./emain-util", () => ({
 }));
 vi.mock("./emain-wsh", () => ({ ElectronWshClient: {} }));
 
-import {
-    clearTabCache,
-    getWaveTabView,
-    setMaxTabCacheSize,
-    setWaveTabView,
-    WaveTabView,
-} from "./emain-tabview";
+import { clearTabCache, getWaveTabView, setMaxTabCacheSize, setWaveTabView, WaveTabView } from "./emain-tabview";
 
 function makeFakeTab(tabId: string, opts: { active?: boolean; lastUsedTs: number }): WaveTabView {
     const view = new WaveTabView({ settings: {} } as unknown as FullConfigType);
