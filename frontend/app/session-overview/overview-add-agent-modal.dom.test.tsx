@@ -80,6 +80,20 @@ vi.mock("@/app/store/global", async () => {
     return { atoms: { settingsAtom: jotaiAtom<unknown>(null) } };
 });
 
+// 粘贴图片落盘管线 mock（N-1207）：真实 materializeOverviewSendImages 走 RPC 落盘，
+// 这里只验证「弹窗把剪贴板图片接进 message（markdown 引用）+ 光标位置」这一层。
+const materializeMock = vi.hoisted(() =>
+    vi.fn(async () => ({
+        markdown: "![pasted image](E:/appdata/overview-send-images/waveterm_paste_1_a.png)",
+        written: 1,
+        failures: [],
+    }))
+);
+vi.mock("./overview-send-paste", () => ({
+    OverviewSendImageSubdir: "overview-send-images",
+    materializeOverviewSendImages: materializeMock,
+}));
+
 const LocalTarget = (blockId: string, cwd: string): AgentLaunchTarget => ({
     blockId,
     connection: null,
@@ -392,5 +406,119 @@ describe("OverviewAddAgentModal 发送内容（v2）", () => {
         expect(onSubmit).toHaveBeenCalledWith(
             expect.objectContaining({ message: null, modelOverride: null })
         );
+    });
+});
+
+// ── N-1207：粘贴图片（与卡片发送框同款管线，落盘 overview-send-images → 光标处插 markdown）──
+type FakeClipboardItem = { kind: string; type: string; getAsFile: () => Blob | null };
+
+function imageClipboardItem(type = "image/png"): FakeClipboardItem {
+    return {
+        kind: "file",
+        type,
+        getAsFile: () => new Blob([new Uint8Array([137, 80, 78, 71])], { type }),
+    };
+}
+
+/** jsdom 没有可写的 clipboardData：手工造 paste 事件并挂上 items。 */
+function pasteEvent(items: FakeClipboardItem[]): Event {
+    const event = new Event("paste", { bubbles: true, cancelable: true });
+    Object.defineProperty(event, "clipboardData", { value: { items } });
+    return event;
+}
+
+function setTextareaValue(textarea: HTMLTextAreaElement, value: string) {
+    const valueSetter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, "value")?.set;
+    act(() => {
+        valueSetter?.call(textarea, value);
+        textarea.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+}
+
+describe("OverviewAddAgentModal 粘贴图片（N-1207）", () => {
+    beforeEach(() => {
+        materializeMock.mockClear();
+    });
+
+    it("本地路径：剪贴板图片落盘为 markdown 引用，插在光标处并随请求发送", async () => {
+        const onSubmit = vi.fn();
+        const { modalEl } = mountModal({ onSubmit });
+        await flushCatalog();
+        const textarea = modalEl.querySelector(".session-overview-add-agent-message") as HTMLTextAreaElement;
+        setTextareaValue(textarea, "看这张图");
+        // 光标放句末再粘贴
+        act(() => {
+            textarea.setSelectionRange(4, 4);
+        });
+        await act(async () => {
+            textarea.dispatchEvent(pasteEvent([imageClipboardItem()]));
+        });
+        await act(async () => {
+            await Promise.resolve();
+        });
+        expect(materializeMock).toHaveBeenCalledTimes(1);
+        expect((materializeMock.mock.calls[0] as unknown[])[0]).toHaveLength(1);
+        const expectedRef = "![pasted image](E:/appdata/overview-send-images/waveterm_paste_1_a.png)";
+        expect(textarea.value).toBe(`看这张图${expectedRef}`);
+        // 插入后光标落在引用之后（可继续打字）
+        expect(textarea.selectionStart).toBe(textarea.value.length);
+        await clickCreate(modalEl);
+        expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ message: `看这张图${expectedRef}` }));
+    });
+
+    it("纯文本粘贴零接管：不动 message、不落盘", async () => {
+        const { modalEl } = mountModal();
+        await flushCatalog();
+        const textarea = modalEl.querySelector(".session-overview-add-agent-message") as HTMLTextAreaElement;
+        setTextareaValue(textarea, "abc");
+        await act(async () => {
+            textarea.dispatchEvent(pasteEvent([{ kind: "string", type: "text/plain", getAsFile: () => null }]));
+        });
+        await act(async () => {
+            await Promise.resolve();
+        });
+        expect(materializeMock).not.toHaveBeenCalled();
+        expect(textarea.value).toBe("abc");
+        expect(modalEl.querySelector("[data-overview-add-agent-paste-warning]")).toBeNull();
+    });
+
+    it("远端路径：不落盘，内联提示「不支持粘贴图片」", async () => {
+        const { modalEl } = mountModal({
+            targets: [RemoteTarget("b1", "/Users/nita/work")],
+            defaultPath: "/Users/nita/work",
+        });
+        await flushCatalog();
+        const textarea = modalEl.querySelector(".session-overview-add-agent-message") as HTMLTextAreaElement;
+        await act(async () => {
+            textarea.dispatchEvent(pasteEvent([imageClipboardItem()]));
+        });
+        await act(async () => {
+            await Promise.resolve();
+        });
+        expect(materializeMock).not.toHaveBeenCalled();
+        expect(textarea.value).toBe("");
+        const warning = modalEl.querySelector("[data-overview-add-agent-paste-warning]");
+        expect(warning).not.toBeNull();
+        expect(warning?.textContent?.toLowerCase()).toContain("remote");
+    });
+
+    it("落盘失败：只给内联提示，不留半截引用", async () => {
+        materializeMock.mockImplementationOnce(async () => ({
+            markdown: "",
+            written: 0,
+            failures: ["Image paste failed (10.0 MB): too large"],
+        }));
+        const { modalEl } = mountModal();
+        await flushCatalog();
+        const textarea = modalEl.querySelector(".session-overview-add-agent-message") as HTMLTextAreaElement;
+        setTextareaValue(textarea, "原样保留");
+        await act(async () => {
+            textarea.dispatchEvent(pasteEvent([imageClipboardItem()]));
+        });
+        await act(async () => {
+            await Promise.resolve();
+        });
+        expect(textarea.value).toBe("原样保留");
+        expect(modalEl.querySelector("[data-overview-add-agent-paste-warning]")?.textContent).toContain("too large");
     });
 });

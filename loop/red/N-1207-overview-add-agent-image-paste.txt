@@ -1,0 +1,8 @@
+N-1207-overview-add-agent-image-paste 红证 @ 4fa67c212
+命令：npx vitest run frontend/app/session-overview/overview-add-agent-modal.dom.test.tsx
+结果：Tests 3 failed | 16 passed (19)
+红的三条（均因弹窗 textarea 无 onPaste）：
+  1) 本地路径粘贴图片 → expected '看这张图' to be '看这张图![pasted image](...)'（materializeMock 未被调用）
+  2) 远端路径粘贴图片 → expected null not to be null（无内联提示节点）
+  3) 落盘失败 → 无 .session-overview-add-agent-paste-warning 提示
+纯文本零接管 1 条在红态即绿（防回归断言，非空跑）

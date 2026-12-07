@@ -20,8 +20,13 @@
 //   - 点选 agent chip 后展示该 agent 的模型并支持切换（loadAgentCatalog + modelOptionsFor）
 //   - 远端路径不能发送（agentsend 本地限制）：选中远端行时禁用消息输入并给出提示
 //   - 建块成功但消息发送失败：弹窗保持打开、内联展示错误，footer 变「关闭」——绝不允许重试建第二个块
+//
+// 2026-12-07（N-1207）：「发送内容」支持粘贴图片——复用卡片发送框管线
+//   （overview-send-paste → commontext-paste-image），落盘 overview-send-images 后在光标处插 markdown；
+//   纯文本粘贴零接管；远端路径不落盘，只给内联提示（首发消息本身就走不了远端）。
 
 import { Modal } from "@/app/modals/modal";
+import { pickPastedImages, spliceTextAtRange } from "@/app/commontext/commontext-paste-image";
 import { atoms } from "@/app/store/global";
 import type { AgentLaunchTarget } from "@/app/workspace/agent-launch";
 import {
@@ -40,6 +45,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { collectAddAgentPathRows, normalizeAddAgentMessage } from "./overview-add-agent";
 import { getSafeLocalStorage, readAddAgentPrefs, writeAddAgentPrefs } from "./overview-input-memory";
+import { materializeOverviewSendImages } from "./overview-send-paste";
 
 /** 「创建」时回传给调用方的一次性请求；调用方据此建块 + 发送。 */
 export type AddAgentSubmitRequest = {
@@ -98,6 +104,13 @@ export function OverviewAddAgentModal({
     });
     const [modelPick, setModelPick] = useState<string | null>(null);
     const [submitError, setSubmitError] = useState<string | null>(null);
+    // N-1207：粘贴图片的内联提示（落盘失败 / 远端路径拒绝），4s 自动消失（与卡片发送框同节奏）
+    const [pasteWarning, setPasteWarning] = useState<string | null>(null);
+    useEffect(() => {
+        if (pasteWarning == null) return;
+        const timer = window.setTimeout(() => setPasteWarning(null), 4000);
+        return () => window.clearTimeout(timer);
+    }, [pasteWarning]);
 
     // 模型目录（agentprofilelist RPC，60s 缓存，与定时任务编辑器同一数据源）。探测失败回空数组，
     // 模型选择器退化成手填输入框，不阻塞建块。
@@ -169,6 +182,49 @@ export function OverviewAddAgentModal({
         [catalogProfile, modelOverride]
     );
 
+    // ── 粘贴图片（N-1207）：复用卡片发送框同款管线（落盘 overview-send-images → 光标处插 markdown）──
+    const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+    // 粘贴后待回位的光标位置（message 状态提交后在下方的 useEffect 里同步回位，避开异步竞态）
+    const pendingCaretRef = useRef<number | null>(null);
+    useEffect(() => {
+        const caret = pendingCaretRef.current;
+        if (caret == null) return;
+        pendingCaretRef.current = null;
+        const node = textareaRef.current;
+        if (node == null) return;
+        node.focus({ preventScroll: true });
+        node.setSelectionRange(caret, caret);
+    }, [message]);
+    const handlePaste = (event: React.ClipboardEvent<HTMLTextAreaElement>) => {
+        // 提交中不接受粘贴（输入框同窗口禁用）
+        if (submitting) return;
+        const blobs = pickPastedImages(event.clipboardData?.items);
+        // 非图片粘贴（纯文本/HTML）零变化：不 preventDefault，交浏览器默认。
+        if (blobs.length === 0) return;
+        event.preventDefault();
+        // 远端路径不发消息（agentsend 本地限制），同样不落盘：只给内联提示。
+        if (isRemotePath) {
+            setPasteWarning(i18n.t("session-overview:addAgent.pasteImageRemote"));
+            return;
+        }
+        const node = event.currentTarget;
+        const start = node?.selectionStart ?? message.length;
+        const end = node?.selectionEnd ?? start;
+        void materializeOverviewSendImages(blobs)
+            .then(({ markdown, failures }) => {
+                if (markdown !== "") {
+                    const next = spliceTextAtRange(message, start, end, markdown);
+                    pendingCaretRef.current = next.caret;
+                    setMessage(next.text);
+                }
+                // 落盘失败不留半截引用：失败项只给内联提示。
+                if (failures.length > 0) setPasteWarning(failures[0]);
+            })
+            .catch((error: unknown) => {
+                setPasteWarning(error instanceof Error ? error.message : String(error));
+            });
+    };
+
     const submit = async () => {
         if (selectedProfile == null || effectivePath == null) return;
         const normalizedMessage = isRemotePath ? null : normalizeAddAgentMessage(message);
@@ -221,13 +277,20 @@ export function OverviewAddAgentModal({
                     {i18n.t("session-overview:addAgent.messageLabel")}
                 </div>
                 <textarea
+                    ref={textareaRef}
                     className="session-overview-add-agent-message"
                     value={message}
                     onChange={(e) => setMessage(e.target.value)}
+                    onPaste={handlePaste}
                     placeholder={i18n.t("session-overview:addAgent.messagePlaceholder")}
                     disabled={submitting}
                     rows={3}
                 />
+                {pasteWarning != null ? (
+                    <div className="session-overview-add-agent-hint is-error" data-overview-add-agent-paste-warning>
+                        {pasteWarning}
+                    </div>
+                ) : null}
                 {isRemotePath ? (
                     <div
                         className={cn(
