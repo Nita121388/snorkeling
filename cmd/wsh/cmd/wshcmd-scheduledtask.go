@@ -432,25 +432,10 @@ func schedTaskDraftFromFlags(id string) (wconfig.ScheduledTaskType, error) {
 // validateSendTarget is the create/update gate for Mode=send: the destination
 // must be named up front (an explicit block id, or an explicit tab id plus a
 // hero) because send mode never creates a block and never guesses a tab.
+// validateSendTarget delegates to the single shared gate in pkg/scheduler so
+// the CLI and the MCP create tool cannot accept different send targets.
 func validateSendTarget(task wconfig.ScheduledTaskType) error {
-	if strings.ToLower(strings.TrimSpace(task.Mode)) != "send" {
-		return nil
-	}
-	if strings.TrimSpace(task.Block) != "" {
-		return nil
-	}
-	tab := strings.TrimSpace(task.Tab)
-	hero := strings.TrimSpace(task.Hero)
-	if tab == "new" {
-		return fmt.Errorf("E_USAGE: --tab new is not compatible with --mode send (send delivers into an existing block, it never creates one)")
-	}
-	if tab == "" || tab == "current" {
-		return fmt.Errorf("E_USAGE: --mode send requires --block <blockid>, or --tab <tabid> with --hero")
-	}
-	if hero == "" {
-		return fmt.Errorf("E_USAGE: --mode send with --tab requires --hero <hero id> (a tab id alone cannot pick between several agent blocks)")
-	}
-	return nil
+	return scheduler.ValidateSendTargetSpec(&task)
 }
 
 func schedTaskPreview(verb string, task wconfig.ScheduledTaskType) error {

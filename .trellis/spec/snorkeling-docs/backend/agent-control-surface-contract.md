@@ -223,12 +223,10 @@ CLI 必须把 `Code` 映射成稳定退出码，`--json` 时输出结构化错�
   task meta（RunCount+1、LastRunStatus=skipped），run/list 可见。
 - **入口现状（两条路，务必分清）**：
   1. **MCP（外部 agent 的正路）**：`snorkeling_scheduledtask_list/create/run` 已存在
-     （`pkg/agentmcp/tools.go`，scope 依次 observe/data/launch），`run` 走同一个
-     `RunTask`，所以 send 任务能被 MCP 正常 run。**但 `create` 还没接 send**：
-     `scheduledTaskCreateArgs` 没有 `block` 字段，mode 帮助也只写 headless|block，
-     且没有 `validateSendTarget` 等价校验 → 外部 agent 目前建不了 send 任务。
-     补法很窄：args 加 `block`、mode 帮助加 send、创建前复用同一套目标校验。
-     这是本包未收口项，归入 `11-19-scheduled-task-agent`。
+     （`pkg/agentmcp/tools.go`，scope 依次 observe/data/launch）。create 已接 send：
+     `scheduledTaskCreateArgs` 带 `block`/`hero`，写入前调
+     `scheduler.ValidateSendTargetSpec`（与 CLI 同一实现）；run 走同一个 `RunTask`。
+     新增 send 入口时**只改参数与校验，不另写一份目标判定**。
   2. **wsh CLI + 外部 token（不是 agent 的主路径）**：`scheduledtask*` 不在
      `pkg/agentscope/commandScopes`，按 `wshadapter.go` 规则「不在表内 = 外部
      agent token 不可达」；`wsh scheduledtask create/run` 在 app 外会被拒，

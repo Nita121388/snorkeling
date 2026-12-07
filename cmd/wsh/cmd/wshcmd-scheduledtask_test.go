@@ -43,41 +43,16 @@ func TestDerefStr(t *testing.T) {
 	}
 }
 
-// TestValidateSendTarget pins the create/update gate for Mode=send: a target
-// must be named up front (explicit block id, or explicit tab id + hero), and
-// the block-creating tab values are refused because send never creates a block.
-func TestValidateSendTarget(t *testing.T) {
-	cases := []struct {
-		name string
-		task wconfig.ScheduledTaskType
-		want string // "" = expect no error
-	}{
-		{"non-send mode ignores target", wconfig.ScheduledTaskType{Mode: "block", Tab: "new"}, ""},
-		{"headless ignores target", wconfig.ScheduledTaskType{Mode: "", Tab: "new"}, ""},
-		{"send with block id", wconfig.ScheduledTaskType{Mode: "send", Block: "b1"}, ""},
-		{"send with tab+hero", wconfig.ScheduledTaskType{Mode: "send", Tab: "tab1", Hero: "hero1"}, ""},
-		{"send with no target", wconfig.ScheduledTaskType{Mode: "send"}, "--block <blockid>, or --tab <tabid> with --hero"},
-		{"send with tab new", wconfig.ScheduledTaskType{Mode: "send", Tab: "new", Hero: "hero1"}, "--tab new is not compatible with --mode send"},
-		{"send with tab current", wconfig.ScheduledTaskType{Mode: "send", Tab: "current"}, "--block <blockid>, or --tab <tabid> with --hero"},
-		{"send with tab but no hero", wconfig.ScheduledTaskType{Mode: "send", Tab: "tab1"}, "requires --hero"},
-		{"send mode case-insensitive", wconfig.ScheduledTaskType{Mode: "SEND", Block: "b1"}, ""},
+// TestValidateSendTargetDelegates pins the CLI's gate to the single shared
+// implementation in pkg/scheduler (ValidateSendTargetSpec carries the full
+// matrix); this only locks the delegation so the two surfaces cannot drift.
+func TestValidateSendTargetDelegates(t *testing.T) {
+	if err := validateSendTarget(wconfig.ScheduledTaskType{Mode: "send", Block: "b1"}); err != nil {
+		t.Fatalf("send + block should pass: %v", err)
 	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			err := validateSendTarget(c.task)
-			if c.want == "" {
-				if err != nil {
-					t.Fatalf("unexpected error: %v", err)
-				}
-				return
-			}
-			if err == nil || !strings.Contains(err.Error(), c.want) {
-				t.Fatalf("err = %v, want substring %q", err, c.want)
-			}
-			if !strings.Contains(err.Error(), "E_USAGE") {
-				t.Fatalf("err = %v, want E_USAGE prefix", err)
-			}
-		})
+	err := validateSendTarget(wconfig.ScheduledTaskType{Mode: "send"})
+	if err == nil || !strings.Contains(err.Error(), "E_USAGE") {
+		t.Fatalf("send without a target should fail with E_USAGE, got %v", err)
 	}
 }
 

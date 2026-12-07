@@ -717,3 +717,61 @@ func TestToolsIncludeEmojiAliasDictionary(t *testing.T) {
 		}
 	}
 }
+
+// TestScheduledTaskCreateToolSendMode locks the send-mode create path: the
+// block/hero target reaches the backend, and a send task without a target is
+// refused before any write (same shared gate as the CLI).
+func TestScheduledTaskCreateToolSendMode(t *testing.T) {
+	s, _ := newServer([]string{ScopeObserve, ScopeData})
+	be := s.Backend.(*fakeBackend)
+
+	// send + block: backend receives the target.
+	res := mustHandle(t, s, `{"jsonrpc":"2.0","id":70,"method":"tools/call","params":{"name":"snorkeling_scheduledtask_create","arguments":{"name":"n","prompt":"p","schedule":"every:5m","mode":"send","block":"b1","yes":true}}}`)
+	if resultMap(t, res)["isError"] == true {
+		t.Fatalf("send+block create should not error: %v", res)
+	}
+	if be.lastSchedReq.Mode != "send" || be.lastSchedReq.Block != "b1" {
+		t.Fatalf("send target lost: mode=%q block=%q", be.lastSchedReq.Mode, be.lastSchedReq.Block)
+	}
+
+	// send + tab + hero: also valid (hero disambiguates the tab).
+	res = mustHandle(t, s, `{"jsonrpc":"2.0","id":71,"method":"tools/call","params":{"name":"snorkeling_scheduledtask_create","arguments":{"name":"n","prompt":"p","schedule":"every:5m","mode":"send","tab":"tab1","hero":"hero1","yes":true}}}`)
+	if resultMap(t, res)["isError"] == true {
+		t.Fatalf("send+tab+hero create should not error: %v", res)
+	}
+	if be.lastSchedReq.Tab != "tab1" || be.lastSchedReq.Hero != "hero1" || be.lastSchedReq.Block != "" {
+		t.Fatalf("send tab target lost: tab=%q hero=%q block=%q", be.lastSchedReq.Tab, be.lastSchedReq.Hero, be.lastSchedReq.Block)
+	}
+
+	// send without any target: refused before the backend is called.
+	calls := be.schedCreateCalls
+	res = mustHandle(t, s, `{"jsonrpc":"2.0","id":72,"method":"tools/call","params":{"name":"snorkeling_scheduledtask_create","arguments":{"name":"n","prompt":"p","schedule":"every:5m","mode":"send","yes":true}}}`)
+	if resultMap(t, res)["isError"] != true {
+		t.Fatalf("send without target must be refused, got %v", res)
+	}
+	if be.schedCreateCalls != calls {
+		t.Fatalf("refused create must not reach the backend (calls %d -> %d)", calls, be.schedCreateCalls)
+	}
+
+	// dry-run preview carries the target so the caller can see what it would create.
+	res = mustHandle(t, s, `{"jsonrpc":"2.0","id":73,"method":"tools/call","params":{"name":"snorkeling_scheduledtask_create","arguments":{"name":"n","prompt":"p","schedule":"every:5m","mode":"send","block":"b1"}}}`)
+	payload := resultMap(t, res)
+	if payload["isError"] == true {
+		t.Fatalf("dry-run should not error: %v", payload)
+	}
+	content, _ := payload["content"].([]any)
+	if len(content) == 0 {
+		t.Fatalf("dry-run preview has no content: %v", payload)
+	}
+	first, _ := content[0].(map[string]any)
+	text, _ := first["text"].(string)
+	var preview struct {
+		Task map[string]any `json:"task"`
+	}
+	if err := json.Unmarshal([]byte(text), &preview); err != nil {
+		t.Fatalf("dry-run preview is not JSON: %v (%s)", err, text)
+	}
+	if preview.Task["block"] != "b1" || preview.Task["mode"] != "send" {
+		t.Fatalf("dry-run preview should carry the send target: %s", text)
+	}
+}

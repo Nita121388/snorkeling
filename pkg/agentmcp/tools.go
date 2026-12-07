@@ -873,24 +873,31 @@ func toolSpecs() []toolSpec {
 		},
 		{
 			Name:        "snorkeling_scheduledtask_create",
-			Description: "Create a scheduled task that fires an agent on a schedule. Dry-run unless yes=true. External agents are limited to 10 tasks (E_QUOTA). schedule supports cron:<expr> / every:<n>s|m|h / once@<RFC3339> / daily@HH:MM / weekly@<0-6>@HH:MM. mode=headless runs the agent CLI once into a log; mode=block creates a visible agent block in tab (current|new|<tabid>) and delivers the prompt to its TUI.",
+			Description: "Create a scheduled task that fires an agent on a schedule. Dry-run unless yes=true. External agents are limited to 10 tasks (E_QUOTA). schedule supports cron:<expr> / every:<n>s|m|h / once@<RFC3339> / daily@HH:MM / weekly@<0-6>@HH:MM. mode=headless runs the agent CLI once into a log; mode=block creates a visible agent block in tab (current|new|<tabid>) and delivers the prompt to its TUI; mode=send delivers the prompt into an EXISTING agent block (never creates one) and is the right mode for high-frequency polling (e.g. every:5m) — set block=<blockid>, or tab=<tabid> together with hero=<heroid>. A send task without a resolvable target is refused (E_USAGE).",
 			Scope:       ScopeData,
 			Annotations: &Annotations{Title: "Scheduled tasks: create", DestructiveHint: true},
 			Schema: obj(map[string]any{
 				"name":     str("task name (required)"),
 				"prompt":   str("prompt delivered to the agent (required)"),
 				"schedule": str("cron:<expr> | every:<n>s|m|h | once@<ISO> | daily@HH:MM | weekly@<0-6>@HH:MM (required)"),
-				"mode":     str("headless (default) | block"),
+				"mode":     str("headless (default) | block | send"),
 				"agent":    str("agent profile from the catalog (default pi)"),
 				"model":    str("model id or provider/id (default: profile default)"),
 				"workdir":  str("working directory for the run / block"),
-				"tab":      str("current | new | <tabid> (block mode only)"),
+				"tab":      str("current | new | <tabid> (block mode; send mode needs an explicit tabid + hero)"),
+				"block":    str("target block id (send mode; takes priority over tab/hero)"),
+				"hero":     str("hero id to disambiguate a tab with several agent blocks (send mode)"),
 				"dryrun":   boolean("force a preview even with yes (default true)"),
 				"yes":      boolean("commit the write; default false = dry-run"),
 			}, "name", "prompt", "schedule"),
 			Invoke: func(ctx context.Context, be Backend, args json.RawMessage) (any, error) {
 				raw, err := decode[scheduledTaskCreateArgs](args)
 				if err != nil {
+					return nil, err
+				}
+				// Same gate as the CLI (single implementation in pkg/scheduler):
+				// a send task must name its destination up front.
+				if err := scheduler.ValidateSendTargetSpec(&wconfig.ScheduledTaskType{Mode: raw.Mode, Block: raw.Block, Tab: raw.Tab, Hero: raw.Hero}); err != nil {
 					return nil, err
 				}
 				if !raw.Yes || raw.DryRun {
@@ -911,6 +918,8 @@ func toolSpecs() []toolSpec {
 					Workdir:      raw.Workdir,
 					Mode:         raw.Mode,
 					Tab:          raw.Tab,
+					Block:        raw.Block,
+					Hero:         raw.Hero,
 					Schedule:     sc,
 					CreatedAt:    now,
 					UpdatedAt:    now,
@@ -962,12 +971,17 @@ type scheduledTaskCreateArgs struct {
 	Model    string `json:"model"`
 	Workdir  string `json:"workdir"`
 	Tab      string `json:"tab"`
-	DryRun   bool   `json:"dryrun"`
-	Yes      bool   `json:"yes"`
+	// Block/Hero are the send-mode target (explicit block id wins; otherwise
+	// tab + hero must identify exactly one agent block). Validated through
+	// scheduler.ValidateSendTargetSpec before any write.
+	Block  string `json:"block"`
+	Hero   string `json:"hero"`
+	DryRun bool   `json:"dryrun"`
+	Yes    bool   `json:"yes"`
 }
 
 func (a scheduledTaskCreateArgs) summary() map[string]any {
-	return map[string]any{
+	m := map[string]any{
 		"name":     a.Name,
 		"prompt":   a.Prompt,
 		"schedule": a.Schedule,
@@ -977,6 +991,13 @@ func (a scheduledTaskCreateArgs) summary() map[string]any {
 		"workdir":  a.Workdir,
 		"tab":      a.Tab,
 	}
+	if a.Block != "" {
+		m["block"] = a.Block
+	}
+	if a.Hero != "" {
+		m["hero"] = a.Hero
+	}
+	return m
 }
 
 // agentCreateArgs is snorkeling_agent_create's wire shape: identical to

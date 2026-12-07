@@ -256,6 +256,35 @@ func describeCandidates(blocks []LiveBlockInfo) string {
 	return strings.Join(parts, ", ")
 }
 
+// ValidateSendTargetSpec is the single create/update gate for Mode=send: the
+// destination must be named up front (an explicit block id, or an explicit tab
+// id plus a hero) because send never creates a block and never guesses a tab.
+// The wsh CLI and the MCP tool both call this function so the two surfaces
+// cannot drift (same rule as the headless args table).
+func ValidateSendTargetSpec(task *wconfig.ScheduledTaskType) error {
+	if task == nil {
+		return fmt.Errorf("E_USAGE: nil task")
+	}
+	if strings.ToLower(strings.TrimSpace(task.Mode)) != "send" {
+		return nil
+	}
+	if strings.TrimSpace(task.Block) != "" {
+		return nil
+	}
+	tab := strings.TrimSpace(task.Tab)
+	hero := strings.TrimSpace(task.Hero)
+	if tab == "new" {
+		return fmt.Errorf("E_USAGE: tab \"new\" is not compatible with mode \"send\" (send delivers into an existing block, it never creates one)")
+	}
+	if tab == "" || tab == "current" {
+		return fmt.Errorf("E_USAGE: mode \"send\" requires block <blockid>, or tab <tabid> with hero <hero id>")
+	}
+	if hero == "" {
+		return fmt.Errorf("E_USAGE: mode \"send\" with tab requires hero <hero id> (a tab id alone cannot pick between several agent blocks)")
+	}
+	return nil
+}
+
 // runSend executes a Mode=send task: deliver the prompt into an existing
 // agent block through the injected SendToBlock (never create a block). The
 // per-task in-flight guard skips a run while the previous one is still going:

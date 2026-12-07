@@ -265,3 +265,41 @@ func TestRunTaskSendErrorPassthrough(t *testing.T) {
 		t.Fatalf("error should carry the task name and E_NOT_FOUND: %q", res.Error)
 	}
 }
+
+// --- send mode: the shared create/update gate (CLI + MCP both call this) ---
+
+func TestValidateSendTargetSpec(t *testing.T) {
+	cases := []struct {
+		name string
+		task *wconfig.ScheduledTaskType
+		want string // "" = expect no error
+	}{
+		{"nil task", nil, "E_USAGE"},
+		{"non-send mode ignores target", &wconfig.ScheduledTaskType{Mode: "block", Tab: "new"}, ""},
+		{"headless ignores target", &wconfig.ScheduledTaskType{Mode: "", Tab: "new"}, ""},
+		{"send with block id", &wconfig.ScheduledTaskType{Mode: "send", Block: "b1"}, ""},
+		{"send with tab+hero", &wconfig.ScheduledTaskType{Mode: "send", Tab: "tab1", Hero: "hero1"}, ""},
+		{"send with no target", &wconfig.ScheduledTaskType{Mode: "send"}, "requires block <blockid>"},
+		{"send with tab new", &wconfig.ScheduledTaskType{Mode: "send", Tab: "new", Hero: "hero1"}, "not compatible with mode \"send\""},
+		{"send with tab current", &wconfig.ScheduledTaskType{Mode: "send", Tab: "current"}, "requires block <blockid>"},
+		{"send with tab but no hero", &wconfig.ScheduledTaskType{Mode: "send", Tab: "tab1"}, "requires hero <hero id>"},
+		{"send mode case-insensitive", &wconfig.ScheduledTaskType{Mode: " SEND ", Block: "b1"}, ""},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			err := ValidateSendTargetSpec(c.task)
+			if c.want == "" {
+				if err != nil {
+					t.Fatalf("unexpected error: %v", err)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), c.want) {
+				t.Fatalf("err = %v, want substring %q", err, c.want)
+			}
+			if !strings.Contains(err.Error(), "E_USAGE") {
+				t.Fatalf("err = %v, want E_USAGE prefix", err)
+			}
+		})
+	}
+}
