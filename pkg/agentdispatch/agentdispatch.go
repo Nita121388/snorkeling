@@ -16,6 +16,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 )
@@ -25,8 +26,14 @@ type State string
 const (
 	StatePending    State = "pending"
 	StateDelivering State = "delivering"
-	StateConfirmed  State = "confirmed"
-	StateFailed     State = "failed"
+	// StateWaitingUser means the delivery hit a startup interaction gate
+	// (login / directory trust / unknown prompt) and deliberately stopped
+	// before writing anything to the PTY. The stored text is preserved; the
+	// worker keeps a low-frequency watch for the block becoming ready and then
+	// resumes automatically (or a manual "send now" flips ResumeRequested).
+	StateWaitingUser State = "waiting_user"
+	StateConfirmed   State = "confirmed"
+	StateFailed      State = "failed"
 )
 
 // MaxRecords caps the in-memory store. Oldest terminal records are dropped first:
@@ -43,15 +50,23 @@ type Record struct {
 	Requester string `json:"requester,omitempty"`
 	State     State  `json:"state"`
 	// Three-stage receipt. 0 = stage not reached.
-	CreatedAt   int64  `json:"createdat"`
-	UpdatedAt   int64  `json:"updatedat"`
-	AcceptedAt  int64  `json:"acceptedat,omitempty"`
-	SubmittedAt int64  `json:"submittedat,omitempty"`
-	ConfirmedAt int64  `json:"confirmedat,omitempty"`
-	Attempts    int    `json:"attempts,omitempty"`
+	CreatedAt   int64 `json:"createdat"`
+	UpdatedAt   int64 `json:"updatedat"`
+	AcceptedAt  int64 `json:"acceptedat,omitempty"`
+	SubmittedAt int64 `json:"submittedat,omitempty"`
+	ConfirmedAt int64 `json:"confirmedat,omitempty"`
+	Attempts    int   `json:"attempts,omitempty"`
 	// SubmitRetries counts CR re-sends while the TUI stayed silent (startup gate).
 	SubmitRetries int    `json:"submitretries,omitempty"`
 	Error         string `json:"error,omitempty"`
+
+	// Startup-gate metadata (omitempty: wire-compatible with older readers).
+	GateKind        string   `json:"gatekind,omitempty"`        // auth_required | trust_prompt | update_prompt | onboarding | unknown
+	GateSummary     string   `json:"gatesummary,omitempty"`     // one-line reason
+	GateDetector    string   `json:"gatedetector,omitempty"`    // rule/script id that matched
+	ScreenExcerpt   []string `json:"screenexcerpt,omitempty"`   // redacted last <=25 screen lines
+	WaitingSince    int64    `json:"waitingsince,omitempty"`    // ms; 0 = not waiting
+	ResumeRequested bool     `json:"resumerequested,omitempty"` // manual "send now" signal
 }
 
 type Store struct {
@@ -81,7 +96,11 @@ func CanTransition(from, to State) bool {
 	case StatePending:
 		return to == StateDelivering || to == StateFailed
 	case StateDelivering:
-		return to == StateConfirmed || to == StateFailed
+		return to == StateConfirmed || to == StateWaitingUser || to == StateFailed
+	case StateWaitingUser:
+		// delivering = auto/manual resume; pending = manual retry path;
+		// failed = the wait timed out or was cancelled.
+		return to == StateDelivering || to == StatePending || to == StateFailed
 	case StateFailed:
 		return to == StatePending // retry
 	case StateConfirmed:
@@ -220,4 +239,51 @@ func (s *Store) evictLocked() {
 			return
 		}
 	}
+}
+
+// SetGate stamps the startup-gate metadata on a record. Called after the
+// delivery worker recognizes a gate and before transitioning to waiting_user.
+func (s *Store) SetGate(id, kind, summary, detector string, screenExcerpt []string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	rec, ok := s.records[id]
+	if !ok {
+		return fmt.Errorf("E_NOT_FOUND: dispatch %q not found", id)
+	}
+	rec.GateKind = strings.TrimSpace(kind)
+	rec.GateSummary = strings.TrimSpace(summary)
+	rec.GateDetector = strings.TrimSpace(detector)
+	rec.ScreenExcerpt = append([]string(nil), screenExcerpt...)
+	rec.WaitingSince = s.now()
+	rec.UpdatedAt = rec.WaitingSince
+	return nil
+}
+
+// RequestResume asks a waiting_user dispatch to deliver now (the user handled
+// the prompt in the terminal). It is a flag, not a new worker: the owning
+// worker polls it, so a manual resume can never double-deliver. Returns false
+// when the record is not waiting_user or a resume is already pending.
+func (s *Store) RequestResume(id string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	rec, ok := s.records[id]
+	if !ok || rec.State != StateWaitingUser || rec.ResumeRequested {
+		return false
+	}
+	rec.ResumeRequested = true
+	rec.UpdatedAt = s.now()
+	return true
+}
+
+// ClearResume consumes the manual-resume flag.
+func (s *Store) ClearResume(id string) {
+	s.Update(id, func(rec *Record) { rec.ResumeRequested = false })
+}
+
+// IsResumeRequested reports the flag without mutating it.
+func (s *Store) IsResumeRequested(id string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	rec, ok := s.records[id]
+	return ok && rec.ResumeRequested
 }

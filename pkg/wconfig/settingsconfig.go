@@ -65,6 +65,17 @@ type AgentModelConfigType struct {
 	Default  bool   `json:"default,omitempty"`
 }
 
+// AgentGateDetectorConfigType is the startup-gate recognition policy
+// (design/plans/agent-tui-startup-gate-and-control-2026-12-07.md §4.6/§4.8).
+// Scripts are OFF unless EnableScripts is set (D3); AutoSkipKinds is the
+// explicit opt-in for controlled key automation (D2: default ask_user).
+type AgentGateDetectorConfigType struct {
+	EnableScripts   bool     `json:"enablescripts,omitempty"`
+	Scripts         []string `json:"scripts,omitempty"`
+	AutoSkipKinds   []string `json:"autoskipkinds,omitempty"`
+	ScriptTimeoutMs int      `json:"scripttimeoutms,omitempty"`
+}
+
 type AgentProfileConfigType struct {
 	Label     string                 `json:"label,omitempty"`
 	Cmd       string                 `json:"cmd,omitempty"`
@@ -342,6 +353,9 @@ type SettingsType struct {
 	AgentClear          bool                              `json:"agent:*,omitempty"`
 	AgentDefaultProfile string                            `json:"agent:defaultprofile,omitempty"`
 	AgentProfiles       map[string]AgentProfileConfigType `json:"agent:profiles,omitempty"`
+	// AgentGateDetector holds startup-gate recognition policy for background
+	// agent TUI launches (scripts default off, auto-skip kinds default empty).
+	AgentGateDetector AgentGateDetectorConfigType `json:"agent:gatedetector,omitempty"`
 	// AgentSessionProviders declares external agent session stores for the AI
 	// Sessions scanner. Built-in entries (currently "antigravity") are merged
 	// with this map: same key = user override, "disabled": true = removed.

@@ -54,6 +54,12 @@ export class RpcApiType {
         return client.wshRpcCall("agentcardset", data, opts);
     }
 
+    // command "agentdispatchdiagnostic" [call]
+    AgentDispatchDiagnosticCommand(client: WshClient, data: AgentDispatchDiagnosticRequest, opts?: RpcOpts): Promise<AgentDispatchDiagnosticResult> {
+        if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "agentdispatchdiagnostic", data, opts);
+        return client.wshRpcCall("agentdispatchdiagnostic", data, opts);
+    }
+
     // command "agentdispatchget" [call]
     AgentDispatchGetCommand(client: WshClient, data: AgentDispatchGetRequest, opts?: RpcOpts): Promise<Record> {
         if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "agentdispatchget", data, opts);

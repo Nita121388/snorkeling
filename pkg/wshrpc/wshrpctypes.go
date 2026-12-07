@@ -155,6 +155,7 @@ type WshRpcInterface interface {
 	AgentDispatchListCommand(ctx context.Context, data AgentDispatchListRequest) ([]agentdispatch.Record, error)
 	AgentDispatchGetCommand(ctx context.Context, data AgentDispatchGetRequest) (*agentdispatch.Record, error)
 	AgentDispatchRetryCommand(ctx context.Context, data AgentDispatchRetryRequest) (*agentdispatch.Record, error)
+	AgentDispatchDiagnosticCommand(ctx context.Context, data AgentDispatchDiagnosticRequest) (*AgentDispatchDiagnosticResult, error)
 	// external agent access: mint a scoped token (in-app only)
 	AgentAuthGrantCommand(ctx context.Context, data AgentAuthGrantRequest) (*AgentAuthGrantResult, error)
 	AgentAuthListCommand(ctx context.Context) (*AgentAuthListResult, error)
@@ -1647,6 +1648,15 @@ type AgentSendResult struct {
 	// ReplyWaitedMs is the time spent in the reply wait window alone;
 	// WaitedMs is the total server-side wait (quiet wait + submit + reply).
 	ReplyWaitedMs int `json:"replywaitedms,omitempty"`
+	// Startup-gate fields (F-1207): WaitingUser means the delivery hit a
+	// startup interaction gate (login / trust / unknown prompt) and NOTHING was
+	// written to the PTY. The message stays in the dispatch record (async) or is
+	// reported back here (sync) so the caller can surface the gate. Async
+	// dispatches also expose these on the AgentDispatch record.
+	WaitingUser   bool     `json:"waitinguser,omitempty"`
+	GateKind      string   `json:"gatekind,omitempty"`
+	GateSummary   string   `json:"gatesummary,omitempty"`
+	ScreenExcerpt []string `json:"screenexcerpt,omitempty"`
 }
 
 // AgentResumeRequest recreates an agent block for one existing session
@@ -1732,8 +1742,23 @@ type AgentDispatchGetRequest struct {
 }
 
 // AgentDispatchRetryRequest re-queues a failed dispatch. Same id, no new record.
+// For a waiting_user dispatch it means "the user handled the prompt, send now":
+// the owning worker is signalled instead of starting a second delivery.
 type AgentDispatchRetryRequest struct {
 	DispatchId string `json:"dispatchid"`
+}
+
+// AgentDispatchDiagnosticRequest asks for the paste-ready diagnostic pack of a
+// dispatch (redacted screen + local rule/plugin paths + rule/script templates).
+type AgentDispatchDiagnosticRequest struct {
+	DispatchId string `json:"dispatchid"`
+}
+
+// AgentDispatchDiagnosticResult carries the Markdown diagnostic pack.
+type AgentDispatchDiagnosticResult struct {
+	Version        int    `json:"version"`
+	DispatchId     string `json:"dispatchid"`
+	DiagnosticText string `json:"diagnostictext"`
 }
 
 // ScheduledTaskRunResult is the synchronous outcome of `wsh scheduledtask run`

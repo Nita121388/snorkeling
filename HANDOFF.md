@@ -1,5 +1,50 @@
 # HANDOFF — 接手必读（2026-12-06 更新）
 
+## 2026-12-07 晚：Agent TUI 启动门 Pack 2 已完成（prove 7/7 绿，G7 待 nita；Pack 3-4 待做）
+
+> 总设计：`design/plans/agent-tui-startup-gate-and-control-2026-12-07.md`；本包 = §5 Pack 2（接 Pack 1 的识别底座）。
+
+- **范围与实现事实**：
+  - `pkg/agentdispatch`：`StateWaitingUser` + 新转移（delivering→waiting_user；waiting_user→delivering|pending|failed）
+    + `Record` 门元数据（GateKind/GateSummary/GateDetector/ScreenExcerpt/WaitingSince/ResumeRequested）
+    + `SetGate/RequestResume/ClearResume/IsResumeRequested`（人工「立即发送」只置位，由原 worker 消费，不会双投）。
+  - `pkg/agentstatus`：`SourceGate`（sourceRank 最低档，挂起报 blocked/PhaseApproval，
+    `Reason: startup_gate:<kind>`，TTL 30min；解除用 `ForceRelease`，恢复循环在续投前调用）。
+  - `pkg/wconfig`：`agent:gatedetector`（enablescripts / scripts / autoskipkinds / scripttimeoutms，
+    默认全关，D2/D3）；settings schema 与 metaconsts 随 generate 刷新。
+  - `pkg/agentgate/scripts.go`：外置脚本执行器（stdin GateInput JSON → stdout GateDecision JSON；
+    WaitDelay 250ms 防 pipe 悬挂；超时/非零退出/坏 JSON 全部降级 unknown 并留 trace）。
+  - `pkg/agentgate/diagnostic.go`：`FormatDiagnosticForAgent`（指令 + 元数据表 + 本机规则/插件路径 +
+    检测轨迹 + 脱敏屏幕（带行号）+ 规则/脚本最小模板；出口再过一道 RedactScreenLines 兑底）。
+  - `pkg/wshrpc/wshserver/agentsend_gate.go`：就绪门 `waitForSendReady`（非 agent 块零变化走旧
+    `waitForTermQuiet`；agent 块 hook 强就绪（新 seq 且 idle/working）→ 静默 `gateProbeQuietMs`(1500) 后
+    规则/脚本识别 → policy 硬锁 → blocked 即 `gateBlockedError`；hook-capable（pi/claude/codex/opencode/
+    antigravity）静默 `gateUnknownStallQuietMs`(5s) 无信号挂起 unknown；无 hook provider 命中交互
+    特征（[y/N]/Press Enter/编号菜单）挂起、否则兼容旧行为）；自动跳步（受 policy ≤2 步 + 按键后 600ms
+    ContentHash 复验，屏幕没动立即降级）；`waitForUserResume` 恢复监听（hook/屏幕变化/人工）。
+  - `agentsend.go`：deliverAgentSend 换 `waitForSendReady` + gate 错误时填 `rtn.WaitingUser/GateKind/
+    GateSummary/ScreenExcerpt`；controller/input 改 seam；`sendParams.gateBypass`（仅 manual resume 置位，
+    不进 wire）；同步路径错误码 `E_AGENT_GATE_BLOCKED`（wire 上 rtn 被丢弃，错误串含 kind+摘要）。
+  - `agentdispatch_rpc.go`：worker 挂起/续投循环（同一 goroutine 单写者，含 manual=gateBypass）；
+    Retry 对 waiting_user 变为 RequestResume；新增 `AgentDispatchDiagnosticCommand`；
+    `asyncQuietWaitMs/asyncSubmitWaitMs/asyncJobTimeout` 改 var（测试缩百毫秒档）。
+  - `cmd/generatets`：同名 TS 类型 tie-break（PkgPath+String）修 generate 非确定性，
+    连续两次 generate byte-equal（判据 7 可复现前提）。
+- **判据 prove 7/7 绿**：agentdispatch / agentgate（含脚本+诊断 44+新例）/ agentstatus /
+  wshserver 门子集（12 例：0 写入断言 × 4、自动续投闭环、manual resume、脚本 ready/disabled、chooser 挂起、
+  unknown 停滞、诊断 RPC、Retry 置位）/ vet / `go build ./cmd/wsh/` / generate+grep AgentDispatchDiagnosticResult。
+  人工核验：`tsc` 错误数 **62 = 基线 62**；i18n vitest 12 例全绿。
+- **红证**：`loop/red/F-1207-agent-dispatch-gate-resume.txt`（三个包 build failed：StateWaitingUser /
+  RunDetectorScript / gate seams 未定义）。
+- **白名单补登**（engine 无 touch 编辑命令，已在台账 note 说明）：`pkg/wconfig/metaconsts.go`、
+  `schema/settings.json`（settings schema 变更的 generate 产物）。
+- **坑（已回写）**：① 仓库 `agentsend.go` 有一处字面量 CR（`[]byte("\r")` 里是真回车字节）——python
+  text-mode 读写会把 CR 转 LF 造成“假修复”，必须 `newline=''`；已改为 `"\r"` 转义，同值不再踩。
+  ② `filestore.InitFilestore` 有独立 globalDB（wstore init 不够），且 `setupUIStore` 临时目录会被首个
+  测试 cleanup 删除，后开的库要重建 db 目录。 ③ `exec.CommandContext` 杀脚本后 stdout pipe 被子进程
+  继承会挂到 Wait()——`WaitDelay` 兑底。
+- **G7 待 nita**；Pack 3（BlockSendKeys RPC/CLI/MCP）与 Pack 4（Overview 前端）未动。
+
 ## 2026-12-07 晚：Agent TUI 启动门 Pack 1 已完成（prove 4/4 绿，G7 待 nita；Pack 2-4 在路上）
 
 > 总设计：`design/plans/agent-tui-startup-gate-and-control-2026-12-07.md`；本包 = §5 Pack 1。

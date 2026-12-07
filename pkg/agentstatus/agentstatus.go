@@ -46,6 +46,12 @@ const (
 	// supplemental reports that are real agent observations but must not
 	// clobber the hook working slot (model-error reports with a short TTL).
 	SourceProvider = "provider"
+	// SourceGate is the agent-dispatch startup gate ("waiting_user"): the
+	// delivery hit a login/trust/unknown prompt and is suspended until the
+	// user handles it. It ranks below hook/provider so a real hook report
+	// outranks it in canonical scoring; the resume loop ForceReleases it as
+	// soon as readiness is detected.
+	SourceGate = "gate"
 )
 
 type AgentStatusReport struct {
@@ -200,6 +206,7 @@ func sourceRank(source string) int {
 	case SourceShellIntegration:
 		return 1
 	default:
+		// SourceGate and unknown sources: lowest confidence, real hooks win.
 		return 1
 	}
 }

@@ -3,6 +3,30 @@
   "$id": "https://github.com/wavetermdev/waveterm/pkg/wconfig/settings-type",
   "$ref": "#/$defs/SettingsType",
   "$defs": {
+    "AgentGateDetectorConfigType": {
+      "properties": {
+        "enablescripts": {
+          "type": "boolean"
+        },
+        "scripts": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "autoskipkinds": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "scripttimeoutms": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
     "AgentModelConfigType": {
       "properties": {
         "id": {
@@ -642,6 +666,9 @@
             "$ref": "#/$defs/AgentProfileConfigType"
           },
           "type": "object"
+        },
+        "agent:gatedetector": {
+          "$ref": "#/$defs/AgentGateDetectorConfigType"
         },
         "agent:sessionproviders": {
           "additionalProperties": {

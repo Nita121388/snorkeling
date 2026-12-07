@@ -825,6 +825,18 @@ declare global {
         hasset?: boolean;
     };
 
+    // wshrpc.AgentDispatchDiagnosticRequest
+    type AgentDispatchDiagnosticRequest = {
+        dispatchid: string;
+    };
+
+    // wshrpc.AgentDispatchDiagnosticResult
+    type AgentDispatchDiagnosticResult = {
+        version: number;
+        dispatchid: string;
+        diagnostictext: string;
+    };
+
     // wshrpc.AgentDispatchGetRequest
     type AgentDispatchGetRequest = {
         dispatchid: string;
@@ -839,6 +851,14 @@ declare global {
     // wshrpc.AgentDispatchRetryRequest
     type AgentDispatchRetryRequest = {
         dispatchid: string;
+    };
+
+    // wconfig.AgentGateDetectorConfigType
+    type AgentGateDetectorConfigType = {
+        enablescripts?: boolean;
+        scripts?: string[];
+        autoskipkinds?: string[];
+        scripttimeoutms?: number;
     };
 
     // wshrpc.AgentLaunchRequest
@@ -997,6 +1017,10 @@ declare global {
         totalchars?: number;
         replycursor?: number;
         replywaitedms?: number;
+        waitinguser?: boolean;
+        gatekind?: string;
+        gatesummary?: string;
+        screenexcerpt?: string[];
     };
 
     // wconfig.AgentSessionProviderColumnsType
@@ -3097,17 +3121,17 @@ declare global {
         "waveai:maxoutputtokens"?: number;
     };
 
-    // syncproto.Origin
-    type Origin = {
-        deviceid?: string;
-        devicename?: string;
-        platform?: string;
-    };
-
     // hero.Origin
     type Origin = {
         deviceId?: string;
         deviceName?: string;
+        platform?: string;
+    };
+
+    // syncproto.Origin
+    type Origin = {
+        deviceid?: string;
+        devicename?: string;
         platform?: string;
     };
 
@@ -3293,6 +3317,12 @@ declare global {
         attempts?: number;
         submitretries?: number;
         error?: string;
+        gatekind?: string;
+        gatesummary?: string;
+        gatedetector?: string;
+        screenexcerpt?: string[];
+        waitingsince?: number;
+        resumerequested?: boolean;
     };
 
     // wshrpc.RemoteInfo
@@ -4161,6 +4191,7 @@ declare global {
         "agent:*"?: boolean;
         "agent:defaultprofile"?: string;
         "agent:profiles"?: {[key: string]: AgentProfileConfigType};
+        "agent:gatedetector"?: AgentGateDetectorConfigType;
         "agent:sessionproviders"?: {[key: string]: AgentSessionProviderConfigType};
         "agent:propertyschema"?: AgentPropertyDefType[];
         "agentstatus:*"?: boolean;

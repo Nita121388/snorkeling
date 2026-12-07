@@ -40,10 +40,20 @@ func generateTypesFile(tsTypesMap map[reflect.Type]string) error {
 	for key := range tsTypesMap {
 		keys = append(keys, key)
 	}
-	sort.Slice(keys, func(i, j int) bool {
+	// Deterministic order: different Go types can share one TS name (e.g.
+	// hero.Origin vs syncproto.Origin). Comparing only the TS name made the
+	// generated file flip order between runs, so tie-break on the Go package
+	// path and type string.
+	sort.SliceStable(keys, func(i, j int) bool {
 		iname, _ := tsgen.TypeToTSType(keys[i], tsTypesMap)
 		jname, _ := tsgen.TypeToTSType(keys[j], tsTypesMap)
-		return iname < jname
+		if iname != jname {
+			return iname < jname
+		}
+		if keys[i].PkgPath() != keys[j].PkgPath() {
+			return keys[i].PkgPath() < keys[j].PkgPath()
+		}
+		return keys[i].String() < keys[j].String()
 	})
 	for _, key := range keys {
 		// don't output generic types

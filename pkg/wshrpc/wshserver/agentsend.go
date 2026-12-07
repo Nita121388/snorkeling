@@ -6,6 +6,7 @@ package wshserver
 import (
 	"context"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"log"
 	"regexp"
@@ -196,7 +197,7 @@ func confirmSubmit(ctx context.Context, blockId string, params sendParams, isAge
 			continue
 		}
 		// 就绪：投一次回车
-		if err := sendInputReady(ctx, blockId, []byte("")); err != nil {
+		if err := sendInputReadyFn(ctx, blockId, []byte("\r")); err != nil {
 			return retries, false
 		}
 		retries++
@@ -333,6 +334,10 @@ type sendParams struct {
 	SubmitDelayMs  int
 	SubmitVerifyMs int
 	SubmitWaitMs   int
+	// gateBypass is the manual "send now" path for a waiting_user dispatch:
+	// the gate decision is skipped (the user handled the prompt) but the quiet
+	// window still applies. Internal only — never set from the wire.
+	gateBypass bool
 	// roundtrip (F-1121): wait for the turn to finish and read the reply back.
 	WaitReply   bool
 	NoWait      bool
@@ -592,7 +597,7 @@ func deliverAgentSend(
 	// background tab may have never been mounted by the frontend, so start the
 	// controller here instead of failing: the launch+send path depends on it, and
 	// the term file keeps the output for whenever the user looks at the block.
-	if err := ensureSendBlockController(ctx, blockId, blockObj); err != nil {
+	if err := ensureSendBlockControllerFn(ctx, blockId, blockObj); err != nil {
 		return nil, err
 	}
 	log.Printf("[agentsend] %s controller ready", blockId)
@@ -607,10 +612,22 @@ func deliverAgentSend(
 	}
 
 	if params.Wait {
-		waitedMs, err := waitForTermQuiet(ctx, blockId, params.WaitMs, params.QuietMs)
+		waitedMs, err := waitForSendReady(ctx, blockId, blockObj, params)
 		rtn.WaitedMs = waitedMs
-		log.Printf("[agentsend] %s quiet wait done waitedms=%d err=%v", blockId, waitedMs, err)
+		log.Printf("[agentsend] %s readiness wait done waitedms=%d err=%v", blockId, waitedMs, err)
 		if err != nil {
+			var gateErr *gateBlockedError
+			if errors.As(err, &gateErr) {
+				// startup gate: nothing has been written to the PTY. Surface the
+				// structured gate info; sync callers get the E_ error, the async
+				// worker turns this into waiting_user.
+				rtn.WaitingUser = true
+				rtn.GateKind = gateErr.Decision.Kind
+				rtn.GateSummary = gateErr.Decision.Summary
+				rtn.ScreenExcerpt = append([]string(nil), gateErr.Screen...)
+				rtn.Warnings = append(rtn.Warnings, "agent-gate-blocked")
+				return rtn, err
+			}
 			return rtn, err
 		}
 	} else {
@@ -639,7 +656,7 @@ func deliverAgentSend(
 
 	// One bracketed paste for the whole text: multi-line text must stay one paste,
 	// otherwise the TUI would treat every line as a separate submission.
-	if err := sendInputReady(ctx, blockId, buildInjectBytes(text)); err != nil {
+	if err := sendInputReadyFn(ctx, blockId, buildInjectBytes(text)); err != nil {
 		return rtn, fmt.Errorf("E_BLOCK_NOT_READY: write to pty failed: %w", err)
 	}
 	rtn.Injected = true
@@ -651,7 +668,7 @@ func deliverAgentSend(
 	if params.Submit {
 		// The TUI needs the bracketed paste consumed before CR means "submit".
 		time.Sleep(time.Duration(params.SubmitDelayMs) * time.Millisecond)
-		if err := sendInputReady(ctx, blockId, []byte("\r")); err != nil {
+		if err := sendInputReadyFn(ctx, blockId, []byte("\r")); err != nil {
 			return rtn, fmt.Errorf("E_BLOCK_NOT_READY: submit (enter) failed: %w", err)
 		}
 		rtn.Submitted = true

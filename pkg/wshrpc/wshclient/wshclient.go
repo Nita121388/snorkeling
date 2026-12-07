@@ -57,6 +57,12 @@ func AgentCardSetCommand(w *wshutil.WshRpc, data wshrpc.AgentCardSetRequest, opt
 	return resp, err
 }
 
+// command "agentdispatchdiagnostic", wshserver.AgentDispatchDiagnosticCommand
+func AgentDispatchDiagnosticCommand(w *wshutil.WshRpc, data wshrpc.AgentDispatchDiagnosticRequest, opts *wshrpc.RpcOpts) (*wshrpc.AgentDispatchDiagnosticResult, error) {
+	resp, err := sendRpcRequestCallHelper[*wshrpc.AgentDispatchDiagnosticResult](w, "agentdispatchdiagnostic", data, opts)
+	return resp, err
+}
+
 // command "agentdispatchget", wshserver.AgentDispatchGetCommand
 func AgentDispatchGetCommand(w *wshutil.WshRpc, data wshrpc.AgentDispatchGetRequest, opts *wshrpc.RpcOpts) (*agentdispatch.Record, error) {
 	resp, err := sendRpcRequestCallHelper[*agentdispatch.Record](w, "agentdispatchget", data, opts)
