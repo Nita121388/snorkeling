@@ -64,6 +64,11 @@ export interface DragIndexInput {
     draggedTabId: string;
     /** 各 Tab 在拖拽开始（mousedown）时的左缘位置，实时测量。 */
     startPositions: ReadonlyMap<string, number>;
+    /**
+     * 分档宽度下每个 Tab 的实际宽度（tabId → px）。
+     * 提供时中点判定用邻居自己的宽度；不提供时退回统一 tabWidth 语义（旧行为）。
+     */
+    widths?: ReadonlyMap<string, number>;
 }
 
 /**
@@ -80,7 +85,9 @@ export function computeNewTabIndex(input: DragIndexInput): number {
     if (input.dragDirection == null) {
         return curIndex;
     }
-    const { currentX, tabWidth, order, startPositions } = input;
+    const { currentX, tabWidth, order, startPositions, widths } = input;
+    const widthOf = (tabId: string): number => widths?.get(tabId) ?? tabWidth;
+    const draggedWidth = widthOf(input.draggedTabId);
     let newIndex = curIndex;
     if (input.dragDirection === "+") {
         for (let i = curIndex + 1; i < order.length; i++) {
@@ -88,7 +95,7 @@ export function computeNewTabIndex(input: DragIndexInput): number {
             if (otherStart == null) {
                 continue;
             }
-            if (currentX + tabWidth > otherStart + tabWidth / 2) {
+            if (currentX + draggedWidth > otherStart + widthOf(order[i]) / 2) {
                 newIndex = i;
             }
         }
@@ -98,7 +105,7 @@ export function computeNewTabIndex(input: DragIndexInput): number {
             if (otherStart == null) {
                 continue;
             }
-            if (currentX < otherStart + tabWidth - tabWidth / 2) {
+            if (currentX < otherStart + widthOf(order[i]) / 2) {
                 newIndex = i;
             }
         }

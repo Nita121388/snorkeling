@@ -1,0 +1,12 @@
+N-1207-tab-content-width 红证 @ 4fa67c212
+命令：npx vitest run frontend/app/tab/tab-width.test.ts frontend/app/tab/tab-drag-model.test.ts
+结果：Tests 3 failed | 13 passed (16)
+红的三条：
+  1) tab width modes > drops one tier for the compact width —
+     TypeError: resolveTabCompactWidth is not a function（函数尚未实现）
+  2) tab width modes > keeps the tier width for avatar tabs and drops a tier for plain tabs —
+     TypeError: resolveTabMaxWidthForContent is not a function（函数尚未实现）
+  3) computeNewTabIndex > uses per-tab widths for the midpoint comparison when provided —
+     TypeError: computeNewTabIndex 未接受 widths 参数（分档宽度换位判定尚未实现）
+旧行为基线：当前所有 Tab 同宽（clamp(空间/数, 100, 档位上限)），
+无 Agent 内容的 Tab 也占满 130/180px —— 即用户报告的「过宽」。

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import {
+    getTabAgentStatusEntriesAtom,
     getTabsWithUnreadDotsAtom,
     useAcquireWorkspaceBlockStatuses,
 } from "@/app/agent-status/agent-status-tab-aggregate";
@@ -48,7 +49,8 @@ import {
     useHighlightTabId,
 } from "./tab-optimistic-active";
 import { tabRecencyBumpAtom } from "./tab-recency-store";
-import { normalizeTabWidthMode, resolveTabMaxWidth } from "./tab-width";
+import { normalizeTabAgentStatusMode, TabAgentStatusModeConfigKey } from "./tab-agent-status-mode";
+import { normalizeTabWidthMode, resolveTabMaxWidth, resolveTabMaxWidthForContent } from "./tab-width";
 import "./tabbar.scss";
 import { TabBarEnv } from "./tabbarenv";
 import { UpdateStatusBanner } from "./updatebanner";
@@ -182,7 +184,11 @@ const TabBar = memo(({ workspace, noTabs, onHeaderHoverChange }: TabBarProps) =>
     const workspaceSwitcherRef = useRef<HTMLDivElement>(null);
     const waveAIButtonRef = useRef<HTMLDivElement>(null);
     const appMenuButtonRef = useRef<HTMLDivElement>(null);
-    const tabWidthRef = useRef<number>(TabDefaultWidth);
+    const tabWidthsRef = useRef<Map<string, number>>(new Map());
+    const tabMaxWidthsRef = useRef<Map<string, number>>(new Map());
+    // 分档宽度的「有头像内容」集合（tabId）。纯 rail 模式不占宽度，置空。
+    const avatarTabIdsRef = useRef<Set<string>>(new Set());
+    const tabWidthModeRef = useRef(normalizeTabWidthMode(undefined));
     const scrollableRef = useRef<boolean>(false);
     const prevAllLoadedRef = useRef<boolean>(false);
     const activeTabId = useAtomValue(env.atoms.staticTabId);
@@ -201,7 +207,33 @@ const TabBar = memo(({ workspace, noTabs, onHeaderHoverChange }: TabBarProps) =>
     const confirmClose = useAtomValue(env.getSettingsKeyAtom("tab:confirmclose")) ?? false;
     const hideAiButton = useAtomValue(env.getSettingsKeyAtom("app:hideaibutton"));
     const tabWidthMode = normalizeTabWidthMode(useAtomValue(env.getSettingsKeyAtom("tab:width")));
+    const agentStatusMode = normalizeTabAgentStatusMode(
+        useAtomValue(env.getSettingsKeyAtom(TabAgentStatusModeConfigKey))
+    );
     const tabMaxWidth = resolveTabMaxWidth(tabWidthMode);
+    // 有头像内容的 Tab：avatars / hybrid 且 Agent 数 > 0（纯 rail 是底部覆盖层，不占宽度）。
+    const avatarTabIds = useAtomValue(
+        useMemo(() => {
+            const entryAtoms = tabIds.map((tabId) => getTabAgentStatusEntriesAtom(tabId));
+            return atom((get) => {
+                const ids = new Set<string>();
+                tabIds.forEach((tabId, index) => {
+                    if (get(entryAtoms[index]).length > 0) {
+                        ids.add(tabId);
+                    }
+                });
+                return ids;
+            });
+        }, [tabIds])
+    );
+    const avatarWidthsActive = agentStatusMode !== "rail";
+    avatarTabIdsRef.current = avatarWidthsActive ? avatarTabIds : new Set<string>();
+    tabWidthModeRef.current = tabWidthMode;
+    // 分档宽度的重排键：头像内容集合或显示模式变化时，重新分配每个 Tab 的上限。
+    const avatarWidthKey = useMemo(
+        () => (avatarWidthsActive ? [...avatarTabIds].sort().join(",") : ""),
+        [avatarWidthsActive, avatarTabIds]
+    );
     const appUpdateStatus = useAtomValue(env.atoms.updaterStatusAtom);
     const openedThisLaunchTabIds = useAtomValue(openedThisLaunchTabIdsAtom);
     const collapsedTabIds = useAtomValue(collapsedTabIdsAtom);
@@ -306,6 +338,26 @@ const TabBar = memo(({ workspace, noTabs, onHeaderHoverChange }: TabBarProps) =>
         }
     }, [optimisticActiveTabId, workspace?.activetabid]);
 
+    // ── 分档宽度查询（读 ref：供命令式布局 / 拖拽路径使用，不参与 React 渲染）──
+    const getTabWidth = useCallback(
+        (tabId: string): number => tabWidthsRef.current.get(tabId) ?? TabDefaultWidth,
+        []
+    );
+    const sumWidthsInOrder = useCallback(
+        (order: readonly string[]): number => order.reduce((sum, tabId) => sum + getTabWidth(tabId), 0),
+        [getTabWidth]
+    );
+    const offsetInOrder = useCallback(
+        (order: readonly string[], index: number): number => {
+            let offset = 0;
+            for (let i = 0; i < index && i < order.length; i++) {
+                offset += getTabWidth(order[i]);
+            }
+            return offset;
+        },
+        [getTabWidth]
+    );
+
     const setSizeAndPosition = (animate?: boolean) => {
         const tabBar = tabBarRef.current;
         if (tabBar === null) return;
@@ -354,7 +406,6 @@ const TabBar = memo(({ workspace, noTabs, onHeaderHoverChange }: TabBarProps) =>
         if (isDragging) {
             layoutTabIds = visibleTabIds;
             idealTabWidth = spaceForTabs / numberOfTabs;
-            idealTabWidth = Math.max(TabMinWidth, Math.min(idealTabWidth, tabMaxWidth));
         } else {
             // 使用与 isHidden 一致的判定: active / openedThisLaunch / unreadDots
             // 排前面, 其余排后面. 两组内部保持物理顺序.
@@ -374,33 +425,51 @@ const TabBar = memo(({ workspace, noTabs, onHeaderHoverChange }: TabBarProps) =>
             layoutTabIds = [...visibleTabs, ...hiddenTabs];
             const widthBasisCount = Math.max(1, visibleTabs.length);
             idealTabWidth = spaceForTabs / widthBasisCount;
-            idealTabWidth = Math.max(TabMinWidth, Math.min(idealTabWidth, tabMaxWidth));
         }
 
-        // Determine if the tab bar needs to be scrollable
-        const newScrollable = idealTabWidth * numberOfTabs > spaceForTabs;
+        // 分档宽度（N-1207-tab-content-width）：每个 Tab 在自己的上限内收缩，
+        // 有头像内容用档位宽，无头像内容降一档；下限仍为 TabMinWidth。
+        // 空间不足时所有 Tab 同比例收缩（idealTabWidth 变小），公平性不变。
+        const avatarIds = avatarTabIdsRef.current;
+        const tabWidths = new Map<string, number>();
+        const tabMaxWidths = new Map<string, number>();
+        for (const tabId of layoutTabIds) {
+            const maxWidth = resolveTabMaxWidthForContent(tabWidthModeRef.current, avatarIds.has(tabId));
+            const width = Math.max(TabMinWidth, Math.min(idealTabWidth, maxWidth));
+            tabWidths.set(tabId, width);
+            tabMaxWidths.set(tabId, maxWidth);
+        }
+        tabWidthsRef.current = tabWidths;
+        tabMaxWidthsRef.current = tabMaxWidths;
 
-        // Apply the calculated width and position to all tabs in layout order
-        layoutTabIds.forEach((tabId, index) => {
+        // Determine if the tab bar needs to be scrollable
+        const totalTabWidth = layoutTabIds.reduce((sum, tabId) => sum + tabWidths.get(tabId), 0);
+        const newScrollable = totalTabWidth > spaceForTabs;
+        // wrapper 宽度也得命令式跟进：分档变化可能不伴随 React 重渲（Agent 获得/失去头像），
+        // 只靠 render 时的 sumWidthsInOrder 会慢一拍，留下可横向滚动的幽灵宽度。
+        if (tabsWrapperRef.current != null) {
+            tabsWrapperRef.current.style.width = `${totalTabWidth}px`;
+        }
+
+        // Apply the calculated width and position to all tabs in layout order (前缀和定位)
+        let layoutOffset = 0;
+        layoutTabIds.forEach((tabId) => {
             const tabIndex = tabIds.indexOf(tabId);
             const ref = tabRefs.current[tabIndex];
             const el = ref?.current ?? null;
+            const tabWidth = tabWidths.get(tabId) ?? TabDefaultWidth;
             if (el) {
                 if (animate) {
                     el.classList.add("animate");
                 } else {
                     el.classList.remove("animate");
                 }
-                el.style.width = `${idealTabWidth}px`;
-                el.style.transform = `translate3d(${index * idealTabWidth}px,0,0)`;
+                el.style.width = `${tabWidth}px`;
+                el.style.transform = `translate3d(${layoutOffset}px,0,0)`;
                 el.style.opacity = "1";
             }
+            layoutOffset += tabWidth;
         });
-
-        // Update the state with the new tab width if it has changed
-        if (idealTabWidth !== tabWidthRef.current) {
-            tabWidthRef.current = idealTabWidth;
-        }
 
         // Update the state with the new scrollable state if it has changed
         if (newScrollable !== scrollableRef.current) {
@@ -504,6 +573,12 @@ const TabBar = memo(({ workspace, noTabs, onHeaderHoverChange }: TabBarProps) =>
         }
     }, [visibleTabIds, tabsLoaded, newTabId, hideAiButton, appUpdateStatus, zoomFactor, showMenuBar, tabWidthMode]);
 
+    // Agent 头像内容 / 显示模式变化 → 分档上限变了，重排并带过渡（宽度收窄不跳变）。
+    useEffect(() => {
+        setSizeAndPosition(true);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [avatarWidthKey, agentStatusMode]);
+
     const handleMouseMove = (event: MouseEvent) => {
         // 自愈: mouseup 可能丢失 (拖到窗口外松手 / 焦点落到原生菜单或其它窗口),
         // 监听会一直挂在 document 上 —— 于是「没按键、鼠标一动 Tab 就跟着跑」。
@@ -560,7 +635,7 @@ const TabBar = memo(({ workspace, noTabs, onHeaderHoverChange }: TabBarProps) =>
         draggingTabDataRef.current.prevX = currentX;
         draggingTabDataRef.current.prevDirection = dragDirection;
         const scrollable = scrollableRef.current;
-        const tabWidth = tabWidthRef.current;
+        const draggedTabWidth = getTabWidth(tabId);
 
         // Scroll the tab bar if the dragged tab overflows the container bounds
         if (scrollable) {
@@ -596,8 +671,10 @@ const TabBar = memo(({ workspace, noTabs, onHeaderHoverChange }: TabBarProps) =>
 
         // Constrain movement within the container bounds
         if (tabBarRef.current) {
-            const numberOfTabs = visibleTabIds.length;
-            const totalDefaultTabWidth = numberOfTabs * tabMaxWidth;
+            const totalDefaultTabWidth = visibleTabIds.reduce(
+                (sum, visibleTabId) => sum + (tabMaxWidthsRef.current.get(visibleTabId) ?? tabMaxWidth),
+                0
+            );
             if (totalDefaultTabWidth < tabBarRectWidth) {
                 // Set to the total default tab width if there's vacant space
                 tabBarRectWidth = totalDefaultTabWidth;
@@ -607,7 +684,7 @@ const TabBar = memo(({ workspace, noTabs, onHeaderHoverChange }: TabBarProps) =>
             }
 
             const minLeft = 0;
-            const maxRight = tabBarRectWidth - tabWidth;
+            const maxRight = tabBarRectWidth - draggedTabWidth;
 
             // Adjust currentX to stay within bounds
             currentX = Math.min(Math.max(currentX, minLeft), maxRight);
@@ -625,7 +702,8 @@ const TabBar = memo(({ workspace, noTabs, onHeaderHoverChange }: TabBarProps) =>
         }
         const newTabIndex = computeNewTabIndex({
             currentX,
-            tabWidth,
+            tabWidth: draggedTabWidth,
+            widths: tabWidthsRef.current,
             dragDirection,
             order: workingOrder,
             draggedTabId: tabId,
@@ -643,7 +721,7 @@ const TabBar = memo(({ workspace, noTabs, onHeaderHoverChange }: TabBarProps) =>
                 }
                 const otherRef = tabRefs.current.find((r) => r.current?.dataset.tabId === localTabId);
                 if (otherRef?.current) {
-                    otherRef.current.style.transform = `translate3d(${index * tabWidth}px,0,0)`;
+                    otherRef.current.style.transform = `translate3d(${offsetInOrder(workingOrder, index)}px,0,0)`;
                     otherRef.current.classList.add("animate");
                 }
             });
@@ -671,13 +749,12 @@ const TabBar = memo(({ workspace, noTabs, onHeaderHoverChange }: TabBarProps) =>
 
     const handleMouseUp = (_event: MouseEvent) => {
         const { dragged, engaged, workingOrder, tabId } = draggingTabDataRef.current;
-        const tabWidth = tabWidthRef.current;
 
         if (dragged && workingOrder != null) {
             // 真实拖拽结束: 用工作顺序计算落点 + 提交 state + 落盘。
             // R8: 只有这里才写回 tabIds（副本）；旧实现靠原地 splice 改 state，
             // 亚阈值拖拽会把顺序污染在内存里但不落盘 —— 表现为「顺序自己动了」。
-            const finalLeftPosition = Math.max(0, workingOrder.indexOf(tabId)) * tabWidth;
+            const finalLeftPosition = Math.max(0, offsetInOrder(workingOrder, workingOrder.indexOf(tabId)));
             const ref = tabRefs.current.find((r) => r.current?.dataset.tabId === tabId);
             if (ref?.current) {
                 ref.current.classList.add("animate");
@@ -808,10 +885,10 @@ const TabBar = memo(({ workspace, noTabs, onHeaderHoverChange }: TabBarProps) =>
         debounce(30, () => {
             if (scrollableRef.current) {
                 const { viewport } = osInstanceRef.current.elements();
-                viewport.scrollLeft = visibleTabIds.length * tabWidthRef.current;
+                viewport.scrollLeft = sumWidthsInOrder(visibleTabIds);
             }
         }),
-        [visibleTabIds]
+        [visibleTabIds, sumWidthsInOrder]
     );
 
     const setNewTabIdDebounced = useCallback(
@@ -863,7 +940,7 @@ const TabBar = memo(({ workspace, noTabs, onHeaderHoverChange }: TabBarProps) =>
         env.electron.showWorkspaceAppMenu(workspace.oid);
     }
 
-    const tabsWrapperWidth = visibleTabIds.length * tabWidthRef.current;
+    const tabsWrapperWidth = sumWidthsInOrder(visibleTabIds);
     const showAppMenuButton = env.isWindows() || (!env.isMacOS() && !showMenuBar);
 
     const handleWindowDragMouseDown = (e: React.MouseEvent) => {
@@ -999,7 +1076,7 @@ const TabBar = memo(({ workspace, noTabs, onHeaderHoverChange }: TabBarProps) =>
                                     onClose={(event) => handleCloseTab(event, tabId)}
                                     onLoaded={() => handleTabLoaded(tabId)}
                                     isDragging={draggingTab === tabId}
-                                    tabWidth={tabWidthRef.current}
+                                    tabWidth={getTabWidth(tabId)}
                                     isNew={tabId === newTabId}
                                     collapseSwitchTarget={isActive ? collapseSwitchTarget : undefined}
                                 />

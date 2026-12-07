@@ -84,6 +84,20 @@ const TAB_STATUS = `(() => {
     };
 })()`;
 
+// 内容感知宽度（N-1207）：全栏每个 Tab 的宽度与 Agent 数，用于断言分档宽度。
+const ALL_TAB_WIDTHS = `(() => {
+    const tabs = [...document.querySelectorAll('.tab[data-tab-id]')];
+    return tabs.map((el) => {
+        const r = el.getBoundingClientRect();
+        return {
+            id: el.getAttribute('data-tab-id'),
+            width: Math.round(r.width),
+            agents: Number(el.getAttribute('data-agent-count') ?? 0),
+            active: el.classList.contains('active'),
+        };
+    });
+})()`;
+
 const SEED_AGENTS = `(async () => {
     const { createBlock } = await import('/frontend/app/store/global.ts');
     const services = await import('/frontend/app/store/services.ts');
@@ -280,6 +294,50 @@ async function main() {
         }
         await setConfigRetry(client, "tab:width", "standard");
         await waitForProbe(client, TAB_STATUS, (v) => v?.tabWidth === 130, { timeoutMs: 15000 });
+
+        // 内容感知宽度（N-1207）：无 Agent 头像内容的 Tab 降一档，不再占满档位宽。
+        // 先建一个没有 Agent 的 Tab，再逐档断言「有 Agent = 档位宽，无 Agent = 降一档」。
+        await client.evaluate(`(async () => {
+            const { createTab } = await import('/frontend/app/store/global.ts');
+            createTab();
+            return true;
+        })()`);
+        let allWidths = await waitForProbe(
+            client,
+            ALL_TAB_WIDTHS,
+            (v) => Array.isArray(v) && v.some((t) => t.agents === 0),
+            { timeoutMs: 20000, label: "plain tab appears" }
+        );
+        check("width-plain-tab-present", allWidths?.some((t) => t.agents === 0) === true, JSON.stringify(allWidths));
+        for (const [widthMode, agentWidth, plainWidth] of [
+            ["standard", 130, 100],
+            ["wide", 180, 130],
+            ["narrow", 100, 100],
+        ]) {
+            await setConfigRetry(client, "tab:width", widthMode);
+            allWidths = await waitForProbe(
+                client,
+                ALL_TAB_WIDTHS,
+                (v) => v?.some((t) => t.agents > 0 && t.width === agentWidth) && v?.some((t) => t.agents === 0 && t.width === plainWidth),
+                { timeoutMs: 20000, label: `content tier ${widthMode}` }
+            );
+            const agentTab = allWidths?.find((t) => t.agents > 0);
+            const plainTab = allWidths?.find((t) => t.agents === 0);
+            check(
+                `width-${widthMode}-content-tier`,
+                agentTab?.width === agentWidth && plainTab?.width === plainWidth,
+                JSON.stringify(allWidths)
+            );
+            await shot(client, `width-${widthMode}-compact`);
+        }
+        await setConfigRetry(client, "tab:width", "standard");
+        // 回到有 Agent 的 Tab：后续 picker / 垂直段依赖它处于激活态。
+        await client.evaluate(`(() => {
+            const agentTab = [...document.querySelectorAll('.tab[data-tab-id]')].find((el) => Number(el.getAttribute('data-agent-count') ?? 0) > 0);
+            agentTab?.click();
+            return !!agentTab;
+        })()`);
+        await waitForProbe(client, TAB_STATUS, (v) => v?.total === SEED_COUNT, { timeoutMs: 20000 });
 
         // 模式选择浮层：真机打开，验证三个真实迷你预览存在、没有 B/C/G 字母、点选可落配置。
         await setConfigRetry(client, "tab:width", "standard");

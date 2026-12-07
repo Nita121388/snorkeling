@@ -149,6 +149,77 @@ describe("computeNewTabIndex", () => {
         ).toBe(2);
     });
 
+    it("uses per-tab widths for the midpoint comparison when provided", () => {
+        // 分档宽度：a 紧凑 100，b 头像 130，c 紧凑 100
+        const mixedPositions = new Map([
+            ["a", 0],
+            ["b", 100],
+            ["c", 230],
+        ]);
+        const widths = new Map([
+            ["a", 100],
+            ["b", 130],
+            ["c", 100],
+        ]);
+        // 拖 a 向右：b 的中点 = 100 + 130/2 = 165，a 右缘（currentX+100）越过它才换位
+        expect(
+            computeNewTabIndex({
+                currentX: 60,
+                tabWidth: 100,
+                widths,
+                dragDirection: "+",
+                order,
+                draggedTabId: "a",
+                startPositions: mixedPositions,
+            })
+        ).toBe(0);
+        expect(
+            computeNewTabIndex({
+                currentX: 70,
+                tabWidth: 100,
+                widths,
+                dragDirection: "+",
+                order,
+                draggedTabId: "a",
+                startPositions: mixedPositions,
+            })
+        ).toBe(1);
+        // 拖 c 向左：b 的中点 165，c 左缘压过它才换位；再压过 a 的中点 50 才到 0
+        expect(
+            computeNewTabIndex({
+                currentX: 170,
+                tabWidth: 100,
+                widths,
+                dragDirection: "-",
+                order,
+                draggedTabId: "c",
+                startPositions: mixedPositions,
+            })
+        ).toBe(2);
+        expect(
+            computeNewTabIndex({
+                currentX: 160,
+                tabWidth: 100,
+                widths,
+                dragDirection: "-",
+                order,
+                draggedTabId: "c",
+                startPositions: mixedPositions,
+            })
+        ).toBe(1);
+        expect(
+            computeNewTabIndex({
+                currentX: 40,
+                tabWidth: 100,
+                widths,
+                dragDirection: "-",
+                order,
+                draggedTabId: "c",
+                startPositions: mixedPositions,
+            })
+        ).toBe(0);
+    });
+
     it("returns -1 for an unknown tab id", () => {
         expect(
             computeNewTabIndex({

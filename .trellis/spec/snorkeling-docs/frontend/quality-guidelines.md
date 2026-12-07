@@ -1203,3 +1203,29 @@ wavesrv 每次启动绑定**新随机端口**并写 `process.env`；主进程任
   单调守卫会拒收后端真值）。
 - **判据模板**：`npx vitest run frontend/app/view/term/term-init-start.test.ts && echo INIT_START_OK`
   → `INIT_START_OK`（纯函数四象限：复核失败 / 无 controller / init / 其它状态）。
+
+---
+
+## Tab 栏宽度是「每 Tab 宽度 + 前缀和」，不再有统一槽宽（2026-12-07, task 12-07-tab-content-width）
+
+水平 Tab 栏曾是「绝对定位 + 全局统一槽宽」：`setSizeAndPosition` 算出一个 `idealTabWidth`，
+所有 Tab 写同一个 `width` 与 `translate3d(index * idealTabWidth)`，`tabWidthRef` 被拖拽边界、
+换位落位、滚动复位、wrapper 宽度、新建动画全部复用。任何「按 Tab 分宽度」的需求，
+改一个 Tab 的宽度是不够的——**五处派生值必须同步换成前缀和/求和**，否则表现是
+「Tab 宽度变了但位置/滚动/拖拽命中还是旧槽宽」。
+
+- 真源：`tabWidthsRef: Map<tabId, number>`（布局快照）+ `getTabWidth` / `sumWidthsInOrder` / `offsetInOrder`。
+  渲染、`tabsWrapperWidth`、`updateScrollDebounced`、拖拽 `maxRight` 一律读它们。
+- 换位判定 `computeNewTabIndex` 的 `widths` 是可选项：**传了就按邻居自身宽度算中点**
+  （`currentX + draggedWidth > otherStart + otherWidth/2`），不传保留旧统一语义（老用例零改动）。
+- 宽度规则只允许放在 `tab/tab-width.ts` 纯函数里（当前：有头像内容用档位宽，无头像降一档
+  narrow 100 / standard 100 / wide 130）。不要在 tabbar.tsx 里写第二份 if 链。
+- 「有头像内容」= `tab:agent-status-mode` 不是 `rail` 且该 Tab 的 `TabAgentStatusEntry[]` 非空。
+  纯 rail 是底部覆盖层，**不占宽度**；给它留宽度就是白占 30px。
+- 重排触发要订阅头像内容变化（`getTabAgentStatusEntriesAtom` 聚合），否则「Tab 获得 Agent 后
+  宽度不变」——这类跨面状态变化必须进 effect 依赖（序列化 key），并 `animate=true` 走过渡。
+- 给 TabBar 新增设置键时，`tab/tabbarenv.ts` 的 `getSettingsKeyAtom` 键白名单要同步补，
+  否则 tsc 直接拒绝（`tab:agent-status-mode` 实踩）。
+- 判据：`npx vitest run frontend/app/tab` → `151 passed`；tsc → 基线 62 条（0 条落在 `app/tab/`
+  改动文件）。真机台 `scripts/verify/tab-agent-status-modes/` 的 `width-<mode>-content-tier`
+  三档断言已就绪，本机因性能豁免未跑（nita 2026-12-07），性能恢复后补绿跑。
