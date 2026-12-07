@@ -197,3 +197,33 @@ CLI 必须把 `Code` 映射成稳定退出码，`--json` 时输出结构化错�
   controller 未运行时 `ResyncController` 起 pty（后台 Tab 未挂载也能发）。
 - 文本清洗：剥 C0/ESC（保留 `\n`/`\t`）+ 64KB 上限（`E_USAGE`）——注入通道不得带进
   终端转义序列。
+
+---
+
+## 12. 定时任务 send 模式（`mode=send`，12-07 起）
+
+> 代码：`pkg/wconfig/settingsconfig.go`（`Block`/`FallbackLaunch`）、`pkg/scheduler/runner.go`
+> （`ResolveSendTarget` / `RunStatusSkipped` / `SendToBlock`）、`pkg/wshrpc/wshserver/scheduledtask.go`
+> （`sendToBlockForTask` / `liveBlocksForSend`）、`cmd/wsh/cmd/wshcmd-scheduledtask.go`。
+
+- **语义**：`send` 到点向**已存在的 agent block** 投递 Prompt（走 AgentSendCommand），
+  **绝不新建块、不改目标块 meta、不动 hero**。5 分钟级高频巡检必须用它——`block` 模式
+  每 fire 一次建一个块（一天 288 个）。
+- **目标解析顺序**（`ResolveSendTarget` 纯函数，`LiveBlockInfo` 由 wshserver 从块表构造，
+  保持 scheduler 不依赖 wstore）：显式 `block` > `tab`+`hero`（hero meta = `hero` /
+  `hero:name`）> tab 内唯一 agent 块。显式 block 允许跨 hero（id 是显式选择，日志打 hero 名）；
+  多候选**不猜**，`E_NOT_FOUND` 列出 blockid+标题。
+- **`tab` 约束**：send 模式只接受显式 tabid；`new`/`current`/空一律 `E_USAGE`
+  ——理由：`current` 会发到任意 tab 的块，`new` 语义等于建块，都违背 send 的纪律。
+- **找不到目标 = `E_NOT_FOUND`，不偷偷 relaunch**。`fallbackLaunch` 是预留字段，
+  v1 不实现；未来若做「自愈」，应优先续会话（`agentresume` 语义）而非裸 launch。
+- **防重入**：守卫必须落在 `DefaultTaskRunner.RunTask`——定时器 `go s.runner.RunTask`
+  与手动 `wsh scheduledtask run` 的唯一汇聚点。同 task 上一轮未结束 → 本轮记
+  `RunStatusSkipped` + `previous run in flight`，不排队；skipped 同样入 Store 与
+  task meta（RunCount+1、LastRunStatus=skipped），run/list 可见。
+- **坑（未收口，后续任务）**：`scheduledtask*` RPC 不在 `pkg/agentscope/commandScopes`
+  白名单里，按 `pkg/wshutil/wshadapter.go` 的规则「不在表内 = 外部 agent token 完全不可达」。
+  因此 `wsh scheduledtask create/run` 在 app 外（token）会被拒，只有 app 内
+  （`WAVETERM_JWT`）或 renderer RpcApi 可用。若要把「agent 可创建/运行定时任务」真正
+  开放给外部 agent，必须先登记 scope（创建/运行属于 `data`/`launch`，删除属于更高档），
+  并补 ACL 判据；本包不擅自放开。
