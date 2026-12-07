@@ -259,6 +259,17 @@ type ScheduledTaskType struct {
 	// "new" (a brand-new tab), or an explicit tab id. Only meaningful when Mode
 	// is "block"; empty/"current" resolve to the active tab.
 	Tab string `json:"tab,omitempty"`
+	// Block is the target block id for Mode="send" tasks (highest priority in
+	// target resolution). Send mode delivers Prompt into this existing agent
+	// block and never creates one, so block mode's every-fire-creates-a-block
+	// problem does not apply to high-frequency (5m) polling tasks.
+	Block string `json:"block,omitempty"`
+	// FallbackLaunch is a reserved switch for Mode="send" (default false): the
+	// target block is required to be found; a miss reports E_NOT_FOUND instead
+	// of silently creating a new block. Not implemented in v1 — kept as an
+	// explicit field so a future "self-heal by relaunching" behavior (prefer a
+	// session resume over a bare launch) is an opt-in rather than a surprise.
+	FallbackLaunch bool `json:"fallbackLaunch,omitempty"`
 }
 
 // ScheduledTaskRunRecord is an execution history entry (Phase 1: kept in memory + optional file)

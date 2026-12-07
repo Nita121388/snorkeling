@@ -12,10 +12,12 @@ import (
 	"time"
 
 	"github.com/wavetermdev/waveterm/pkg/agentcatalog"
+	"github.com/wavetermdev/waveterm/pkg/blockcontroller"
 	"github.com/wavetermdev/waveterm/pkg/scheduler"
 	"github.com/wavetermdev/waveterm/pkg/waveobj"
 	"github.com/wavetermdev/waveterm/pkg/wconfig"
 	"github.com/wavetermdev/waveterm/pkg/wshrpc"
+	"github.com/wavetermdev/waveterm/pkg/wstore"
 )
 
 func GetWatcherFullConfig() wconfig.FullConfigType {
@@ -47,6 +49,11 @@ func InitScheduledTasks() {
 	// `agent launch` use (catalog validation happens before any block is
 	// created; send failure leaves a usable, visible block).
 	schedRunner.LaunchBlock = launchBlockForTask
+	// Mode=send tasks deliver the prompt into an EXISTING agent block through
+	// the exact path the GUI and `agent send` use (AgentSendCommand); the
+	// resolver never creates a block, so high-frequency (5m) polling tasks do
+	// not mint a new block every fire.
+	schedRunner.SendToBlock = sendToBlockForTask
 	// Keep the headless model mapping identical to the launch path: pi refuses
 	// bare ids that resolve under several authenticated providers, and the one
 	// provider/id expansion lives in canonicalizeModelArg (agentlaunch.go).
@@ -65,6 +72,93 @@ func InitScheduledTasks() {
 	for i := range items {
 		_ = schedScheduler.AddTask(&items[i])
 	}
+}
+
+// sendToBlockForTask is the injected send executor for Mode=send tasks:
+// resolve the target live agent block (explicit id > tab+hero > tab
+// single-agent) and deliver the prompt through AgentSendCommand. It never
+// creates, modifies or closes any block; a missing target errors out with
+// E_NOT_FOUND instead of silently relaunching.
+func sendToBlockForTask(task *wconfig.ScheduledTaskType) (string, error) {
+	ctx := context.Background()
+	blocks, err := liveBlocksForSend(ctx)
+	if err != nil {
+		return "", fmt.Errorf("E_INTERNAL: listing live blocks: %v", err)
+	}
+	target, reason, err := scheduler.ResolveSendTarget(task, blocks)
+	if err != nil {
+		// The resolver error already carries the candidate listing; prepend the
+		// task context so a run record names the task and what it expected.
+		return "", fmt.Errorf("%v (task %q, expected block %q / tab %q)", err, task.Name, strings.TrimSpace(task.Block), strings.TrimSpace(task.Tab))
+	}
+	log.Printf("[scheduledtask] send target resolved: block=%s reason=%q task=%s", target.BlockId, reason, task.Id)
+	// An explicitly pinned block may belong to another hero: allowed (the id
+	// is an explicit choice), but the hero name goes to the log.
+	if strings.TrimSpace(task.Block) != "" && target.HeroId != "" {
+		log.Printf("[scheduledtask] target block %s belongs to hero %s (%s)", target.BlockId, target.HeroName, target.HeroId)
+	}
+	prompt := strings.TrimSpace(task.Prompt)
+	if prompt == "" {
+		return "", fmt.Errorf("E_USAGE: send mode requires a prompt")
+	}
+	submit := true
+	wait := true
+	req := wshrpc.AgentSendRequest{
+		BlockId: target.BlockId,
+		// Text64 keeps the prompt intact through the RPC layer, same as block mode.
+		Text64: base64.StdEncoding.EncodeToString([]byte(prompt)),
+		Submit: &submit,
+		Wait:   &wait,
+		WaitMs: 30000,
+	}
+	if _, err := WshServerImpl.AgentSendCommand(ctx, req); err != nil {
+		return target.BlockId, err
+	}
+	return target.BlockId, nil
+}
+
+// liveBlocksForSend builds the resolver input from the block store: every
+// live term-view block (agent or plain terminal) with its tab, title and
+// hero identity. Closed blocks simply do not appear, which is how a deleted
+// target surfaces as E_NOT_FOUND in the resolver.
+func liveBlocksForSend(ctx context.Context) ([]scheduler.LiveBlockInfo, error) {
+	blocks, err := wstore.DBGetAllObjsByType[*waveobj.Block](ctx, waveobj.OType_Block)
+	if err != nil {
+		return nil, err
+	}
+	var infos []scheduler.LiveBlockInfo
+	for _, b := range blocks {
+		if b == nil {
+			continue
+		}
+		view := strings.TrimSpace(b.Meta.GetString(waveobj.MetaKey_View, ""))
+		if view != "term" {
+			continue
+		}
+		tabId, terr := wstore.DBFindTabForBlockId(ctx, b.OID)
+		if terr != nil || tabId == "" {
+			// Not in any tab layout: not a sendable live block.
+			continue
+		}
+		provider := strings.TrimSpace(b.Meta.GetString(blockcontroller.MetaKey_AgentProvider, ""))
+		sessionId := strings.TrimSpace(b.Meta.GetString(blockcontroller.MetaKey_AgentSessionId, ""))
+		heroId := strings.TrimSpace(b.Meta.GetString(scheduler.HeroMetaKey, ""))
+		heroName := strings.TrimSpace(b.Meta.GetString(scheduler.HeroNameMetaKey, ""))
+		title := strings.TrimSpace(b.Meta.GetString(waveobj.MetaKey_DisplayName, ""))
+		if title == "" {
+			title = provider
+		}
+		infos = append(infos, scheduler.LiveBlockInfo{
+			BlockId:  b.OID,
+			TabId:    tabId,
+			View:     view,
+			Title:    title,
+			HeroId:   heroId,
+			HeroName: heroName,
+			IsAgent:  provider != "" || sessionId != "" || heroId != "",
+		})
+	}
+	return infos, nil
 }
 
 // heroSettingRoot returns settings.json's hero:rootdir through the live

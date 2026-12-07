@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/wavetermdev/waveterm/pkg/agentcatalog"
@@ -29,6 +30,11 @@ const (
 	RunStatusError     = "error"
 	RunStatusTimeout   = "timeout"
 	RunStatusCancelled = "cancelled"
+	// RunStatusSkipped marks a send-mode run that was refused because the same
+	// task's previous run was still in flight. It is recorded like any other
+	// run (RunStore + task meta) so `scheduledtask run` / `list` show it, but
+	// it never queues: high-frequency (5m) polling must not pile up.
+	RunStatusSkipped = "skipped"
 )
 
 type RunResult struct {
@@ -99,6 +105,16 @@ type DefaultTaskRunner struct {
 	// the prompt. It is injected by wshserver.InitScheduledTasks so the runner
 	// does not depend on the RPC layer; nil means block mode is unavailable.
 	LaunchBlock func(task *wconfig.ScheduledTaskType) error
+	// SendToBlock is how Mode=send tasks deliver the prompt into an EXISTING
+	// agent block (resolver + AgentSendCommand, injected by wshserver). It
+	// returns the resolved target block id for the run record. nil means send
+	// mode is unavailable (scheduler started without wshserver).
+	SendToBlock func(task *wconfig.ScheduledTaskType) (string, error)
+	// inFlightMu guards inFlight, the per-task send-mode overlap guard: the
+	// timer fire and the manual `scheduledtask run` both end up in RunTask, so
+	// a single map here covers both entry points.
+	inFlightMu sync.Mutex
+	inFlight   map[string]bool
 }
 
 func (r *DefaultTaskRunner) RunTask(task *wconfig.ScheduledTaskType) *RunResult {
@@ -136,10 +152,159 @@ func (r *DefaultTaskRunner) RunTask(task *wconfig.ScheduledTaskType) *RunResult 
 		res = RunHeadlessOnce(task, task.Id)
 	case "block":
 		res = r.runBlock(task)
+	case "send":
+		res = r.runSend(task)
 	default:
-		res.Error = fmt.Sprintf("E_USAGE: unknown task mode %q (want headless or block)", task.Mode)
+		res.Error = fmt.Sprintf("E_USAGE: unknown task mode %q (want headless, block or send)", task.Mode)
 	}
 	return res
+}
+
+// LiveBlockInfo is the minimal block fact the send-mode target resolver needs.
+// wshserver builds the list from the block store (all live term-view blocks,
+// agent or plain) so pkg/scheduler stays decoupled from wstore, mirroring how
+// LaunchBlock/SendToBlock are injected.
+type LiveBlockInfo struct {
+	BlockId  string
+	TabId    string
+	View     string // "term" for agent TUI blocks (the only sendable view)
+	Title    string // display title for candidate listings
+	HeroId   string // block meta "hero"; empty = not hero-bound
+	HeroName string // block meta "hero:name"
+	IsAgent  bool   // agent:provider / agent:sessionid / hero meta present
+}
+
+// ResolveSendTarget resolves the target block for a Mode=send task. Pure
+// function over the live block list so every resolution rule is unit-testable:
+//
+//  1. task.Block (explicit block id) wins; the block must exist and be a
+//     term-view block. Cross-hero is allowed at this level — pinning by id is
+//     an explicit choice; the app layer logs the hero name.
+//  2. otherwise task.Tab must be an explicit tab id ("new"/"current"/empty
+//     are refused: send mode never creates a block nor guesses the tab) and
+//     task.Hero selects the hero-meta-matching agent block in it;
+//  3. a tab with exactly one agent block also matches (reason logged).
+//
+// Anything ambiguous errors with E_NOT_FOUND listing the candidates instead of
+// guessing; a missing target errors E_NOT_FOUND, never a silent relaunch.
+func ResolveSendTarget(task *wconfig.ScheduledTaskType, blocks []LiveBlockInfo) (LiveBlockInfo, string, error) {
+	if task == nil {
+		return LiveBlockInfo{}, "", fmt.Errorf("E_USAGE: nil task")
+	}
+	if blockId := strings.TrimSpace(task.Block); blockId != "" {
+		for _, b := range blocks {
+			if b.BlockId == blockId {
+				if b.View != "term" {
+					return LiveBlockInfo{}, "", fmt.Errorf("E_NOT_FOUND: block %q is view %q, not a term block", blockId, b.View)
+				}
+				return b, fmt.Sprintf("explicit block %s", blockId), nil
+			}
+		}
+		return LiveBlockInfo{}, "", fmt.Errorf("E_NOT_FOUND: target block %q not found among %d live blocks (closed or deleted?)", blockId, len(blocks))
+	}
+	tab := strings.TrimSpace(task.Tab)
+	hero := strings.TrimSpace(task.Hero)
+	if tab == "" {
+		return LiveBlockInfo{}, "", fmt.Errorf("E_USAGE: send mode needs a target: --block <blockid>, or --tab <tabid> with --hero")
+	}
+	if tab == "new" {
+		return LiveBlockInfo{}, "", fmt.Errorf("E_USAGE: --tab new is not compatible with send mode (send never creates a block)")
+	}
+	if tab == "current" {
+		return LiveBlockInfo{}, "", fmt.Errorf("E_USAGE: send mode needs an explicit --tab <tabid> (\"current\" could send to any tab's block)")
+	}
+	var candidates []LiveBlockInfo
+	for _, b := range blocks {
+		if b.TabId == tab && b.IsAgent && b.View == "term" {
+			candidates = append(candidates, b)
+		}
+	}
+	if len(candidates) == 0 {
+		return LiveBlockInfo{}, "", fmt.Errorf("E_NOT_FOUND: no agent block found in tab %q", tab)
+	}
+	if hero != "" {
+		var heroMatches []LiveBlockInfo
+		for _, b := range candidates {
+			if b.HeroId == hero {
+				heroMatches = append(heroMatches, b)
+			}
+		}
+		if len(heroMatches) == 1 {
+			return heroMatches[0], fmt.Sprintf("tab %s hero %s", tab, hero), nil
+		}
+		if len(heroMatches) == 0 {
+			return LiveBlockInfo{}, "", fmt.Errorf("E_NOT_FOUND: no agent block with hero %q in tab %q (found %d agent blocks: %s)", hero, tab, len(candidates), describeCandidates(candidates))
+		}
+		return LiveBlockInfo{}, "", fmt.Errorf("E_NOT_FOUND: multiple agent blocks with hero %q in tab %q: %s", hero, tab, describeCandidates(heroMatches))
+	}
+	if len(candidates) == 1 {
+		return candidates[0], fmt.Sprintf("single agent block in tab %s", tab), nil
+	}
+	return LiveBlockInfo{}, "", fmt.Errorf("E_NOT_FOUND: %d agent blocks in tab %q (need --block or --hero): %s", len(candidates), tab, describeCandidates(candidates))
+}
+
+// describeCandidates renders blockid + title pairs for E_NOT_FOUND listings.
+func describeCandidates(blocks []LiveBlockInfo) string {
+	parts := make([]string, 0, len(blocks))
+	for _, b := range blocks {
+		if b.Title == "" {
+			parts = append(parts, b.BlockId)
+		} else {
+			parts = append(parts, fmt.Sprintf("%s (%s)", b.BlockId, b.Title))
+		}
+	}
+	return strings.Join(parts, ", ")
+}
+
+// runSend executes a Mode=send task: deliver the prompt into an existing
+// agent block through the injected SendToBlock (never create a block). The
+// per-task in-flight guard skips a run while the previous one is still going:
+// high-frequency (5m) polling must not pile up behind a slow target agent.
+func (r *DefaultTaskRunner) runSend(task *wconfig.ScheduledTaskType) *RunResult {
+	res := &RunResult{TaskId: maybeTaskID(task), Status: RunStatusError, ExitCode: -1}
+	if r.SendToBlock == nil {
+		res.Error = "send executor not configured (scheduler started without wshserver)"
+		return res
+	}
+	taskId := maybeTaskID(task)
+	if !r.markSendInFlight(taskId) {
+		res.Status = RunStatusSkipped
+		res.Output = "previous run in flight"
+		res.ExitCode = 0
+		return res
+	}
+	defer r.clearSendInFlight(taskId)
+	blockId, err := r.SendToBlock(task)
+	if err != nil {
+		res.Error = err.Error()
+		return res
+	}
+	res.Status = RunStatusSuccess
+	res.ExitCode = 0
+	res.Output = fmt.Sprintf("sent to block %s", blockId)
+	return res
+}
+
+// markSendInFlight claims the send slot for one task; false means a previous
+// run is still going and this run must be skipped (not queued).
+func (r *DefaultTaskRunner) markSendInFlight(taskId string) bool {
+	r.inFlightMu.Lock()
+	defer r.inFlightMu.Unlock()
+	if r.inFlight == nil {
+		r.inFlight = make(map[string]bool)
+	}
+	if r.inFlight[taskId] {
+		return false
+	}
+	r.inFlight[taskId] = true
+	return true
+}
+
+// clearSendInFlight releases the send slot claimed by markSendInFlight.
+func (r *DefaultTaskRunner) clearSendInFlight(taskId string) {
+	r.inFlightMu.Lock()
+	defer r.inFlightMu.Unlock()
+	delete(r.inFlight, taskId)
 }
 
 // runBlock executes a Mode=block task: create the agent block (validating

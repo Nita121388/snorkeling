@@ -3541,6 +3541,8 @@ declare global {
         mode?: string;
         hero?: string;
         tab?: string;
+        block?: string;
+        fallbackLaunch?: boolean;
     };
 
     // wshrpc.SecretMeta

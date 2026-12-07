@@ -4,6 +4,9 @@
 package scheduler
 
 import (
+	"fmt"
+	"strings"
+	"sync"
 	"testing"
 
 	"github.com/wavetermdev/waveterm/pkg/agentcatalog"
@@ -51,5 +54,214 @@ func TestModelInCatalog(t *testing.T) {
 	}
 	if modelInCatalog(profile, "missing") {
 		t.Fatal("missing should not be in catalog")
+	}
+}
+
+// --- send mode: target resolver (pure function over the live block list) ---
+
+func sendTestBlocks() []LiveBlockInfo {
+	return []LiveBlockInfo{
+		{BlockId: "b1", TabId: "tab1", View: "term", Title: "hero pi", HeroId: "hero1", HeroName: "Hero One", IsAgent: true},
+		{BlockId: "b2", TabId: "tab1", View: "term", Title: "hero codex", HeroId: "hero2", HeroName: "Hero Two", IsAgent: true},
+		{BlockId: "b3", TabId: "tab2", View: "term", Title: "plain terminal", IsAgent: false},
+		{BlockId: "b4", TabId: "tab3", View: "term", Title: "plain terminal in tab3", IsAgent: false},
+	}
+}
+
+func TestResolveSendTargetByBlockId(t *testing.T) {
+	task := &wconfig.ScheduledTaskType{Id: "t1", Mode: "send", Block: "b1"}
+	target, reason, err := ResolveSendTarget(task, sendTestBlocks())
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if target.BlockId != "b1" {
+		t.Fatalf("blockId = %q, want b1", target.BlockId)
+	}
+	if reason != "explicit block b1" {
+		t.Fatalf("reason = %q, want explicit block b1", reason)
+	}
+	// An explicit block id may cross heroes (pinning by id is an explicit choice).
+	task.Block = "b2"
+	target, _, err = ResolveSendTarget(task, sendTestBlocks())
+	if err != nil || target.BlockId != "b2" {
+		t.Fatalf("cross-hero explicit block: err=%v target=%+v", err, target)
+	}
+	// A plain terminal block is also a valid explicit target (agent/term 块).
+	task.Block = "b4"
+	target, _, err = ResolveSendTarget(task, sendTestBlocks())
+	if err != nil || target.BlockId != "b4" {
+		t.Fatalf("plain term explicit block: err=%v target=%+v", err, target)
+	}
+}
+
+func TestResolveSendTargetByTabHero(t *testing.T) {
+	task := &wconfig.ScheduledTaskType{Id: "t1", Mode: "send", Tab: "tab1", Hero: "hero2"}
+	target, reason, err := ResolveSendTarget(task, sendTestBlocks())
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if target.BlockId != "b2" {
+		t.Fatalf("blockId = %q, want b2", target.BlockId)
+	}
+	if reason != "tab tab1 hero hero2" {
+		t.Fatalf("reason = %q, want tab tab1 hero hero2", reason)
+	}
+	// Hero with no matching block in the tab: error, no guessing.
+	task.Hero = "hero-none"
+	_, _, err = ResolveSendTarget(task, sendTestBlocks())
+	if err == nil || !strings.Contains(err.Error(), "hero \"hero-none\"") {
+		t.Fatalf("missing-hero error = %v, want E_NOT_FOUND naming the hero", err)
+	}
+}
+
+func TestResolveSendTargetSingleAgentBlockInTab(t *testing.T) {
+	// tab2 has exactly one term block but it is not an agent block: no match.
+	task := &wconfig.ScheduledTaskType{Id: "t1", Mode: "send", Tab: "tab2"}
+	_, _, err := ResolveSendTarget(task, sendTestBlocks())
+	if err == nil || !strings.Contains(err.Error(), "E_NOT_FOUND") {
+		t.Fatalf("no-agent-block tab: err = %v, want E_NOT_FOUND", err)
+	}
+	// A tab with a single agent block matches without a hero pin.
+	single := []LiveBlockInfo{{BlockId: "b9", TabId: "tab9", View: "term", Title: "the one", IsAgent: true}}
+	task.Tab = "tab9"
+	target, reason, err := ResolveSendTarget(task, single)
+	if err != nil || target.BlockId != "b9" {
+		t.Fatalf("single agent block: err=%v target=%+v", err, target)
+	}
+	if !strings.Contains(reason, "single agent block") {
+		t.Fatalf("reason = %q, want single agent block note", reason)
+	}
+}
+
+func TestResolveSendTargetMultipleCandidatesError(t *testing.T) {
+	task := &wconfig.ScheduledTaskType{Id: "t1", Mode: "send", Tab: "tab1"}
+	_, _, err := ResolveSendTarget(task, sendTestBlocks())
+	if err == nil {
+		t.Fatal("two agent blocks in one tab must not resolve")
+	}
+	msg := err.Error()
+	if !strings.Contains(msg, "E_NOT_FOUND") || !strings.Contains(msg, "b1") || !strings.Contains(msg, "b2") {
+		t.Fatalf("error should list candidates: %q", msg)
+	}
+	if !strings.Contains(msg, "hero pi") || !strings.Contains(msg, "hero codex") {
+		t.Fatalf("error should list candidate titles: %q", msg)
+	}
+}
+
+func TestResolveSendTargetBlockMissingError(t *testing.T) {
+	task := &wconfig.ScheduledTaskType{Id: "t1", Mode: "send", Block: "gone"}
+	_, _, err := ResolveSendTarget(task, sendTestBlocks())
+	if err == nil || !strings.Contains(err.Error(), "E_NOT_FOUND") || !strings.Contains(err.Error(), "gone") {
+		t.Fatalf("missing block error = %v, want E_NOT_FOUND naming the block", err)
+	}
+}
+
+func TestResolveSendTargetTabRejections(t *testing.T) {
+	cases := []struct {
+		tab  string
+		want string
+	}{
+		{"new", "not compatible with send mode"},
+		{"current", "explicit --tab"},
+	}
+	for _, c := range cases {
+		task := &wconfig.ScheduledTaskType{Id: "t1", Mode: "send", Tab: c.tab, Hero: "hero1"}
+		_, _, err := ResolveSendTarget(task, sendTestBlocks())
+		if err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Fatalf("tab %q: err = %v, want %q", c.tab, err, c.want)
+		}
+	}
+	// No block and no tab at all: usage error naming the options.
+	task := &wconfig.ScheduledTaskType{Id: "t1", Mode: "send"}
+	_, _, err := ResolveSendTarget(task, sendTestBlocks())
+	if err == nil || !strings.Contains(err.Error(), "E_USAGE") {
+		t.Fatalf("no target: err = %v, want E_USAGE", err)
+	}
+}
+
+// --- send mode: runner (no block creation, in-flight guard) ---
+
+func TestRunTaskSendModeSuccess(t *testing.T) {
+	launches := 0
+	r := &DefaultTaskRunner{
+		SendToBlock: func(task *wconfig.ScheduledTaskType) (string, error) {
+			return "b1", nil
+		},
+		LaunchBlock: func(task *wconfig.ScheduledTaskType) error {
+			launches++
+			return nil
+		},
+	}
+	task := &wconfig.ScheduledTaskType{Id: "t1", Mode: "send", Prompt: "ping"}
+	res := r.RunTask(task)
+	if res.Status != RunStatusSuccess {
+		t.Fatalf("status = %q, want success (error=%q)", res.Status, res.Error)
+	}
+	if res.Output != "sent to block b1" {
+		t.Fatalf("output = %q, want \"sent to block b1\"", res.Output)
+	}
+	if launches != 0 {
+		t.Fatalf("send mode must not launch blocks, launches=%d", launches)
+	}
+}
+
+func TestRunTaskSendModeNoExecutor(t *testing.T) {
+	r := &DefaultTaskRunner{}
+	task := &wconfig.ScheduledTaskType{Id: "t1", Mode: "send", Prompt: "ping"}
+	res := r.RunTask(task)
+	if res.Status != RunStatusError || res.Error == "" {
+		t.Fatalf("no executor: res = %+v, want error status", res)
+	}
+}
+
+func TestRunTaskSendInFlightSkipped(t *testing.T) {
+	started := make(chan struct{})
+	release := make(chan struct{})
+	var startedOnce sync.Once
+	r := &DefaultTaskRunner{
+		SendToBlock: func(task *wconfig.ScheduledTaskType) (string, error) {
+			startedOnce.Do(func() { close(started) })
+			<-release
+			return "b1", nil
+		},
+	}
+	task := &wconfig.ScheduledTaskType{Id: "t1", Mode: "send", Prompt: "ping"}
+	done := make(chan *RunResult, 1)
+	go func() { done <- r.RunTask(task) }()
+	<-started
+	// The first run is inside SendToBlock (guard held): a second run of the
+	// same task must be skipped, not queued.
+	res2 := r.RunTask(task)
+	if res2.Status != RunStatusSkipped {
+		t.Fatalf("second run status = %q, want skipped (res=%+v)", res2.Status, res2)
+	}
+	if res2.Output != "previous run in flight" {
+		t.Fatalf("second run output = %q, want \"previous run in flight\"", res2.Output)
+	}
+	close(release)
+	res1 := <-done
+	if res1.Status != RunStatusSuccess {
+		t.Fatalf("first run status = %q, want success (error=%q)", res1.Status, res1.Error)
+	}
+	// After the first run finished, the guard must be released.
+	res3 := r.RunTask(task)
+	if res3.Status != RunStatusSuccess {
+		t.Fatalf("third run status = %q, want success after guard release (res=%+v)", res3.Status, res3)
+	}
+}
+
+func TestRunTaskSendErrorPassthrough(t *testing.T) {
+	r := &DefaultTaskRunner{
+		SendToBlock: func(task *wconfig.ScheduledTaskType) (string, error) {
+			return "", fmt.Errorf("E_NOT_FOUND: target block \"gone\" not found (task %q, expected block \"gone\" / tab \"\")", task.Name)
+		},
+	}
+	task := &wconfig.ScheduledTaskType{Id: "t1", Name: "probe", Mode: "send", Prompt: "ping", Block: "gone"}
+	res := r.RunTask(task)
+	if res.Status != RunStatusError {
+		t.Fatalf("status = %q, want error", res.Status)
+	}
+	if !strings.Contains(res.Error, "E_NOT_FOUND") || !strings.Contains(res.Error, "probe") {
+		t.Fatalf("error should carry the task name and E_NOT_FOUND: %q", res.Error)
 	}
 }

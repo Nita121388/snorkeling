@@ -37,6 +37,7 @@ var (
 	schedTaskModel      string
 	schedTaskWorkdir    string
 	schedTaskTab        string
+	schedTaskBlock      string
 	schedTaskYes        bool
 	schedTaskEnabled    bool
 	schedTaskRunTimeout int64
@@ -47,9 +48,16 @@ var scheduledTaskCmd = &cobra.Command{
 	Short: "Manage scheduled tasks (agent-runnable automation)",
 	Long: `Manage scheduled tasks that fire an agent on a schedule.
 
-A task runs in one of two modes:
+A task runs in one of three modes:
   headless  run the agent CLI once into a log file (~/.snorkeling/scheduledtask-runs/)
   block     create a visible agent block in a tab and deliver the prompt to its TUI
+  send      deliver the prompt into an EXISTING agent block (never creates one)
+
+send mode is the one to use for high-frequency polling (e.g. every 5 minutes):
+block mode creates a new block on every fire (288 blocks/day at 5m), send mode
+reuses a long-lived agent block. Pick the target with --block <blockid> with
+--tab <tabid> (plus --hero to disambiguate). A missing target is an error; send
+mode never silently creates a block. --tab new/current is rejected for send.
 
 Write commands (create/update/delete) are dry-run by default: add --yes to
 commit. Tasks created through an external agent token count against that
@@ -132,12 +140,13 @@ func init() {
 	scheduledTaskCreateCmd.Flags().StringVar(&schedTaskName, "name", "", "task name (required)")
 	scheduledTaskCreateCmd.Flags().StringVar(&schedTaskPrompt, "prompt", "", "prompt delivered to the agent (required)")
 	scheduledTaskCreateCmd.Flags().StringVar(&schedTaskSchedule, "schedule", "", "cron:<expr> | every:<n>s|m|h | once@<ISO> | daily@HH:MM | weekly@<0-6>@HH:MM (required)")
-	scheduledTaskCreateCmd.Flags().StringVar(&schedTaskMode, "mode", "headless", "headless | block")
+	scheduledTaskCreateCmd.Flags().StringVar(&schedTaskMode, "mode", "headless", "headless | block | send")
 	scheduledTaskCreateCmd.Flags().StringVar(&schedTaskAgent, "agent", "pi", "agent profile from the catalog")
 	scheduledTaskCreateCmd.Flags().StringVar(&schedTaskHero, "hero", "", "bind to a hero id (default workdir = hero home; provider/model inherit hero.json)")
 	scheduledTaskCreateCmd.Flags().StringVar(&schedTaskModel, "model", "", "model id or provider/id (default: profile default)")
 	scheduledTaskCreateCmd.Flags().StringVar(&schedTaskWorkdir, "workdir", "", "working directory for the run / block")
-	scheduledTaskCreateCmd.Flags().StringVar(&schedTaskTab, "tab", "", "current | new | <tabid> (block mode only)")
+	scheduledTaskCreateCmd.Flags().StringVar(&schedTaskTab, "tab", "", "current | new | <tabid> (block mode; send mode needs an explicit tabid)")
+	scheduledTaskCreateCmd.Flags().StringVar(&schedTaskBlock, "block", "", "target block id (send mode; takes priority over --tab/--hero)")
 	scheduledTaskCreateCmd.Flags().BoolVar(&schedTaskYes, "yes", false, "commit the write (default: dry-run preview)")
 	scheduledTaskCreateCmd.Flags().BoolVar(&schedTaskJSON, "json", false, "output as JSON")
 
@@ -145,12 +154,13 @@ func init() {
 	scheduledTaskUpdateCmd.Flags().StringVar(&schedTaskName, "name", "", "task name")
 	scheduledTaskUpdateCmd.Flags().StringVar(&schedTaskPrompt, "prompt", "", "prompt delivered to the agent")
 	scheduledTaskUpdateCmd.Flags().StringVar(&schedTaskSchedule, "schedule", "", "cron:<expr> | every:<n>s|m|h | once@<ISO> | daily@HH:MM | weekly@<0-6>@HH:MM")
-	scheduledTaskUpdateCmd.Flags().StringVar(&schedTaskMode, "mode", "", "headless | block")
+	scheduledTaskUpdateCmd.Flags().StringVar(&schedTaskMode, "mode", "", "headless | block | send")
 	scheduledTaskUpdateCmd.Flags().StringVar(&schedTaskAgent, "agent", "", "agent profile from the catalog")
 	scheduledTaskUpdateCmd.Flags().StringVar(&schedTaskHero, "hero", "", "bind to a hero id (empty string clears the binding)")
 	scheduledTaskUpdateCmd.Flags().StringVar(&schedTaskModel, "model", "", "model id or provider/id")
 	scheduledTaskUpdateCmd.Flags().StringVar(&schedTaskWorkdir, "workdir", "", "working directory")
-	scheduledTaskUpdateCmd.Flags().StringVar(&schedTaskTab, "tab", "", "current | new | <tabid> (block mode only)")
+	scheduledTaskUpdateCmd.Flags().StringVar(&schedTaskTab, "tab", "", "current | new | <tabid> (block mode; send mode needs an explicit tabid)")
+	scheduledTaskUpdateCmd.Flags().StringVar(&schedTaskBlock, "block", "", "target block id (send mode; empty string clears it)")
 	scheduledTaskUpdateCmd.Flags().BoolVar(&schedTaskYes, "yes", false, "commit the write (default: dry-run preview)")
 	scheduledTaskUpdateCmd.Flags().BoolVar(&schedTaskJSON, "json", false, "output as JSON")
 
@@ -236,6 +246,9 @@ func scheduledTaskCreateRun(cmd *cobra.Command, args []string) (rtnErr error) {
 	if err != nil {
 		return err
 	}
+	if err := validateSendTarget(req); err != nil {
+		return err
+	}
 	// A hero-bound create keeps the agent unset unless the caller picked one,
 	// so the hero.json provider can take over at fire time.
 	if strings.TrimSpace(req.Hero) != "" && !cmd.Flags().Changed("agent") {
@@ -301,6 +314,12 @@ func scheduledTaskUpdateRun(cmd *cobra.Command, args []string) (rtnErr error) {
 	}
 	if cmd.Flags().Changed("tab") {
 		merged.Tab = schedTaskTab
+	}
+	if cmd.Flags().Changed("block") {
+		merged.Block = schedTaskBlock
+	}
+	if err := validateSendTarget(merged); err != nil {
+		return err
 	}
 	if !schedTaskYes {
 		return schedTaskPreview("would update task", merged)
@@ -384,6 +403,7 @@ func schedTaskDraftFromFlags(id string) (wconfig.ScheduledTaskType, error) {
 		Prompt:       schedTaskPrompt,
 		Workdir:      schedTaskWorkdir,
 		Tab:          schedTaskTab,
+		Block:        schedTaskBlock,
 		Mode:         schedTaskMode,
 		CreatedAt:    now,
 		UpdatedAt:    now,
@@ -409,6 +429,30 @@ func schedTaskDraftFromFlags(id string) (wconfig.ScheduledTaskType, error) {
 	return req, nil
 }
 
+// validateSendTarget is the create/update gate for Mode=send: the destination
+// must be named up front (an explicit block id, or an explicit tab id plus a
+// hero) because send mode never creates a block and never guesses a tab.
+func validateSendTarget(task wconfig.ScheduledTaskType) error {
+	if strings.ToLower(strings.TrimSpace(task.Mode)) != "send" {
+		return nil
+	}
+	if strings.TrimSpace(task.Block) != "" {
+		return nil
+	}
+	tab := strings.TrimSpace(task.Tab)
+	hero := strings.TrimSpace(task.Hero)
+	if tab == "new" {
+		return fmt.Errorf("E_USAGE: --tab new is not compatible with --mode send (send delivers into an existing block, it never creates one)")
+	}
+	if tab == "" || tab == "current" {
+		return fmt.Errorf("E_USAGE: --mode send requires --block <blockid>, or --tab <tabid> with --hero")
+	}
+	if hero == "" {
+		return fmt.Errorf("E_USAGE: --mode send with --tab requires --hero <hero id> (a tab id alone cannot pick between several agent blocks)")
+	}
+	return nil
+}
+
 func schedTaskPreview(verb string, task wconfig.ScheduledTaskType) error {
 	if schedTaskJSON {
 		return writeJSON(map[string]any{"dryrun": true, "action": verb, "task": task})
@@ -429,6 +473,9 @@ func writeTaskText(t *wconfig.ScheduledTaskType) {
 	WriteStdout("mode\t%s\n", orDash(t.Mode))
 	if t.Tab != "" {
 		WriteStdout("tab\t%s\n", t.Tab)
+	}
+	if t.Block != "" {
+		WriteStdout("block\t%s\n", t.Block)
 	}
 	if t.Workdir != "" {
 		WriteStdout("workdir\t%s\n", t.Workdir)

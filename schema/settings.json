@@ -451,6 +451,12 @@
         },
         "tab": {
           "type": "string"
+        },
+        "block": {
+          "type": "string"
+        },
+        "fallbackLaunch": {
+          "type": "boolean"
         }
       },
       "additionalProperties": false,
