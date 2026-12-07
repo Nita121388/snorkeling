@@ -31,6 +31,101 @@ func TestAllows(t *testing.T) {
 	}
 }
 
+// surfaceCommands is every RPC an external agent token can reach through the
+// documented surface: the agentguide commands, the MCP tool backends, and the
+// plumbing the wsh CLI needs on the way (id resolution, version probe).
+//
+// The list is the contract. A command that is missing here is unreachable for
+// an external token once the transport switches to default-deny, which is why
+// this test exists: adding an MCP tool or a CLI command means adding an entry.
+func surfaceCommands() map[string]string {
+	return map[string]string{
+		// observe: read-only views
+		"uiactive":               Observe,
+		"uistate":                Observe,
+		"blockread":              Observe,
+		"blockshot":              Observe,
+		"tablist":                Observe,
+		"sessionlive":            Observe,
+		"sessionget":             Observe,
+		"sessionlist":            Observe,
+		"sessioninfo":            Observe,
+		"sessionusers":           Observe,
+		"sessionturns":           Observe,
+		"sessionturn":            Observe,
+		"sessionwait":            Observe,
+		"sessionforblock":        Observe,
+		"agentcardget":           Observe,
+		"blockslist":             Observe,
+		"workspacelist":          Observe,
+		"resolveids":             Observe,
+		"waveinfo":               Observe,
+		"getupdatechannel":       Observe,
+		"sessionemojiget":        Observe,
+		"sessionemojirecommendations": Observe,
+		"sessionemojiprefs":      Observe,
+		"emojialiasget":          Observe,
+		"emojialiaslist":         Observe,
+		"scheduledtasklist":      Observe,
+
+		// navigate: change what is on screen
+		"blockopen":    Navigate,
+		"blockclose":   Navigate,
+		"tabcreate":    Navigate,
+		"tabactivate":  Navigate,
+
+		// data: write user-visible state
+		"agentcardset":           Data,
+		"sessionannotate":        Data,
+		"sessionmark":            Data,
+		"sessionemojiset":        Data,
+		"sessionemojinject":      Data,
+		"sessionemojirecordpick": Data,
+		"emojialiaset":           Data,
+		"emojialiasremove":       Data,
+		"scheduledtaskcreate":    Data,
+
+		// launch: start a process the user has to see
+		"agentlaunch":       Launch,
+		"agentsend":         Launch,
+		"agentresume":       Launch,
+		"scheduledtaskrun":  Launch,
+	}
+}
+
+// TestAgentSurfaceRegistrationComplete pins the whole external surface. A
+// command used by an MCP tool or by the agent CLI but absent from commandScopes
+// is invisible here today and would become E_FORBIDDEN once the transport
+// defaults to deny — the failure mode this test prevents.
+func TestAgentSurfaceRegistrationComplete(t *testing.T) {
+	for cmd, want := range surfaceCommands() {
+		got, ok := RequiredForCommand(cmd)
+		if !ok {
+			t.Errorf("command %q is reachable but not registered in commandScopes (want %q)", cmd, want)
+			continue
+		}
+		if got != want {
+			t.Errorf("command %q scope = %q, want %q", cmd, got, want)
+		}
+	}
+}
+
+func TestConnectionCommandsAreNotCapabilities(t *testing.T) {
+	if !IsConnectionCommand("wshactivity") {
+		t.Fatal("wshactivity is emitted by every wsh invocation and must stay exempt")
+	}
+	// A capability must never drift into the plumbing list: that would hand out
+	// an unchecked path around scope, rate limit and audit.
+	if IsConnectionCommand("blockclose") || IsConnectionCommand("deleteblock") || IsConnectionCommand("scheduledtaskrun") {
+		t.Fatal("capabilities must not be classified as connection plumbing")
+	}
+	for cmd := range connectionCommands {
+		if _, ok := RequiredForCommand(cmd); ok {
+			t.Fatalf("command %q is both connection plumbing and a scoped command", cmd)
+		}
+	}
+}
+
 func TestRequiredForCommand(t *testing.T) {
 	cases := map[string]string{
 		"uiactive":       Observe,

@@ -100,6 +100,15 @@ Tabs in a workspace, marking the active one.
 
 Flags: `--workspace`, `--json`
 
+### `wsh blocks list`
+
+Blocks across workspaces, filterable down to one tab.
+
+Flags: `--workspace`, `--window`, `--tab <tabid>`, `--view <type>`, `--json`
+
+- The scoped answer to 'how many blocks are in this tab'; pair it with tab list for the tab id.
+- Large. For polling use ui active; use ui state for the full snapshot.
+
 ### `wsh agent card get`
 
 Title, note, tags and props of a session card, plus its hash.
@@ -356,7 +365,7 @@ Stable codes; branch on them.
 | Code | Meaning |
 |---|---|
 | `E_CONFLICT` | someone else changed it; re-read |
-| `E_FORBIDDEN` | scope too low, or rate limited (60/min per token) |
+| `E_FORBIDDEN` | scope too low, rate limited (60/min per token), or the command is not part of the agent surface |
 | `E_INTERNAL` | bug; report it |
 | `E_NOT_FOUND` | no such block / session / token |
 | `E_NO_ROUTE` | no backend route; usually not inside the app |

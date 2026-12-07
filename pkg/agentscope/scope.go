@@ -58,9 +58,15 @@ func Allows(granted []string, required string) bool {
 }
 
 // commandScopes maps an ACS wsh command name to the minimum scope it needs.
-// Commands absent from this map are not exposed to external agents at all
-// (the transport layer only enforces the entries listed here; anything else is
-// reachable only through an app-level token).
+//
+// This map is the whole external surface: the transport refuses, for any link
+// that authenticated with an agent token, every command that is neither listed
+// here nor in connectionCommands. Anything else is reachable only through an
+// app-level token (the user's own WAVETERM_JWT).
+//
+// Adding a capability means adding its RPC here in the same commit, which is
+// why TestAgentSurfaceRegistrationComplete pins the list: a command used by an
+// MCP tool but missing here becomes E_FORBIDDEN at runtime.
 var commandScopes = map[string]string{
 	"sessionlive":     Observe,
 	"sessionget":      Observe,
@@ -77,6 +83,37 @@ var commandScopes = map[string]string{
 	"blockread":       Observe,
 	"tablist":         Observe,
 
+	// Inventory: the plain CLI path (wsh blocks list) and the plumbing that
+	// turns a short id into a block reference. Both are read-only.
+	"blockslist":    Observe,
+	"workspacelist": Observe,
+	"resolveids":    Observe,
+
+	// Version probe: `wsh version --json` from an external token.
+	"waveinfo":         Observe,
+	"getupdatechannel": Observe,
+
+	// Session emoji: six MCP tools. Reads are observe, writes are data.
+	"sessionemojiget":             Observe,
+	"sessionemojirecommendations": Observe,
+	"sessionemojiprefs":           Observe,
+	"sessionemojiset":             Data,
+	"sessionemojirecordpick":      Data,
+	// D1 (nita, 2026-12-07): injecting into a session is a write, not a launch.
+	"sessionemojinject": Data,
+
+	// Emoji aliases: four MCP tools over the ai_emoji_alias table.
+	"emojialiasget":    Observe,
+	"emojialiaslist":   Observe,
+	"emojialiaset":     Data,
+	"emojialiasremove": Data,
+
+	// Scheduled tasks: listing is read-only; creating a task does not run it;
+	// running it now starts a real agent process, so it rides on launch.
+	"scheduledtasklist":   Observe,
+	"scheduledtaskcreate": Data,
+	"scheduledtaskrun":    Launch,
+
 	"blockopen":   Navigate,
 	"blockshot":   Observe,
 	"blockclose":  Navigate,
@@ -91,6 +128,20 @@ var commandScopes = map[string]string{
 	"agentresume": Launch,
 
 	"sessionmark": Data,
+}
+
+// connectionCommands are transport plumbing, not capabilities: they carry no
+// user data and every wsh invocation emits them. They bypass the scope check
+// and the 60/min budget so that a token's quota measures what it asked for,
+// not how many bookkeeping calls the CLI made on the way.
+var connectionCommands = map[string]bool{
+	"wshactivity": true,
+}
+
+// IsConnectionCommand reports whether cmd is transport plumbing that needs no
+// scope. Deliberately tiny: a capability must never drift in here.
+func IsConnectionCommand(cmd string) bool {
+	return connectionCommands[cmd]
 }
 
 // RequiredForCommand returns the minimum scope for an ACS command.

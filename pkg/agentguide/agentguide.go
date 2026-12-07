@@ -128,6 +128,16 @@ func Commands() []Command {
 			Flags:   []string{"--workspace", "--json"},
 		},
 		{
+			Cmd:     "blocks list",
+			Scope:   "observe",
+			Summary: "Blocks across workspaces, filterable down to one tab.",
+			Flags:   []string{"--workspace", "--window", "--tab <tabid>", "--view <type>", "--json"},
+			Notes: []string{
+				"The scoped answer to 'how many blocks are in this tab'; pair it with tab list for the tab id.",
+				"Large. For polling use ui active; use ui state for the full snapshot.",
+			},
+		},
+		{
 			Cmd:     "agent card get",
 			Scope:   "observe",
 			Summary: "Title, note, tags and props of a session card, plus its hash.",
@@ -384,7 +394,7 @@ func Errors() []struct{ Code, Meaning string } {
 		{"E_USAGE", "bad arguments"},
 		{"E_NOT_FOUND", "no such block / session / token"},
 		{"E_CONFLICT", "someone else changed it; re-read"},
-		{"E_FORBIDDEN", "scope too low, or rate limited (60/min per token)"},
+		{"E_FORBIDDEN", "scope too low, rate limited (60/min per token), or the command is not part of the agent surface"},
 		{"E_UNSUPPORTED", "this view cannot do that"},
 		{"E_NO_ROUTE", "no backend route; usually not inside the app"},
 		{"E_TIMEOUT", "the app did not answer in time"},

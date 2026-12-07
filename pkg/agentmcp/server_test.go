@@ -301,6 +301,79 @@ func TestScopesReachEveryTool(t *testing.T) {
 	}
 }
 
+// toolRpcCommands maps every MCP tool to the RPC command its Backend method
+// sends over the token link. A tool whose command is missing from
+// agentscope.commandScopes (and is not connection plumbing) becomes
+// E_FORBIDDEN the moment the transport defaults to deny — this test is the
+// tripwire that fails in the same commit that forgets the registration.
+func toolRpcCommands() map[string]string {
+	return map[string]string{
+		"snorkeling_ui_active":                      "uiactive",
+		"snorkeling_ui_state":                       "uistate",
+		"snorkeling_block_read":                     "blockread",
+		"snorkeling_block_open":                     "blockopen",
+		"snorkeling_block_shot":                     "blockshot",
+		"snorkeling_block_close":                    "blockclose",
+		"snorkeling_tab_list":                       "tablist",
+		"snorkeling_tab_create":                     "tabcreate",
+		"snorkeling_tab_activate":                   "tabactivate",
+		"snorkeling_session_live":                   "sessionlive",
+		"snorkeling_session_get":                    "sessionget",
+		"snorkeling_session_list":                   "sessionlist",
+		"snorkeling_session_info":                   "sessioninfo",
+		"snorkeling_session_users":                  "sessionusers",
+		"snorkeling_session_turns":                  "sessionturns",
+		"snorkeling_session_turn":                   "sessionturn",
+		"snorkeling_session_wait":                   "sessionwait",
+		"snorkeling_agent_card_get":                 "agentcardget",
+		"snorkeling_agent_card_set":                 "agentcardset",
+		"snorkeling_session_annotate":                "sessionannotate",
+		"snorkeling_session_emoji_get":              "sessionemojiget",
+		"snorkeling_session_emoji_set":              "sessionemojiset",
+		"snorkeling_session_emoji_inject":           "sessionemojinject",
+		"snorkeling_session_emoji_recommendations":  "sessionemojirecommendations",
+		"snorkeling_session_emoji_prefs":            "sessionemojiprefs",
+		"snorkeling_session_emoji_record_pick":      "sessionemojirecordpick",
+		"snorkeling_emoji_alias_list":               "emojialiaslist",
+		"snorkeling_emoji_alias_get":                "emojialiasget",
+		"snorkeling_emoji_alias_set":                "emojialiaset",
+		"snorkeling_emoji_alias_remove":             "emojialiasremove",
+		"snorkeling_agent_create":                   "agentlaunch",
+		"snorkeling_agent_send":                     "agentsend",
+		"snorkeling_agent_resume":                   "agentresume",
+		"snorkeling_session_mark":                   "sessionmark",
+		"snorkeling_scheduledtask_list":             "scheduledtasklist",
+		"snorkeling_scheduledtask_create":           "scheduledtaskcreate",
+		"snorkeling_scheduledtask_run":              "scheduledtaskrun",
+	}
+}
+
+func TestEveryToolCommandIsScoped(t *testing.T) {
+	toolNames := make(map[string]bool, len(toolSpecs()))
+	for _, spec := range toolSpecs() {
+		toolNames[spec.Name] = true
+	}
+	if len(toolNames) != len(toolRpcCommands()) {
+		t.Fatalf("tool count drift: %d tools vs %d mapped rpc commands; update toolRpcCommands", len(toolNames), len(toolRpcCommands()))
+	}
+	for tool, rpc := range toolRpcCommands() {
+		if !toolNames[tool] {
+			t.Fatalf("tool %q no longer exists; update toolRpcCommands", tool)
+		}
+		if agentscope.IsConnectionCommand(rpc) {
+			continue
+		}
+		scope, ok := agentscope.RequiredForCommand(rpc)
+		if !ok {
+			t.Errorf("tool %q sends rpc %q which is not registered in agentscope.commandScopes", tool, rpc)
+			continue
+		}
+		if !agentscope.Known(scope) {
+			t.Errorf("tool %q rpc %q has unknown scope %q", tool, rpc, scope)
+		}
+	}
+}
+
 func TestToolCallObserveSucceeds(t *testing.T) {
 	s, _ := newServer([]string{ScopeObserve})
 	be := s.Backend.(*fakeBackend)
