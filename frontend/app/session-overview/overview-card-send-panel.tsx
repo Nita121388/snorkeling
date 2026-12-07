@@ -42,6 +42,7 @@ import { materializeOverviewSendImages } from "./overview-send-paste";
 import {
     buildCardSendRequest,
     cardSendRpcTimeoutMs,
+    cardSendWaitingLabelKey,
     CardSendPhaseLabelKey,
     CardSendPhaseTone,
     isAgentNotReadyCode,
@@ -62,6 +63,10 @@ export type CardSendDispatchEntry = {
     dispatchId: string;
     state: string;
     updatedAt: number;
+    /** waiting_user 的门元数据（F-1207）：徽章文案与提示条据此渲染。 */
+    gateKind?: string | null;
+    gateSummary?: string | null;
+    screenExcerpt?: string[];
 };
 
 type CardSendSubmitOverrides = {
@@ -102,12 +107,28 @@ export type CardSendState = {
     retryRead: (target: CardSendTarget) => void;
     /** R7：建块后立刻建立本地「正在派发」行程（卡片常驻可见，投递不再隐形）。 */
     markDispatching: (blockId: string) => void;
-    /** R7：AgentSendCommand(queued) 回来后记录 dispatchId / state。 */
-    markDispatchReceipt: (blockId: string, receipt: { dispatchId?: string; state?: string }) => void;
-    /** R7：SendStatusChip 轮询到回执后应用（confirmed→submitted 清稿 / failed→failed）。 */
+    /** R7：AgentSendCommand(queued) 回来后记录 dispatchId / state（含 waiting_user 门元数据）。 */
+    markDispatchReceipt: (
+        blockId: string,
+        receipt: {
+            dispatchId?: string;
+            state?: string;
+            gateKind?: string | null;
+            gateSummary?: string | null;
+            screenExcerpt?: string[];
+        }
+    ) => void;
+    /** R7：SendStatusChip 轮询到回执后应用（confirmed→submitted 清稿 / failed→failed / waiting_user→挂起提醒）。 */
     applyDispatchReceipt: (
         blockId: string,
-        record: { dispatchid?: string; state?: string; error?: string } | null
+        record: {
+            dispatchid?: string;
+            state?: string;
+            error?: string;
+            gatekind?: string;
+            gatesummary?: string;
+            screenexcerpt?: string[];
+        } | null
     ) => void;
 };
 
@@ -381,7 +402,16 @@ export function useCardSendState(reload: () => void): CardSendState {
     }, []);
 
     const markDispatchReceipt = React.useCallback(
-        (blockId: string, receipt: { dispatchId?: string; state?: string }) => {
+        (
+            blockId: string,
+            receipt: {
+                dispatchId?: string;
+                state?: string;
+                gateKind?: string | null;
+                gateSummary?: string | null;
+                screenExcerpt?: string[];
+            }
+        ) => {
             if (receipt.state == null || receipt.state === "") return;
             setDispatchByBlock((current) => ({
                 ...current,
@@ -389,6 +419,9 @@ export function useCardSendState(reload: () => void): CardSendState {
                     dispatchId: receipt.dispatchId ?? current[blockId]?.dispatchId ?? "",
                     state: receipt.state,
                     updatedAt: Date.now(),
+                    gateKind: receipt.gateKind ?? current[blockId]?.gateKind ?? null,
+                    gateSummary: receipt.gateSummary ?? current[blockId]?.gateSummary ?? null,
+                    screenExcerpt: receipt.screenExcerpt ?? current[blockId]?.screenExcerpt ?? [],
                 },
             }));
         },
@@ -398,11 +431,43 @@ export function useCardSendState(reload: () => void): CardSendState {
     const applyDispatchReceipt = React.useCallback(
         (
             blockId: string,
-            record: { dispatchid?: string; state?: string; error?: string } | null
+            record: {
+                dispatchid?: string;
+                state?: string;
+                error?: string;
+                gatekind?: string;
+                gatesummary?: string;
+                screenexcerpt?: string[];
+            } | null
         ) => {
             const state = record?.state;
             if (state == null || state === "") return;
-            markDispatchReceipt(blockId, { dispatchId: record?.dispatchid, state });
+            markDispatchReceipt(blockId, {
+                dispatchId: record?.dispatchid,
+                state,
+                gateKind: record?.gatekind ?? null,
+                gateSummary: record?.gatesummary ?? null,
+                screenExcerpt: record?.screenexcerpt ?? [],
+            });
+            if (state === "waiting_user") {
+                // 启动门挂起：不是失败，草稿与消息都还在（后端保留 Text64），
+                // 绝不弹错误、绝不清稿；徽章常驻直到用户处理/自动续投。
+                setSendByBlock((current) => {
+                    const prev = current[blockId];
+                    const base = prev != null && prev !== "sending" ? prev : outcomeFromSend(null);
+                    return {
+                        ...current,
+                        [blockId]: {
+                            ...base,
+                            phase: "waiting_user",
+                            gateKind: record?.gatekind ?? "unknown",
+                            gateSummary: record?.gatesummary ?? "",
+                            screenExcerpt: record?.screenexcerpt ?? [],
+                        },
+                    };
+                });
+                return;
+            }
             if (state === "confirmed") {
                 setSendByBlock((current) => {
                     const prev = current[blockId];
@@ -628,11 +693,162 @@ export function CardSendPanel({
         return () => window.clearTimeout(timer);
     }, [autoFocus, blockId]);
 
+    // ── 启动门提示条（F-1207 Pack 4）：挂起不是失败，三个动作都在原地 ──
+    const [gateScreenOpen, setGateScreenOpen] = useState(false);
+    const [gateCopied, setGateCopied] = useState(false);
+    const [gateBusy, setGateBusy] = useState<null | "jump" | "diagnostic" | "sendnow">(null);
+    const [gateError, setGateError] = useState<string | null>(null);
+    const waitingUser = result?.phase === "waiting_user";
+    const gateDispatchId = cardSend?.dispatchByBlock[blockId]?.dispatchId ?? "";
+
+    const jumpToTerminal = React.useCallback(async () => {
+        if (gateBusy != null) return;
+        setGateBusy("jump");
+        setGateError(null);
+        try {
+            // 块 → tab 解析走既有 observe RPC（ui state 每块都带 tabid），不新增后端命令。
+            const snapshot = await RpcApi.UIStateCommand(TabRpcClient, {});
+            const tabId = snapshot?.blocks?.find((blk) => blk.blockid === blockId)?.tabid ?? "";
+            // 动态导入：跳转链路带 layout/global store，别让 composer 静态依赖它（也被测试隔离）。
+            const model = await import("./session-overview-model");
+            model.jumpToOverviewBlock(tabId, blockId);
+        } catch (error) {
+            console.warn("[overview-card-send] 跳转终端失败", { blockId, error });
+            setGateError(i18n.t("session-overview:panel.gateJumpFailed"));
+        } finally {
+            setGateBusy(null);
+        }
+    }, [blockId, gateBusy]);
+
+    const copyDiagnostic = React.useCallback(async () => {
+        if (gateBusy != null || gateDispatchId === "") return;
+        setGateBusy("diagnostic");
+        setGateError(null);
+        try {
+            const res = await RpcApi.AgentDispatchDiagnosticCommand(TabRpcClient, { dispatchid: gateDispatchId });
+            await navigator.clipboard.writeText(res?.diagnostictext ?? "");
+            setGateCopied(true);
+            window.setTimeout(() => setGateCopied(false), 2000);
+        } catch (error) {
+            console.warn("[overview-card-send] 复制诊断失败", { blockId, error });
+            setGateError(i18n.t("session-overview:panel.gateCopyFailed"));
+        } finally {
+            setGateBusy(null);
+        }
+    }, [blockId, gateBusy, gateDispatchId]);
+
+    const sendNow = React.useCallback(async () => {
+        if (gateBusy != null || gateDispatchId === "") return;
+        setGateBusy("sendnow");
+        setGateError(null);
+        try {
+            // 后端对 waiting_user 的 Retry = 通知原 worker 立即续投（不新建 goroutine，不双投）。
+            await RpcApi.AgentDispatchRetryCommand(TabRpcClient, { dispatchid: gateDispatchId });
+            cardSend?.markDispatching(blockId);
+        } catch (error) {
+            console.warn("[overview-card-send] 立即发送失败", { blockId, error });
+            setGateError(error instanceof Error ? error.message : String(error));
+        } finally {
+            setGateBusy(null);
+        }
+    }, [blockId, cardSend, gateBusy, gateDispatchId]);
+
     return (
         <div
             className={cn("session-overview-card-send-panel", variant === "popover" ? "is-popover" : "is-inline")}
             data-overview-card-send-panel={variant}
         >
+            {/* 启动门挂起（F-1207）：原因摘要 + 折叠屏幕 + 三个动作（不是失败，草稿/消息都在） */}
+            {waitingUser && result != null ? (
+                <div
+                    className="session-overview-card-send-gate"
+                    data-overview-send-gate-banner={blockId}
+                    role="status"
+                >
+                    <div className="session-overview-card-send-gate-head">
+                        <i className={makeIconClass("hand", false)} />
+                        <span className="session-overview-card-send-gate-label">
+                            {t(cardSendWaitingLabelKey(result.gateKind))}
+                        </span>
+                    </div>
+                    <span className="session-overview-card-send-gate-text">
+                        {result.gateSummary ? `${result.gateSummary} ` : ""}
+                        {t("session-overview:panel.gateBannerTitle")}
+                    </span>
+                    {result.screenExcerpt.length > 0 ? (
+                        <div className="session-overview-card-send-gate-screen-wrap">
+                            <button
+                                type="button"
+                                className="session-overview-card-send-gate-toggle"
+                                data-overview-send-gate-screen-toggle={blockId}
+                                onClick={(event) => {
+                                    event.stopPropagation();
+                                    setGateScreenOpen((open) => !open);
+                                }}
+                            >
+                                {gateScreenOpen
+                                    ? t("session-overview:panel.gateBannerScreenHide")
+                                    : t("session-overview:panel.gateBannerScreenShow")}
+                            </button>
+                            {gateScreenOpen ? (
+                                <pre
+                                    className="session-overview-card-send-gate-screen"
+                                    data-overview-send-gate-screen={blockId}
+                                    aria-label={t("session-overview:panel.gateScreenPreviewHeading")}
+                                >
+                                    {result.screenExcerpt.join("\n")}
+                                </pre>
+                            ) : null}
+                        </div>
+                    ) : null}
+                    <div className="session-overview-card-send-gate-actions">
+                        <button
+                            type="button"
+                            className="session-overview-card-send-gate-action"
+                            data-overview-send-gate-jump={blockId}
+                            disabled={gateBusy != null}
+                            onClick={(event) => {
+                                event.stopPropagation();
+                                void jumpToTerminal();
+                            }}
+                        >
+                            {t("session-overview:panel.gateJumpToTerminal")}
+                        </button>
+                        <button
+                            type="button"
+                            className="session-overview-card-send-gate-action"
+                            data-overview-send-gate-diagnostic={blockId}
+                            disabled={gateBusy != null || gateDispatchId === ""}
+                            onClick={(event) => {
+                                event.stopPropagation();
+                                void copyDiagnostic();
+                            }}
+                        >
+                            {gateCopied
+                                ? t("session-overview:panel.gateCopyDiagnosticDone")
+                                : t("session-overview:panel.gateCopyDiagnostic")}
+                        </button>
+                        <button
+                            type="button"
+                            className="session-overview-card-send-gate-action is-primary"
+                            data-overview-send-gate-sendnow={blockId}
+                            disabled={gateBusy != null || gateDispatchId === ""}
+                            onClick={(event) => {
+                                event.stopPropagation();
+                                void sendNow();
+                            }}
+                        >
+                            {t("session-overview:panel.gateSendNow")}
+                        </button>
+                    </div>
+                    {gateError != null ? (
+                        <span className="session-overview-card-send-gate-error" role="alert">
+                            {"⚠ "}
+                            {gateError}
+                        </span>
+                    ) : null}
+                </div>
+            ) : null}
             {/* composer：Enter 发送 / Shift+Enter 换行 / Esc 收起 */}
             <textarea
                 ref={textareaRef}

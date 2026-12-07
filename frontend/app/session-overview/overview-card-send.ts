@@ -22,6 +22,7 @@ export type CardSendPhase =
     | "replied" // replied=true（已拿到回复）
     | "timeout" // warnings 含 reply-timeout / reply-rpc-deadline（不算失败）
     | "unknown" // 客户端超时/取消：请求可能已生效，结果未知（绝不能当 failed 让用户盲重试）
+    | "waiting_user" // 启动门挂起（auth/trust/update/unknown）：一个字节都没写进 PTY，等人处理
     | "failed"; // 抛错（E_AGENT_NOT_READY 等）
 
 export interface CardSendResult {
@@ -34,6 +35,13 @@ export interface CardSendResult {
     /** failed 时从 "E_XXX: ..." 里取；其余为 null。 */
     errorCode: string | null;
     errorMessage: string | null;
+    /**
+     * 启动门元数据（waiting_user 时有意义）：gateKind 决定徽章文案与提示条口径，
+     * gateSummary 是一句话原因，screenExcerpt 是后端脱敏后的最后 ≤25 行屏幕。
+     */
+    gateKind: string | null;
+    gateSummary: string | null;
+    screenExcerpt: string[];
 }
 
 /** 徽章色调（UI 只按这个上色，不再各自判定 phase）。 */
@@ -103,7 +111,33 @@ function emptyOutcome(phase: CardSendPhase): CardSendResult {
         warnings: [],
         errorCode: null,
         errorMessage: null,
+        gateKind: null,
+        gateSummary: null,
+        screenExcerpt: [],
     };
+}
+
+/** Gate kinds the backend can report (pkg/agentgate Kind*). */
+export const CardSendGateKinds = [
+    "auth_required",
+    "trust_prompt",
+    "update_prompt",
+    "onboarding",
+    "unknown",
+] as const;
+
+export type CardSendGateKind = (typeof CardSendGateKinds)[number];
+
+/**
+ * Gate kind out of the wire error message. The backend error string is
+ * `E_AGENT_GATE_BLOCKED: agent TUI startup gate (<kind>): <summary> — ...`
+ * (see agentsend_gate.go); the bracket is the only structured part that
+ * survives the error channel, so parse exactly it and default to unknown.
+ */
+export function gateKindFromSendMessage(message: string): CardSendGateKind {
+    const match = /\(([a-z_]+)\)/i.exec(message ?? "");
+    const kind = match?.[1] ?? "";
+    return (CardSendGateKinds as readonly string[]).includes(kind) ? (kind as CardSendGateKind) : "unknown";
 }
 
 /**
@@ -140,6 +174,16 @@ export function outcomeFromSend(rtn: AgentSendResult | null, error?: unknown): C
             return { ...emptyOutcome("unknown"), errorMessage: message.trim() };
         }
         const code = ErrorCodePattern.exec(message)?.[0] ?? null;
+        // ①.5 启动门挂起（F-1207）：一个字节都没写进 PTY，消息保留；不是失败。
+        if (code === "E_AGENT_GATE_BLOCKED") {
+            return {
+                ...emptyOutcome("waiting_user"),
+                errorCode: code,
+                errorMessage: message.trim(),
+                gateKind: gateKindFromSendMessage(message),
+                gateSummary: message.replace(/^\s*E_AGENT_GATE_BLOCKED\s*:?\s*/, "").trim(),
+            };
+        }
         // 去掉 "E_XXX:" 前缀，只留人话；code 单独给 UI 徽章用。
         const detail = code == null ? message : message.replace(new RegExp(`^\\s*${code}\\s*:?\\s*`), "");
         return {
@@ -161,6 +205,16 @@ export function outcomeFromSend(rtn: AgentSendResult | null, error?: unknown): C
         waitedMs: rtn.replywaitedms ?? rtn.waitedms ?? 0,
         warnings,
     };
+    // ②.5 启动门挂起（服务端结构化字段；同步 partial result 或未来的 waitreply 场景）
+    if (rtn.waitinguser === true) {
+        return {
+            ...base,
+            phase: "waiting_user",
+            gateKind: (rtn.gatekind as CardSendGateKind | undefined) ?? "unknown",
+            gateSummary: rtn.gatesummary ?? "",
+            screenExcerpt: Array.isArray(rtn.screenexcerpt) ? rtn.screenexcerpt : [],
+        };
+    }
     if (rtn.replied === true) {
         return { ...base, phase: "replied" };
     }
@@ -230,8 +284,28 @@ export const CardSendPhaseLabelKey = {
     replied: "session-overview:panel.cardSendReplied",
     timeout: "session-overview:panel.cardSendTimeout",
     unknown: "session-overview:panel.cardSendUnknown",
+    waiting_user: "session-overview:panel.cardSendWaitingUser",
     failed: "session-overview:panel.cardSendFailed",
 } as const satisfies Record<CardSendPhase, string>;
+
+/** waiting_user 的文案按 GateKind 区分（design §4.13）；未知 kind 用兜底 key。 */
+export const CardSendWaitingLabelKey = {
+    auth_required: "session-overview:panel.cardSendWaitingAuth",
+    trust_prompt: "session-overview:panel.cardSendWaitingTrust",
+    update_prompt: "session-overview:panel.cardSendWaitingUpdate",
+    onboarding: "session-overview:panel.cardSendWaitingOnboarding",
+    unknown: "session-overview:panel.cardSendWaitingUnknown",
+} as const satisfies Record<CardSendGateKind, string>;
+
+export type CardSendWaitingLabelKeyValue =
+    (typeof CardSendWaitingLabelKey)[keyof typeof CardSendWaitingLabelKey];
+
+export function cardSendWaitingLabelKey(kind: string | null | undefined): CardSendWaitingLabelKeyValue {
+    if (kind != null && (CardSendGateKinds as readonly string[]).includes(kind)) {
+        return CardSendWaitingLabelKey[kind as CardSendGateKind];
+    }
+    return CardSendWaitingLabelKey.unknown;
+}
 
 export const CardSendPhaseTone: Record<CardSendPhase, CardSendTone> = {
     sending: "pending",
@@ -241,6 +315,8 @@ export const CardSendPhaseTone: Record<CardSendPhase, CardSendTone> = {
     timeout: "warn",
     // 不是 danger：没失败，只是不知道（可能已送达）。
     unknown: "warn",
+    // 挂起不是失败：需要用户处理，但消息与草稿都还在（绝不是重发的理由）。
+    waiting_user: "warn",
     failed: "danger",
 };
 

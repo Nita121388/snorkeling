@@ -22,7 +22,12 @@ import { TabRpcClient } from "@/app/store/wshrpcutil";
 import { i18n } from "@/i18n/config";
 import { cn } from "@/util/util";
 import { useContext, useEffect, useRef, useState } from "react";
-import { CardSendPhaseLabelKey, CardSendPhaseTone, type CardSendPhase } from "./overview-card-send";
+import {
+    cardSendWaitingLabelKey,
+    CardSendPhaseLabelKey,
+    CardSendPhaseTone,
+    type CardSendPhase,
+} from "./overview-card-send";
 import { CardSendContext, useSendingSeconds } from "./overview-card-send-panel";
 
 /** 终态自动淡出延迟（design §4.2：成功 3s 后不长期占位）。 */
@@ -68,7 +73,7 @@ export function SendStatusChip({ blockId, surface, onOpen }: SendStatusChipProps
     }, [dispatchId]);
     useEffect(() => {
         if (cardSend == null || dispatchId === "") return;
-        if (dispatchState !== "pending" && dispatchState !== "delivering") return;
+        if (dispatchState !== "pending" && dispatchState !== "delivering" && dispatchState !== "waiting_user") return;
         let cancelled = false;
         let timer: number | undefined;
         const stop = () => {
@@ -93,6 +98,11 @@ export function SendStatusChip({ blockId, surface, onOpen }: SendStatusChipProps
                                   dispatchid: (record as Record<string, unknown>).dispatchid as string | undefined,
                                   state: (record as Record<string, unknown>).state as string | undefined,
                                   error: (record as Record<string, unknown>).error as string | undefined,
+                                  gatekind: (record as Record<string, unknown>).gatekind as string | undefined,
+                                  gatesummary: (record as Record<string, unknown>).gatesummary as string | undefined,
+                                  screenexcerpt: (record as Record<string, unknown>).screenexcerpt as
+                                      | string[]
+                                      | undefined,
                               }
                     );
                 })
@@ -107,16 +117,21 @@ export function SendStatusChip({ blockId, surface, onOpen }: SendStatusChipProps
         };
     }, [cardSend, blockId, dispatchId, dispatchState]);
 
-    if (phase == null || hidden) return null;
+    // waiting_user 不淡出（挂起要用户处理，3s 淡出会让提醒消失）。
+    if (phase == null || (hidden && phase !== "waiting_user")) return null;
     const tone = CardSendPhaseTone[phase];
+    const labelKey =
+        phase === "waiting_user"
+            ? cardSendWaitingLabelKey((entry !== "sending" && entry?.gateKind) || dispatch?.gateKind)
+            : CardSendPhaseLabelKey[phase];
     return (
         <button
             type="button"
             className={cn("session-overview-send-status-chip", `is-${tone}`, `is-${surface}`)}
             data-board-send-status={surface === "board" ? phase : undefined}
             data-row-send-status={surface === "row" ? phase : undefined}
-            title={i18n.t(CardSendPhaseLabelKey[phase])}
-            aria-label={i18n.t(CardSendPhaseLabelKey[phase])}
+            title={i18n.t(labelKey)}
+            aria-label={i18n.t(labelKey)}
             onClick={(event) => {
                 event.stopPropagation();
                 if (onOpen != null) {
@@ -130,7 +145,7 @@ export function SendStatusChip({ blockId, surface, onOpen }: SendStatusChipProps
             {sending ? (
                 <span>{i18n.t("session-overview:panel.cardSendSending", { secs: seconds })}</span>
             ) : (
-                <span>{i18n.t(CardSendPhaseLabelKey[phase])}</span>
+                <span>{i18n.t(labelKey)}</span>
             )}
         </button>
     );

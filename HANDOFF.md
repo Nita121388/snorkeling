@@ -1,5 +1,36 @@
 # HANDOFF — 接手必读（2026-12-06 更新）
 
+## 2026-12-07 晚：Agent TUI 启动门 Pack 4 已完成——**四包全部交付**（prove 4/4 绿，G7 待 nita）
+
+> 总设计：`design/plans/agent-tui-startup-gate-and-control-2026-12-07.md`；本包 = §5 Pack 4（最后一包）。
+> 四包总览：Pack 1 识别底座 `033a8627f` · Pack 2 挂起续投 `37c55cbae` · Pack 3 受控按键 `c509b19ef` · Pack 4 前端（本次）。
+
+- **范围与实现事实**：
+  - `overview-card-send.ts`：`CardSendPhase` 加 `waiting_user`（tone=warn）；`CardSendResult` 加
+    `gateKind/gateSummary/screenExcerpt`；`outcomeFromSend` 错误路径识别 `E_AGENT_GATE_BLOCKED`
+    （kind 从消息括号提取，缺省 unknown），成功路径识别 `rtn.waitinguser`；
+    `cardSendWaitingLabelKey` 单点映射五种 kind 文案。
+  - `overview-card-send-panel.tsx`：`CardSendDispatchEntry` 带 gate 元数据；`applyDispatchReceipt`
+    新增 waiting_user 分支（不清稿、不弹错、常驻徽章）；composer 顶部启动门提示条
+    （kind 标签 + 摘要 + 折叠屏幕预览 + [跳去终端]（UIStateCommand 解析 tab → 动态 import
+    jumpToOverviewBlock）/[复制诊断给 Agent]（AgentDispatchDiagnosticCommand → 剪贴板 → 已复制反馈）/
+    [已处理，立即发送]（AgentDispatchRetryCommand → markDispatching，后端置位 ResumeRequested））。
+  - `send-status-chip.tsx`：轮询条件加 waiting_user（沿用 3s×40）；gate 元数据透传；
+    waiting_user 不 3s 淡出；文案按 kind。
+  - `session-overview.scss`：提示条样式（白名单补登 1 次，台账有 note）。
+  - i18n：panel 下 17 个新 key（en/zh 同 key；parity 绿）。
+- **判据 prove 4/4 绿**：映射 22 例（含新 gate 8 例）/ chip+panel DOM 22 例（含新 6 例）/
+  i18n 12 例 / `check-tsc-baseline`（62 = 基线）。
+  人工核验：`session-overview` 全量回归 **37 文件 / 403 例全绿**。
+- **红证**：`loop/red/F-1207-overview-gate-ui.txt`（vitest 3 文件 13 failed / 13 passed）。
+- **四包统一待 nita（G7 验收）**：① 真机：后台建一个会弹登录/更新提示的 agent（如 codex 未登录）
+  发消息 → 看板卡片徽章变「需要登录」+ 提示条三按钮可用；终端里处理完 → 自动续投；
+  ② `wsh block key this down down enter`；`wsh agent dispatch get <id> --diagnostic`（CLI 入口未接，
+  Pack 2 只交付 RPC；前端诊断按钮可用）；③ 规则热改：`~/.snorkeling/agent-gates/codex.json` 改完
+  立即生效（无需重启）；④ 评分后 `queue accept`。
+- **遗留（有意）**：诊断包 CLI `--diagnostic` 与 MCP 入口未接（本批只做 RPC+前端；下一批随 wsh CLI
+  整理补）；低风险自动跳过无 UI 开关（配置 `agent:gatedetector.autoskipkinds` 直接生效）。
+
 ## 2026-12-07 晚：Agent TUI 启动门 Pack 3 已完成（prove 8/8 绿，G7 待 nita；剩 Pack 4）
 
 > 总设计：`design/plans/agent-tui-startup-gate-and-control-2026-12-07.md`；本包 = §5 Pack 3。

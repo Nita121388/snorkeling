@@ -221,3 +221,81 @@ describe("CardSendPanel 存到 CommonText + 草稿持久化（11-24 R4/R5）", (
         }
     });
 });
+
+describe("CardSendPanel: waiting_user 启动门提示条（F-1207 Pack 4）", () => {
+    it("waiting_user → banner 渲染（kind 摘要 + 折叠屏幕 + 三按钮）", async () => {
+        const container = mountPanel("b-gate");
+        act(() => {
+            stateRef.applyDispatchReceipt("b-gate", {
+                state: "waiting_user",
+                dispatchid: "d-gate",
+                gatekind: "auth_required",
+                gatesummary: "Login / authentication required",
+                screenexcerpt: ["Please sign in to continue"],
+            });
+        });
+        await flush();
+        const banner = container.querySelector<HTMLElement>("[data-overview-send-gate-banner]");
+        expect(banner).not.toBeNull();
+        expect(banner!.textContent).toContain("Login / authentication required");
+        expect(container.querySelector("[data-overview-send-gate-jump]")).not.toBeNull();
+        expect(container.querySelector("[data-overview-send-gate-diagnostic]")).not.toBeNull();
+        expect(container.querySelector("[data-overview-send-gate-sendnow]")).not.toBeNull();
+        // 屏幕预览默认折叠
+        expect(container.querySelector("[data-overview-send-gate-screen]")).toBeNull();
+    });
+
+    it("[复制诊断给 Agent] 调诊断 RPC 并写剪贴板", async () => {
+        const writeText = vi.fn(() => Promise.resolve());
+        Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+        (RpcApi as any).AgentDispatchDiagnosticCommand = vi.fn(() =>
+            Promise.resolve({ version: 1, dispatchid: "d-gate", diagnostictext: "DIAG-PACK" })
+        );
+        const container = mountPanel("b-gate2");
+        act(() => {
+            stateRef.applyDispatchReceipt("b-gate2", {
+                state: "waiting_user",
+                dispatchid: "d-gate",
+                gatekind: "update_prompt",
+                gatesummary: "CLI update prompt",
+                screenexcerpt: ["Update available!"],
+            });
+        });
+        await flush();
+        const button = container.querySelector<HTMLButtonElement>("[data-overview-send-gate-diagnostic]")!;
+        act(() => {
+            button.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+        });
+        await flush();
+        expect((RpcApi as any).AgentDispatchDiagnosticCommand).toHaveBeenCalledWith(
+            expect.anything(),
+            expect.objectContaining({ dispatchid: "d-gate" })
+        );
+        expect(writeText).toHaveBeenCalledWith("DIAG-PACK");
+    });
+
+    it("[已处理，立即发送] 调 Retry RPC，本地行程转 sending", async () => {
+        (RpcApi as any).AgentDispatchRetryCommand = vi.fn(() => Promise.resolve({ dispatchid: "d-gate", state: "pending" }));
+        const container = mountPanel("b-gate3");
+        act(() => {
+            stateRef.applyDispatchReceipt("b-gate3", {
+                state: "waiting_user",
+                dispatchid: "d-gate",
+                gatekind: "unknown",
+                gatesummary: "screen static",
+                screenexcerpt: ["…"],
+            });
+        });
+        await flush();
+        const button = container.querySelector<HTMLButtonElement>("[data-overview-send-gate-sendnow]")!;
+        act(() => {
+            button.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+        });
+        await flush();
+        expect((RpcApi as any).AgentDispatchRetryCommand).toHaveBeenCalledWith(
+            expect.anything(),
+            expect.objectContaining({ dispatchid: "d-gate" })
+        );
+        expect(stateRef.sendByBlock["b-gate3"]).toBe("sending");
+    });
+});

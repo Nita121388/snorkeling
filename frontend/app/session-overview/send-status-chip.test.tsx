@@ -140,3 +140,54 @@ function RowHarness(props: { blockId: string }) {
         </CardSendContext.Provider>
     );
 }
+
+describe("SendStatusChip: waiting_user 启动门（F-1207 Pack 4）", () => {
+    it("dispatch 回执 waiting_user → 徽章渲染 waiting_user 且 tone=warn，gate 元数据透传", () => {
+        const container = mountChip({ blockId: "b-wait" });
+        act(() => {
+            stateRef.applyDispatchReceipt("b-wait", {
+                state: "waiting_user",
+                gatekind: "auth_required",
+                gatesummary: "Login / authentication required",
+                screenexcerpt: ["Please sign in"],
+            });
+        });
+        const chip = container.querySelector<HTMLElement>("[data-board-send-status]");
+        expect(chip).not.toBeNull();
+        expect(chip!.getAttribute("data-board-send-status")).toBe("waiting_user");
+        expect(chip!.className).toContain("is-warn");
+    });
+
+    it("waiting_user 不 3s 淡出（常驻提醒直到用户处理）", () => {
+        vi.useFakeTimers();
+        try {
+            const container = mountChip({ blockId: "b-wait-stay" });
+            act(() => {
+                stateRef.applyDispatchReceipt("b-wait-stay", {
+                    state: "waiting_user",
+                    gatekind: "unknown",
+                    screenexcerpt: ["frozen screen"],
+                });
+            });
+            act(() => {
+                vi.advanceTimersByTime(3500);
+            });
+            const chip = container.querySelector<HTMLElement>("[data-board-send-status]");
+            expect(chip).not.toBeNull();
+            expect(chip!.getAttribute("data-board-send-status")).toBe("waiting_user");
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it("waiting_user 也走回执轮询（自动续投后徽章跟进）", async () => {
+        const container = mountChip({ blockId: "b-wait-poll" });
+        act(() => {
+            stateRef.markDispatchReceipt("b-wait-poll", { dispatchId: "d-wait", state: "waiting_user" });
+        });
+        // 轮询由 chip 的 interval 驱动；这里只锁状态语义：context 的 dispatch state 是 waiting_user
+        const entry = stateRef.dispatchByBlock["b-wait-poll"];
+        expect(entry).toBeTruthy();
+        expect(entry.state).toBe("waiting_user");
+    });
+});
