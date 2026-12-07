@@ -133,6 +133,7 @@ type WshRpcInterface interface {
 	BlockReadCommand(ctx context.Context, data BlockReadRequest) (*BlockReadResult, error)
 	BlockOpenCommand(ctx context.Context, data BlockOpenRequest) (*BlockOpenResult, error)
 	BlockShotCommand(ctx context.Context, data BlockShotRequest) (*BlockShotResult, error)
+	TabShotCommand(ctx context.Context, data TabShotRequest) (*TabShotResult, error)
 	BlockCloseCommand(ctx context.Context, data BlockCloseRequest) (*BlockCloseResult, error)
 	TabListCommand(ctx context.Context, data TabListRequest) (*TabListResult, error)
 	TabCreateCommand(ctx context.Context, data TabCreateRequest) (*TabCreateResult, error)
@@ -275,6 +276,7 @@ type WshRpcInterface interface {
 
 	// screenshot
 	CaptureBlockScreenshotCommand(ctx context.Context, data CommandCaptureBlockScreenshotData) (string, error)
+	CaptureTabScreenshotCommand(ctx context.Context, data CommandCaptureTabScreenshotData) (string, error)
 
 	// agent catalog (single source of truth for agent profiles + models)
 	AgentProfileListCommand(ctx context.Context) ([]agentcatalog.ProfileInfo, error)
@@ -1465,6 +1467,28 @@ type BlockShotResult struct {
 	Warnings []string `json:"warnings,omitempty"`
 }
 
+// TabShotRequest captures the pixels of a whole tab (the display container
+// rect) through the same capture-screenshot tab route block shot uses. An
+// empty TabId (or "active") means the workspace's active tab. Read-only.
+type TabShotRequest struct {
+	TabId    string `json:"tabid,omitempty"`    // empty or "active" = the active tab
+	OutFile  string `json:"outfile,omitempty"`  // write the PNG here instead of returning a data url
+	MaxBytes int    `json:"maxbytes,omitempty"` // data-url cap (default 8 MiB); file writes are not capped
+}
+
+type TabShotResult struct {
+	Version  int      `json:"version"`
+	Ok       bool     `json:"ok"`
+	TabId    string   `json:"tabid"`
+	Format   string   `json:"format"` // "png"
+	Width    int      `json:"width,omitempty"`
+	Height   int      `json:"height,omitempty"`
+	Bytes    int      `json:"bytes,omitempty"`
+	DataUrl  string   `json:"dataurl,omitempty"` // data:image/png;base64,... (unless outfile was set)
+	Path     string   `json:"path,omitempty"`    // set when outfile was written
+	Warnings []string `json:"warnings,omitempty"`
+}
+
 // BlockCloseRequest closes one block through the same backend path the
 // shellcontroller uses (wcore.DeleteBlock + queued layout remove action).
 // Guards: views that may hold unsaved state (preview/edit/aifilediff) and the
@@ -1883,6 +1907,10 @@ type CommandWaveAIGetToolDiffRtnData struct {
 type CommandCaptureBlockScreenshotData struct {
 	BlockId string `json:"blockid"`
 }
+
+// CommandCaptureTabScreenshotData carries no fields: the tab route already
+// identifies the tab, so the frontend grabs the whole display container rect.
+type CommandCaptureTabScreenshotData struct{}
 
 type CommandVarData struct {
 	Key      string `json:"key"`

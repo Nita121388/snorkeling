@@ -109,6 +109,9 @@
 - `vcs/vcs-remote-sync-widget/` — 同步状态：◐ 部分落地（代码已实现，真机截图验证待做），Remote 区上游行 + Incoming/Outgoing 列表美化
 - `vcs/vcs-history-graph/` — 同步状态：▲ 设计活跃（未实现），History tab 泳道提交图（节点连线 + ref 徽章 + 头像 + 展开文件），graph.js 纯函数布局算法可直接移植
 
+## webview
+- `webview/webblock-header-ux/` — 同步状态：▲ 设计活跃（2026-12-06，未实现；v2）｜Web Block Header + URL 栏重设计：**四方案对照**（A 智能文本 = 文件名加粗 + 路径中段省略 / B 分段 Omnibox = 根块 + 逐段 + 末段强调 / C 面包屑 = 段可点击跳目录 / D 页面身份 = 标题为主 + 地址退右侧）+ 共享「bar 底漆」（22px/6px 圆角/边框 hover 提亮/字体层级/焦点环/加载进度线）+ 无 homepage 不渲染 Home + file:// 语义动作 + hover 复制 URL｜三场景（本地报告 / 网页 / 加载中）× 240–1200px 宽度窄块降级 × 深浅主题，Playwright 冒烟无 console error｜镜像源：frontend/app/view/webview/webview.tsx, frontend/app/block/blockframe-header.tsx, frontend/app/block/block.scss, frontend/app/view/webview/webview.scss
+
 ## updater
 - `updater/updater-flow/` — 同步状态：▲ 设计活跃（未实现）｜镜像源：frontend/app/tab/updatebanner.tsx, frontend/app/modals/about.tsx, emain/updater.ts
 

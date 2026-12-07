@@ -219,6 +219,12 @@ func CaptureBlockScreenshotCommand(w *wshutil.WshRpc, data wshrpc.CommandCapture
 	return resp, err
 }
 
+// command "capturetabscreenshot", wshserver.CaptureTabScreenshotCommand
+func CaptureTabScreenshotCommand(w *wshutil.WshRpc, data wshrpc.CommandCaptureTabScreenshotData, opts *wshrpc.RpcOpts) (string, error) {
+	resp, err := sendRpcRequestCallHelper[string](w, "capturetabscreenshot", data, opts)
+	return resp, err
+}
+
 // command "ccswitchlistclaudevendors", wshserver.CcSwitchListClaudeVendorsCommand
 func CcSwitchListClaudeVendorsCommand(w *wshutil.WshRpc, opts *wshrpc.RpcOpts) (*ccswitch.VendorList, error) {
 	resp, err := sendRpcRequestCallHelper[*ccswitch.VendorList](w, "ccswitchlistclaudevendors", nil, opts)
@@ -1403,6 +1409,12 @@ func TabCreateCommand(w *wshutil.WshRpc, data wshrpc.TabCreateRequest, opts *wsh
 // command "tablist", wshserver.TabListCommand
 func TabListCommand(w *wshutil.WshRpc, data wshrpc.TabListRequest, opts *wshrpc.RpcOpts) (*wshrpc.TabListResult, error) {
 	resp, err := sendRpcRequestCallHelper[*wshrpc.TabListResult](w, "tablist", data, opts)
+	return resp, err
+}
+
+// command "tabshot", wshserver.TabShotCommand
+func TabShotCommand(w *wshutil.WshRpc, data wshrpc.TabShotRequest, opts *wshrpc.RpcOpts) (*wshrpc.TabShotResult, error) {
+	resp, err := sendRpcRequestCallHelper[*wshrpc.TabShotResult](w, "tabshot", data, opts)
 	return resp, err
 }
 

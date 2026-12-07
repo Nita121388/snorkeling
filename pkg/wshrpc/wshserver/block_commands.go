@@ -19,6 +19,11 @@ func (ws *WshServer) BlockShotCommand(ctx context.Context, data wshrpc.BlockShot
 	return agentcontrol.CaptureBlockShot(ctx, data)
 }
 
+// TabShotCommand captures a whole tab's pixels through the same tab route.
+func (ws *WshServer) TabShotCommand(ctx context.Context, data wshrpc.TabShotRequest) (*wshrpc.TabShotResult, error) {
+	return agentcontrol.TabShot(ctx, data)
+}
+
 // BlockCloseCommand closes one block behind the unsaved-state / last-block
 // guards. Delegates to agentcontrol so the MCP facade and the CLI share one
 // implementation.

@@ -19,6 +19,33 @@ export class TabClient extends WshClient {
         return this.captureBlockScreenshot(data.blockid);
     }
 
+    handle_capturetabscreenshot(rh: RpcResponseHelper, data: CommandCaptureTabScreenshotData): Promise<string> {
+        return this.captureTabScreenshot();
+    }
+
+    // captureTabScreenshot grabs the whole tab content container (all blocks),
+    // which is what an "what does this tab look like" screenshot means. It goes
+    // straight to the electron rect: there is no per-block rect to resolve.
+    async captureTabScreenshot(): Promise<string> {
+        const layoutModel = getLayoutModelForStaticTab();
+        if (!layoutModel) {
+            throw new Error("Layout model not found");
+        }
+
+        const displayContainer = layoutModel.displayContainerRef.current;
+        if (!displayContainer) {
+            throw new Error("Display container not found");
+        }
+
+        const containerRect = displayContainer.getBoundingClientRect();
+        return await getApi().captureScreenshot({
+            x: Math.round(containerRect.x),
+            y: Math.round(containerRect.y),
+            width: Math.round(containerRect.width),
+            height: Math.round(containerRect.height),
+        });
+    }
+
     async captureBlockScreenshot(blockId: string): Promise<string> {
         const layoutModel = getLayoutModelForStaticTab();
         if (!layoutModel) {

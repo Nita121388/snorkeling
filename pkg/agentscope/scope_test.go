@@ -45,6 +45,7 @@ func surfaceCommands() map[string]string {
 		"uistate":                Observe,
 		"blockread":              Observe,
 		"blockshot":              Observe,
+		"tabshot":                Observe,
 		"tablist":                Observe,
 		"sessionlive":            Observe,
 		"sessionget":             Observe,

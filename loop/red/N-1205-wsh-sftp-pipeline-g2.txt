@@ -1,0 +1,29 @@
+# RED evidence — N-1205-wsh-sftp-pipeline (G2)
+
+日期：2026-12-06 · 环境：Windows go1.25.6（.tools 固定工具链，use-local-env.ps1）· HEAD 工作树
+背景：nita 2026-12-05 布置 SSH 远程 wsh 安装提速 Phase 1（design/plans/ssh-wsh-install-speedup-2026-12-05.md §2 Phase 1.1–1.3）。
+红证测试已写入白名单文件（pkg/remote/connutil_test.go、pkg/remote/conncontroller/conncontroller_test.go、pkg/util/shellutil/wshinstallscript_test.go），实现未动。
+
+## Command 1 — go test ./pkg/remote -count=1 → FAIL [build failed]（exit 1）
+缺失符号（新 API 未实现）：
+- newProgressReader（connutil_test.go:666/683/830 —— progress 统计移到 input 侧 Reader）
+- SplitGzipMarker（connutil_test.go:755/759/763 —— not-installed 行携带 gzip 能力标记）
+- buildPosixWshInstallCommand（connutil_test.go:790/800 —— POSIX cat / gzip -dc 双接收变体）
+
+## Command 2 — go test ./pkg/remote/conncontroller -run TestWshInstallSpeedup -count=1 → 3 failed（exit 1）
+- TestWshInstallSpeedupTryEnableWshPassesPlatform：tryEnableWsh 仍调 conn.StartConnServer（重复平台探测，3 次串行 SSH 会话）
+- TestWshInstallSpeedupNoWindowsProbeSession：startConnServerWithPlatform 不存在；StartConnServer 内仍跑独立 probeWindowsConnServerStart PS 会话
+- TestWshInstallSpeedupAsyncTempCleanup：tryEnableWsh 无后台 CleanupRemoteWshTemp（当前在上传热路径同步阻塞）
+
+## Command 3 — go test ./pkg/util/shellutil -count=1 → FAIL [build failed]（exit 1）
+- BuildWindowsWshGzipInstallScripts 未实现（wshinstallscript_test.go:269 —— 压缩版 Windows 安装脚本：GZipStream 流式解压 + 同趟 SHA256，Get-FileHash 二次全盘读被消除，加固骨架与未压缩版共用）
+
+## 运行期断言红（实现前以 build fail / 缺失符号形态表现，转绿判据见 item accept）
+- TestUploadFileViaSFTPPreservesReaderFromPipeline：现实现把 *sftp.File 包进 progressWriter（仅 io.Writer），io.Copy 无法命中 ReadFrom 并发流水线 → 32KiB 停等（实测 19.1MB ≈ 596 次串行 RTT）
+- TestWshInstallSpeedupUploadWrapsReaderNotWriter / SFTPClientEnablesConcurrentWrites / WindowsPrepareUsesSFTP / UploadSkipsSyncCleanup：源契约红（sftp.NewClient 未开 UseConcurrentWrites/MaxConcurrentRequestsPerFile(64)；prepare 仍独立 PS 会话；上传前仍同步 CleanupRemoteWshTemp）
+- TestConnServerCmdTemplateReportsGzipCapability：模板 not-installed 分支无 command -v gzip 能力探测
+- TestBuildWindowsWshInstallScriptsUncompressedSemanticsUnchanged + 既有 TestBuildWindowsWshInstallScriptsHardeningMarkers：手动安装（未压缩 + scp）契约回归锁，本包必须保持全绿
+
+## GREEN criteria（见 loop/items/N-1205-wsh-sftp-pipeline.md accept 五条）
+PROVE_C1/C2/C3/C4/C5 全绿（pkg/remote 全量、conncontroller TestWshInstallSpeedup 过滤、shellutil 全量、wshserver TestManualWsh、四包 build）。
+已知既有红不计入：conncontroller 包内 TestMakeConnMonitorStartsActivityClock（a45b8178c 只加测试未改实现，确定性失败，与本包无共享代码路径；已向 nita 汇报并按方案 A 登记）、TestScheduledTaskHeroHeadlessCwd（HANDOFF 已登记 Windows 既有红）。

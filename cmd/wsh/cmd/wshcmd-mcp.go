@@ -119,6 +119,10 @@ func (b rpcBackend) BlockShot(ctx context.Context, req wshrpc.BlockShotRequest) 
 	return wshclient.BlockShotCommand(RpcClient, req, b.opts())
 }
 
+func (b rpcBackend) TabShot(ctx context.Context, req wshrpc.TabShotRequest) (*wshrpc.TabShotResult, error) {
+	return wshclient.TabShotCommand(RpcClient, req, b.opts())
+}
+
 func (b rpcBackend) BlockClose(ctx context.Context, req wshrpc.BlockCloseRequest) (*wshrpc.BlockCloseResult, error) {
 	// A --wait close can legitimately spend the whole wait budget.
 	waitMs := 0

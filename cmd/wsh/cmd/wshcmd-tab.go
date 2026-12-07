@@ -24,6 +24,9 @@ var (
 	tabWait       bool
 	tabWaitMs     int
 	tabTimeout    int64
+
+	tabShotOut      string
+	tabShotMaxBytes int
 )
 
 var tabCmd = &cobra.Command{
@@ -55,10 +58,18 @@ var tabActivateCmd = &cobra.Command{
 	PreRunE: preRunSetupRpcClient,
 }
 
+var tabShotCmd = &cobra.Command{
+	Use:     "shot <tabid|active>",
+	Short:   "Capture a whole tab as a PNG (data url, or --out file)",
+	Args:    cobra.MaximumNArgs(1),
+	RunE:    tabShotRun,
+	PreRunE: preRunSetupRpcClient,
+}
+
 func init() {
 	tabCmd.PersistentFlags().BoolVar(&tabJSON, "json", false, "output as JSON")
 	tabCmd.PersistentFlags().Int64Var(&tabTimeout, "timeout", 8000, "RPC timeout in milliseconds")
-	tabCmd.AddCommand(tabListCmd, tabCreateCmd, tabActivateCmd)
+	tabCmd.AddCommand(tabListCmd, tabCreateCmd, tabActivateCmd, tabShotCmd)
 
 	tabListCmd.Flags().StringVar(&tabWsId, "workspace", "", "workspace id (default: current)")
 
@@ -70,6 +81,9 @@ func init() {
 
 	tabActivateCmd.Flags().BoolVar(&tabWait, "wait", false, "wait for backend activation")
 	tabActivateCmd.Flags().IntVar(&tabWaitMs, "wait-ms", 0, "wait budget (default 1500)")
+
+	tabShotCmd.Flags().StringVar(&tabShotOut, "out", "", "bare file name; writes <data-dir>/agent-shots/<name> and returns the path instead of a data url")
+	tabShotCmd.Flags().IntVar(&tabShotMaxBytes, "max-bytes", 0, "data-url cap in bytes (default 8 MiB; file writes are not capped)")
 
 	rootCmd.AddCommand(tabCmd)
 }
@@ -140,6 +154,38 @@ func tabActivateRun(cmd *cobra.Command, args []string) (rtnErr error) {
 	fmt.Fprintf(os.Stdout, "activated\t%s waited=%dms\n", res.TabId, res.WaitedMs)
 	for _, warn := range res.Warnings {
 		fmt.Fprintf(os.Stdout, "warning\t%s\n", warn)
+	}
+	return nil
+}
+
+func tabShotRun(cmd *cobra.Command, args []string) (rtnErr error) {
+	defer func() { sendActivity("tab shot", rtnErr == nil) }()
+	tabId := ""
+	if len(args) > 0 {
+		tabId = strings.TrimSpace(args[0])
+	}
+	res, err := wshclient.TabShotCommand(RpcClient, wshrpc.TabShotRequest{
+		TabId:    tabId,
+		OutFile:  strings.TrimSpace(tabShotOut),
+		MaxBytes: tabShotMaxBytes,
+	}, &wshrpc.RpcOpts{Timeout: rpcWaitTimeout(0)})
+	if err != nil {
+		return err
+	}
+	if tabJSON {
+		return tabWriteJSON(res)
+	}
+	w := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
+	defer w.Flush()
+	fmt.Fprintf(w, "tab\t%s\n", res.TabId)
+	fmt.Fprintf(w, "format\t%s %dx%d %d bytes\n", res.Format, res.Width, res.Height, res.Bytes)
+	if res.Path != "" {
+		fmt.Fprintf(w, "path\t%s\n", res.Path)
+	} else {
+		fmt.Fprintf(w, "dataurl\t%d bytes\n", len(res.DataUrl))
+	}
+	for _, warn := range res.Warnings {
+		fmt.Fprintf(w, "warning\t%s\n", warn)
 	}
 	return nil
 }

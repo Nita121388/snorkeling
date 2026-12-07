@@ -1,0 +1,21 @@
+# RED evidence — N-1206-connmonitor-activity-clock (G2)
+
+日期：2026-12-06 · 环境：Windows go1.25.6（.tools 固定工具链）
+红证即既有测试（a45b8178c「chore: daily commit」加入，实现从未跟上）：`TestMakeConnMonitorStartsActivityClock`。
+
+## Command — go test ./pkg/remote/conncontroller -run TestMakeConnMonitorStartsActivityClock -count=1 → exit 1
+```
+--- FAIL: TestMakeConnMonitorStartsActivityClock (0.00s)
+    connmonitor_test.go:24: expected connection monitor activity clock to start at creation
+FAIL
+FAIL	github.com/wavetermdev/waveterm/pkg/remote/conncontroller	2.809s
+```
+
+根因：`MakeConnMonitor`（connmonitor.go:39-53）构造 ConnMonitor 时未写入 `LastActivityTime`（零值直到首次活动才更新），与 2026-08-05 `458fcc2a5`（New ConnMonitor #2846）之后 a45b8178c 补充的测试契约「创建即开始计时」不一致。
+影响面：`checkConnection()` 对 `lastActivity==0` 显式 return（不误判 stalled），故行为良性，但基线常红掩盖回归。
+
+## 修法（单行）
+构造时 `cm.LastActivityTime.Store(time.Now().UnixMilli())`——与测试契约对齐，同时保留 checkConnection 的零值守卫（无害防御）。
+
+## GREEN criteria
+PROVE_M1（conncontroller 整包测试，含该测试转绿 + Pack1/Pack2 新增测试不回归）/ PROVE_M2（go build ./pkg/remote/...）。

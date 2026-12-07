@@ -134,6 +134,7 @@ Questions to answer:
 - 新增/修改菜单行高前先 grep 现有同类行高：`rg -n "h-\[30px\]|height: 2.?px" frontend/app/block/block.scss frontend/app/tab/`。
 - 行高历史只能前进不能回退：24px 在 Windows 字体渲染下被实测过太挤（点击目标太瘦）——往小改前先查注释里的历史记录，回退前人回退过的值 = 重踩一次同一个坑。
 - 验证台：`scripts/verify/inline-tab-rowheight/`（三块 MergeInlineTab 并组后真机量 `getBoundingClientRect().height`）。本包真机 skipped（用户豁免：本机性能不够），只做了静态 sass 编译断言 + 19 条单测；性能恢复后补跑。
+- **纵向可滚动 Flex 容器（`flex-direction: column` + `max-height` + `overflow-y: auto`）的定高子项必须显式声明 `flex-shrink: 0`**（2026-12-07, task `12-07-inlinetab-dropdown-shrink`）：否则一旦项数超过容器 `max-height`，Flexbox 会先按默认 `flex-shrink: 1` 将所有定高行压缩到单行内容高度（~16px）才溢出出滚动条；单改 `height` 永远治标不治本，且只造 3 项的验证用例测不到溢出边界（回归锁：`frontend/app/block/inlinetab-menu-style.test.ts` + `scripts/verify/inline-tab-rowheight/verify.mjs` 15 项溢出场景）。
 
 ---
 

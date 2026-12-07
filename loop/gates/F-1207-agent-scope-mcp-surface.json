@@ -1,0 +1,17 @@
+{
+  "g1": {
+    "at": "2026-12-07T07:09:44Z",
+    "by": "nita",
+    "verdict": "confirmed",
+    "prdHash": "a9f0c18060a9"
+  },
+  "g2": {
+    "redProof": "go test ./pkg/agentscope/ -run TestAgentSurfaceRegistrationComplete：18 条命令 not registered（sessionemoji*7 / emojialias*4 / scheduledtask*3 / blockslist / workspacelist / resolveids / waveinfo / getupdatechannel）@ pkg/agentscope/scope_test.go",
+    "at": "2026-12-07T07:12:25Z"
+  },
+  "g5": {
+    "ok": true,
+    "executedAt": "2026-12-07T07:26:32Z",
+    "by": "compliance"
+  }
+}

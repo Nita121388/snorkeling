@@ -1,0 +1,8 @@
+=== RUN   TestAgentGateDefaultDeny
+    wshadapter_agent_gate_test.go:74: unregistered command reached the impl for an external agent link (default-deny missing)
+--- FAIL: TestAgentGateDefaultDeny (0.00s)
+=== RUN   TestAgentGateAppLevelUnaffected
+--- PASS: TestAgentGateAppLevelUnaffected (0.00s)
+FAIL
+FAIL	github.com/wavetermdev/waveterm/pkg/wshutil	4.133s
+FAIL

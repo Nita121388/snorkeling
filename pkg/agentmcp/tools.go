@@ -44,6 +44,7 @@ type Backend interface {
 	BlockRead(ctx context.Context, req wshrpc.BlockReadRequest) (*wshrpc.BlockReadResult, error)
 	BlockOpen(ctx context.Context, req wshrpc.BlockOpenRequest) (*wshrpc.BlockOpenResult, error)
 	BlockShot(ctx context.Context, req wshrpc.BlockShotRequest) (*wshrpc.BlockShotResult, error)
+	TabShot(ctx context.Context, req wshrpc.TabShotRequest) (*wshrpc.TabShotResult, error)
 	BlockClose(ctx context.Context, req wshrpc.BlockCloseRequest) (*wshrpc.BlockCloseResult, error)
 	TabList(ctx context.Context, req wshrpc.TabListRequest) (*wshrpc.TabListResult, error)
 	TabCreate(ctx context.Context, req wshrpc.TabCreateRequest) (*wshrpc.TabCreateResult, error)
@@ -397,6 +398,24 @@ func toolSpecs() []toolSpec {
 					return nil, err
 				}
 				return be.BlockShot(ctx, req)
+			},
+		},
+		{
+			Name:        "snorkeling_tab_shot",
+			Description: "Capture a whole tab (every block) as a single PNG. Returns width/height + a data url, or writes a file when outfile is set (preferred for big shots; the file lands under the app data dir's agent-shots and outfile is a bare file name). The tab must be rendered: activate it first if the route is unavailable. warnings[tab-not-active] means the pixels may be stale. A single-block tab shot is visually identical to its block shot.",
+			Scope:       ScopeObserve,
+			Annotations: readOnly("Tabs: screenshot"),
+			Schema: obj(map[string]any{
+				"tabid":    str("tab id (empty or 'active' = the active tab; use tab list to list ids)"),
+				"outfile":  str("bare file name; writes <data-dir>/agent-shots/<name> and returns the path instead of a data url"),
+				"maxbytes": num("data-url cap in bytes (default 8 MiB)"),
+			}),
+			Invoke: func(ctx context.Context, be Backend, args json.RawMessage) (any, error) {
+				req, err := decode[wshrpc.TabShotRequest](args)
+				if err != nil {
+					return nil, err
+				}
+				return be.TabShot(ctx, req)
 			},
 		},
 		{

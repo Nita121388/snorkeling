@@ -216,6 +216,12 @@ export class RpcApiType {
         return client.wshRpcCall("captureblockscreenshot", data, opts);
     }
 
+    // command "capturetabscreenshot" [call]
+    CaptureTabScreenshotCommand(client: WshClient, data: CommandCaptureTabScreenshotData, opts?: RpcOpts): Promise<string> {
+        if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "capturetabscreenshot", data, opts);
+        return client.wshRpcCall("capturetabscreenshot", data, opts);
+    }
+
     // command "ccswitchlistclaudevendors" [call]
     CcSwitchListClaudeVendorsCommand(client: WshClient, opts?: RpcOpts): Promise<VendorList> {
         if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "ccswitchlistclaudevendors", null, opts);
@@ -1408,6 +1414,12 @@ export class RpcApiType {
     TabListCommand(client: WshClient, data: TabListRequest, opts?: RpcOpts): Promise<TabListResult> {
         if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "tablist", data, opts);
         return client.wshRpcCall("tablist", data, opts);
+    }
+
+    // command "tabshot" [call]
+    TabShotCommand(client: WshClient, data: TabShotRequest, opts?: RpcOpts): Promise<TabShotResult> {
+        if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "tabshot", data, opts);
+        return client.wshRpcCall("tabshot", data, opts);
     }
 
     // command "termgetscrollbacklines" [call]

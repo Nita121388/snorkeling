@@ -84,6 +84,9 @@ func (f *fakeBackend) BlockOpen(ctx context.Context, req wshrpc.BlockOpenRequest
 func (f *fakeBackend) BlockShot(ctx context.Context, req wshrpc.BlockShotRequest) (*wshrpc.BlockShotResult, error) {
 	return &wshrpc.BlockShotResult{Version: 1, Ok: true, BlockId: req.BlockId, Format: "png", Width: 4, Height: 3}, nil
 }
+func (f *fakeBackend) TabShot(ctx context.Context, req wshrpc.TabShotRequest) (*wshrpc.TabShotResult, error) {
+	return &wshrpc.TabShotResult{Version: 1, Ok: true, TabId: req.TabId, Format: "png", Width: 4, Height: 3}, nil
+}
 func (f *fakeBackend) BlockClose(ctx context.Context, req wshrpc.BlockCloseRequest) (*wshrpc.BlockCloseResult, error) {
 	if req.Force {
 		return &wshrpc.BlockCloseResult{Version: 1, Ok: true, BlockId: req.BlockId, SyncState: "db-only", BlockCount: 0, Warnings: []string{"last-block"}}, nil
@@ -247,8 +250,8 @@ func TestToolsListShapeAndScopes(t *testing.T) {
 	s, _ := newServer(nil)
 	res := resultMap(t, mustHandle(t, s, `{"jsonrpc":"2.0","id":2,"method":"tools/list"}`))
 	tools, _ := res["tools"].([]any)
-	if len(tools) != 37 {
-		t.Fatalf("expected 37 tools, got %d", len(tools))
+	if len(tools) != 38 {
+		t.Fatalf("expected 38 tools, got %d", len(tools))
 	}
 	seen := map[string]bool{}
 	for _, raw := range tools {
@@ -313,6 +316,7 @@ func toolRpcCommands() map[string]string {
 		"snorkeling_block_read":                     "blockread",
 		"snorkeling_block_open":                     "blockopen",
 		"snorkeling_block_shot":                     "blockshot",
+		"snorkeling_tab_shot":                       "tabshot",
 		"snorkeling_block_close":                    "blockclose",
 		"snorkeling_tab_list":                       "tablist",
 		"snorkeling_tab_create":                     "tabcreate",

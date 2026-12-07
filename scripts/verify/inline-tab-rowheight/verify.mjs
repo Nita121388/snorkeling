@@ -15,11 +15,12 @@
 //   node scripts/verify/inline-tab-rowheight/verify.mjs --dry        # 只解析参数/依赖，不启动 GUI
 //
 // 判据：
-//   1. seed-group            : 三个 preview 块被并成同一组（主栏出现 3 个 `.inline-tab-block-tab`）
-//   2. dropdown-open         : 点「更多」后下拉真的开出来（每个 Tab 一行）
-//   3. dropdown-row-height   : 每行 getBoundingClientRect().height == 30
-//   4. addmenu-row-height    : 点「＋」后每行高度 == 30（与「更多」同值）
-//   5. tabsrow-height        : Tab 标签行仍是 26（本次不动它，防止顺手把紧凑度改回大行高）
+//   1. seed-group                 : 三个 preview 块被并成同一组（主栏出现 3 个 `.inline-tab-block-tab`）
+//   2. dropdown-open              : 点「更多」后下拉真的开出来（每个 Tab 一行）
+//   3. dropdown-row-height        : 每行 getBoundingClientRect().height == 30
+//   4. addmenu-row-height         : 点「＋」后每行高度 == 30（与「更多」同值）
+//   5. tabsrow-height             : Tab 标签行仍是 26（本次不动它，防止顺手把紧凑度改回大行高）
+//   6. dropdown-overflow-row-height: 扩充到 15 个 Tab（15×30=450 > 300px）触发纵向溢出后，每行仍 == 30 且容器 scrollHeight > clientHeight（防止缺 flex-shrink: 0 被压成 ~16px 矮条）
 // 退出码：0 全绿 / 1 断言失败 / 2 环境错误。
 //
 // 覆盖说明（skipped）：主 Tab 栏「更多」（tab-more-menu.tsx 的 h-[30px]）需要主栏 Tab 溢出，
@@ -132,6 +133,48 @@ const ADDMENU_ROWS_JS = `[...document.querySelectorAll(".inline-tab-block-addmen
     };
 })`;
 
+const OVERFLOW_EXTRA_COUNT = 12;
+const OVERFLOW_TOTAL_COUNT = 3 + OVERFLOW_EXTRA_COUNT;
+
+const ADD_OVERFLOW_TABS_JS = `(async (targetNodeId) => {
+    const g = await import("/frontend/app/store/global.ts");
+    const l = await import("/frontend/layout/index.ts");
+    const lm = l.getLayoutModelForStaticTab();
+    if (lm == null) return { ok: false, err: "no-layout-model" };
+    const file = ${JSON.stringify(FIXTURE)};
+    const merged = [];
+    for (let i = 0; i < ${OVERFLOW_EXTRA_COUNT}; i++) {
+        const bid = await g.createBlock({ meta: { view: "preview", file } }, false, false);
+        await new Promise((r) => setTimeout(r, 120));
+        const src = lm.getNodeByBlockId(bid)?.id ?? null;
+        if (src == null) { merged.push({ bid, ok: false, why: "no-node" }); continue; }
+        lm.treeReducer(
+            { type: l.LayoutTreeActionType.MergeInlineTab, targetNodeId, sourceNodeId: src },
+            true
+        );
+        merged.push({ bid, ok: true });
+        await new Promise((r) => setTimeout(r, 120));
+    }
+    return { ok: true, added: merged.filter((m) => m.ok).length };
+})`;
+
+const DROPDOWN_OVERFLOW_STATE_JS = `(() => {
+    const menu = document.querySelector(".inline-tab-block-dropdown-menu");
+    if (menu == null) return null;
+    const rows = [...menu.querySelectorAll(".inline-tab-block-dropdown-item")].map((e) => {
+        const r = e.getBoundingClientRect();
+        return {
+            title: (e.getAttribute("aria-label") || e.textContent || "").trim().slice(0, 40),
+            height: Math.round(r.height * 100) / 100,
+        };
+    });
+    return {
+        clientHeight: Math.round(menu.clientHeight),
+        scrollHeight: Math.round(menu.scrollHeight),
+        rows,
+    };
+})()`;
+
 const TABSROW_JS = `(() => {
     const row = document.querySelector(".inline-tab-block-tabsrow");
     if (row == null) return null;
@@ -227,6 +270,32 @@ try {
         "tabsrow-height",
         tabsrow != null && Math.abs(tabsrow.height - EXPECT_TABSROW_HEIGHT) < 0.5,
         `期望 ${EXPECT_TABSROW_HEIGHT}px；实测 ${JSON.stringify(tabsrow)}`
+    );
+
+    // ── 5. 溢出场景（15 个 Tab > max-height 300px）：每行仍 30px 且走滚动不压矮 ──
+    await client.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }).catch(() => {});
+    await client.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }).catch(() => {});
+    await sleep(200);
+    const overflowSetup = setup?.target != null ? await client.evaluate(`(${ADD_OVERFLOW_TABS_JS})(${JSON.stringify(setup.target)})`) : null;
+    await sleep(400);
+    const openMoreOverflow = await client.evaluate(OPEN_MORE_JS);
+    const overflowState = await waitForProbe(
+        client,
+        DROPDOWN_OVERFLOW_STATE_JS,
+        (s) => s != null && Array.isArray(s.rows) && s.rows.length >= OVERFLOW_TOTAL_COUNT,
+        { timeoutMs: 20000 }
+    ).catch(() => null);
+    await shot(client, "03-more-dropdown-overflow");
+    const overflowRows = overflowState?.rows ?? [];
+    const overflowHeightsOk =
+        overflowRows.length >= OVERFLOW_TOTAL_COUNT &&
+        overflowRows.every((r) => Math.abs(r.height - EXPECT_ROW_HEIGHT) < 0.5);
+    const overflowScrolls =
+        overflowState != null && overflowState.scrollHeight > overflowState.clientHeight;
+    check(
+        "dropdown-overflow-row-height",
+        overflowSetup?.ok === true && openMoreOverflow?.ok === true && overflowHeightsOk && overflowScrolls,
+        `期望 >=${OVERFLOW_TOTAL_COUNT} 行每行 ${EXPECT_ROW_HEIGHT}px 且 scrollHeight>clientHeight；实测 ${heightSummary(overflowRows)} scroll=${overflowState?.scrollHeight ?? "n/a"}/${overflowState?.clientHeight ?? "n/a"}`
     );
 
     finish({

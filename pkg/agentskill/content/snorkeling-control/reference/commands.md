@@ -158,6 +158,19 @@ Flags: `<block|this>`, `--out <name>.png`, `--max-bytes <n>`, `--json`
 - Prefer --out for big screenshots: a base64 data url floods the context. --out takes a bare file name; the PNG lands under <data-dir>/agent-shots and the path comes back in `path`.
 - The command is observe-scope, so outfile cannot leave the agent-shots directory.
 
+### `wsh tab shot`
+
+Capture a whole tab (all blocks) as one PNG; returns a data url or writes --out <file>.
+
+Flags: `<tabid|active>`, `--out <name>.png`, `--max-bytes <n>`, `--json`
+
+- An empty argument and 'active' both mean the workspace's active tab.
+- The tab must be rendered; if the route is unavailable, run tab activate first.
+- A non-active tab can capture a stale rect: warnings[tab-not-active] means the pixels may be out of date.
+- Prefer --out for big screenshots: a base64 data url floods the context. --out takes a bare file name; the PNG lands under <data-dir>/agent-shots and the path comes back in `path`.
+- The command is observe-scope, so outfile cannot leave the agent-shots directory.
+- A single-block tab shot is visually the same as that block's shot; use block shot when one block is all you need.
+
 
 ## Navigate
 

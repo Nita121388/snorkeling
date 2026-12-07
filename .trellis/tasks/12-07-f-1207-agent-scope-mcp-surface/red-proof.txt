@@ -1,0 +1,23 @@
+=== RUN   TestAgentSurfaceRegistrationComplete
+    scope_test.go:104: command "workspacelist" is reachable but not registered in commandScopes (want "observe")
+    scope_test.go:104: command "waveinfo" is reachable but not registered in commandScopes (want "observe")
+    scope_test.go:104: command "getupdatechannel" is reachable but not registered in commandScopes (want "observe")
+    scope_test.go:104: command "sessionemojiget" is reachable but not registered in commandScopes (want "observe")
+    scope_test.go:104: command "emojialiaslist" is reachable but not registered in commandScopes (want "observe")
+    scope_test.go:104: command "sessionemojirecordpick" is reachable but not registered in commandScopes (want "data")
+    scope_test.go:104: command "scheduledtaskrun" is reachable but not registered in commandScopes (want "launch")
+    scope_test.go:104: command "sessionemojiprefs" is reachable but not registered in commandScopes (want "observe")
+    scope_test.go:104: command "sessionemojiset" is reachable but not registered in commandScopes (want "data")
+    scope_test.go:104: command "scheduledtaskcreate" is reachable but not registered in commandScopes (want "data")
+    scope_test.go:104: command "emojialiaset" is reachable but not registered in commandScopes (want "data")
+    scope_test.go:104: command "blockslist" is reachable but not registered in commandScopes (want "observe")
+    scope_test.go:104: command "scheduledtasklist" is reachable but not registered in commandScopes (want "observe")
+    scope_test.go:104: command "emojialiasremove" is reachable but not registered in commandScopes (want "data")
+    scope_test.go:104: command "resolveids" is reachable but not registered in commandScopes (want "observe")
+    scope_test.go:104: command "sessionemojirecommendations" is reachable but not registered in commandScopes (want "observe")
+    scope_test.go:104: command "emojialiasget" is reachable but not registered in commandScopes (want "observe")
+    scope_test.go:104: command "sessionemojinject" is reachable but not registered in commandScopes (want "data")
+--- FAIL: TestAgentSurfaceRegistrationComplete (0.00s)
+FAIL
+FAIL	github.com/wavetermdev/waveterm/pkg/agentscope	0.224s
+FAIL

@@ -1,0 +1,12 @@
+# github.com/wavetermdev/waveterm/pkg/agentcontrol [github.com/wavetermdev/waveterm/pkg/agentcontrol.test]
+pkg\agentcontrol\tab_ops_test.go:48:10: undefined: captureTabShotFn
+pkg\agentcontrol\tab_ops_test.go:49:2: undefined: captureTabShotFn
+pkg\agentcontrol\tab_ops_test.go:50:21: undefined: captureTabShotFn
+pkg\agentcontrol\tab_ops_test.go:62:14: undefined: TabShot
+pkg\agentcontrol\tab_ops_test.go:62:51: undefined: wshrpc.TabShotRequest
+pkg\agentcontrol\tab_ops_test.go:91:15: undefined: TabShot
+pkg\agentcontrol\tab_ops_test.go:91:52: undefined: wshrpc.TabShotRequest
+pkg\agentcontrol\tab_ops_test.go:105:14: undefined: TabShot
+pkg\agentcontrol\tab_ops_test.go:105:51: undefined: wshrpc.TabShotRequest
+pkg\agentcontrol\tab_ops_test.go:128:12: undefined: TabShot
+pkg\agentcontrol\tab_ops_test.go:128:12: too many errors

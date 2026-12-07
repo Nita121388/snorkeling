@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Web Block Header URL 栏 — 四方案原型 — Snorkeling webview</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ══════════ 原型控制条（非产品 UI） ══════════ -->
+<div class="proto-strip">
+    <span class="proto-title">原型 · Web Block URL 栏</span>
+    <span class="proto-note">design/prototypes/webview/webblock-header-ux — 控制条不属于产品</span>
+    <span class="spacer"></span>
+    <div class="seg" id="seg-mode">
+        <button data-mode="before">现状</button>
+        <button data-mode="A" class="on">A 智能文本</button>
+        <button data-mode="B">B 分段 Omnibox</button>
+        <button data-mode="C">C 面包屑</button>
+        <button data-mode="D">D 页面身份</button>
+    </div>
+    <div class="seg" id="seg-scene">
+        <button data-scene="file" class="on">本地报告</button>
+        <button data-scene="web">网页</button>
+        <button data-scene="loading">加载中</button>
+    </div>
+    <div class="seg" id="seg-theme">
+        <button data-theme="dark" class="on">深色</button>
+        <button data-theme="light">浅色</button>
+    </div>
+</div>
+
+<div class="proto-stage">
+
+    <div class="stage-head">
+        <label class="wslider">块宽度
+            <input type="range" id="width" min="240" max="1200" value="900" step="20">
+            <span id="widthval">900px</span>
+        </label>
+        <span class="stage-hint">所有方案共享同一套「bar 底漆」升级（22px 高 / 6px 圆角 / 边框 / 字体层级 / 焦点环）；点 URL 区任意处进编辑态；hover 出复制键</span>
+    </div>
+
+    <!-- ══════════ Block 外壳（结构镜像 blockframe-header.tsx） ══════════ -->
+    <div class="block-shell" id="blockshell" style="width:900px">
+        <div class="block-frame-header" id="header"><!-- JS 渲染 --></div>
+        <div class="block-body">
+            <div class="body-placeholder">
+                <span id="body-title">Steward 看板</span>
+                <span class="body-sub">webview 内容区占位（原型不模拟页面本身）</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- ══════════ 方案说明（非产品 UI） ══════════ -->
+    <div class="proto-notes">
+        <div class="note-card">
+            <h3>底漆（全方案共享）</h3>
+            <p>bar 高度 20→<b>22px</b>、圆角 4→<b>6px</b>、加 <b>1px 边框</b>；
+            hover 边框提亮 + 背景抬升，聚焦出 <b>accent 焦点环</b>；
+            文字分层：名称 12px/600 · 路径 11px · 查询参数 10.5px/等宽数字。</p>
+        </div>
+        <div class="note-card">
+            <h3>A · 智能文本</h3>
+            <p>文件名/host <b>加粗在前</b>，路径中段省略（<code>E:/…/work/board</code>，保留最相关的尾部而不是把尾部截掉），缓存戳收成灰 chip。改造量最小。</p>
+        </div>
+        <div class="note-card">
+            <h3>B · 分段 Omnibox</h3>
+            <p>Chrome 地址栏范式：根（📁/🔒 + host 或盘符）独立成块，路径逐段排开，<b>末段强调</b>，query 独立灰 chip。视觉最有「浏览器感」，段与段有呼吸感。</p>
+        </div>
+        <div class="note-card">
+            <h3>C · 面包屑</h3>
+            <p>在 B 基础上每段<b>可点击</b>（file:// 直达该目录、http 跳上级路径），hover 高亮当前段。信息架构最强，但 header 变成可导航控件，侵入性最高。</p>
+        </div>
+        <div class="note-card">
+            <h3>D · 页面身份</h3>
+            <p>favicon + <b>页面标题</b>为主文本，地址退到右侧小字 chip（hover tooltip 完整 URL）。最干净、最「这是什么页面」，但牺牲一眼可见的地址感。</p>
+        </div>
+        <div class="note-card">
+            <h3>不改动的</h3>
+            <p>「⋯」icon 溢出通道、hover 锁存分区、点击进编辑态 = 完整 URL 可编辑（现行为）。编辑态与 Esc/Enter 收起在四个方案里完全一致。</p>
+        </div>
+    </div>
+</div>
+
+<script src="script.js"></script>
+</body>
+</html>

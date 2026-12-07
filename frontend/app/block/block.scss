@@ -1937,7 +1937,10 @@
     width: 100%;
     // 行高与「更多」下拉 (.inline-tab-block-dropdown-item) 对齐, 且统一到主 Tab 栏
     // TabMoreMenu 的 30px, 三处菜单行高一档。
+    // 父容器为 flex-direction: column + max-height + overflow-y: auto，必须禁止纵向收缩，
+    // 否则项数溢出时会优先被压到单行内容高度 (~16px) 再出滚动条。
     height: 30px;
+    flex-shrink: 0;
     padding: 0 8px;
     border: 0;
     border-radius: 5px;
@@ -2038,7 +2041,10 @@
     // 行高与「＋」菜单 (.inline-tab-block-addmenu-item) 对齐, 并统一到主 Tab 栏
     // TabMoreMenu (tab-more-menu.tsx, h-[30px]) 的行高。历史: 26 -> 24(挤, 已回退)
     // -> 28 -> 30。
+    // 父容器为 flex-direction: column + max-height(300px) + overflow-y: auto，
+    // 必须显式 flex-shrink: 0；否则项数 ≥ 10 触及 max-height 时会被 Flexbox 压成 ~16px 矮条。
     height: 30px;
+    flex-shrink: 0;
     padding: 0 8px;
     border: 0;
     border-radius: 5px;

@@ -1517,6 +1517,9 @@ declare global {
         blockid: string;
     };
 
+    // wshrpc.CommandCaptureTabScreenshotData
+    type CommandCaptureTabScreenshotData = object;
+
     // wshrpc.CommandCheckGoVersionRtnData
     type CommandCheckGoVersionRtnData = {
         gostatus: string;
@@ -4611,6 +4614,27 @@ declare global {
         workspaceid?: string;
         activetabid?: string;
         tabs?: UIStateTab[];
+        warnings?: string[];
+    };
+
+    // wshrpc.TabShotRequest
+    type TabShotRequest = {
+        tabid?: string;
+        outfile?: string;
+        maxbytes?: number;
+    };
+
+    // wshrpc.TabShotResult
+    type TabShotResult = {
+        version: number;
+        ok: boolean;
+        tabid: string;
+        format: string;
+        width?: number;
+        height?: number;
+        bytes?: number;
+        dataurl?: string;
+        path?: string;
         warnings?: string[];
     };
 

@@ -1,0 +1,11 @@
+{
+  "g2": {
+    "redProof": "go test ./pkg/wshutil/ -run TestAgentGate：TestAgentGateDefaultDeny FAIL（未登记命令 networkonline 直达 impl，E_FORBIDDEN 缺失）+ TestAgentGateAppLevelUnaffected PASS（防过拦回归绿）@ pkg/wshutil/wshadapter_agent_gate_test.go",
+    "at": "2026-12-07T06:37:22Z"
+  },
+  "g5": {
+    "ok": true,
+    "executedAt": "2026-12-07T07:54:55Z",
+    "by": "compliance"
+  }
+}

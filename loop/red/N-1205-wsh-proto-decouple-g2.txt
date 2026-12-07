@@ -1,0 +1,24 @@
+# RED evidence — N-1205-wsh-proto-decouple (G2)
+
+日期：2026-12-06 · 环境：Windows go1.25.6（.tools 固定工具链）· HEAD+Pack1 工作树
+背景：nita 2026-12-05 布置 SSH wsh 安装提速 Phase 1.4（design §2 Phase 1.4）。红证测试已写入白名单文件，实现未动。
+
+## Command 1 — go test ./cmd/wsh/cmd -run TestVersionCmd -count=1 → FAIL [build failed]（exit 1）
+- undefined: versionProto（wshcmd-version_test.go:27/28/47/48/49 —— --proto 旗标未实现）
+- undefined: wavebase.WshRemoteProtocolVersion（wshcmd-version_test.go:54 —— 协议版本常量未实现）
+
+## Command 2 — go test ./pkg/remote/conncontroller -run TestWshProto -count=1 → FAIL [build failed]（exit 1）
+- undefined: IsWshVersionUpToDateWithProto（conncontroller_proto_test.go:47/82 —— proto 感知的版本判定未实现）
+- undefined: isWshProtoVersionLine（:95/100 —— 输出流 proto 行匹配未实现）
+- undefined: parseWshProtoVersionLine（:109/113 —— 严格解析未实现）
+
+## 契约要点（转绿后必须同时成立）
+- 裸 `wsh version` 输出必须保持精确 `wsh v<WaveVersion>` 两段（老客户端 2-field 解析 + 安装脚本 exact-line 校验）→ TestVersionCmdBareOutputKeepsTwoTokenContract（当前即可过，属回归锁）。
+- `wsh version --proto` 输出单行 `wsh-proto <WshRemoteProtocolVersion>`，不发起 RPC → TestVersionCmdProtoOutput（现红）。
+- 兼容矩阵：proto>=min 视为 upToDate（不再因 App 构建号自增重传）；无/坏 proto 安全回退 semver.Compare 触发升级；not-installed 不受 proto 影响 → TestWshProtoCompatibilityTable（现红）。
+- 老签名 IsWshVersionUpToDate 保留并等价于「无 proto 行」委托（wslconn:295 / wshserver:893 调用方零改动）→ TestWshProtoDelegationKeepsOldSignature（现红）。
+- 两个 connserver 启动模板都要在 version 之后追加 `version --proto` 探测且抑制 stderr（posix `2> /dev/null || true` / windows `2>$null`）→ TestWshProtoTemplateProbes（现红）。
+- WAVETERM_WSHFORCEUPDATE 语义不变（StartConnServer 现有 env 检查在判定后强制翻转为需要更新，本包不动该分支）。
+
+## GREEN criteria（见 loop/items/N-1205-wsh-proto-decouple.md accept 四条）
+PROVE_B1（cmd TestVersionCmd）/ B2（conncontroller TestWshProto）/ B3（Pack1 TestWshInstallSpeedup 不回归）/ B4（cmd/wsh + remote + wslconn + wshserver build）全绿。
