@@ -87,6 +87,10 @@ func (f *fakeBackend) BlockShot(ctx context.Context, req wshrpc.BlockShotRequest
 func (f *fakeBackend) TabShot(ctx context.Context, req wshrpc.TabShotRequest) (*wshrpc.TabShotResult, error) {
 	return &wshrpc.TabShotResult{Version: 1, Ok: true, TabId: req.TabId, Format: "png", Width: 4, Height: 3}, nil
 }
+func (f *fakeBackend) BlockSendKeys(ctx context.Context, req wshrpc.BlockSendKeysRequest) (*wshrpc.BlockSendKeysResult, error) {
+	return &wshrpc.BlockSendKeysResult{Version: 1, Ok: true, BlockId: req.BlockId, SentKeys: req.Keys, ContentHash: "abc123"}, nil
+}
+
 func (f *fakeBackend) BlockClose(ctx context.Context, req wshrpc.BlockCloseRequest) (*wshrpc.BlockCloseResult, error) {
 	if req.Force {
 		return &wshrpc.BlockCloseResult{Version: 1, Ok: true, BlockId: req.BlockId, SyncState: "db-only", BlockCount: 0, Warnings: []string{"last-block"}}, nil
@@ -250,8 +254,8 @@ func TestToolsListShapeAndScopes(t *testing.T) {
 	s, _ := newServer(nil)
 	res := resultMap(t, mustHandle(t, s, `{"jsonrpc":"2.0","id":2,"method":"tools/list"}`))
 	tools, _ := res["tools"].([]any)
-	if len(tools) != 38 {
-		t.Fatalf("expected 38 tools, got %d", len(tools))
+	if len(tools) != 39 {
+		t.Fatalf("expected 39 tools, got %d", len(tools))
 	}
 	seen := map[string]bool{}
 	for _, raw := range tools {
@@ -311,44 +315,45 @@ func TestScopesReachEveryTool(t *testing.T) {
 // tripwire that fails in the same commit that forgets the registration.
 func toolRpcCommands() map[string]string {
 	return map[string]string{
-		"snorkeling_ui_active":                      "uiactive",
-		"snorkeling_ui_state":                       "uistate",
-		"snorkeling_block_read":                     "blockread",
-		"snorkeling_block_open":                     "blockopen",
-		"snorkeling_block_shot":                     "blockshot",
-		"snorkeling_tab_shot":                       "tabshot",
-		"snorkeling_block_close":                    "blockclose",
-		"snorkeling_tab_list":                       "tablist",
-		"snorkeling_tab_create":                     "tabcreate",
-		"snorkeling_tab_activate":                   "tabactivate",
-		"snorkeling_session_live":                   "sessionlive",
-		"snorkeling_session_get":                    "sessionget",
-		"snorkeling_session_list":                   "sessionlist",
-		"snorkeling_session_info":                   "sessioninfo",
-		"snorkeling_session_users":                  "sessionusers",
-		"snorkeling_session_turns":                  "sessionturns",
-		"snorkeling_session_turn":                   "sessionturn",
-		"snorkeling_session_wait":                   "sessionwait",
-		"snorkeling_agent_card_get":                 "agentcardget",
-		"snorkeling_agent_card_set":                 "agentcardset",
-		"snorkeling_session_annotate":                "sessionannotate",
-		"snorkeling_session_emoji_get":              "sessionemojiget",
-		"snorkeling_session_emoji_set":              "sessionemojiset",
-		"snorkeling_session_emoji_inject":           "sessionemojinject",
-		"snorkeling_session_emoji_recommendations":  "sessionemojirecommendations",
-		"snorkeling_session_emoji_prefs":            "sessionemojiprefs",
-		"snorkeling_session_emoji_record_pick":      "sessionemojirecordpick",
-		"snorkeling_emoji_alias_list":               "emojialiaslist",
-		"snorkeling_emoji_alias_get":                "emojialiasget",
-		"snorkeling_emoji_alias_set":                "emojialiaset",
-		"snorkeling_emoji_alias_remove":             "emojialiasremove",
-		"snorkeling_agent_create":                   "agentlaunch",
-		"snorkeling_agent_send":                     "agentsend",
-		"snorkeling_agent_resume":                   "agentresume",
-		"snorkeling_session_mark":                   "sessionmark",
-		"snorkeling_scheduledtask_list":             "scheduledtasklist",
-		"snorkeling_scheduledtask_create":           "scheduledtaskcreate",
-		"snorkeling_scheduledtask_run":              "scheduledtaskrun",
+		"snorkeling_ui_active":                     "uiactive",
+		"snorkeling_ui_state":                      "uistate",
+		"snorkeling_block_read":                    "blockread",
+		"snorkeling_block_open":                    "blockopen",
+		"snorkeling_block_shot":                    "blockshot",
+		"snorkeling_block_keys":                    "blocksendkeys",
+		"snorkeling_tab_shot":                      "tabshot",
+		"snorkeling_block_close":                   "blockclose",
+		"snorkeling_tab_list":                      "tablist",
+		"snorkeling_tab_create":                    "tabcreate",
+		"snorkeling_tab_activate":                  "tabactivate",
+		"snorkeling_session_live":                  "sessionlive",
+		"snorkeling_session_get":                   "sessionget",
+		"snorkeling_session_list":                  "sessionlist",
+		"snorkeling_session_info":                  "sessioninfo",
+		"snorkeling_session_users":                 "sessionusers",
+		"snorkeling_session_turns":                 "sessionturns",
+		"snorkeling_session_turn":                  "sessionturn",
+		"snorkeling_session_wait":                  "sessionwait",
+		"snorkeling_agent_card_get":                "agentcardget",
+		"snorkeling_agent_card_set":                "agentcardset",
+		"snorkeling_session_annotate":              "sessionannotate",
+		"snorkeling_session_emoji_get":             "sessionemojiget",
+		"snorkeling_session_emoji_set":             "sessionemojiset",
+		"snorkeling_session_emoji_inject":          "sessionemojinject",
+		"snorkeling_session_emoji_recommendations": "sessionemojirecommendations",
+		"snorkeling_session_emoji_prefs":           "sessionemojiprefs",
+		"snorkeling_session_emoji_record_pick":     "sessionemojirecordpick",
+		"snorkeling_emoji_alias_list":              "emojialiaslist",
+		"snorkeling_emoji_alias_get":               "emojialiasget",
+		"snorkeling_emoji_alias_set":               "emojialiaset",
+		"snorkeling_emoji_alias_remove":            "emojialiasremove",
+		"snorkeling_agent_create":                  "agentlaunch",
+		"snorkeling_agent_send":                    "agentsend",
+		"snorkeling_agent_resume":                  "agentresume",
+		"snorkeling_session_mark":                  "sessionmark",
+		"snorkeling_scheduledtask_list":            "scheduledtasklist",
+		"snorkeling_scheduledtask_create":          "scheduledtaskcreate",
+		"snorkeling_scheduledtask_run":             "scheduledtaskrun",
 	}
 }
 

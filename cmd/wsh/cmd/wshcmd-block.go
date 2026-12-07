@@ -44,6 +44,10 @@ var (
 	blockCloseForce   bool
 	blockCloseWait    bool
 	blockCloseWaitMs  int
+
+	blockKeysStepDelay int
+	blockKeysWaitAfter int
+	blockKeysReadTail  int
 )
 
 var blockCmd = &cobra.Command{
@@ -70,7 +74,7 @@ var blockOpenCmd = &cobra.Command{
 func init() {
 	blockCmd.PersistentFlags().BoolVar(&blockJSON, "json", false, "output as JSON")
 	blockCmd.PersistentFlags().Int64Var(&blockTimeout, "timeout", 8000, "RPC timeout in milliseconds")
-	blockCmd.AddCommand(blockReadCmd, blockOpenCmd, blockRefreshCmd, blockShotCmd, blockCloseCmd)
+	blockCmd.AddCommand(blockReadCmd, blockOpenCmd, blockRefreshCmd, blockShotCmd, blockCloseCmd, blockKeyCmd)
 
 	blockReadCmd.Flags().IntVar(&blockTail, "tail", 80, "lines to return for terminal blocks")
 	blockReadCmd.Flags().IntVar(&blockMaxBytes, "max-bytes", 65536, "content byte cap")
@@ -97,6 +101,9 @@ func init() {
 	blockCloseCmd.Flags().BoolVar(&blockCloseForce, "force", false, "override the unsaved-view and last-block guards")
 	blockCloseCmd.Flags().BoolVar(&blockCloseWait, "wait", false, "wait until the block disappears from the layout")
 	blockCloseCmd.Flags().IntVar(&blockCloseWaitMs, "wait-ms", 0, "wait budget in ms (default 5000)")
+	blockKeyCmd.Flags().IntVar(&blockKeysStepDelay, "step-delay", 0, "delay between keys in ms (default 80, range 20-1000)")
+	blockKeyCmd.Flags().IntVar(&blockKeysWaitAfter, "wait-after", 0, "settle wait before reading the screen in ms (default 400, range 0-3000)")
+	blockKeyCmd.Flags().IntVar(&blockKeysReadTail, "read-tail", 0, "screen lines returned after the press (default 40, range 1-80)")
 
 	rootCmd.AddCommand(blockCmd)
 }
@@ -114,6 +121,19 @@ var blockCloseCmd = &cobra.Command{
 	Short:   "Close one block (guards: unsaved views and last block need --force)",
 	Args:    cobra.ExactArgs(1),
 	RunE:    blockCloseRun,
+	PreRunE: preRunSetupRpcClient,
+}
+
+var blockKeyCmd = &cobra.Command{
+	Use:   "key <block|this> <key1> [key2...]",
+	Short: "Press named TUI keys in a term block (up/down/enter/esc/tab/y/2/...; raw escapes are rejected)",
+	Long: "Press up to 8 named keys in a term block and return the post-write screen.\n" +
+		"Named keys: up down left right enter esc tab shift+tab space backspace ctrl+c ctrl+d,\n" +
+		"plus single visible ASCII letters/digits (menu numbers, y/n). Raw escape sequences\n" +
+		"are rejected: this is the controlled primitive, not a byte passthrough. Use\n" +
+		"`wsh block read` right before pressing if you need to see the menu first.",
+	Args:    cobra.MinimumNArgs(2),
+	RunE:    blockKeyRun,
 	PreRunE: preRunSetupRpcClient,
 }
 
@@ -163,6 +183,44 @@ func blockShotRun(cmd *cobra.Command, args []string) (rtnErr error) {
 	}
 	for _, warn := range res.Warnings {
 		fmt.Fprintf(w, "warning\t%s\n", warn)
+	}
+	return nil
+}
+
+func blockKeyRun(cmd *cobra.Command, args []string) (rtnErr error) {
+	defer func() { sendActivity("block key", rtnErr == nil) }()
+	blockId, err := blockResolveTarget(args[0])
+	if err != nil {
+		return err
+	}
+	res, err := wshclient.BlockSendKeysCommand(RpcClient, wshrpc.BlockSendKeysRequest{
+		BlockId:     blockId,
+		Keys:        args[1:],
+		StepDelayMs: blockKeysStepDelay,
+		WaitAfterMs: blockKeysWaitAfter,
+		ReadTail:    blockKeysReadTail,
+	}, &wshrpc.RpcOpts{Timeout: rpcWaitTimeout(0)})
+	if err != nil {
+		return err
+	}
+	if blockJSON {
+		return blockWriteJSON(res)
+	}
+	w := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
+	defer w.Flush()
+	fmt.Fprintf(w, "block\t%s\n", res.BlockId)
+	fmt.Fprintf(w, "keys\t%s\n", strings.Join(res.SentKeys, " "))
+	if res.ContentHash != "" {
+		fmt.Fprintf(w, "screen\t%d lines (hash %s, altscreen=%v)\n", len(res.ScreenLines), res.ContentHash, res.InAltScreen)
+	}
+	for _, warn := range res.Warnings {
+		fmt.Fprintf(w, "warning\t%s\n", warn)
+	}
+	if len(res.ScreenLines) > 0 {
+		fmt.Fprintln(w, "--- screen ---")
+		for _, line := range res.ScreenLines {
+			fmt.Fprintln(w, line)
+		}
 	}
 	return nil
 }

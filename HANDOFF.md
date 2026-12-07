@@ -1,5 +1,32 @@
 # HANDOFF — 接手必读（2026-12-06 更新）
 
+## 2026-12-07 晚：Agent TUI 启动门 Pack 3 已完成（prove 8/8 绿，G7 待 nita；剩 Pack 4）
+
+> 总设计：`design/plans/agent-tui-startup-gate-and-control-2026-12-07.md`；本包 = §5 Pack 3。
+
+- **范围与实现事实**：
+  - `pkg/agentcontrol/block_keys.go`：`SendBlockKeys` 编排——blockId/存在校验 → 仅 `view=term` → 仅本地连接
+    → 逐键 `agentgate.EncodeKeys`（单源白名单，原始 ESC 一律 E_USAGE）→ 单块滑窗限流
+    （10s/20 键，新常量 `CodeRateLimited = "E_RATE_LIMITED"`，可注入时钟）→ 逐键写入（seam，可注入
+    `blockKeysSendInputFn`）→ `waitafterms` → 写后快照（agentgate 脱敏 + 出口再 RedactScreenLines 兑底，
+    readtail 默认 40/上限 80）→ 结构化日志 `[blockkeys] block= keys= hash=`。
+  - `wshrpc`：`BlockSendKeysRequest/Result` + `BlockSendKeysCommand` 接口；`wshserver/block_commands.go` 一行转调。
+  - `agentscope.commandScopes["blocksendkeys"] = Launch`（D5）；MCP `snorkeling_block_keys`（Launch 档，
+    工具数 38→39，server_test 的 toolRpcCommands 同步）；CLI `wsh block key <block|this> <key...>`
+    （--step-delay/--wait-after/--read-tail/--json，非 JSON 输出直接打印屏幕）。
+  - 文档：agentguide 新增 launch 档 `block key` 条目 + `block read` 交叉引用；agentcap 命令广告与口径；
+    `task generate` 刷新 wshclient/gotypes/wshclientapi/skill `reference/commands.md`。
+- **生成版 skill 手册只收 observe/navigate/data 档命令**（agentguide.SkillMarkdown 的分组没有 launch），
+  所以 launch 档的教导靠 `block read` 条目里的交叉引用（含 `wsh block key`）；这是有意为之，勿当漏同步。
+- **判据 prove 8/8 绿**：block_keys 7 例（顺序写入/拒收原始 ESC/非 term·远端·未知块/限流 20+1/快照降级/
+  参数钳位/取消超时）/ agentscope / agentmcp / agentguide+agentskill / agentcap / vet / cmd/wsh build /
+  generate+grep；人工核验 `tsc` **62 = 基线 62**。
+- **红证**：`loop/red/F-1207-block-send-keys.txt`（agentcontrol build failed：undefined SendBlockKeys /
+  wshrpc.BlockSendKeysResult）。
+- **坑**：`gofmt -w pkg/agentcontrol` 会把 HEAD 里本就不 clean 的 `restore_test.go` / `ui_test.go`
+  也格式化（出白名单）——已 `git checkout` 回退；改包时用文件级 gofmt，不要整目录。
+- **G7 待 nita**：验收打分；Pack 4（Overview waiting_user 展示 + 三按钮 + i18n）未动。
+
 ## 2026-12-07 晚：Agent TUI 启动门 Pack 2 已完成（prove 7/7 绿，G7 待 nita；Pack 3-4 待做）
 
 > 总设计：`design/plans/agent-tui-startup-gate-and-control-2026-12-07.md`；本包 = §5 Pack 2（接 Pack 1 的识别底座）。

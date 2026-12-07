@@ -33,6 +33,7 @@ Flags: `<block|this>`, `--tail N`, `--max-bytes N`, `--json`
 - A missing source is null, not an absent key.
 - Check payload.warning: term-route-unavailable and remote-file-unsupported mean the read degraded.
 - truncated: true means you hit --max-bytes.
+- To act on a TUI menu you see here, press named keys with `wsh block key <block> <key...>` (named keys only; raw escapes are rejected).
 
 ### `wsh session live`
 

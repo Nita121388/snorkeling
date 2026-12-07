@@ -133,6 +133,14 @@ Observing And Navigating The UI (read-only except structure changes)
                               in a rendered tab; if the route is unavailable, run
                               wsh tab activate <tabid> first. warnings[tab-not-active] means
                               the captured rect may be stale.
+- wsh block key <block|this> <key1> [key2...] [--step-delay 80] [--wait-after 400] [--read-tail 40] --json
+                              -> presses named keys in a term block and returns the post-write
+                              screen (redacted) so you can verify the menu moved. Named keys only:
+                              up down left right enter esc tab shift+tab space backspace ctrl+c
+                              ctrl+d, plus single visible ASCII chars (2, y, n...). Raw escape
+                              sequences are rejected (E_USAGE). Max 8 keys per call, 20 key
+                              writes per 10s per block (E_RATE_LIMITED). Use wsh block read
+                              first to see the menu, then press, then check the returned screen.
 - wsh block close <block|this> [--force] [--wait] --json
                               -> closes one block through the same backend path the UI uses.
                               Refused without --force for preview/edit/aifilediff blocks (they

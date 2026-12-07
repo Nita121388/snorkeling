@@ -204,6 +204,12 @@ export class RpcApiType {
         return client.wshRpcCall("blockread", data, opts);
     }
 
+    // command "blocksendkeys" [call]
+    BlockSendKeysCommand(client: WshClient, data: BlockSendKeysRequest, opts?: RpcOpts): Promise<BlockSendKeysResult> {
+        if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "blocksendkeys", data, opts);
+        return client.wshRpcCall("blocksendkeys", data, opts);
+    }
+
     // command "blockshot" [call]
     BlockShotCommand(client: WshClient, data: BlockShotRequest, opts?: RpcOpts): Promise<BlockShotResult> {
         if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "blockshot", data, opts);

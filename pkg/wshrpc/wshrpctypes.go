@@ -133,6 +133,7 @@ type WshRpcInterface interface {
 	BlockReadCommand(ctx context.Context, data BlockReadRequest) (*BlockReadResult, error)
 	BlockOpenCommand(ctx context.Context, data BlockOpenRequest) (*BlockOpenResult, error)
 	BlockShotCommand(ctx context.Context, data BlockShotRequest) (*BlockShotResult, error)
+	BlockSendKeysCommand(ctx context.Context, data BlockSendKeysRequest) (*BlockSendKeysResult, error)
 	TabShotCommand(ctx context.Context, data TabShotRequest) (*TabShotResult, error)
 	BlockCloseCommand(ctx context.Context, data BlockCloseRequest) (*BlockCloseResult, error)
 	TabListCommand(ctx context.Context, data TabListRequest) (*TabListResult, error)
@@ -1466,6 +1467,31 @@ type BlockShotResult struct {
 	DataUrl  string   `json:"dataurl,omitempty"` // data:image/png;base64,... (unless outfile was set)
 	Path     string   `json:"path,omitempty"`    // set when outfile was written
 	Warnings []string `json:"warnings,omitempty"`
+}
+
+// BlockSendKeysRequest presses named TUI keys (up/down/enter/esc/tab/y/2/...)
+// in one term block. Keys are a whitelist: raw escape sequences are rejected
+// (agentgate.EncodeKeys is the single source of truth), and the write is
+// separate from AgentSendCommand's text injection on purpose — this primitive
+// is how an agent navigates a TUI menu, not a way to smuggle control
+// sequences into a prompt.
+type BlockSendKeysRequest struct {
+	BlockId     string   `json:"blockid"`
+	Keys        []string `json:"keys"`                  // 1..8 named keys or single visible ASCII chars
+	StepDelayMs int      `json:"stepdelayms,omitempty"` // delay between keys, default 80, [20,1000]
+	WaitAfterMs int      `json:"waitafterms,omitempty"` // settle wait before reading the screen, default 400, [0,3000]
+	ReadTail    int      `json:"readtail,omitempty"`    // screen lines returned, default 40, [1,80]
+}
+
+type BlockSendKeysResult struct {
+	Version     int      `json:"version"`
+	Ok          bool     `json:"ok"`
+	BlockId     string   `json:"blockid"`
+	SentKeys    []string `json:"sentkeys"`
+	ScreenLines []string `json:"screenlines,omitempty"` // redacted post-write screen snapshot
+	InAltScreen bool     `json:"inaltscreen,omitempty"`
+	ContentHash string   `json:"contenthash,omitempty"`
+	Warnings    []string `json:"warnings,omitempty"`
 }
 
 // TabShotRequest captures the pixels of a whole tab (the display container

@@ -1422,6 +1422,27 @@ declare global {
         warnings?: string[];
     };
 
+    // wshrpc.BlockSendKeysRequest
+    type BlockSendKeysRequest = {
+        blockid: string;
+        keys: string[];
+        stepdelayms?: number;
+        waitafterms?: number;
+        readtail?: number;
+    };
+
+    // wshrpc.BlockSendKeysResult
+    type BlockSendKeysResult = {
+        version: number;
+        ok: boolean;
+        blockid: string;
+        sentkeys: string[];
+        screenlines?: string[];
+        inaltscreen?: boolean;
+        contenthash?: string;
+        warnings?: string[];
+    };
+
     // wshrpc.BlockShotRequest
     type BlockShotRequest = {
         blockid: string;

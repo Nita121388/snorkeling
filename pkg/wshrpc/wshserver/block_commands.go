@@ -24,6 +24,13 @@ func (ws *WshServer) TabShotCommand(ctx context.Context, data wshrpc.TabShotRequ
 	return agentcontrol.TabShot(ctx, data)
 }
 
+// BlockSendKeysCommand presses named TUI keys in one term block (the controlled
+// key primitive; the text channel stays AgentSendCommand). Delegates to
+// agentcontrol so the CLI and the MCP facade share one implementation.
+func (ws *WshServer) BlockSendKeysCommand(ctx context.Context, data wshrpc.BlockSendKeysRequest) (*wshrpc.BlockSendKeysResult, error) {
+	return agentcontrol.SendBlockKeys(ctx, data)
+}
+
 // BlockCloseCommand closes one block behind the unsaved-state / last-block
 // guards. Delegates to agentcontrol so the MCP facade and the CLI share one
 // implementation.

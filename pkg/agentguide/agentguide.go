@@ -66,6 +66,7 @@ func Commands() []Command {
 				"A missing source is null, not an absent key.",
 				"Check payload.warning: term-route-unavailable and remote-file-unsupported mean the read degraded.",
 				"truncated: true means you hit --max-bytes.",
+				"To act on a TUI menu you see here, press named keys with `wsh block key <block> <key...>` (named keys only; raw escapes are rejected).",
 			},
 		},
 		{
@@ -170,6 +171,18 @@ func Commands() []Command {
 			Summary: "Rootdir git state: clean, branch, remote and unmerged paths.",
 			Flags:   []string{"--json"},
 			Notes:   []string{"A bare rootdir reports initialized=false; it is a valid state, not an error."},
+		},
+		{
+			Cmd:     "block key",
+			Scope:   "launch",
+			Summary: "Press named keys in a term block (TUI menu navigation) and return the post-write redacted screen.",
+			Flags:   []string{"<block|this>", "<key1> [key2...]", "--step-delay <ms>", "--wait-after <ms>", "--read-tail <n>", "--json"},
+			Notes: []string{
+				"Named keys only: up down left right enter esc tab shift+tab space backspace ctrl+c ctrl+d, plus one visible ASCII letter/digit (menu numbers, y/n). Raw escape sequences are rejected with E_USAGE.",
+				"Up to 8 keys per call, at most 20 key writes per 10s per block (E_RATE_LIMITED).",
+				"The result carries the post-write screen (default last 40 lines, redacted) + contenthash: read first, press, then verify the menu moved.",
+				"Use it for TUI menus the text channel (agent send) cannot address; do not use it to inject prompts or control sequences.",
+			},
 		},
 		{
 			Cmd:     "block open",

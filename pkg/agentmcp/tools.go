@@ -46,6 +46,7 @@ type Backend interface {
 	BlockShot(ctx context.Context, req wshrpc.BlockShotRequest) (*wshrpc.BlockShotResult, error)
 	TabShot(ctx context.Context, req wshrpc.TabShotRequest) (*wshrpc.TabShotResult, error)
 	BlockClose(ctx context.Context, req wshrpc.BlockCloseRequest) (*wshrpc.BlockCloseResult, error)
+	BlockSendKeys(ctx context.Context, req wshrpc.BlockSendKeysRequest) (*wshrpc.BlockSendKeysResult, error)
 	TabList(ctx context.Context, req wshrpc.TabListRequest) (*wshrpc.TabListResult, error)
 	TabCreate(ctx context.Context, req wshrpc.TabCreateRequest) (*wshrpc.TabCreateResult, error)
 	TabActivate(ctx context.Context, req wshrpc.TabActivateRequest) (*wshrpc.TabActivateResult, error)
@@ -398,6 +399,26 @@ func toolSpecs() []toolSpec {
 					return nil, err
 				}
 				return be.BlockShot(ctx, req)
+			},
+		},
+		{
+			Name:        "snorkeling_block_keys",
+			Description: "Press named keys in a term block (TUI menu navigation: up/down/enter/esc/tab, single letters/digits like y or 2) and return the post-write redacted screen snapshot for the see-press-see loop. Named keys only: raw escape sequences are rejected. Up to 8 keys per call, 20 key writes per 10s per block. Use block read first to see the current menu.",
+			Scope:       ScopeLaunch,
+			Annotations: &Annotations{Title: "Block: press keys"},
+			Schema: obj(map[string]any{
+				"blockid":     str("full block id (use ui state to list ids)"),
+				"keys":        arr(str("named key (up/down/left/right/enter/esc/tab/shift+tab/space/backspace/ctrl+c/ctrl+d) or one visible ASCII char"), "keys to press in order"),
+				"stepdelayms": num("delay between keys in ms (default 80, range 20-1000)"),
+				"waitafterms": num("settle wait before reading the screen in ms (default 400, range 0-3000)"),
+				"readtail":    num("screen lines returned after the press (default 40, range 1-80)"),
+			}, "blockid", "keys"),
+			Invoke: func(ctx context.Context, be Backend, args json.RawMessage) (any, error) {
+				req, err := decode[wshrpc.BlockSendKeysRequest](args)
+				if err != nil {
+					return nil, err
+				}
+				return be.BlockSendKeys(ctx, req)
 			},
 		},
 		{

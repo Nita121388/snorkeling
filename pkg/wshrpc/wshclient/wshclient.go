@@ -207,6 +207,12 @@ func BlockReadCommand(w *wshutil.WshRpc, data wshrpc.BlockReadRequest, opts *wsh
 	return resp, err
 }
 
+// command "blocksendkeys", wshserver.BlockSendKeysCommand
+func BlockSendKeysCommand(w *wshutil.WshRpc, data wshrpc.BlockSendKeysRequest, opts *wshrpc.RpcOpts) (*wshrpc.BlockSendKeysResult, error) {
+	resp, err := sendRpcRequestCallHelper[*wshrpc.BlockSendKeysResult](w, "blocksendkeys", data, opts)
+	return resp, err
+}
+
 // command "blockshot", wshserver.BlockShotCommand
 func BlockShotCommand(w *wshutil.WshRpc, data wshrpc.BlockShotRequest, opts *wshrpc.RpcOpts) (*wshrpc.BlockShotResult, error) {
 	resp, err := sendRpcRequestCallHelper[*wshrpc.BlockShotResult](w, "blockshot", data, opts)

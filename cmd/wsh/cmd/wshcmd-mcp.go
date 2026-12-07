@@ -119,6 +119,10 @@ func (b rpcBackend) BlockShot(ctx context.Context, req wshrpc.BlockShotRequest) 
 	return wshclient.BlockShotCommand(RpcClient, req, b.opts())
 }
 
+func (b rpcBackend) BlockSendKeys(ctx context.Context, req wshrpc.BlockSendKeysRequest) (*wshrpc.BlockSendKeysResult, error) {
+	return wshclient.BlockSendKeysCommand(RpcClient, req, b.opts())
+}
+
 func (b rpcBackend) TabShot(ctx context.Context, req wshrpc.TabShotRequest) (*wshrpc.TabShotResult, error) {
 	return wshclient.TabShotCommand(RpcClient, req, b.opts())
 }
