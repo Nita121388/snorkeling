@@ -116,8 +116,15 @@ func serverImplAdapter(impl any) func(*RpcResponseHandler) bool {
 		}
 		// External-agent gate: scope + rate limit + audit, all in one place so
 		// there is exactly one choke point for the control surface.
+		//
+		// Default-deny: agentscope.commandScopes is the whole external surface.
+		// A link that authenticated with an agent token may only reach a command
+		// that is listed there, or one of the connection-level plumbing calls
+		// (wshactivity). Everything else — deleteblock, createblock, setconfig,
+		// any future RPC someone forgets to register — is refused here instead
+		// of silently skipping scope, rate limit and audit.
+		grant := GetLinkGrant(handler.GetIngressLinkId())
 		if required, ok := agentscope.RequiredForCommand(cmd); ok {
-			grant := GetLinkGrant(handler.GetIngressLinkId())
 			if !agentscope.Allows(grant.Scopes, required) {
 				auditDenied(cmd, grant, "scope "+required)
 				handler.SendResponseError(fmt.Errorf("E_FORBIDDEN: command %q requires scope %q", cmd, required))
@@ -136,6 +143,10 @@ func serverImplAdapter(impl any) func(*RpcResponseHandler) bool {
 				JtiPrefix: agentaccess.Describe(grant.Jti),
 				Result:    "ok",
 			})
+		} else if grantIsExternal(grant) && !agentscope.IsConnectionCommand(cmd) {
+			auditDenied(cmd, grant, "unregistered")
+			handler.SendResponseError(fmt.Errorf("E_FORBIDDEN: command %q is not registered in agentscope (external agent surface); it needs an app-level token", cmd))
+			return true
 		}
 		implMethod := reflect.ValueOf(impl).MethodByName(rmethod.Name)
 		var callParams []reflect.Value
@@ -214,6 +225,14 @@ func serverImplAdapter(impl any) func(*RpcResponseHandler) bool {
 			return true
 		}
 	}
+}
+
+// grantIsExternal reports whether a link authenticated with an agent token.
+// An empty grant is the app-level case (the user's own WAVETERM_JWT or an
+// in-process client): identity and permissions come from the verified token,
+// never from anything the client declares.
+func grantIsExternal(grant Grant) bool {
+	return len(grant.Scopes) > 0 || grant.AgentName != "" || grant.Jti != ""
 }
 
 // auditDenied records a refused control call. Audit failures never turn a
