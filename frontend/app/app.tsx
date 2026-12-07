@@ -5,12 +5,6 @@ import { waveAIHasSelection } from "@/app/aipanel/waveai-focus-utils";
 import { RootErrorBoundary } from "@/app/element/errorboundary";
 import { bindModalOpenSink } from "@/app/modals/modal-open-registry";
 import { setMonacoTheme } from "@/app/monaco/monaco-env";
-import {
-    clearBadgesForBlockOnFocus,
-    clearBadgesForTabOnFocus,
-    getBadgeAtom,
-    getBlockBadgeAtom,
-} from "@/app/store/badge";
 import { ClientModel } from "@/app/store/client-model";
 import { FocusManager } from "@/app/store/focusManager";
 import { GlobalModel } from "@/app/store/global-model";
@@ -22,7 +16,6 @@ import { makeWaveEnvImpl } from "@/app/waveenv/waveenvimpl";
 import { BlockPlacementController } from "@/app/workspace/block-placement-controller";
 import { Workspace } from "@/app/workspace/workspace";
 import { I18nProvider } from "@/i18n/I18nProvider";
-import { getLayoutModelForStaticTab } from "@/layout/index";
 import { ContextMenuModel } from "@/store/contextmenu";
 import { atoms, createBlock, getSettingsPrefixAtom, refocusNode } from "@/store/global";
 import { appHandleKeyDown, keyboardMouseDownHandler } from "@/store/keymodel";
@@ -39,8 +32,8 @@ import { DndProvider } from "react-dnd";
 import { HTML5Backend } from "react-dnd-html5-backend";
 import { AgentEmojiPickerHost } from "./agent-persona/agent-emoji-picker-host";
 import { AppBackground } from "./app-bg";
+import { BadgeAutoClearing } from "./badge-auto-clearing";
 import { CommonTextComposeModal } from "./commontext/commontext-compose-modal";
-import { TabModePickerHost } from "./tab/tab-mode-picker";
 import { ClipboardFloatActions } from "./element/clipboard-float-actions";
 import { loadEmojiCatalog } from "./element/markdown-transform/emoji";
 import { CenteredDiv } from "./element/quickelems";
@@ -50,6 +43,7 @@ import {
     makeSelectionSearchInFilesMenuItem,
 } from "./element/selection-copy-overlay";
 import { classifyMacOSFirstMouseTarget, shouldPassThroughMacOSFirstMouse } from "./macos-first-click";
+import { TabModePickerHost } from "./tab/tab-mode-picker";
 
 import "./app.scss";
 
@@ -400,61 +394,6 @@ const AppKeyHandlers = () => {
             document.removeEventListener("mousedown", staticMouseDownHandler);
         };
     }, []);
-    return null;
-};
-
-const BadgeAutoClearing = () => {
-    const tabId = useAtomValue(atoms.staticTabId);
-    const documentHasFocus = useAtomValue(atoms.documentHasFocus);
-    const layoutModel = getLayoutModelForStaticTab();
-    const focusedNode = useAtomValue(layoutModel.focusedNode);
-    const focusedBlockId = focusedNode?.data?.blockId;
-    const badge = useAtomValue(getBlockBadgeAtom(focusedBlockId));
-    const tabTransientBadge = useAtomValue(getBadgeAtom(tabId != null ? `tab:${tabId}` : null));
-    const prevFocusedBlockIdRef = useRef<string>(null);
-    const prevDocHasFocusRef = useRef<boolean>(false);
-    const prevTabDocHasFocusRef = useRef<boolean>(false);
-
-    useEffect(() => {
-        if (!focusedBlockId || !badge || !documentHasFocus) {
-            prevFocusedBlockIdRef.current = focusedBlockId;
-            prevDocHasFocusRef.current = documentHasFocus;
-            return;
-        }
-        const focusSwitched =
-            prevFocusedBlockIdRef.current !== focusedBlockId || prevDocHasFocusRef.current !== documentHasFocus;
-        prevFocusedBlockIdRef.current = focusedBlockId;
-        prevDocHasFocusRef.current = documentHasFocus;
-        const delay = focusSwitched ? 500 : 3000;
-        const timeoutId = setTimeout(() => {
-            if (!document.hasFocus()) {
-                return;
-            }
-            const currentFocusedNode = globalStore.get(layoutModel.focusedNode);
-            if (currentFocusedNode?.data?.blockId === focusedBlockId) {
-                clearBadgesForBlockOnFocus(focusedBlockId);
-            }
-        }, delay);
-        return () => clearTimeout(timeoutId);
-    }, [focusedBlockId, badge, documentHasFocus]);
-
-    useEffect(() => {
-        if (!tabId || !tabTransientBadge || !documentHasFocus) {
-            prevTabDocHasFocusRef.current = documentHasFocus;
-            return;
-        }
-        const focusSwitched = prevTabDocHasFocusRef.current !== documentHasFocus;
-        prevTabDocHasFocusRef.current = documentHasFocus;
-        const delay = focusSwitched ? 500 : 3000;
-        const timeoutId = setTimeout(() => {
-            if (!document.hasFocus()) {
-                return;
-            }
-            clearBadgesForTabOnFocus(tabId);
-        }, delay);
-        return () => clearTimeout(timeoutId);
-    }, [tabId, tabTransientBadge, documentHasFocus]);
-
     return null;
 };
 

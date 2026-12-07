@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
 let isJetBrainsMonoLoaded = false;
-let isHackFontLoaded = false;
 let isHackNerdFontLoaded = false;
 let isInterFontLoaded = false;
 
@@ -40,7 +39,9 @@ function loadHackNerdFont() {
     if (isHackNerdFontLoaded) {
         return;
     }
-    isHackFontLoaded = true;
+    // 笔误修复（E5 根因之一）：这里原来写的是 isHackFontLoaded = true，而守卫读的是
+    // isHackNerdFontLoaded，导致每次进入都重新构造并加载 4 个共 9.47MB 的 TTF
+    isHackNerdFontLoaded = true;
     const hackRegular = new FontFace("Hack", "url('fonts/hacknerdmono-regular.ttf')", {
         style: "normal",
         weight: "400",

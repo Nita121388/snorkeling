@@ -1,5 +1,37 @@
 # HANDOFF — 接手必读（2026-12-06 更新）
 
+## 2026-12-07：新开/冷 Tab 黑屏两包已完成（prove 3/3 × 2 全绿，真机 G7 待 nita）
+
+> 设计（唯一技术来源）：`design/plans/new-tab-black-screen-fix-2026-12-07.md`（§1 本机日志实锤 4 类证据、
+> §2 五个叠加根因、§4 逐文件设计、§7 实现事实与偏差）。loop 包：`N-1207-newtab-black-main-v2`（包 A）、
+> `N-1207-newtab-black-boot-v2`（包 B）。首包 id 因判据 `expect` 写坏（`tsc baseline` 永不匹配输出
+> `tsc 错误数 NN = 基线 NN`）按 N-1203 先例 drop 重建为 `-v2`；两包各自独立 commit，白名单外零改动。
+
+| 包 | 内容 | 判据（ready 采数字） |
+|---|---|---|
+| **A**（P0/P1 主进程）`emain/emain-tabview.ts` `emain-window.ts` `emain.ts` | `WaveTabView.isDead/isInitializing/isHealthy()/markDead()`（影子 catch 双接入口）；`render-process-gone`+`did-fail-load`（仅 `isMainFrame && errorCode !== -3`）→ 统一 `handleTabViewRendererGone`（热备 OOM 退避 3000ms / 其它 1000ms 重建；缓存视图驱逐 + 通知窗口）；`getOrCreateWebViewForTab`/`getSpareTab` 强校验健康态；`isInitializing` 免 LRU 驱逐 + win32 默认 `MaxCacheSize=6`；后台节流上屏关/离屏开；**离屏初始化**（`positionTabOffScreen`+`addChildView`，成功后才切 `activeTabView`）；生产 **15s 硬超时** `awaitTabInitStep`（isDev 仍走既有 120s `awaitWithDevTimeout`，原单测零改动保持绿）；失败→驱逐+全新视图重试 1 次→释放队列；激活 Tab 崩溃自愈 10s 滑窗 2 次；GPU 崩溃后 300ms 活跃 Tab `invalidate()` | prove **3/3**：新单测 22 例（`emain-tabview-health` 13 + `emain-window-init-prod` 9）+ `emain/` 全量 **106 通过 6 skipped** + `tsc 62 = 基线 62` |
+| **B**（P1/P2 前端+后端）`frontend/wave.ts` `app.tsx` `fontutil.ts` `objectservice.go` | 新增纯函数接缝 `frontend/app/wave/init-boot.ts`（`revealBody`/`waitForPaint` rAF+100ms 兜底/`notifyFontsReadyNonBlocking`/`finishWaveBoot`/`runInitWaveLifecycle`）；`initBare` 不再被 9.47MB 字体阻塞（注册完监听即发 `"ready"`），`readyState` 防御；`initWave` 关键 RPC 5s 超时、两份配置并行且失败降级（AI 模式 `{}` 而非 null，避免 `Object.keys(null)` 崩）、`loadBadges` 非阻塞；错误态渲染 Reload 按钮且**任何异常路径都发 `wave-ready`**；`BadgeAutoClearing` 抽成独立模块 + `NullAtom` 兜底；`isHackFontLoaded`→`isHackNerdFontLoaded` 笔误修复；`DefaultTimeout` 2s→5s | prove **3/3**：`init-boot` 11 + `badge-auto-clearing` 3 + `fontutil` 2 + go `objectservice`（含 `DefaultTimeout>=5s` 契约）+ `tsc 62 = 基线 62` |
+
+- **真机验证 skipped**（nita 2026-12-07：「不需要真机验证奥 本机性能不足」）；`docs/project/verify-ledger.md` 已记两行 skipped
+  与将来要补的真机断言（无整窗纯黑闪烁 / 强杀渲染进程后不死锁且日志有 `tabview dead`+退避重建 / `tabview init 20000ms+` 消失 /
+  不再重复请求 4×2.4MB 字体 / 失败时 `#main` 显示错误态）。
+- **G7 人工验收（nita，约 3 分钟）**：
+  1. 连续快速点 `+` 或连切 3~5 个未打开过的 Tab —— 旧 Tab 画面直接过渡到新 Tab，无整窗纯黑闪烁。
+  2. 任务管理器里强杀一个 Snorkeling 渲染进程 → 再新建/切换 Tab —— 不永久黑屏、Tab 切换不卡死；`waveapp.log` 出现
+     `tabview dead` 且随后有 `hot spare rebuild` / 崩溃自愈记录（同 Tab 10s 内最多 2 次自动恢复）。
+  3. 高负载（例如同时开多个大目录/跑构建）时开新 Tab —— 日志不应再出现 `tabview init 20000ms+`、
+     `root-render-error ... BadgeAutoClearing`、或 `Error in initWave` 之后的整窗死锁。
+- **两条教训待随下次 spec 改动回写**（本包白名单不含 `.trellis/spec/**`，故先记在这里）：
+  ① 给长生命周期 promise 加主动 `reject` 出口（如 `markDead`）时，构造函数里 `.then(...)` **派生的链**也必须带拒绝分支，
+  只给原 promise 挂影子 `.catch` 不够（vitest 会报 18 个 unhandled rejection）。
+  ② prove 判据的 `expect` 必须是命令输出的**真实子串**：`check-tsc-baseline.mjs` 输出 `tsc 错误数 NN = 基线 NN`，
+  写 `tsc baseline` 永远红；且该命令单跑约 79s（本机）——接近 prove 单条 120s 上限，机器吃紧时可能 ETIMEDOUT。
+- **既有红（与本包无关，勿当回归）**：`emain/emain-window.ts:1119` 的 `MetaType` 计算属性错误与
+  `emain/os-notify.test.ts:296` 的 `.mock` 类型错误都在 11-30 基线 62 内（git log 溯源确认）；工作树里还有他人未提交 WIP
+  （scheduledtask / agent-card-chip / gotypes.d.ts 等），本包两次 commit 只收自己白名单内文件，未含 `loop/LEDGER-*.jsonl` 与 `loop/gates/_meta.json`（引擎自写、并发）。
+
+---
+
 ## 2026-12-06 晚：`N-1205` SSH wsh 安装提速 Phase 1 两包 + ConnMonitor 既有红，已全部完成（prove 5/5、4/4、2/2 绿，G7 待 nita）
 
 - **范围**：`design/plans/ssh-wsh-install-speedup-2026-12-05.md` Phase 1（不上 Phase 2 的 wsh-remote 裁剪/Taskfile/前端）。按 loop 门链拆 2 包 + 1 个顺手小包，各自独立 commit：

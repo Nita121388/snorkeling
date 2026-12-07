@@ -1,0 +1,21 @@
+# G2 红证 — N-1207-newtab-black-boot（包 B · 前端初始化容错）
+# 采集时间: 2026-12-07T10:37:06+08:00
+# 基线: 生产代码未改动（HEAD 3cb859c39）
+
+ × frontend/util/fontutil.test.ts > loadFonts 重复调用幂等 > 第二次 loadFonts() 不再重新构造/加载 4 个 hacknerdmono TTF 77ms
+   → expected [ { family: 'Hack', …(1) }, …(11) ] to have a length of 4 but got 12
+ FAIL  frontend/app/badge-auto-clearing.test.tsx [ frontend/app/badge-auto-clearing.test.tsx ]
+ FAIL  frontend/app/wave/init-boot.test.ts [ frontend/app/wave/init-boot.test.ts ]
+Error: Cannot find module './init-boot' imported from 'E:/code/snorkeling/frontend/app/wave/init-boot.test.ts'
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  frontend/util/fontutil.test.ts > loadFonts 重复调用幂等 > 第二次 loadFonts() 不再重新构造/加载 4 个 hacknerdmono TTF
+ Test Files  3 failed (3)
+      Tests  1 failed | 1 passed (2)
+
+# 补充（逐文件红因）：
+#   frontend/app/badge-auto-clearing.test.tsx →
+#     Error: Failed to resolve import "./badge-auto-clearing"（组件仍内联在 app.tsx 里，
+#     且现状 app.tsx:410 无条件 `layoutModel.focusedNode` —— 日志 E4① 的 TypeError 根因）
+#   frontend/app/wave/init-boot.test.ts →
+#     Error: Cannot find module './init-boot'（现状 initBare 被 document.fonts.ready 阻塞、
+#     initWaveWrap 异常路径既 root.render 也不发 wave-ready，三条契约都还不存在）

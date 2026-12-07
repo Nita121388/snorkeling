@@ -19,7 +19,7 @@ import (
 
 type ObjectService struct{}
 
-const DefaultTimeout = 2 * time.Second
+const DefaultTimeout = 5 * time.Second
 const ConnContextTimeout = 60 * time.Second
 
 type CopyBlockToNewTabResult struct {

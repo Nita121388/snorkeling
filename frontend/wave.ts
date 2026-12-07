@@ -26,9 +26,18 @@ import { modalsModel } from "@/app/store/modalmodel";
 import { RpcApi } from "@/app/store/wshclientapi";
 import { makeBuilderRouteId, makeTabRouteId } from "@/app/store/wshrouter";
 import { initWshrpc, TabRpcClient } from "@/app/store/wshrpcutil";
-import { initOpenedThisLaunchTabIdsSync } from "@/app/tab/tab-open-state";
 import { initCollapsedTabIdsSync } from "@/app/tab/tab-collapse-state";
+import { initOpenedThisLaunchTabIdsSync } from "@/app/tab/tab-open-state";
 import { applyAppTheme, resolveAppTheme } from "@/app/theme-mode";
+import {
+    hideBodyForInit,
+    notifyFontsReadyNonBlocking,
+    revealBody,
+    runInitWaveLifecycle,
+    waitForPaint,
+} from "@/app/wave/init-boot";
+import { executeReinitReloads, executeWorkspaceTabReloads } from "@/app/wave/reinit-wave-executor";
+import { planReinitWave, planWorkspaceTabReload } from "@/app/wave/reinit-wave-plan";
 import { BuilderApp } from "@/builder/builder-app";
 import { getLayoutModelForStaticTab } from "@/layout/index";
 import { countersClear, countersPrint } from "@/store/counters";
@@ -43,8 +52,6 @@ import {
 } from "@/store/global";
 import { activeTabIdAtom } from "@/store/tab-model";
 import * as WOS from "@/store/wos";
-import { planReinitWave, planWorkspaceTabReload } from "@/app/wave/reinit-wave-plan";
-import { executeReinitReloads, executeWorkspaceTabReloads } from "@/app/wave/reinit-wave-executor";
 import { loadFonts } from "@/util/fontutil";
 import { setKeyUtilPlatform } from "@/util/keyutil";
 import { isMacOS, setMacOSVersion } from "@/util/platformutil";
@@ -101,12 +108,67 @@ function scheduleUpdaterStatusSync() {
     setTimeout(syncUpdaterStatus, 5000);
 }
 
+// 首屏关键 RPC 的硬上限：后端 SQLite 单连接（SetMaxOpenConns(1)）在高频写入争用时
+// 会把 object 读取拖到 context deadline exceeded（E4②），不能让首屏无限等
+const InitRpcTimeoutMs = 5000;
+
+/** 等一个 RPC，超时后 reject（timer 必清，不许泄漏） */
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number, label: string): Promise<T> {
+    let timer: ReturnType<typeof setTimeout> = null;
+    return Promise.race([
+        promise,
+        new Promise<never>((_resolve, reject) => {
+            timer = setTimeout(() => {
+                reject(new Error(`${label} timed out after ${timeoutMs}ms`));
+            }, timeoutMs);
+        }),
+    ]).finally(() => {
+        clearTimeout(timer);
+    });
+}
+
+function initLog(message: string): void {
+    getApi().sendLog(message);
+    console.log(message);
+}
+
+/** initWave 失败时的最后一块屏：可重试的错误提示（Reload 按钮），绝不能留空 #main */
+function renderInitErrorFallback(err: unknown): void {
+    try {
+        const elem = document.getElementById("main");
+        if (elem == null) {
+            return;
+        }
+        const message = err instanceof Error ? `${err.message}\n${err.stack ?? ""}` : String(err);
+        elem.replaceChildren();
+        const wrapper = document.createElement("div");
+        wrapper.setAttribute(
+            "style",
+            "padding:32px;color:#c3c8c2;font-family:system-ui,sans-serif;max-width:720px;margin:0 auto;"
+        );
+        const title = document.createElement("h2");
+        title.textContent = "App failed to initialize";
+        const detail = document.createElement("pre");
+        detail.setAttribute("style", "white-space:pre-wrap;opacity:0.7;font-size:12px;");
+        detail.textContent = message;
+        const button = document.createElement("button");
+        button.setAttribute("style", "margin-top:16px;padding:8px 16px;cursor:pointer;");
+        button.textContent = "Reload";
+        button.addEventListener("click", () => {
+            window.location.reload();
+        });
+        wrapper.append(title, detail, button);
+        elem.appendChild(wrapper);
+    } catch (renderErr) {
+        // 兑底本身失败也不许把 wave-ready 吞掉（由 runInitWaveLifecycle 保证）
+        console.error("render init error fallback failed", renderErr);
+    }
+}
+
 async function initBare() {
     getApi().sendLog("Init Bare");
     syncAppTheme("system");
-    document.body.style.visibility = "hidden";
-    document.body.style.opacity = "0";
-    document.body.classList.add("is-transparent");
+    hideBodyForInit(document.body);
     getApi().onExternalOpenPaths((paths) => {
         pendingExternalOpenPaths.push(...paths);
         if (!savedInitOpts && !isWaveFullyReady()) {
@@ -122,13 +184,29 @@ async function initBare() {
     getApi().onZoomFactorChange((zoomFactor) => {
         updateZoomFactor(zoomFactor);
     });
-    document.fonts.ready.then(() => {
-        console.log("Init Bare Done");
-        getApi().setWindowInitStatus("ready");
-    });
+    // "ready"（主进程 initPromise 的闸门）不再被 9.47MB 字体加载阻塞：
+    // 注册完监听器就发；字体就绪只作为后置动作（日志）
+    notifyFontsReadyNonBlocking(
+        typeof document !== "undefined" ? (document as { fonts?: FontFaceSet }).fonts : null,
+        () => {
+            initLog("Init Bare Done");
+            getApi().setWindowInitStatus("ready");
+        },
+        () => {
+            initLog("Init Bare Fonts Ready");
+        }
+    );
 }
 
-document.addEventListener("DOMContentLoaded", initBare);
+// HTML 解析早于脚本执行完成时（罕见但真实存在），DOMContentLoaded 已经错过，
+// 再挂监听器就永远不会触发 —— 退化为直接执行
+if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", () => {
+        void initBare();
+    });
+} else {
+    void initBare();
+}
 
 // The wave env is only usable once first render completed (set wave-ready). Before
 // that we can't open preview blocks, so we buffer external-open requests.
@@ -157,21 +235,29 @@ function flushExternalOpenPaths() {
 }
 
 async function initWaveWrap(initOpts: WaveInitOpts) {
-    try {
-        if (savedInitOpts) {
-            await reinitWave();
-            return;
-        }
-        savedInitOpts = initOpts;
-        await initWave(initOpts);
-    } catch (e) {
-        getApi().sendLog("Error in initWave " + e.message + "\n" + e.stack);
-        console.error("Error in initWave", e);
-    } finally {
-        document.body.style.visibility = null;
-        document.body.style.opacity = null;
-        document.body.classList.remove("is-transparent");
+    if (savedInitOpts) {
+        await reinitWave();
+        return;
     }
+    savedInitOpts = initOpts;
+    // 任何异常路径都必须发 wave-ready：否则主进程 waveReadyPromise 永远等不到，
+    // processActionQueue 死锁、整窗 Tab 切换全部失效（E4②）
+    await runInitWaveLifecycle(() => initWave(initOpts), {
+        reveal: () => revealBody(document.body),
+        waitForPaint: () => waitForPaint(),
+        sendWaveReady: () => {
+            waveFullyReady = true;
+            flushExternalOpenPaths();
+            getApi().setWindowInitStatus("wave-ready");
+        },
+        renderFallbackError: (err) => renderInitErrorFallback(err),
+        logError: (message, err) => {
+            getApi().sendLog(
+                `${message} ${err instanceof Error ? err.message : String(err)}\n${err instanceof Error ? (err.stack ?? "") : ""}`
+            );
+            console.error(message, err);
+        },
+    });
 }
 
 // 上次 reinit 见到的 workspace tabids（浅拷贝），用于判断是否需要重刷所有 tab。
@@ -191,23 +277,35 @@ async function reinitWave() {
     );
 
     const deps = { clientId: savedInitOpts.clientId, windowId: savedInitOpts.windowId, tabId: savedInitOpts.tabId };
-    const plan = planReinitWave(deps);
-    const results = await executeReinitReloads(plan.batches, deps, WOS);
+    let initialTab: Tab = null;
+    try {
+        const plan = planReinitWave(deps);
+        const results = await executeReinitReloads(plan.batches, deps, WOS);
 
-    const ws = results.get("workspace") as Workspace;
-    const initialTab = results.get("tab") as Tab;
+        const ws = results.get("workspace") as Workspace;
+        initialTab = results.get("tab") as Tab;
 
-    const tabIdsToReload = planWorkspaceTabReload(lastWsTabIds, ws?.tabids);
-    lastWsTabIds = ws?.tabids ? [...ws.tabids] : undefined;
-    executeWorkspaceTabReloads(tabIdsToReload, WOS);
+        const tabIdsToReload = planWorkspaceTabReload(lastWsTabIds, ws?.tabids);
+        lastWsTabIds = ws?.tabids ? [...ws.tabids] : undefined;
+        executeWorkspaceTabReloads(tabIdsToReload, WOS);
 
-    document.title = `Wave Terminal - ${initialTab?.name}`; // TODO update with tab name change
-    getApi().setWindowInitStatus("wave-ready");
-    globalStore.set(atoms.reinitVersion, globalStore.get(atoms.reinitVersion) + 1);
-    scheduleUpdaterStatusSync();
-    setTimeout(() => {
-        globalRefocus();
-    }, 50);
+        globalStore.set(atoms.reinitVersion, globalStore.get(atoms.reinitVersion) + 1);
+        scheduleUpdaterStatusSync();
+    } catch (e) {
+        // 单个 reload 超时（如 context deadline exceeded）只记日志，不许把
+        // setWindowInitStatus("wave-ready") 与 globalRefocus 一起吞掉
+        getApi().sendLog("Error in reinitWave " + e.message + "\n" + e.stack);
+        console.error("Error in reinitWave", e);
+    } finally {
+        if (initialTab != null) {
+            document.title = `Wave Terminal - ${initialTab.name}`;
+        }
+        revealBody(document.body);
+        getApi().setWindowInitStatus("wave-ready");
+        setTimeout(() => {
+            globalRefocus();
+        }, 50);
+    }
 }
 
 function loadAllWorkspaceTabs(ws: Workspace) {
@@ -242,23 +340,40 @@ async function initWave(initOpts: WaveInitOpts) {
 
     // ensures client/window/workspace are loaded into the cache before rendering
     try {
-        await loadConnStatus();
-        await loadBadges();
+        // 每步都有硬超时：WS 抖动/后端写争用时这些 RPC 可能永久 pending（E4②），
+        // 不能让首屏无限等（超时进 catch，渲染继续走降级路径）
+        await withTimeout(loadConnStatus(), InitRpcTimeoutMs, "loadConnStatus");
+        // 徽章是装饰性数据，不阻塞首屏
+        void loadBadges().catch((e) => {
+            console.error("loadBadges failed", e);
+        });
         initGlobalWaveEventSubs(initOpts);
         subscribeToConnEvents();
         if (isMacOS()) {
-            const macOSVersion = await RpcApi.MacOSVersionCommand(TabRpcClient);
+            const macOSVersion = await withTimeout(
+                RpcApi.MacOSVersionCommand(TabRpcClient),
+                InitRpcTimeoutMs,
+                "MacOSVersionCommand"
+            );
             setMacOSVersion(macOSVersion);
         }
-        const [_client, waveWindow, initialTab] = await Promise.all([
-            WOS.loadAndPinWaveObject<Client>(WOS.makeORef("client", initOpts.clientId)),
-            WOS.loadAndPinWaveObject<WaveWindow>(WOS.makeORef("window", initOpts.windowId)),
-            WOS.loadAndPinWaveObject<Tab>(WOS.makeORef("tab", initOpts.tabId)),
-        ]);
-        const [ws, _layoutState] = await Promise.all([
-            WOS.loadAndPinWaveObject<Workspace>(WOS.makeORef("workspace", waveWindow.workspaceid)),
-            WOS.reloadWaveObject<LayoutState>(WOS.makeORef("layout", initialTab.layoutstate)),
-        ]);
+        const [_client, waveWindow, initialTab] = await withTimeout(
+            Promise.all([
+                WOS.loadAndPinWaveObject<Client>(WOS.makeORef("client", initOpts.clientId)),
+                WOS.loadAndPinWaveObject<WaveWindow>(WOS.makeORef("window", initOpts.windowId)),
+                WOS.loadAndPinWaveObject<Tab>(WOS.makeORef("tab", initOpts.tabId)),
+            ]),
+            InitRpcTimeoutMs,
+            "load core objects"
+        );
+        const [ws, _layoutState] = await withTimeout(
+            Promise.all([
+                WOS.loadAndPinWaveObject<Workspace>(WOS.makeORef("workspace", waveWindow.workspaceid)),
+                WOS.reloadWaveObject<LayoutState>(WOS.makeORef("layout", initialTab.layoutstate)),
+            ]),
+            InitRpcTimeoutMs,
+            "load workspace objects"
+        );
         loadAllWorkspaceTabs(ws);
         WOS.wpsSubscribeToObject(WOS.makeORef("workspace", waveWindow.workspaceid));
         document.title = `Wave Terminal - ${initialTab.name}`; // TODO update with tab name change
@@ -274,12 +389,28 @@ async function initWave(initOpts: WaveInitOpts) {
     // W2-1（性能）：不再在首帧渲染前加载 Monaco（monaco-editor + 语言 contribution +
     // 6 个 worker）。编辑器真正渲染时由 monaco-react 懒加载壳自行拉起；主题由
     // monaco-env 轻量桩记账，首次加载完成后统一应用。
-    const fullConfig = await RpcApi.GetFullConfigCommand(TabRpcClient);
+    // 两个配置 RPC 并行 + 各自带超时；单份失败不拦首屏（保持旧值/降级为空配置）
+    const [fullConfig, waveaiModeConfig] = await Promise.all([
+        withTimeout(RpcApi.GetFullConfigCommand(TabRpcClient), InitRpcTimeoutMs, "GetFullConfigCommand").catch((e) => {
+            console.error("GetFullConfigCommand failed", e);
+            getApi().sendLog("Error in GetFullConfigCommand " + e.message);
+            return null;
+        }),
+        withTimeout(RpcApi.GetWaveAIModeConfigCommand(TabRpcClient), InitRpcTimeoutMs, "GetWaveAIModeConfigCommand")
+            .then((rtn) => rtn?.configs ?? {})
+            .catch((e) => {
+                console.error("GetWaveAIModeConfigCommand failed", e);
+                getApi().sendLog("Error in GetWaveAIModeConfigCommand " + e.message);
+                // 空配置：面板端 Object.keys(空对象) 安全；null 会让 aipanel 崩
+                return {};
+            }),
+    ]);
     console.log("fullconfig", fullConfig);
-    globalStore.set(atoms.fullConfigAtom, fullConfig);
-    syncAppTheme(fullConfig?.settings?.["app:theme"]);
-    const waveaiModeConfig = await RpcApi.GetWaveAIModeConfigCommand(TabRpcClient);
-    globalStore.set(atoms.waveaiModeConfigAtom, waveaiModeConfig.configs);
+    if (fullConfig != null) {
+        globalStore.set(atoms.fullConfigAtom, fullConfig);
+        syncAppTheme(fullConfig?.settings?.["app:theme"]);
+    }
+    globalStore.set(atoms.waveaiModeConfigAtom, waveaiModeConfig);
     console.log("Wave First Render");
     let firstRenderResolveFn: () => void = null;
     const firstRenderPromise = new Promise<void>((resolve) => {
@@ -291,9 +422,8 @@ async function initWave(initOpts: WaveInitOpts) {
     root.render(reactElem);
     await firstRenderPromise;
     console.log("Wave First Render Done");
-    waveFullyReady = true;
-    flushExternalOpenPaths();
-    getApi().setWindowInitStatus("wave-ready");
+    // wave-ready 的发送时机统一交给 initWaveWrap 的生命周期（先恢复可见性 + 等一帧），
+    // 否则切屏瞬间还会露 1~2 帧黑底（E3 的另一半）
     scheduleUpdaterStatusSync();
 }
 
