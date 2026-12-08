@@ -5,7 +5,7 @@ type: bug
 priority: P2
 severity: S2
 solution: fixed
-status: accepted
+status: released
 origin: self
 source: "nita 2026-12-06 授权（Phase 1 基线核对时发现的未登记既有红：a45b8178c 只加了测试没改实现，确定性失败）"
 task: 12-06-connmonitor-activity-clock

@@ -5,7 +5,7 @@ type: bug
 priority: P1
 severity: S3
 solution: fixed
-status: accepted
+status: released
 origin: self
 source: "nita 2026-11-19：agent card 模型展示滞后/供应商未拆分；标题来源显示 First User Message 长串"
 task: 11-19-agent-card-model-title-display

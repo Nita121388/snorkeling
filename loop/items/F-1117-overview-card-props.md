@@ -3,7 +3,7 @@ id: F-1117-overview-card-props
 title: "Overview agent 卡面显示 Note/Tags/自定义属性（含状态）"
 type: feature
 priority: P1
-status: accepted
+status: released
 origin: internal
 source: "2026-11-17T07:43:27Z"
 task: 11-17-overview-agent-card-props

@@ -3,7 +3,7 @@ id: N-1130-opencode-status-model
 title: "OpenCode 实时状态 Hook（Windows 路径与事件补齐）+ 模型识别（model.json + 运行态模型）"
 type: feature
 priority: P1
-status: accepted
+status: released
 origin: self
 source: "2026-11-30T01:35:55Z"
 task: 11-30-opencode-status-model

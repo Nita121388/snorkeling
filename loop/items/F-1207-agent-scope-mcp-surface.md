@@ -3,7 +3,7 @@ id: F-1207-agent-scope-mcp-surface
 title: "补齐外部 agent 控制面登记表：MCP 13 工具 + 连接期命令（scope 分配表需 nita 签 G1）"
 type: feature
 priority: P1
-status: accepted
+status: released
 origin: self
 source: "2026-12-07T06:45:41Z"
 task: 12-07-f-1207-agent-scope-mcp-surface

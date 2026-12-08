@@ -5,7 +5,7 @@ type: fix-small
 priority: P1
 severity: S2
 solution: fixed
-status: accepted
+status: released
 origin: self
 source: "2026-11-24T13:06:40Z"
 task: 11-24-agent-local-cmd-resolve

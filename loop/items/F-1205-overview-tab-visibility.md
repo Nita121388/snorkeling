@@ -3,7 +3,7 @@ id: F-1205-overview-tab-visibility
 title: "Overview Tab 组对齐 Tab 栏可见性：收进「更多」的 Tab 默认不展示 + 开关放出 + 旧「本次打开的 Tab」筛选退役"
 type: feature
 priority: P1
-status: accepted
+status: released
 origin: self
 source: "nita 2026-12-05：Overview 看板里的 Tab 分组与 Tab 栏当前实际展示的 Tab 不一致；希望收进「更多」的 Tab 在 Overview 里默认也不展示，但保留放出来的途径；右上角旧「本次打开的 Tab」筛选已随收纳功能上线而过时"
 task: 12-05-f-1205-overview-tab-visibility

@@ -3,7 +3,7 @@ id: N-1123-schedtask-modal
 title: "定时任务管理面弹窗化（CommonText 同款 chrome，入口改工具栏按钮，不再建块）"
 type: feature
 priority: P2
-status: accepted
+status: released
 origin: self
 source: "nita 2026-11-23 15:11 布置、当晚拍板：定时任务弹窗化对齐 CommonText"
 task: 11-23-schedtask-modal

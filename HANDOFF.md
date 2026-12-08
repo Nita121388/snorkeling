@@ -2,6 +2,12 @@
 
 ## 2026-12-08 收尾：批量授权 → 验收收口 → 0.0.147
 
+**已发版 0.0.147**：tag `snorkeling-v0.14.6-beta.0-0.0.147` → commit `7191328e4`；
+workflow run `48096999533` 已触发（三平台构建 + GitHub Release 自动创建）。
+台账收口：**82 个包 accept → release（随 0.0.147）**，`queue blockers` 0 / `queue g8` ok / 0 red / 0 running。
+
+
+
 nita 会话原话「全部允许开始执行，执行完成后记录进度，然后提交推送 发布新版本」，据此执行：
 
 - **G1 批量签字 8 包**（有 prd.md 者）：F-1120-overview-add-agent-card、N-1119-scheduled-task-agent、

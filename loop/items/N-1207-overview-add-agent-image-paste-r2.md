@@ -5,7 +5,7 @@ type: fix-small
 priority: P1
 severity: S2
 solution: fixed
-status: accepted
+status: released
 origin: self
 source: "nita 2026-12-07 提问「新建 agent 编辑框还是不支持粘贴图片？」；核查确认弹窗 textarea 无 onPaste（卡片发送框已支持，N-1124-agentsend-image-paste）"
 task: 12-07-overview-add-agent-image-paste

@@ -5,7 +5,7 @@ type: bug
 priority: P2
 severity: S2
 solution: fixed
-status: accepted
+status: released
 origin: self
 source: "HANDOFF.md 遗留 follow-up 3 + 全项目排查 P1"
 task: null

@@ -3,7 +3,7 @@ id: N-1130-antigravity-cli-parity
 title: "Antigravity CLI (agy) 升格一等公民（启动/模型/hooks.json 状态/--conversation 恢复/Logo）"
 type: feature
 priority: P1
-status: accepted
+status: released
 origin: self
 source: "2026-11-30T01:35:58Z"
 task: 11-30-antigravity-cli-parity

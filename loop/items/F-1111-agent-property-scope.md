@@ -3,7 +3,7 @@ id: F-1111-agent-property-scope
 title: "Agent 卡片属性：范围三选一 + 表单美化 + 外部操作支持"
 type: feature
 priority: P1
-status: accepted
+status: released
 origin: self
 source: "2026-11-11T01:11:32Z"
 task: 11-11-agent-property-scope

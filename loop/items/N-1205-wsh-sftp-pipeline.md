@@ -5,7 +5,7 @@ type: bug
 priority: P1
 severity: S2
 solution: fixed
-status: accepted
+status: released
 origin: self
 source: "design/plans/ssh-wsh-install-speedup-2026-12-05.md §2 Phase 1.1-1.3（nita 2026-12-05 布置）"
 task: 12-06-wsh-sftp-pipeline

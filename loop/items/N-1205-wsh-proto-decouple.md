@@ -5,7 +5,7 @@ type: bug
 priority: P1
 severity: S2
 solution: fixed
-status: accepted
+status: released
 origin: self
 source: "design/plans/ssh-wsh-install-speedup-2026-12-05.md §2 Phase 1.4（nita 2026-12-05 布置）。类型判定 bug：根因是缺陷——App 构建号自增导致所有远端每次发版全量重传；--proto 是缺陷修复的内部诊断旗标（同类于既有 -v/--json），不构成新用户面。若 nita 判定属 feature 需 G1 签字，本包建好后停下等人签"
 task: 12-06-wsh-proto-decouple

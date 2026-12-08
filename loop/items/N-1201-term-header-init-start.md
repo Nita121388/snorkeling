@@ -5,7 +5,7 @@ type: bug
 priority: P1
 severity: S2
 solution: fixed
-status: accepted
+status: released
 origin: self
 source: "docs/project/agent-block-redraw-restart-investigation.md（nita 2026-11-30 报障，2026-12-01 拍板修）"
 task: 12-01-term-header-init-start-guard

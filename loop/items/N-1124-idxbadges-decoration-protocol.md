@@ -3,7 +3,7 @@ id: N-1124-idxbadges-decoration-protocol
 title: "目录装饰协议 v2：词表泛化（icon/labelColor/hidden/order）+ 自定义状态注册表 + 脚本全树上下文"
 type: feature
 priority: P2
-status: accepted
+status: released
 origin: self
 source: "nita 2026-11-24 会话拍板「ok go on」：A 包 = 词表泛化；渲染只挂既有扩展口"
 task: 11-24-idxbadges-decoration-protocol

@@ -5,7 +5,7 @@ type: bug
 priority: P0
 severity: S2
 solution: fixed
-status: accepted
+status: released
 origin: self
 source: "2026-11-26T06:12:38Z"
 task: 11-26-perf-w1-2-aisessions-rpc-loadall

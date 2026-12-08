@@ -5,7 +5,7 @@ type: bug
 priority: P3
 severity: S3
 solution: fixed
-status: accepted
+status: released
 origin: self
 source: "2026-12-07T06:25:53Z"
 task: 12-07-block-shot-single-rect

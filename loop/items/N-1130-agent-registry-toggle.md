@@ -3,7 +3,7 @@ id: N-1130-agent-registry-toggle
 title: "统一 Agent 注册表 + 一键启停开关（隐藏创建/探测/Hook，保留 AI Sessions 扫描与筛选）"
 type: feature
 priority: P1
-status: accepted
+status: released
 origin: self
 source: "2026-11-30T01:35:53Z"
 task: 11-30-agent-registry-toggle

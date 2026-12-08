@@ -5,7 +5,7 @@ type: bug
 priority: P1
 severity: S2
 solution: fixed
-status: accepted
+status: released
 origin: self
 source: "nita 2026-11-20 布置：彻底剥离历史 status 属性类型改为单选；修 agent card 改类型一点击就关闭"
 task: .trellis/tasks/11-20-property-status-to-select

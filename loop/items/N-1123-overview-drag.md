@@ -3,7 +3,7 @@ id: N-1123-overview-drag
 title: "Overview 看板 Agent 卡跨 Tab 拖拽（拖到目标 Tab 组/折叠组头 = 移动块）"
 type: feature
 priority: P1
-status: accepted
+status: released
 origin: self
 source: "nita 2026-11-23 15:11 布置、当晚拍板：拖到目标 Tab 组（含折叠组头）松手 = MoveBlock(blockId, tabId)"
 task: 11-23-overview-drag

@@ -5,7 +5,7 @@ type: fix-small
 priority: P3
 severity: S3
 solution: fixed
-status: accepted
+status: released
 origin: self
 source: "2026-12-08 Pack A 复审收口：recordMessage 在 lastOutcome==='completed' 时跳过置 error 会漏报多轮后半段异常；turn_end 恢复非错误续期；waitForReply 早返回日志用 time.Since(start)"
 task: 12-08-pi-error-hook-polish

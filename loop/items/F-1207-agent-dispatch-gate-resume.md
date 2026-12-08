@@ -3,7 +3,7 @@ id: F-1207-agent-dispatch-gate-resume
 title: "Agent TUI 启动门 Pack 2：agentdispatch waiting_user 态 + 发送链路就绪门（hook 优先/禁盲敲回车/自动续投）+ SourceGate 联动 + 外置脚本执行器 + 诊断包 RPC"
 type: feature
 priority: P1
-status: accepted
+status: released
 origin: self
 source: "nita 2026-12-07 指令：design/plans/agent-tui-startup-gate-and-control-2026-12-07.md §5 Pack 2；D2 默认 ask_user、D3 脚本默认关、D4 同步早返回"
 task: 12-07-f-1207-agent-dispatch-gate-resume

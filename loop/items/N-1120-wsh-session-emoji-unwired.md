@@ -5,7 +5,7 @@ type: bug
 priority: P1
 severity: S2
 solution: fixed
-status: accepted
+status: released
 origin: self
 source: "nita 2026-11-20 布置：0.0.132 已装二进制 strings 可见 emoji 文案但 wsh session emoji 返回 unknown command"
 task: 11-20-wsh-session-emoji-unwired

@@ -3,7 +3,7 @@ id: F-1207-tab-shot
 title: "wsh tab shot：整 Tab 截图（外部 agent 留证）"
 type: feature
 priority: P2
-status: accepted
+status: released
 origin: self
 source: "2026-12-07T06:24:54Z"
 task: 12-07-f-1207-tab-shot

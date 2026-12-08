@@ -5,7 +5,7 @@ type: bug
 priority: P2
 severity: S2
 solution: fixed
-status: accepted
+status: released
 origin: self
 source: "2026-12-05T08:30:09Z"
 task: 12-05-f-1205-hero-model-ambiguous

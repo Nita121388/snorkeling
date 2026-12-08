@@ -3,7 +3,7 @@ id: F-1205-block-shot-close
 title: "外部 agent 截块图 + 关闭块：blockshot/blockclose 编排命令 + CLI/MCP 入口 + 权限登记"
 type: feature
 priority: P2
-status: accepted
+status: released
 origin: self
 source: "nita 2026-12-05 会话拍板：可行性页（docs/answers/外部agent截块图与关块可行性-20261203-1600.html）四项决策按建议版开工；本机性能不足，不做真机验证，判据全走离线测试"
 task: 12-05-f-1205-block-shot-close

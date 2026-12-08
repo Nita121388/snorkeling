@@ -5,7 +5,7 @@ type: bug
 priority: P2
 severity: S2
 solution: fixed
-status: accepted
+status: released
 origin: self
 source: "HANDOFF.md 遗留 follow-up 4 + .trellis/tasks/11-19-tab-switch-queue-decouple/prd.md"
 task: 11-19-tab-switch-queue-decouple

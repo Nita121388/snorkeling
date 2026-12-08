@@ -5,7 +5,7 @@ type: fix-small
 priority: P2
 severity: S2
 solution: fixed
-status: accepted
+status: released
 origin: self
 source: "2026-11-24T05:03:13Z"
 task: 11-24-schedtask-entry-fix

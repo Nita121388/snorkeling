@@ -5,7 +5,7 @@ type: fix-small
 priority: P2
 severity: S3
 solution: fixed
-status: accepted
+status: released
 origin: self
 source: "nita 2026-11-23 15:11 布置、当晚拍板：Hero 折叠栏只留 emoji；普通项目组不变"
 task: 11-23-hero-group-emoji

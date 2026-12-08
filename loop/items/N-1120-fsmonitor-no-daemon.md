@@ -5,7 +5,7 @@ type: fix-small
 priority: P1
 severity: S2
 solution: fixed
-status: accepted
+status: released
 origin: self
 source: "2026-11-20T01:26:47Z"
 task: 11-20-git-fsmonitor-daemon

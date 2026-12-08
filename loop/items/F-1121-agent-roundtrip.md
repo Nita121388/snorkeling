@@ -3,7 +3,7 @@ id: F-1121-agent-roundtrip
 title: "ACS：agent roundtrip（send --wait-reply 等回合完成收回复）+ session wait"
 type: arch
 priority: P1
-status: accepted
+status: released
 origin: self
 source: "nita 2026-11-21 追问：多 agent 之间怎么通信；本包补「等回合完成」原语"
 task: 11-21-agent-roundtrip

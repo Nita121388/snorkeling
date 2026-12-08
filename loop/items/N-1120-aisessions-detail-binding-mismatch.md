@@ -5,7 +5,7 @@ type: bug
 priority: P1
 severity: S2
 solution: fixed
-status: accepted
+status: released
 origin: self
 source: "nita 2026-11-20：列表块双击第 N 行打开的详情块常显示别的会话；Agent TUI Block 右键 Open Session Detail 同样。上一轮修了后端精确 id 匹配与 origin 传递，本轮定位在前端详情块挂载解析"
 task: 11-20-aisessions-detail-binding-mismatch

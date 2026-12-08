@@ -5,7 +5,7 @@ type: bug
 priority: P1
 severity: S2
 solution: fixed
-status: accepted
+status: released
 origin: self
 source: "nita 2026-12-03 报障：agent 状态不更新 + logo 不正确；agy cli.log 证据 + agy plugin validate 离线复现"
 task: 12-03-antigravity-hooks-format-logo

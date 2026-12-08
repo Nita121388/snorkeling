@@ -5,7 +5,7 @@ type: bug
 priority: P1
 severity: S2
 solution: fixed
-status: accepted
+status: released
 origin: internal
 source: "nita 2026-12-08：pi 遇 `400 safety check failed` 后 60s 被洗白成绿色 Done、报错原文不透出、waitForReply 干等超时。设计 design/plans/pi-runtime-error-detection-2026-12-08.md §3.1-3.3（已拍板选 A + 选 1）；本包 = §4 Pack A"
 task: 12-08-pi-error-hook-and-reply

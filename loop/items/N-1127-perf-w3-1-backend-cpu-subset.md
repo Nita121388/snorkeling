@@ -5,7 +5,7 @@ type: bug
 priority: P1
 severity: S2
 solution: fixed
-status: accepted
+status: released
 origin: self
 source: "design/plans/snorkeling-perf-wave2-3-handoff-20261126.md §Wave 3 包 4 子集"
 task: 11-27-perf-w3-1-backend-cpu-subset

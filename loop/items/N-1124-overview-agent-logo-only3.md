@@ -5,7 +5,7 @@ type: fix-small
 priority: P2
 severity: S3
 solution: fixed
-status: accepted
+status: released
 origin: internal
 source: "2026-11-24T06:39:23Z"
 task: 11-24-overview-agent-logo-only

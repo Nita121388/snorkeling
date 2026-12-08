@@ -3,7 +3,7 @@ id: F-1124-agent-path-links
 title: "终端/AI 面板 agent 路径链接：OSC8 激活 + 脏路径修复 + Search In Files 兜底"
 type: feature
 priority: P1
-status: accepted
+status: released
 origin: self
 source: "nita 2026-11-24：终端里 agent 输出的路径是蓝字下划线但点不动；写法五花八门（file///、D:/xxx、(E://xxx)、相对路径）"
 task: 11-24-agent-path-links

@@ -3,7 +3,7 @@ id: F-1121-agent-resume
 title: "ACS：agent resume（按会话恢复 agent 块）+ session mark"
 type: arch
 priority: P1
-status: accepted
+status: released
 origin: self
 source: "nita 2026-11-21 布置：外部 agent 需要能查询筛选会话、恢复会话、给会话补充信息；本包 = 恢复会话 + marked 写入口"
 task: 11-21-agent-resume

@@ -4,7 +4,7 @@ title: "Tab 栏交互修复：点击误判拖拽换位 + 切换高亮迟滞 + �
 type: bug
 priority: P1
 solution: fixed
-status: accepted
+status: released
 origin: self
 source: "nita 2026-11-14 会话反馈：点击 Tab 迟迟切换/被误识别为拖拽移动位置（修了多次仍有）/切换略显卡顿；确认方案=拖拽全套 + 切换乐观高亮 + 双入队去重（R8/R9）"
 task: 10-26-tab-startup-restore

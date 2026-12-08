@@ -5,7 +5,7 @@ type: bug
 priority: P1
 severity: S2
 solution: fixed
-status: accepted
+status: released
 origin: self
 source: "nita 2026-11-24 报告：从 aisessions 恢复的会话虽是 hero 来的，agent block header 不是 hero 的显示逻辑（provider logo + 哈希目录名，而非 hero emoji + 名字）"
 task: 11-24-hero-restore-header

@@ -5,7 +5,7 @@ type: fix-small
 priority: P1
 severity: S2
 solution: fixed
-status: accepted
+status: released
 origin: self
 source: "2026-11-25T03:23:47Z"
 task: 11-25-commontext-paste-default-writer

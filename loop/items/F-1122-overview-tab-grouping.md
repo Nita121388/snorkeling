@@ -3,7 +3,7 @@ id: F-1122-overview-tab-grouping
 title: "Overview Tab 分组 tab-first 化：组不消失 + 未打开灰行 + 批量取块骨架"
 type: feature
 priority: P1
-status: accepted
+status: released
 origin: self
 source: "nita 2026-11-22：Overview 里没打开过的 Tab 不显示（三叠加缺陷：空组被删 / 逐块串行拉取首帧空 / agentsOnly 删组）"
 task: 11-22-overview-tab-grouping

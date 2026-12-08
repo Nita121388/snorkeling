@@ -5,7 +5,7 @@ type: bug
 priority: P1
 severity: S2
 solution: fixed
-status: accepted
+status: released
 origin: self
 source: "nita 2026-12-08 实机截图反馈：pi 启动后显示 Update Available / Package Updates Available 横幅且底部状态栏已就绪，却被识别成更新弹窗挂起"
 task: 12-08-pi-update-banner-false-gate

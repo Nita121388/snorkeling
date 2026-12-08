@@ -5,7 +5,7 @@ type: bug
 priority: P1
 severity: S2
 solution: fixed
-status: accepted
+status: released
 origin: self
 source: "2026-12-07T06:24:18Z"
 task: 12-07-agent-scope-default-deny

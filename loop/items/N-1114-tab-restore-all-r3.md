@@ -4,7 +4,7 @@ title: "重启后 Tab 栏只恢复激活一个 Tab，其余全被藏进「更多
 type: bug
 priority: P1
 solution: fixed
-status: accepted
+status: released
 origin: self
 source: "nita 2026-11-14 会话：重启后应默认恢复上次打开的全部 Tab（Trellis 10-26-tab-startup-restore 片 0）；前包 r1/r2 因真机台判据与 expect 措辞问题被丢弃重建"
 task: 10-26-tab-startup-restore

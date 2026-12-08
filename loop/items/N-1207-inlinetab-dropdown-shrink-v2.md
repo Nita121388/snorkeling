@@ -5,7 +5,7 @@ type: bug
 priority: P1
 severity: S2
 solution: fixed
-status: accepted
+status: released
 origin: self
 source: "nita 2026-12-07 截图反馈：Tab 化 Block 更多下拉框项数较多时每行被压成约 16px 矮条，指示不用真机验证（本机性能不足）"
 task: 12-07-inlinetab-dropdown-shrink

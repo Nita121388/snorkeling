@@ -5,7 +5,7 @@ type: bug
 priority: P2
 severity: S3
 solution: fixed
-status: accepted
+status: released
 origin: self
 source: "2026-12-08T02:46:27Z"
 task: 12-07-tab-content-width

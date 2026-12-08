@@ -4,9 +4,9 @@ title: "Overview 看板：无状态 agent 卡渲染空状态标签"
 type: bug
 priority: P2
 solution: fixed
-status: accepted
+status: released
 origin: self
-source: "nita 2026-11-09 报：pi agent 卡片出现 <span class=\\\"session-overview-board-card-view-label\\\"></span>"
+source: "nita 2026-11-09 报：pi agent 卡片出现 <span class=\\\\"session-overview-board-card-view-label\\\\"></span>"
 task: 11-09-overview-board-empty-status-label
 order: 100
 touch: [frontend/app/session-overview/overview-board-model.ts, frontend/app/session-overview/overview-board.tsx, frontend/app/session-overview/overview-board.test.ts, frontend/app/session-overview/overview-board-empty-label.test.tsx, scripts/verify/overview-board/verify.mjs, docs/project/verify-ledger.md, .trellis/tasks/11-09-overview-board-empty-status-label/**, .trellis/spec/**, loop/items/N-1109-overview-board-empty-status-label.md, loop/red/N-1109-overview-board-empty-status-label.txt, loop/gates.json]

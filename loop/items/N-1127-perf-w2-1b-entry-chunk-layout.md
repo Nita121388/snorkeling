@@ -5,7 +5,7 @@ type: bug
 priority: P0
 severity: S2
 solution: fixed
-status: accepted
+status: released
 origin: self
 source: "11-26 W2-1 子代理构建分析 follow-up（实测实验验证）"
 task: 11-27-perf-w2-1b-entry-chunk-layout

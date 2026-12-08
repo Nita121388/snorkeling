@@ -5,7 +5,7 @@ type: fix-small
 priority: P1
 severity: S3
 solution: fixed
-status: accepted
+status: released
 origin: self
 source: "nita 2026-11-19 实测：状态属性加「待继续」进不了候选（手动/外部两通道当时均缺）；CLI 侧已实现，本包补 UI 通道"
 task: 11-19-property-ui-add-option

@@ -3,7 +3,7 @@ id: N-1124-idxbadges-agent-surface
 title: "索引徽标的 agent 发现面：wsh block refresh + agent guide 能力条目"
 type: feature
 priority: P2
-status: accepted
+status: released
 origin: self
 source: "nita 2026-11-24 会话拍板「ok go on」：先 B（发现面）后 A（装饰词表泛化）；guide 与 install-skill 共用同一张表"
 task: 11-24-idxbadges-agent-surface

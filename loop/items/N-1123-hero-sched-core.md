@@ -3,7 +3,7 @@ id: N-1123-hero-sched-core
 title: "Hero 定时执行后端（方案 A）：ScheduledTaskType 加 hero 字段 + hero home cwd + block meta 注入"
 type: arch
 priority: P1
-status: accepted
+status: released
 origin: self
 source: "nita 2026-11-23 15:11 布置、当晚拍板方案 A：复用 ScheduledTask 系统 + 加 hero 字段，默认 mode=block"
 task: 11-23-hero-sched-core

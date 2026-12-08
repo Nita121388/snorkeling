@@ -5,7 +5,7 @@ type: bug
 priority: P0
 severity: S2
 solution: fixed
-status: accepted
+status: released
 origin: self
 source: "design/plans/wavesrv-oom-respawn-fix-2026-11-30.md（nita 2026-11-30 布置）"
 task: 11-30-wavesrv-respawn-fix

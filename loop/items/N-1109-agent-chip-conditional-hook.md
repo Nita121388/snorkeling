@@ -4,7 +4,7 @@ title: "Agent 状态 chip 条件调用 hook 导致整窗白屏（React #310）"
 type: bug
 priority: P0
 solution: fixed
-status: accepted
+status: released
 origin: self
 source: "nita 2026-11-09 报：123/124 整窗突然白屏只能重启；CDP 现场捕获 React #310"
 task: 11-09-agent-chip-conditional-hook

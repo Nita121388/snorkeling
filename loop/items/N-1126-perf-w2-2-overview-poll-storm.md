@@ -5,7 +5,7 @@ type: bug
 priority: P0
 severity: S2
 solution: fixed
-status: accepted
+status: released
 origin: self
 source: design/plans/snorkeling-perf-wave2-3-handoff-20261126.md
 task: 11-26-perf-w2-2-overview-poll-storm
