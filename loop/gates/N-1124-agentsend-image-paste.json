@@ -2,5 +2,16 @@
   "g2": {
     "redProof": "loop/red/N-1124-agentsend-image-paste.txt",
     "at": "2026-11-24T13:22:34Z"
+  },
+  "g1": {
+    "at": "2026-12-08T15:11:20Z",
+    "by": "nita",
+    "verdict": "confirmed",
+    "prdHash": "8c21c75af701"
+  },
+  "g5": {
+    "ok": true,
+    "executedAt": "2026-12-08T15:12:03Z",
+    "by": "compliance"
   }
 }

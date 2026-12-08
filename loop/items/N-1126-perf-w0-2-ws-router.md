@@ -4,7 +4,8 @@ title: "Wave 0-2: 修 WebSocket 写 deadline 假断连、WshRpcProxy 并发关�
 type: bug
 priority: P0
 severity: S2
-status: open
+solution: fixed
+status: accepted
 origin: self
 source: "2026-11-26T04:55:19Z"
 task: 11-26-perf-w0-2-ws-router
@@ -13,8 +14,8 @@ touch: [pkg/web/ws.go, pkg/web/ws_test.go, pkg/wshutil/wshproxy.go, pkg/wshutil/
 rollback: null
 budget: {minutes: 40}
 releaseCandidate: false
+score: {value: 4, by: nita, at: "2026-12-08T15:25:29Z", note: "��真机项按 2026-12-08 指示留在后续实机复核"}
 createdAt: "2026-11-26T04:55:19Z"
-feature: perf-hardening
 ---
 
 # Wave 0-2: 修 WebSocket 写 deadline 假断连、WshRpcProxy 并发关闭 panic 与 WshRouter 泄漏

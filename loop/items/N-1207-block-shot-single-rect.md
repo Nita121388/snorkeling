@@ -4,7 +4,8 @@ title: "block shot：单块 Tab 截图回退整容器矩形的 bug 修复"
 type: bug
 priority: P3
 severity: S3
-status: open
+solution: fixed
+status: accepted
 origin: self
 source: "2026-12-07T06:25:53Z"
 task: 12-07-block-shot-single-rect
@@ -13,6 +14,7 @@ touch: [frontend/app/store/tabrpcclient.ts, frontend/app/store/tabrpcclient.test
 rollback: null
 budget: {minutes: 90, retries: 2}
 releaseCandidate: false
+score: {value: 4, by: nita, at: "2026-12-08T15:25:40Z", note: "��真机项按 2026-12-08 指示留在后续实机复核"}
 createdAt: "2026-12-07T06:25:53Z"
 ---
 

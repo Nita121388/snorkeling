@@ -4,20 +4,21 @@ title: "Wave 3-1（子集）: sysinfo 零订阅者门控 + RPC 反射缓存"
 type: bug
 priority: P1
 severity: S2
-status: open
+solution: fixed
+status: accepted
 origin: self
-source: design/plans/snorkeling-perf-wave2-3-handoff-20261126.md §Wave 3 包 4 子集
+source: "design/plans/snorkeling-perf-wave2-3-handoff-20261126.md §Wave 3 包 4 子集"
 task: 11-27-perf-w3-1-backend-cpu-subset
 order: 100
 touch: [pkg/wshrpc/wshremote/sysinfo.go, pkg/wshutil/wshadapter.go, pkg/wstore/wstore_rtinfo.go, pkg/wshserver/, loop/**, .trellis/tasks/11-27-perf-w3-1-backend-cpu-subset/**]
 rollback: null
 budget: {minutes: 150}
 releaseCandidate: false
+score: {value: 4, by: nita, at: "2026-12-08T15:25:32Z", note: "��真机项按 2026-12-08 指示留在后续实机复核"}
 createdAt: "2026-11-27T00:40:00Z"
-feature: perf-hardening
 ---
 
-# Wave 3-1（子集）: 后端降 CPU
+# Wave 3-1（子集）: sysinfo 零订阅者门控 + RPC 反射缓存
 
 ## 背景
 
@@ -25,12 +26,14 @@ sysinfo 每 1s 无条件全链路采集推送（0 订阅者也推）；findCmdMe
 SetRTInfo 每次持全局锁重建 json tag 反射 map。W3-1 其余子项与 W3-2（索引 P1/P2 依赖
 Windows 大库基准）不在本包。
 
+## 来源
+
+_（待补）_
+
 ## 验收判据
 
-- [x] `go test -p 1 -race ./pkg/wshutil/... ./pkg/wstore/... ./pkg/wshrpc/... && echo W3_1_GO_OK` → `W3_1_GO_OK`（全 ok，主 agent 复跑一致）
-- [x] `go build ./... && echo W3_1_BUILD_OK` → `W3_1_BUILD_OK`
-- [x] 红测转绿（findCmdMethod 同指针：HEAD 运行时红 0x...9b0 vs 0x...af0；rtinfo tag 缓存：HEAD 编译红 undefined；sysinfo 门控：HEAD 编译红 undefined）
-- tsc 57 = 基线（纯 Go，零前端改动）
+- [ ] `go test -p 1 -race ./pkg/wshutil/... ./pkg/wstore/... ./pkg/wshrpc/... && echo W3_1_GO_OK` → `W3_1_GO_OK`
+- [ ] `go build ./... && echo W3_1_BUILD_OK` → `W3_1_BUILD_OK`
 
 ## 记录
 

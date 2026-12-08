@@ -1,3 +1,5 @@
+> **Confirmed: 2026-12-08 @nita**
+
 # PRD：Overview 输入记忆 + 存 CommonText
 
 > 父任务 `11-24-overview-agent-batch`。需求 R3/R4/R5，方案 `../11-24-overview-agent-batch/design.md` §3，步骤 `implement.md` P3。

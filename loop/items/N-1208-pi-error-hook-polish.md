@@ -4,7 +4,8 @@ title: "pi 报错扩展：修复多轮 Turn 1 成功后 Turn 2 报错且缺 outc
 type: fix-small
 priority: P3
 severity: S3
-status: open
+solution: fixed
+status: accepted
 origin: self
 source: "2026-12-08 Pack A 复审收口：recordMessage 在 lastOutcome==='completed' 时跳过置 error 会漏报多轮后半段异常；turn_end 恢复非错误续期；waitForReply 早返回日志用 time.Since(start)"
 task: 12-08-pi-error-hook-polish
@@ -13,6 +14,7 @@ touch: [pkg/agentstatus/hookinstall.go, pkg/agentstatus/hookinstall_test.go, pkg
 rollback: null
 budget: {minutes: 45, retries: 2}
 releaseCandidate: false
+score: {value: 4, by: nita, at: "2026-12-08T15:25:40Z", note: "��真机项按 2026-12-08 指示留在后续实机复核"}
 createdAt: "2026-12-08T13:29:00+08:00"
 ---
 
@@ -23,6 +25,10 @@ createdAt: "2026-12-08T13:29:00+08:00"
 复审 Pack A (`fa63e017f`) 发现两个边界小问题：
 1. `recordMessage` 中 `if (lastOutcome !== "completed") lastOutcome = "error";` 在同一 `agent_start` 多轮执行时，若 Turn 1 正常完成（`lastOutcome = "completed"`）而 Turn 2 `message_end` 报 `stopReason="error"` 且未带 `outcome` 字段，会跳过赋值导致漏报。
 2. `turn_end` 中非 error 时恢复 `renewWorking()` 续期保护；`agentsend.go` 早返回日志打印 `int(time.Since(start).Milliseconds())` 避免打印 defer 赋值的 `0 ms`。
+
+## 来源
+
+_（待补）_
 
 ## 验收判据
 

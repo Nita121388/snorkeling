@@ -4,7 +4,8 @@ title: "Tab 收口：宽度按名字实测 + 药丸/图标统一 24px 高"
 type: bug
 priority: P2
 severity: S3
-status: open
+solution: fixed
+status: accepted
 origin: self
 source: "2026-12-08T02:46:27Z"
 task: 12-07-tab-content-width
@@ -13,6 +14,7 @@ touch: [frontend/app/tab/tab-width.ts, frontend/app/tab/tab-width.test.ts, front
 rollback: "两处独立改动（宽度来源 / 高度常量），各自可单独 git revert；纯布局计算无持久化副作用"
 budget: {minutes: 150, retries: 2}
 releaseCandidate: false
+score: {value: 4, by: nita, at: "2026-12-08T15:25:39Z", note: "��真机项按 2026-12-08 指示留在后续实机复核"}
 createdAt: "2026-12-08T02:46:27Z"
 ---
 

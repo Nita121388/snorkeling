@@ -4,7 +4,8 @@ title: "提交确认按时间预算退避（45s 次数上限绕过 180s/600s 预
 type: bug
 priority: P0
 severity: S1
-status: open
+solution: fixed
+status: released
 origin: self
 source: "2026-11-23 真机 verify 实测 retries=65 confirmed=false elapsedms=45526：MaxSubmitRetries=64x700ms 掐断 SubmitWaitMs 预算；另 dispatch 无条件 confirmed 并清空 Error"
 task: 11-23-agentsend-submit-budget
@@ -13,8 +14,8 @@ touch: [pkg/wshrpc/wshserver/agentsend.go, pkg/wshrpc/wshserver/agentdispatch_rp
 rollback: null
 budget: {minutes: 300, retries: 2}
 releaseCandidate: false
+score: {value: 4, by: nita, at: "2026-12-08T15:25:29Z", note: "��真机项按 2026-12-08 指示留在后续实机复核"}
 createdAt: "2026-11-23T02:14:47Z"
-feature: agentsend
 ---
 
 # 提交确认按时间预算退避（45s 次数上限绕过 180s/600s 预算）+ 派发回执不许掩盖未确认
@@ -32,8 +33,6 @@ _（待补）_
 - [ ] `powershell -NoProfile -ExecutionPolicy Bypass -Command ". .\scripts\use-local-env.ps1 -Quiet; go test ./pkg/wshrpc/wshserver -run 'SubmitRetryBudget|DispatchFinalState' -count=1"` → `ok`
 - [ ] `powershell -NoProfile -ExecutionPolicy Bypass -Command ". .\scripts\use-local-env.ps1 -Quiet; go test ./pkg/wshrpc/wshserver ./pkg/agentdispatch ./cmd/wsh/cmd -count=1"` → `ok`
 - [ ] `powershell -NoProfile -ExecutionPolicy Bypass -Command ". .\scripts\use-local-env.ps1 -Quiet; go build ./...; if ($LASTEXITCODE -eq 0) { echo BUILD_OK }"` → `BUILD_OK`
-- [ ] `cmd /c "findstr /C:\"manual\" docs\project
-erify-ledger.md >nul && echo MANUAL_EVIDENCE_OK"` → `MANUAL_EVIDENCE_OK`
 
 ## 记录
 

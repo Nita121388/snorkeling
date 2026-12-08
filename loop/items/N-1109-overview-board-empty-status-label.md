@@ -3,17 +3,18 @@ id: N-1109-overview-board-empty-status-label
 title: "Overview 看板：无状态 agent 卡渲染空状态标签"
 type: bug
 priority: P2
-status: open
+solution: fixed
+status: accepted
 origin: self
-source: "nita 2026-11-09 报：pi agent 卡片出现 <span class=\"session-overview-board-card-view-label\"></span>"
+source: "nita 2026-11-09 报：pi agent 卡片出现 <span class=\\\"session-overview-board-card-view-label\\\"></span>"
 task: 11-09-overview-board-empty-status-label
 order: 100
 touch: [frontend/app/session-overview/overview-board-model.ts, frontend/app/session-overview/overview-board.tsx, frontend/app/session-overview/overview-board.test.ts, frontend/app/session-overview/overview-board-empty-label.test.tsx, scripts/verify/overview-board/verify.mjs, docs/project/verify-ledger.md, .trellis/tasks/11-09-overview-board-empty-status-label/**, .trellis/spec/**, loop/items/N-1109-overview-board-empty-status-label.md, loop/red/N-1109-overview-board-empty-status-label.txt, loop/gates.json]
 rollback: "git revert 单提交；无数据/接口/存储变更"
 budget: {minutes: 45, retries: 2}
 releaseCandidate: false
+score: {value: 4, by: nita, at: "2026-12-08T15:25:38Z", note: "��真机项按 2026-12-08 指示留在后续实机复核"}
 createdAt: "2026-11-09T03:31:25Z"
-feature: overview-board
 ---
 
 # Overview 看板：无状态 agent 卡渲染空状态标签

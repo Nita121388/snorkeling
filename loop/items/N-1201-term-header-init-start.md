@@ -4,7 +4,8 @@ title: "agent 块 header 图标 init 态退化为重启入口：点击前复核 
 type: bug
 priority: P1
 severity: S2
-status: open
+solution: fixed
+status: accepted
 origin: self
 source: "docs/project/agent-block-redraw-restart-investigation.md（nita 2026-11-30 报障，2026-12-01 拍板修）"
 task: 12-01-term-header-init-start-guard
@@ -13,6 +14,7 @@ touch: [frontend/app/view/term/term-model.ts, frontend/app/view/term/term-init-s
 rollback: null
 budget: {minutes: 90, retries: 2}
 releaseCandidate: false
+score: {value: 4, by: nita, at: "2026-12-08T15:25:36Z", note: "��真机项按 2026-12-08 指示留在后续实机复核"}
 createdAt: "2026-12-01T01:18:55Z"
 ---
 

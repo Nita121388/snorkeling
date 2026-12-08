@@ -4,7 +4,8 @@ title: "Wave 2-3: DirectoryTable 虚拟化 + 终端热更新缩窄 + WPS 订阅�
 type: bug
 priority: P0
 severity: S2
-status: open
+solution: fixed
+status: accepted
 origin: self
 source: design/plans/snorkeling-perf-wave2-3-handoff-20261126.md
 task: 11-26-perf-w2-3-render-virtualize
@@ -13,11 +14,11 @@ touch: [frontend/app/view/preview/preview-directory.tsx, frontend/app/view/previ
 rollback: null
 budget: {minutes: 180}
 releaseCandidate: false
+score: {value: 4, by: nita, at: "2026-12-08T15:25:30Z", note: "��真机项按 2026-12-08 指示留在后续实机复核"}
 createdAt: "2026-11-26T14:05:00Z"
-feature: perf-hardening
 ---
 
-# Wave 2-3: 渲染面治理
+# Wave 2-3: DirectoryTable 虚拟化 + 终端热更新缩窄 + WPS 订阅合批 + 隐藏定时器休眠
 
 ## 背景
 
@@ -30,10 +31,10 @@ Preview 目录表全量渲染 + onScroll 防抖整表重渲；term.tsx TermWrap 
 
 ## 验收判据
 
-- [x] `npx vitest run frontend/app/view/preview/directory-virtualize.test.ts frontend/app/store/wps-batch.test.ts frontend/app/agent-status/timer-hidden.test.ts frontend/app/view/term/term-init-deps.test.ts && echo W2_3_CONTRACT_OK` → `W2_3_CONTRACT_OK`（4f/10t 全绿，红证 8 red → 绿；主 agent 复跑一致）
-- [x] `npx vitest run frontend/app/view/preview frontend/app/view/term frontend/app/store --no-file-parallelism && echo W2_3_REGRESSION_A_OK` → `W2_3_REGRESSION_A_OK`（74f/705t 全绿，主 agent 复跑一致）
-- [x] `npx vitest run frontend/app/agent-status frontend/app/view/processviewer frontend/app/view/aiaudit frontend/app/view/aisessions --no-file-parallelism && echo W2_3_REGRESSION_B_OK` → `W2_3_REGRESSION_B_OK`（69f/1037t 全绿，主 agent 复跑一致）
-- [x] `node scripts/check-tsc-baseline.mjs && echo W2_3_TSC_OK` → `W2_3_TSC_OK`（57 = 基线 57，0 新增；eslint 改动文件 0 error）
+- [ ] `npx vitest run frontend/app/view/preview/directory-virtualize.test.ts frontend/app/store/wps-batch.test.ts frontend/app/agent-status/timer-hidden.test.ts frontend/app/view/term/term-init-deps.test.ts && echo W2_3_CONTRACT_OK` → `W2_3_CONTRACT_OK`
+- [ ] `npx vitest run frontend/app/view/preview frontend/app/view/term frontend/app/store --no-file-parallelism && echo W2_3_REGRESSION_A_OK` → `W2_3_REGRESSION_A_OK`
+- [ ] `npx vitest run frontend/app/agent-status frontend/app/view/processviewer frontend/app/view/aiaudit frontend/app/view/aisessions --no-file-parallelism && echo W2_3_REGRESSION_B_OK` → `W2_3_REGRESSION_B_OK`
+- [ ] `node scripts/check-tsc-baseline.mjs && echo W2_3_TSC_OK` → `W2_3_TSC_OK`
 
 ## 记录
 

@@ -4,7 +4,8 @@ title: "Wave 2-2: Overview 看板回流与 15s 强刷风暴治理（columns memo
 type: bug
 priority: P0
 severity: S2
-status: open
+solution: fixed
+status: accepted
 origin: self
 source: design/plans/snorkeling-perf-wave2-3-handoff-20261126.md
 task: 11-26-perf-w2-2-overview-poll-storm
@@ -13,8 +14,8 @@ touch: [frontend/app/session-overview/overview-board.tsx, frontend/app/session-o
 rollback: null
 budget: {minutes: 60}
 releaseCandidate: false
+score: {value: 4, by: nita, at: "2026-12-08T15:25:30Z", note: "��真机项按 2026-12-08 指示留在后续实机复核"}
 createdAt: "2026-11-26T07:04:48Z"
-feature: perf-hardening
 ---
 
 # Wave 2-2: Overview 看板回流与 15s 强刷风暴治理（columns memo、summary 等价去重、草稿态拆离 chip、workspace acquire 只收 agent 块）
@@ -29,9 +30,9 @@ _（待补）_
 
 ## 验收判据
 
-- [x] `npx vitest run frontend/app/session-overview/overview-board-rerender.test.tsx frontend/app/session-overview/session-overview-session-cache.test.ts frontend/app/session-overview/send-status-chip-rerender.test.tsx frontend/app/agent-status/agent-status-tab-aggregate.test.ts && echo W2_2_TARGETED_OK` → `W2_2_TARGETED_OK`（2026-11-26 日间：8 files / 88 tests pass）
-- [x] `npx vitest run frontend/app/session-overview frontend/app/agent-status && echo W2_2_SUITE_OK` → `W2_2_SUITE_OK`（2026-11-26 20:48 复跑：47 files / 548 tests pass，串行 --no-file-parallelism）
-- [x] `node scripts/check-tsc-baseline.mjs && echo W2_2_TSC_OK` → `W2_2_TSC_OK`（2026-11-26 20:57：基线 chore 校准 47→57 后 exit 0；本包自身新增 0、修复 1，57 中 10 条为 11-05 以来其它批次既有债）
+- [ ] `npx vitest run frontend/app/session-overview/overview-board-rerender.test.tsx frontend/app/session-overview/session-overview-session-cache.test.ts frontend/app/session-overview/send-status-chip-rerender.test.tsx frontend/app/agent-status/agent-status-tab-aggregate.test.ts && echo W2_2_TARGETED_OK` → `W2_2_TARGETED_OK`
+- [ ] `npx vitest run frontend/app/session-overview frontend/app/agent-status && echo W2_2_SUITE_OK` → `W2_2_SUITE_OK`
+- [ ] `node scripts/check-tsc-baseline.mjs && echo W2_2_TSC_OK` → `W2_2_TSC_OK`
 
 ## 记录
 

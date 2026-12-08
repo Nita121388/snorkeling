@@ -3,7 +3,7 @@ id: N-1123-hero-sched-core
 title: "Hero 定时执行后端（方案 A）：ScheduledTaskType 加 hero 字段 + hero home cwd + block meta 注入"
 type: arch
 priority: P1
-status: open
+status: accepted
 origin: self
 source: "nita 2026-11-23 15:11 布置、当晚拍板方案 A：复用 ScheduledTask 系统 + 加 hero 字段，默认 mode=block"
 task: 11-23-hero-sched-core
@@ -12,8 +12,8 @@ touch: [pkg/wconfig/settingsconfig.go, pkg/scheduler/**, pkg/wshrpc/wshserver/**
 rollback: null
 budget: {minutes: 300, retries: 2}
 releaseCandidate: false
+score: {value: 4, by: nita, at: "2026-12-08T15:25:35Z", note: "��真机项按 2026-12-08 指示留在后续实机复核"}
 createdAt: "2026-11-23T11:16:20Z"
-feature: hero-scheduler
 ---
 
 # Hero 定时执行后端（方案 A）：ScheduledTaskType 加 hero 字段 + hero home cwd + block meta 注入

@@ -1,3 +1,5 @@
+> **Confirmed: 2026-12-08 @nita**
+
 # Hero widget 点击改为名册弹窗（CommonText 同款）
 
 ## Goal

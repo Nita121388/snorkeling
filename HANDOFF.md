@@ -1,5 +1,21 @@
 # HANDOFF — 接手必读（2026-12-08 更新）
 
+## 2026-12-08 收尾：批量授权 → 验收收口 → 0.0.147
+
+nita 会话原话「全部允许开始执行，执行完成后记录进度，然后提交推送 发布新版本」，据此执行：
+
+- **G1 批量签字 8 包**（有 prd.md 者）：F-1120-overview-add-agent-card、N-1119-scheduled-task-agent、
+  N-1109-overview-board-chip-polish、N-1124-agentsend-status-dispatch、N-1124-overview-input-memory、
+  N-1208-hero-widget-modal、N-1119-emoji-p0、N-1124-agentsend-image-paste。
+  **6 包仍 blocked:g1**（任务目录缺 prd.md，属需求反证）：F-1107-commontext-sync-meta、F-1209-web-block-tab-title（无任务目录）、
+  N-1105-night-runner、N-1117-tab-collapse-to-more、F-1109-agent-block-launch、F-1118-agent-block-send。
+- **G5 合规 3 包 + approve 入队**：N-1124-agentsend-status-dispatch / N-1124-overview-input-memory /
+  N-1124-agentsend-image-paste；`N-1208-hero-widget-modal` 签 G1 后 prove 5/5 → green。
+- **G7 批量验收 81 包**（score 4，授权来源与「真机项留后续实机复核」写进每条 note）。
+- **S1 阻断清零**：6 个 S1（F-1123×2 / N-1207 newtab ×2 / N-1208 flicker / N-1124 false-fail）
+  `accept → release` 收口，`queue blockers` 放行 0。
+- 台账最终态：**0 running / 0 red / 已验收 80+ / 21 blocked（9 人门 + 2 重设计需原型 + 其余缺红证或 Windows 大库机）**。
+
 ## 2026-12-08 深夜：再补 4 个后端 perf/正确性包（同样非真机）
 
 | 包 | commit | 红证 → 绿 |

@@ -3,7 +3,7 @@ id: F-1207-agent-scope-mcp-surface
 title: "补齐外部 agent 控制面登记表：MCP 13 工具 + 连接期命令（scope 分配表需 nita 签 G1）"
 type: feature
 priority: P1
-status: open
+status: accepted
 origin: self
 source: "2026-12-07T06:45:41Z"
 task: 12-07-f-1207-agent-scope-mcp-surface
@@ -12,6 +12,7 @@ touch: [pkg/agentscope/scope.go, pkg/agentscope/scope_test.go, pkg/agentmcp/serv
 rollback: null
 budget: {minutes: 90, retries: 2}
 releaseCandidate: false
+score: {value: 4, by: nita, at: "2026-12-08T15:25:34Z", note: "��真机项按 2026-12-08 指示留在后续实机复核"}
 createdAt: "2026-12-07T06:45:41Z"
 ---
 

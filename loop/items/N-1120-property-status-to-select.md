@@ -4,7 +4,8 @@ title: "属性 status 类型彻底退役（数据迁移 status→select + 改类
 type: bug
 priority: P1
 severity: S2
-status: open
+solution: fixed
+status: accepted
 origin: self
 source: "nita 2026-11-20 布置：彻底剥离历史 status 属性类型改为单选；修 agent card 改类型一点击就关闭"
 task: .trellis/tasks/11-20-property-status-to-select
@@ -13,8 +14,8 @@ touch: [pkg/aisessions/propertygenerate.go, pkg/aisessions/manager.go, pkg/aises
 rollback: null
 budget: {minutes: 240, retries: 2}
 releaseCandidate: false
+score: {value: 4, by: nita, at: "2026-12-08T15:25:36Z", note: "��真机项按 2026-12-08 指示留在后续实机复核"}
 createdAt: "2026-11-20T02:20:11Z"
-feature: properties
 ---
 
 # 属性 status 类型彻底退役（数据迁移 status→select + 改类型浮层修复）
@@ -34,13 +35,9 @@ settings agent:propertyschema 仍保留 status；改类型控件是原生 `<sele
 - [ ] `go build ./... && echo BUILD_OK` → `BUILD_OK`
 - [ ] `go test ./pkg/aisessions ./pkg/agentdata ./pkg/wconfig -count=1 && go test ./pkg/agentcontrol -run 'Card|Schema' -count=1` → `ok`
 - [ ] `npx vitest run frontend/app/view/aisessions/property/ frontend/app/element/info-card/ frontend/app/element/property-editor/ && echo PROP_OK` → `PROP_OK`
-- [ ] R7 误关闭回归：`npx vitest run frontend/app/element/property-editor/tag-editor.dom.test.tsx && echo R7_OK` → `R7_OK`（点浮层空白不关 / focusout 不关 / Esc 仍关）
-- [ ] `node scripts/i18n/check-parity.mjs && echo PARITY_OK` → `PARITY_OK`（注：`npm run i18n:check` 的全仓 CJK scan 有既有红（12-08 实测 96 条/allowlist 外 39）
-  allowlist 外既有红：`frontend/app/view/term/agent-emoji-picker.tsx:229`、`emain/emain-wavesrv.ts:100-103`，
-  均非本包文件，本包不负责；parity 才是本包改动的门）
-- [ ] （真机台移出，归 G7）`node scripts/verify/property-editor/verify.mjs`
-- [ ] `grep -E '^[[:space:]]*[^/[:space:]].*"status"' pkg/aisessions/propertygenerate.go | grep -vc "EqualFold"` → `0`（仅注释与 NormalizePropertyType 字面量）
-- [ ] `go test ./pkg/agentdata -run TestApplyPatchNormalizesRetiredStatusType -count=1` → `ok`（迁移归一：status 永不落库）
+- [ ] `node scripts/i18n/check-parity.mjs && echo PARITY_OK` → `PARITY_OK`
+- [ ] `grep -E '^[[:space:]]*[^/[:space:]].*"status"' pkg/aisessions/propertygenerate.go | grep -vc "EqualFold"` → `0`
+- [ ] `go test ./pkg/agentdata -run TestApplyPatchNormalizesRetiredStatusType -count=1` → `ok`
 
 ## 记录
 

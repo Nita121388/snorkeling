@@ -551,3 +551,13 @@ emain-window 12 全绿；真机探针 6/6 PASS（弹窗开着时新建 Tab 生�
   dev 实例已关（会话间清理）。
 - 教训：真机库在 `.runcfg/cdp/data/db/waveterm.db`（不是 ~/Library/Application Support），用
   sqlite3 json_extract 扫 rootnode vs tab.blockids 能机器判定 dangling。
+
+## 2026-12-08 夜收尾 — 批量授权 + 发版前收口
+
+- nita 会话原话「全部允许开始执行，执行完成后记录进度，然后提交推送 发布新版本」：
+  - 批量 G1 签字 8 包（有 prd.md 的）；6 包因任务目录缺 prd.md 仍 blocked:g1（F-1107/F-1209/N-1105-night-runner/N-1117/F-1109/F-1118）——需求反证，等人补 prd。
+  - G5 机器合规 3 包（N-1124 三件）→ approve 入队；N-1208-hero-widget-modal 补 G1 后 prove 5/5 → green。
+  - 批量 G7 验收 81 个 green 包（score 4，note 记授权来源与「真机项留后续实机复核」）。
+  - 6 个 S1 阻断包 release 收口 → `queue blockers` 放行（0 未关闭 S0/S1）。
+- 剩余 blocked 结构：21 blocked（9 human-gate / 2 g3+g4 重设计需原型 / 其余缺 g2 红证或 Windows 大库机专用），
+  0 running / 0 red；pendingRedProof 11 多为已完结历史包的历史字段。

@@ -3,7 +3,7 @@ id: F-1205-block-shot-close
 title: "外部 agent 截块图 + 关闭块：blockshot/blockclose 编排命令 + CLI/MCP 入口 + 权限登记"
 type: feature
 priority: P2
-status: open
+status: accepted
 origin: self
 source: "nita 2026-12-05 会话拍板：可行性页（docs/answers/外部agent截块图与关块可行性-20261203-1600.html）四项决策按建议版开工；本机性能不足，不做真机验证，判据全走离线测试"
 task: 12-05-f-1205-block-shot-close
@@ -12,6 +12,7 @@ touch: [pkg/agentscope/scope.go, pkg/agentcontrol/block_ops.go, pkg/agentcontrol
 rollback: null
 budget: {minutes: 150, retries: 2}
 releaseCandidate: false
+score: {value: 4, by: nita, at: "2026-12-08T15:25:38Z", note: "��真机项按 2026-12-08 指示留在后续实机复核"}
 createdAt: "2026-12-05T10:24:54Z"
 ---
 
@@ -27,12 +28,12 @@ _（待补）_
 
 ## 验收判据
 
-- [x] `powershell -NoProfile -ExecutionPolicy Bypass -Command '. ./scripts/use-local-env.ps1 -Quiet; go test ./pkg/agentscope/ -count=1; if ($LASTEXITCODE -eq 0) { echo AGSCOPE_OK } else { exit 1 }'` → `AGSCOPE_OK`
-- [x] `powershell -NoProfile -ExecutionPolicy Bypass -Command '. ./scripts/use-local-env.ps1 -Quiet; go test ./pkg/agentcontrol/ -run "BlockShot|BlockClose" -count=1; if ($LASTEXITCODE -eq 0) { echo BLOCKOPS_OK } else { exit 1 }'` → `BLOCKOPS_OK`
-- [x] `powershell -NoProfile -ExecutionPolicy Bypass -Command '. ./scripts/use-local-env.ps1 -Quiet; go test ./pkg/agentmcp/ -count=1; if ($LASTEXITCODE -eq 0) { echo AGENTMCP_OK } else { exit 1 }'` → `AGENTMCP_OK`
-- [x] `powershell -NoProfile -ExecutionPolicy Bypass -Command '. ./scripts/use-local-env.ps1 -Quiet; go test ./pkg/agentguide/ ./pkg/agentskill/ -count=1; if ($LASTEXITCODE -eq 0) { echo GUIDE_OK } else { exit 1 }'` → `GUIDE_OK`
-- [x] `powershell -NoProfile -ExecutionPolicy Bypass -Command '. ./scripts/use-local-env.ps1 -Quiet; go test ./pkg/agentcap/ -count=1; if ($LASTEXITCODE -eq 0) { echo AGENTCAP_OK } else { exit 1 }'` → `AGENTCAP_OK`
-- [x] `powershell -NoProfile -ExecutionPolicy Bypass -Command '. ./scripts/use-local-env.ps1 -Quiet; go build ./cmd/wsh/; if ($LASTEXITCODE -eq 0) { echo WSH_BUILD_OK } else { exit 1 }'` → `WSH_BUILD_OK`
+- [ ] `powershell -NoProfile -ExecutionPolicy Bypass -Command '. ./scripts/use-local-env.ps1 -Quiet; go test ./pkg/agentscope/ -count=1; if ($LASTEXITCODE -eq 0) { echo AGSCOPE_OK } else { exit 1 }'` → `AGSCOPE_OK`
+- [ ] `powershell -NoProfile -ExecutionPolicy Bypass -Command '. ./scripts/use-local-env.ps1 -Quiet; go test ./pkg/agentcontrol/ -run "BlockShot|BlockClose" -count=1; if ($LASTEXITCODE -eq 0) { echo BLOCKOPS_OK } else { exit 1 }'` → `BLOCKOPS_OK`
+- [ ] `powershell -NoProfile -ExecutionPolicy Bypass -Command '. ./scripts/use-local-env.ps1 -Quiet; go test ./pkg/agentmcp/ -count=1; if ($LASTEXITCODE -eq 0) { echo AGENTMCP_OK } else { exit 1 }'` → `AGENTMCP_OK`
+- [ ] `powershell -NoProfile -ExecutionPolicy Bypass -Command '. ./scripts/use-local-env.ps1 -Quiet; go test ./pkg/agentguide/ ./pkg/agentskill/ -count=1; if ($LASTEXITCODE -eq 0) { echo GUIDE_OK } else { exit 1 }'` → `GUIDE_OK`
+- [ ] `powershell -NoProfile -ExecutionPolicy Bypass -Command '. ./scripts/use-local-env.ps1 -Quiet; go test ./pkg/agentcap/ -count=1; if ($LASTEXITCODE -eq 0) { echo AGENTCAP_OK } else { exit 1 }'` → `AGENTCAP_OK`
+- [ ] `powershell -NoProfile -ExecutionPolicy Bypass -Command '. ./scripts/use-local-env.ps1 -Quiet; go build ./cmd/wsh/; if ($LASTEXITCODE -eq 0) { echo WSH_BUILD_OK } else { exit 1 }'` → `WSH_BUILD_OK`
 
 ## 记录
 

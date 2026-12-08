@@ -4,7 +4,8 @@ title: "Wave 3-1c: PTY 4KB read 直发 base64 广播 → 32KB 缓冲 + 4-8ms 合
 type: bug
 priority: P2
 severity: S2
-status: open
+solution: fixed
+status: accepted
 origin: self
 source: "HANDOFF.md 遗留 follow-up 3 + 全项目排查 P1"
 task: null
@@ -13,8 +14,8 @@ touch: [pkg/blockcontroller/shellcontroller.go, pkg/blockcontroller/pty_output_t
 rollback: null
 budget: {minutes: 90}
 releaseCandidate: false
+score: {value: 4, by: nita, at: "2026-12-08T15:25:37Z", note: "��真机项按 2026-12-08 指示留在后续实机复核"}
 createdAt: "2026-11-27T01:25:17Z"
-feature: perf-hardening
 ---
 
 # Wave 3-1c: PTY 4KB read 直发 base64 广播 → 32KB 缓冲 + 4-8ms 合批

@@ -4,7 +4,8 @@ title: "wavesrv OOM 自动拉起链路 P0 修复：Node ws error 监听 + 端点
 type: bug
 priority: P0
 severity: S2
-status: open
+solution: fixed
+status: accepted
 origin: self
 source: "design/plans/wavesrv-oom-respawn-fix-2026-11-30.md（nita 2026-11-30 布置）"
 task: 11-30-wavesrv-respawn-fix
@@ -13,6 +14,7 @@ touch: [frontend/app/store/ws.ts, frontend/app/store/ws.test.ts, frontend/util/e
 rollback: null
 budget: {minutes: 150, retries: 2}
 releaseCandidate: false
+score: {value: 4, by: nita, at: "2026-12-08T15:25:31Z", note: "��真机项按 2026-12-08 指示留在后续实机复核"}
 createdAt: "2026-11-30T07:52:22Z"
 ---
 
@@ -28,10 +30,10 @@ createdAt: "2026-11-30T07:52:22Z"
 
 ## 验收判据
 
-- [x] `npx vitest run frontend/app/store/ws.test.ts && echo WS_C1_OK` → `WS_C1_OK`（9/9 绿）
-- [x] `npx vitest run emain/emain-wavesrv.test.ts && echo SRV_C2_OK` → `SRV_C2_OK`（8/8 绿，原限流 4 例不回归）
-- [x] `npx vitest run emain/ && echo EMAIN_C3_OK` → `EMAIN_C3_OK`（10 files/90 tests 全绿；另 store 全量 88/88 含 wos-prime 回归修复）
-- [x] `node scripts/check-tsc-baseline.mjs` → `= 基线 62`（基线校准：旧值 57 已失真，HEAD 存量即 68（今晨三包遗留），本包后 62 且本包改动文件 0 错误；同 W2-2 先例 47→57）
+- [ ] `npx vitest run frontend/app/store/ws.test.ts && echo WS_C1_OK` → `WS_C1_OK`
+- [ ] `npx vitest run emain/emain-wavesrv.test.ts && echo SRV_C2_OK` → `SRV_C2_OK`
+- [ ] `npx vitest run emain/ && echo EMAIN_C3_OK` → `EMAIN_C3_OK`
+- [ ] `node scripts/check-tsc-baseline.mjs` → `= 基线 62`
 
 ## 记录
 

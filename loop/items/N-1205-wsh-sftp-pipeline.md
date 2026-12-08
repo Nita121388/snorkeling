@@ -4,7 +4,8 @@ title: "SSH wsh 安装提速 Phase 1a：SFTP 并发流水线 + 全平台 gzip �
 type: bug
 priority: P1
 severity: S2
-status: open
+solution: fixed
+status: accepted
 origin: self
 source: "design/plans/ssh-wsh-install-speedup-2026-12-05.md §2 Phase 1.1-1.3（nita 2026-12-05 布置）"
 task: 12-06-wsh-sftp-pipeline
@@ -13,6 +14,7 @@ touch: [pkg/remote/connutil.go, pkg/remote/connutil_test.go, pkg/remote/conncont
 rollback: "git revert <commit>; 压缩失败自动回退未压缩原路径（代码内 fallback），SFTP 并发选项单点"
 budget: {minutes: 240, retries: 2}
 releaseCandidate: false
+score: {value: 4, by: nita, at: "2026-12-08T15:25:32Z", note: "��真机项按 2026-12-08 指示留在后续实机复核"}
 createdAt: "2026-12-06T09:41:24Z"
 ---
 

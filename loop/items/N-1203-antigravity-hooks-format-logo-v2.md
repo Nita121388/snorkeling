@@ -4,7 +4,8 @@ title: "Antigravity 状态 hook 从未生效（hooks.json 结构错：非工具�
 type: bug
 priority: P1
 severity: S2
-status: open
+solution: fixed
+status: accepted
 origin: self
 source: "nita 2026-12-03 报障：agent 状态不更新 + logo 不正确；agy cli.log 证据 + agy plugin validate 离线复现"
 task: 12-03-antigravity-hooks-format-logo
@@ -13,6 +14,7 @@ touch: [pkg/agentstatus/hookinstall.go, pkg/agentstatus/hookinstall_test.go, pkg
 rollback: null
 budget: {minutes: 90, retries: 2}
 releaseCandidate: false
+score: {value: 4, by: nita, at: "2026-12-08T15:25:32Z", note: "��真机项按 2026-12-08 指示留在后续实机复核"}
 createdAt: "2026-12-03T03:48:49Z"
 ---
 

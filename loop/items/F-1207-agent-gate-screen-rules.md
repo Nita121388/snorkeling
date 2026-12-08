@@ -3,7 +3,7 @@ id: F-1207-agent-gate-screen-rules
 title: "Agent TUI 启动门 Pack 1：pkg/agentgate（VT 屏幕快照+脱敏+具名按键表+JSON 规则热加载）+ BlockRead 后台快照兜底"
 type: feature
 priority: P1
-status: open
+status: accepted
 origin: self
 source: "nita 2026-12-07 指令：接手 design/plans/agent-tui-startup-gate-and-control-2026-12-07.md §5 Pack 1；D1-D5 按推荐默认（D1 ConfigDir/agent-gates + plugins/gate-detectors，D2 默认 ask_user，D3 脚本默认关，D4 同步早返回，D5 BlockSendKeys=Launch）"
 task: 12-07-f-1207-agent-gate-screen-rules
@@ -12,6 +12,7 @@ touch: [pkg/agentgate/**, pkg/agentcontrol/ui.go, pkg/agentcontrol/ui_e2e_test.g
 rollback: null
 budget: {minutes: 240, retries: 2}
 releaseCandidate: false
+score: {value: 4, by: nita, at: "2026-12-08T15:25:34Z", note: "��真机项按 2026-12-08 指示留在后续实机复核"}
 createdAt: "2026-12-07T10:59:41Z"
 ---
 

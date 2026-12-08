@@ -1,3 +1,5 @@
+> **Confirmed: 2026-12-08 @nita**
+
 # PRD：Composer 支持粘贴图片
 
 > 父任务 `11-24-overview-agent-batch`。需求 R9，方案 `../11-24-overview-agent-batch/design.md` §7，步骤 `implement.md` P5。

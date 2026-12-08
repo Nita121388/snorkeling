@@ -4,7 +4,8 @@ title: "外部 agent link 默认拒绝未登记命令（default-deny）+ 补登�
 type: bug
 priority: P1
 severity: S2
-status: open
+solution: fixed
+status: accepted
 origin: self
 source: "2026-12-07T06:24:18Z"
 task: 12-07-agent-scope-default-deny
@@ -13,6 +14,7 @@ touch: [pkg/wshutil/wshadapter.go, pkg/wshutil/wshadapter_agent_gate_test.go, pk
 rollback: null
 budget: {minutes: 120, retries: 2}
 releaseCandidate: false
+score: {value: 4, by: nita, at: "2026-12-08T15:25:32Z", note: "��真机项按 2026-12-08 指示留在后续实机复核"}
 createdAt: "2026-12-07T06:24:18Z"
 ---
 

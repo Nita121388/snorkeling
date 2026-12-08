@@ -4,7 +4,8 @@ title: "恢复的 hero 会话块 header 走通用显示逻辑：恢复时补盖�
 type: bug
 priority: P1
 severity: S2
-status: open
+solution: fixed
+status: accepted
 origin: self
 source: "nita 2026-11-24 报告：从 aisessions 恢复的会话虽是 hero 来的，agent block header 不是 hero 的显示逻辑（provider logo + 哈希目录名，而非 hero emoji + 名字）"
 task: 11-24-hero-restore-header
@@ -13,8 +14,8 @@ touch: [pkg/hero/match.go, pkg/hero/match_test.go, pkg/agentcontrol/hero_resolve
 rollback: null
 budget: {minutes: 120, retries: 2}
 releaseCandidate: false
+score: {value: 4, by: nita, at: "2026-12-08T15:25:32Z", note: "��真机项按 2026-12-08 指示留在后续实机复核"}
 createdAt: "2026-11-24T07:42:25Z"
-feature: hero-identity
 ---
 
 # 恢复的 hero 会话块 header 走通用显示逻辑：恢复时补盖章 hero 身份 meta

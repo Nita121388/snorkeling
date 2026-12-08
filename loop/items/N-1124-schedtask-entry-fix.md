@@ -4,7 +4,8 @@ title: "定时任务入口回归右侧 widget + 弹窗版式对齐 CommonText（
 type: fix-small
 priority: P2
 severity: S2
-status: open
+solution: fixed
+status: accepted
 origin: self
 source: "2026-11-24T05:03:13Z"
 task: 11-24-schedtask-entry-fix
@@ -13,8 +14,8 @@ touch: [frontend/app/modals/**, frontend/app/workspace/**, frontend/app/session-
 rollback: null
 budget: {minutes: 120, retries: 2}
 releaseCandidate: false
+score: {value: 4, by: nita, at: "2026-12-08T15:25:37Z", note: "��真机项按 2026-12-08 指示留在后续实机复核"}
 createdAt: "2026-11-24T05:03:13Z"
-feature: scheduled-task-modal
 ---
 
 # 定时任务入口回归右侧 widget + 弹窗版式对齐 CommonText（11-24-schedtask-entry-fix）

@@ -3,7 +3,7 @@ id: N-1130-agent-registry-toggle
 title: "统一 Agent 注册表 + 一键启停开关（隐藏创建/探测/Hook，保留 AI Sessions 扫描与筛选）"
 type: feature
 priority: P1
-status: open
+status: accepted
 origin: self
 source: "2026-11-30T01:35:53Z"
 task: 11-30-agent-registry-toggle
@@ -12,6 +12,7 @@ touch: [pkg/wconfig/**, pkg/agentcatalog/**, pkg/wshrpc/wshserver/agentprofile.g
 rollback: null
 budget: {minutes: 120}
 releaseCandidate: false
+score: {value: 4, by: nita, at: "2026-12-08T15:25:35Z", note: "��真机项按 2026-12-08 指示留在后续实机复核"}
 createdAt: "2026-11-30T01:35:53Z"
 ---
 

@@ -4,7 +4,8 @@ title: "Wave 3-1d: Codex 会话捕捉 29 分钟轮询每次重读解析全部 ro
 type: bug
 priority: P2
 severity: S2
-status: open
+solution: fixed
+status: accepted
 origin: self
 source: "HANDOFF.md 遗留 follow-up 3"
 task: null
@@ -13,8 +14,8 @@ touch: [pkg/blockcontroller/shellcontroller.go, pkg/blockcontroller/codex_captur
 rollback: null
 budget: {minutes: 90}
 releaseCandidate: false
+score: {value: 4, by: nita, at: "2026-12-08T15:25:37Z", note: "��真机项按 2026-12-08 指示留在后续实机复核"}
 createdAt: "2026-11-27T01:25:17Z"
-feature: perf-hardening
 ---
 
 # Wave 3-1d: Codex 会话捕捉 29 分钟轮询每次重读解析全部 rollout jsonl → 退出取消 + mtime 缓存

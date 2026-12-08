@@ -4,7 +4,8 @@ title: "pi 运行期报错精准识别 + 持久 hook 槽 error（防洗白）+ w
 type: bug
 priority: P1
 severity: S2
-status: open
+solution: fixed
+status: accepted
 origin: internal
 source: "nita 2026-12-08：pi 遇 `400 safety check failed` 后 60s 被洗白成绿色 Done、报错原文不透出、waitForReply 干等超时。设计 design/plans/pi-runtime-error-detection-2026-12-08.md §3.1-3.3（已拍板选 A + 选 1）；本包 = §4 Pack A"
 task: 12-08-pi-error-hook-and-reply
@@ -13,6 +14,7 @@ touch: [pkg/agentstatus/hookinstall.go, pkg/agentstatus/hookinstall_test.go, pkg
 rollback: null
 budget: {minutes: 150, retries: 2}
 releaseCandidate: false
+score: {value: 4, by: nita, at: "2026-12-08T15:25:33Z", note: "��真机项按 2026-12-08 指示留在后续实机复核"}
 createdAt: "2026-12-08T03:51:52Z"
 ---
 

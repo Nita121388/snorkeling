@@ -4,7 +4,8 @@ title: "Wave 0-1: 修 TermWrap 销毁定时器泄漏、emain Tab 缓存 LRU 比�
 type: bug
 priority: P0
 severity: S2
-status: open
+solution: fixed
+status: accepted
 origin: self
 source: "2026-11-26T04:55:18Z"
 task: 11-26-perf-w0-1-mem-leaks
@@ -13,8 +14,8 @@ touch: [frontend/app/view/term/termwrap.ts, frontend/app/view/term/termwrap-disp
 rollback: null
 budget: {minutes: 30}
 releaseCandidate: false
+score: {value: 4, by: nita, at: "2026-12-08T15:25:29Z", note: "��真机项按 2026-12-08 指示留在后续实机复核"}
 createdAt: "2026-11-26T04:55:18Z"
-feature: perf-hardening
 ---
 
 # Wave 0-1: 修 TermWrap 销毁定时器泄漏、emain Tab 缓存 LRU 比较器与离屏 setBounds 短路

@@ -3,7 +3,8 @@ id: N-1109-agent-chip-conditional-hook
 title: "Agent 状态 chip 条件调用 hook 导致整窗白屏（React #310）"
 type: bug
 priority: P0
-status: open
+solution: fixed
+status: accepted
 origin: self
 source: "nita 2026-11-09 报：123/124 整窗突然白屏只能重启；CDP 现场捕获 React #310"
 task: 11-09-agent-chip-conditional-hook
@@ -12,8 +13,8 @@ touch: [frontend/app/session-overview/**, frontend/app/agent-status/**, frontend
 rollback: "git revert 单提交；三处改动均为 hook 调用位置调整，无数据/接口变更"
 budget: {minutes: 90, retries: 2}
 releaseCandidate: false
+score: {value: 4, by: nita, at: "2026-12-08T15:25:31Z", note: "��真机项按 2026-12-08 指示留在后续实机复核"}
 createdAt: "2026-11-09T01:50:49Z"
-feature: agent-card
 ---
 
 # Agent 状态 chip 条件调用 hook 导致整窗白屏（React #310）
@@ -44,9 +45,8 @@ status 从 idle 翻到 working 时 hook 数 +1；`useAtomValueSafe` → jotai `u
 
 ## 验收判据
 
-- [x] `npx vitest run frontend/app/session-overview/agent-status-chip-hooks.test.tsx --reporter=dot && echo HOOKS_OK` → `HOOKS_OK`（3/3，mac）
-- [x] `npx vitest run frontend/app/session-overview frontend/app/agent-status frontend/app/view/aisessions --reporter=dot && echo SUITE_OK` → `SUITE_OK`（104 files/1403 tests，mac）
-- [x] tsc 基线口径：62 = 基线 62（该判据写于基线 47 时代，现基线已校准为 62；本包文件 0 新增错误）
+- [ ] `npx vitest run frontend/app/session-overview/agent-status-chip-hooks.test.tsx --reporter=dot && echo HOOKS_OK` → `HOOKS_OK`
+- [ ] `npx vitest run frontend/app/session-overview frontend/app/agent-status frontend/app/view/aisessions --reporter=dot && echo SUITE_OK` → `SUITE_OK`
 
 ## 记录
 

@@ -4,7 +4,8 @@ title: "内部 git 调用禁用 fsmonitor 常驻 daemon（三处收口）"
 type: fix-small
 priority: P1
 severity: S2
-status: open
+solution: fixed
+status: accepted
 origin: self
 source: "2026-11-20T01:26:47Z"
 task: 11-20-git-fsmonitor-daemon
@@ -13,8 +14,8 @@ touch: [pkg/wshrpc/wshremote/vcs.go, pkg/wshrpc/wshremote/vcs_test.go, pkg/sync/
 rollback: null
 budget: {minutes: 40, retries: 2}
 releaseCandidate: false
+score: {value: 4, by: nita, at: "2026-12-08T15:25:31Z", note: "��真机项按 2026-12-08 指示留在后续实机复核"}
 createdAt: "2026-11-20T01:26:47Z"
-feature: fsmonitor-guard
 ---
 
 # 内部 git 调用禁用 fsmonitor 常驻 daemon（三处收口）
@@ -29,9 +30,9 @@ feature: fsmonitor-guard
 
 ## 验收判据
 
-- [x] `go build ./... && echo BUILD_OK` → `BUILD_OK`
-- [x] `go test -count=1 ./pkg/wshrpc/wshremote/ ./pkg/sync/ ./pkg/hero/ && echo PKG_TESTS_OK` → `PKG_TESTS_OK`（mac，去 Windows 重定向）
-- [x] `go test -count=1 -v -run "Fsmonitor|GitGlobalConfigArgs" ./pkg/wshrpc/wshremote/ ./pkg/sync/ ./pkg/hero/ && echo FSMONITOR_ASSERTS_OK` → `FSMONITOR_ASSERTS_OK`
+- [ ] `go build ./... && echo BUILD_OK` → `BUILD_OK`
+- [ ] `go test -count=1 ./pkg/wshrpc/wshremote/ ./pkg/sync/ ./pkg/hero/ && echo PKG_TESTS_OK` → `PKG_TESTS_OK`
+- [ ] `go test -count=1 -v -run "Fsmonitor|GitGlobalConfigArgs" ./pkg/wshrpc/wshremote/ ./pkg/sync/ ./pkg/hero/ && echo FSMONITOR_ASSERTS_OK` → `FSMONITOR_ASSERTS_OK`
 
 ## 记录
 

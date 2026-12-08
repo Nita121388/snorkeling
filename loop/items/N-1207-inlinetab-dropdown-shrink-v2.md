@@ -4,7 +4,8 @@ title: "修复 Tab 化 Block 更多/＋菜单溢出时行高被 Flex 压矮（�
 type: bug
 priority: P1
 severity: S2
-status: open
+solution: fixed
+status: accepted
 origin: self
 source: "nita 2026-12-07 截图反馈：Tab 化 Block 更多下拉框项数较多时每行被压成约 16px 矮条，指示不用真机验证（本机性能不足）"
 task: 12-07-inlinetab-dropdown-shrink
@@ -13,6 +14,7 @@ touch: [frontend/app/block/block.scss, frontend/app/block/inlinetab-menu-style.t
 rollback: "git revert <commit>；纯 SCSS 声明与测试/台账/规范改动，回滚零依赖"
 budget: {minutes: 30, retries: 2}
 releaseCandidate: false
+score: {value: 4, by: nita, at: "2026-12-08T15:25:33Z", note: "��真机项按 2026-12-08 指示留在后续实机复核"}
 createdAt: "2026-12-07T06:50:15Z"
 ---
 

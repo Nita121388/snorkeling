@@ -2,7 +2,7 @@
 
 # LEDGER 视图
 
-> 生成于 2026-12-01T01:42:33Z · 源：LEDGER-2026-11.jsonl, LEDGER-2026-12.jsonl
+> 生成于 2026-12-08T15:35:00Z · 源：LEDGER-2026-11.jsonl, LEDGER-2026-12.jsonl
 
 ## 进行中
 
@@ -13,7 +13,7 @@
 | N-1105-cmd-window-flash | committed | - | 6109567 | 2026-11-06T00:55:08Z |
 | F-1106-agent-card-chip-title | queued | - | - | 2026-11-06T07:10:28Z |
 | N-1108-agent-chip-phase-duration | queued | - | - | 2026-11-08T06:03:15Z |
-| N-1109-agent-chip-conditional-hook | green | - | - | 2026-11-30T13:24:06Z |
+| N-1109-agent-chip-conditional-hook | accepted | - | - | 2026-12-08T15:25:31Z |
 | F-1109-commontext-sync-watermark | committed | - | 7d3d09c7 | 2026-11-09T02:38:32Z |
 | N-1109-overview-board-chip-polish | queued | - | - | 2026-11-09T04:03:12Z |
 | F-1113-persona-widget-launch-r2 | accepted | - | - | 2026-11-13T03:20:26Z |
@@ -24,59 +24,109 @@
 | F-1113-persona-create-ui-r2 | accepted | - | - | 2026-11-13T08:07:59Z |
 | N-1113-commontext-editor-collapse | queued | - | - | 2026-11-13T16:07:28Z |
 | N-1114-commontext-draft-autosave | queued | - | - | 2026-11-14T06:43:11Z |
-| N-1114-tab-restore-all-r3 | running | - | - | 2026-11-14T06:54:09Z |
-| N-1114-tab-drag-switch-fix | running | - | - | 2026-11-14T07:05:22Z |
+| N-1114-tab-restore-all-r3 | accepted | - | - | 2026-12-08T15:25:34Z |
+| N-1114-tab-drag-switch-fix | accepted | - | - | 2026-12-08T15:25:34Z |
 | N-1114-commontext-tags-property | queued | - | - | 2026-11-14T07:14:08Z |
 | N-1114-commontext-tags-no-hash | queued | - | - | 2026-11-14T07:52:51Z |
 | N-1114-commontext-tags-summary-chips | queued | - | - | 2026-11-14T08:28:51Z |
 | N-1114-commontext-tags-structured | queued | - | - | 2026-11-14T10:48:32Z |
-| N-1117-conn-typeahead-row-rail-r3 | green | - | - | 2026-11-17T07:47:53Z |
+| N-1117-conn-typeahead-row-rail-r3 | accepted | - | - | 2026-12-08T15:25:36Z |
 | F-1118-tab-collapse-active | committed | - | 22bd914db | 2026-11-18T02:54:41Z |
-| N-1119-agent-card-display | running | - | - | 2026-11-19T07:21:44Z |
+| N-1119-agent-card-display | accepted | - | - | 2026-12-08T15:25:35Z |
 | N-1119-scheduled-task-agent | committed | - | a3466b225 | 2026-11-19T19:29:34Z |
-| N-1120-wsh-session-emoji-unwired | green | - | - | 2026-11-20T00:54:24Z |
-| N-1120-fsmonitor-no-daemon | green | - | - | 2026-11-30T13:17:21Z |
+| N-1120-wsh-session-emoji-unwired | accepted | - | - | 2026-12-08T15:25:31Z |
+| N-1120-fsmonitor-no-daemon | accepted | - | - | 2026-12-08T15:25:31Z |
 | F-1120-overview-add-agent-card | queued | - | - | 2026-11-20T04:45:38Z |
-| F-1121-agent-resume | running | - | - | 2026-11-21T15:17:53Z |
-| F-1121-agent-roundtrip | running | - | - | 2026-11-21T18:01:16Z |
-| F-1122-overview-tab-grouping | running | - | - | 2026-11-22T06:44:08Z |
+| F-1121-agent-resume | accepted | - | - | 2026-12-08T15:25:33Z |
+| F-1121-agent-roundtrip | accepted | - | - | 2026-12-08T15:25:36Z |
+| F-1122-overview-tab-grouping | accepted | - | - | 2026-12-08T15:25:34Z |
 | F-1122-overview-card-send | queued | - | - | 2026-11-22T09:53:59Z |
 | F-1122-overview-new-tab | queued | - | - | 2026-11-22T10:33:06Z |
-| F-1123-commontext-create-send | queued | - | - | 2026-11-23T00:59:05Z |
-| F-1123-agentsend-submit-budget | queued | - | - | 2026-11-23T02:16:53Z |
 | F-1123-board-card-actions | queued | - | - | 2026-11-23T05:36:07Z |
-| N-1123-hero-group-emoji | running | - | - | 2026-11-23T11:57:49Z |
-| N-1123-hero-sched-core | running | - | - | 2026-11-23T12:08:00Z |
-| N-1123-overview-drag | running | - | - | 2026-11-23T12:59:01Z |
-| N-1123-hero-sched-ui | running | - | - | 2026-11-23T13:36:55Z |
-| N-1123-schedtask-modal | running | - | - | 2026-11-23T14:24:48Z |
-| N-1124-folder-index-badges-3 | green | - | - | 2026-11-24T02:23:11Z |
-| N-1124-idxbadges-agent-surface | green | - | - | 2026-11-24T03:40:15Z |
-| N-1124-idxbadges-decoration-protocol | green | - | - | 2026-11-24T04:18:11Z |
-| N-1124-overview-agent-logo-only3 | green | - | - | 2026-11-24T06:43:05Z |
-| N-1124-agent-cmd-resolve2 | green | - | - | 2026-11-24T13:09:15Z |
-| N-1125-commontext-send-model-path | green | - | 9ff1e1277 | 2026-11-26T13:35:00Z |
-| N-1125-commontext-paste-default-writer-v2 | green | - | - | 2026-11-25T03:38:01Z |
-| N-1126-perf-w0-1-mem-leaks | green | - | - | 2026-11-26T05:13:11Z |
-| N-1126-perf-w0-2-ws-router | green | - | - | 2026-11-26T05:28:20Z |
-| N-1126-perf-w0-3-preload-hooklog | green | - | - | 2026-11-26T05:34:48Z |
-| N-1126-perf-w1-1-sqlite-filestore | green | - | - | 2026-11-26T06:12:36Z |
-| N-1126-perf-w1-2-aisessions-rpc-loadall | green | - | - | 2026-11-26T06:32:27Z |
-| N-1126-perf-w2-2-overview-poll-storm | green | - | 02c798d5a | 2026-11-26T12:58:00Z |
-| N-1126-perf-w2-1-lazy-heavy-views | green | - | - | 2026-11-26T13:55:00Z |
-| N-1126-perf-w2-3-render-virtualize | green | - | - | 2026-11-26T14:25:00Z |
-| N-1127-perf-w2-1b-entry-chunk-layout | green | - | - | 2026-11-27T00:17:00Z |
-| N-1127-perf-w3-1-backend-cpu-subset | green | - | - | 2026-11-27T01:05:00Z |
-| N-1130-agent-registry-toggle | green | - | - | 2026-11-30T01:52:53Z |
-| N-1130-opencode-status-model | green | - | - | 2026-11-30T01:59:34Z |
-| N-1130-antigravity-cli-parity | green | - | - | 2026-11-30T02:13:59Z |
-| N-1130-wavesrv-respawn-fix | green | - | - | 2026-11-30T12:30:48Z |
-| N-1201-term-header-init-start | green | - | a820a6fee | 2026-12-01T01:42:33Z |
+| N-1123-hero-group-emoji | accepted | - | - | 2026-12-08T15:25:38Z |
+| N-1123-hero-sched-core | accepted | - | - | 2026-12-08T15:25:35Z |
+| N-1123-overview-drag | accepted | - | - | 2026-12-08T15:25:35Z |
+| N-1123-hero-sched-ui | accepted | - | - | 2026-12-08T15:25:35Z |
+| N-1123-schedtask-modal | accepted | - | - | 2026-12-08T15:25:39Z |
+| N-1124-folder-index-badges-3 | accepted | - | - | 2026-12-08T15:25:39Z |
+| N-1124-idxbadges-agent-surface | accepted | - | - | 2026-12-08T15:25:39Z |
+| N-1124-idxbadges-decoration-protocol | accepted | - | - | 2026-12-08T15:25:39Z |
+| N-1124-overview-agent-logo-only3 | accepted | - | - | 2026-12-08T15:25:39Z |
+| N-1124-agent-cmd-resolve2 | accepted | - | - | 2026-12-08T15:25:32Z |
+| N-1125-commontext-send-model-path | accepted | - | 9ff1e1277 | 2026-12-08T15:25:35Z |
+| N-1125-commontext-paste-default-writer-v2 | accepted | - | - | 2026-12-08T15:25:32Z |
+| N-1126-perf-w0-1-mem-leaks | accepted | - | - | 2026-12-08T15:25:29Z |
+| N-1126-perf-w0-2-ws-router | accepted | - | - | 2026-12-08T15:25:29Z |
+| N-1126-perf-w0-3-preload-hooklog | accepted | - | - | 2026-12-08T15:25:30Z |
+| N-1126-perf-w1-1-sqlite-filestore | accepted | - | - | 2026-12-08T15:25:30Z |
+| N-1126-perf-w1-2-aisessions-rpc-loadall | accepted | - | - | 2026-12-08T15:25:30Z |
+| N-1126-perf-w2-2-overview-poll-storm | accepted | - | 02c798d5a | 2026-12-08T15:25:30Z |
+| N-1126-perf-w2-1-lazy-heavy-views | accepted | - | - | 2026-12-08T15:25:30Z |
+| N-1126-perf-w2-3-render-virtualize | accepted | - | - | 2026-12-08T15:25:30Z |
+| N-1127-perf-w2-1b-entry-chunk-layout | accepted | - | - | 2026-12-08T15:25:30Z |
+| N-1127-perf-w3-1-backend-cpu-subset | accepted | - | - | 2026-12-08T15:25:32Z |
+| N-1130-agent-registry-toggle | accepted | - | - | 2026-12-08T15:25:35Z |
+| N-1130-opencode-status-model | accepted | - | - | 2026-12-08T15:25:36Z |
+| N-1130-antigravity-cli-parity | accepted | - | - | 2026-12-08T15:25:35Z |
+| N-1130-wavesrv-respawn-fix | accepted | - | - | 2026-12-08T15:25:31Z |
+| N-1201-term-header-init-start | accepted | - | a820a6fee | 2026-12-08T15:25:36Z |
+| N-1201-emoji-alias-surface | queued | - | - | 2026-12-02T01:32:39Z |
+| F-1203-agent-card-squares | committed | - | 4e6e35d95 | 2026-12-03T05:34:57Z |
+| N-1203-antigravity-hooks-format-logo-v2 | accepted | - | - | 2026-12-08T15:25:32Z |
+| F-1205-block-shot-close | accepted | - | - | 2026-12-08T15:25:38Z |
+| F-1205-overview-tab-visibility | accepted | - | - | 2026-12-08T15:25:34Z |
+| F-1205-newtab-visible | queued | - | - | 2026-12-06T08:47:12Z |
+| N-1205-wsh-sftp-pipeline | accepted | - | - | 2026-12-08T15:25:32Z |
+| N-1205-wsh-proto-decouple | accepted | - | - | 2026-12-08T15:25:32Z |
+| N-1206-connmonitor-activity-clock | accepted | - | - | 2026-12-08T15:25:38Z |
+| N-1207-tab-content-width | queued | - | - | 2026-12-07T01:58:34Z |
+| N-1207-overview-add-agent-image-paste-r2 | accepted | - | - | 2026-12-08T15:25:33Z |
+| N-1207-inlinetab-dropdown-shrink-v2 | accepted | - | - | 2026-12-08T15:25:33Z |
+| F-1207-agent-scope-mcp-surface | accepted | - | ec5d85450 | 2026-12-08T15:25:34Z |
+| N-1207-agent-scope-default-deny | accepted | - | - | 2026-12-08T15:25:33Z |
+| F-1207-agent-gate-screen-rules | accepted | - | - | 2026-12-08T15:25:34Z |
+| F-1207-agent-dispatch-gate-resume | accepted | - | - | 2026-12-08T15:25:34Z |
+| F-1207-block-send-keys | accepted | - | - | 2026-12-08T15:25:38Z |
+| F-1207-overview-gate-ui | accepted | - | - | 2026-12-08T15:25:38Z |
+| F-1207-tab-shot | accepted | - | c6bf1f1da | 2026-12-08T15:25:38Z |
+| N-1207-block-shot-single-rect | accepted | - | 33b2cee36 | 2026-12-08T15:25:40Z |
+| N-1208-tab-fit-height | accepted | - | - | 2026-12-08T15:25:39Z |
+| N-1208-pi-update-banner-false-gate | accepted | - | - | 2026-12-08T15:25:33Z |
+| N-1208-pi-error-hook-and-reply | accepted | - | - | 2026-12-08T15:25:33Z |
+| N-1208-agent-error-message-ui | accepted | - | - | 2026-12-08T15:25:39Z |
+| N-1208-pi-error-hook-polish | accepted | - | - | 2026-12-08T15:25:40Z |
+| N-1208-agentjoin-inline-tab | queued | - | - | 2026-12-08T08:22:50Z |
+| F-1111-agent-property-scope | accepted | - | - | 2026-12-08T15:25:33Z |
+| F-1117-overview-card-props | accepted | - | - | 2026-12-08T15:25:33Z |
+| F-1124-agent-path-links | accepted | - | - | 2026-12-08T15:25:34Z |
+| N-1120-property-status-to-select | accepted | - | - | 2026-12-08T15:25:36Z |
+| N-1124-hero-restore-header | accepted | - | - | 2026-12-08T15:25:32Z |
+| N-1109-overview-board-empty-status-label | accepted | - | - | 2026-12-08T15:25:38Z |
+| N-1124-overview-agent-fuse | accepted | - | - | 2026-12-08T15:25:37Z |
+| N-1124-schedtask-entry-fix | accepted | - | - | 2026-12-08T15:25:37Z |
+| F-1205-hero-model-ambiguous | accepted | - | - | 2026-12-08T15:25:36Z |
+| N-1119-prop-ui-add-option | accepted | - | - | 2026-12-08T15:25:36Z |
+| N-1127-perf-tab-queue-decouple | accepted | - | - | 2026-12-08T15:25:37Z |
+| N-1120-aisessions-detail-binding-mismatch | accepted | - | - | 2026-12-08T15:25:31Z |
+| N-1127-perf-vcs-git-fanout | accepted | - | - | 2026-12-08T15:25:37Z |
+| N-1127-perf-codex-capture-poll | accepted | - | - | 2026-12-08T15:25:37Z |
+| N-1127-perf-w3-1b-remote-sysinfo | accepted | - | - | 2026-12-08T15:25:37Z |
+| N-1127-perf-pty-output-batch | accepted | - | - | 2026-12-08T15:25:37Z |
+| N-1124-agentsend-status-dispatch | queued | - | - | 2026-12-08T15:12:03Z |
+| N-1124-overview-input-memory | queued | - | - | 2026-12-08T15:12:03Z |
+| N-1124-agentsend-image-paste | queued | - | - | 2026-12-08T15:12:03Z |
+| N-1208-hero-widget-modal | accepted | - | - | 2026-12-08T15:25:39Z |
 
 ## 近 14 天已发布
 
 | 包 | commit | 时间 |
 |---|---|---|
+| F-1123-commontext-create-send | - | 2026-12-08T15:32:20Z |
+| N-1124-agentsend-false-fail | - | 2026-12-08T15:32:20Z |
+| N-1207-newtab-black-main-v2 | - | 2026-12-08T15:32:20Z |
+| N-1207-newtab-black-boot-v2 | - | 2026-12-08T15:32:20Z |
+| N-1208-tab-flicker-throttling-v3 | - | 2026-12-08T15:32:20Z |
+| F-1123-agentsend-submit-budget | - | 2026-12-08T15:32:19Z |
 | F-1116-hero-identity-inject | - | 2026-11-28T13:27:17Z |
 | N-1119-hero-header-dup-emoji | - | 2026-11-28T13:26:34Z |
 | F-1118-hero-header-display | - | 2026-11-25T03:47:14Z |

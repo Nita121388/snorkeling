@@ -4,7 +4,8 @@ title: "看板 agent 卡与列表融合：会话方块条共用组件 + 移除�
 type: fix-small
 priority: P2
 severity: S2
-status: open
+solution: fixed
+status: accepted
 origin: internal
 source: "2026-11-24T08:46:02Z"
 task: 11-24-overview-agent-card-fuse
@@ -13,8 +14,8 @@ touch: [frontend/app/session-overview/**, frontend/i18n/locales/**, scripts/veri
 rollback: null
 budget: {minutes: 150, retries: 2}
 releaseCandidate: false
+score: {value: 4, by: nita, at: "2026-12-08T15:25:37Z", note: "��真机项按 2026-12-08 指示留在后续实机复核"}
 createdAt: "2026-11-24T08:46:02Z"
-feature: overview-fusion
 ---
 
 # 看板 agent 卡与列表融合：会话方块条共用组件 + 移除恢复 icon

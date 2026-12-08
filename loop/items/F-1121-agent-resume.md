@@ -3,7 +3,7 @@ id: F-1121-agent-resume
 title: "ACS：agent resume（按会话恢复 agent 块）+ session mark"
 type: arch
 priority: P1
-status: open
+status: accepted
 origin: self
 source: "nita 2026-11-21 布置：外部 agent 需要能查询筛选会话、恢复会话、给会话补充信息；本包 = 恢复会话 + marked 写入口"
 task: 11-21-agent-resume
@@ -12,8 +12,8 @@ touch: [pkg/wshrpc/wshrpctypes.go, pkg/wshrpc/wshclient/wshclient.go, pkg/wshrpc
 rollback: null
 budget: {minutes: 480, retries: 2}
 releaseCandidate: false
+score: {value: 4, by: nita, at: "2026-12-08T15:25:33Z", note: "��真机项按 2026-12-08 指示留在后续实机复核"}
 createdAt: "2026-11-21T14:55:10Z"
-feature: acs
 ---
 
 # ACS：agent resume（按会话恢复 agent 块）+ session mark

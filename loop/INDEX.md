@@ -2,15 +2,15 @@
 
 # 工作项索引
 
-> 生成于 2026-12-08T13:04:10Z · 真相源 `loop/items/*.md`（人写）+ `loop/gates.json`（机器写）
+> 生成于 2026-12-08T15:35:00Z · 真相源 `loop/items/*.md`（人写）+ `loop/gates.json`（机器写）
 
 ## P0（16）
 
 - [x] `N-1105-loop-ledger` — loop 台账骨架 + 门引擎 · arch · internal · 方案（G6）待办
-- [ ] `F-1123-agentsend-submit-budget` — 提交确认按时间预算退避（45s 次数上限绕过 180s/600s 预算）+ 派发回执不许掩盖未确认 · bug · self · 门已清
-- [ ] `F-1123-commontext-create-send` — CommonText 新建 agent 发送丢失：create 路径改走后端 agentsend（提交确认+补回车） · bug · self · 门已清
-- [ ] `N-1207-newtab-black-main-v2` — 新开/冷 Tab 黑屏：主进程视图生命周期（僵尸视图清理 + 离屏就绪再上屏 + 生产初始化硬超时 + 崩溃自愈） · bug · self · 门已清
-- [ ] `N-1208-tab-flicker-throttling-v3` — 修复 146 切换/新开 Tab 偶发闪黑：去掉动态后台节流切换 + Windows 原生遮挡开关 · bug · self · 门已清
+- [x] `F-1123-agentsend-submit-budget` — 提交确认按时间预算退避（45s 次数上限绕过 180s/600s 预算）+ 派发回执不许掩盖未确认 · bug · self · 门已清
+- [x] `F-1123-commontext-create-send` — CommonText 新建 agent 发送丢失：create 路径改走后端 agentsend（提交确认+补回车） · bug · self · 门已清
+- [x] `N-1207-newtab-black-main-v2` — 新开/冷 Tab 黑屏：主进程视图生命周期（僵尸视图清理 + 离屏就绪再上屏 + 生产初始化硬超时 + 崩溃自愈） · bug · self · 门已清
+- [x] `N-1208-tab-flicker-throttling-v3` — 修复 146 切换/新开 Tab 偶发闪黑：去掉动态后台节流切换 + Windows 原生遮挡开关 · bug · self · 门已清
 - [ ] `N-1126-perf-w0-1-mem-leaks` — Wave 0-1: 修 TermWrap 销毁定时器泄漏、emain Tab 缓存 LRU 比较器与离屏 setBounds 短路 · bug · self · 门已清
 - [ ] `N-1126-perf-w0-2-ws-router` — Wave 0-2: 修 WebSocket 写 deadline 假断连、WshRpcProxy 并发关闭 panic 与 WshRouter 泄漏 · bug · self · 门已清
 - [ ] `N-1126-perf-w0-3-preload-hooklog` — Wave 0-3: 关闭 hover 幽灵隐藏 Tab 预加载并给 agentstatus hook 日志加 5MB 轮转 · bug · self · 门已清
@@ -31,7 +31,7 @@
 - [ ] `F-1106-agent-card-chip-title` — Agent 卡片统一：状态 chip 收口 + 运行时长 + 标题编辑 · feature · self · 门已清
 - [ ] `N-1105-cleanup-46to22` — 清账：活跃任务 46 → ≤22（归档清单须人工过） · arch · internal · 器具（G2）待办
 - [x] `F-1106-move-block-tab-menu` — Move Block to Tab：菜单 4→1 条 + 弹窗内新建 / 每行双图标动作 · feature · self · 合规（G5）待办
-- [ ] `N-1124-agentsend-false-fail` — Overview 发送已成功却显示发送失败（客户端超时预算 + 超时误映射 + 重复投递） · bug · internal · 门已清
+- [x] `N-1124-agentsend-false-fail` — Overview 发送已成功却显示发送失败（客户端超时预算 + 超时误映射 + 重复投递） · bug · internal · 门已清
 - [ ] `F-1205-newtab-visible` — Overview 新建 Tab 立即标记「本次已打开」：不激活也在 Tab 栏与 Overview 可见 · fix-small · self · 门已清
 - [x] `N-1118-detail-scope-threading` — 会话详情弹窗/详情块丢失 connection 与 origin，Detail 回落本机 manager · bug · self · 门已清
 - [x] `N-1118-header-note-origin` — 标题缓存缺 origin 维度：外部 dump 会话的 Header 退化为 Session Details，写操作落错库 · bug · self · 门已清
@@ -62,7 +62,7 @@
 - [ ] `F-1116-commontext-sync-ws-push` — CommonText 同步实时推送：WebSocket rev 通知 + 保存即触发 + timer 兜底 · arch · self · 方案（G6）待办
 - [x] `F-1116-hero-identity-inject` — Hero 登场身份注入：据点根级 AGENTS.md 带 CHARTER 摘要 · arch · self · 方案（G6）待办
 - [ ] `F-1117-overview-card-props` — Overview agent 卡面显示 Note/Tags/自定义属性（含状态） · feature · internal · 门已清
-- [ ] `F-1120-overview-add-agent-card` — Overview 看板 Tab 下新建 Agent 卡（＋ 入口 + New Agent 同款居中弹窗） · redesign · self · 需求（G1）待办
+- [ ] `F-1120-overview-add-agent-card` — Overview 看板 Tab 下新建 Agent 卡（＋ 入口 + New Agent 同款居中弹窗） · redesign · self · 原型（G3）待办
 - [ ] `F-1121-agent-resume` — ACS：agent resume（按会话恢复 agent 块）+ session mark · arch · self · 方案（G6）待办
 - [ ] `F-1122-overview-card-send` — Overview 列表卡展开 + composer 发送（派发/等回复/失败原地重试） · feature · self · 门已清
 - [ ] `F-1122-overview-tab-grouping` — Overview Tab 分组 tab-first 化：组不消失 + 未打开灰行 + 批量取块骨架 · feature · self · 门已清
@@ -89,7 +89,7 @@
 - [ ] `N-1130-antigravity-cli-parity` — Antigravity CLI (agy) 升格一等公民（启动/模型/hooks.json 状态/--conversation 恢复/Logo） · feature · self · 门已清
 - [ ] `N-1130-opencode-status-model` — OpenCode 实时状态 Hook（Windows 路径与事件补齐）+ 模型识别（model.json + 运行态模型） · feature · self · 门已清
 - [ ] `N-1207-tab-content-width` — Tab 宽度按内容分档：无 Agent 内容的 Tab 不再占满档位宽 · bug · self · 门已清
-- [ ] `N-1207-newtab-black-boot-v2` — 新开/冷 Tab 黑屏：前端初始化容错（字体去阻塞 + 可见性先于 wave-ready + BadgeAutoClearing 判空 + 后端读取超时） · bug · self · 门已清
+- [x] `N-1207-newtab-black-boot-v2` — 新开/冷 Tab 黑屏：前端初始化容错（字体去阻塞 + 可见性先于 wave-ready + BadgeAutoClearing 判空 + 后端读取超时） · bug · self · 门已清
 - [ ] `N-1120-property-status-to-select` — 属性 status 类型彻底退役（数据迁移 status→select + 改类型浮层修复） · bug · self · 门已清
 - [ ] `N-1201-term-header-init-start` — agent 块 header 图标 init 态退化为重启入口：点击前复核 controller 状态 + 首次拉取补 catch + 重连补拉 · bug · self · 门已清
 - [ ] `F-1113-persona-sync-r1` — A5 跨机同步 v1：rootdir 单仓 + gitignore + rebuild + journal 冲突合并 · feature · self · 门已清
@@ -98,7 +98,7 @@
 - [ ] `F-1113-persona-relocate-r1` — A5.5 rootdir 设置 + relocate + journal 轮转 + 容量三项 · feature · self · 门已清
 - [ ] `N-1119-prop-ui-add-option` — UI 属性新值自动追加候选（select/status/multi_select，scope 门禁） · fix-small · self · 门已清
 - [ ] `F-1113-persona-roster-r1` — A4 人设名册 Block persona://（列表/详情 + 登场复用） · feature · self · 门已清
-- [ ] `N-1119-scheduled-task-agent` — 定时任务 agent 化：CLI/MCP 创建 + headless/建块双模式 + 启动补跑 · feature · self · 需求（G1）待办
+- [ ] `N-1119-scheduled-task-agent` — 定时任务 agent 化：CLI/MCP 创建 + headless/建块双模式 + 启动补跑 · feature · self · 器具（G2）待办
 - [ ] `F-1113-persona-create-ui-r2` — A2 创建向导：两步向导 + 三入口 + 同源文件树预览 · feature · self · 门已清
 
 ## P2（45）
@@ -109,11 +109,11 @@
 - [ ] `N-1117-conn-typeahead-row-rail-r3` — 连接下拉：右栏图标居右对齐 + hover 一键复制 + 使用次数排序 + 打开时加载骨架 · fix-small · self · 门已清
 - [ ] `N-1124-overview-agent-fuse` — 看板 agent 卡与列表融合：会话方块条共用组件 + 移除恢复 icon · fix-small · internal · 门已清
 - [ ] `N-1124-schedtask-entry-fix` — 定时任务入口回归右侧 widget + 弹窗版式对齐 CommonText（11-24-schedtask-entry-fix） · fix-small · self · 门已清
-- [ ] `N-1127-perf-codex-capture-poll` — Wave 3-1d: Codex 会话捕捉 29 分钟轮询每次重读解析全部 rollout jsonl → 退出取消 + mtime 缓存 · bug · self · 器具（G2）待办
-- [ ] `N-1127-perf-pty-output-batch` — Wave 3-1c: PTY 4KB read 直发 base64 广播 → 32KB 缓冲 + 4-8ms 合批 · bug · self · 器具（G2）待办
+- [ ] `N-1127-perf-codex-capture-poll` — Wave 3-1d: Codex 会话捕捉 29 分钟轮询每次重读解析全部 rollout jsonl → 退出取消 + mtime 缓存 · bug · self · 门已清
+- [ ] `N-1127-perf-pty-output-batch` — Wave 3-1c: PTY 4KB read 直发 base64 广播 → 32KB 缓冲 + 4-8ms 合批 · bug · self · 门已清
 - [ ] `N-1127-perf-tab-queue-decouple` — 冷切 Tab 队列解耦：先锁 6 项竞态单测，再开 action-queue / wave-ready 解耦开关（可回滚） · bug · self · 门已清
 - [ ] `N-1127-perf-vcs-git-fanout` — Wave 3-1e: VCS 单仓 5-8 次串行 git 进程 + .git 内试探 svn info → 合并 porcelain=2 --branch + 并发池 + 跳过 svn · bug · self · 门已清
-- [ ] `N-1127-perf-w3-1b-remote-sysinfo` — Wave 3-1b: 远端 sysinfo 订阅状态转发 RPC（main → connserver，砍掉远端每秒无条件采集） · bug · self · 器具（G2）待办
+- [ ] `N-1127-perf-w3-1b-remote-sysinfo` — Wave 3-1b: 远端 sysinfo 订阅状态转发 RPC（main → connserver，砍掉远端每秒无条件采集） · bug · self · 门已清
 - [ ] `N-1206-connmonitor-activity-clock` — 修复既有红：MakeConnMonitor 创建时不初始化活动时钟（测试契约与实现不一致） · bug · self · 门已清
 - [x] `F-1118-hero-header-display` — Hero Block Header 显示 Hero 名而非据点哈希路径 · bug · self · 门已清
 - [ ] `F-1118-tab-collapse-active` — Tab 收起激活 Tab：收起并切走 · feature · internal · 门已清
@@ -123,7 +123,7 @@
 - [ ] `F-1207-overview-gate-ui` — Agent TUI 启动门 Pack 4：Overview 前端 waiting_user 展示 + [跳去终端]/[复制诊断给 Agent]/[已处理，立即发送] + 中英 i18n · feature · self · 门已清
 - [ ] `F-1207-tab-shot` — wsh tab shot：整 Tab 截图（外部 agent 留证） · feature · self · 门已清
 - [ ] `F-1209-web-block-tab-title` — Web Block 显示网页 Logo + 网页标题（含 Tab 化） · feature · self · 需求（G1）待办
-- [ ] `N-1109-overview-board-chip-polish` — Overview 看板 chip 美化（A：去描边胶囊化） · redesign · self · 需求（G1）待办
+- [ ] `N-1109-overview-board-chip-polish` — Overview 看板 chip 美化（A：去描边胶囊化） · redesign · self · 原型（G3）待办
 - [ ] `N-1109-overview-board-empty-status-label` — Overview 看板：无状态 agent 卡渲染空状态标签 · bug · self · 门已清
 - [ ] `N-1113-commontext-editor-collapse` — CommonText 弹窗：Editor 快捷收起 + 属性列表默认折叠 · bug · self · 门已清
 - [ ] `N-1114-commontext-draft-autosave` — CommonText Editor 文本持久草稿自动保存 · fix-small · self · 门已清
@@ -134,23 +134,23 @@
 - [x] `N-1119-hero-header-dup-emoji` — Hero Block Header 去重：保留左上 emoji，胶囊 Hero 名去掉 emoji · fix-small · self · 门已清
 - [ ] `N-1123-hero-group-emoji` — AISessions Hero 折叠组头只留 emoji（不画 fa-folder/folder-open） · fix-small · self · 门已清
 - [ ] `N-1123-schedtask-modal` — 定时任务管理面弹窗化（CommonText 同款 chrome，入口改工具栏按钮，不再建块） · feature · self · 门已清
-- [ ] `N-1124-agentsend-status-dispatch` — Agent 卡常驻发送状态 + 异步派发回执可见（292/aaaa 事故根因） · feature · internal · 需求（G1）待办
+- [ ] `N-1124-agentsend-status-dispatch` — Agent 卡常驻发送状态 + 异步派发回执可见（292/aaaa 事故根因） · feature · internal · 门已清
 - [ ] `N-1124-folder-index-badges-3` — 文件夹索引徽标（实验插件）：index.md 状态表 + badges.js 脚本源 + Agent 定向刷新 Block · feature · self · 门已清
 - [ ] `N-1124-idxbadges-agent-surface` — 索引徽标的 agent 发现面：wsh block refresh + agent guide 能力条目 · feature · self · 门已清
 - [ ] `N-1124-idxbadges-decoration-protocol` — 目录装饰协议 v2：词表泛化（icon/labelColor/hidden/order）+ 自定义状态注册表 + 脚本全树上下文 · feature · self · 门已清
 - [ ] `N-1124-overview-agent-logo-only3` — Overview 看板 Agent 卡 provider 只显品牌 logo（无 logo 回退文字） · fix-small · internal · 门已清
-- [ ] `N-1124-overview-input-memory` — Overview 输入记忆：新建弹窗记住 agent 类型 + composer 草稿持久化 + 存 CommonText icon · feature · internal · 需求（G1）待办
+- [ ] `N-1124-overview-input-memory` — Overview 输入记忆：新建弹窗记住 agent 类型 + composer 草稿持久化 + 存 CommonText icon · feature · internal · 门已清
 - [ ] `N-1201-emoji-alias-surface` — Emoji 搜索词外部可写：aliases 后端化 + wsh emoji alias + MCP 四工具 + 前端换源迁移 · feature · self · 门已清
 - [ ] `N-1208-agent-error-message-ui` — agent 报错原文透出：chip tooltip + Overview 报错卡片一行摘要 + reply-agent-error 映射 · bug · internal · 门已清
 - [ ] `N-1208-agentjoin-inline-tab` — 外部 agent 建块接入内联 Tab 组（--join <blockid>） · feature · self · 门已清
-- [ ] `N-1208-hero-widget-modal` — Hero widget 点击改为名册弹窗（CommonText 同款 chrome） · feature · self · 需求（G1）待办
+- [ ] `N-1208-hero-widget-modal` — Hero widget 点击改为名册弹窗（CommonText 同款 chrome） · feature · self · 门已清
 - [ ] `N-1208-tab-fit-height` — Tab 收口：宽度按名字实测 + 药丸/图标统一 24px 高 · bug · self · 门已清
 - [ ] `F-1109-agent-block-launch` — Agent Block 程序化创建：wsh agent launch + MCP 工具 · feature · internal · 需求（G1）待办
 - [ ] `F-1118-agent-block-send` — Agent Block 发送文本：wsh agent send + launch --send + TUI 就绪判定 · feature · internal · 需求（G1）待办
-- [ ] `N-1119-emoji-p0` — Emoji 偏好 P0：后端地基（NormalizeEmoji + 两表 + 偏好 UPSERT + 推荐器纯函数） · arch · self · 需求（G1）待办
+- [ ] `N-1119-emoji-p0` — Emoji 偏好 P0：后端地基（NormalizeEmoji + 两表 + 偏好 UPSERT + 推荐器纯函数） · arch · self · 器具（G2）待办
 
 ## P3（3）
 
-- [ ] `N-1124-agentsend-image-paste` — Overview composer 支持粘贴图片（落盘 + markdown 引用） · feature · internal · 需求（G1）待办
+- [ ] `N-1124-agentsend-image-paste` — Overview composer 支持粘贴图片（落盘 + markdown 引用） · feature · internal · 门已清
 - [ ] `N-1207-block-shot-single-rect` — block shot：单块 Tab 截图回退整容器矩形的 bug 修复 · bug · self · 门已清
 - [ ] `N-1208-pi-error-hook-polish` — pi 报错扩展：修复多轮 Turn 1 成功后 Turn 2 报错且缺 outcome 的漏报，以及早返回日志耗时 · fix-small · self · 门已清

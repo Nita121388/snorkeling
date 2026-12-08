@@ -4,7 +4,8 @@ title: "wsh CLI 接线 bug：session emoji 命令组不可达（init() 漏 AddCo
 type: bug
 priority: P1
 severity: S2
-status: open
+solution: fixed
+status: accepted
 origin: self
 source: "nita 2026-11-20 布置：0.0.132 已装二进制 strings 可见 emoji 文案但 wsh session emoji 返回 unknown command"
 task: 11-20-wsh-session-emoji-unwired
@@ -13,8 +14,8 @@ touch: [cmd/wsh/cmd/wshcmd-session.go, cmd/wsh/cmd/wshcmd-session_test.go, loop/
 rollback: null
 budget: {minutes: 60, retries: 2}
 releaseCandidate: false
+score: {value: 4, by: nita, at: "2026-12-08T15:25:31Z", note: "��真机项按 2026-12-08 指示留在后续实机复核"}
 createdAt: "2026-11-20T00:45:31Z"
-feature: emoji-pref
 ---
 
 # wsh CLI 接线 bug：session emoji 命令组不可达（init() 漏 AddCommand）

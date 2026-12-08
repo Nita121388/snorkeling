@@ -4,7 +4,8 @@ title: "修复：Overview「＋新建 Agent」编辑框不支持粘贴图片（�
 type: fix-small
 priority: P1
 severity: S2
-status: open
+solution: fixed
+status: accepted
 origin: self
 source: "nita 2026-12-07 提问「新建 agent 编辑框还是不支持粘贴图片？」；核查确认弹窗 textarea 无 onPaste（卡片发送框已支持，N-1124-agentsend-image-paste）"
 task: 12-07-overview-add-agent-image-paste
@@ -13,6 +14,7 @@ touch: [frontend/app/session-overview/overview-add-agent-modal.tsx, frontend/app
 rollback: null
 budget: {minutes: 45, retries: 2}
 releaseCandidate: false
+score: {value: 4, by: nita, at: "2026-12-08T15:25:33Z", note: "��真机项按 2026-12-08 指示留在后续实机复核"}
 createdAt: "2026-12-07T02:04:48Z"
 ---
 

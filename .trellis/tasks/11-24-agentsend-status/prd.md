@@ -1,3 +1,5 @@
+> **Confirmed: 2026-12-08 @nita**
+
 # PRD：Agent 卡常驻发送状态 + 异步派发可追溯
 
 > 父任务 `11-24-overview-agent-batch`。需求 R6/R7，方案 `../11-24-overview-agent-batch/design.md` §4/§6，步骤 `implement.md` P2.3/P4。

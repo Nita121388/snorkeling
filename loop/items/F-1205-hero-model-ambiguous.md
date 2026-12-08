@@ -4,7 +4,8 @@ title: "Hero/定时任务的裸模型名在多 provider 认证下登场直接失
 type: bug
 priority: P2
 severity: S2
-status: open
+solution: fixed
+status: accepted
 origin: self
 source: "2026-12-05T08:30:09Z"
 task: 12-05-f-1205-hero-model-ambiguous
@@ -13,6 +14,7 @@ touch: [pkg/hero/, cmd/wsh/cmd/wshcmd-hero.go, cmd/wsh/cmd/wshcmd-scheduledtask.
 rollback: null
 budget: {minutes: 40, retries: 2}
 releaseCandidate: false
+score: {value: 4, by: nita, at: "2026-12-08T15:25:36Z", note: "��真机项按 2026-12-08 指示留在后续实机复核"}
 createdAt: "2026-12-05T08:30:09Z"
 ---
 

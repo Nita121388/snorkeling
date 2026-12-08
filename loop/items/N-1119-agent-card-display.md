@@ -4,7 +4,8 @@ title: "Agent 卡片：模型新鲜度与供应商拆分 + 标题来源短标记
 type: bug
 priority: P1
 severity: S3
-status: open
+solution: fixed
+status: accepted
 origin: self
 source: "nita 2026-11-19：agent card 模型展示滞后/供应商未拆分；标题来源显示 First User Message 长串"
 task: 11-19-agent-card-model-title-display
@@ -13,8 +14,8 @@ touch: [pkg/aisessions/types.go, pkg/aisessions/manager.go, pkg/aisessions/provi
 rollback: null
 budget: {minutes: 240, retries: 2}
 releaseCandidate: false
+score: {value: 4, by: nita, at: "2026-12-08T15:25:35Z", note: "��真机项按 2026-12-08 指示留在后续实机复核"}
 createdAt: "2026-11-19T06:16:03Z"
-feature: agent-card
 ---
 
 # Agent 卡片：模型新鲜度与供应商拆分 + 标题来源短标记

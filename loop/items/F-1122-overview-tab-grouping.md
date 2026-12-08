@@ -3,7 +3,7 @@ id: F-1122-overview-tab-grouping
 title: "Overview Tab 分组 tab-first 化：组不消失 + 未打开灰行 + 批量取块骨架"
 type: feature
 priority: P1
-status: open
+status: accepted
 origin: self
 source: "nita 2026-11-22：Overview 里没打开过的 Tab 不显示（三叠加缺陷：空组被删 / 逐块串行拉取首帧空 / agentsOnly 删组）"
 task: 11-22-overview-tab-grouping
@@ -12,8 +12,8 @@ touch: [frontend/app/session-overview/overview-tab-groups.ts, frontend/app/sessi
 rollback: null
 budget: {minutes: 360, retries: 2}
 releaseCandidate: false
+score: {value: 4, by: nita, at: "2026-12-08T15:25:34Z", note: "��真机项按 2026-12-08 指示留在后续实机复核"}
 createdAt: "2026-11-22T06:39:17Z"
-feature: overview-board
 ---
 
 # Overview Tab 分组 tab-first 化：组不消失 + 未打开灰行 + 批量取块骨架

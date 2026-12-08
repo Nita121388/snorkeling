@@ -1,3 +1,5 @@
+> **Confirmed: 2026-12-08 @nita**
+
 # Overview 看板 chip 美化（A：去描边 · 胶囊化）
 
 ## Goal

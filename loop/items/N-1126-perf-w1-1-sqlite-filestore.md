@@ -4,7 +4,8 @@ title: "Wave 1-1: 三大 SQLite 库 WAL 调优、index-v2.sqlite schema 缓存�
 type: bug
 priority: P0
 severity: S2
-status: open
+solution: fixed
+status: accepted
 origin: self
 source: "2026-11-26T05:46:58Z"
 task: 11-26-perf-w1-1-sqlite-filestore
@@ -13,8 +14,8 @@ touch: [pkg/wstore/wstore_dbsetup.go, pkg/wstore/wstore_dbsetup_test.go, pkg/fil
 rollback: null
 budget: {minutes: 45}
 releaseCandidate: false
+score: {value: 4, by: nita, at: "2026-12-08T15:25:30Z", note: "��真机项按 2026-12-08 指示留在后续实机复核"}
 createdAt: "2026-11-26T05:46:58Z"
-feature: perf-hardening
 ---
 
 # Wave 1-1: 三大 SQLite 库 WAL 调优、index-v2.sqlite schema 缓存、filestore 刷盘容错与防竞争、jobcontroller/filewatcher 减锁

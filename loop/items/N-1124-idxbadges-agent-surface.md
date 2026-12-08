@@ -3,7 +3,7 @@ id: N-1124-idxbadges-agent-surface
 title: "索引徽标的 agent 发现面：wsh block refresh + agent guide 能力条目"
 type: feature
 priority: P2
-status: open
+status: accepted
 origin: self
 source: "nita 2026-11-24 会话拍板「ok go on」：先 B（发现面）后 A（装饰词表泛化）；guide 与 install-skill 共用同一张表"
 task: 11-24-idxbadges-agent-surface
@@ -12,8 +12,8 @@ touch: [cmd/wsh/cmd/wshcmd-block.go, cmd/wsh/cmd/wshcmd-block-refresh.go, cmd/ws
 rollback: null
 budget: {minutes: 90, retries: 2}
 releaseCandidate: false
+score: {value: 4, by: nita, at: "2026-12-08T15:25:39Z", note: "��真机项按 2026-12-08 指示留在后续实机复核"}
 createdAt: "2026-11-24T03:28:21Z"
-feature: folder-index-badges
 ---
 
 # 索引徽标的 agent 发现面：wsh block refresh + agent guide 能力条目

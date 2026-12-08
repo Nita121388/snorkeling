@@ -3,7 +3,7 @@ id: F-1207-tab-shot
 title: "wsh tab shot：整 Tab 截图（外部 agent 留证）"
 type: feature
 priority: P2
-status: open
+status: accepted
 origin: self
 source: "2026-12-07T06:24:54Z"
 task: 12-07-f-1207-tab-shot
@@ -12,6 +12,7 @@ touch: [pkg/wshrpc/wshrpctypes.go, pkg/wshrpc/wshclient/wshclient.go, pkg/wshrpc
 rollback: null
 budget: {minutes: 180, retries: 2}
 releaseCandidate: false
+score: {value: 4, by: nita, at: "2026-12-08T15:25:38Z", note: "��真机项按 2026-12-08 指示留在后续实机复核"}
 createdAt: "2026-12-07T06:24:54Z"
 ---
 

@@ -3,7 +3,7 @@ id: F-1117-overview-card-props
 title: "Overview agent 卡面显示 Note/Tags/自定义属性（含状态）"
 type: feature
 priority: P1
-status: open
+status: accepted
 origin: internal
 source: "2026-11-17T07:43:27Z"
 task: 11-17-overview-agent-card-props
@@ -12,8 +12,8 @@ touch: [frontend/app/session-overview/overview-board-model.ts, frontend/app/sess
 rollback: null
 budget: {minutes: 90, retries: 1}
 releaseCandidate: false
+score: {value: 4, by: nita, at: "2026-12-08T15:25:33Z", note: "��真机项按 2026-12-08 指示留在后续实机复核"}
 createdAt: "2026-11-17T07:43:27Z"
-feature: overview-board
 ---
 
 # Overview agent 卡面显示 Note/Tags/自定义属性（含状态）

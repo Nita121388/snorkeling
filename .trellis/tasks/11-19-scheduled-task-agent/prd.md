@@ -1,3 +1,5 @@
+> **Confirmed: 2026-12-08 @nita**
+
 # 定时任务 + Agent Block：agent 可创建、可选建块/不建块、没运行时补跑
 
 ## Goal

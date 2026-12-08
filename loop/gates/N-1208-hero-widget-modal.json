@@ -7,5 +7,11 @@
     "ok": true,
     "executedAt": "2026-12-08T11:54:00Z",
     "by": "compliance"
+  },
+  "g1": {
+    "at": "2026-12-08T15:11:20Z",
+    "by": "nita",
+    "verdict": "confirmed",
+    "prdHash": "e3777edb16fe"
   }
 }

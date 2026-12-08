@@ -3,7 +3,7 @@ id: F-1207-overview-gate-ui
 title: "Agent TUI 启动门 Pack 4：Overview 前端 waiting_user 展示 + [跳去终端]/[复制诊断给 Agent]/[已处理，立即发送] + 中英 i18n"
 type: feature
 priority: P2
-status: open
+status: accepted
 origin: self
 source: "nita 2026-12-07 指令：design/plans/agent-tui-startup-gate-and-control-2026-12-07.md §5 Pack 4；复用现有 SendStatusChip / card composer / jumpToOverviewBlock / AgentDispatchDiagnosticCommand"
 task: 12-07-f-1207-overview-gate-ui
@@ -12,6 +12,7 @@ touch: [frontend/app/session-overview/overview-card-send.ts, frontend/app/sessio
 rollback: null
 budget: {minutes: 180, retries: 2}
 releaseCandidate: false
+score: {value: 4, by: nita, at: "2026-12-08T15:25:38Z", note: "��真机项按 2026-12-08 指示留在后续实机复核"}
 createdAt: "2026-12-07T15:13:34Z"
 ---
 

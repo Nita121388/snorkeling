@@ -4,7 +4,8 @@ title: "Wave 3-1e: VCS 单仓 5-8 次串行 git 进程 + .git 内试探 svn info
 type: bug
 priority: P2
 severity: S2
-status: open
+solution: fixed
+status: accepted
 origin: self
 source: "HANDOFF.md 遗留 follow-up 3"
 task: null
@@ -13,8 +14,8 @@ touch: [pkg/wshrpc/wshremote/vcs.go, pkg/wshrpc/wshremote/vcs_fanout_test.go]
 rollback: null
 budget: {minutes: 120}
 releaseCandidate: false
+score: {value: 4, by: nita, at: "2026-12-08T15:25:37Z", note: "��真机项按 2026-12-08 指示留在后续实机复核"}
 createdAt: "2026-11-27T01:25:18Z"
-feature: perf-hardening
 ---
 
 # Wave 3-1e: VCS 单仓 5-8 次串行 git 进程 + .git 内试探 svn info → 合并 porcelain=2 --branch + 并发池 + 跳过 svn

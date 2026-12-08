@@ -1,3 +1,5 @@
+> **Confirmed: 2026-12-08 @nita**
+
 # AISessions emoji 偏好：推荐、异步补充与来源标记
 
 ## Goal

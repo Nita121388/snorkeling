@@ -1,3 +1,5 @@
+> **Confirmed: 2026-12-08 @nita**
+
 # Overview 看板 Tab 下新建 Agent 卡
 
 ## Goal

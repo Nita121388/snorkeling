@@ -4,7 +4,8 @@ title: "agent 报错原文透出：chip tooltip + Overview 报错卡片一行摘
 type: bug
 priority: P2
 severity: S3
-status: open
+solution: fixed
+status: accepted
 origin: internal
 source: "nita 2026-12-08：pi 报错只显示干瘪 Error，看不到原因；waitForReply 明确报错被前端显示成 timeout。设计 design/plans/pi-runtime-error-detection-2026-12-08.md §3.3.2 + §3.4（已拍板选 A + 选 1）；本包 = §4 Pack B（接 Pack A 后端事实）"
 task: 12-08-agent-error-message-ui
@@ -13,6 +14,7 @@ touch: [frontend/app/agent-status/agent-status-derive.ts, frontend/app/agent-sta
 rollback: null
 budget: {minutes: 120, retries: 2}
 releaseCandidate: false
+score: {value: 4, by: nita, at: "2026-12-08T15:25:39Z", note: "��真机项按 2026-12-08 指示留在后续实机复核"}
 createdAt: "2026-12-08T04:15:24Z"
 ---
 

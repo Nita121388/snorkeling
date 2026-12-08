@@ -4,7 +4,8 @@ title: "AISessions Hero 折叠组头只留 emoji（不画 fa-folder/folder-open�
 type: fix-small
 priority: P2
 severity: S3
-status: open
+solution: fixed
+status: accepted
 origin: self
 source: "nita 2026-11-23 15:11 布置、当晚拍板：Hero 折叠栏只留 emoji；普通项目组不变"
 task: 11-23-hero-group-emoji
@@ -13,8 +14,8 @@ touch: [frontend/app/view/aisessions/session-group.tsx, frontend/app/view/aisess
 rollback: null
 budget: {minutes: 90, retries: 2}
 releaseCandidate: false
+score: {value: 4, by: nita, at: "2026-12-08T15:25:38Z", note: "��真机项按 2026-12-08 指示留在后续实机复核"}
 createdAt: "2026-11-23T11:17:37Z"
-feature: hero-identity
 ---
 
 # AISessions Hero 折叠组头只留 emoji（不画 fa-folder/folder-open）

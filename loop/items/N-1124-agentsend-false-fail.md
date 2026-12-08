@@ -4,7 +4,8 @@ title: "Overview 发送已成功却显示发送失败（客户端超时预算 + 
 type: bug
 priority: P1
 severity: S1
-status: open
+solution: fixed
+status: released
 origin: internal
 source: "2026-11-24T08:45:55Z"
 task: 11-24-agentsend-false-fail
@@ -13,8 +14,8 @@ touch: [frontend/app/session-overview/**, frontend/i18n/locales/**, scripts/veri
 rollback: null
 budget: {minutes: 90, retries: 2}
 releaseCandidate: false
+score: {value: 4, by: nita, at: "2026-12-08T15:25:31Z", note: "��真机项按 2026-12-08 指示留在后续实机复核"}
 createdAt: "2026-11-24T08:45:55Z"
-feature: agentsend
 ---
 
 # Overview 发送已成功却显示发送失败（客户端超时预算 + 超时误映射 + 重复投递）

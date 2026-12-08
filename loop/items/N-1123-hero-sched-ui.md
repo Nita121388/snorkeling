@@ -3,7 +3,7 @@ id: N-1123-hero-sched-ui
 title: "Hero 定时执行前端：任务编辑弹窗 hero 选择器 + Overview 独立「定时任务」区"
 type: feature
 priority: P1
-status: open
+status: accepted
 origin: self
 source: "nita 2026-11-23 15:11 布置、当晚拍板：Overview 用独立定时任务展示区（不挂在 hero 卡上）"
 task: 11-23-hero-sched-ui
@@ -12,8 +12,8 @@ touch: [frontend/app/session-overview/**, frontend/app/modals/scheduledtaskedito
 rollback: null
 budget: {minutes: 240, retries: 2}
 releaseCandidate: false
+score: {value: 4, by: nita, at: "2026-12-08T15:25:35Z", note: "��真机项按 2026-12-08 指示留在后续实机复核"}
 createdAt: "2026-11-23T11:17:09Z"
-feature: hero-scheduler
 ---
 
 # Hero 定时执行前端：任务编辑弹窗 hero 选择器 + Overview 独立「定时任务」区

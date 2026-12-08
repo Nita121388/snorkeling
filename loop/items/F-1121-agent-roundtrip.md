@@ -3,7 +3,7 @@ id: F-1121-agent-roundtrip
 title: "ACS：agent roundtrip（send --wait-reply 等回合完成收回复）+ session wait"
 type: arch
 priority: P1
-status: open
+status: accepted
 origin: self
 source: "nita 2026-11-21 追问：多 agent 之间怎么通信；本包补「等回合完成」原语"
 task: 11-21-agent-roundtrip
@@ -12,8 +12,8 @@ touch: [pkg/wshrpc/wshrpctypes.go, pkg/wshrpc/wshclient/wshclient.go, pkg/wshrpc
 rollback: null
 budget: {minutes: 480, retries: 2}
 releaseCandidate: false
+score: {value: 4, by: nita, at: "2026-12-08T15:25:36Z", note: "��真机项按 2026-12-08 指示留在后续实机复核"}
 createdAt: "2026-11-21T14:57:00Z"
-feature: acs
 ---
 
 # ACS：agent roundtrip（send --wait-reply 等回合完成收回复）+ session wait

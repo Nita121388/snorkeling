@@ -3,7 +3,7 @@ id: F-1111-agent-property-scope
 title: "Agent 卡片属性：范围三选一 + 表单美化 + 外部操作支持"
 type: feature
 priority: P1
-status: open
+status: accepted
 origin: self
 source: "2026-11-11T01:11:32Z"
 task: 11-11-agent-property-scope
@@ -12,8 +12,8 @@ touch: [pkg/wconfig/settingsconfig.go, pkg/agentdata/patch.go, pkg/wshrpc/wshrpc
 rollback: null
 budget: {minutes: 240, retries: 2}
 releaseCandidate: false
+score: {value: 4, by: nita, at: "2026-12-08T15:25:33Z", note: "��真机项按 2026-12-08 指示留在后续实机复核"}
 createdAt: "2026-11-11T01:11:32Z"
-feature: property-scope
 ---
 
 # Agent 卡片属性：范围三选一 + 表单美化 + 外部操作支持

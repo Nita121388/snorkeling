@@ -4,7 +4,8 @@ title: "Wave 0-3: 关闭 hover 幽灵隐藏 Tab 预加载并给 agentstatus hook
 type: bug
 priority: P0
 severity: S2
-status: open
+solution: fixed
+status: accepted
 origin: self
 source: "2026-11-26T04:55:21Z"
 task: 11-26-perf-w0-3-preload-hooklog
@@ -13,8 +14,8 @@ touch: [frontend/app/workspace/workspace.tsx, frontend/app/workspace/preload-tab
 rollback: null
 budget: {minutes: 30}
 releaseCandidate: false
+score: {value: 4, by: nita, at: "2026-12-08T15:25:30Z", note: "��真机项按 2026-12-08 指示留在后续实机复核"}
 createdAt: "2026-11-26T04:55:21Z"
-feature: perf-hardening
 ---
 
 # Wave 0-3: 关闭 hover 幽灵隐藏 Tab 预加载并给 agentstatus hook 日志加 5MB 轮转

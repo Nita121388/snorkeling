@@ -4,7 +4,8 @@ title: "SSH wsh 安装提速 Phase 1b：WshRemoteProtocolVersion 双向兼容协
 type: bug
 priority: P1
 severity: S2
-status: open
+solution: fixed
+status: accepted
 origin: self
 source: "design/plans/ssh-wsh-install-speedup-2026-12-05.md §2 Phase 1.4（nita 2026-12-05 布置）。类型判定 bug：根因是缺陷——App 构建号自增导致所有远端每次发版全量重传；--proto 是缺陷修复的内部诊断旗标（同类于既有 -v/--json），不构成新用户面。若 nita 判定属 feature 需 G1 签字，本包建好后停下等人签"
 task: 12-06-wsh-proto-decouple
@@ -13,6 +14,7 @@ touch: [pkg/wavebase/wavebase.go, cmd/wsh/cmd/wshcmd-version.go, cmd/wsh/cmd/wsh
 rollback: "git revert <commit>; IsWshVersionUpToDate 旧签名保留为委托，老远端自然回退 semver.Compare 触发升级"
 budget: {minutes: 180, retries: 2}
 releaseCandidate: false
+score: {value: 4, by: nita, at: "2026-12-08T15:25:32Z", note: "��真机项按 2026-12-08 指示留在后续实机复核"}
 createdAt: "2026-12-06T11:36:58Z"
 ---
 

@@ -3,7 +3,7 @@ id: N-1208-hero-widget-modal
 title: "Hero widget 点击改为名册弹窗（CommonText 同款 chrome）"
 type: feature
 priority: P2
-status: open
+status: accepted
 origin: self
 source: "2026-12-08 会话：hero widget 点击不再建块，改开弹窗；HANDOFF 已记录，当时漏建包"
 task: 12-08-hero-widget-modal
@@ -12,6 +12,7 @@ touch: [frontend/app/workspace/widget-actions.ts, frontend/app/workspace/widgets
 rollback: null
 budget: {minutes: 40, retries: 2}
 releaseCandidate: false
+score: {value: 4, by: nita, at: "2026-12-08T15:25:39Z", note: "��真机项按 2026-12-08 指示留在后续实机复核"}
 createdAt: "2026-12-08T11:53:36Z"
 ---
 

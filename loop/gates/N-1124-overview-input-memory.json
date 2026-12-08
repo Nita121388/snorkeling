@@ -2,5 +2,16 @@
   "g2": {
     "redProof": "loop/red/N-1124-overview-input-memory.txt",
     "at": "2026-11-24T12:44:30Z"
+  },
+  "g1": {
+    "at": "2026-12-08T15:11:19Z",
+    "by": "nita",
+    "verdict": "confirmed",
+    "prdHash": "6a3e41e34be1"
+  },
+  "g5": {
+    "ok": true,
+    "executedAt": "2026-12-08T15:12:03Z",
+    "by": "compliance"
   }
 }

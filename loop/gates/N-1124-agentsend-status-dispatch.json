@@ -2,5 +2,16 @@
   "g2": {
     "redProof": "loop/red/N-1124-agentsend-status-dispatch.txt",
     "at": "2026-11-24T11:58:08Z"
+  },
+  "g1": {
+    "at": "2026-12-08T15:11:19Z",
+    "by": "nita",
+    "verdict": "confirmed",
+    "prdHash": "ef5644650ef7"
+  },
+  "g5": {
+    "ok": true,
+    "executedAt": "2026-12-08T15:12:03Z",
+    "by": "compliance"
   }
 }

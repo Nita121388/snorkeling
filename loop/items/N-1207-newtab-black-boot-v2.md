@@ -4,7 +4,8 @@ title: "新开/冷 Tab 黑屏：前端初始化容错（字体去阻塞 + 可见
 type: bug
 priority: P1
 severity: S1
-status: open
+solution: fixed
+status: released
 origin: self
 source: "nita 2026-12-07 布置：修复「打开新 Tab / 冷 Tab 容易黑屏」P1/P2（design/plans/new-tab-black-screen-fix-2026-12-07.md 根因 3/4/5）"
 task: 12-07-newtab-black-boot
@@ -13,6 +14,7 @@ touch: [frontend/wave.ts, frontend/app/wave/init-boot.ts, frontend/app/wave/init
 rollback: "git revert 本包 commit；新增 init-boot.ts 为纯函数模块、BadgeAutoClearing 仅做模块内搬移，回滚后回到旧 initBare/initWave 语义"
 budget: {minutes: 180, retries: 2}
 releaseCandidate: false
+score: {value: 4, by: nita, at: "2026-12-08T15:25:36Z", note: "��真机项按 2026-12-08 指示留在后续实机复核"}
 createdAt: "2026-12-07T04:05:50Z"
 ---
 

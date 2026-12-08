@@ -3,7 +3,7 @@ id: F-1207-block-send-keys
 title: "Agent TUI 启动门 Pack 3：BlockSendKeys 受控具名按键原语（agentcontrol + RPC + wsh block key + MCP snorkeling_block_keys + agentscope Launch + agentguide/skill）"
 type: feature
 priority: P2
-status: open
+status: accepted
 origin: self
 source: "nita 2026-12-07 指令：design/plans/agent-tui-startup-gate-and-control-2026-12-07.md §5 Pack 3；D5 BlockSendKeys 归 agentscope.Launch"
 task: 12-07-f-1207-block-send-keys
@@ -12,6 +12,7 @@ touch: [pkg/agentcontrol/block_keys.go, pkg/agentcontrol/block_keys_test.go, pkg
 rollback: null
 budget: {minutes: 180, retries: 2}
 releaseCandidate: false
+score: {value: 4, by: nita, at: "2026-12-08T15:25:38Z", note: "��真机项按 2026-12-08 指示留在后续实机复核"}
 createdAt: "2026-12-07T14:05:04Z"
 ---
 

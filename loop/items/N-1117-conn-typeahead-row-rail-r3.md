@@ -4,7 +4,8 @@ title: "连接下拉：右栏图标居右对齐 + hover 一键复制 + 使用次
 type: fix-small
 priority: P2
 severity: S2
-status: open
+solution: fixed
+status: accepted
 origin: self
 source: "r1/r2 丢弃重建：本机 Electron dev 实例 tabview init 实测 3-4 分钟（同 N-1113/N-1114-tab-restore-all 记录），真机台启动 120s 超时、prove 120s 阈也不够；r3 把第三条判据换成白名单内 wiring-check.mjs（r2 的 findstr 用正斜杠路径在 cmd 下不认）。行为由三个单测覆盖，真机台 conn-typeahead-rail 保留待环境恢复后补跑（用户 2026-11-17 指示：暂时不做真机测试，本机性能不够）。实现与 r1 相同（代码已在树里）。"
 task: 11-17-conn-typeahead-row-rail
@@ -13,8 +14,8 @@ touch: [frontend/app/modals/typeaheadmodal.tsx, frontend/app/modals/typeaheadmod
 rollback: null
 budget: {minutes: 45, retries: 1}
 releaseCandidate: false
+score: {value: 4, by: nita, at: "2026-12-08T15:25:36Z", note: "��真机项按 2026-12-08 指示留在后续实机复核"}
 createdAt: "2026-11-17T07:40:54Z"
-feature: conn-picker
 ---
 
 # 连接下拉：右栏图标居右对齐 + hover 一键复制 + 使用次数排序 + 打开时加载骨架

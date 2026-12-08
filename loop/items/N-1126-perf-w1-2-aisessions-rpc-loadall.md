@@ -4,7 +4,8 @@ title: "Wave 1-2: AI Sessions P0-A/B（HTTP WriteTimeout 动态对齐、GetState
 type: bug
 priority: P0
 severity: S2
-status: open
+solution: fixed
+status: accepted
 origin: self
 source: "2026-11-26T06:12:38Z"
 task: 11-26-perf-w1-2-aisessions-rpc-loadall
@@ -13,8 +14,8 @@ touch: [pkg/web/web.go, pkg/web/web_timeout_test.go, pkg/aisessions/chat/rpcproc
 rollback: null
 budget: {minutes: 45}
 releaseCandidate: false
+score: {value: 4, by: nita, at: "2026-12-08T15:25:30Z", note: "��真机项按 2026-12-08 指示留在后续实机复核"}
 createdAt: "2026-11-26T06:12:38Z"
-feature: perf-hardening
 ---
 
 # Wave 1-2: AI Sessions P0-A/B（HTTP WriteTimeout 动态对齐、GetState ctx 取消、Summary/LiveSessionState 短预算、loadAll 真实 freshness 防清零）

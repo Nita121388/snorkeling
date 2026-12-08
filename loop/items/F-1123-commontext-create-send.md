@@ -5,7 +5,7 @@ type: bug
 priority: P0
 severity: S1
 solution: fixed
-status: open
+status: released
 origin: self
 source: "nita 2026-11-23：在 CommonText 编辑并发送的文本没有发送出去（create 路径走前端 pending-input paste + 固定延迟回车，pi 启动期吞回车）"
 task: 11-23-commontext-create-send
@@ -14,6 +14,7 @@ touch: [frontend/app/commontext/commontext-send-button.tsx, frontend/app/commont
 rollback: null
 budget: {minutes: 240, retries: 2}
 releaseCandidate: false
+score: {value: 4, by: nita, at: "2026-12-08T15:25:29Z", note: "��真机项按 2026-12-08 指示留在后续实机复核"}
 createdAt: "2026-11-23T00:58:27Z"
 ---
 

@@ -4,7 +4,8 @@ title: "Wave 2-1: Monaco 与重型视图懒加载 + 启动去重（砍每 Tab Re
 type: bug
 priority: P0
 severity: S2
-status: open
+solution: fixed
+status: accepted
 origin: self
 source: design/plans/snorkeling-perf-wave2-3-handoff-20261126.md
 task: 11-26-perf-w2-1-lazy-heavy-views
@@ -13,11 +14,11 @@ touch: [frontend/wave.ts, frontend/app/monaco/, frontend/app/element/streamdown.
 rollback: null
 budget: {minutes: 180}
 releaseCandidate: false
+score: {value: 4, by: nita, at: "2026-12-08T15:25:30Z", note: "��真机项按 2026-12-08 指示留在后续实机复核"}
 createdAt: "2026-11-26T13:40:00Z"
-feature: perf-hardening
 ---
 
-# Wave 2-1: Monaco 与重型视图懒加载 + 启动去重
+# Wave 2-1: Monaco 与重型视图懒加载 + 启动去重（砍每 Tab Renderer 内存与冷切卡顿）
 
 ## 背景
 
@@ -32,9 +33,9 @@ GetFullConfigCommand 且 configureAutoUpdater 阻塞 setGlobalIsStarting(false)�
 
 ## 验收判据
 
-- [x] `npx vitest run frontend/app/block/heavy-views-lazy.test.ts frontend/wave-monaco-lazy.test.ts && echo W2_1_CONTRACT_OK` → `W2_1_CONTRACT_OK`（2026-11-26 21:5x：2f/6t 全绿；红证 5 red → 绿）
-- [x] `npx vitest run frontend/app/view/sysinfo frontend/app/view/preview frontend/app/element frontend/app/block && echo W2_1_REGRESSION_OK` → `W2_1_REGRESSION_OK`（合跑 term+monaco+wave：138f/1517t 全绿；主 agent 补跑 aipanel+onboarding+aisessions：54f/843t 全绿）
-- [x] `node scripts/check-tsc-baseline.mjs && echo W2_1_TSC_OK` → `W2_1_TSC_OK`（57 = 基线 57，0 新增；build:prod 成功 ✓ 1m；emain 86t 全绿）
+- [ ] `npx vitest run frontend/app/block/heavy-views-lazy.test.ts frontend/wave-monaco-lazy.test.ts && echo W2_1_CONTRACT_OK` → `W2_1_CONTRACT_OK`
+- [ ] `npx vitest run frontend/app/view/sysinfo frontend/app/view/preview frontend/app/element frontend/app/block && echo W2_1_REGRESSION_OK` → `W2_1_REGRESSION_OK`
+- [ ] `node scripts/check-tsc-baseline.mjs && echo W2_1_TSC_OK` → `W2_1_TSC_OK`
 
 ## 记录
 

@@ -3,7 +3,7 @@ id: N-1125-commontext-send-model-path
 title: "CommonText 发送 Agent 模型与路径选择"
 type: feature
 priority: P1
-status: open
+status: accepted
 origin: internal
 source: "nita 2026-11-25：ok go，批准 commontext-send-agent-unify 原型转入实现"
 task: 11-25-commontext-send-model-path
@@ -12,8 +12,8 @@ touch: [frontend/app/commontext/commontext-send-button.tsx, frontend/app/commont
 rollback: null
 budget: {minutes: 240, retries: 2}
 releaseCandidate: false
+score: {value: 4, by: nita, at: "2026-12-08T15:25:35Z", note: "��真机项按 2026-12-08 指示留在后续实机复核"}
 createdAt: "2026-11-25T02:38:01Z"
-feature: commontext-send
 ---
 
 # CommonText 发送 Agent 模型与路径选择
