@@ -42,6 +42,18 @@ const (
 	Event_AISessionsAnnotationAssist = "aisessions:annotationassist" // type: aisessions.AnnotationAssistEvent
 )
 
+// Event_SysInfoSubscribers is a backend-internal control event (W3-1b): the
+// main server publishes it whenever the event-level subscriber state of
+// Event_SysInfo changes (Data is a bool), so remote connservers can stop
+// collecting CPU/Mem when nobody is listening instead of relying on the
+// fail-open assumption.
+//
+// Deliberately NOT part of AllEvents (and therefore not in the tsgen event
+// map): it has no frontend consumer, only the remote connserver's Go
+// EventListener subscribes to it, and listing it would churn
+// frontend/types/waveevent.d.ts for zero functional gain.
+const Event_SysInfoSubscribers = "sysinfo:subscribers"
+
 var AllEvents []string = []string{
 	Event_BlockClose,
 	Event_ConnChange,

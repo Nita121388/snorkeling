@@ -410,6 +410,8 @@ func createMainWshClient() {
 	rpc := wshserver.GetMainRpcClient()
 	wshutil.DefaultRouter.RegisterTrustedLeaf(rpc, wshutil.DefaultRoute)
 	wps.Broker.SetClient(wshutil.DefaultRouter)
+	// W3-1b：把 sysinfo 订阅状态转发给远端 connserver（远端据此停/启每秒采集）
+	wshremote.InstallSysInfoSubForwarding()
 	localInitialEnv := envutil.PruneInitialEnv(envutil.SliceToMap(os.Environ()))
 	sockName := wavebase.GetMainRpcSocketName()
 	remoteImpl := wshremote.MakeRemoteRpcServerImpl(nil, wshutil.DefaultRouter, wshclient.GetBareRpcClient(), true, localInitialEnv, sockName)

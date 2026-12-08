@@ -39,11 +39,27 @@ type persistEventWrap struct {
 	Events []*WaveEvent
 }
 
+// SubChangeListener is notified after a subscribe/unsubscribe call changed the
+// broker's subscription bookkeeping for one event. hasSubs is the event-level
+// subscriber state *after* the change.
+//
+// It is invoked outside the broker lock (HasSubscribers / Publish are safe to
+// call from inside it) and on every call, not only on empty<->non-empty
+// transitions: a producer that follows the state from another process (the
+// remote connserver sysinfo loop, W3-1b) needs a snapshot whenever a new
+// observer attaches, even when the event already had subscribers.
+//
+// UnsubscribeAll (route teardown, see wshutil.WshRouter.unregisterLink) reports
+// every event the route was actually subscribed to; routeId is "" there because
+// the change touches several routes at once.
+type SubChangeListener func(event string, hasSubs bool, routeId string)
+
 type BrokerType struct {
-	Lock       *sync.Mutex
-	Client     Client
-	SubMap     map[string]*BrokerSubscription
-	PersistMap map[persistKey]*persistEventWrap
+	Lock        *sync.Mutex
+	Client      Client
+	SubMap      map[string]*BrokerSubscription
+	PersistMap  map[persistKey]*persistEventWrap
+	SubChangeFn SubChangeListener
 }
 
 var Broker = &BrokerType{
@@ -74,6 +90,27 @@ func (b *BrokerType) GetClient() Client {
 	return b.Client
 }
 
+// SetSubChangeListener installs (or clears, with nil) the subscription-change
+// notification hook. See SubChangeListener.
+func (b *BrokerType) SetSubChangeListener(fn SubChangeListener) {
+	b.Lock.Lock()
+	defer b.Lock.Unlock()
+	b.SubChangeFn = fn
+}
+
+// notifySubChange invokes the installed hook with the post-change state of one
+// event. Called with the broker lock released so the hook may call back in.
+func (b *BrokerType) notifySubChange(event string, routeId string) {
+	b.Lock.Lock()
+	fn := b.SubChangeFn
+	bs := b.SubMap[event]
+	hasSubs := bs != nil && !bs.IsEmpty()
+	b.Lock.Unlock()
+	if fn != nil {
+		fn(event, hasSubs, routeId)
+	}
+}
+
 // if already subscribed, this will *resubscribe* with the new subscription (remove the old one, and replace with this one)
 // HasSubscribers reports whether any route currently subscribes to event.
 // Background producers use it to skip work when nobody is listening.
@@ -90,7 +127,6 @@ func (b *BrokerType) Subscribe(subRouteId string, sub SubscriptionRequest) {
 		return
 	}
 	b.Lock.Lock()
-	defer b.Lock.Unlock()
 	b.unsubscribe_nolock(subRouteId, sub.Event)
 	bs := b.SubMap[sub.Event]
 	if bs == nil {
@@ -103,20 +139,40 @@ func (b *BrokerType) Subscribe(subRouteId string, sub SubscriptionRequest) {
 	}
 	if sub.AllScopes {
 		bs.AllSubs = utilfn.AddElemToSliceUniq(bs.AllSubs, subRouteId)
-		return
-	}
-	for _, scope := range sub.Scopes {
-		starMatch := scopeHasStarMatch(scope)
-		if starMatch {
-			addStrToScopeMap(bs.StarSubs, scope, subRouteId)
-		} else {
-			addStrToScopeMap(bs.ScopeSubs, scope, subRouteId)
+	} else {
+		for _, scope := range sub.Scopes {
+			starMatch := scopeHasStarMatch(scope)
+			if starMatch {
+				addStrToScopeMap(bs.StarSubs, scope, subRouteId)
+			} else {
+				addStrToScopeMap(bs.ScopeSubs, scope, subRouteId)
+			}
 		}
 	}
+	b.Lock.Unlock()
+	b.notifySubChange(sub.Event, subRouteId)
 }
 
 func (bs *BrokerSubscription) IsEmpty() bool {
 	return len(bs.AllSubs) == 0 && len(bs.ScopeSubs) == 0 && len(bs.StarSubs) == 0
+}
+
+// HasRoute reports whether routeId is subscribed through any scope shape.
+func (bs *BrokerSubscription) HasRoute(routeId string) bool {
+	if utilfn.ContainsStr(bs.AllSubs, routeId) {
+		return true
+	}
+	for _, subs := range bs.ScopeSubs {
+		if utilfn.ContainsStr(subs, routeId) {
+			return true
+		}
+	}
+	for _, subs := range bs.StarSubs {
+		if utilfn.ContainsStr(subs, routeId) {
+			return true
+		}
+	}
+	return false
 }
 
 func removeStrFromScopeMap(scopeMap map[string][]string, scope string, routeId string) {
@@ -149,8 +205,9 @@ func addStrToScopeMap(scopeMap map[string][]string, scope string, routeId string
 func (b *BrokerType) Unsubscribe(subRouteId string, eventName string) {
 	// log.Printf("[wps] unsub %s %s\n", subRouteId, eventName)
 	b.Lock.Lock()
-	defer b.Lock.Unlock()
 	b.unsubscribe_nolock(subRouteId, eventName)
+	b.Lock.Unlock()
+	b.notifySubChange(eventName, subRouteId)
 }
 
 func (b *BrokerType) unsubscribe_nolock(subRouteId string, eventName string) {
@@ -172,14 +229,22 @@ func (b *BrokerType) unsubscribe_nolock(subRouteId string, eventName string) {
 
 func (b *BrokerType) UnsubscribeAll(subRouteId string) {
 	b.Lock.Lock()
-	defer b.Lock.Unlock()
+	changed := make([]string, 0, len(b.SubMap))
 	for eventType, bs := range b.SubMap {
+		if !bs.HasRoute(subRouteId) {
+			continue
+		}
+		changed = append(changed, eventType)
 		bs.AllSubs = utilfn.RemoveElemFromSlice(bs.AllSubs, subRouteId)
 		removeStrFromScopeMapAll(bs.StarSubs, subRouteId)
 		removeStrFromScopeMapAll(bs.ScopeSubs, subRouteId)
 		if bs.IsEmpty() {
 			delete(b.SubMap, eventType)
 		}
+	}
+	b.Lock.Unlock()
+	for _, eventType := range changed {
+		b.notifySubChange(eventType, "")
 	}
 }
 

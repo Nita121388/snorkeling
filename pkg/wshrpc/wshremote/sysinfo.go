@@ -6,6 +6,7 @@ package wshremote
 import (
 	"log"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/shirou/gopsutil/v4/cpu"
@@ -121,11 +122,142 @@ func makeSysInfoPublisher(client *wshutil.WshRpc, connName string) *sysInfoPubli
 	}
 }
 
+
+// —— W3-1b：主服务器 → 远端 connserver 的 sysinfo 订阅状态转发 ——
+//
+// sysinfo 采集循环跑在远端 connserver 进程里，但权威订阅状态只存在主服务器
+// 的 wps.Broker（connserver 从不接 broker client，见 sysinfoHasSubscribers）。
+// 改造前远端只能 fail-open：每秒采集并推送一帧，跟有没有 sysinfo block 无关。
+//
+// 契约：
+//  1. 主服务器在 sysinfo 订阅状态变化时发布 Event_SysInfoSubscribers（bool），
+//     并在新的观察者订阅状态通道时立刻补一帧快照；
+//  2. 远端把最后收到的状态当作采集门；
+//  3. 0 订阅 → 远端 0 采集 / 0 推送；恢复订阅 → 立刻恢复；退订 → 再次停止；
+//  4. fail-open 只在「第一帧状态到达之前」保留（兼容旧主服务器）。
+
+type sysInfoSubForward struct {
+	lock          sync.Mutex
+	known         bool
+	hasSubs       bool
+	listener      *wshutil.EventListener
+	subscribeFn   func(wps.SubscriptionRequest) error
+	retryInterval time.Duration
+}
+
+func (f *sysInfoSubForward) startListening() {
+	f.listener.On(wps.Event_SysInfoSubscribers, func(ev *wps.WaveEvent) {
+		hasSubs, ok := ev.Data.(bool)
+		if !ok {
+			// 向前兼容：非 bool 载荷不改变门（保持上一帧有效状态）
+			return
+		}
+		f.lock.Lock()
+		f.known = true
+		f.hasSubs = hasSubs
+		f.lock.Unlock()
+	})
+}
+
+// hasSubscribers fails open until the first forwarded state arrives, then
+// follows the main server exactly.
+func (f *sysInfoSubForward) hasSubscribers() bool {
+	f.lock.Lock()
+	defer f.lock.Unlock()
+	if !f.known {
+		return true
+	}
+	return f.hasSubs
+}
+
+// subscribeLoop forwards exactly one all-scopes subscription for the state
+// channel, retrying until the main server route is reachable (connserver
+// startup can race the main route).
+func (f *sysInfoSubForward) subscribeLoop() {
+	req := wps.SubscriptionRequest{Event: wps.Event_SysInfoSubscribers, AllScopes: true}
+	for {
+		if f.subscribeFn(req) == nil {
+			return
+		}
+		interval := f.retryInterval
+		if interval <= 0 {
+			interval = time.Second
+		}
+		time.Sleep(interval)
+	}
+}
+
+// makeSysInfoPublisherWithGate wires the production publisher with an explicit
+// subscription gate (local loop: broker check; remote loop: forwarded state).
+func makeSysInfoPublisherWithGate(client *wshutil.WshRpc, connName string, hasSubs func() bool) *sysInfoPublisher {
+	publisher := makeSysInfoPublisher(client, connName)
+	publisher.hasSubs = hasSubs
+	return publisher
+}
+
+// InstallSysInfoSubForwarding installs the main-server half: forward the
+// event-level sysinfo subscriber state to every observer of the state channel.
+// Exported for cmd/server startup wiring; the unexported twin exists so the
+// package tests can install it without an import cycle.
+func InstallSysInfoSubForwarding() {
+	installSysInfoSubForwarding()
+}
+
+func installSysInfoSubForwarding() {
+	wps.Broker.SetSubChangeListener(func(event string, hasSubs bool, routeId string) {
+		switch event {
+		case wps.Event_SysInfo:
+			// 订阅状态变化：向所有状态观察者发布新状态
+			publishSysInfoSubscriberState()
+		case wps.Event_SysInfoSubscribers:
+			// 新观察者附加（甚至事件已有订阅者）也必须收到一帧快照，
+			// 否则它会一直停在 fail-open。只发给这一条新路由，避免给老观察者刷重复帧。
+			if routeId == "" || !hasSubs {
+				return
+			}
+			client := wps.Broker.GetClient()
+			if client == nil {
+				return
+			}
+			client.SendEvent(routeId, wps.WaveEvent{
+				Event: wps.Event_SysInfoSubscribers,
+				Data:  wps.Broker.HasSubscribers(wps.Event_SysInfo),
+			})
+		}
+	})
+}
+
+func publishSysInfoSubscriberState() {
+	if !wps.Broker.HasSubscribers(wps.Event_SysInfoSubscribers) {
+		return
+	}
+	wps.Broker.Publish(wps.WaveEvent{
+		Event: wps.Event_SysInfoSubscribers,
+		Data:  wps.Broker.HasSubscribers(wps.Event_SysInfo),
+	})
+}
+
 func RunSysInfoLoop(client *wshutil.WshRpc, connName string) {
 	defer func() {
 		log.Printf("sysinfo loop ended conn:%s\n", connName)
 	}()
-	publisher := makeSysInfoPublisher(client, connName)
+	// 本地主服务器：broker 就在本进程，直接查权威订阅状态。
+	// 远端 connserver：broker client 为空（fail-open 恒真），改由主服务器
+	// 转发来的订阅状态做门（W3-1b）。
+	gate := sysinfoHasSubscribers
+	if wps.Broker.GetClient() == nil {
+		fwd := &sysInfoSubForward{
+			listener: client.EventListener,
+			subscribeFn: func(req wps.SubscriptionRequest) error {
+				return wshclient.EventSubCommand(client, req, &wshrpc.RpcOpts{NoResponse: true})
+			},
+			retryInterval: time.Second,
+		}
+		fwd.startListening()
+		go fwd.subscribeLoop()
+		gate = fwd.hasSubscribers
+	}
+	publisher := makeSysInfoPublisherWithGate(client, connName, gate)
 	for {
 		publisher.tick()
 		time.Sleep(1 * time.Second)
