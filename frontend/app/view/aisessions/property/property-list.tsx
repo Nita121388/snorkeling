@@ -637,9 +637,15 @@ export function PropertyList({
     // 追加基于 schema prop（父组件的 usePropertySchema 新鲜值，settings 变化即重渲染），
     // 而不是闭包里的过期快照。连续快速提交两个新值时（settings 回写尚未到达）第二次合并
     // 必须基于第一次的产物，否则会覆盖第一次的追加 —— 用「hook 权威值 + 本地补丁」的
-    // ref 实现：每次 render 同步 prop，提交间的空档由 ref 里的上次写入结果补上。
+    // ref 实现：prop 引用真换（settings 回写到达）时才同步 ref，提交间的空档由 ref 里的
+    // 上次写入结果补上。不能每次 render 都用 prop 覆盖：浮层开合等无关重渲染在 settings
+    // 回写前会把本地已追加的候选冲掉，同一新值再提交一次就会重复写回 settings（R5 幂等）。
     const appendSchemaRef = React.useRef<PropertySchemaDef[]>(schema ?? []);
-    appendSchemaRef.current = schema ?? [];
+    const lastSchemaPropRef = React.useRef<PropertySchemaDef[] | undefined>(schema);
+    if (lastSchemaPropRef.current !== schema) {
+        lastSchemaPropRef.current = schema;
+        appendSchemaRef.current = schema ?? [];
+    }
 
     const maybeAppendOptions = React.useCallback(
         async (def: PropertyDef, items: string[]) => {

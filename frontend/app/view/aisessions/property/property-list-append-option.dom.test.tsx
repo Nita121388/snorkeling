@@ -310,6 +310,63 @@ describe("PropertyList — UI 新值自动追加模板候选", () => {
         }
     });
 
+    it("幂等（R5）：settings 回写前重复提交同一新值（跨无关重渲染）→ 第二次不重写 settings", () => {
+        const onChange = vi.fn();
+        const schema = globalSchema();
+        // 同一 schema 引用：模拟「settings 回写还没到 + 父组件因别的状态 re-render」。
+        const renderList = () => (
+            <PropertyList
+                summary={makeSummary({
+                    props: { stage: { value: "plan", type: "select", source: "user", updatedAt: 1 } },
+                })}
+                mode="detail"
+                canEdit
+                onChange={onChange}
+                schema={schema}
+            />
+        );
+        mount(renderList());
+
+        openDropdown("stage");
+        typeAndEnter("Working");
+        expect(onChange).toHaveBeenCalledTimes(1);
+        expect(mocks.setPropertySchema).toHaveBeenCalledTimes(1);
+
+        // 无关重渲染：schema prop 引用没换（settings 尚未回写）。
+        // 本地已追加的候选不能被这次 render 冲掉，否则第二次提交会重复写回同一份 settings。
+        act(() => root.render(renderList()));
+
+        openDropdown("stage");
+        typeAndEnter("Working");
+
+        expect(onChange).toHaveBeenCalledTimes(2);
+        expect(mocks.setPropertySchema).toHaveBeenCalledTimes(1);
+    });
+
+    it("幂等（R5）：settings 已回写（模板含该值）后再提交同一值 → 不重写 settings", () => {
+        const onChange = vi.fn();
+        const schemaWithValue = [
+            { key: "stage", name: "Stage", type: "select", options: ["plan", "Working"], order: 1, scope: "" },
+        ];
+        mount(
+            <PropertyList
+                summary={makeSummary({
+                    props: { stage: { value: "plan", type: "select", source: "user", updatedAt: 1 } },
+                })}
+                mode="detail"
+                canEdit
+                onChange={onChange}
+                schema={schemaWithValue}
+            />
+        );
+
+        openDropdown("stage");
+        typeAndEnter("Working");
+
+        expect(onChange).toHaveBeenCalledTimes(1);
+        expect(mocks.setPropertySchema).not.toHaveBeenCalled();
+    });
+
     it("值写入失败（onChange 返回 rejected Promise）→ 不追加模板候选，无未捕获异常", async () => {
         const onChange = vi.fn(() => Promise.reject(new Error("value write failed")));
         mountStageSelect(globalSchema(), onChange);
