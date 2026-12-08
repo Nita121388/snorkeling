@@ -1,5 +1,17 @@
 # HANDOFF — 接手必读（2026-12-08 更新）
 
+## 2026-12-08 深夜：再补 4 个后端 perf/正确性包（同样非真机）
+
+| 包 | commit | 红证 → 绿 |
+|---|---|---|
+| `N-1127-perf-codex-capture-poll` | `69193d054` | Codex 会话捕捉轮询：无变化 3 次轮询 15699B 重读 → 0B（size+mtime 指纹缓存 + append-only 头部复用，上限 4096 条） |
+| `N-1127-perf-pty-output-batch` | `c14a2e876` | PTY 输出 32KB/5ms 合批：8KB 小读 8 次 append+base64 广播 → 1 次；字节守恒、退出强制 Flush、幂等 |
+| `N-1127-perf-w3-1b-remote-sysinfo` | `8fec8e717` | 主服务器广播 sysinfo 订阅态：远端 0 订阅者 20 tick 采集/推送 20/20 → 0/0；`Event_SysInfoSubscribers` 不进 tsgen。**白名单偏差 1 行**：`cmd/server/main-server.go` 启动接线（已在包记录登记） |
+| （收尾）`N-1127-perf-tab-queue-decouple` | `3b288d262` 前一批 | 见上一节 |
+
+`qemu`/真机类仍全部留给 G7。队列最终态：**85 green 待验收 / 0 running / 0 red / 2 blocked:g2**
+（`N-1105-cleanup-46to22` 等人工过归档清单、`N-1127-perf-w3-2-index-rework` 等 Windows 大库机）。
+
 ## 2026-12-08 晚：非真机项全部收口（24 包 verify 收口 + 4 包实现 + 1 包补账）
 
 > 用户指令：「除了真机验证的，其他的都开始做，直到完成」。本机 macOS（用户明确本机不跑真机，真机项统一归 G7）。
