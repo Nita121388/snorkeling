@@ -1043,6 +1043,20 @@ export class LayoutModel {
                 } else if (this.lastEphemeralNodeId === node.id) {
                     addlProps.transform.zIndex = "var(--zindex-layout-last-ephemeral-node)";
                 }
+            } else {
+                // Collapsed tree: a tab with exactly one block has the ROOT as its only
+                // leaf (balanceNode folds `root -> [leaf]`), so no parent iteration ever
+                // seeds this node. Without a rect here every consumer that measures a
+                // node (block shot's capture rectangle, drop targets) sees `undefined`
+                // and falls back to the whole display container — that fallback is
+                // correct only by accident, because a single block fills the tab.
+                //
+                // rect only: the root leaf is laid out by the container itself, so
+                // inventing a transform would be applied twice by TileLayoutNode.
+                additionalPropsMap[node.id] = {
+                    treeKey: "0",
+                    rect: { top: 0, left: 0, width: boundingRect.width, height: boundingRect.height },
+                };
             }
             return;
         }

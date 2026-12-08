@@ -68,8 +68,9 @@ export class TabClient extends WshClient {
         let electronRect: Electron.Rectangle;
 
         if (!additionalProps?.rect) {
-            // Bug: rect is not set when there is only one block in the layout
-            // In this case, use the full container rect
+            // Safety net, not the normal path since the collapsed-root rect fix: a
+            // single-block tab's root leaf now carries a rect. If this fires anyway
+            // (a layout pass has not run yet), the container equals the block anyway.
             electronRect = {
                 x: Math.round(containerRect.x),
                 y: Math.round(containerRect.y),
