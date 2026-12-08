@@ -1,5 +1,55 @@
 # HANDOFF — 接手必读（2026-12-08 更新）
 
+## 2026-12-08 晚：非真机项全部收口（24 包 verify 收口 + 4 包实现 + 1 包补账）
+
+> 用户指令：「除了真机验证的，其他的都开始做，直到完成」。本机 macOS（用户明确本机不跑真机，真机项统一归 G7）。
+
+### 一、把「跑完了但没收口」的 24 个包收成 green（prove + verify 事件）
+
+- **13 个 running 包**：`N-1114-tab-drag-switch-fix` / `N-1114-tab-restore-all-r3` / `N-1119-agent-card-display` /
+  `N-1123-hero-sched-ui` / `N-1123-overview-drag` / `N-1123-hero-group-emoji` / `N-1123-schedtask-modal` /
+  `N-1208-tab-fit-height` / `F-1122-overview-tab-grouping` / `F-1205-overview-tab-visibility` /
+  `F-1121-agent-resume` / `F-1121-agent-roundtrip` / `N-1123-hero-sched-core`。
+  全部 prove 绿（数字见各包 `## 记录`），判据陈旧处按「原写 X、实测 Y、原因」修正（教训 L-0012）。
+- **9 个 clear-idle 但早已落地未取件的包**：`F-1111-agent-property-scope` / `F-1117-overview-card-props` /
+  `F-1124-agent-path-links` / `N-1120-property-status-to-select` / `N-1124-hero-restore-header` /
+  `N-1109-overview-board-empty-status-label` / `N-1124-overview-agent-fuse` / `N-1124-schedtask-entry-fix` /
+  （以及 `N-1105-tab-hover-clip` 保持停泊，只补了复核数字，等 nita 决定是否解除）。
+- **待拍板 1 条已处置**：`F-1123-commontext-create-send`（P0 S1）按方案 1 改判据为实测 `5 passed` → prove 绿 →
+  `resolve fixed` → green。
+
+### 二、4 个包真正实现了（红证 → 实现 → prove 绿 → 提交）
+
+| 包 | commit | 核心 |
+|---|---|---|
+| `F-1205-hero-model-ambiguous` | `4d4d62aca` | `pkg/hero/model.go` 新增 `QualifyModel`：裸模型名唯一命中自动限定 `provider/model`，真歧义报错列候选，未知名不动；接线 `wsh hero create` 与 `wsh scheduledtask create/update` |
+| `N-1119-prop-ui-add-option` | `c6d8993aa` | 属性追加候选幂等：`appendSchemaRef` 只在 settings 回写到达（prop 引用真换）时同步，浮层开合等无关重渲染不再冲掉本地补丁（R5） |
+| `N-1127-perf-tab-queue-decouple` | `3b288d262` | 动作队列与 wave-ready 解耦（`TABSWITCH_QUEUE_DECOUPLE_ENABLED=false` 默认关）；6 项竞态各有纯函数+测试；顺带修真 bug：挂起槽位旧实现无条件覆盖 `[1]` 会吞掉挂起的 closetab/createtab/switchworkspace |
+| `N-1127-perf-vcs-git-fanout` | `ad7338bfd` | 单仓快照 4 次串行 git 状态探测合并为 1 次 `git status --porcelain=v2 --branch -uall`；`.git` 路径跳过 svn 试探；实测 git 调用 5→2、svn 试探 2→0 |
+| `N-1120-aisessions-detail-binding-mismatch` | 无新改动（`272d6c274` 已落地） | 补 G2 登记 + 红证再生（注入修前回落行为 → 4 failed；还原 14/14）→ green |
+
+### 三、补账与卫生
+
+- `N-1208-hero-widget-modal` 补建 loop 包（此前只有代码/HANDOFF，台账缺口）：红证归档、g2/g5 登记、prove 5/5 绿；
+  **等 nita 签 G1** 才能 approve。顺带修该批引入的 lint 债（`modal-size.ts` 无效 eslint-disable）。
+- 清另一处既有 lint 债：`widgets.tsx` `no-control-regex`（改 `/[^\p{ASCII}]/u`）。
+- 教训沉淀：`L-0012 判据计数与执行环境漂移`、`L-0013 人墙 park + 结构化 ask、绝不代签 H 门`（写进
+  `.trellis/spec/guides/day-night-loop-contract.md`，G8 已清）；`queue rebuild` 补回 11 包门凭据；
+  `N-1208-pi-update-banner-false-gate` 的非法 `origin` 已修。
+- 两个既有红进 INBOX 待专项收口：commontext compose-modal 3 例（焦点 mock 漂移 + 陈旧源码契约断言）、
+  `pkg/agentcontrol` 整包 macOS 顺序依赖红（`TestBuildUIActiveSelfDistinct` / `...FocusedUnavailableDegrades`，
+  已在 `3459543c2` 复现）。
+
+### 四、仍需人（nita）的事
+
+1. **14 个 blocked:g1** 需要需求签字（`queue gate --id <id> --gate g1 --by nita`）：`F-1107-commontext-sync-meta`、`F-1120-overview-add-agent-card`、`N-1105-night-runner`、`N-1119-scheduled-task-agent`、`F-1209-web-block-tab-title`、`N-1109-overview-board-chip-polish`、`N-1117-tab-collapse-to-more`、`N-1124-agentsend-status-dispatch`、`N-1124-overview-input-memory`、`N-1208-hero-widget-modal`、`F-1109-agent-block-launch`、`F-1118-agent-block-send`、`N-1119-emoji-p0`、`N-1124-agentsend-image-paste`。
+2. **3 个 G6 方案过期但已 green**（`F-1121-agent-resume`、`F-1121-agent-roundtrip`、`N-1123-hero-sched-core`）：
+   重签 G6 才能进 G7 验收。
+3. **G7 验收/打分**：现 74 个 green 等验收（`queue accept --id <id> --score 1-5 --by nita`）。
+4. `N-1105-cleanup-46to22`（活跃任务 157 → ≤22，归档案清单须人工过）与 `N-1105-harness-redproof`
+   （判据指向已废弃的 `loop/queue.mjs`，需重新定义）未动等拍板。
+5. `N-1127-perf-w3-2-index-rework` 仍是 Windows 大库机专用（3.42GB 快照 + 13GB tmp + followup.exe 都在 E:\code\snorkeling）。
+
 ## 2026-12-08：Hero widget 点击改为名册弹窗（任务 `12-08-hero-widget-modal`，判据 7/7 绿）
 
 - **行为变更**：右侧 🎭 hero widget 点击**不再建 hero Block**，改为像 CommonText 一样直接开弹窗
