@@ -71,6 +71,12 @@
           "update available",
           "new version available",
           "a new version of"
+        ],
+        "anyRegex": [
+          "(?i)(press enter|\\[y/n\\]|\\[yes/no\\]|\\bskip\\b|update now|install now|^\\s*[12][.)]\\s)"
+        ],
+        "noneRegex": [
+          "(?i)\\brun\\s+\\S+\\s+update\\b"
         ]
       },
       "result": {
@@ -79,6 +85,26 @@
         "confidence": 0.85,
         "summary": "CLI update prompt",
         "action": { "type": "ask_user" }
+      }
+    },
+    {
+      "id": "pi-ready-statusbar",
+      "priority": 105,
+      "provider": "pi",
+      "match": {
+        "anyRegex": [
+          "\\d+\\.\\d+%/\\d+(\\.\\d+)?[kKmM]"
+        ],
+        "noneContains": [
+          "startup is still in progress",
+          "starting up",
+          "initializing"
+        ]
+      },
+      "result": {
+        "state": "ready",
+        "confidence": 0.9,
+        "summary": "Pi status bar visible and ready"
       }
     },
     {

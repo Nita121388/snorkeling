@@ -50,10 +50,11 @@ const (
 )
 
 // hookCapableProviders: 这些 provider 安装了 agentstatus hook 且启动完成会报
-// SessionStart/idle（见 pkg/agentstatus/hookinstall.go HookTarget*）。表外 provider
-// 走兼容路径（不认识 + 无交互特征 → 维持旧的静默放行），保证普通 TUI 零回归。
+// SessionStart/idle（见 pkg/agentstatus/hookinstall.go HookTarget*）。
+// 注意：pi 扩展目前只挂了 agent_start/tool_call/agent_settled/session_shutdown，
+// 冷启动进主界面时不报 idle，因此不得列入此表（否则静默 5s 会误触 unknown-stall）。
+// 表外 provider 走兼容路径（不认识 + 无交互特征 → 维持旧的静默放行），保证零误阻断。
 var gateHookCapableProviders = map[string]bool{
-	"pi":          true,
 	"claude":      true,
 	"codex":       true,
 	"opencode":    true,
@@ -119,6 +120,12 @@ func waitForSendReady(ctx context.Context, blockId string, blockObj *waveobj.Blo
 	if provider == "" || params.gateBypass {
 		// gateBypass: manual "send now" — the user already handled the prompt.
 		// Still wait for a quiet window, but no gate decisions.
+		return waitForTermQuiet(ctx, blockId, params.WaitMs, params.QuietMs)
+	}
+	// 入口处若已有来自真实 hook 的 idle/working 状态，说明该块早已跨过启动门；
+	// 二次发送不再重扫屏幕（避免历史横幅或对话文本误触门规则）。
+	if st := agentstatus.Get(blockId); st != nil && st.Source == agentstatus.SourceHook &&
+		(st.State == agentstatus.StateIdle || st.State == agentstatus.StateWorking) {
 		return waitForTermQuiet(ctx, blockId, params.WaitMs, params.QuietMs)
 	}
 	return runSendGate(ctx, blockId, blockObj, provider, params)

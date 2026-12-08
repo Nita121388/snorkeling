@@ -336,3 +336,23 @@ func TestBuiltinRulesJsonIsValidAndComplete(t *testing.T) {
 		t.Fatalf("builtin rules must work without any user dir: %+v", d)
 	}
 }
+
+func TestPiUpdateBannerWithStatusBarIsReady(t *testing.T) {
+	store, _ := newTestStore(t)
+	d := store.Evaluate(GateInput{
+		Version:  1,
+		Provider: "pi",
+		ScreenLines: []string{
+			"Update Available",
+			"New version 1.8.0 is available. Run pi update",
+			"Changelog: https://pi.dev/changelog",
+			"Package Updates Available",
+			"Package updates are available. Run pi update --extensions",
+			"E:\\code\\snorkeling (main)",
+			"0.0%/1.0M (auto) (deepseek) deepseek-v4.1-flash • high",
+		},
+	})
+	if d.State != StateReady {
+		t.Fatalf("pi informational update banner with ready status bar must be ready, got %+v", d)
+	}
+}

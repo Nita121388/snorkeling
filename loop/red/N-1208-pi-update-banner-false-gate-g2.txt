@@ -1,0 +1,21 @@
+=== RED PROOF N-1208-pi-update-banner-false-gate (2026-12-08) ===
+Command:
+  go test ./pkg/agentgate/ -run TestPiUpdateBannerWithStatusBarIsReady -v
+  go test ./pkg/wshrpc/wshserver/ -run 'TestSendGatePiBannerWithStatusBarInjects|TestSendGatePiWithoutBannerStallNotFalseBlocked|TestSendGateAlreadyIdleHookBypassesScreenScan' -v
+
+Output:
+=== RUN   TestPiUpdateBannerWithStatusBarIsReady
+    rules_test.go:356: pi informational update banner with ready status bar must be ready, got {State:blocked Kind:update_prompt Confidence:0.85 Summary:CLI update prompt Detector:builtin:generic-update-prompt ...}
+--- FAIL: TestPiUpdateBannerWithStatusBarIsReady (0.02s)
+FAIL	github.com/wavetermdev/waveterm/pkg/agentgate	5.366s
+
+=== RUN   TestSendGatePiBannerWithStatusBarInjects
+    agentsend_gate_test.go:671: pi ready screen with update banner must deliver, got E_AGENT_GATE_BLOCKED: agent TUI startup gate (update_prompt): CLI update prompt ...
+--- FAIL: TestSendGatePiBannerWithStatusBarInjects (0.18s)
+=== RUN   TestSendGatePiWithoutBannerStallNotFalseBlocked
+    agentsend_gate_test.go:694: pi without startup hook must not false-block on unknown-stall, got E_AGENT_GATE_BLOCKED: agent TUI startup gate (unknown): screen static for 204 ms with no startup-ready signal ...
+--- FAIL: TestSendGatePiWithoutBannerStallNotFalseBlocked (0.21s)
+=== RUN   TestSendGateAlreadyIdleHookBypassesScreenScan
+    agentsend_gate_test.go:721: already-idle hook block must bypass screen gate, got E_AGENT_GATE_BLOCKED: agent TUI startup gate (auth_required): Login / authentication required ...
+--- FAIL: TestSendGateAlreadyIdleHookBypassesScreenScan (0.11s)
+FAIL	github.com/wavetermdev/waveterm/pkg/wshrpc/wshserver	4.021s

@@ -646,6 +646,85 @@ func TestAgentDispatchRetryOnWaitingUserSignalsResume(t *testing.T) {
 
 // ---- helpers ----
 
+// pi 启动横幅带 Update Available / Package Updates Available + 状态栏就绪：直接注入，不误挂起。
+func TestSendGatePiBannerWithStatusBarInjects(t *testing.T) {
+	setupGateStore(t)
+	shrinkGateTimings(t)
+	stubGateConfig(t, wconfig.AgentGateDetectorConfigType{})
+	stubGateRules(t)
+	rec := stubController(t)
+	agentstatus.ResetForTesting()
+	defer agentstatus.ResetForTesting()
+
+	blk := gateBlock("pi")
+	blk.OID = "gate-blk-pi-banner"
+	writeTermScreen(t, blk.OID,
+		"Update Available",
+		"New version 1.8.0 is available. Run pi update",
+		"Package Updates Available",
+		"Package updates are available. Run pi update --extensions",
+		"0.0%/1.0M (auto) (deepseek) deepseek-v4.1-flash",
+	)
+
+	rtn, err := deliverAgentSend(context.Background(), blk.OID, blk, "hello pi", gateSendParams(t), nil)
+	if err != nil {
+		t.Fatalf("pi ready screen with update banner must deliver, got %v", err)
+	}
+	if !rtn.Injected || rec.count(blk.OID) < 2 {
+		t.Fatalf("expected paste + CR writes, got injected=%v writes=%d", rtn.Injected, rec.count(blk.OID))
+	}
+}
+
+// pi 冷启动不主动上报 idle hook：静默无匹配屏幕也不应误触 unknown-stall 挂起。
+func TestSendGatePiWithoutBannerStallNotFalseBlocked(t *testing.T) {
+	setupGateStore(t)
+	shrinkGateTimings(t)
+	stubGateConfig(t, wconfig.AgentGateDetectorConfigType{})
+	stubGateRules(t)
+	rec := stubController(t)
+	agentstatus.ResetForTesting()
+	defer agentstatus.ResetForTesting()
+
+	blk := gateBlock("pi")
+	blk.OID = "gate-blk-pi-nohook"
+	writeTermScreen(t, blk.OID, "pi ready custom prompt >")
+
+	rtn, err := deliverAgentSend(context.Background(), blk.OID, blk, "hello pi", gateSendParams(t), nil)
+	if err != nil {
+		t.Fatalf("pi without startup hook must not false-block on unknown-stall, got %v", err)
+	}
+	if !rtn.Injected || rec.count(blk.OID) < 2 {
+		t.Fatalf("expected paste + CR writes, got injected=%v writes=%d", rtn.Injected, rec.count(blk.OID))
+	}
+}
+
+// 已处于真实 hook idle 的块再次发送：直接放行，不被历史屏幕文案误拦。
+func TestSendGateAlreadyIdleHookBypassesScreenScan(t *testing.T) {
+	setupGateStore(t)
+	shrinkGateTimings(t)
+	stubGateConfig(t, wconfig.AgentGateDetectorConfigType{})
+	stubGateRules(t)
+	rec := stubController(t)
+	agentstatus.ResetForTesting()
+	defer agentstatus.ResetForTesting()
+
+	blk := gateBlock("codex")
+	blk.OID = "gate-blk-already-idle"
+	writeTermScreen(t, blk.OID, "Please sign in", "Update available")
+	_, _, _ = agentstatus.Report(agentstatus.AgentStatusReport{
+		BlockId: blk.OID, Provider: "codex", Source: agentstatus.SourceHook,
+		State: agentstatus.StateIdle, Seq: 10,
+	}, "")
+
+	rtn, err := deliverAgentSend(context.Background(), blk.OID, blk, "follow-up msg", gateSendParams(t), nil)
+	if err != nil {
+		t.Fatalf("already-idle hook block must bypass screen gate, got %v", err)
+	}
+	if !rtn.Injected || rec.count(blk.OID) < 2 {
+		t.Fatalf("expected paste + CR writes, got injected=%v writes=%d", rtn.Injected, rec.count(blk.OID))
+	}
+}
+
 func errorsAs(err error, target **gateBlockedError) bool {
 	if err == nil {
 		return false
