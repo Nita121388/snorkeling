@@ -1592,8 +1592,15 @@ func parseCodexSessionTimestamp(value string) time.Time {
 	return timestamp
 }
 
+// codexSessionMetaOpen is the file-open seam used by readCodexSessionMeta so
+// tests can install a counting reader and observe how much of each rollout
+// jsonl the capture poll actually reads.
+var codexSessionMetaOpen = func(name string) (io.ReadCloser, error) {
+	return os.Open(name)
+}
+
 func readCodexSessionMeta(filePath string) (string, string, time.Time, error) {
-	fd, err := os.Open(filePath)
+	fd, err := codexSessionMetaOpen(filePath)
 	if err != nil {
 		return "", "", time.Time{}, err
 	}
@@ -1621,7 +1628,7 @@ func readCodexSessionMeta(filePath string) (string, string, time.Time, error) {
 			timestamp = parseCodexSessionTimestamp(metaLine.Timestamp)
 		}
 		if timestamp.IsZero() {
-			if stat, err := fd.Stat(); err == nil {
+			if stat, err := os.Stat(filePath); err == nil {
 				timestamp = stat.ModTime()
 			}
 		}
@@ -1631,6 +1638,93 @@ func readCodexSessionMeta(filePath string) (string, string, time.Time, error) {
 		return "", "", time.Time{}, err
 	}
 	return "", "", time.Time{}, nil
+}
+
+// codexSessionMetaCacheEntry is one parse of a rollout jsonl head, fingerprinted
+// by the file's size + mtime. codex rollout files are append-only: an unchanged
+// fingerprint means the session_meta is the same, and a pure size growth can
+// only add lines after the already parsed head.
+type codexSessionMetaCacheEntry struct {
+	size      int64
+	modTime   time.Time
+	sessionId string
+	cwd       string
+	timestamp time.Time
+	found     bool
+}
+
+// codexSessionMetaCacheLimit bounds the global cache; overflowing it just drops
+// the cache, which costs a single head re-read per candidate file on the next
+// poll.
+const codexSessionMetaCacheLimit = 4096
+
+var codexSessionMetaCache = struct {
+	lock    sync.Mutex
+	entries map[string]codexSessionMetaCacheEntry
+}{entries: make(map[string]codexSessionMetaCacheEntry)}
+
+func storeCodexSessionMetaEntry(filePath string, entry codexSessionMetaCacheEntry) {
+	codexSessionMetaCache.lock.Lock()
+	defer codexSessionMetaCache.lock.Unlock()
+	if len(codexSessionMetaCache.entries) >= codexSessionMetaCacheLimit {
+		codexSessionMetaCache.entries = make(map[string]codexSessionMetaCacheEntry)
+	}
+	codexSessionMetaCache.entries[filePath] = entry
+}
+
+func forgetCodexSessionMetaEntry(filePath string) {
+	codexSessionMetaCache.lock.Lock()
+	defer codexSessionMetaCache.lock.Unlock()
+	delete(codexSessionMetaCache.entries, filePath)
+}
+
+// readCodexSessionMetaCached is the polling entry point for codex session id
+// capture. The capture loop retries for up to codexSessionCaptureMaxAttempts and
+// used to re-open and re-parse every candidate rollout jsonl on each attempt, so
+// a block that never settles kept re-reading the same unchanged files. Reusing
+// the cached head parse makes an unchanged poll read zero bytes (only a stat),
+// and a tail append reuse the prefix instead of re-reading it.
+func readCodexSessionMetaCached(filePath string) (string, string, time.Time, error) {
+	stat, err := os.Stat(filePath)
+	if err != nil {
+		forgetCodexSessionMetaEntry(filePath)
+		return "", "", time.Time{}, err
+	}
+	size := stat.Size()
+	modTime := stat.ModTime()
+
+	codexSessionMetaCache.lock.Lock()
+	entry, hit := codexSessionMetaCache.entries[filePath]
+	codexSessionMetaCache.lock.Unlock()
+
+	if hit {
+		if entry.size == size && entry.modTime.Equal(modTime) {
+			return entry.sessionId, entry.cwd, entry.timestamp, nil
+		}
+		if entry.found && size > entry.size {
+			// append-only rollout: session_meta lives in the immutable head, so the
+			// appended tail cannot change the parsed result
+			entry.size = size
+			entry.modTime = modTime
+			storeCodexSessionMetaEntry(filePath, entry)
+			return entry.sessionId, entry.cwd, entry.timestamp, nil
+		}
+	}
+
+	sessionId, cwd, timestamp, err := readCodexSessionMeta(filePath)
+	if err != nil {
+		forgetCodexSessionMetaEntry(filePath)
+		return "", "", time.Time{}, err
+	}
+	storeCodexSessionMetaEntry(filePath, codexSessionMetaCacheEntry{
+		size:      size,
+		modTime:   modTime,
+		sessionId: sessionId,
+		cwd:       cwd,
+		timestamp: timestamp,
+		found:     sessionId != "" && cwd != "",
+	})
+	return sessionId, cwd, timestamp, nil
 }
 
 func findUniqueCodexSessionIdInRoot(sessionsRoot string, cwd string, startedAt time.Time) (string, int, error) {
@@ -1646,7 +1740,7 @@ func findUniqueCodexSessionIdInRoot(sessionsRoot string, cwd string, startedAt t
 	for _, dayDir := range codexSessionDayDirCandidates(startedAt) {
 		matches, _ := filepath.Glob(filepath.Join(sessionsRoot, dayDir, "rollout-*.jsonl"))
 		for _, match := range matches {
-			sessionId, sessionCwd, sessionTs, err := readCodexSessionMeta(match)
+			sessionId, sessionCwd, sessionTs, err := readCodexSessionMetaCached(match)
 			if err != nil || sessionId == "" || sessionCwd == "" {
 				continue
 			}
