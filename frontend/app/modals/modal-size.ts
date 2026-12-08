@@ -127,8 +127,7 @@ export function usePersistedModalSize(
             node.style.width = "";
             node.style.height = "";
         };
-        // size 只用于卸载兜底，不进依赖：尺寸变化不能重建 ResizeObserver。
-        // eslint-disable-next-line react-hooks/exhaustive-deps
+        // size 只用于卸载兜底，不进依赖：尺寸变化不能重建 ResizeObserver（本仓 eslint 无 react-hooks 规则集）。
     }, [storageKey, bounds.minW, bounds.minH, commitMs, commitPending]);
 
     return { size, modalRef, commitNow };
