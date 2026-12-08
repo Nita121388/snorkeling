@@ -1,0 +1,11 @@
+{
+  "g2": {
+    "redProof": "vitest layoutModel-single-block-rect：single-block tab「collapsed root leaf must receive a rect」FAIL（rect 为空 → tabrpcclient 走整容器回退）+ multi-block 回归 / no-transform 守卫 2 PASS",
+    "at": "2026-12-08T00:40:46Z"
+  },
+  "g5": {
+    "ok": true,
+    "executedAt": "2026-12-08T00:48:09Z",
+    "by": "compliance"
+  }
+}

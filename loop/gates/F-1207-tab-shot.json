@@ -4,5 +4,14 @@
     "by": "nita",
     "verdict": "confirmed",
     "prdHash": "4452ad01bdbe"
+  },
+  "g2": {
+    "redProof": "go test ./pkg/agentcontrol/ 编译红：undefined captureTabShotFn / TabShot / wshrpc.TabShotRequest（7 处）——.trellis/tasks/12-07-f-1207-tab-shot/red-proof.txt",
+    "at": "2026-12-08T00:09:52Z"
+  },
+  "g5": {
+    "ok": true,
+    "executedAt": "2026-12-08T00:57:25Z",
+    "by": "compliance"
   }
 }

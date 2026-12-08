@@ -1,0 +1,8 @@
+
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m2 passed[39m[22m[90m (3)[39m
+[2m   Start at [22m 08:40:33
+[2m   Duration [22m 10.69s[2m (transform 1.46s, setup 57ms, collect 4.39s, tests 32ms, environment 1ms, prepare 385ms)[22m
+
+JUNIT report written to E:/code/snorkeling/test-results.xml
