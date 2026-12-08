@@ -1244,3 +1244,20 @@ wavesrv 每次启动绑定**新随机端口**并写 `process.env`；主进程任
   ＋ / 「更多」）。改动前是 Tab 32px vs 图标 22px 的 10px 高低差。契约由
   `tabbar-height-style.test.ts` 编译 SCSS 断言锁住（`.tab` 100% / `.tab-bar` 24+mb4 / wrapper 36px）。
 - 字体探测失败（jsdom / 首帧前）要兜底估算（0.55em/字）而不是返回 0——测量崩了布局也崩。
+
+## 后端布局动作 ↔ 前端事件总线是双端字符串契约；后端新建块不能复用拖拽 reducer（2026-12-08, N-1208-agentjoin-inline-tab）
+
+- 新增布局动作必须**同一提交改两处**：`pkg/wcore/layout.go` 的 `LayoutActionDataType_*` 常量与
+  `frontend/layout/lib/layoutModel.ts` `handleBackendAction` 的 `case`。前端 switch 复用的是
+  `LayoutTreeActionType` 枚举的**同名字符串**（`mergeinlinetab` 由 `LayoutTreeActionType.MergeInlineTab`
+  提供），旧前端遇到未知 `actiontype` 只会 `console.warn("unsupported layout action")` 静默丢弃 ——
+  所以两边字符串漂移的故障表现是「动作无声消失」，没有报错。`TestMergeInlineTabActionConstant`
+  与 `agentjoin-merge-inline-tab.test.ts` 里各有一条常量锁，改任一侧必须先改测试。
+- **后端排入的动作不能直接走拖拽 reducer**：`LayoutModel.mergeInlineTabAction` 要求 source node
+  已在树里且只有 1 个 block；后端刚建的新块还没有布局节点，直接派发会导致 reducer 返回 false。
+  正确做法是在事件总线分支里对**目标 leaf** 做等价变更（`blockIds` 追加 + `activeBlockId` 切到新块，
+  再 `commitInlineTabMutation`），与 `mergeSourceNodeIntoTargetNode` 对 target 的处理逐字段一致。
+- 目标查找用 `getNodeByBlockId(blockId) ?? findNodeByBlockIdInTree(blockId)`：未挂载的 Tab 里
+  `leafs` 永远是空的，只查 leafs 会把合法目标判成缺失。
+- 后端校验放在**写块之前**：`validateJoinTargetInTab` 按 `tab.BlockIds` 判成员，失败返回
+  `E_NOT_FOUND`，不要静默降级成 split —— 降级会让调用方误以为块进了内联组。

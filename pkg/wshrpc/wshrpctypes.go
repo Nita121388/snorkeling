@@ -443,7 +443,7 @@ type CommandCreateBlockData struct {
 	Ephemeral     bool                 `json:"ephemeral,omitempty"`
 	Focused       bool                 `json:"focused,omitempty"`
 	TargetBlockId string               `json:"targetblockid,omitempty"`
-	TargetAction  string               `json:"targetaction,omitempty"` // "replace", "splitright", "splitdown", "splitleft", "splitup"
+	TargetAction  string               `json:"targetaction,omitempty"` // "replace", "splitright", "splitdown", "splitleft", "splitup", "join"
 }
 
 type CommandCreateSubBlockData struct {
@@ -1425,6 +1425,7 @@ type BlockOpenRequest struct {
 	WorkspaceId string              `json:"workspaceid,omitempty"`
 	Split       string              `json:"split,omitempty"`   // right|down|left|up
 	Replace     string              `json:"replace,omitempty"` // block id to replace
+	Join        string              `json:"join,omitempty"`    // block id whose inline tab group the new block joins
 	Magnified   bool                `json:"magnified,omitempty"`
 	NoFocus     bool                `json:"nofocus,omitempty"`
 	Wait        bool                `json:"wait,omitempty"`
@@ -1549,6 +1550,7 @@ type AgentLaunchRequest struct {
 	Tab         string `json:"tab,omitempty"`         // active (default) | new | <tabid>
 	WorkspaceId string `json:"workspaceid,omitempty"` // only for --tab new
 	Split       string `json:"split,omitempty"`       // right|down|left|up
+	Join        string `json:"join,omitempty"`        // block id whose inline tab group the new block joins (mutually exclusive with --split)
 	Cwd         string `json:"cwd,omitempty"`         // block cwd (meta cmd:cwd)
 	Connection  string `json:"connection,omitempty"`  // empty = local; non-local is rejected for now
 	Magnified   bool   `json:"magnified,omitempty"`

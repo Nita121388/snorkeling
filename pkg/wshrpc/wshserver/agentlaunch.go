@@ -57,11 +57,19 @@ func (ws *WshServer) AgentLaunchCommand(ctx context.Context, data wshrpc.AgentLa
 		return nil, err
 	}
 
-	targetBlockId, targetAction, err := splitTargetAction(data.Split, "")
+	targetBlockId, targetAction, err := placementTargetAction(data.Split, "", data.Join)
 	if err != nil {
 		return nil, err
 	}
-	if targetAction != "" && targetAction != "replace" && targetBlockId == "" {
+	if targetAction == "join" {
+		// Same membership check `block open --join` uses: the target must already be
+		// a block of this tab, otherwise the queued mergeinlinetab action has no leaf
+		// to land in. Validated before the write, so nothing is created on failure.
+		if err := validateJoinTargetInTab(ctx, tabId, targetBlockId); err != nil {
+			return nil, err
+		}
+	}
+	if targetAction != "" && targetAction != "replace" && targetAction != "join" && targetBlockId == "" {
 		targetBlockId = lastBlockInTab(ctx, tabId)
 	}
 
@@ -120,8 +128,8 @@ func (ws *WshServer) AgentLaunchCommand(ctx context.Context, data wshrpc.AgentLa
 // path, exit code and duration. A non-zero exit is reported as E_AGENT_FAILED
 // so callers can distinguish "agent finished badly" from transport errors.
 func (ws *WshServer) AgentLaunchHeadlessCommand(ctx context.Context, data wshrpc.AgentLaunchRequest) (*wshrpc.ScheduledTaskRunResult, error) {
-	if strings.TrimSpace(data.Tab) != "" {
-		return nil, fmt.Errorf("E_USAGE: --headless and --tab are mutually exclusive (headless never creates a block)")
+	if strings.TrimSpace(data.Tab) != "" || strings.TrimSpace(data.Join) != "" {
+		return nil, fmt.Errorf("E_USAGE: --headless and --tab/--join are mutually exclusive (headless never creates a block)")
 	}
 	if data.Send == nil || strings.TrimSpace(data.Send.Text64) == "" {
 		return nil, fmt.Errorf("E_USAGE: --send text is required for --headless (the one-shot prompt)")

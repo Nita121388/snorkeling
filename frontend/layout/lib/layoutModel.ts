@@ -727,6 +727,35 @@ export class LayoutModel {
                 this.treeReducer(splitAction, false);
                 break;
             }
+            case LayoutTreeActionType.MergeInlineTab: {
+                // Backend `--join` path (agent launch / block open): the new block
+                // has no layout node yet (it was just written by the backend), so we
+                // cannot go through mergeInlineTabAction (which needs an existing
+                // single-block source node). Instead append the blockId to the target
+                // leaf — the same node.data change the drag path applies — and activate
+                // it. A target outside this tab's tree is reported and skipped, never
+                // silently applied to a wrong node.
+                const targetNode =
+                    this.getNodeByBlockId(action.targetblockid) ?? this.findNodeByBlockIdInTree(action.targetblockid);
+                if (!targetNode) {
+                    console.error(
+                        "Cannot apply eventbus layout action MergeInlineTab, could not find target node with blockId",
+                        action.targetblockid
+                    );
+                    break;
+                }
+                const existingBlockIds = getLayoutDataBlockIds(targetNode.data);
+                if (existingBlockIds.includes(action.blockid)) {
+                    break;
+                }
+                targetNode.data = {
+                    ...targetNode.data,
+                    blockIds: [...existingBlockIds, action.blockid],
+                    activeBlockId: action.blockid,
+                };
+                this.commitInlineTabMutation(action.focused ? targetNode.id : undefined);
+                break;
+            }
             case "cleanuporphaned": {
                 await this.cleanupOrphanedBlocks();
                 break;

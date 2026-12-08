@@ -1,0 +1,17 @@
+{
+  "g1": {
+    "at": "2026-12-08T07:57:49Z",
+    "by": "nita",
+    "verdict": "confirmed",
+    "prdHash": "59bd04918ac1"
+  },
+  "g2": {
+    "redProof": "loop/red/N-1208-agentjoin-inline-tab.txt",
+    "at": "2026-12-08T06:46:19Z"
+  },
+  "g5": {
+    "ok": true,
+    "executedAt": "2026-12-08T08:12:24Z",
+    "by": "nita"
+  }
+}

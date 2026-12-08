@@ -27,7 +27,7 @@ func TestSplitTargetAction(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			target, action, err := splitTargetAction(tc.split, tc.replace)
+			target, action, err := placementTargetAction(tc.split, tc.replace, "")
 			if tc.wantErr {
 				if err == nil {
 					t.Fatal("expected error")

@@ -438,6 +438,17 @@ func (ws *WshServer) CreateBlockCommand(ctx context.Context, data wshrpc.Command
 				Position:      "after",
 				Focused:       data.Focused,
 			}
+		case "join":
+			// Inline tab merge (`agent launch --join` / `block open --join`).
+			// The target is left untouched: the frontend appends the new blockId
+			// into the target leaf's blockIds (and activates it), which is the same
+			// node.data change the drag path produces. DeleteBlock must NOT run here.
+			layoutAction = &waveobj.LayoutActionData{
+				ActionType:    wcore.LayoutActionDataType_MergeInlineTab,
+				BlockId:       blockData.OID,
+				TargetBlockId: data.TargetBlockId,
+				Focused:       data.Focused,
+			}
 		default:
 			return nil, fmt.Errorf("invalid target action: %s", data.TargetAction)
 		}

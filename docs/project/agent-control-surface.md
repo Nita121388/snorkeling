@@ -215,7 +215,7 @@ wsh ui state  [--window <id>] [--workspace <id>] [--json]
 wsh block read <block|this> [--tail 80] [--max-bytes 65536] [--lastcommand] [--json]
 wsh block open --view <term|web|preview|edit|agent>
                [--tab active|new|<tabid>] [--workspace <id>]
-               [--split right|down|left|up] [--replace <blockid>]
+               [--split right|down|left|up] [--replace <blockid>] [--join <blockid>]
                [--magnified] [--no-focus] [--wait] [--wait-ms N] [--dedupe]
                [--url <u>] [--file <path>] [--cwd <dir>] [--conn <conn>]
                [--meta key=value]... [--json]
@@ -271,7 +271,7 @@ Degradation is a warning, never a failure: a missing frontend route yields
 `--tab`, validates meta, optionally dedupes (`view` + `file`/`url`/`connection`
 signature), then calls the existing `CreateBlockCommand`, so the frontend sees
 exactly the same events as `wsh createblock`. `--split` targets the last block in
-the tab; `--split` and `--replace` are mutually exclusive.
+the tab; `--split`, `--replace` and `--join` are mutually exclusive.
 
 `--wait` deliberately does **not** trust `tab.BlockIds` alone: the block row exists
 as soon as the backend writes it, while the frontend may not have consumed the
@@ -296,7 +296,7 @@ feeds both, so they cannot drift.
 
 ```
 wsh agent launch --profile <p> [--model <id|provider/id>] [--tab active|new|<tabid>]
-                 [--workspace <id>] [--split right|down|left|up] [--cwd <dir>]
+                 [--workspace <id>] [--split right|down|left|up] [--join <blockid>] [--cwd <dir>]
                  [--magnified] [--no-focus] [--wait] [--wait-ms N]
                  [--send <text> | --send-stdin] [--json]
 wsh agent send --block <id|this> [--text <s> | --stdin]
@@ -317,6 +317,11 @@ Key semantics:
   The block is an ordinary Tab member and shows up in AISessions/Overview like any other.
 - **No command injection**: callers cannot pass `cmd` / `cmd:env` / arbitrary meta. Command,
   args and env come from the catalog profile only.
+- **Inline tab join**: `--join <blockid>` (mutually exclusive with `--split`/`--replace`) puts the
+  new block into the inline tab group that already holds `<blockid>`. The backend validates the
+  target belongs to the resolved tab (`E_NOT_FOUND` otherwise) and queues a `mergeinlinetab`
+  layout action; the frontend appends the new blockId to the target leaf and activates it, so the
+  result matches a drag-to-center merge. Headless launch rejects `--join` (it never creates a block).
 - **Model canonicalization**: when the catalog entry carries a provider, a bare model id is
   expanded to `provider/id` before the flag is built. pi refuses a bare id that is ambiguous
   across its authenticated providers (`Model "deepseek-v4.1-flash" is ambiguous across

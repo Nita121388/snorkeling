@@ -24,6 +24,10 @@ const (
 	LayoutActionDataType_SplitHorizontal  = "splithorizontal"
 	LayoutActionDataType_SplitVertical    = "splitvertical"
 	LayoutActionDataType_CleanupOrphaned  = "cleanuporphaned"
+	// MergeInlineTab joins a freshly created block into the inline tab group held
+	// by TargetBlockId. The frontend consumes it by appending BlockId to the
+	// target leaf's blockIds (there is no source layout node for a new block).
+	LayoutActionDataType_MergeInlineTab = "mergeinlinetab"
 )
 
 type PortableLayout []struct {

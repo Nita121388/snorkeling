@@ -86,11 +86,18 @@ func (ws *WshServer) BlockOpenCommand(ctx context.Context, data wshrpc.BlockOpen
 	// 4. Delegate to the existing create path. Split needs a target block:
 	// use the last block in the tab so `--split right` places the new block
 	// after the current end of the tab (mirrors "split current pane").
-	targetBlockId, targetAction, err := splitTargetAction(data.Split, data.Replace)
+	targetBlockId, targetAction, err := placementTargetAction(data.Split, data.Replace, data.Join)
 	if err != nil {
 		return nil, err
 	}
-	if targetAction != "" && targetAction != "replace" && targetBlockId == "" {
+	if targetAction == "join" {
+		// Join targets an existing block of this tab; validating before the write
+		// keeps a bad --join from leaving an orphan block behind.
+		if err := validateJoinTargetInTab(ctx, tabId, targetBlockId); err != nil {
+			return nil, err
+		}
+	}
+	if targetAction != "" && targetAction != "replace" && targetAction != "join" && targetBlockId == "" {
 		targetBlockId = lastBlockInTab(ctx, tabId)
 	}
 
@@ -135,11 +142,19 @@ const (
 	BlockSyncStateLayoutApplied = "layout-applied"
 )
 
-// splitTargetAction maps CLI --split/--replace to wshrpc TargetAction.
-// The split target block is left empty (CreateBlockCommand appends to the
-// tab), so split maps to a no-target insert with the direction recorded in
-// the layout action by CreateBlockCommand itself.
-func splitTargetAction(split, replace string) (targetBlockId, targetAction string, err error) {
+// placementTargetAction maps CLI --split/--replace/--join to wshrpc TargetAction.
+// The three placement modes are mutually exclusive; --join wins over the others
+// by being rejected when combined, never by silently overriding. The split target
+// block is left empty (CreateBlockCommand appends to the tab), so split maps to a
+// no-target insert with the direction recorded in the layout action by
+// CreateBlockCommand itself.
+func placementTargetAction(split, replace, join string) (targetBlockId, targetAction string, err error) {
+	if join = strings.TrimSpace(join); join != "" {
+		if split != "" || replace != "" {
+			return "", "", fmt.Errorf("E_USAGE: --join and --split/--replace are mutually exclusive")
+		}
+		return join, "join", nil
+	}
 	if split != "" && replace != "" {
 		return "", "", fmt.Errorf("E_USAGE: --split and --replace are mutually exclusive")
 	}
@@ -158,6 +173,32 @@ func splitTargetAction(split, replace string) (targetBlockId, targetAction strin
 	default:
 		return "", "", fmt.Errorf("E_USAGE: invalid --split %q (right|down|left|up)", split)
 	}
+}
+
+// validateJoinTarget checks that the join target already belongs to the tab the
+// layout action is queued for. A target outside the tab would produce a
+// mergeinlinetab action the frontend cannot resolve (no leaf holds that block in
+// this tab), so it is refused up front instead of degrading into a split.
+func validateJoinTarget(tabBlockIds []string, targetBlockId string) error {
+	if strings.TrimSpace(targetBlockId) == "" {
+		return fmt.Errorf("E_USAGE: --join requires a block id")
+	}
+	for _, blkId := range tabBlockIds {
+		if blkId == targetBlockId {
+			return nil
+		}
+	}
+	return fmt.Errorf("E_NOT_FOUND: block %q is not in the target tab", targetBlockId)
+}
+
+// validateJoinTargetInTab resolves the tab and validates membership. Shared by
+// `block open --join` and `agent launch --join` so both refuse the same cases.
+func validateJoinTargetInTab(ctx context.Context, tabId string, targetBlockId string) error {
+	tabObj, err := wstore.DBMustGet[*waveobj.Tab](ctx, tabId)
+	if err != nil {
+		return fmt.Errorf("E_NOT_FOUND: tab %q not found", tabId)
+	}
+	return validateJoinTarget(tabObj.BlockIds, targetBlockId)
 }
 
 func findDedupeBlock(ctx context.Context, tabId string, meta waveobj.MetaMapType) (string, bool) {

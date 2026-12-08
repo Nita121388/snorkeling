@@ -27,6 +27,7 @@ var (
 	blockWsId     string
 	blockSplit    string
 	blockReplace  string
+	blockJoin     string
 	blockMagnify  bool
 	blockNoFocus  bool
 	blockWait     bool
@@ -85,6 +86,7 @@ func init() {
 	blockOpenCmd.Flags().StringVar(&blockWsId, "workspace", "", "workspace when --tab new")
 	blockOpenCmd.Flags().StringVar(&blockSplit, "split", "", "split direction (right|down|left|up)")
 	blockOpenCmd.Flags().StringVar(&blockReplace, "replace", "", "replace an existing block")
+	blockOpenCmd.Flags().StringVar(&blockJoin, "join", "", "join an existing block's inline tab group (block id)")
 	blockOpenCmd.Flags().BoolVar(&blockMagnify, "magnified", false, "open magnified")
 	blockOpenCmd.Flags().BoolVar(&blockNoFocus, "no-focus", false, "do not focus the new block")
 	blockOpenCmd.Flags().BoolVar(&blockWait, "wait", false, "wait until the block is reflected in the tab")
@@ -342,6 +344,7 @@ func blockOpenRun(cmd *cobra.Command, args []string) (rtnErr error) {
 		WorkspaceId: blockWsId,
 		Split:       blockSplit,
 		Replace:     blockReplace,
+		Join:        blockJoin,
 		Magnified:   blockMagnify,
 		NoFocus:     blockNoFocus,
 		Wait:        blockWait,

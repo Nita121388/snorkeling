@@ -22,6 +22,7 @@ var (
 	agentLaunchTab       string
 	agentLaunchWsId      string
 	agentLaunchSplit     string
+	agentLaunchJoin      string
 	agentLaunchCwd       string
 	agentLaunchConn      string
 	agentLaunchMagnified bool
@@ -101,6 +102,7 @@ func init() {
 	agentLaunchCmd.Flags().StringVar(&agentLaunchTab, "tab", "active", "active | new | <tabid>")
 	agentLaunchCmd.Flags().StringVar(&agentLaunchWsId, "workspace", "", "workspace id (only with --tab new)")
 	agentLaunchCmd.Flags().StringVar(&agentLaunchSplit, "split", "", "right|down|left|up")
+	agentLaunchCmd.Flags().StringVar(&agentLaunchJoin, "join", "", "join an existing block's inline tab group (block id)")
 	agentLaunchCmd.Flags().StringVar(&agentLaunchCwd, "cwd", "", "block working directory")
 	agentLaunchCmd.Flags().StringVar(&agentLaunchConn, "conn", "", "connection name (local only)")
 	agentLaunchCmd.Flags().BoolVar(&agentLaunchMagnified, "magnified", false, "open the block magnified")
@@ -140,8 +142,8 @@ func agentLaunchRun(cmd *cobra.Command, args []string) (rtnErr error) {
 	// a block location. --tab defaults to "active", so the flag must be tested
 	// with Changed() rather than by value.
 	if agentLaunchHeadless {
-		if cmd.Flags().Changed("tab") || agentLaunchSplit != "" {
-			return fmt.Errorf("E_USAGE: --headless and --tab/--split are mutually exclusive (headless never creates a block)")
+		if cmd.Flags().Changed("tab") || agentLaunchSplit != "" || agentLaunchJoin != "" {
+			return fmt.Errorf("E_USAGE: --headless and --tab/--split/--join are mutually exclusive (headless never creates a block)")
 		}
 		return agentLaunchHeadlessRun(cmd, args)
 	}
@@ -152,6 +154,7 @@ func agentLaunchRun(cmd *cobra.Command, args []string) (rtnErr error) {
 		Tab:         agentLaunchTab,
 		WorkspaceId: agentLaunchWsId,
 		Split:       agentLaunchSplit,
+		Join:        agentLaunchJoin,
 		Cwd:         agentLaunchCwd,
 		Connection:  agentLaunchConn,
 		Magnified:   agentLaunchMagnified,

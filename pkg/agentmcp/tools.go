@@ -368,6 +368,7 @@ func toolSpecs() []toolSpec {
 				"tab":       str("active|new|<tabid>"),
 				"split":     str("right|down|left|up (mutually exclusive with replace)"),
 				"replace":   str("block id to replace"),
+				"join":      str("join the inline tab group that contains this block id"),
 				"magnified": boolean("open magnified"),
 				"nofocus":   boolean("do not focus the new block"),
 				"wait":      boolean("wait until the frontend applies it"),
@@ -768,6 +769,7 @@ func toolSpecs() []toolSpec {
 				"tab":         str("active|new|<tabid>"),
 				"workspaceid": str("workspace id (only with tab=new)"),
 				"split":       str("right|down|left|up"),
+				"join":        str("join the inline tab group that contains this block id"),
 				"cwd":         str("block working directory"),
 				"magnified":   boolean("open the block magnified"),
 				"nofocus":     boolean("do not focus the new block"),
@@ -786,6 +788,7 @@ func toolSpecs() []toolSpec {
 					Tab:         req.Tab,
 					WorkspaceId: req.WorkspaceId,
 					Split:       req.Split,
+					Join:        req.Join,
 					Cwd:         req.Cwd,
 					Magnified:   req.Magnified,
 					NoFocus:     req.NoFocus,
@@ -1049,6 +1052,7 @@ type agentCreateArgs struct {
 	Tab         string `json:"tab,omitempty"`
 	WorkspaceId string `json:"workspaceid,omitempty"`
 	Split       string `json:"split,omitempty"`
+	Join        string `json:"join,omitempty"`
 	Cwd         string `json:"cwd,omitempty"`
 	Magnified   bool   `json:"magnified,omitempty"`
 	NoFocus     bool   `json:"nofocus,omitempty"`
