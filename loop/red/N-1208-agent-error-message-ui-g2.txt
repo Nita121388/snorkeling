@@ -1,0 +1,45 @@
+# N-1208-agent-error-message-ui — G2 red proof (2026-12-08, Windows, before implementation)
+
+## 1) agent-status chip + derive
+    [90m494| [39m    })[33m;[39m
+    [90m495| [39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/11]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m2 failed[39m[22m[90m (2)[39m
+[2m      Tests [22m [1m[31m11 failed[39m[22m[2m | [22m[1m[32m53 passed[39m[22m[90m (64)[39m
+[2m   Start at [22m 12:19:12
+[2m   Duration [22m 19.45s[2m (transform 8.93s, setup 14.53s, collect 1.14s, tests 146ms, environment 2ms, prepare 2.75s)[22m
+
+JUNIT report written to E:/code/snorkeling/test-results.xml
+
+## 2) overview-card-send
+    [90m189| [39m    })[33m;[39m
+    [90m190| [39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m3 failed[39m[22m[2m | [22m[1m[32m21 passed[39m[22m[90m (24)[39m
+[2m   Start at [22m 12:20:03
+[2m   Duration [22m 15.19s[2m (transform 4.54s, setup 3.65s, collect 1.17s, tests 134ms, environment 1ms, prepare 997ms)[22m
+
+JUNIT report written to E:/code/snorkeling/test-results.xml
+
+## 3) overview-board error summary
+    [90m139| [39m        [34mexpect[39m(row[33m.[39m[34mquerySelectorAll[39m([32m"button"[39m))[33m.[39m[34mtoHaveLength[39m([34m0[39m)[33m;[39m
+    [90m   | [39m                   [31m^[39m
+    [90m140| [39m        expect(row.querySelectorAll("[data-board-send], [data-board-ju…
+    [90m141| [39m        [90m// 只传 onOpenCard 时，卡片上一个动作按钮都不该出现（与改动前一致）。[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m3 failed[39m[22m[2m | [22m[1m[32m3 passed[39m[22m[90m (6)[39m
+[2m   Start at [22m 12:20:42
+[2m   Duration [22m 23.98s[2m (transform 4.90s, setup 184ms, collect 9.97s, tests 387ms, environment 5.67s, prepare 719ms)[22m
+
+JUNIT report written to E:/code/snorkeling/test-results.xml

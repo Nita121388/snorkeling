@@ -271,3 +271,115 @@ describe("runtime 起点：phaseSince > activeSince > updatedAt", () => {
         expect(view.runtime).toBe("12s");
     });
 });
+
+// --- 报错摘要进 chip tooltip（N-1208-agent-error-message-ui） ---
+//
+// I1 不变量：同一个 status 在 list / board / card / header 四个变体下
+// label / title / runtime 必须完全一致——所以"报错摘要透出"只能加在共享的
+// buildAgentStatusChipView 里，不能各面自己拼。
+// label 必须保持紧凑状态词（长报错塞进胶囊会撑爆头部布局），摘要只进 title。
+
+describe("buildAgentStatusChipView — 报错摘要（N-1208）", () => {
+    const errorStatus = status({
+        state: "error",
+        phase: "none",
+        toolName: undefined,
+        reason: "model-safety-check",
+        message: "400: safety check failed",
+    });
+
+    it("label 仍是紧凑的 Error（摘要不进胶囊）", () => {
+        const view = buildAgentStatusChipView({
+            variant: "board",
+            status: errorStatus,
+            read: "unread",
+            nowMs: Now,
+        });
+        expect(view?.label).toBe("Error");
+    });
+
+    it("title 带上报错摘要（unread 与 seen 两种 read 都要带）", () => {
+        const unread = buildAgentStatusChipView({
+            variant: "board",
+            status: errorStatus,
+            read: "unread",
+            nowMs: Now,
+        });
+        expect(unread?.title).toBe("Error (400: safety check failed) — click to mark as read");
+        const seen = buildAgentStatusChipView({
+            variant: "board",
+            status: errorStatus,
+            read: "seen",
+            nowMs: Now,
+        });
+        expect(seen?.title).toBe("Error (400: safety check failed) — up to date");
+    });
+
+    it("四个变体的 title 完全一致（I1 不被摘要破坏）", () => {
+        const variants = ["list", "board", "card", "header"] as const;
+        const titles = variants.map(
+            (variant) =>
+                buildAgentStatusChipView({ variant, status: errorStatus, read: "unread", nowMs: Now })?.title
+        );
+        expect(new Set(titles).size).toBe(1);
+        expect(titles[0]).toContain("400: safety check failed");
+    });
+
+    it("rate-limited 带 message 同样拼进 title", () => {
+        const view = buildAgentStatusChipView({
+            variant: "list",
+            status: status({
+                state: "rate-limited",
+                phase: "none",
+                toolName: undefined,
+                reason: "model-http-429",
+                message: "429: rate limit exceeded",
+            }),
+            read: "seen",
+            nowMs: Now,
+        });
+        expect(view?.label).toBe("Rate limited");
+        expect(view?.title).toBe("Rate limited (429: rate limit exceeded) — up to date");
+    });
+
+    it("无 message 时回退 reason（老后端 / 只有 reason 的报错也透出）", () => {
+        const view = buildAgentStatusChipView({
+            variant: "header",
+            status: status({
+                state: "error",
+                phase: "none",
+                toolName: undefined,
+                reason: "model-http-500",
+                message: "",
+            }),
+            read: "unread",
+            nowMs: Now,
+        });
+        expect(view?.title).toBe("Error (model-http-500) — click to mark as read");
+    });
+
+    it("非错误状态即使带 message，title 也逐字节不变", () => {
+        const working = buildAgentStatusChipView({
+            variant: "card",
+            status: status({ state: "working", phase: "tool", toolName: "Bash", message: "must-not-leak" }),
+            read: "seen",
+            nowMs: Now,
+        });
+        expect(working?.title).toBe("Tool: Bash — up to date");
+
+        const done = buildAgentStatusChipView({
+            variant: "card",
+            status: status({
+                state: "done",
+                phase: "none",
+                toolName: undefined,
+                prevState: "working",
+                completedAt: Now - 1_000,
+                message: "must-not-leak",
+            }),
+            read: "seen",
+            nowMs: Now,
+        });
+        expect(done?.title).toBe("Done — up to date");
+    });
+});

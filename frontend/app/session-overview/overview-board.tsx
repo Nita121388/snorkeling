@@ -305,6 +305,12 @@ function BoardCardImpl({
     const tagChips = resolveBoardTagChips(card.tags, 3);
     // 状态 chip 与视图名标签各按自己的条件渲染；两者都缺席时 meta 行不留下空胶囊。
     const hasStatusChip = status != null && onAckStatus != null;
+    // 报错摘要（N-1208）：只有错误面透出原文，且只认 message（reason 是机器码，
+    // 一眼看不出人话；它在状态 chip 的 tooltip 里已经有了）。
+    const boardErrorSummary =
+        status != null && (status.state === "error" || status.state === "rate-limited")
+            ? (status.message ?? "").trim()
+            : "";
     const metaLabel = resolveBoardMetaLabel({ hasStatusChip, kindLabel: card.kindLabel });
     const isDeletingSession = deletingSessionId !== "" && deletingSessionId === card.sessionId;
     const showDeleteSession = onDeleteSession != null && card.sessionId !== "";
@@ -593,6 +599,23 @@ function BoardCardImpl({
                 </span>
             ) : null}
             {card.preview ? <span className="session-overview-board-card-preview">{card.preview}</span> : null}
+            {/* 报错原文（N-1208）：只读一行摘要，让卡片自己说明“为什么红”。
+                只在 error / rate-limited 且 message 非空时渲染 —— 非错误卡 DOM 零变化，
+                也绝不新增按钮（重试/继续走既有的发送面板，不在卡片上开第二个入口）。 */}
+            {boardErrorSummary !== "" ? (
+                <span
+                    className={cn(
+                        "session-overview-board-card-error",
+                        status?.state === "rate-limited" ? "is-rate-limited" : "is-error"
+                    )}
+                    data-board-error-summary
+                    title={boardErrorSummary}
+                    aria-label={boardErrorSummary}
+                >
+                    <i className={makeIconClass("triangle-exclamation", false)} aria-hidden="true" />
+                    <span className="session-overview-board-card-error-text">{boardErrorSummary}</span>
+                </span>
+            ) : null}
             {/* 会话方块条（11-25 R1 下移；11-24 R1 卡列融合）：与列表行同一份实现
                 （SessionMessageSquares）。渲染在内容预览之后、备注/度量之前 —— 方块条是
                 会话的「结构」，正文预览才是「内容」，结构条压在内容之上会被先读到。

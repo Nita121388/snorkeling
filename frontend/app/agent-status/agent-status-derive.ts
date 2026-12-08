@@ -306,9 +306,33 @@ export function formatAgentProvider(provider: string): string {
     }
 }
 
+/**
+ * Tooltip 详情文本的唯一取值入口（N-1208）。
+ *
+ * 报错类状态（error / rate-limited / blocked）优先用 `message`：后端把 agent 的终态
+ * 报错原文（已脱敏、已折叠成单行、已按 rune 截断）放在这里，比 `reason`（机器分类码，
+ * 如 `model-safety-check`）更能告诉用户“到底怎么了”。没有 message 才回退 reason。
+ *
+ * 其余状态**只**认 reason：message 不得漏进正常状态的文案（working/done 的 tooltip
+ * 挂一段上游报错原文既嘈杂又误导）。
+ */
+export function agentStatusDetailText(status: AgentStatus): string {
+    const message = (status.message ?? "").trim();
+    const reason = (status.reason ?? "").trim();
+    switch (status.state) {
+        case "error":
+        case "rate-limited":
+        case "blocked":
+            return message !== "" ? message : reason;
+        default:
+            return reason;
+    }
+}
+
 export function agentStatusPresentation(status: AgentStatus): AgentStatusPresentation {
     const inferred = isInferredAgentStatus(status);
-    const titleSuffix = `${inferred ? " (inferred)" : ""}${status.reason ? `: ${status.reason}` : ""}`;
+    const detail = agentStatusDetailText(status);
+    const titleSuffix = `${inferred ? " (inferred)" : ""}${detail ? `: ${detail}` : ""}`;
     switch (status.state) {
         case "blocked":
             return {

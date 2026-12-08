@@ -49,6 +49,33 @@ export type CardSendTone = "neutral" | "pending" | "ok" | "warn" | "danger";
 
 export const CardSendSubmitTimeoutWarnings: readonly string[] = ["reply-timeout", "reply-rpc-deadline"];
 
+/**
+ * 终态 agent 报错的 warning 契约（N-1208）。
+ *
+ * 后端 waitForReply 发现「本轮已以 hook:error 收口」时会立刻返回，并带上
+ * `reply-agent-error`；能取到原因时再追加一条 `reply-agent-error-detail <摘要>`
+ *（摘要已由 pkg/agentstatus 脱敏 + 按 rune 截断）。它与 reply-timeout 完全不同：
+ * 超时是「不知道」，这是「明确失败且知道原因」。
+ */
+export const CardSendTurnErrorWarning = "reply-agent-error";
+const CardSendTurnErrorDetailPrefix = "reply-agent-error-detail";
+/** 终态 agent 报错在客户端侧的稳定错误码（服务端不新增 RPC 字段）。 */
+export const CardSendTurnErrorCode = "E_AGENT_TURN_ERROR";
+
+/**
+ * 从 warnings 里取出终态报错摘要。返回 null = 不是终态报错；"" = 是终态报错但没带原因。
+ */
+function replyTurnErrorDetail(warnings: string[]): string | null {
+    if (!warnings.includes(CardSendTurnErrorWarning)) {
+        return null;
+    }
+    const raw = warnings.find((warning) => warning.startsWith(CardSendTurnErrorDetailPrefix));
+    if (raw == null) {
+        return "";
+    }
+    return raw.slice(CardSendTurnErrorDetailPrefix.length).replace(/\s+/g, " ").trim();
+}
+
 const ErrorCodePattern = /\bE_[A-Z_]+/;
 
 export const CardSendReplyWaitMsMin = 5000;
@@ -217,6 +244,17 @@ export function outcomeFromSend(rtn: AgentSendResult | null, error?: unknown): C
     }
     if (rtn.replied === true) {
         return { ...base, phase: "replied" };
+    }
+    // 终态 agent 报错（N-1208）：明确失败且带原因，必须排在 timeout 之前——否则用户看到的
+    // 是“等回复超时”，既不重试也不知道是风控/限流/断流。
+    const turnErrorDetail = replyTurnErrorDetail(warnings);
+    if (turnErrorDetail !== null) {
+        return {
+            ...base,
+            phase: "failed",
+            errorCode: CardSendTurnErrorCode,
+            errorMessage: turnErrorDetail,
+        };
     }
     if (warnings.some((warning) => CardSendSubmitTimeoutWarnings.includes(warning))) {
         return { ...base, phase: "timeout" };

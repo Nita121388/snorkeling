@@ -146,3 +146,59 @@ describe("buildCardSendRequest", () => {
         expect(hi.req.replychars).toBe(8000);
     });
 });
+
+// --- 终态 agent 报错不再被误标 timeout（N-1208-agent-error-message-ui） ---
+//
+// Pack A 让后端在终态报错时提前返回 warnings = ["reply-agent-error",
+// "reply-agent-error-detail <摘要>"]。这里锁前端映射：
+//   · 命中 reply-agent-error → failed + E_AGENT_TURN_ERROR（明确失败，不是 timeout，
+//     也不是 unconfirmed —— 那两种会让用户干等或者盲目重发）；
+//   · detail 里的摘要要提到 errorMessage 上，UI 才有话说；
+//   · 没有 detail 也不能崩（errorMessage 留空，徽章仍显示失败）。
+
+describe("outcomeFromSend — 终态 agent 报错（N-1208）", () => {
+    it("reply-agent-error + detail → failed / E_AGENT_TURN_ERROR / 摘要", () => {
+        const r = outcomeFromSend(
+            rtn({ warnings: ["reply-agent-error", "reply-agent-error-detail 400: safety check failed"] })
+        );
+        expect(r.phase).toBe("failed");
+        expect(r.errorCode).toBe("E_AGENT_TURN_ERROR");
+        expect(r.errorMessage).toBe("400: safety check failed");
+    });
+
+    it("绝不把明确报错标成 timeout", () => {
+        const r = outcomeFromSend(
+            rtn({ warnings: ["reply-agent-error", "reply-agent-error-detail 429: rate limit exceeded"] })
+        );
+        expect(r.phase).not.toBe("timeout");
+        expect(r.warnings).not.toContain("reply-timeout");
+    });
+
+    it("只有 reply-agent-error（无 detail）也映射成 failed，errorMessage 留空不报假信息", () => {
+        const r = outcomeFromSend(rtn({ warnings: ["reply-agent-error"] }));
+        expect(r.phase).toBe("failed");
+        expect(r.errorCode).toBe("E_AGENT_TURN_ERROR");
+        expect(r.errorMessage).toBe("");
+    });
+
+    it("detail 的多个空格/尾随空白被折叠", () => {
+        const r = outcomeFromSend(
+            rtn({ warnings: ["reply-agent-error", "reply-agent-error-detail   500: upstream unavailable  "] })
+        );
+        expect(r.errorMessage).toBe("500: upstream unavailable");
+    });
+
+    it("replied=true 仍然优先（真拿到回复就不算失败）", () => {
+        const r = outcomeFromSend(
+            rtn({ replied: true, turn: 3, replytext: "CARD_OK", warnings: ["reply-agent-error"] })
+        );
+        expect(r.phase).toBe("replied");
+        expect(r.errorCode).toBeNull();
+    });
+
+    it("旧 payload（只有 reply-timeout）行为不变", () => {
+        const r = outcomeFromSend(rtn({ warnings: ["reply-timeout"] }));
+        expect(r.phase).toBe("timeout");
+        expect(r.errorCode).toBeNull();
+    });
+});

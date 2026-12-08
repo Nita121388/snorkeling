@@ -17,6 +17,7 @@
 //      scripts/verify 探针与外部样式依赖它们。
 
 import {
+    agentStatusDetailText,
     agentStatusPresentation,
     aggregateAgentStatuses,
     aggregateStatusLabel,
@@ -149,6 +150,21 @@ function buildAggregateView(
 }
 
 /**
+ * 报错摘要后缀（N-1208）：只对 error / rate-limited 生效，其余状态永远返回空串。
+ *
+ * 为什么只进 title 不进 label：I1/I2 之外还有一条硬约束——label 是胶囊里的文字，
+ * 一段上游报错会把 block 头部撑爆；摘要只在 tooltip（title）里出现，且与
+ * agentStatusPresentation 的 detailText 同源，不新开一套取值规则。
+ */
+function buildErrorDetailSuffix(status: AgentStatus, state: AgentDisplayState): string {
+    if (state !== "error" && state !== "rate-limited") {
+        return "";
+    }
+    const detail = agentStatusDetailText(status);
+    return detail !== "" ? ` (${detail})` : "";
+}
+
+/**
  * 唯一的状态徽章呈现构造。返回 `null` 表示该面**不渲染** chip。
  *
  * 判定完全复用 `deriveAgentStatusView`（read 的唯一入口）与 `agentStatusPresentation`
@@ -183,7 +199,7 @@ export function buildAgentStatusChipView(input: BuildAgentStatusChipViewInput): 
         input.read === "unread" && derived.state === "done" && elapsedText !== ""
             ? `${derived.label} ${elapsedText}`
             : derived.label;
-    const base = `${derived.label}${inferred ? " (inferred)" : ""}`;
+    const base = `${derived.label}${buildErrorDetailSuffix(status, derived.state)}${inferred ? " (inferred)" : ""}`;
     const title =
         input.read === "seen"
             ? `${base} — up to date`

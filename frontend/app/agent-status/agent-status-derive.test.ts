@@ -7,6 +7,7 @@ import {
     AgentThinkStaleThresholdMs,
     aggregateAgentStatuses,
     aggregateStatusLabel,
+    agentStatusDetailText,
     agentStatusPresentation,
     applyStaleness,
     deriveAgentStatus,
@@ -414,5 +415,106 @@ describe("error state presentation", () => {
         expect(
             aggregateStatusLabel(aggregateAgentStatuses([{ ...base, state: "rate-limited" }]))
         ).toBe("1 rate limited");
+    });
+});
+
+// --- 报错原文透出（N-1208-agent-error-message-ui） ---
+//
+// 后端 Pack A 已把终态报错持久写在 hook 槽（reason + 已脱敏截断的 message）。
+// 前端此前只认 reason 甚至只认状态词，于是用户看到的永远是干瘪的 "Error"。
+// 这一组锁三件事：
+//   1. error / rate-limited / blocked 的 tooltip 优先用 message，缺了才回退 reason；
+//   2. 其余状态（working / done / idle / stale / unknown）文案**逐字节不变**——
+//      message 绝不能漏进非错误文案；
+//   3. label 保持紧凑状态词，长报错不许塞进胶囊。
+
+describe("agentStatusDetailText — 详情取值优先级", () => {
+    const base: AgentStatus = {
+        blockId: "block-detail",
+        provider: "pi",
+        state: "error",
+        phase: "none",
+        source: "hook",
+        confidence: "high",
+        reason: "model-safety-check",
+        message: "400: safety check failed",
+        updatedAt: now,
+    };
+
+    it("error / rate-limited / blocked 优先 message", () => {
+        for (const state of ["error", "rate-limited", "blocked"] as const) {
+            expect(agentStatusDetailText({ ...base, state })).toBe("400: safety check failed");
+        }
+    });
+
+    it("message 为空（或纯空白）时回退 reason", () => {
+        expect(agentStatusDetailText({ ...base, message: "" })).toBe("model-safety-check");
+        expect(agentStatusDetailText({ ...base, message: "   " })).toBe("model-safety-check");
+    });
+
+    it("非错误状态只认 reason，message 一律不参与", () => {
+        for (const state of ["working", "idle", "done", "stale", "unknown"] as const) {
+            expect(agentStatusDetailText({ ...base, state })).toBe("model-safety-check");
+        }
+    });
+
+    it("message 与 reason 都为空时返回空串（tooltip 不留空冒号）", () => {
+        expect(agentStatusDetailText({ ...base, message: "", reason: "" })).toBe("");
+    });
+});
+
+describe("agentStatusPresentation — 报错摘要进 tooltip", () => {
+    const base: AgentStatus = {
+        blockId: "block-present",
+        provider: "pi",
+        state: "error",
+        phase: "none",
+        source: "hook",
+        confidence: "high",
+        reason: "model-safety-check",
+        message: "400: safety check failed",
+        updatedAt: now,
+    };
+
+    it("error：title 用 message 而不是 reason，label 仍是紧凑 Error", () => {
+        const p = agentStatusPresentation(base);
+        expect(p.label).toBe("Error");
+        expect(p.title).toBe("Error: 400: safety check failed");
+    });
+
+    it("rate-limited：同样透出 message", () => {
+        const p = agentStatusPresentation({ ...base, state: "rate-limited", message: "429: rate limit exceeded" });
+        expect(p.label).toBe("Rate limited");
+        expect(p.title).toBe("Rate limited: 429: rate limit exceeded");
+    });
+
+    it("blocked：同样透出 message（例如 ui prompt 标题）", () => {
+        const p = agentStatusPresentation({ ...base, state: "blocked", message: "Allow this command?" });
+        expect(p.title).toBe("Blocked: Allow this command?");
+    });
+
+    it("无 message 时 title 与旧实现完全一致（只回退 reason）", () => {
+        const p = agentStatusPresentation({ ...base, message: "" });
+        expect(p.title).toBe("Error: model-safety-check");
+    });
+
+    it("非错误状态即使带 message，title 也逐字节不变", () => {
+        const cases: Array<[AgentStatus["state"], string]> = [
+            ["working", "Thinking: explicit-report"],
+            ["idle", "Idle: explicit-report"],
+            ["done", "Done: explicit-report"],
+            ["stale", "Stale: explicit-report"],
+            ["unknown", "No data: explicit-report"],
+        ];
+        for (const [state, want] of cases) {
+            const p = agentStatusPresentation({
+                ...base,
+                state,
+                phase: "thinking",
+                reason: "explicit-report",
+                message: "must-not-leak-into-non-error-tooltips",
+            });
+            expect(p.title).toBe(want);
+        }
     });
 });

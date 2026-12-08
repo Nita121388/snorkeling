@@ -1973,6 +1973,34 @@
     line-clamp: 2;
 }
 
+/* 卡片报错摘要（N-1208）：一行只读原文，单行 ellipsis（卡高不跳）。
+   色只借用既有 --error-color / --warning-color，不新开调色板；
+   文案 11px / 行高 1.4，比正文预览（11.5px/1.55）低一档，避免与内容抢注意力。 */
+.session-overview-board-card-error {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    margin-bottom: 6px;
+    font-size: 11px;
+    line-height: 1.4;
+
+    &.is-error {
+        color: var(--error-color, #ef4444);
+    }
+
+    &.is-rate-limited {
+        color: var(--warning-color, #f59e0b);
+    }
+
+    .session-overview-board-card-error-text {
+        overflow: hidden;
+        min-width: 0;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+}
+
 .session-overview-board-card-note {
     display: flex;
     min-width: 0;
