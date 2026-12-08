@@ -524,3 +524,46 @@ PIL 扫描每行墨迹右缘与 label 中心 y。判定：四行 `value_right` �
   看板卡内任何文本节点不得 <10px（11px 是属性值档、10px 是 chip 档）。
 - 真机断言可机器判定：`props` 的 `margin-bottom === 8px`、chip 计算字号 ≥10px、
   `squares.offsetTop > preview.offsetTop`（DOM 顺序类需求一律用几何坐标断言，不要数 HTML 字符串顺序）。
+
+## 弹窗复用「块视图」：env 拼最小子集，别让 ViewModelInitType 逼你造整环境（2026-12-08, task 12-08-hero-widget-modal）
+
+需求形态：某个 widget 点击原本「建一个 Block 才能看」，改成「直接开弹窗」，且弹窗内容应与
+Block 视图一字不差。正确做法是**复用既有 `<XView>` + `<XViewModel>`，零复制视图**，因为这类
+view 早已和 Block 解耦（只读 `waveEnv.services` / `waveEnv.atoms` / `waveEnv.createBlock` 三样）。
+
+**硬约束（踩过）**：`ViewModelInitType` 是为 Block 环境设计的——`waveEnv: WaveEnv` 是整份环境，
+`nodeModel` / `tabModel` 必填。弹窗侧两条都拿不到，必须**在一个函数里集中做一次收窄断言**
+（`hero-roster-modal.tsx` 的 `buildHeroModel()`），不要每处调用自己 cast：
+
+```ts
+const waveEnv = { services: {aisessions}, atoms: {fullConfigAtom}, createBlock } as unknown as WaveEnv;
+const init = { blockId, waveEnv, nodeModel: null, tabModel: null } as unknown as ViewModelInitType;
+```
+
+配套要求：
+
+- 视图里与 Block 强绑定的那点装饰（内部标题行）用**可选 prop**关掉（`showTitle?: boolean = true`），
+  默认行为逐字节不变，Block 视图与弹窗各自只承担一次标题；
+- `model.dispose()` 必须挂在弹窗卸载上：构造里就发起的 RPC 迟到回包不许写已丢弃的 atom；
+- 弹窗内仍有「建块」动作（如 hero 的「叫TA登场」/「打开文件」）就走 `createBlock`，与 Block 视图一致。
+
+**测试要点**：`HeroViewModel` 写的是 `app/store/jotaiStore` 的 `globalStore`，而真 app 在
+`app.tsx` 用 `<Provider store={globalStore}>` 兜住。jsdom 里必须显式给同一个 Provider，
+否则 `useAtomValue` 读的是默认 store —— 表现为「RPC 明明返回了数据，界面还是空态」的假红。
+
+## Widget 点击语义：action 通道优先，widgetId 分支只做老存档兜底（2026-12-08, task 12-08-hero-widget-modal）
+
+widget 的 `action` 是**存档在用户 widgets.json 里**的字段。把点击行为改成「开弹窗」时，新装用户走
+`action`，老用户存档里没有该字段 —— 两条路都必须开弹窗，`createBlock` 一个都不许留：
+
+1. `pkg/wconfig/defaultconfig/widgets.json` 加 `action`，**同批**改 `schema/widgets.json` 的 enum
+   （schema 由 `go run ./cmd/generateschema` 从 `pkg/wconfig/settingsconfig.go` 的
+   `jsonschema:"enum=..."` tag 生成，三处必须一致，改完跑一次生成器确认 `no changes`）；
+2. `widget-actions.ts` 加 case（返回 true 即表示「已消费，不再走建块」）；
+3. `widgets.tsx` 的 `widgetId === XxxWidgetId` 分支保留，但体改为开弹窗（老存档兜底 + 双保险），
+   并在两条路径上都先 `close<X>LaunchWindow()`，避免 hover 浮窗压在新弹窗上。
+
+**验证**：`widgets.tsx` 太大、jsdom 跑不动整张 store 图，所以点击语义用**源码契约测试**兜
+（`widget-actions.test.ts` 的「源码契约」组：切出该分支断言含 `pushModal("...Modal"`、不含
+`createBlock`）。这类断言要定位到带 `pushModal` 的那段，不能取文件里第一处
+`widgetId === XxxWidgetId`（hover 分支里也有同名判断）。

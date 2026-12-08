@@ -7,6 +7,7 @@ import { NewInstallOnboardingModal } from "@/app/onboarding/onboarding";
 import { UpgradeOnboardingModal } from "@/app/onboarding/onboarding-upgrade";
 import { UpgradeOnboardingPatch } from "@/app/onboarding/onboarding-upgrade-patch";
 import { HeroCreateWizard } from "@/app/view/hero/hero-create-wizard";
+import { HeroRosterModal } from "./hero-roster-modal";
 import { ExportOptionsModal } from "@/app/view/preview/plugins/export/export-options-modal";
 import { EnvModalView } from "@/app/view/term/envmodal";
 import { WidgetQuickLaunchModal } from "@/app/workspace/widget-quick-launch";
@@ -39,6 +40,7 @@ const modalRegistry: { [key: string]: React.ComponentType<any> } = {
     [EnvModalView.displayName || "EnvModalView"]: EnvModalView,
     [MessageModal.displayName || "MessageModal"]: MessageModal,
     [HeroCreateWizard.displayName || "HeroCreateWizard"]: HeroCreateWizard,
+    [HeroRosterModal.displayName || "HeroRosterModal"]: HeroRosterModal,
     [WidgetQuickLaunchModal.displayName || "WidgetQuickLaunchModal"]: WidgetQuickLaunchModal,
     [AISessionDetailModal.displayName || "AISessionDetailModal"]: AISessionDetailModal,
     [AISessionMessageDetailModal.displayName || "AISessionMessageDetailModal"]: AISessionMessageDetailModal,

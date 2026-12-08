@@ -186,6 +186,8 @@ function CopyLine({ text }: { text: string }) {
 type HeroViewProps = {
     blockId: string;
     model: HeroViewModel;
+    /** 隐藏自带标题行（弹窗壳已有结构化 header 时用，见 HeroRosterModal）。默认 true。 */
+    showTitle?: boolean;
 };
 
 function RosterRowView({
@@ -354,7 +356,7 @@ function HeroDetail({
     );
 }
 
-function HeroView({ model }: HeroViewProps) {
+function HeroView({ model, showTitle = true }: HeroViewProps) {
     // Subscription only: every child below re-renders with this component, which is
     // what makes the `i18n.t(...)` calls in the subtree pick up a locale switch.
     useTranslation("hero");
@@ -400,7 +402,9 @@ function HeroView({ model }: HeroViewProps) {
     return (
         <div className="flex h-full min-h-0 w-full flex-col overflow-hidden bg-block">
             <div className="flex items-center gap-2 border-b border-border/60 px-3 py-1.5">
-                <span className="text-[11px] font-medium text-primary">{i18n.t("hero:viewName")}</span>
+                {showTitle && (
+                    <span className="text-[11px] font-medium text-primary">{i18n.t("hero:viewName")}</span>
+                )}
                 <span className="truncate font-mono text-[10px] text-secondary" title={overview?.root ?? ""}>
                     {overview?.root ?? ""}
                 </span>

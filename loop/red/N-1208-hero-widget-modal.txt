@@ -1,0 +1,35 @@
+# N-1208-hero-widget-modal 红证
+
+任务：Hero widget 点击改为名册弹窗（CommonText 同款）。
+判据红线（`frontend/app/workspace/widget-actions.test.ts` 的
+「widgets.tsx hero 点击分支（源码契约）」组）是否能抓住旧行为。
+
+## 做法
+
+把 `frontend/app/workspace/widgets.tsx` 的 `HeroWidgetId` 点击分支临时还原为旧实现
+（`fireAndForget(() => env.createBlock({ meta: { view: "hero" } }, widget.magnified))`），
+其余文件保持新实现，跑：
+
+```
+npx vitest run frontend/app/workspace/widget-actions.test.ts
+```
+
+## 结果（红）
+
+```
+× widgets.tsx hero 点击分支（源码契约） > HeroWidgetId 分支推 HeroRosterModal，不再 createBlock 建名册块
+× widgets.tsx hero 点击分支（源码契约） > widgets.tsx 里已无 view=hero 的建块调用
+  Tests  2 failed | 4 passed (6)
+```
+
+即：新加的源码契约用例在旧实现下必然红，恢复新实现后 6/6 绿。
+还原后 `git diff --stat frontend/app/workspace/widgets.tsx` = `9 insertions(+), 5 deletions(-)`（本次改动）。
+
+## 补充红线（非源码契约，靠既有测试兜底）
+
+- `hero:roster` action 未在 `widget-actions.ts` 登记时，
+  `runWidgetAction("hero:roster")` 会走 default 分支返回 false 并打 warn，
+  「hero:roster 打开 HeroRosterModal」必然红。
+- `HeroView` 的 `showTitle` 缺省若被写成 `false`，
+  `frontend/app/view/hero/hero-view.dom.test.tsx` 既有断言不会察觉（Block 视图仍渲染标题），
+  因此弹窗侧另由 `hero-roster-modal.dom.test.tsx` 的「双标题防御」叶子节点计数兜住。

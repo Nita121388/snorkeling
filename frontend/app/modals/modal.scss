@@ -232,3 +232,16 @@
         height: 14px;
     }
 }
+
+// Hero 名册弹窗同款 resize 手感（任务 12-08-hero-widget-modal）。
+// 行为由 hero-roster-modal.tsx 的 usePersistedModalSize 写回 localStorage。
+.modal.hero-roster-modal {
+    resize: both;
+    overflow: hidden;
+
+    &::-webkit-resizer {
+        background: linear-gradient(135deg, transparent 50%, var(--border-color) 50%);
+        width: 14px;
+        height: 14px;
+    }
+}

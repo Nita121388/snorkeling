@@ -2357,6 +2357,11 @@ const Widgets = memo(() => {
             if (runWidgetAction(widget.action)) {
                 closeAgentTargetSelector();
                 closeTerminalTargetSelector();
+                // 点击 hero 开的是与 hover 并列的另一条入口：命名册弹窗时把还挂着的
+                // 登场浮窗收起来，避免浮窗压在弹窗上。
+                if (widgetId === HeroWidgetId) {
+                    closeHeroLaunchWindow();
+                }
                 return;
             }
 
@@ -2375,16 +2380,15 @@ const Widgets = memo(() => {
                 return;
             }
 
-            // 🎭 Hero（A4）：点击 = 打开人设名册 Block（design §6）；hover 仍然打开
-            // 登场浮窗（见下方 hover 分支）。名册是「谁在当班」的总览入口，登场选择仍在 hover。
+            // 🎭 Hero（A4 + 12-08-hero-widget-modal）：点击 = 打开名册弹窗（与 CommonText
+            // widget 同款行为，不建 Block）；hover 仍然打开登场浮窗（见下方 hover 分支）。
+            // 这条分支同时是老存档（widgets.json 里 hero 没有 action 字段）的兜底路径。
             if (widgetId === HeroWidgetId) {
                 closeAgentTargetSelector();
                 closeTerminalTargetSelector();
                 closeFilesWindow();
                 closeHeroLaunchWindow();
-                fireAndForget(async () => {
-                    await env.createBlock({ meta: { view: "hero" } }, widget.magnified);
-                });
+                modalsModel.pushModal("HeroRosterModal", {});
                 return;
             }
 

@@ -216,6 +216,7 @@
           "type": "string",
           "enum": [
             "commontext:search",
+            "hero:roster",
             "note",
             "scheduledtasks:manager"
           ]
