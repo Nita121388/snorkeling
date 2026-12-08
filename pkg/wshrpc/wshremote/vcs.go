@@ -20,6 +20,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -35,6 +36,11 @@ const (
 	DefaultVcsCommandTimeout = 2 * time.Minute
 	MaxVcsCommitScanLimit    = 2000
 	MaxVcsRepos              = 64
+
+	// vcsRepoScanConcurrency bounds how many repositories are inspected at the
+	// same time. Every probe is a process spawn (git/svn), so the scan stays a
+	// bounded pool instead of one serial chain per repo or an unbounded fan-out.
+	vcsRepoScanConcurrency = 4
 )
 
 var vcsScanSkipDirNames = map[string]struct{}{
@@ -481,6 +487,36 @@ func detectGitRoot(ctx context.Context, path string) string {
 	return normalizeRepoRootPath(out)
 }
 
+// hasVcsMarkerEntry reports whether path holds a .git/.svn marker (a directory,
+// or a gitfile for worktrees/submodules). A marker pins the repository root, so
+// probing for it can skip the process spawns entirely.
+func hasVcsMarkerEntry(path string, name string) bool {
+	if strings.TrimSpace(path) == "" {
+		return false
+	}
+	_, err := os.Stat(filepath.Join(path, name))
+	return err == nil
+}
+
+// detectGitAndSvnRoots runs the two independent root probes concurrently. They
+// each spawn a process chain and neither reads the other's result, so serial
+// probing doubled the latency of a resolve/scan with no benefit.
+func detectGitAndSvnRoots(ctx context.Context, path string) (string, string) {
+	var gitRoot, svnRoot string
+	var waitGroup sync.WaitGroup
+	waitGroup.Add(2)
+	go func() {
+		defer waitGroup.Done()
+		gitRoot = detectGitRoot(ctx, path)
+	}()
+	go func() {
+		defer waitGroup.Done()
+		svnRoot = detectSvnRoot(ctx, path)
+	}()
+	waitGroup.Wait()
+	return gitRoot, svnRoot
+}
+
 func detectSvnRoot(ctx context.Context, path string) string {
 	out, err := runVcsCommand(ctx, path, "svn", "info", "--show-item", "wc-root")
 	if err == nil && out != "" {
@@ -544,11 +580,18 @@ func detectRepoRoots(ctx context.Context, basePath string, scanDepth int, includ
 		repoSet[dedupKey] = entry
 	}
 	if includeParent {
-		if gitRoot := detectGitRoot(ctx, basePath); gitRoot != "" {
-			addRepo("git", gitRoot)
-		}
-		if svnRoot := detectSvnRoot(ctx, basePath); svnRoot != "" {
-			addRepo("svn", svnRoot)
+		if hasVcsMarkerEntry(basePath, ".git") {
+			// The marker already pins the git root: skip both
+			// `git rev-parse --show-toplevel` and the doomed `svn info` probes.
+			addRepo("git", basePath)
+		} else {
+			gitRoot, svnRoot := detectGitAndSvnRoots(ctx, basePath)
+			if gitRoot != "" {
+				addRepo("git", gitRoot)
+			}
+			if svnRoot != "" {
+				addRepo("svn", svnRoot)
+			}
 		}
 	}
 	_ = filepath.WalkDir(basePath, func(path string, entry os.DirEntry, walkErr error) error {
@@ -770,7 +813,166 @@ func parseGitStatus(statusOut string, statusLimit int) []wshrpc.VcsFileStatus {
 	return statuses
 }
 
+// gitSnapshot is the repository state carried by a single
+// `git status --porcelain=v2 --branch` invocation: current branch, working tree
+// entries, upstream name and the upstream ahead/behind counters.
+//
+// Loading these four pieces used to take four serial git processes per
+// repository (rev-parse branch, status, rev-parse @{u}, rev-list --count); they
+// all live in the porcelain v2 branch headers, so one spawn replaces them.
+type gitSnapshot struct {
+	Branch         string
+	Detached       bool
+	Statuses       []wshrpc.VcsFileStatus
+	Upstream       string
+	HasUpstream    bool
+	Ahead          int
+	Behind         int
+	HasAheadBehind bool
+}
+
+// gitStatusV2Code converts a porcelain v2 XY pair into the porcelain v1
+// spelling. v2 writes '.' for "unchanged"; v1 used a space, and every caller
+// (plus the UI) is keyed on the v1 form (e.g. " M" for an unstaged edit).
+func gitStatusV2Code(xy string) string {
+	return strings.TrimSpace(strings.ReplaceAll(xy, ".", " "))
+}
+
+func makeGitStatusFromV2(xy string, filePath string, untracked bool) (wshrpc.VcsFileStatus, bool) {
+	path := strings.TrimSpace(filePath)
+	if path == "" {
+		return wshrpc.VcsFileStatus{}, false
+	}
+	indexCode := byte(' ')
+	if len(xy) > 0 {
+		indexCode = xy[0]
+	}
+	return wshrpc.VcsFileStatus{
+		Path:      filepath.ToSlash(decodeGitPathToken(path)),
+		Code:      gitStatusV2Code(xy),
+		Staged:    indexCode != '.' && indexCode != ' ' && indexCode != '?',
+		Untracked: untracked,
+	}, true
+}
+
+// parseGitStatusV2 parses `git status --porcelain=v2 --branch -uall` output.
+// The branch headers are optional: they are only emitted with --branch, and
+// `# branch.upstream` / `# branch.ab` only when an upstream is configured.
+func parseGitStatusV2(statusOut string, statusLimit int) gitSnapshot {
+	if statusLimit <= 0 {
+		statusLimit = DefaultVcsStatusLimit
+	}
+	snapshot := gitSnapshot{Statuses: make([]wshrpc.VcsFileStatus, 0, 16)}
+	for _, rawLine := range strings.Split(statusOut, "\n") {
+		line := strings.TrimRight(rawLine, "\r")
+		if line == "" {
+			continue
+		}
+		switch {
+		case strings.HasPrefix(line, "# "):
+			rest := strings.TrimPrefix(line, "# ")
+			switch {
+			case strings.HasPrefix(rest, "branch.head "):
+				head := strings.TrimSpace(strings.TrimPrefix(rest, "branch.head "))
+				if head == "(detached)" {
+					// Legacy label: `rev-parse --abbrev-ref HEAD` printed HEAD for a
+					// detached worktree; the short hash is resolved by loadGitSnapshot.
+					snapshot.Detached = true
+					snapshot.Branch = "HEAD"
+				} else {
+					snapshot.Branch = head
+				}
+			case strings.HasPrefix(rest, "branch.upstream "):
+				snapshot.Upstream = strings.TrimSpace(strings.TrimPrefix(rest, "branch.upstream "))
+				snapshot.HasUpstream = snapshot.Upstream != ""
+			case strings.HasPrefix(rest, "branch.ab "):
+				ahead, behind, err := parseGitAheadBehind(strings.ReplaceAll(strings.TrimPrefix(rest, "branch.ab "), " ", "\t"))
+				if err == nil {
+					snapshot.Ahead = ahead
+					snapshot.Behind = behind
+					snapshot.HasAheadBehind = true
+				}
+			}
+		case strings.HasPrefix(line, "1 "):
+			// 1 <XY> <sub> <mH> <mI> <mW> <hH> <hI> <path>
+			fields := strings.SplitN(line, " ", 9)
+			if len(fields) < 9 {
+				continue
+			}
+			if status, ok := makeGitStatusFromV2(fields[1], fields[8], false); ok {
+				snapshot.Statuses = append(snapshot.Statuses, status)
+			}
+		case strings.HasPrefix(line, "2 "):
+			// 2 <XY> <sub> <mH> <mI> <mW> <hH> <hI> <X><score> <path><sep><origPath>
+			fields := strings.SplitN(line, " ", 10)
+			if len(fields) < 10 {
+				continue
+			}
+			// The new path comes first, separated from the original path by a TAB
+			// (v1 reported "<old> -> <new>"; callers only keep the new path).
+			newPath := fields[9]
+			if tabIdx := strings.IndexByte(newPath, '\t'); tabIdx >= 0 {
+				newPath = newPath[:tabIdx]
+			}
+			if status, ok := makeGitStatusFromV2(fields[1], newPath, false); ok {
+				snapshot.Statuses = append(snapshot.Statuses, status)
+			}
+		case strings.HasPrefix(line, "u "):
+			// u <XY> <sub> <m1> <m2> <m3> <mW> <h1> <h2> <h3> <path>
+			fields := strings.SplitN(line, " ", 11)
+			if len(fields) < 11 {
+				continue
+			}
+			if status, ok := makeGitStatusFromV2(fields[1], fields[10], false); ok {
+				snapshot.Statuses = append(snapshot.Statuses, status)
+			}
+		case strings.HasPrefix(line, "? "):
+			if status, ok := makeGitStatusFromV2("??", strings.TrimPrefix(line, "? "), true); ok {
+				snapshot.Statuses = append(snapshot.Statuses, status)
+			}
+		}
+		if len(snapshot.Statuses) >= statusLimit {
+			break
+		}
+	}
+	sort.Slice(snapshot.Statuses, func(i, j int) bool {
+		return snapshot.Statuses[i].Path < snapshot.Statuses[j].Path
+	})
+	return snapshot
+}
+
+// loadGitSnapshot collects branch + status + upstream + ahead/behind with one
+// git process. A detached HEAD needs one extra `rev-parse --short` because
+// porcelain v2 only prints the full object id, and the UI shows the abbreviated
+// hash (pre-merge behavior preserved).
+func loadGitSnapshot(ctx context.Context, repoPath string, statusLimit int) (gitSnapshot, error) {
+	statusOut, statusErr := runVcsCommandRaw(ctx, repoPath, "git", "status", "--porcelain=v2", "--branch", "-uall")
+	if statusErr != nil {
+		return gitSnapshot{}, statusErr
+	}
+	snapshot := parseGitStatusV2(statusOut, statusLimit)
+	if snapshot.Detached {
+		shortHash, hashErr := runVcsCommand(ctx, repoPath, "git", "rev-parse", "--short", "HEAD")
+		if hashErr == nil && shortHash != "" {
+			snapshot.Branch = "detached@" + shortHash
+		}
+	}
+	return snapshot, nil
+}
+
 func loadGitRepoState(ctx context.Context, repoPath string, statusLimit int) (string, []wshrpc.VcsFileStatus, error) {
+	snapshot, snapshotErr := loadGitSnapshot(ctx, repoPath, statusLimit)
+	if snapshotErr == nil {
+		return snapshot.Branch, snapshot.Statuses, nil
+	}
+	// The merged call failed (index lock, unreadable worktree, ...). Fall back to
+	// the pre-merge probes so the branch is still reported when rev-parse works.
+	return loadGitRepoStateWithProbes(ctx, repoPath, statusLimit)
+}
+
+// loadGitRepoStateWithProbes is the pre-merge (two/three-process) code path. It
+// is only used when the merged snapshot command fails.
+func loadGitRepoStateWithProbes(ctx context.Context, repoPath string, statusLimit int) (string, []wshrpc.VcsFileStatus, error) {
 	branch, branchErr := runVcsCommand(ctx, repoPath, "git", "rev-parse", "--abbrev-ref", "HEAD")
 	if branchErr != nil {
 		return "", nil, branchErr
@@ -843,7 +1045,69 @@ func loadGitRemoteCommits(ctx context.Context, repoPath string, rangeSpec string
 	return parseGitCommits(out), nil
 }
 
+func loadGitRemoteCommitLists(ctx context.Context, repoPath string, state *wshrpc.VcsRemoteState, commitLimit int) {
+	if state.Behind > 0 {
+		incoming, incomingErr := loadGitRemoteCommits(ctx, repoPath, "HEAD..@{u}", commitLimit)
+		if incomingErr != nil {
+			appendRemoteStateError(state, incomingErr)
+		} else {
+			state.Incoming = incoming
+		}
+	}
+	if state.Ahead > 0 {
+		outgoing, outgoingErr := loadGitRemoteCommits(ctx, repoPath, "@{u}..HEAD", commitLimit)
+		if outgoingErr != nil {
+			appendRemoteStateError(state, outgoingErr)
+		} else {
+			state.Outgoing = outgoing
+		}
+	}
+}
+
+// loadGitRemoteStateFromSnapshot derives upstream + ahead/behind from the merged
+// snapshot. Only the commit lists (needed when ahead/behind are non-zero) still
+// spawn git, because porcelain v2 carries the counters but not the subjects.
+func loadGitRemoteStateFromSnapshot(ctx context.Context, repoPath string, snapshot gitSnapshot, commitLimit int) *wshrpc.VcsRemoteState {
+	state := &wshrpc.VcsRemoteState{}
+	if !snapshot.HasUpstream {
+		state.Error = "No upstream configured."
+		return state
+	}
+	state.Upstream = snapshot.Upstream
+	if !snapshot.HasAheadBehind {
+		// git omits branch.ab when the configured upstream ref cannot be
+		// resolved; keep the pre-merge counts (and their error text).
+		countOut, countErr := runVcsCommand(ctx, repoPath, "git", "rev-list", "--left-right", "--count", "HEAD...@{u}")
+		if countErr != nil {
+			appendRemoteStateError(state, countErr)
+			return state
+		}
+		ahead, behind, parseErr := parseGitAheadBehind(countOut)
+		if parseErr != nil {
+			appendRemoteStateError(state, parseErr)
+			return state
+		}
+		state.Ahead = ahead
+		state.Behind = behind
+	} else {
+		state.Ahead = snapshot.Ahead
+		state.Behind = snapshot.Behind
+	}
+	loadGitRemoteCommitLists(ctx, repoPath, state, commitLimit)
+	return state
+}
+
 func loadGitRemoteState(ctx context.Context, repoPath string, commitLimit int) *wshrpc.VcsRemoteState {
+	snapshot, snapshotErr := loadGitSnapshot(ctx, repoPath, DefaultVcsStatusLimit)
+	if snapshotErr == nil {
+		return loadGitRemoteStateFromSnapshot(ctx, repoPath, snapshot, commitLimit)
+	}
+	return loadGitRemoteStateWithProbes(ctx, repoPath, commitLimit)
+}
+
+// loadGitRemoteStateWithProbes is the pre-merge probe path, used only when the
+// merged snapshot command fails.
+func loadGitRemoteStateWithProbes(ctx context.Context, repoPath string, commitLimit int) *wshrpc.VcsRemoteState {
 	state := &wshrpc.VcsRemoteState{}
 	upstream, upstreamErr := runVcsCommand(ctx, repoPath, "git", "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}")
 	if upstreamErr != nil {
@@ -863,22 +1127,7 @@ func loadGitRemoteState(ctx context.Context, repoPath string, commitLimit int) *
 	}
 	state.Ahead = ahead
 	state.Behind = behind
-	if behind > 0 {
-		incoming, incomingErr := loadGitRemoteCommits(ctx, repoPath, "HEAD..@{u}", commitLimit)
-		if incomingErr != nil {
-			appendRemoteStateError(state, incomingErr)
-		} else {
-			state.Incoming = incoming
-		}
-	}
-	if ahead > 0 {
-		outgoing, outgoingErr := loadGitRemoteCommits(ctx, repoPath, "@{u}..HEAD", commitLimit)
-		if outgoingErr != nil {
-			appendRemoteStateError(state, outgoingErr)
-		} else {
-			state.Outgoing = outgoing
-		}
-	}
+	loadGitRemoteCommitLists(ctx, repoPath, state, commitLimit)
 	return state
 }
 
@@ -1732,6 +1981,73 @@ func commitSvn(ctx context.Context, repoPath string, message string, files []str
 	return out, nil
 }
 
+func loadSvnRepositoryInfo(ctx context.Context, repoRoot string, statusLimit int) wshrpc.VcsRepositoryInfo {
+	repoInfo := makeRepoInfo("svn", repoRoot)
+	branch, status, statusErr := loadSvnRepoState(ctx, repoRoot, statusLimit)
+	remoteUrl, browseUrl := loadSvnRemoteUrls(ctx, repoRoot)
+	repoInfo.Branch = branch
+	repoInfo.RemoteUrl = remoteUrl
+	repoInfo.BrowseUrl = browseUrl
+	repoInfo.Remote = loadSvnRemoteState(ctx, repoRoot, statusLimit)
+	repoInfo.Status = status
+	if statusErr != nil {
+		repoInfo.StatusErr = statusErr.Error()
+	}
+	return repoInfo
+}
+
+func loadGitRepositoryInfo(ctx context.Context, repoRoot string, statusLimit int) wshrpc.VcsRepositoryInfo {
+	repoInfo := makeRepoInfo("git", repoRoot)
+	// The state snapshot (one merged `git status --porcelain=v2 --branch`) and
+	// the remote URL lookup are independent spawn chains: run them concurrently
+	// instead of one after the other.
+	var (
+		snapshot    gitSnapshot
+		snapshotErr error
+		remoteUrl   string
+		browseUrl   string
+	)
+	var waitGroup sync.WaitGroup
+	waitGroup.Add(2)
+	go func() {
+		defer waitGroup.Done()
+		snapshot, snapshotErr = loadGitSnapshot(ctx, repoRoot, statusLimit)
+	}()
+	go func() {
+		defer waitGroup.Done()
+		remoteUrl, browseUrl = loadGitRemoteUrls(ctx, repoRoot)
+	}()
+	waitGroup.Wait()
+	repoInfo.RemoteUrl = remoteUrl
+	repoInfo.BrowseUrl = browseUrl
+	if snapshotErr == nil {
+		repoInfo.Branch = snapshot.Branch
+		repoInfo.Status = snapshot.Statuses
+		repoInfo.Remote = loadGitRemoteStateFromSnapshot(ctx, repoRoot, snapshot, 20)
+		return repoInfo
+	}
+	// Merged call failed: fall back to the pre-merge probe path.
+	branch, status, statusErr := loadGitRepoStateWithProbes(ctx, repoRoot, statusLimit)
+	repoInfo.Branch = branch
+	repoInfo.Status = status
+	repoInfo.Remote = loadGitRemoteStateWithProbes(ctx, repoRoot, 20)
+	if statusErr != nil {
+		repoInfo.StatusErr = statusErr.Error()
+	}
+	return repoInfo
+}
+
+func loadVcsRepositoryInfo(ctx context.Context, repoRoot detectedRepoRoot, statusLimit int) wshrpc.VcsRepositoryInfo {
+	switch repoRoot.RepoType {
+	case "git":
+		return loadGitRepositoryInfo(ctx, repoRoot.RootPath, statusLimit)
+	case "svn":
+		return loadSvnRepositoryInfo(ctx, repoRoot.RootPath, statusLimit)
+	default:
+		return makeRepoInfo(repoRoot.RepoType, repoRoot.RootPath)
+	}
+}
+
 func (impl *ServerImpl) RemoteVcsRepositoriesCommand(ctx context.Context, data wshrpc.CommandRemoteVcsRepositoriesData) (*wshrpc.RemoteVcsRepositoriesRtnData, error) {
 	basePath, err := normalizeVcsBasePath(data.Path)
 	if err != nil {
@@ -1749,34 +2065,22 @@ func (impl *ServerImpl) RemoteVcsRepositoriesCommand(ctx context.Context, data w
 		scanDepth = DefaultVcsScanDepth
 	}
 	repoRoots := detectRepoRoots(ctx, basePath, scanDepth, data.IncludeParent)
-	repositories := make([]wshrpc.VcsRepositoryInfo, 0, len(repoRoots))
-	for _, repoRoot := range repoRoots {
-		repoInfo := makeRepoInfo(repoRoot.RepoType, repoRoot.RootPath)
-		switch repoRoot.RepoType {
-		case "git":
-			branch, status, statusErr := loadGitRepoState(ctx, repoRoot.RootPath, statusLimit)
-			remoteUrl, browseUrl := loadGitRemoteUrls(ctx, repoRoot.RootPath)
-			repoInfo.Branch = branch
-			repoInfo.RemoteUrl = remoteUrl
-			repoInfo.BrowseUrl = browseUrl
-			repoInfo.Remote = loadGitRemoteState(ctx, repoRoot.RootPath, 20)
-			repoInfo.Status = status
-			if statusErr != nil {
-				repoInfo.StatusErr = statusErr.Error()
-			}
-		case "svn":
-			branch, status, statusErr := loadSvnRepoState(ctx, repoRoot.RootPath, statusLimit)
-			remoteUrl, browseUrl := loadSvnRemoteUrls(ctx, repoRoot.RootPath)
-			repoInfo.Branch = branch
-			repoInfo.RemoteUrl = remoteUrl
-			repoInfo.BrowseUrl = browseUrl
-			repoInfo.Remote = loadSvnRemoteState(ctx, repoRoot.RootPath, statusLimit)
-			repoInfo.Status = status
-			if statusErr != nil {
-				repoInfo.StatusErr = statusErr.Error()
-			}
+	repositories := make([]wshrpc.VcsRepositoryInfo, len(repoRoots))
+	if len(repoRoots) > 0 {
+		// Repositories are independent, so inspect them through a bounded
+		// concurrency pool instead of one long serial chain.
+		var waitGroup sync.WaitGroup
+		semaphore := make(chan struct{}, vcsRepoScanConcurrency)
+		for idx, repoRoot := range repoRoots {
+			waitGroup.Add(1)
+			go func(idx int, repoRoot detectedRepoRoot) {
+				defer waitGroup.Done()
+				semaphore <- struct{}{}
+				defer func() { <-semaphore }()
+				repositories[idx] = loadVcsRepositoryInfo(ctx, repoRoot, statusLimit)
+			}(idx, repoRoot)
 		}
-		repositories = append(repositories, repoInfo)
+		waitGroup.Wait()
 	}
 	sort.Slice(repositories, func(i, j int) bool {
 		if repositories[i].RootPath != repositories[j].RootPath {
@@ -1790,6 +2094,20 @@ func (impl *ServerImpl) RemoteVcsRepositoriesCommand(ctx context.Context, data w
 	}, nil
 }
 
+// resolvePathRepoRoots resolves the git/svn roots for a path without redundant
+// probes: a .git marker pins the git root and makes the svn probe dead weight
+// (two failing `svn info` processes per resolve inside every git checkout);
+// otherwise the two independent probes run concurrently.
+func resolvePathRepoRoots(ctx context.Context, basePath string) (string, string) {
+	if hasVcsMarkerEntry(basePath, ".git") {
+		return normalizeRepoRootPath(basePath), ""
+	}
+	if hasVcsMarkerEntry(basePath, ".svn") {
+		return detectGitRoot(ctx, basePath), normalizeRepoRootPath(basePath)
+	}
+	return detectGitAndSvnRoots(ctx, basePath)
+}
+
 func (impl *ServerImpl) RemoteVcsResolvePathCommand(ctx context.Context, data wshrpc.CommandRemoteVcsResolvePathData) (*wshrpc.RemoteVcsResolvePathRtnData, error) {
 	result := &wshrpc.RemoteVcsResolvePathRtnData{
 		Path: strings.TrimSpace(data.Path),
@@ -1801,8 +2119,7 @@ func (impl *ServerImpl) RemoteVcsResolvePathCommand(ctx context.Context, data ws
 		return result, nil
 	}
 	result.BasePath = basePath
-	gitRoot := detectGitRoot(ctx, basePath)
-	svnRoot := detectSvnRoot(ctx, basePath)
+	gitRoot, svnRoot := resolvePathRepoRoots(ctx, basePath)
 	resolvedRepos := buildResolvedRepoRoots(gitRoot, svnRoot)
 	if len(resolvedRepos) == 0 {
 		log.Printf("[vcsresolve] no repo path=%q base=%q git=%q svn=%q", data.Path, basePath, gitRoot, svnRoot)
