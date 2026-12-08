@@ -2,8 +2,9 @@
 
 ## 2026-12-08 收尾：批量授权 → 验收收口 → 0.0.147
 
-**已发版 0.0.147**：tag `snorkeling-v0.14.6-beta.0-0.0.147` → commit `7191328e4`；
-workflow run `48096999533` 已触发（三平台构建 + GitHub Release 自动创建）。
+**已发版 0.0.147（三平台产物齐，构建成功）**：tag `snorkeling-v0.14.6-beta.0-0.0.147` → commit `7191328e4`；
+workflow run `48096999533` `success`（dmg×2 / exe+msi / deb+rpm+pacman+AppImage+snap，共 22 assets）；
+Release notes 已编辑为中文分区式（新功能 / 修复 / 性能 / 配置 / 安装 / 验证与说明）。
 台账收口：**82 个包 accept → release（随 0.0.147）**，`queue blockers` 0 / `queue g8` ok / 0 red / 0 running。
 
 
