@@ -789,14 +789,17 @@ func (bc *ShellController) manageRunningShellProcess(
 			time.Sleep(100 * time.Millisecond)
 			close(shellInputCh) // don't use bc.ShellInputCh (it's nil)
 		}()
-		buf := make([]byte, 4096)
+		// N-1127-perf-pty-output-batch：PTY 输出按 32KB / 4-8ms 合批后再 append+publish，
+		// 而不是每个 4KB read 各来一次 base64 编码 + BlockFile 广播。
+		batcher := newPtyOutputBatcher(func(data []byte) error {
+			return HandleAppendBlockFile(bc.BlockId, wavebase.BlockFile_Term, data)
+		})
+		defer batcher.Flush()
+		buf := make([]byte, ptyReadBufSize)
 		for {
 			nr, err := shellProc.Cmd.Read(buf)
 			if nr > 0 {
-				err := HandleAppendBlockFile(bc.BlockId, wavebase.BlockFile_Term, buf[:nr])
-				if err != nil {
-					log.Printf("error appending to blockfile: %v\n", err)
-				}
+				batcher.Push(buf[:nr])
 			}
 			if err == io.EOF {
 				break
@@ -2216,4 +2219,82 @@ func setTermSizeInDB(blockId string, termSize waveobj.TermSize) error {
 	updates := waveobj.ContextGetUpdatesRtn(ctx)
 	wps.Broker.SendUpdateEvents(updates)
 	return nil
+}
+
+// —— N-1127-perf-pty-output-batch：PTY 输出合批 ——
+//
+// 旧行为：每读到 4KB 就 HandleAppendBlockFile 一次 —— 一次文件 append + 一次
+// base64 编码 + 一次 BlockFile 广播。高频输出（编译日志、agent 流式输出）下
+// 每秒数十次广播，前端与 wps 都要处理同样多的消息。
+//
+// 新行为：累积到 ptyBatchMaxPending 或 4-8ms 窗口到期后一次性 flush，
+// 字节序与内容不变（只合并相邻 chunk），flush 在退出路径上强制补齐。
+const (
+	ptyReadBufSize     = 32 * 1024
+	ptyBatchMaxPending = 32 * 1024
+	ptyBatchFlushDelay = 5 * time.Millisecond
+)
+
+type ptyOutputBatcher struct {
+	lock       sync.Mutex
+	pending    []byte
+	appendFn   func([]byte) error
+	maxPending int
+	flushDelay time.Duration
+	timer      *time.Timer
+}
+
+func newPtyOutputBatcher(appendFn func([]byte) error) *ptyOutputBatcher {
+	return &ptyOutputBatcher{
+		appendFn:   appendFn,
+		maxPending: ptyBatchMaxPending,
+		flushDelay: ptyBatchFlushDelay,
+	}
+}
+
+// Push 合并一段新输出；达到上限立即 flush，否则在 flushDelay 后到期 flush。
+func (b *ptyOutputBatcher) Push(chunk []byte) {
+	if len(chunk) == 0 {
+		return
+	}
+	b.lock.Lock()
+	b.pending = append(b.pending, chunk...)
+	if len(b.pending) >= b.maxPending {
+		data := b.pending
+		b.pending = nil
+		b.stopTimerLocked()
+		b.lock.Unlock()
+		b.appendData(data)
+		return
+	}
+	if b.timer == nil {
+		b.timer = time.AfterFunc(b.flushDelay, b.Flush)
+	}
+	b.lock.Unlock()
+}
+
+// Flush 立即写出已累积数据（无数据时是 no-op，可安全重复调用）。
+func (b *ptyOutputBatcher) Flush() {
+	b.lock.Lock()
+	data := b.pending
+	b.pending = nil
+	b.stopTimerLocked()
+	b.lock.Unlock()
+	b.appendData(data)
+}
+
+func (b *ptyOutputBatcher) stopTimerLocked() {
+	if b.timer != nil {
+		b.timer.Stop()
+		b.timer = nil
+	}
+}
+
+func (b *ptyOutputBatcher) appendData(data []byte) {
+	if len(data) == 0 || b.appendFn == nil {
+		return
+	}
+	if err := b.appendFn(data); err != nil {
+		log.Printf("error appending to blockfile: %v\n", err)
+	}
 }
