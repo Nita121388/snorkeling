@@ -844,6 +844,15 @@ const scenarios = {
     fire("ui_prompt_start", { type: "ui_prompt_start", reason: "ui_prompt", kind: "confirm", title: "Allow this command?" });
     fire("ui_prompt_end", { type: "ui_prompt_end", reason: "ui_prompt", kind: "confirm" });
   },
+  "multi-turn-second-error": () => {
+    fire("agent_start", { type: "agent_start" });
+    fire("turn_end", { type: "turn_end", outcome: "completed" });
+    fire("message_end", {
+      type: "message_end",
+      message: { role: "assistant", stopReason: "error", errorMessage: "second turn failed" },
+    });
+    fire("agent_settled", { type: "agent_settled", aborted: false });
+  },
 };
 const name = process.argv[2];
 if (!scenarios[name]) {
@@ -1066,5 +1075,17 @@ func TestPiExtensionUIPromptReportsBlockedThenWorking(t *testing.T) {
 	if last := reports[len(reports)-1]; last.state != StateWorking {
 		t.Fatalf("ui_prompt_end during a live turn must restore hook working, got %s\nreports: %s",
 			last, piReportSummary(reports))
+	}
+}
+
+func TestPiExtensionMultiTurnSecondErrorWithoutOutcome(t *testing.T) {
+	reports := runPiExtensionScenario(t, "multi-turn-second-error")
+	last := reports[len(reports)-1]
+	if last.state != StateError || last.source() != SourceHook || last.hasTtl {
+		t.Fatalf("turn 2 error after turn 1 completed must settle as persistent hook error, got %s\nreports: %s",
+			last, piReportSummary(reports))
+	}
+	if msg := last.flags["--message"]; !strings.Contains(msg, "second turn failed") {
+		t.Fatalf("expected second turn error message, got %q", msg)
 	}
 }

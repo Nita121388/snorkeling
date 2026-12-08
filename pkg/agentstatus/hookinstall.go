@@ -947,6 +947,7 @@ export default function (pi) {
   pi.on("turn_end", (event) => {
     recordMessage(event?.message);
     recordOutcome(event?.outcome);
+    if (event?.outcome !== "error") renewWorking();
   });
   pi.on("agent_before_settle", (event) => recordOutcome(event?.outcome));
   pi.on("agent_settled", (event) => settleTurn(event));
@@ -1020,7 +1021,7 @@ function recordMessage(message) {
     const summary = extractErrorSummary(errorMessage);
     if (summary !== "") runError = summary;
     runReason = classifyErrorReason(errorMessage, lastHttpStatus);
-    if (lastOutcome !== "completed") lastOutcome = "error";
+    lastOutcome = "error";
   }
 }
 

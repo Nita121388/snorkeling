@@ -1,0 +1,9 @@
+=== RED PROOF N-1208-pi-error-hook-polish (2026-12-08) ===
+Command:
+  go test ./pkg/agentstatus/ -run TestPiExtensionMultiTurnSecondErrorWithoutOutcome -v
+
+Output:
+=== RUN   TestPiExtensionMultiTurnSecondErrorWithoutOutcome
+    hookinstall_test.go:1085: turn 2 error after turn 1 completed must settle as persistent hook error, got idle/hookmap[--phase:none --provider:pi --seq:1796707767775002 --source:hook]
+--- FAIL: TestPiExtensionMultiTurnSecondErrorWithoutOutcome (0.14s)
+FAIL	github.com/wavetermdev/waveterm/pkg/agentstatus	3.827s

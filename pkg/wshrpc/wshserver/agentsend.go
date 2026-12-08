@@ -754,7 +754,7 @@ func waitForReply(ctx context.Context, blockId string, base replyBaseline, param
 			}
 			log.Printf(
 				"[agentsend] %s reply aborted by terminal agent error after %d ms (seq %d->%d source=%s state=%s reason=%q)",
-				blockId, rtn.ReplyWaitedMs, base.agentSeq, statusSample.agentSeq, statusSample.source, statusSample.state, statusSample.reason,
+				blockId, time.Since(start).Milliseconds(), base.agentSeq, statusSample.agentSeq, statusSample.source, statusSample.state, statusSample.reason,
 			)
 			return
 		}
