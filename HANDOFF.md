@@ -1,5 +1,12 @@
 # HANDOFF — 接手必读（2026-12-06 更新）
 
+## 2026-12-08 上午：已发版 **0.0.146**（含本批四包）
+
+- tag `snorkeling-v0.14.6-beta.0-0.0.146` → commit `02cd93fbe`；三平台产物齐（22 assets：dmg×2 / exe+msi / deb+rpm+pacman+AppImage+snap 等）。
+- workflow run `47939730086`：首次 macOS job 因 GitHub 托管 runner 容量不足未拿到机器（非代码），`gh run rerun --failed` 后重跑成功（macos 26m40s / win 19m26s / linux 11m38s / publish 2m10s）。
+- Release notes 已编辑为中文分区式（新功能 / 修复 / 配置 / 安装 + 验证说明）。
+- 发版前本地 main 与远端同步（先 `git fetch` 核对，无他人未拉取 commit）；bump 号 0.0.145→0.0.146（远端最大 tag 已是 145）。
+
 ## 2026-12-07 晚：Agent TUI 启动门 Pack 4 已完成——**四包全部交付**（prove 4/4 绿，G7 待 nita）
 
 > 总设计：`design/plans/agent-tui-startup-gate-and-control-2026-12-07.md`；本包 = §5 Pack 4（最后一包）。
