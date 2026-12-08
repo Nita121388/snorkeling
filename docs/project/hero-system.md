@@ -39,6 +39,12 @@ A5.5 在环境变量与默认之间插入 `settings.json: "hero:rootdir"`。
 - **rename 是唯一合法改 id 路径**：目标已存在 → 报错不覆盖；显示名不变
 - **slug 可复现**：小写 + 非 `[a-z0-9_-]` 折叠为 `-`；含非 ASCII 字符追加 8 位 sha1 后缀，避免不同中文名撞同一 slug
 - **名册 L0 不含显示名**：`emoji id | role | provider/model | ./id`，每行都是注入面
+- **model 存储 provider 限定形**（F-1205）：`--model` 裸名在 agent 目录里
+  by provider 唯一命中时自动展开为 `provider/model`（pi 对裸名在多 provider
+  认证下直接报 ambiguous 拒启）；多 provider 命中 → 明确报错列出候选，不猜；
+  未知模型原样保留不破坏兼容。收口在 `pkg/hero.QualifyModel`（纯函数），
+  `hero create` 与 `scheduledtask create/update` 共用；无 provider 的
+  catalog 条目（claude/codex）不参与限定，裸名照存
 - **block meta `hero:<id>` 引用重写 = A3 钩子**（当前恒 0，因为该 meta 尚未写入）
 
 ## 4. 有意收窄（与 PRD 的差异）
@@ -52,7 +58,8 @@ PRD 要求「`data` scope」。A1 只有本地人类 CLI，没有外部入口；
 ## 5. 验证
 
 ```bash
-go test ./pkg/hero/...        # 8 个测试
+go test ./pkg/hero/...                                # 8 个测试
+go test ./pkg/hero/... -run TestModelQualifier -v      # F-1205 model 限定
 go build ./cmd/wsh/
 wsh hero create --name smoke --root /tmp/p --dry-run   # 0 落盘
 wsh hero create --name smoke --root /tmp/p --yes       # .hero/ 12 文件

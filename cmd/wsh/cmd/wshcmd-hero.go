@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/spf13/cobra"
+	"github.com/wavetermdev/waveterm/pkg/agentcatalog"
 	"github.com/wavetermdev/waveterm/pkg/hero"
 	"github.com/wavetermdev/waveterm/pkg/waveobj"
 	"github.com/wavetermdev/waveterm/pkg/wconfig"
@@ -427,6 +428,48 @@ func heroMemoryDraft() (string, error) {
 	return strings.Join(parts, "\n"), nil
 }
 
+// qualifyModelArg expands a bare model id into provider/id using the agent
+// profile's catalog (F-1205). It is shared by `hero create` and
+// `scheduledtask create/update`, the two surfaces that PERSIST a model into
+// plain JSON: pi refuses a bare id that is authenticated under several
+// providers, and the failure only surfaces at launch, so the qualification
+// happens before the value is stored. Unknown ids and provider-less catalogs
+// (claude/codex style) pass through untouched; a multi-provider bare id is a
+// clear error listing the candidates instead of a guess.
+//
+// The profile is the explicit provider name, or the agent default (pi) when
+// none was given — the same profile that will consume the model on stage.
+func qualifyModelArg(provider, model string) (string, error) {
+	trimmed := strings.TrimSpace(model)
+	if trimmed == "" {
+		return "", nil
+	}
+	profileName := strings.TrimSpace(provider)
+	if profileName == "" {
+		profileName = defaultAgentProfileName()
+	}
+	profile := agentcatalog.Resolve(profileName)
+	options := make([]hero.ModelOption, 0, len(profile.Models))
+	for _, m := range profile.Models {
+		if strings.TrimSpace(m.Provider) == "" {
+			continue // provider-less entries never constrain qualification
+		}
+		options = append(options, hero.ModelOption{ID: m.Id, Provider: m.Provider})
+	}
+	return hero.QualifyModel(trimmed, options)
+}
+
+// defaultAgentProfileName is the agent profile the app would launch when the
+// caller names none (`agent:defaultprofile`, defaulting to pi).
+func defaultAgentProfileName() string {
+	for _, p := range agentcatalog.List() {
+		if p.Default {
+			return p.Name
+		}
+	}
+	return "pi"
+}
+
 func heroCreateRun(cmd *cobra.Command, args []string) (rtnErr error) {
 	defer func() {
 		sendActivity("hero create", rtnErr == nil)
@@ -435,13 +478,21 @@ func heroCreateRun(cmd *cobra.Command, args []string) (rtnErr error) {
 	if err != nil {
 		return err
 	}
+	qualifiedModel, err := qualifyModelArg(heroProvider, heroModel)
+	if err != nil {
+		return err
+	}
+	modelQualifiedFrom := ""
+	if trimmed := strings.TrimSpace(heroModel); trimmed != "" && qualifiedModel != trimmed {
+		modelQualifiedFrom = trimmed
+	}
 	opts := hero.Options{
 		Root:     heroRoot,
 		Name:     heroName,
 		Emoji:    heroEmoji,
 		Role:     heroRole,
 		Provider: heroProvider,
-		Model:    heroModel,
+		Model:    qualifiedModel,
 		DryRun:   !heroYes || heroDryRun,
 		Agent:    agent,
 	}
@@ -487,6 +538,13 @@ func heroCreateRun(cmd *cobra.Command, args []string) (rtnErr error) {
 		}
 	} else {
 		WriteStdout("dry-run: would create %s\n", res.Dir)
+	}
+	if res.Hero.Model != "" {
+		if modelQualifiedFrom != "" {
+			WriteStdout("  model: %s (qualified from %q)\n", res.Hero.Model, modelQualifiedFrom)
+		} else {
+			WriteStdout("  model: %s\n", res.Hero.Model)
+		}
 	}
 	WriteStdout("  %d files, e.g.:\n", len(res.Files))
 	for _, f := range res.Files {

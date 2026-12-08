@@ -254,6 +254,13 @@ func scheduledTaskCreateRun(cmd *cobra.Command, args []string) (rtnErr error) {
 	if strings.TrimSpace(req.Hero) != "" && !cmd.Flags().Changed("agent") {
 		req.AgentProfile = ""
 	}
+	// F-1205: persist the provider-qualified model, not a bare id that pi may
+	// refuse as ambiguous across providers at fire time. Runs AFTER the hero
+	// agent clearing: a hero-bound task with no explicit agent has no profile
+	// to resolve against here (the fire path canonicalizes it).
+	if err := qualifyTaskModel(&req); err != nil {
+		return err
+	}
 	req.Id = uuid.NewString()
 	if !schedTaskYes {
 		return schedTaskPreview("would create task", req)
@@ -321,6 +328,15 @@ func scheduledTaskUpdateRun(cmd *cobra.Command, args []string) (rtnErr error) {
 	if err := validateSendTarget(merged); err != nil {
 		return err
 	}
+	// F-1205: qualify the model against the task's effective agent profile
+	// (the merged one, so a model-only update still uses the stored agent).
+	// Only when --model changed: an unrelated update must never newly reject a
+	// legacy task whose stored model is bare (the fire path canonicalizes it).
+	if cmd.Flags().Changed("model") {
+		if err := qualifyTaskModel(&merged); err != nil {
+			return err
+		}
+	}
 	if !schedTaskYes {
 		return schedTaskPreview("would update task", merged)
 	}
@@ -385,6 +401,22 @@ func scheduledTaskRunRun(cmd *cobra.Command, args []string) (rtnErr error) {
 	if res.Error != "" {
 		WriteStdout("error\t%s\n", res.Error)
 	}
+	return nil
+}
+
+// qualifyTaskModel expands a bare task model into provider/id using the task's
+// agent profile catalog (F-1205, shared with `hero create`). Unknown ids pass
+// through untouched. A task with no agent profile (hero-bound, provider only
+// known at fire time) is left alone: the fire path already canonicalizes it.
+func qualifyTaskModel(task *wconfig.ScheduledTaskType) error {
+	if strings.TrimSpace(task.Model) == "" || strings.TrimSpace(task.AgentProfile) == "" {
+		return nil
+	}
+	qualified, err := qualifyModelArg(task.AgentProfile, task.Model)
+	if err != nil {
+		return err
+	}
+	task.Model = qualified
 	return nil
 }
 
