@@ -1,0 +1,30 @@
+# N-1127-perf-codex-capture-poll 红证（G2）
+
+做法：先写 `pkg/blockcontroller/codex_capture_test.go`（计数型 ReadCloser 统计真实打开次数与读取字节），
+在未加缓存时跑 `go test -p 1 -run TestCodexCapturePoll -v ./pkg/blockcontroller`。
+
+## 结果（红）
+
+```
+=== RUN   TestCodexCapturePollSkipsUnchangedRollout
+    codex_capture_test.go:170: unchanged rollout re-read by poll: 3 no-change polls read opens=3 bytes=15699 (cold poll read opens=1 bytes=5233, file size=5233)
+--- FAIL: TestCodexCapturePollSkipsUnchangedRollout (0.00s)
+=== RUN   TestCodexCapturePollReadsOnlyAppendedTail
+    codex_capture_test.go:207: post-append poll re-read the parsed prefix: read opens=1 bytes=5271, appended=39 bytes (total file=5271 bytes)
+--- FAIL: TestCodexCapturePollReadsOnlyAppendedTail (0.00s)
+=== RUN   TestCodexCapturePollFindsNewlyAppearingRollout
+    codex_capture_test.go:249: post-create poll should only read the new rollout (opens=2, want 1)
+--- FAIL: TestCodexCapturePollFindsNewlyAppearingRollout (0.00s)
+FAIL	github.com/wavetermdev/waveterm/pkg/blockcontroller
+```
+
+## 绿（实现 size+mtime 指纹缓存 + append-only 头部复用后）
+
+| 场景 | before | after |
+|---|---|---|
+| 3 次无变化轮询（5233B 文件） | opens=3, 15699B | opens=0, 0B |
+| 追加 39B 后轮询 | opens=1, 5271B 整读 | opens=0, 0B（复用不可变头部） |
+| 新 rollout 出现 | opens=2 | opens=1（不丢候选） |
+
+`codexSessionCaptureMaxAttempts=900` × 2s（≈29 分钟）外推：每个卡住的捕捉循环对每个候选文件
+原 ~900 × 5233B ≈ 4.6MB 无意义重读 → 改后 0（仅 stat）。

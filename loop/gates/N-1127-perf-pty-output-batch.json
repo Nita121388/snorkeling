@@ -1,0 +1,6 @@
+{
+  "g2": {
+    "redProof": "loop/red/N-1127-perf-pty-output-batch-g2.txt（注入旧逐 read flush 语义 → 期望 1 次合批实测 8 次）",
+    "at": "2026-12-08T14:39:17Z"
+  }
+}

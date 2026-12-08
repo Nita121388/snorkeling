@@ -29,8 +29,13 @@ _（待补）_
 
 ## 验收判据
 
-- [ ] `powershell -NoProfile -ExecutionPolicy Bypass -Command ". .\scripts\use-local-env.ps1 -Quiet; go test -p 1 ./pkg/blockcontroller" && echo PTY_BATCH_OK` → `PTY_BATCH_OK`
+- [ ] `go test ./pkg/blockcontroller -run 'TestPtyBatch' -count=1 && echo PTY_BATCH_OK` → `PTY_BATCH_OK`
+- [ ] `go test -p 1 -count=1 ./pkg/blockcontroller && echo BLOCKCTRL_OK` → `BLOCKCTRL_OK`
 
 ## 记录
 
-_（待补）_
+- 2026-12-08（macOS 实现收口）：`ptyOutputBatcher` —— 32KB 上限（立即 flush）或 5ms 窗口到期合并
+  相邻 chunk 后一次 `HandleAppendBlockFile`；读缓冲 4KB→32KB；退出路径 defer Flush 补齐残留且幂等。
+  旧行为每 4KB read 一次 base64 编码 + 一次 BlockFile 广播（32KB 输出 = 8 次），高频输出下
+  每秒数十次。红证：loop/red/N-1127-perf-pty-output-batch-g2.txt。
+  实跑：TestPtyBatch 4 例 + blockcontroller 整包 ok、vet 干净。

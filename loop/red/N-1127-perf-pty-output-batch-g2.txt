@@ -1,0 +1,20 @@
+# N-1127-perf-pty-output-batch 红证（G2）
+
+做法：①改前数字（读代码实测语义）：PTY read loop 每个 4KB read 调一次 `HandleAppendBlockFile`
+= 每次文件 append + 一次 base64 编码 + 一次 BlockFile 广播，32KB 连续输出 = 8 次广播。
+②把新 `ptyOutputBatcher.Push` 临时注入旧语义（收到即 flush）跑
+`go test ./pkg/blockcontroller -run TestPtyBatchMergesSmallChunks`。
+
+## 结果（红）
+
+```
+--- FAIL: TestPtyBatchMergesSmallChunks (0.00s)
+    pty_output_test.go:61: expected no flush before the window elapses, got 8 calls
+FAIL	github.com/wavetermdev/waveterm/pkg/blockcontroller
+```
+
+## 绿（32KB 上限 / 5ms 窗口合批后）
+
+- 8×1KB 窗口内 → 1 次 append，字节守恒、顺序不变（`TestPtyBatchMergesSmallChunks`）
+- ≥32KB 单次 → 立即 flush 不等定时器；退出路径 Flush 补齐残留且幂等；flush 边界字节顺序不乱
+- `go test -p 1 -count=1 ./pkg/blockcontroller` ok（含全部既有 shell 用例）、`go vet` 干净

@@ -1,0 +1,20 @@
+# N-1127-perf-w3-1b-remote-sysinfo 红证（G2）
+
+工作项：远端 sysinfo 订阅转发 RPC（主服务器 → 远端 connserver，砍远端每秒采集）。
+
+做法：先写 `pkg/wps/wps_subchange_test.go`（broker 订阅变更钩子）与
+`pkg/wshrpc/wshremote/sysinfo_forward_test.go`（远端门 + 主服务器转发 + 端到端），
+在未实现时跑 `go test ./pkg/wps/ ./pkg/wshrpc/wshremote/ -count=1` —— 编译失败
+（`undefined: sysInfoSubForward` / `undefined: installSysInfoSubForwarding` / 无 `SetSubChangeListener`）。
+
+## 改动前实测数字（子代理用计数桩测得）
+
+远端模式（无 broker client，fail-open）下 20 个 tick：**采集 20 次 / 推送 20 帧**，
+与是否有 sysinfo block 无关（每秒无条件采集 CPU/Mem + 广播）。
+
+## 改后（绿）
+
+- 0 订阅者 → 20 tick 采集 0 / 推送 0；
+- 恢复订阅 → 每 tick 采集+推送（3 tick → 3/3）；
+- 再退订 → 停止（保持 3/3）；
+- `go test ./pkg/wps/ ./pkg/wshrpc/wshremote/ ./pkg/wshrpc/wshserver/ -count=1` 全 ok。
