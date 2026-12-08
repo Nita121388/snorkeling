@@ -164,10 +164,8 @@ export class WaveTabView extends WebContentsView {
             () => {
                 this.isInitialized = true;
                 console.log("tabview init", Date.now() - this.createdTs + "ms");
-                // 预热完成：闲置（未激活、不在初始化中）恢复后台节流，避免热备白耗后台 CPU
-                if (!this.isActiveTab && !this.isInitializing) {
-                    this.setBackgroundThrottling(true);
-                }
+                // 不在预热完成后翻回 setBackgroundThrottling(true)：146 实测运行时
+                // 动态翻转会导致后续离屏/上屏周期触发 Chromium disable_hidden_ 失步闪黑
             },
             () => {}
         );
@@ -324,8 +322,6 @@ export class WaveTabView extends WebContentsView {
             return;
         }
         this.setBounds({ x: 0, y: 0, width: winBounds.width, height: winBounds.height });
-        // 上屏的视图需要全速渲染
-        this.setBackgroundThrottling(false);
     }
 
     positionTabOffScreen(winBounds: Rectangle) {
@@ -344,8 +340,9 @@ export class WaveTabView extends WebContentsView {
             width: winBounds.width,
             height: winBounds.height,
         });
-        // 离屏闲置的视图恢复节流，不再占后台 CPU
-        this.setBackgroundThrottling(true);
+        // 禁止在 positionTabOffScreen / positionTabOnScreen 动态切换 setBackgroundThrottling：
+        // ① initializeTab 先设 false 后调 positionTabOffScreen 会被反手改回 true，导致离屏首帧被节流（100ms 假就绪上屏闪黑）；
+        // ② 活视图反复翻转会触发 Electron disable_hidden.patch / FrameEvictor 可见性失步，切 Tab/回焦偶发闪黑。
     }
 
     isOnScreen() {

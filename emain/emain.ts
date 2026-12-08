@@ -85,6 +85,11 @@ const electronApp = electron.app;
 if (isDev && process.env.SNORKELING_CDP_PORT) {
     electronApp.commandLine.appendSwitch("remote-debugging-port", process.env.SNORKELING_CDP_PORT);
 }
+if (unamePlatform === "win32") {
+    // 禁用 Windows 原生窗口遮挡追踪：多 WebContentsView 架构下 Chromium 易误判视图被遮挡，
+    // 导致视图恢复聚焦或切 Tab 时出现短暂黑屏/空帧
+    electronApp.commandLine.appendSwitch("disable-features", "CalculateNativeWinOcclusion");
+}
 
 let confirmQuit = true;
 

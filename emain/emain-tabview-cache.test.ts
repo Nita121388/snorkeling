@@ -10,6 +10,7 @@ vi.mock("@/util/keyutil", () => ({ adaptFromElectronKeyEvent: vi.fn(), checkKeyP
 vi.mock("@/util/sharedconst", () => ({ CHORD_TIMEOUT: 1000 }));
 vi.mock("electron", () => ({
     shell: { openExternal: vi.fn() },
+    net: {},
     WebContentsView: class MockWebContentsView {
         private bounds = { x: 0, y: 0, width: 800, height: 600 };
         setBoundsSpy = vi.fn((b: { x: number; y: number; width: number; height: number }) => {

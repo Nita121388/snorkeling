@@ -1,4 +1,42 @@
-# HANDOFF — 接手必读（2026-12-06 更新）
+# HANDOFF — 接手必读（2026-12-08 更新）
+
+## 2026-12-08：Hero widget 点击改为名册弹窗（任务 `12-08-hero-widget-modal`，判据 7/7 绿）
+
+- **行为变更**：右侧 🎭 hero widget 点击**不再建 hero Block**，改为像 CommonText 一样直接开弹窗
+  `HeroRosterModal`（与 CommonText compose / 定时任务管理同款 `<Modal>` 壳：结构化 header / ✕ / Esc / 点 backdrop 关）。
+  hover 300ms 的「登场选择」浮窗不变；hero Block 视图仍注册在 `builtinviews.ts`（老布局照常渲染）。
+- **打开通道**：`defwidget@hero` 加 `action: "hero:roster"`（`pkg/wconfig/defaultconfig/widgets.json`）→
+  `schema/widgets.json` enum + `pkg/wconfig/settingsconfig.go` 的 jsonschema tag（生成器已确认 `no changes`）→
+  `widget-actions.ts` → `modalsModel.pushModal("HeroRosterModal")`。`widgets.tsx` 的 `HeroWidgetId` 分支
+  保留作**老存档兜底**（用户 widgets.json 没 action 字段时同样开弹窗），两条路径都先 `closeHeroLaunchWindow()`。
+- **零复制视图**：`HeroRosterModal` 直接 `new HeroViewModel` + 渲染 `HeroView`（466 行视图未复制）；
+  `HeroView` 新增可选 `showTitle`（默认 true，弹窗传 false 防双标题）。`blockId` 对视图无意义。
+- **尺寸**：新增 `frontend/app/modals/modal-size.ts`（`loadModalSize/saveModalSize/usePersistedModalSize`，
+  ResizeObserver + 150ms 防抖 + 卸载 flush），`.modal.hero-roster-modal` 开 `resize: both`。
+  CommonText 那套内联实现本批**未动**（有 perf 测试），待后续统一。
+- **判据**：`vitest` 7 文件 53 例绿（新增 `hero-roster-modal.dom.test.tsx` 7 例、`modal-size.test.tsx` 8 例、
+  `widget-actions.test.ts` +3 例含源码契约）· `check-tsc-baseline` `62 = 基线 62` · i18n parity diff 0 ·
+  `go test ./pkg/wconfig/...` ok。红证：`loop/red/N-1208-hero-widget-modal.txt`。
+- **G7 待 nita**：真机点 hero → 弹窗开 / 拖拽 resize 后重开沿用尺寸 / hover 浮窗照旧 / Esc 与 ✕ 关闭。
+  本机未起 Electron（用户 2026-12-08 指示本机性能较差）；`scripts/verify` 暂无 widgets-bar area，本批不新建。
+- **遗留（有意）**：hero Block 从此没有「UI 主入口」（`+` 菜单本来就不含 hero —— 它没有 blockdef），
+  需要块视图时走老布局或 `wsh` 建 `view=hero`；名册内容由弹窗承担。
+
+## 2026-12-08 早：146 切/开 Tab 偶发闪黑修复已完成（`N-1208-tab-flicker-throttling-v3`，prove 2/2 绿，G7 待验收）
+
+> 关联前序：`N-1207-newtab-black-main-v2`（`3e3eb407d`）+ `N-1207-newtab-black-boot-v2`（`4cac34e7d`）。
+
+- **现象与根因**（已查 `0.0.146` 本机 `waveapp.log` / `Crashpad` / Windows 事件日志排除崩溃）：
+  1. `emain/emain-window.ts` `initializeTab()` 先设 `setBackgroundThrottling(false)`，随后调 `positionTabOffScreen()` 被 `emain/emain-tabview.ts` 反手改回 `setBackgroundThrottling(true)`，导致离屏 `wave-init` / React 渲染被节流、`waitForPaint` 100ms 兜底提前放行，`positionTabOnScreen()` 先 `setBounds(0,0)` 上屏后才关节流 → 瞬间黑屏再恢复。
+  2. `initPromise.then` 与 `positionTabOffScreen`/`positionTabOnScreen` 在运行期动态翻转 `setBackgroundThrottling(true/false)`，触发 Electron `disable_hidden.patch` / `FrameEvictor` 可见性失步，导致切 Tab / 窗口回焦偶发闪黑。
+  3. Windows 多 `WebContentsView` 下未关闭 `CalculateNativeWinOcclusion`，系统遮挡误判会放大恢复聚焦时的空帧黑屏。
+- **改动**：
+  - `emain/emain-tabview.ts`：移除 `initPromise.then`、`positionTabOnScreen()`、`positionTabOffScreen()` 中对 `setBackgroundThrottling(...)` 的动态切换，保持构造期与初始化期统一的 `false` 态。
+  - `emain/emain.ts`：`unamePlatform === "win32"` 时在 `appMain()` 前加 `disable-features=CalculateNativeWinOcclusion`。
+  - `emain/emain-tabview-health.test.ts` & `emain/emain-tabview-cache.test.ts`：替换旧节流切换断言为「禁止动态翻转 `setBackgroundThrottling`」2 例，并补齐 `electron` mock 的 `net: {}`（消除 `frontend/util/fetchutil.ts` 异步解构引起的 Unhandled Rejection）。
+- **判据 prove 2/2 绿**：`npx vitest run emain/ --pool=threads`（11 文件 107 passed | 6 skipped）/ `node scripts/check-tsc-baseline.mjs`（`62 = 基线 62`）。
+- **红证**：`loop/red/N-1208-tab-flicker-throttling.txt`（2 failed | 12 passed）。
+- **真机 G7 skipped**（用户 2026-12-08 指示本机性能较差，不在本机起 Electron 真机验证）：待高配机/下个构建版本确认连续开新 Tab、切缓存 Tab 及 Alt+Tab 回焦无短暂黑屏闪烁。
 
 ## 2026-12-08 上午：已发版 **0.0.146**（含本批四包）
 

@@ -78,7 +78,7 @@ const loadState = H.loadState;
 vi.mock("@/app/store/wshclientapi", () => ({ RpcApi: {} }));
 vi.mock("@/util/keyutil", () => ({ adaptFromElectronKeyEvent: vi.fn(), checkKeyPressed: vi.fn(() => false) }));
 vi.mock("@/util/sharedconst", () => ({ CHORD_TIMEOUT: 1000 }));
-vi.mock("electron", () => ({ shell: { openExternal: vi.fn() }, WebContentsView: H.MockWebContentsView }));
+vi.mock("electron", () => ({ shell: { openExternal: vi.fn() }, WebContentsView: H.MockWebContentsView, net: {} }));
 vi.mock("emain/emain-window", () => ({
     createNewWaveWindow: vi.fn(),
     getFullConfigCached: vi.fn(async () => ({ settings: {} })),
@@ -331,15 +331,27 @@ describe("初始化期免 LRU 驱逐", () => {
     });
 });
 
-describe("后台节流开关（黑屏 vs 后台 CPU 的平衡）", () => {
-    it("positionTabOnScreen 关闭节流、positionTabOffScreen 恢复节流", () => {
+describe("后台节流稳定性（禁止运行时动态翻转，防止 146 闪黑）", () => {
+    it("positionTabOffScreen / positionTabOnScreen 不得动态切换 setBackgroundThrottling", () => {
         const view = makeTab("tab-throttle");
         const winBounds = { x: 0, y: 0, width: 1200, height: 800 };
+        view.webContents.setBackgroundThrottling.mockClear();
 
         view.positionTabOffScreen(winBounds);
-        expect(view.webContents.setBackgroundThrottling).toHaveBeenLastCalledWith(true);
-
         view.positionTabOnScreen(winBounds);
-        expect(view.webContents.setBackgroundThrottling).toHaveBeenLastCalledWith(false);
+        view.positionTabOffScreen(winBounds);
+
+        expect(view.webContents.setBackgroundThrottling).not.toHaveBeenCalled();
+    });
+
+    it("initPromise 预热完成后也不得将 setBackgroundThrottling 翻回 true", async () => {
+        const view = makeTab("tab-init-throttle");
+        view.webContents.setBackgroundThrottling.mockClear();
+
+        view.initResolve();
+        await view.initPromise;
+        await Promise.resolve();
+
+        expect(view.webContents.setBackgroundThrottling).not.toHaveBeenCalledWith(true);
     });
 });
