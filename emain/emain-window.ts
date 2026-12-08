@@ -48,6 +48,29 @@ export function evaluateCrashRecovery(history: number[], now: number): { allowed
     return { allowed: true, history: [...pruned, now] };
 }
 
+// —— N-1127 动作队列与 wave-ready 解耦（可回滚开关，默认关闭） ——
+//
+// 背景：冷切换（缓存 miss）时 `setTabViewIntoWindow → initializeTab` 在串行动作队列里
+// `await waveReadyPromise`（实测 setview 1076ms），期间整条队列被占住，后续点击全部卡断。
+//
+// 开启后（isTabSwitchQueueDecoupleEnabled）的行为：
+//  - switchtab 的 wave-ready 等待移出串行队列（后端 activetabid 顺序仍由队列保证）
+//  - activeTabView 互斥改由「切换代次 + 同步提交块」保证（decideTabSwitchCommit）
+//  - R9.2 去重同时看队列与在飞切换（isTabSwitchPending）
+//  - 队列挂起槽位只合并 switchtab→switchtab，不再吞掉 close/create/switchworkspace
+// 默认关闭：关闭时所有路径与现状逐项一致（primaryStartupTab 恒不走解耦路径）。
+export const TABSWITCH_QUEUE_DECOUPLE_ENABLED = false;
+let tabSwitchQueueDecoupleEnabled = TABSWITCH_QUEUE_DECOUPLE_ENABLED;
+
+export function isTabSwitchQueueDecoupleEnabled(): boolean {
+    return tabSwitchQueueDecoupleEnabled;
+}
+
+/** 仅测试与灰发用：只影响之后入队/处理的动作 */
+export function setTabSwitchQueueDecoupleEnabled(enabled: boolean): void {
+    tabSwitchQueueDecoupleEnabled = enabled;
+}
+
 export type WindowOpts = {
     unamePlatform: NodeJS.Platform;
     isPrimaryStartupWindow?: boolean;
@@ -215,6 +238,106 @@ export function shouldRefocusActiveView(opts: {
     return !opts.activeIsFocused;
 }
 
+// —— N-1127：解耦路径的纯函数决策面（逐条锁风险调查 B 面板的 6 项竞态） ——
+
+type QueueActionOpLike = { op: string; tabId?: string; workspaceId?: string };
+
+/**
+ * 动作队列挂起槽位（`actionQueue[1]` 起）的替换策略（顺序类风险的回归锁）。
+ *
+ * 只有 switchtab→switchtab 允许合并：连续点 Tab 只有最后一次点击有意义。
+ * 其它挂起动作（closetab / createtab / switchworkspace）是副作用型操作，
+ * 被一个新点击覆盖 = 静默丢掉用户的关闭/新建/换 workspace（旧实现无条件覆盖）。
+ */
+export function shouldSupersedeQueuedAction(pending: QueueActionOpLike, incoming: QueueActionOpLike): boolean {
+    if (pending == null || incoming == null) return false;
+    return incoming.op === "switchtab" && pending.op === "switchtab";
+}
+
+/** 挂起槽位上限：解耦后队列会“真正排队”，防止连点把队列撑爆 */
+export const MaxPendingActionQueueEntries = 8;
+
+/**
+ * 入队计划（纯函数）：
+ * - supersede：覆盖 [1]（switchtab→switchtab）
+ * - enqueue：追加到队尾
+ * - drop：挂起槽位已满且新来的是 switchtab —— 丢掉这次点击（后续点击本就会取代它），
+ *         副作用型动作（close/create/workspace）宁可超限也不丢
+ */
+export function planQueuedActionInsert(
+    pendingEntries: readonly QueueActionOpLike[],
+    incoming: QueueActionOpLike,
+    maxPending: number = MaxPendingActionQueueEntries
+): { mode: "supersede" | "enqueue" | "drop" } {
+    if (pendingEntries.length === 0) return { mode: "enqueue" };
+    if (shouldSupersedeQueuedAction(pendingEntries[0], incoming)) return { mode: "supersede" };
+    if (incoming.op === "switchtab" && pendingEntries.length >= maxPending) return { mode: "drop" };
+    return { mode: "enqueue" };
+}
+
+/**
+ * 解耦后的切换提交决策（逐项对应风险 B 面板）：
+ * - activate：本代次是当前最新一次切换 → 同步提交为上屏视图
+ * - keep-loaded：已被更新的切换取代 → 保留为已加载的离屏视图（不上屏、不抢焦点）
+ * - abandon：窗口已销毁 / 视图不健康 / 该 Tab 初始化期已被关闭 → 驱逐
+ */
+export type TabSwitchCommitDecision = "activate" | "keep-loaded" | "abandon";
+
+export function decideTabSwitchCommit(opts: {
+    windowDestroyed: boolean;
+    viewHealthy: boolean;
+    tabClosedDuringInit: boolean;
+    supersededByNewerSwitch: boolean;
+}): TabSwitchCommitDecision {
+    if (opts.windowDestroyed || !opts.viewHealthy || opts.tabClosedDuringInit) {
+        return "abandon";
+    }
+    if (opts.supersededByNewerSwitch) {
+        return "keep-loaded";
+    }
+    return "activate";
+}
+
+/**
+ * bounds 轮询（1s）的 finalizePositioning 是否让位。
+ *
+ * 旧条件只看 actionQueue.length：解耦后队列已空但切换仍在飞（等 wave-ready），
+ * 此时若再跑 finalizePositioning 就会和未提交的视图抢位置（风险 2）。
+ */
+export function shouldSkipBoundsPollerFinalize(opts: { queueLength: number; pendingSwitchCount: number }): boolean {
+    return opts.queueLength > 0 || opts.pendingSwitchCount > 0;
+}
+
+/**
+ * 补 focus 守卫：只允许给「当前仍是 activeTabView」的视图补焦点。
+ * 解耦后旧代次视图可能比新视图更晚完成初始化，晚到的视图绝不能抢焦点（风险 3）。
+ */
+export function shouldRefocusTabView(opts: {
+    windowDestroyed: boolean;
+    viewTabId: string;
+    activeTabId: string;
+    viewFocused: boolean;
+}): boolean {
+    if (opts.windowDestroyed) return false;
+    if (opts.viewTabId == null || opts.activeTabId == null) return false;
+    if (opts.viewTabId !== opts.activeTabId) return false;
+    return !opts.viewFocused;
+}
+
+/**
+ * R9.2 去重判定：队列里的 switchtab **加上**解耦后在飞的切换（风险 5：
+ * 解耦后 switchtab 会被迅速 shift 出队列，只读队列会让后端 activetabid 广播重复入队）。
+ */
+export function isTabSwitchPending(
+    queuedEntries: readonly { op?: string; tabId?: string }[],
+    pendingSwitchTabIds: ReadonlySet<string> | null | undefined,
+    tabId: string
+): boolean {
+    if (tabId == null) return false;
+    if (pendingSwitchTabIds?.has(tabId)) return true;
+    return queuedEntries.some((entry) => entry.op === "switchtab" && entry.tabId === tabId);
+}
+
 export function calculateWindowBounds(
     winSize?: { width?: number; height?: number },
     pos?: { x?: number; y?: number },
@@ -359,6 +482,13 @@ export class WaveBrowserWindow extends BaseWindow {
     private deleteAllowed: boolean;
     private actionQueue: WindowActionQueueEntry[];
     private crashRecoveryHistory = new Map<string, number[]>();
+    // —— N-1127 解耦状态 ——
+    // 切换代次：每次受理一个解耦切换就 +1；晚到的旧代次只能 keep-loaded / abandon
+    private switchGen = 0;
+    // 解耦后在飞的切换目标（不在 actionQueue 里，用于 R9.2 去重与 bounds 轮询让位）
+    private pendingSwitchTabIds = new Set<string>();
+    // 已关闭/被驱逐的 Tab id：迟到的解耦提交不得把它重新上屏（风险 6）
+    private closedTabIds = new Set<string>();
 
     constructor(waveWindow: WaveWindow, fullConfig: FullConfigType, opts: WindowOpts) {
         const settings = fullConfig?.settings;
@@ -440,7 +570,8 @@ export class WaveBrowserWindow extends BaseWindow {
                 clearInterval(winBoundsPoller);
                 return;
             }
-            if (this.actionQueue.length > 0) {
+            // 解耦后队列可能已空但切换仍在飞（风险 2）：finalizePositioning 必须让位
+            if (shouldSkipBoundsPollerFinalize({ queueLength: this.actionQueue.length, pendingSwitchCount: this.pendingSwitchTabIds.size })) {
                 return;
             }
             this.finalizePositioning();
@@ -724,7 +855,6 @@ export class WaveBrowserWindow extends BaseWindow {
             return;
         }
         markTabOpenedThisLaunch(tabView.waveTabId);
-        const oldActiveView = this.activeTabView;
         if (!tabInitialized) {
             console.log("initializing a new tab", primaryStartupTab ? "(primary startup)" : "");
             try {
@@ -743,8 +873,23 @@ export class WaveBrowserWindow extends BaseWindow {
                 throw new Error(`cached tab view unhealthy (tab ${tabView.waveTabId})`);
             }
         }
-        // —— initializeTab 成功后才切 activeTabView：期间窗口 resize 不会把未就绪的
-        // 黑视图拖上屏（旧代码在这里提前改写 activeTabView，E3 的另一半根源）
+        this.commitTabViewIntoWindow(tabView, tabInitialized);
+    }
+
+    /**
+     * 把一个已初始化成功的视图提交为当前激活视图。
+     *
+     * 必须是同步块（无 await）：activeTabView 互斥依赖“提交瞬间不可被打断”，
+     * 串行队列路径（开关关）与解耦 runner 路径（开关开）共用这一段。
+     * —— initializeTab 成功后才切 activeTabView：期间窗口 resize 不会把未就绪的
+     * 黑视图拖上屏（旧代码在这里提前改写 activeTabView，E3 的另一半根源）
+     */
+    private commitTabViewIntoWindow(tabView: WaveTabView, tabInitialized: boolean): void {
+        if (this.activeTabView == tabView) {
+            return;
+        }
+        markTabOpenedThisLaunch(tabView.waveTabId);
+        const oldActiveView = this.activeTabView;
         tabView.isActiveTab = true;
         if (oldActiveView != null) {
             oldActiveView.isActiveTab = false;
@@ -767,6 +912,93 @@ export class WaveBrowserWindow extends BaseWindow {
 
         // something is causing the new tab to lose focus so it requires manual refocusing
         this.refocusActiveTabWebContents();
+    }
+
+    /**
+     * 保留一个初始化完成但被更新代次取代的视图：离屏、不激活、不抢焦点（风险 1/3）。
+     * 视图留在 allLoadedTabViews 里（finalizePositioning 会持续把它按在 -15000），
+     * 后续再切到它时走温路径（wave-init reinit）。
+     */
+    private retainTabViewOffScreen(tabView: WaveTabView): void {
+        if (tabView == null || this.isDestroyed()) {
+            return;
+        }
+        tabView.isActiveTab = false;
+        this.allLoadedTabViews.set(tabView.waveTabId, tabView);
+        try {
+            tabView.positionTabOffScreen(this.getContentBounds());
+        } catch (e) {
+            console.log("[error] retaining superseded tab view off-screen failed", e);
+        }
+    }
+
+    /**
+     * 解耦后的切换 runner（仅 TABSWITCH_QUEUE_DECOUPLE_ENABLED 开启时进入）：
+     * 在串行动作队列之外等待 wave-ready。提交瞬间由 commitTabViewIntoWindow 的
+     * 同步块 + decideTabSwitchCommit 的代次判定保证 activeTabView 互斥，不依赖队列。
+     */
+    private async runDecoupledTabSwitch(tabId: string, gen: number, primaryStartupTab: boolean): Promise<void> {
+        try {
+            if (this.isDestroyed()) {
+                return;
+            }
+            let tabView: WaveTabView = null;
+            let tabInitialized = false;
+            // joinedInit：视图已被同代次之前的 runner 初始化中（连点同 Tab）——
+            // 只等它自己的 wave-ready，绝不重发 wave-init（风险 4）
+            let joinedInit = false;
+            try {
+                [tabView, tabInitialized] = await getOrCreateWebViewForTab(this.waveWindowId, tabId);
+                if (tabInitialized && tabView.isInitializing) {
+                    joinedInit = true;
+                    await this.awaitTabInitStep(tabView.waveReadyPromise, "waveReadyPromise", tabView.waveTabId);
+                    if (this.activeTabView === tabView) {
+                        return;
+                    }
+                    // 它刚完成完整 wave-init（activate:true），提交时不需要再重入 reinit
+                    tabInitialized = false;
+                } else if (!tabInitialized) {
+                    await this.initializeTab(tabView, primaryStartupTab);
+                }
+            } catch (e) {
+                // 与队列路径同款：坏视图驱逐后用全新视图重试一次
+                if (this.isDestroyed()) {
+                    return;
+                }
+                this.abandonTabView(tabView);
+                try {
+                    const [retryView, retryInitialized] = await getOrCreateWebViewForTab(this.waveWindowId, tabId);
+                    tabView = retryView;
+                    if (!retryInitialized) {
+                        await this.initializeTab(tabView, false);
+                    }
+                } catch (e2) {
+                    console.log("[tabswitch] decoupled init failed twice, giving up", tabId, e2?.message ?? e2);
+                    this.abandonTabView(tabView);
+                    return;
+                }
+            }
+            const decision = decideTabSwitchCommit({
+                windowDestroyed: this.isDestroyed(),
+                viewHealthy: tabView.isHealthy(),
+                tabClosedDuringInit: this.closedTabIds.has(tabId),
+                supersededByNewerSwitch: this.switchGen !== gen,
+            });
+            if (decision === "abandon") {
+                console.log("[tabswitch] decoupled switch abandoned", tabId);
+                this.abandonTabView(tabView);
+                return;
+            }
+            if (decision === "keep-loaded") {
+                console.log("[tabswitch] decoupled switch superseded, keeping view loaded", tabId);
+                this.retainTabViewOffScreen(tabView);
+                return;
+            }
+            // joinedInit：视图已用 activate:true 完成完整 wave-init，不需要重入 reinit
+            this.commitTabViewIntoWindow(tabView, !joinedInit);
+        } finally {
+            this.pendingSwitchTabIds.delete(tabId);
+        }
     }
 
     /** 从窗口/缓存里彻底丢弃一个坏视图（初始化失败 / 缓存命中但不健康） */
@@ -843,8 +1075,15 @@ export class WaveBrowserWindow extends BaseWindow {
         const view = this.activeTabView;
         if (view == null) return;
         const tryFocus = () => {
-            if (this.isDestroyed() || this.activeTabView !== view) return;
-            if (view.webContents == null || view.webContents.isFocused()) return;
+            // 风险 3：晚到的旧代次视图（已被取代）绝不能抢焦点 —— 逐拍重判
+            if (view.webContents == null) return;
+            const shouldFocus = shouldRefocusTabView({
+                windowDestroyed: this.isDestroyed(),
+                viewTabId: view.waveTabId,
+                activeTabId: this.activeTabView?.waveTabId,
+                viewFocused: view.webContents.isFocused(),
+            });
+            if (!shouldFocus) return;
             view.webContents.focus();
         };
         tryFocus();
@@ -872,14 +1111,24 @@ export class WaveBrowserWindow extends BaseWindow {
     }
 
     /**
-     * 该窗口的动作队列（含正在执行的 [0]，shift 在 finally）里是否已有切到 tabId 的 switchtab。
-     *
-     * R9.2：点击路径已经入队一次 switchtab（setInBackend=true）；后端 activetabid 广播
-     * 回来时（emain.ts 的 electron:updateactivetab）不必再入一次 —— 同目标的重复入队只会
-     * 占满串行队列槽位，放大其他点击的排队时间。
+     * R9.2：该窗口的动作队列（含正在执行的 [0]）或解耦在飞的切换里
+     * 是否已有切到 tabId 的 switchtab（风险 5：解耦后 switchtab 很快被 shift 出队列，
+     * 只读 actionQueue 会让后端 activetabid 广播重复入队）。
      */
     isTabSwitchInFlight(tabId: string): boolean {
-        return this.actionQueue.some((entry) => entry.op === "switchtab" && entry.tabId === tabId);
+        return isTabSwitchPending(this.actionQueue, this.pendingSwitchTabIds, tabId);
+    }
+
+    /**
+     * 登记已关闭/换 workspace 作废的 Tab id：解耦后迟到的提交只能 abandon，
+     * 不得把已不存在的 Tab 重新上屏（风险 6）。id 全局唯一，集合只增不减也安全
+     * （内存代价是每关一个 Tab ~20 字节）。
+     */
+    private markTabClosedForPendingSwitches(tabId: string): void {
+        if (tabId == null) {
+            return;
+        }
+        this.closedTabIds.add(tabId);
     }
 
     async queueCloseTab(tabId: string) {
@@ -888,7 +1137,18 @@ export class WaveBrowserWindow extends BaseWindow {
 
     private async _queueActionInternal(entry: WindowActionQueueEntry) {
         if (this.actionQueue.length >= 2) {
-            this.actionQueue[1] = entry;
+            const plan = planQueuedActionInsert(this.actionQueue.slice(1), entry);
+            if (plan.mode === "supersede") {
+                this.actionQueue[1] = entry;
+                return;
+            }
+            if (plan.mode === "drop") {
+                console.log("[tabswitch] action queue full, dropping incoming", entry.op);
+                return;
+            }
+            // 不再无条件覆盖 [1]：挂起的 close/create/workspace 是副作用型动作，
+            // 被新 switchtab 覆盖 = 静默丢掉用户的操作（N-1127 红证锁住的真 bug）
+            this.actionQueue.push(entry);
             return;
         }
         const wasEmpty = this.actionQueue.length === 0;
@@ -940,6 +1200,16 @@ export class WaveBrowserWindow extends BaseWindow {
                                 );
                             }
                         }
+                        // 解耦：wave-ready 等待移出队列 —— 后端 activetabid 顺序仍由串行队列保证，
+                        // 后续点击不再被冷 Tab 的 renderer 初始化阻塞。
+                        // primaryStartupTab 恒走串行路径：启动首屏必须在窗口 show 之前就绪。
+                        if (isTabSwitchQueueDecoupleEnabled() && !entry.primaryStartupTab) {
+                            const gen = ++this.switchGen;
+                            this.pendingSwitchTabIds.add(tabId);
+                            console.log("[tabswitch] decoupled, wave-ready wait moved off the queue", gen, tabId);
+                            fireAndForget(() => this.runDecoupledTabSwitch(tabId, gen, false));
+                            continue;
+                        }
                         break;
                     case "closetab": {
                         tabId = entry.tabId;
@@ -954,6 +1224,8 @@ export class WaveBrowserWindow extends BaseWindow {
                             return;
                         }
                         this.removeTabViewLater(tabId, 1000);
+                        // 解耦后迟到的提交不得把已关闭 Tab 重新上屏（风险 6）
+                        this.markTabClosedForPendingSwitches(tabId);
                         // Tab 已真正关闭：把它从持久化的收起集合里移除，避免堆积悬空 id。
                         expandCollapsedTabIdMain(tabId);
                         if (rtn.closewindow) {
@@ -972,6 +1244,10 @@ export class WaveBrowserWindow extends BaseWindow {
                             return;
                         }
                         console.log("processActionQueue switchworkspace newWs", newWs);
+                        // 旧 workspace 的所有 Tab 即将被全部销毁：在飞的解耦切换必须全部作废
+                        for (const oldTabView of this.allLoadedTabViews.values()) {
+                            this.markTabClosedForPendingSwitches(oldTabView?.waveTabId);
+                        }
                         this.removeAllChildViews();
                         console.log("destroyed all tabs", this.waveWindowId);
                         this.workspaceId = entry.workspaceId;
