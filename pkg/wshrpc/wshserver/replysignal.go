@@ -60,6 +60,9 @@ const (
 type replyBaseline struct {
 	agentSeq  int64  // agentstatus seq (0/-1 = no status hook)
 	state     string // agentstatus state ("" = no status hook / unknown)
+	source    string // agentstatus source (hook / provider / gate ...)
+	reason    string // agentstatus reason (classification text)
+	message   string // agentstatus message (already redacted + truncated by pkg/agentstatus)
 	fileMtime int64  // session JSONL mtime (unix millis)
 	fileSize  int64  // session JSONL size in bytes
 	turnCount int    // number of turns in the session index (-1 = unknown)
@@ -95,6 +98,54 @@ func replyComplete(base replyBaseline, now replyBaseline) bool {
 		now.fileSize > base.fileSize &&
 		now.turnCount > base.turnCount &&
 		replySettled(now.state)
+}
+
+// replyTerminalErrorDetailMaxChars bounds the error detail warning. The message
+// was already redacted/truncated by pkg/agentstatus; this is a second, cheaper
+// bound because RPC warnings travel to the CLI/MCP and the overview card.
+const replyTerminalErrorDetailMaxChars = 160
+
+// replyStatusSample is the agentstatus-only half of a baseline sample. It is
+// split out because the terminal-error check must run on the first poll without
+// paying for the session-path resolve (真机 7-19s on a busy machine) — an agent
+// that just failed must be reported failing immediately, not after the resolve.
+func replyStatusSample(blockId string) replyBaseline {
+	sig := replyBaseline{agentSeq: -1, turnCount: -1}
+	if status := agentstatus.Get(blockId); status != nil {
+		sig.agentSeq = status.Seq
+		sig.state = status.State
+		sig.source = status.Source
+		sig.reason = status.Reason
+		sig.message = status.Message
+	}
+	return sig
+}
+
+// replyTerminalError reports whether the agent settled on a *terminal* error for
+// this turn, and the one-line detail to surface when it did.
+//
+// The trigger is deliberately narrow (N-1208 design §3.3):
+//   - seq must have advanced (an error at the baseline belongs to the previous
+//     turn) and
+//   - the winner must be the hook slot, because that is the persistent slot the
+//     agent's turn outcome is published on, and
+//   - the state must be StateError.
+//
+// SourceProvider errors are transient by contract (pi retries 429/5xx itself and
+// releases the provider slot), so ending the wait on one would report a
+// recovered turn as a failure.
+func replyTerminalError(base replyBaseline, now replyBaseline) (bool, string) {
+	if now.agentSeq <= base.agentSeq {
+		return false, ""
+	}
+	if now.source != agentstatus.SourceHook || now.state != agentstatus.StateError {
+		return false, ""
+	}
+	detail := strings.TrimSpace(now.message)
+	if detail == "" {
+		detail = strings.TrimSpace(now.reason)
+	}
+	return true, cutReplyRunes(detail, replyTerminalErrorDetailMaxChars)
 }
 
 // collectReplySignal samples the full baseline for one block (cheap signals plus
@@ -133,14 +184,17 @@ func newReplySampler(blockId string, sessionId string) *replySampler {
 	return &replySampler{blockId: blockId, sessionId: strings.TrimSpace(sessionId)}
 }
 
-// cheap samples agentstatus (state + seq) and the session file size/mtime. The
-// returned baseline has turnCount=-1: the expensive tier fills it in.
+// cheap samples agentstatus (state + seq + error metadata) and the session file
+// size/mtime. The returned baseline has turnCount=-1: the expensive tier fills
+// it in.
 func (s *replySampler) cheap(ctx context.Context) replyBaseline {
-	sig := replyBaseline{agentSeq: -1, turnCount: -1}
-	if status := agentstatus.Get(s.blockId); status != nil {
-		sig.agentSeq = status.Seq
-		sig.state = status.State
-	}
+	return s.completeSample(ctx, replyStatusSample(s.blockId))
+}
+
+// completeSample adds the session half (resolved session id + one os.Stat) to a
+// status-only sample. Split out so the poll loop can check the terminal-error
+// lane on the status-only sample before paying for the session resolve.
+func (s *replySampler) completeSample(ctx context.Context, sig replyBaseline) replyBaseline {
 	if s.sessionId == "" {
 		if sid, err := agentcontrol.ResolveSessionForBlock(ctx, s.blockId); err == nil {
 			s.sessionId = strings.TrimSpace(sid)

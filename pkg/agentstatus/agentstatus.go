@@ -5,6 +5,7 @@ package agentstatus
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -244,7 +245,7 @@ func sanitizeReport(report AgentStatusReport, fallbackBlockId string, nowMs int6
 	report.Provider = strings.TrimSpace(strings.ToLower(report.Provider))
 	report.SessionId = strings.TrimSpace(report.SessionId)
 	report.Phase = NormalizePhase(report.Phase, report.State)
-	report.Message = strings.TrimSpace(report.Message)
+	report.Message = sanitizeMessageText(report.Message)
 	if report.ReportedAt <= 0 {
 		report.ReportedAt = nowMs
 	}
@@ -254,10 +255,85 @@ func sanitizeReport(report AgentStatusReport, fallbackBlockId string, nowMs int6
 	return report, nil
 }
 
+// maxMessageRunes bounds the stored status message. Message is user-visible
+// (chip tooltip / overview card) and forwarded verbatim from the agent, which
+// forwards the upstream provider body — an unbounded string would blow up the
+// UI and the pslog field budget.
+const maxMessageRunes = 200
+
+// messageCredentialPatterns is a lightweight, dependency-free redaction pass so
+// a provider error body cannot smuggle a live credential into the UI, the RPC
+// payload or a shared diagnostic bundle. It lives here on purpose: pkg/agentstatus
+// must stay free of pkg/agentcontrol / pkg/agentgate imports.
+//
+// Each pattern has to keep false positives low — over-redaction is its own bug
+// because the user can no longer read what actually failed (a git sha, a status
+// code or an endpoint path must survive untouched).
+var messageCredentialPatterns = []*regexp.Regexp{
+	regexp.MustCompile(`(?i)\bBearer\s+[A-Za-z0-9._~+/=-]{8,}`),
+	regexp.MustCompile(`\bsk-[A-Za-z0-9_-]{12,}`),
+	regexp.MustCompile(`\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{16,}`),
+	regexp.MustCompile(`\bgithub_pat_[A-Za-z0-9_]{16,}`),
+	regexp.MustCompile(`\bAIza[0-9A-Za-z_-]{20,}`),
+	regexp.MustCompile(`\bxox[baprs]-[0-9A-Za-z-]{10,}`),
+	regexp.MustCompile(`(?i)\b(?:api[_-]?key|access[_-]?token|client[_-]?secret|secret|password)\s*[=:]\s*"?[A-Za-z0-9._~+/=-]{8,}"?`),
+}
+
+const messageRedactedMarker = "[REDACTED]"
+
+// sanitizeMessageText is the single hardening pass for AgentStatus.Message:
+// collapse to one trimmed line, redact credential shapes, truncate by rune.
+func sanitizeMessageText(raw string) string {
+	text := collapseMessageWhitespace(raw)
+	if text == "" {
+		return ""
+	}
+	for _, pattern := range messageCredentialPatterns {
+		text = pattern.ReplaceAllString(text, messageRedactedMarker)
+	}
+	return truncateMessageRunes(text, maxMessageRunes)
+}
+
+// collapseMessageWhitespace folds every whitespace run into a single space and
+// trims both ends, so a multi-line provider body still renders on one line.
+func collapseMessageWhitespace(raw string) string {
+	var b strings.Builder
+	b.Grow(len(raw))
+	pendingSpace := false
+	for _, r := range raw {
+		switch r {
+		case ' ', '\t', '\r', '\n', '\v', '\f':
+			pendingSpace = true
+			continue
+		}
+		if pendingSpace && b.Len() > 0 {
+			b.WriteByte(' ')
+		}
+		pendingSpace = false
+		b.WriteRune(r)
+	}
+	return b.String()
+}
+
+// truncateMessageRunes cuts to at most max runes (never bytes: CJK text must
+// stay valid UTF-8) and marks the cut with an ellipsis.
+func truncateMessageRunes(s string, max int) string {
+	if max <= 0 {
+		return ""
+	}
+	count := 0
+	for i := range s {
+		if count == max {
+			return s[:i] + "…"
+		}
+		count++
+	}
+	return s
+}
+
 func Report(report AgentStatusReport, fallbackBlockId string) (*AgentStatus, bool, error) {
 	return manager.report(report, fallbackBlockId)
 }
-
 func Release(blockId string, source string, seq int64) (*AgentStatus, bool, error) {
 	return manager.release(blockId, source, seq)
 }

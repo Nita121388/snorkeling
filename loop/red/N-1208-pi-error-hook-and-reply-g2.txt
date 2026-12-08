@@ -1,0 +1,43 @@
+# N-1208-pi-error-hook-and-reply — G2 red proof (2026-12-08, Windows, before implementation)
+
+## 1) go test ./pkg/agentstatus/ -run 'TestPiExtension|TestSanitizeReportMessage|TestHookErrorSlot'
+--- FAIL: TestSanitizeReportMessageCollapsesWhitespace (0.00s)
+    agentstatus_test.go:844: message not collapsed to one trimmed line: got "400: safety check failed\r\n\tplease retry" want "400: safety check failed please retry"
+--- FAIL: TestSanitizeReportMessageRedactsCredentials (0.00s)
+    --- FAIL: TestSanitizeReportMessageRedactsCredentials/bearer (0.00s)
+        agentstatus_test.go:879: credential leaked through sanitizeReport: "upstream said: Authorization: Bearer eyJhbGciOiJIUzI1NiJ9"
+    --- FAIL: TestSanitizeReportMessageRedactsCredentials/openai_key (0.00s)
+        agentstatus_test.go:879: credential leaked through sanitizeReport: "bad key sk-proj-abcdef0123456789"
+    --- FAIL: TestSanitizeReportMessageRedactsCredentials/github_token (0.00s)
+        agentstatus_test.go:879: credential leaked through sanitizeReport: "auth failed for ghp_abcdefghijklmnopqrstuvwxyz0123456789"
+    --- FAIL: TestSanitizeReportMessageRedactsCredentials/google_api_key (0.00s)
+        agentstatus_test.go:879: credential leaked through sanitizeReport: "invalid AIzaSyD-1234567890abcdefghijklmnopqrstu"
+    --- FAIL: TestSanitizeReportMessageRedactsCredentials/api_key_param (0.00s)
+        agentstatus_test.go:879: credential leaked through sanitizeReport: "url?api_key=supersecret123&x=1"
+    --- FAIL: TestSanitizeReportMessageRedactsCredentials/slack_token (0.00s)
+        agentstatus_test.go:879: credential leaked through sanitizeReport: "slack said xoxb-123456789012-abcdefghijkl"
+--- FAIL: TestSanitizeReportMessageTruncatesByRune (0.00s)
+    agentstatus_test.go:929: expected 201 runes (200 + ellipsis), got 260
+--- FAIL: TestPiExtensionReportsPersistentHookErrorOnFailedTurn (0.30s)
+    hookinstall_test.go:941: a failed turn must end on a persistent error report, got idle/hookmap[--phase:none --provider:pi --source:hook]
+        reports: working/hookmap[--phase:thinking --provider:pi --source:hook --ttl-ms:120000] | working/hookmap[--phase:thinking --provider:pi --source:hook --ttl-ms:120000] | idle/hookmap[--phase:none --provider:pi --source:hook]
+--- FAIL: TestPiExtensionSendsMonotonicSeqOnEveryReport (0.31s)
+    hookinstall_test.go:972: terminal-error: report 0 (working/hook) has no --seq: Windows detached spawns race, the newest report must win
+--- FAIL: TestPiExtensionCatchesStreamErrorWithoutHTTPStatus (0.29s)
+    hookinstall_test.go:1044: an SSE-level error (HTTP 200, stopReason=error) must still end as a persistent hook error, got idle/hookmap[--phase:none --provider:pi --source:hook]
+        reports: working/hookmap[--phase:thinking --provider:pi --source:hook --ttl-ms:120000] | release/providermap[--phase:none --provider:pi --source:provider] | working/hookmap[--phase:thinking --provider:pi --source:hook --ttl-ms:120000] | idle/hookmap[--phase:none --provider:pi --source:hook]
+--- FAIL: TestPiExtensionUIPromptReportsBlockedThenWorking (0.32s)
+    hookinstall_test.go:1064: ui_prompt_start must report hook blocked: working/hookmap[--phase:thinking --provider:pi --source:hook --ttl-ms:120000]
+FAIL
+FAIL	github.com/wavetermdev/waveterm/pkg/agentstatus	2.345s
+FAIL
+
+## 2) go test ./pkg/wshrpc/wshserver/ -run 'TestWaitForReply|TestReplyTerminalError'
+2026/12/08 11:57:59 [agentsend] block-reply-terminal-error reply timeout after 0 ms (seq 10->11 size 0->0 mtime 0->0 turns -1->-1 state "working"->"error")
+--- FAIL: TestWaitForReplyReturnsEarlyOnTerminalHookError (8.43s)
+    agentsend_roundtrip_test.go:103: waitForReply burned 8.4277861s on a terminal error; it must return immediately
+2026/12/08 11:58:08 [agentsend] block-reply-provider-error reply timeout after 0 ms (seq 10->20 size 0->0 mtime 0->0 turns -1->-1 state "working"->"error")
+2026/12/08 11:58:16 [agentsend] block-reply-stale-error reply timeout after 0 ms (seq 10->10 size 0->0 mtime 0->0 turns -1->-1 state "working"->"error")
+FAIL
+FAIL	github.com/wavetermdev/waveterm/pkg/wshrpc/wshserver	29.261s
+FAIL

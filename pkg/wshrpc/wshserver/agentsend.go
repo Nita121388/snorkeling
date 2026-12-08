@@ -741,7 +741,24 @@ func waitForReply(ctx context.Context, blockId string, base replyBaseline, param
 	// 报 replied=true + replyText="" + reply-empty，而不是谎称超时。
 	emptyTurn := 0
 	for {
-		now := sampler.cheap(ctx)
+		// Terminal-error lane first (N-1208): a persistent hook error needs only the
+		// agentstatus slot, so it must not queue behind the session-path resolve
+		// (真机 7-19s). Without this lane the caller burned the whole 60-300s window
+		// on a turn that had already failed with an explicit reason.
+		statusSample := replyStatusSample(blockId)
+		if terminal, detail := replyTerminalError(base, statusSample); terminal {
+			rtn.Replied = false
+			rtn.Warnings = append(rtn.Warnings, "reply-agent-error")
+			if detail != "" {
+				rtn.Warnings = append(rtn.Warnings, "reply-agent-error-detail "+detail)
+			}
+			log.Printf(
+				"[agentsend] %s reply aborted by terminal agent error after %d ms (seq %d->%d source=%s state=%s reason=%q)",
+				blockId, rtn.ReplyWaitedMs, base.agentSeq, statusSample.agentSeq, statusSample.source, statusSample.state, statusSample.reason,
+			)
+			return
+		}
+		now := sampler.completeSample(ctx, statusSample)
 		if replySettled(now.state) && now.fileSize > base.fileSize {
 			now.turnCount = sampler.turnCount(ctx)
 			if replyComplete(base, now) {

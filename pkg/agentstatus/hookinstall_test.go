@@ -5,9 +5,12 @@ package agentstatus
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -738,5 +741,330 @@ func TestAntigravityHookEntryMatchesGoldenShape(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// --- pi extension runtime contract (N-1208-pi-error-hook-and-reply) ---
+//
+// A source-level substring assertion cannot prove the pi extension's state
+// machine: the bug being fixed is *which* report wins after a turn fails (a
+// provider slot with a 60s TTL vs a persistent hook slot), and that only shows
+// up when the generated script actually runs. These tests execute the real
+// generated extension under node with a stubbed `wsh` and assert on the argv it
+// would spawn: state, --source, --ttl-ms (absent = persistent), --message and
+// the monotonic --seq.
+
+const piExtensionHarnessSource = `
+const calls = [];
+globalThis.require = (id) => {
+  if (id === "node:fs") {
+    return { existsSync: () => true };
+  }
+  if (id === "node:child_process") {
+    return {
+      spawn: (cmd, args) => {
+        calls.push({ cmd: String(cmd), args: (args || []).map((a) => String(a)) });
+        return { on() {}, unref() {} };
+      },
+    };
+  }
+  return {};
+};
+const mod = await import("./ext.mjs");
+const handlers = new Map();
+const pi = {
+  on(name, fn) {
+    if (!handlers.has(name)) handlers.set(name, []);
+    handlers.get(name).push(fn);
+  },
+};
+mod.default(pi);
+const fire = (name, event) => {
+  for (const fn of handlers.get(name) || []) fn(event);
+};
+const scenarios = {
+  "terminal-error": () => {
+    fire("agent_start", { type: "agent_start" });
+    fire("turn_end", {
+      type: "turn_end",
+      outcome: "error",
+      message: {
+        role: "assistant",
+        stopReason: "error",
+        errorMessage:
+          'Error: 400: {"code":"9","message":"safety check failed","type":"upstream_error"}' +
+          "\nIf this looks like a pi bug, /bug sends a report to the developers.",
+      },
+    });
+    fire("agent_before_settle", { type: "agent_before_settle", outcome: "error" });
+    fire("agent_settled", { type: "agent_settled", aborted: false });
+  },
+  "aborted-turn": () => {
+    fire("agent_start", { type: "agent_start" });
+    fire("turn_end", { type: "turn_end", outcome: "aborted", message: { role: "assistant", stopReason: "aborted" } });
+    fire("agent_before_settle", { type: "agent_before_settle", outcome: "aborted" });
+    fire("agent_settled", { type: "agent_settled", aborted: true });
+  },
+  "rate-limit-recovered": () => {
+    fire("agent_start", { type: "agent_start" });
+    fire("after_provider_response", { type: "after_provider_response", status: 429 });
+    fire("after_provider_response", { type: "after_provider_response", status: 200 });
+    fire("turn_end", { type: "turn_end", outcome: "completed", message: { role: "assistant", stopReason: "stop" } });
+    fire("agent_before_settle", { type: "agent_before_settle", outcome: "completed" });
+    fire("agent_settled", { type: "agent_settled", aborted: false });
+  },
+  "error-then-new-turn": () => {
+    fire("agent_start", { type: "agent_start" });
+    fire("turn_end", {
+      type: "turn_end",
+      outcome: "error",
+      message: { role: "assistant", stopReason: "error", errorMessage: "Error: 400: safety check failed" },
+    });
+    fire("agent_before_settle", { type: "agent_before_settle", outcome: "error" });
+    fire("agent_settled", { type: "agent_settled", aborted: false });
+    fire("agent_start", { type: "agent_start" });
+  },
+  "stream-error-without-http-status": () => {
+    fire("agent_start", { type: "agent_start" });
+    fire("after_provider_response", { type: "after_provider_response", status: 200 });
+    fire("message_end", {
+      type: "message_end",
+      message: { role: "assistant", stopReason: "error", errorMessage: "upstream stream closed unexpectedly" },
+    });
+    fire("turn_end", {
+      type: "turn_end",
+      outcome: "error",
+      message: { role: "assistant", stopReason: "error", errorMessage: "upstream stream closed unexpectedly" },
+    });
+    fire("agent_before_settle", { type: "agent_before_settle", outcome: "error" });
+    fire("agent_settled", { type: "agent_settled", aborted: false });
+  },
+  "ui-prompt": () => {
+    fire("agent_start", { type: "agent_start" });
+    fire("ui_prompt_start", { type: "ui_prompt_start", reason: "ui_prompt", kind: "confirm", title: "Allow this command?" });
+    fire("ui_prompt_end", { type: "ui_prompt_end", reason: "ui_prompt", kind: "confirm" });
+  },
+};
+const name = process.argv[2];
+if (!scenarios[name]) {
+  console.error("unknown scenario " + name);
+  process.exit(2);
+}
+scenarios[name]();
+console.log(JSON.stringify(calls));
+`
+
+type piReport struct {
+	state  string
+	flags  map[string]string
+	hasTtl bool
+}
+
+func (r piReport) source() string { return r.flags["--source"] }
+
+func (r piReport) seq() string { return r.flags["--seq"] }
+
+func (r piReport) String() string {
+	return fmt.Sprintf("%s/%s%v", r.state, r.source(), r.flags)
+}
+
+// runPiExtensionScenario writes the generated extension plus the harness into a
+// temp dir and returns the argv of every spawned wsh process, in order.
+func runPiExtensionScenario(t *testing.T, scenario string) []piReport {
+	t.Helper()
+	nodePath, err := exec.LookPath("node")
+	if err != nil {
+		t.Skipf("node not found on PATH; the pi extension runtime contract cannot be asserted here: %v", err)
+	}
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "ext.mjs"), []byte(piExtensionSource()), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "harness.mjs"), []byte(piExtensionHarnessSource), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(nodePath, filepath.Join(dir, "harness.mjs"), scenario)
+	cmd.Dir = dir
+	var stdout, stderr strings.Builder
+	cmd.Stdout = &stdout
+	cmd.Stderr = &stderr
+	if err := cmd.Run(); err != nil {
+		t.Fatalf("node harness %q failed: %v\nstderr:\n%s\nsrc:\n%s", scenario, err, stderr.String(), piExtensionSource())
+	}
+	var raw []struct {
+		Cmd  string   `json:"cmd"`
+		Args []string `json:"args"`
+	}
+	if err := json.Unmarshal([]byte(stdout.String()), &raw); err != nil {
+		t.Fatalf("harness output is not JSON: %v\n%s", err, stdout.String())
+	}
+	var reports []piReport
+	for _, call := range raw {
+		if len(call.Args) < 2 || call.Args[0] != "agentstatus" {
+			t.Fatalf("unexpected wsh argv: %v", call.Args)
+		}
+		r := piReport{state: call.Args[1], flags: map[string]string{}}
+		for i := 2; i < len(call.Args); i++ {
+			arg := call.Args[i]
+			if !strings.HasPrefix(arg, "--") {
+				continue
+			}
+			if i+1 >= len(call.Args) {
+				t.Fatalf("flag %s has no value: %v", arg, call.Args)
+			}
+			r.flags[arg] = call.Args[i+1]
+			if arg == "--ttl-ms" {
+				r.hasTtl = true
+			}
+			i++
+		}
+		reports = append(reports, r)
+	}
+	if len(reports) == 0 {
+		t.Fatalf("harness recorded no wsh spawn at all (extension did not call report)")
+	}
+	return reports
+}
+
+func piReportSummary(reports []piReport) string {
+	parts := make([]string, 0, len(reports))
+	for _, r := range reports {
+		parts = append(parts, r.String())
+	}
+	return strings.Join(parts, " | ")
+}
+
+func TestPiExtensionReportsPersistentHookErrorOnFailedTurn(t *testing.T) {
+	reports := runPiExtensionScenario(t, "terminal-error")
+	last := reports[len(reports)-1]
+	if last.state != StateError {
+		t.Fatalf("a failed turn must end on a persistent error report, got %s\nreports: %s", last, piReportSummary(reports))
+	}
+	if last.source() != SourceHook {
+		t.Fatalf("terminal error must go to the hook slot, got source %q", last.source())
+	}
+	if last.hasTtl {
+		t.Fatalf("terminal error must be persistent (no --ttl-ms), got %q", last.flags["--ttl-ms"])
+	}
+	if msg := last.flags["--message"]; !strings.Contains(msg, "400: safety check failed") {
+		t.Fatalf("expected a distilled one-line error summary, got %q", msg)
+	}
+	if strings.ContainsAny(last.flags["--message"], "\r\n\t") {
+		t.Fatalf("error summary must be one line, got %q", last.flags["--message"])
+	}
+	if last.flags["--reason"] == "" {
+		t.Fatalf("persistent error must carry a --reason classification")
+	}
+	for _, r := range reports {
+		if r.source() == SourceHook && r.state == StateIdle {
+			t.Fatalf("failed turn reported hook idle (that is the 60s whitewash bug)\nreports: %s", piReportSummary(reports))
+		}
+	}
+}
+
+func TestPiExtensionSendsMonotonicSeqOnEveryReport(t *testing.T) {
+	for _, scenario := range []string{"terminal-error", "rate-limit-recovered", "ui-prompt"} {
+		reports := runPiExtensionScenario(t, scenario)
+		prev := int64(-1)
+		for i, r := range reports {
+			raw := r.seq()
+			if raw == "" {
+				t.Fatalf("%s: report %d (%s/%s) has no --seq: Windows detached spawns race, the newest report must win",
+					scenario, i, r.state, r.source())
+			}
+			seq, err := strconv.ParseInt(raw, 10, 64)
+			if err != nil {
+				t.Fatalf("%s: report %d has non-numeric --seq %q", scenario, i, raw)
+			}
+			if seq <= prev {
+				t.Fatalf("%s: --seq not strictly increasing (%d after %d) at report %d", scenario, seq, prev, i)
+			}
+			prev = seq
+		}
+	}
+}
+
+func TestPiExtensionAbortedTurnReportsIdleNotError(t *testing.T) {
+	reports := runPiExtensionScenario(t, "aborted-turn")
+	last := reports[len(reports)-1]
+	if last.state != StateIdle || last.source() != SourceHook {
+		t.Fatalf("Esc must settle to hook idle, got %s\nreports: %s", last, piReportSummary(reports))
+	}
+	for _, r := range reports {
+		if r.state == StateError || r.state == StateRateLimited {
+			t.Fatalf("aborted turn must never report an error: %s", piReportSummary(reports))
+		}
+	}
+}
+
+func TestPiExtensionRateLimitRecoveryReleasesProviderSlot(t *testing.T) {
+	reports := runPiExtensionScenario(t, "rate-limit-recovered")
+	last := reports[len(reports)-1]
+	if last.state != StateIdle || last.source() != SourceHook {
+		t.Fatalf("recovered turn must settle to hook idle, got %s\nreports: %s", last, piReportSummary(reports))
+	}
+	var sawRateLimited, sawRelease bool
+	for _, r := range reports {
+		if r.source() != SourceProvider {
+			continue
+		}
+		if r.state == StateRateLimited && r.hasTtl {
+			sawRateLimited = true
+		}
+		if r.state == StateRelease {
+			sawRelease = true
+		}
+	}
+	if !sawRateLimited {
+		t.Fatalf("429 must surface as a short-TTL provider rate-limited report: %s", piReportSummary(reports))
+	}
+	if !sawRelease {
+		t.Fatalf("a 2xx after 429 must release the provider slot, else the sticky provider error outranks the next hook working: %s", piReportSummary(reports))
+	}
+	for _, r := range reports {
+		if r.source() == SourceHook && r.state == StateError {
+			t.Fatalf("recovered turn must not stick a hook error: %s", piReportSummary(reports))
+		}
+	}
+}
+
+func TestPiExtensionNextAgentStartClearsStickyError(t *testing.T) {
+	reports := runPiExtensionScenario(t, "error-then-new-turn")
+	last := reports[len(reports)-1]
+	if last.state != StateWorking || last.source() != SourceHook {
+		t.Fatalf("a new turn must overwrite the persistent error with hook working, got %s\nreports: %s",
+			last, piReportSummary(reports))
+	}
+}
+
+func TestPiExtensionCatchesStreamErrorWithoutHTTPStatus(t *testing.T) {
+	reports := runPiExtensionScenario(t, "stream-error-without-http-status")
+	last := reports[len(reports)-1]
+	if last.state != StateError || last.source() != SourceHook || last.hasTtl {
+		t.Fatalf("an SSE-level error (HTTP 200, stopReason=error) must still end as a persistent hook error, got %s\nreports: %s",
+			last, piReportSummary(reports))
+	}
+	if msg := last.flags["--message"]; !strings.Contains(msg, "upstream stream closed unexpectedly") {
+		t.Fatalf("expected the stream error text, got %q", msg)
+	}
+}
+
+func TestPiExtensionUIPromptReportsBlockedThenWorking(t *testing.T) {
+	reports := runPiExtensionScenario(t, "ui-prompt")
+	var sawBlocked bool
+	for _, r := range reports {
+		if r.state == StateBlocked && r.source() == SourceHook {
+			sawBlocked = true
+			if r.flags["--phase"] != PhaseApproval {
+				t.Fatalf("ui prompt must report phase approval, got %q", r.flags["--phase"])
+			}
+		}
+	}
+	if !sawBlocked {
+		t.Fatalf("ui_prompt_start must report hook blocked: %s", piReportSummary(reports))
+	}
+	if last := reports[len(reports)-1]; last.state != StateWorking {
+		t.Fatalf("ui_prompt_end during a live turn must restore hook working, got %s\nreports: %s",
+			last, piReportSummary(reports))
 	}
 }

@@ -4,8 +4,10 @@
 package agentstatus
 
 import (
+	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 )
 
 func setTestNow(ms int64) {
@@ -811,5 +813,158 @@ func TestCrossSessionWorkingToIdleDoesNotCreateCompletion(t *testing.T) {
 	}
 	if status.PrevState != "" || status.CompletedAt != 0 {
 		t.Fatalf("session A working leaked as a session B completion, got %+v", status)
+	}
+}
+
+// --- runtime error message hardening (N-1208-pi-error-hook-and-reply) ---
+//
+// Message carries the agent's verbatim error text (pi forwards the upstream
+// body), so it is the one field that can both leak a credential and blow up a
+// tooltip. sanitizeReport must collapse it to a single line, redact common
+// credential shapes, and truncate by rune (never bytes: CJK must stay valid).
+
+func TestSanitizeReportMessageCollapsesWhitespace(t *testing.T) {
+	ResetForTesting()
+	setTestNow(1_700_000_000_000)
+
+	status, _, err := Report(AgentStatusReport{
+		BlockId: "block-msg",
+		Source:  SourceHook,
+		State:   StateError,
+		Seq:     1,
+		Message: "  400: safety check failed\r\n\tplease retry  ",
+	}, "")
+	if err != nil {
+		t.Fatalf("Report returned error: %v", err)
+	}
+	if status == nil {
+		t.Fatal("expected status")
+	}
+	if want := "400: safety check failed please retry"; status.Message != want {
+		t.Fatalf("message not collapsed to one trimmed line: got %q want %q", status.Message, want)
+	}
+}
+
+func TestSanitizeReportMessageRedactsCredentials(t *testing.T) {
+	cases := []struct {
+		name string
+		in   string
+		leak string
+	}{
+		{"bearer", "upstream said: Authorization: Bearer eyJhbGciOiJIUzI1NiJ9", "eyJhbGciOiJIUzI1NiJ9"},
+		{"openai key", "bad key sk-proj-abcdef0123456789", "sk-proj-abcdef0123456789"},
+		{"github token", "auth failed for ghp_abcdefghijklmnopqrstuvwxyz0123456789", "ghp_abcdefghijklmnopqrstuvwxyz0123456789"},
+		{"google api key", "invalid AIzaSyD-1234567890abcdefghijklmnopqrstu", "AIzaSyD-1234567890abcdefghijklmnopqrstu"},
+		{"api key param", "url?api_key=supersecret123&x=1", "supersecret123"},
+		{"slack token", "slack said xoxb-123456789012-abcdefghijkl", "xoxb-123456789012-abcdefghijkl"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			ResetForTesting()
+			setTestNow(1_700_000_000_000)
+			status, _, err := Report(AgentStatusReport{
+				BlockId: "block-secret",
+				Source:  SourceHook,
+				State:   StateError,
+				Seq:     1,
+				Message: tc.in,
+			}, "")
+			if err != nil {
+				t.Fatalf("Report returned error: %v", err)
+			}
+			if status == nil {
+				t.Fatal("expected status")
+			}
+			if strings.Contains(status.Message, tc.leak) {
+				t.Fatalf("credential leaked through sanitizeReport: %q", status.Message)
+			}
+			if !strings.Contains(status.Message, "[REDACTED]") {
+				t.Fatalf("expected redaction marker, got %q", status.Message)
+			}
+		})
+	}
+}
+
+func TestSanitizeReportMessageKeepsInnocuousText(t *testing.T) {
+	ResetForTesting()
+	setTestNow(1_700_000_000_000)
+
+	// A git sha and an ordinary 400 body must survive untouched: over-redaction
+	// is its own bug (the user cannot tell what actually failed).
+	const msg = "400: safety check failed (commit 3e3eb407d, type upstream_error)"
+	status, _, err := Report(AgentStatusReport{
+		BlockId: "block-innocuous",
+		Source:  SourceHook,
+		State:   StateError,
+		Seq:     1,
+		Message: msg,
+	}, "")
+	if err != nil {
+		t.Fatalf("Report returned error: %v", err)
+	}
+	if status == nil || status.Message != msg {
+		t.Fatalf("innocuous message was rewritten: got %q want %q", status.Message, msg)
+	}
+}
+
+func TestSanitizeReportMessageTruncatesByRune(t *testing.T) {
+	ResetForTesting()
+	setTestNow(1_700_000_000_000)
+
+	long := strings.Repeat("错", 260)
+	status, _, err := Report(AgentStatusReport{
+		BlockId: "block-long",
+		Source:  SourceHook,
+		State:   StateError,
+		Seq:     1,
+		Message: long,
+	}, "")
+	if err != nil {
+		t.Fatalf("Report returned error: %v", err)
+	}
+	if status == nil {
+		t.Fatal("expected status")
+	}
+	if got := len([]rune(status.Message)); got != 201 {
+		t.Fatalf("expected 201 runes (200 + ellipsis), got %d", got)
+	}
+	if !strings.HasSuffix(status.Message, "…") {
+		t.Fatalf("expected truncation ellipsis, got %q", status.Message[len(status.Message)-9:])
+	}
+	if !utf8.ValidString(status.Message) {
+		t.Fatalf("truncation broke UTF-8: %q", status.Message)
+	}
+}
+
+// The persistent hook error must outrank a still-live provider error, and a
+// later agent_start (hook: working) must be able to take the slot back — that
+// self-heal is what stops a red badge from sticking forever.
+func TestHookErrorSlotIsOutrankedOnlyBySameSourceWorking(t *testing.T) {
+	ResetForTesting()
+	setTestNow(1_700_000_000_000)
+
+	if _, _, err := Report(AgentStatusReport{
+		BlockId: "block-heal", Provider: "pi", Source: SourceHook, State: StateError,
+		Seq: 10, Reason: "model-safety-check", Message: "400: safety check failed",
+	}, ""); err != nil {
+		t.Fatalf("error report: %v", err)
+	}
+	if status := Get("block-heal"); status == nil || status.State != StateError || status.Source != SourceHook {
+		t.Fatalf("expected persistent hook error, got %+v", status)
+	}
+
+	setTestNow(1_700_000_400_000) // 400s later: no TTL expiry may exist on this slot
+	if status := Get("block-heal"); status == nil || status.State != StateError {
+		t.Fatalf("hook error must not expire by TTL, got %+v", status)
+	}
+
+	if _, _, err := Report(AgentStatusReport{
+		BlockId: "block-heal", Provider: "pi", Source: SourceHook, State: StateWorking,
+		Phase: PhaseThinking, Seq: 11,
+	}, ""); err != nil {
+		t.Fatalf("working report: %v", err)
+	}
+	if status := Get("block-heal"); status == nil || status.State != StateWorking {
+		t.Fatalf("agent_start must self-heal the red badge, got %+v", status)
 	}
 }
