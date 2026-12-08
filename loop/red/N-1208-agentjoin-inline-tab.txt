@@ -1,0 +1,25 @@
+== N-1208-agentjoin-inline-tab 红证（修复前，2026-12-08） ==
+
+$ go test ./pkg/wshrpc/wshserver -run 'TestPlacementTargetActionJoin|TestValidateJoinTarget|TestMergeInlineTabActionConstant' -count=1
+# github.com/wavetermdev/waveterm/pkg/wshrpc/wshserver [github.com/wavetermdev/waveterm/pkg/wshrpc/wshserver.test]
+pkg\wshrpc\wshserver\agentjoin_test.go:35:27: undefined: placementTargetAction
+pkg\wshrpc\wshserver\agentjoin_test.go:58:12: undefined: validateJoinTarget
+pkg\wshrpc\wshserver\agentjoin_test.go:61:12: undefined: validateJoinTarget
+pkg\wshrpc\wshserver\agentjoin_test.go:64:12: undefined: validateJoinTarget
+pkg\wshrpc\wshserver\agentjoin_test.go:67:12: undefined: validateJoinTarget
+pkg\wshrpc\wshserver\agentjoin_test.go:77:11: undefined: wcore.LayoutActionDataType_MergeInlineTab
+pkg\wshrpc\wshserver\agentjoin_test.go:78:56: undefined: wcore.LayoutActionDataType_MergeInlineTab
+FAIL	github.com/wavetermdev/waveterm/pkg/wshrpc/wshserver [build failed]
+FAIL
+
+$ npx vitest run frontend/layout/tests/agentjoin-merge-inline-tab.test.ts
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 4 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+[41m[1m FAIL [22m[49m frontend/layout/tests/agentjoin-merge-inline-tab.test.ts[2m > [22mmergeinlinetab appends the new block into a single-block leaf
+[31m[1mAssertionError[22m: expected [b1 b2], got ["b1"][39m
+[41m[1m FAIL [22m[49m frontend/layout/tests/agentjoin-merge-inline-tab.test.ts[2m > [22mmergeinlinetab appends at the tail of an existing inline group
+[31m[1mAssertionError[22m: expected [b1 b2 b3], got ["b1","b2"][39m
+[41m[1m FAIL [22m[49m frontend/layout/tests/agentjoin-merge-inline-tab.test.ts[2m > [22mmergeinlinetab focuses the target leaf when focused is set
+[31m[1mAssertionError[22m: target leaf should take focus[39m
+[41m[1m FAIL [22m[49m frontend/layout/tests/agentjoin-merge-inline-tab.test.ts[2m > [22mmergeinlinetab on an unknown target leaves the tree untouched
+[31m[1mAssertionError[22m: a missing target must be reported[39m
+[2m      Tests [22m [1m[31m4 failed[39m[22m[2m | [22m[1m[32m5 passed[39m[22m[90m (9)[39m
