@@ -38,3 +38,25 @@
 
 - `frontend/app/tab/tabbarenv.ts` 需把 `tab:agent-status-mode` 加入 `getSettingsKeyAtom` 白名单，
   否则类型层拒绝该配置键（不在预估 touch 列表里，属于本包必需的一行类型修补）。
+
+## 追加（2026-12-08，方案 A1 + B1，用户真机截图反馈）
+
+第一轮落地后仍有两处不美观（用户 2026-12-08 截图佐证）：
+
+- 无 Agent 的 Tab 固定 100px，短名 Tab（work / Data / 500）右侧仍大片空白 → 宽度要按名字实测。
+- Tab 药丸 32px vs 左侧图标 22px，高低差 10px → 统一 24px。
+
+### Requirements（追加）
+
+- Tab 宽度 = 名字 canvas 实测宽 + 头像栈 + 徽标 + 固定 chrome（padding 12 + gap 5 + close 18 + 呼吸 8 = 43），
+  clamp 到 [64, 内容档上限]。空间不足时按各自 fit 等比例收缩，下限 64px。
+- 头像预算仍按档位（1/2/4），超出折叠成 +N（占 20px）；传统徽标（flag / 未读点）占 18px。
+- Tab 药丸、左侧/右侧图标按钮、工作区选择器、＋ 按钮、「更多」统一 24px 高、距容器底 4px；
+  Tab 栏容器 42→36px（`.tab-bar` 35→24 + `margin-bottom` 4）。
+- 头像 16px、状态轨 3px 在 24px 药丸内仍不重叠；垂直 Tab 栏不变。
+
+### Acceptance Criteria（追加）
+
+- [ ] `npx vitest run frontend/app/tab` 全绿，含 `resolveTabFittedWidth` 矩阵与 24px 高度的编译 SCSS 契约。
+- [ ] `node scripts/run-task.mjs check:ts` 基线 62 条不变，0 条落在改动文件。
+- [x] 真机台继续豁免（nita 2026-12-07/08：本机性能不足）；验证台宽度断言已改为区间语义。

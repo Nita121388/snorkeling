@@ -427,7 +427,7 @@ export function TabMoreMenu({
         "cursor-pointer transition-colors select-none hover:text-primary",
         variant === "vertical"
             ? "group/trigger relative flex h-9 min-w-0 flex-1 items-center gap-1.5 rounded-sm pr-2 pl-3 text-xs"
-            : "flex h-[22px] items-center gap-1 rounded-md border border-transparent px-1.5 text-[11px] hover:bg-hoverbg",
+            : "flex h-6 items-center gap-1 rounded-md border border-transparent px-1.5 text-[11px] hover:bg-hoverbg",
         open ? "text-primary" : variant === "vertical" ? "text-secondary/60" : "text-secondary"
     );
 

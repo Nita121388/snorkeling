@@ -10,7 +10,7 @@
     align-items: end;
     width: 100vw;
     -webkit-app-region: drag;
-    height: max(42px, calc(42px * var(--zoomfactor-inv)));
+    height: max(36px, calc(36px * var(--zoomfactor-inv)));
     backdrop-filter: blur(20px);
     background: var(--tabbar-bg-color);
     flex-shrink: 0;
@@ -21,16 +21,16 @@
 
     .tabs-wrapper {
         transition: var(--tabs-wrapper-transition);
-        height: 34px;
+        height: 24px;
     }
 
     .tab-bar {
         position: relative; // Needed for absolute positioning of child tabs
         display: flex;
         flex-direction: row;
-        height: 35px;
+        height: 24px;
         -webkit-app-region: no-drag;
-        margin-bottom: 1px;
+        margin-bottom: 4px;
     }
 
     .pinned-tab-spacer {

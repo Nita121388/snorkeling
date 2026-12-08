@@ -267,8 +267,9 @@ async function main() {
         }
 
         // 水平 Tab 宽度档位：narrow=100 / standard=130 / wide=180，头像预算 1/2/4。
+        // 宽度自 N-1208 起是「名字实测 + 头像栈」的 fit 值，上限才是档位宽 —— 所以断言用区间。
         // 放在垂直切换之前（切到 left 后水平 Tab 不再挂载）。
-        for (const [widthMode, expectedWidth, expectedAvatars] of [
+        for (const [widthMode, tierWidth, expectedAvatars] of [
             ["narrow", 100, 1],
             ["standard", 130, 2],
             ["wide", 180, 4],
@@ -277,13 +278,15 @@ async function main() {
             const widthStatus = await waitForProbe(
                 client,
                 TAB_STATUS,
-                (v) => v?.tabWidth === expectedWidth && v?.avatars === expectedAvatars,
+                (v) => v?.avatars === expectedAvatars && v?.tabWidth >= 64 && v?.tabWidth <= tierWidth,
                 { timeoutMs: 15000 }
             );
             check(
                 `width-${widthMode}-applies`,
-                widthStatus?.tabWidth === expectedWidth && widthStatus?.avatars === expectedAvatars,
-                JSON.stringify(widthStatus)
+                widthStatus?.avatars === expectedAvatars &&
+                    widthStatus?.tabWidth >= 64 &&
+                    widthStatus?.tabWidth <= tierWidth,
+                JSON.stringify({ ...widthStatus, tierWidth })
             );
             check(
                 `width-${widthMode}-no-overlap`,
@@ -293,10 +296,11 @@ async function main() {
             await shot(client, `width-${widthMode}`);
         }
         await setConfigRetry(client, "tab:width", "standard");
-        await waitForProbe(client, TAB_STATUS, (v) => v?.tabWidth === 130, { timeoutMs: 15000 });
+        await waitForProbe(client, TAB_STATUS, (v) => v?.tabWidth <= 130 && v?.tabWidth >= 64, { timeoutMs: 15000 });
 
-        // 内容感知宽度（N-1207）：无 Agent 头像内容的 Tab 降一档，不再占满档位宽。
-        // 先建一个没有 Agent 的 Tab，再逐档断言「有 Agent = 档位宽，无 Agent = 降一档」。
+        // 内容实测宽度（N-1208）：无 Agent 的 Tab 用「名字 fit」而不是固定档位宽。
+        // 建一个没有 Agent 的 Tab，逐档断言：无 Agent Tab 不超紧凑上限、有 Agent Tab 不超档位宽、
+        // 两者都在 64px 下限以上（名字长短因环境而异，不断言精确值）。
         await client.evaluate(`(async () => {
             const { createTab } = await import('/frontend/app/store/global.ts');
             createTab();
@@ -309,7 +313,7 @@ async function main() {
             { timeoutMs: 20000, label: "plain tab appears" }
         );
         check("width-plain-tab-present", allWidths?.some((t) => t.agents === 0) === true, JSON.stringify(allWidths));
-        for (const [widthMode, agentWidth, plainWidth] of [
+        for (const [widthMode, tierWidth, compactCap] of [
             ["standard", 130, 100],
             ["wide", 180, 130],
             ["narrow", 100, 100],
@@ -318,15 +322,25 @@ async function main() {
             allWidths = await waitForProbe(
                 client,
                 ALL_TAB_WIDTHS,
-                (v) => v?.some((t) => t.agents > 0 && t.width === agentWidth) && v?.some((t) => t.agents === 0 && t.width === plainWidth),
+                (v) =>
+                    v?.some((t) => t.agents > 0 && t.width <= tierWidth) &&
+                    v?.some((t) => t.agents === 0 && t.width <= compactCap),
                 { timeoutMs: 20000, label: `content tier ${widthMode}` }
             );
             const agentTab = allWidths?.find((t) => t.agents > 0);
             const plainTab = allWidths?.find((t) => t.agents === 0);
             check(
                 `width-${widthMode}-content-tier`,
-                agentTab?.width === agentWidth && plainTab?.width === plainWidth,
-                JSON.stringify(allWidths)
+                agentTab?.width >= 64 &&
+                    agentTab?.width <= tierWidth &&
+                    plainTab?.width >= 64 &&
+                    plainTab?.width <= compactCap,
+                JSON.stringify({ ...allWidths, tierWidth, compactCap })
+            );
+            check(
+                `width-${widthMode}-plain-under-tier`,
+                plainTab?.width < tierWidth || (tierWidth === 100 && plainTab?.width === 100),
+                JSON.stringify({ plainTab, tierWidth })
             );
             await shot(client, `width-${widthMode}-compact`);
         }

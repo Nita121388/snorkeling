@@ -13,12 +13,14 @@ import {
     filterSessionOverviewTabIds,
     mergeVisibleTabIdsWithSessionOverview,
 } from "@/app/session-overview/session-overview-model";
+import { getTabBadgeAtom } from "@/app/store/badge";
 import { confirmCloseTabIfHasContent, confirmCurrentTabClose } from "@/app/store/global";
 import { globalStore } from "@/app/store/jotaiStore";
 import { makeORef } from "@/app/store/wos";
 import { TabRpcClient } from "@/app/store/wshrpcutil";
 import { useWaveEnv } from "@/app/waveenv/waveenv";
 import { WorkspaceLayoutModel } from "@/app/workspace/workspace-layout-model";
+import { i18n } from "@/i18n/config";
 import { deleteLayoutModelForTab } from "@/layout/index";
 import { isMacOSTahoeOrLater } from "@/util/platformutil";
 import { fireAndForget } from "@/util/util";
@@ -27,10 +29,14 @@ import { atom, useAtomValue } from "jotai";
 import { OverlayScrollbars } from "overlayscrollbars";
 import { createRef, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { i18n } from "@/i18n/config";
 import { debounce } from "throttle-debounce";
 import { Tab as TabComponent } from "./tab";
-import { collapseTabIds, collapsedTabIdsAtom } from "./tab-collapse-state";
+import {
+    normalizeTabAgentStatusMode,
+    TabAgentStatusModeConfigKey,
+    type TabAgentStatusMode,
+} from "./tab-agent-status-mode";
+import { collapsedTabIdsAtom, collapseTabIds } from "./tab-collapse-state";
 import {
     computeDragDirection,
     computeNewTabIndex,
@@ -41,6 +47,7 @@ import {
 } from "./tab-drag-model";
 import { TabMoreMenu } from "./tab-more-menu";
 import { pickCollapseSwitchTarget, selectBarVisibleTabIds, TabMoreVisibilityContext } from "./tab-more-model";
+import { measureTabNameWidth, resolveTabNameFont } from "./tab-name-measure";
 import { markTabOpenedThisLaunch, openedThisLaunchTabIdsAtom, wasTabOpenedThisLaunch } from "./tab-open-state";
 import {
     clearOptimisticActiveTab,
@@ -49,8 +56,15 @@ import {
     useHighlightTabId,
 } from "./tab-optimistic-active";
 import { tabRecencyBumpAtom } from "./tab-recency-store";
-import { normalizeTabAgentStatusMode, TabAgentStatusModeConfigKey } from "./tab-agent-status-mode";
-import { normalizeTabWidthMode, resolveTabMaxWidth, resolveTabMaxWidthForContent } from "./tab-width";
+import {
+    avatarBudgetForWidth,
+    MaxTabNameLength,
+    normalizeTabWidthMode,
+    resolveTabFittedWidth,
+    resolveTabMaxWidth,
+    resolveTabMaxWidthForContent,
+    TabMinContentWidth,
+} from "./tab-width";
 import "./tabbar.scss";
 import { TabBarEnv } from "./tabbarenv";
 import { UpdateStatusBanner } from "./updatebanner";
@@ -61,10 +75,9 @@ const TAB_HEADER_HOVER_DELAY_MS = 2000;
 // fallback atom used when there is no active tab (prevents a null atom for useAtomValue)
 const emptyTabAtom = atom<Tab | null>(null);
 
-// 宽度档位：默认标准 130px；上限由 tab:width 决定（100/130/180），下限固定 100。
-// 常量只留默认值，实际值在 TabBarInner 里从配置读出后传入计算。
+// 宽度：默认标准档 130px；实际上限由 tab:width 决定（100/130/180），
+// 单个 Tab 的宽度由名字实测 + 头像栈决定（见 tab-width.ts resolveTabFittedWidth）。
 const TabDefaultWidth = resolveTabMaxWidth("standard");
-const TabMinWidth = 100;
 // 拖拽阈值/方向/落点判定统一在 ./tab-drag-model（R8）：engage = 8px 且连续 2 帧，
 // 持久化换位 = 50px。这里不再维护裸数字，避免两处阈值漂移。
 const MacOSTrafficLightsWidth = 74;
@@ -115,7 +128,7 @@ const WaveAIButton = memo(({ divRef }: { divRef?: React.RefObject<HTMLDivElement
             content={t("tab:tabbar.toggleWaveAIPanel")}
             placement="bottom"
             hideOnClick
-            divClassName={`flex h-[22px] px-3.5 justify-end mb-1 items-center rounded-md mr-1 box-border cursor-pointer bg-hover hover:bg-hoverbg transition-colors text-[12px] ${aiPanelOpen ? "text-accent" : "text-secondary"}`}
+            divClassName={`flex h-6 px-3.5 justify-end mb-1 items-center rounded-md mr-1 box-border cursor-pointer bg-hover hover:bg-hoverbg transition-colors text-[12px] ${aiPanelOpen ? "text-accent" : "text-secondary"}`}
             divStyle={{ WebkitAppRegion: "no-drag" } as React.CSSProperties}
             divOnClick={onClick}
             divRef={divRef}
@@ -189,6 +202,9 @@ const TabBar = memo(({ workspace, noTabs, onHeaderHoverChange }: TabBarProps) =>
     // 分档宽度的「有头像内容」集合（tabId）。纯 rail 模式不占宽度，置空。
     const avatarTabIdsRef = useRef<Set<string>>(new Set());
     const tabWidthModeRef = useRef(normalizeTabWidthMode(undefined));
+    // 布局需要的数据（名字 / Agent 数 / 徽标数）由聚合 atom 推到 ref，供命令式测量读。
+    const tabContentInfosRef = useRef<Array<{ id: string; name: string; agents: number; badgeCount: number }>>([]);
+    const agentStatusModeRef = useRef<TabAgentStatusMode>("hybrid");
     const scrollableRef = useRef<boolean>(false);
     const prevAllLoadedRef = useRef<boolean>(false);
     const activeTabId = useAtomValue(env.atoms.staticTabId);
@@ -229,6 +245,31 @@ const TabBar = memo(({ workspace, noTabs, onHeaderHoverChange }: TabBarProps) =>
     const avatarWidthsActive = agentStatusMode !== "rail";
     avatarTabIdsRef.current = avatarWidthsActive ? avatarTabIds : new Set<string>();
     tabWidthModeRef.current = tabWidthMode;
+    agentStatusModeRef.current = agentStatusMode;
+    // 布局所需内容信息：名字（实测宽度）、Agent 数（头像栈）、徽标数（占用）。
+    const tabContentInfos = useAtomValue(
+        useMemo(() => {
+            const tabAtoms = tabIds.map((tabId) => env.wos.getWaveObjectAtom<Tab>(makeORef("tab", tabId)));
+            const entryAtoms = tabIds.map((tabId) => getTabAgentStatusEntriesAtom(tabId));
+            const badgeAtoms = tabIds.map((tabId) => getTabBadgeAtom(tabId, env));
+            return atom((get) =>
+                tabIds.map((tabId, index) => {
+                    const tabData = get(tabAtoms[index]);
+                    const flagCount = tabData?.meta?.["tab:flagcolor"] != null ? 1 : 0;
+                    return {
+                        id: tabId,
+                        name: tabData?.name ?? "",
+                        agents: get(entryAtoms[index]).length,
+                        badgeCount: get(badgeAtoms[index]).length + flagCount,
+                    };
+                })
+            );
+        }, [tabIds, env])
+    );
+    tabContentInfosRef.current = tabContentInfos;
+    const contentInfoKey = tabContentInfos
+        .map((info) => `${info.id}:${info.name}:${info.agents}:${info.badgeCount}`)
+        .join("|");
     // 分档宽度的重排键：头像内容集合或显示模式变化时，重新分配每个 Tab 的上限。
     const avatarWidthKey = useMemo(
         () => (avatarWidthsActive ? [...avatarTabIds].sort().join(",") : ""),
@@ -339,10 +380,7 @@ const TabBar = memo(({ workspace, noTabs, onHeaderHoverChange }: TabBarProps) =>
     }, [optimisticActiveTabId, workspace?.activetabid]);
 
     // ── 分档宽度查询（读 ref：供命令式布局 / 拖拽路径使用，不参与 React 渲染）──
-    const getTabWidth = useCallback(
-        (tabId: string): number => tabWidthsRef.current.get(tabId) ?? TabDefaultWidth,
-        []
-    );
+    const getTabWidth = useCallback((tabId: string): number => tabWidthsRef.current.get(tabId) ?? TabDefaultWidth, []);
     const sumWidthsInOrder = useCallback(
         (order: readonly string[]): number => order.reduce((sum, tabId) => sum + getTabWidth(tabId), 0),
         [getTabWidth]
@@ -402,10 +440,8 @@ const TabBar = memo(({ workspace, noTabs, onHeaderHoverChange }: TabBarProps) =>
         // shifting the already-shown ones. While dragging, keep the natural tabIds order so drag math
         // (which uses visibleTabIds positions) stays unchanged.
         let layoutTabIds: string[];
-        let idealTabWidth: number;
         if (isDragging) {
             layoutTabIds = visibleTabIds;
-            idealTabWidth = spaceForTabs / numberOfTabs;
         } else {
             // 使用与 isHidden 一致的判定: active / openedThisLaunch / unreadDots
             // 排前面, 其余排后面. 两组内部保持物理顺序.
@@ -423,21 +459,50 @@ const TabBar = memo(({ workspace, noTabs, onHeaderHoverChange }: TabBarProps) =>
                 }
             }
             layoutTabIds = [...visibleTabs, ...hiddenTabs];
-            const widthBasisCount = Math.max(1, visibleTabs.length);
-            idealTabWidth = spaceForTabs / widthBasisCount;
         }
 
-        // 分档宽度（N-1207-tab-content-width）：每个 Tab 在自己的上限内收缩，
-        // 有头像内容用档位宽，无头像内容降一档；下限仍为 TabMinWidth。
-        // 空间不足时所有 Tab 同比例收缩（idealTabWidth 变小），公平性不变。
+        // 内容实测宽度（N-1208-tab-fit-height）：名字 canvas 实测 + 头像栈 + 徽标 + 固定 chrome，
+        // clamp 到 [TabMinContentWidth, 内容档上限]。短名 Tab 不再白占 100px；
+        // 空间不足时按各自 fit 等比例收缩（下限 64px），保持相对差异。
         const avatarIds = avatarTabIdsRef.current;
-        const tabWidths = new Map<string, number>();
+        const widthMode = tabWidthModeRef.current;
+        const statusMode = agentStatusModeRef.current;
+        const avatarBudget = avatarBudgetForWidth(widthMode);
+        const infoById = new Map(tabContentInfosRef.current.map((info) => [info.id, info]));
+        const nameFont = resolveTabNameFont(tabBar);
+        const fitWidths = new Map<string, number>();
         const tabMaxWidths = new Map<string, number>();
         for (const tabId of layoutTabIds) {
-            const maxWidth = resolveTabMaxWidthForContent(tabWidthModeRef.current, avatarIds.has(tabId));
-            const width = Math.max(TabMinWidth, Math.min(idealTabWidth, maxWidth));
-            tabWidths.set(tabId, width);
-            tabMaxWidths.set(tabId, maxWidth);
+            const info = infoById.get(tabId);
+            const hasAvatar = avatarIds.has(tabId) && statusMode !== "rail";
+            const agentCount = info?.agents ?? 0;
+            const fitted = resolveTabFittedWidth({
+                nameTextWidth: measureTabNameWidth(
+                    [...(info?.name ?? "")].slice(0, MaxTabNameLength).join(""),
+                    nameFont,
+                    tabBar
+                ),
+                visibleAvatars: hasAvatar ? Math.min(agentCount, avatarBudget) : 0,
+                hasOverflowChip: hasAvatar && agentCount > avatarBudget,
+                badgeCount: info?.badgeCount ?? 0,
+                mode: widthMode,
+                hasAvatarContent: hasAvatar,
+            });
+            fitWidths.set(tabId, fitted);
+            tabMaxWidths.set(tabId, resolveTabMaxWidthForContent(widthMode, hasAvatar));
+        }
+        const fitTotal = layoutTabIds.reduce((sum, tabId) => sum + fitWidths.get(tabId), 0);
+        const tabWidths = new Map<string, number>();
+        if (fitTotal <= spaceForTabs) {
+            for (const [tabId, fitted] of fitWidths) {
+                tabWidths.set(tabId, fitted);
+            }
+        } else {
+            // 空间不足：按各自 fit 等比例收缩，但不低于 64px（超过则整体溢出进入滚动）。
+            const scale = spaceForTabs / fitTotal;
+            for (const [tabId, fitted] of fitWidths) {
+                tabWidths.set(tabId, Math.max(TabMinContentWidth, Math.floor(fitted * scale)));
+            }
         }
         tabWidthsRef.current = tabWidths;
         tabMaxWidthsRef.current = tabMaxWidths;
@@ -571,13 +636,23 @@ const TabBar = memo(({ workspace, noTabs, onHeaderHoverChange }: TabBarProps) =>
                 prevAllLoadedRef.current = true;
             }
         }
-    }, [visibleTabIds, tabsLoaded, newTabId, hideAiButton, appUpdateStatus, zoomFactor, showMenuBar, tabWidthMode]);
+    }, [
+        visibleTabIds,
+        tabsLoaded,
+        newTabId,
+        hideAiButton,
+        appUpdateStatus,
+        zoomFactor,
+        showMenuBar,
+        tabWidthMode,
+        contentInfoKey,
+    ]);
 
-    // Agent 头像内容 / 显示模式变化 → 分档上限变了，重排并带过渡（宽度收窄不跳变）。
+    // 名字 / Agent 头像数 / 徽标 / 显示模式变化 → 实测宽度变了，重排并带过渡（不跳变）。
     useEffect(() => {
         setSizeAndPosition(true);
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [avatarWidthKey, agentStatusMode]);
+    }, [avatarWidthKey, contentInfoKey, agentStatusMode]);
 
     const handleMouseMove = (event: MouseEvent) => {
         // 自愈: mouseup 可能丢失 (拖到窗口外松手 / 焦点落到原生菜单或其它窗口),
@@ -1108,7 +1183,7 @@ const TabBar = memo(({ workspace, noTabs, onHeaderHoverChange }: TabBarProps) =>
             <button
                 ref={addBtnRef}
                 title={t("tab:tab.addTab")}
-                className={`flex h-[22px] px-2 mb-1 mx-1 items-center rounded-md box-border cursor-pointer hover:bg-hoverbg transition-colors text-[12px] text-secondary hover:text-primary${noTabs ? " invisible" : ""}`}
+                className={`flex h-6 px-2 mb-1 mx-1 items-center rounded-md box-border cursor-pointer hover:bg-hoverbg transition-colors text-[12px] text-secondary hover:text-primary${noTabs ? " invisible" : ""}`}
                 style={{ WebkitAppRegion: "no-drag" } as React.CSSProperties}
                 onClick={handleAddTab}
             >
@@ -1132,9 +1207,7 @@ const TabBar = memo(({ workspace, noTabs, onHeaderHoverChange }: TabBarProps) =>
                         setWidgetBarExpanded(next);
                         window.dispatchEvent(new Event(next ? "widget-bar:expand" : "widget-bar:collapse"));
                     }}
-                    title={
-                        widgetBarExpanded ? t("tab:tabbar.collapseWidgetsBar") : t("tab:tabbar.expandWidgetsBar")
-                    }
+                    title={widgetBarExpanded ? t("tab:tabbar.collapseWidgetsBar") : t("tab:tabbar.expandWidgetsBar")}
                     aria-label={
                         widgetBarExpanded ? t("tab:tabbar.collapseWidgetsBar") : t("tab:tabbar.expandWidgetsBar")
                     }

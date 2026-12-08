@@ -1230,3 +1230,17 @@ wavesrv 每次启动绑定**新随机端口**并写 `process.env`；主进程任
 - 判据：`npx vitest run frontend/app/tab` → `151 passed`；tsc → 基线 62 条（0 条落在 `app/tab/`
   改动文件）。真机台 `scripts/verify/tab-agent-status-modes/` 的 `width-<mode>-content-tier`
   三档断言已就绪，本机因性能豁免未跑（nita 2026-12-07），性能恢复后补绿跑。
+
+### Tab 宽度 = 名字实测，高度 = 24px 单一视觉档（2026-12-08, task 12-07-tab-content-width 第二轮）
+
+第一轮（分档上限）落地后用户仍报「短名 Tab 空白大、Tab 比左侧图标高」。第二轮的硬约束：
+
+- **宽度来源只有 `resolveTabFittedWidth`**：canvas `measureTabNameWidth`（`tab-name-measure.ts`，
+  读真实 `.tab .name` computed font，256 条缓存）+ 头像栈 18px/个 + +N 20px + 徽标 18px + chrome 43px，
+  clamp [64, 内容档上限]。**禁止回退按字符数估算**（中文会算窄一半），禁止在 tabbar 里写第二份公式。
+- **空间不足时按各自 fit 等比例收缩**（`scale = space / Σfit`，下限 64px），不再统一等宽——
+  统一等宽会让短名 Tab 反而比 fit 宽。
+- **Tab 栏所有控件一个高度档：24px、距底 4px**（Tab 药丸 / 侧栏·AI·Overview 图标 / 工作区选择器 /
+  ＋ / 「更多」）。改动前是 Tab 32px vs 图标 22px 的 10px 高低差。契约由
+  `tabbar-height-style.test.ts` 编译 SCSS 断言锁住（`.tab` 100% / `.tab-bar` 24+mb4 / wrapper 36px）。
+- 字体探测失败（jsdom / 首帧前）要兜底估算（0.55em/字）而不是返回 0——测量崩了布局也崩。

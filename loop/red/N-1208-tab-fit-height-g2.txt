@@ -1,0 +1,13 @@
+N-1208-tab-fit-height 红证 @ 4863eef73
+命令：npx vitest run frontend/app/tab/tab-width.test.ts frontend/app/tab/tab-name-measure.test.ts frontend/app/tab/tabbar-height-style.test.ts
+结果：Tests 7 failed | 5 passed (12)
+红的七条：
+  1) content-fitted tab width > floors at 64px… — resolveTabFittedWidth / TabMinContentWidth 尚未实现（TS 报错）
+  2) … > never exceeds the content tier cap — 同上
+  3) … > adds avatar stack, overflow chip and legacy badge allowances — 同上
+  4) … > is monotonic in the measured text width — 同上
+  5) tab-name-measure.test.ts — ERR_MODULE_NOT_FOUND（tab-name-measure.ts 尚不存在）
+  6) unified 24px tab bar height contract > container 36px — 实测 max(42px, 42px * var(--zoomfactor-inv))，Tab 栏仍是 42px
+  7) … > tab pill fills the 24px bar — 实测 calc(100% - 3px)（=32px），图标 22px → 高低差 10px
+  8) … > left/right icon buttons 24px — 实测 22px
+旧行为：无 Agent 的 Tab 固定 100px（短名 Tab 右侧全空）；Tab 32px vs 图标 22px。

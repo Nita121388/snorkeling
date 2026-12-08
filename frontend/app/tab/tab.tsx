@@ -22,7 +22,7 @@ import { TabInfoCard } from "./tab-info-card";
 import "./tab.scss";
 import { TabBadges } from "./tabbadges";
 import { normalizeTabAgentStatusMode, TabAgentStatusModeConfigKey, type TabAgentStatusMode } from "./tab-agent-status-mode";
-import { avatarBudgetForWidth, normalizeTabWidthMode } from "./tab-width";
+import { avatarBudgetForWidth, MaxTabNameLength, normalizeTabWidthMode } from "./tab-width";
 import { openTabModePicker } from "./tab-mode-picker-host";
 import { buildTabContextMenu } from "./tabcontextmenu";
 
@@ -100,7 +100,6 @@ const TabV = forwardRef<HTMLDivElement, TabVProps>((props, ref) => {
         workspaceId,
     } = props;
     const { t } = useTranslation("tab");
-    const MaxTabNameLength = 14;
     const truncateTabName = (name: string) => [...(name ?? "")].slice(0, MaxTabNameLength).join("");
     const displayName = truncateTabName(tabName);
     const [originalName, setOriginalName] = useState(displayName);
@@ -189,7 +188,7 @@ const TabV = forwardRef<HTMLDivElement, TabVProps>((props, ref) => {
             editableRef.current.blur();
             event.preventDefault();
             event.stopPropagation();
-        } else if (curLen >= 14 && !["Backspace", "Delete", "ArrowLeft", "ArrowRight"].includes(event.key)) {
+        } else if (curLen >= MaxTabNameLength && !["Backspace", "Delete", "ArrowLeft", "ArrowRight"].includes(event.key)) {
             const selection = window.getSelection();
             if (!selection || selection.isCollapsed) {
                 event.preventDefault();

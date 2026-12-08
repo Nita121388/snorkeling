@@ -53,3 +53,14 @@ node scripts/run-task.mjs check:ts              # 62 条基线，0 条落在 app
 - 单次提交（纯布局/hover 计算），`git revert <sha>` 回到统一宽度。
 - 真机台本轮 skipped（用户豁免）；性能恢复后补跑 `node scripts/verify/tab-agent-status-modes/verify.mjs`，
   重点看 `width-*-content-tier` 三条断言。
+
+## 追加轮（2026-12-08）：A1 实测宽度 + B1 统一 24px
+
+- [x] `tab-width.ts`：`resolveTabFittedWidth`（chrome 43 / 头像 18 / +N 20 / 徽标 18 / 下限 64）+ 导出 `MaxTabNameLength`。
+- [x] `tab-name-measure.ts`：canvas `measureText` + 字体探测（读 `.tab .name` computed font）+ 256 条缓存 + jsdom 估算兜底。
+- [x] `tabbar.tsx`：`tabContentInfos` 聚合 atom（名字 / Agent 数 / 徽标数）→ 实测 fit 宽度；空间不足按 fit 等比例收缩；
+      re-layout 依赖加 `contentInfoKey`。
+- [x] 高度统一 24px：`tab.scss` `.tab { height: 100% }`；`tabbar.scss` wrapper 36 / `.tabs-wrapper` 24 / `.tab-bar` 24+mb4；
+      `session-overview.scss`、`workspaceswitcher.scss` 22→24；WaveAI / ＋ / 更多按钮 `h-[22px]`→`h-6`。
+- [x] `tabbar-height-style.test.ts`：编译 SCSS 契约锁 24px 与 36px 容器。
+- [ ] 真机台（豁免）：宽度断言改区间（64 ≤ w ≤ 档位宽；无 Agent ≤ 紧凑上限；`plain-under-tier`）。
