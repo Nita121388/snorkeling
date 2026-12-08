@@ -1,0 +1,21 @@
+# N-1127-perf-vcs-git-fanout 红证（G2）
+
+做法：`git show HEAD:pkg/wshrpc/wshremote/vcs.go` 还原旧实现后跑
+`go test ./pkg/wshrpc/wshremote -run 'TestVcs' -count=1`。
+
+## 结果（红）
+
+```
+--- FAIL: TestVcsRepositoriesSnapshotMergesGitStateProbes (0.04s)
+--- FAIL: TestVcsRepositoriesScansMultipleRepos (0.07s)
+--- FAIL: TestVcsRepositoriesSkipsSvnProbeWhenGitMarkerPresent (0.04s)
+--- FAIL: TestVcsResolvePathSkipsSvnProbeWhenGitMarkerPresent (0.04s)
+FAIL
+```
+
+数字（假 git/svn 计数器，子代理实测）：改前单仓快照 4 次 git 状态探测（rev-parse 分支 / porcelain=1 -uall /
+upstream 符号名 / rev-list left-right）合计 5 次 git 调用；.git 标记路径上 svn 试探 2 次。
+改后：状态探测 1 次（`git status --porcelain=v2 --branch -uall` 一发承载分支+脏标+上游+ahead/behind），
+git 总调用 2 次（另一次 remote get-url origin 无法从 porcelain 取得）；svn 试探 0 次。
+
+新实现 4 用例 + wshremote 整包 `go test ./pkg/wshrpc/wshremote -count=1` ok（本机复跑 ok）。

@@ -29,7 +29,16 @@ createdAt: "2026-12-05T09:07:08Z"
 
 - [ ] `npx vitest run frontend/app/session-overview/overview-tab-groups.test.ts --maxWorkers=1` → `13 passed`
 - [ ] `npx vitest run frontend/app/tab/tab-more-model.test.ts --maxWorkers=1` → `31 passed`
-- [ ] `node scripts/i18n/check-parity.mjs >nul 2>&1 && echo PARITY_OK` → `PARITY_OK`
+- [ ] `node scripts/i18n/check-parity.mjs && echo PARITY_OK` → `PARITY_OK`
+
+## 记录
+
+- 2026-12-05（实现）：`buildTabGroups` 换 `barContext`（复用 `isTabHiddenFromBar`）+ `showCollectedTabs`；
+  `hideUnopenedTabsAtom`/`setHideUnopenedTabs`/旧存储 key/`panel.openedTabs` 文案全部退役；
+  新增 `showCollectedTabsAtom`（key `snorkeling:session-overview:show-collected-tabs`，默认 false）。
+  board 视图由 `displayedTabGroups` 派生自动同口径；`overview-ux` 真机台同步改写
+- 2026-12-08（macOS 复核收口）：判据第 3 行 Windows `>nul` 包装改 POSIX；
+  实跑：overview-tab-groups 13 passed / tab-more-model 31 passed / parity diff 0。
 
 ## 记录
 

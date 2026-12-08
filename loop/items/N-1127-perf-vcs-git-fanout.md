@@ -29,8 +29,11 @@ _（待补）_
 
 ## 验收判据
 
-- [ ] `powershell -NoProfile -ExecutionPolicy Bypass -Command ". .\scripts\use-local-env.ps1 -Quiet; go test -p 1 ./pkg/wshrpc/wshremote" && echo VCS_FANOUT_OK` → `VCS_FANOUT_OK`
+- [ ] `go test ./pkg/wshrpc/wshremote -count=1 && echo VCS_FANOUT_OK` → `VCS_FANOUT_OK`
+- [ ] `go test ./pkg/wshrpc/wshremote -run 'TestVcsRepositoriesSnapshotMergesGitStateProbes|TestVcsRepositoriesSkipsSvnProbeWhenGitMarkerPresent|TestVcsResolvePathSkipsSvnProbeWhenGitMarkerPresent' -count=1 && echo VCS_PROBES_OK` → `VCS_PROBES_OK`
 
 ## 记录
 
-_（待补）_
+- 2026-12-08（macOS 实现收口）：单仓快照 4 次串行 git 状态探测合并为 1 次
+  `git status --porcelain=v2 --branch -uall`；.git 标记路径跳过 svn 试探；多仓扫描走受控并发。
+  实测（假 git/svn 计数器）：git 调用 5→2（状态探测 4→1），svn 试探 2→0。红证：loop/red/N-1127-perf-vcs-git-fanout-g2.txt。

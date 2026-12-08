@@ -28,10 +28,10 @@ Overview 列表行与看板卡此前不读 `summary.props`（用户自定义属�
 
 ## 验收判据
 
-- [ ] `npx vitest run frontend/app/session-overview/overview-board-model.test.ts` → `passed`
+- [ ] `npx vitest run frontend/app/session-overview/overview-board-props.test.ts` → `13 passed`
 - [ ] `npx vitest run frontend/app/session-overview frontend/app/element/info-card --reporter=basic` → `passed`
-- [ ] `npm run i18n:check` → `i18n ok`
-- [ ] `node --check scripts/verify/overview-board/verify.mjs` → `0`
+- [ ] `node scripts/i18n/check-parity.mjs && echo I18N_OK` → `I18N_OK`
+- [ ] `node --check scripts/verify/overview-board/verify.mjs && echo SYNTAX_OK` → `SYNTAX_OK`
 
 ## 记录
 

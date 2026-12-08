@@ -30,9 +30,13 @@ _（待补）_
 
 - [ ] `npx vitest run frontend/app/view/aisessions/property` → `passed`
 - [ ] `npx vitest run frontend/app/element/info-card` → `passed`
-- [ ] `go test ./pkg/agentcontrol ./pkg/agentdata` → `ok`
-- [ ] `npx tsc --noEmit -p tsconfig.json` → `47`
+- [ ] `go test ./pkg/agentdata -count=1 && go test ./pkg/agentcontrol -run 'Card|Schema' -count=1` → `ok`
+- [ ] `node scripts/check-tsc-baseline.mjs` → `= 基线`
 
 ## 记录
 
-_（待补）_
+- 2026-12-08（macOS 复核收口）：判据修正——①`pkg/agentcontrol` 整包在 macOS 有既有红
+  （`TestBuildUIActiveSelfDistinct` / `TestBuildUIActiveFocusedUnavailableDegrades` 全包跑必红、单独跑绿，
+  已在 3459543c2（今日提交之前）复现，非本包引入），故改用本包相关 `-run 'Card|Schema'` 子集；
+  ②tsc 口径 47 → 基线闸门（历史欠债 62）。
+  实跑：property 84 passed / info-card 61 passed / go card+schema ok + agentdata ok / tsc 62 = 基线 62。

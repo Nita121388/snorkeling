@@ -35,4 +35,4 @@ feature: hero-scheduler
 
 ## 记录
 
-_（待补）_
+- 2026-12-08（macOS 复核收口）：实跑 session-overview 415 passed（含 overview-scheduled-tasks 13 passed）/ modals 114 passed / i18n parity diff 0。

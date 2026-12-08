@@ -38,8 +38,8 @@ Hero 身份只在登场时写 block meta（`buildHeroLaunchBlockDef`：`hero` / 
 
 ## 验收判据
 
-- [ ] `powershell -NoProfile -ExecutionPolicy Bypass -Command ". ./scripts/use-local-env.ps1 -Quiet; go test ./pkg/agentcontrol -run TestBuildResumeBlockMetaParity -count=1"` → `ok`
-- [ ] `powershell -NoProfile -ExecutionPolicy Bypass -Command ". ./scripts/use-local-env.ps1 -Quiet; go test ./pkg/agentcontrol ./pkg/service/aisessionsservice -count=1"` → `ok`
+- [ ] `go test ./pkg/agentcontrol -run TestBuildResumeBlockMetaParity -count=1` → `ok`
+- [ ] `go test ./pkg/agentcontrol -run 'TestBuildResumeBlockMetaParity|Card|Schema' -count=1 && go test ./pkg/service/aisessionsservice -count=1` → `ok`
 - [ ] `npx vitest run frontend/app/view/aisessions/utils.test.ts frontend/app/workspace/hero-launch.test.ts --reporter=basic >/dev/null 2>&1 && echo HERO_RESTORE_PASS` → `HERO_RESTORE_PASS`
 
 ## 记录

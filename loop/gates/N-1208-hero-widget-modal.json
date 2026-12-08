@@ -1,0 +1,11 @@
+{
+  "g2": {
+    "redProof": "loop/red/N-1208-hero-widget-modal.txt（源码契约用例对旧实现实测转红：还原 createBlock 旧分支 → widgets.tsx hero 点击分支源码契约用例 ×）",
+    "at": "2026-12-08T11:54:00Z"
+  },
+  "g5": {
+    "ok": true,
+    "executedAt": "2026-12-08T11:54:00Z",
+    "by": "compliance"
+  }
+}

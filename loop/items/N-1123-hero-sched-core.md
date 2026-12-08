@@ -30,8 +30,9 @@ feature: hero-scheduler
 
 - [ ] `go build ./... >/dev/null 2>&1 && echo GO_BUILD_OK` → `GO_BUILD_OK`
 - [ ] `go test -count=1 ./pkg/scheduler/... ./pkg/wshrpc/wshserver/... ./pkg/wconfig/... ./pkg/hero/... >/dev/null 2>&1 && echo GO_TESTS_OK` → `GO_TESTS_OK`
-- [ ] `go test -count=1 -run Hero -v ./pkg/scheduler/... ./pkg/wshrpc/wshserver/... ./pkg/wconfig/... 2>&1 | grep -c -- "--- PASS"` → `3`
+- [ ] `go test -count=1 -run Hero -v ./pkg/scheduler/... ./pkg/wshrpc/wshserver/... ./pkg/wconfig/... 2>&1 | grep -c -- "--- PASS"` → `4`
 
 ## 记录
 
-_（待补）_
+- 2026-12-08（macOS 复核收口）：判据计数陈旧修正（Hero 用例 3→4，同族测试后来增长）。
+  实跑：go build ok / scheduler+wshserver+wconfig+hero 全绿 / Hero PASS 4。

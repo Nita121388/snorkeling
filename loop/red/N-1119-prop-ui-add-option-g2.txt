@@ -1,0 +1,19 @@
+# N-1119-prop-ui-add-option 红证（G2）
+
+主体（纯函数 appendOptionToSchemaDefs + DOM 接线 + 测试）此前已由 commit 8eb023350 落地；
+本红证锁住补审发现的 R5 幂等缺口：`property-list.tsx` 的 appendSchemaRef 每次 render
+无条件重置为 schema prop，无关重渲染（浮层开合）在 settings 回写前会冲掉本地已追加候选，
+同一新值再提交会重复写回 settings。
+
+## 结果（红，修前）
+
+```
+FAIL property-list-append-option.dom.test.tsx > 幂等（R5）：settings 回写前重复提交同一新值（跨无关重渲染）→ 第二次不重写 settings
+AssertionError: expected "spy" to be called 1 times, but got 2 times
+ Test Files  1 failed (1)
+      Tests  1 failed | 9 passed (10)
+```
+
+## 绿（修后：lastSchemaPropRef 身份守卫，settings 回写到达才同步 ref）
+
+`npx vitest run frontend/app/view/aisessions/property/` → 86 passed（含新增幂等 2 例）。

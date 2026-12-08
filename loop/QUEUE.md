@@ -2,13 +2,13 @@
 
 # QUEUE
 
-> 生成于 2026-12-08T08:23:04Z · 真相源 `loop/queue.json`（人/看板经 `bin/queue.mjs` 写）
+> 生成于 2026-12-08T13:04:10Z · 真相源 `loop/queue.json`（人/看板经 `bin/queue.mjs` 写）
 
 | 包 | 优先级 | 类型 | 门 | 门状态 | 运行 | 说明 |
 |---|---|---|---|---|---|---|
 | `N-1105-loop-ledger` | P0 | arch | 3/4 | blocked:g6 | released | 方案（G6）：expired |
 | `F-1123-agentsend-submit-budget` | P0 | bug | 1/1 | clear | green | 提交确认按时间预算退避（45s 次数上限绕过 180s/600s 预算）+ 派发回执不许掩盖未确认 |
-| `F-1123-commontext-create-send` | P0 | bug | 1/1 | clear | parked | CommonText 新建 agent 发送丢失：create 路径改走后端 agentsend（提交确认+补回车） |
+| `F-1123-commontext-create-send` | P0 | bug | 1/1 | clear | green | CommonText 新建 agent 发送丢失：create 路径改走后端 agentsend（提交确认+补回车） |
 | `N-1207-newtab-black-main-v2` | P0 | bug | 1/1 | clear | green | 新开/冷 Tab 黑屏：主进程视图生命周期（僵尸视图清理 + 离屏就绪再上屏 + 生产初始化硬超时 + 崩溃自愈） |
 | `N-1208-tab-flicker-throttling-v3` | P0 | bug | 1/1 | clear | green | 修复 146 切换/新开 Tab 偶发闪黑：去掉动态后台节流切换 + Windows 原生遮挡开关 |
 | `N-1126-perf-w0-1-mem-leaks` | P0 | bug | 1/1 | clear | green | Wave 0-1: 修 TermWrap 销毁定时器泄漏、emain Tab 缓存 LRU 比较器与离屏 setBounds 短路 |
@@ -33,11 +33,11 @@
 | `N-1118-detail-scope-threading` | P1 | bug | 1/1 | clear | released | 会话详情弹窗/详情块丢失 connection 与 origin，Detail 回落本机 manager |
 | `N-1118-header-note-origin` | P1 | bug | 1/1 | clear | released | 标题缓存缺 origin 维度：外部 dump 会话的 Header 退化为 Session Details，写操作落错库 |
 | `N-1118-resolve-exact-id` | P1 | bug | 1/1 | clear | released | 会话定位的 id 前缀匹配：唯一命中时静默返回另一个会话 |
-| `N-1120-aisessions-detail-binding-mismatch` | P1 | bug | 0/1 | blocked:g2 | idle | 器具（G2）：no-red-proof |
+| `N-1120-aisessions-detail-binding-mismatch` | P1 | bug | 1/1 | clear | green | AI 会话详情块绑定错位：打开的详情常常不是列表里点的那一行 |
 | `N-1120-fsmonitor-no-daemon` | P1 | fix-small | 1/1 | clear | green | 内部 git 调用禁用 fsmonitor 常驻 daemon（三处收口） |
 | `N-1120-wsh-session-emoji-unwired` | P1 | bug | 1/1 | clear | green | wsh CLI 接线 bug：session emoji 命令组不可达（init() 漏 AddCommand） |
 | `N-1124-agent-cmd-resolve2` | P1 | fix-small | 1/1 | clear | green | Agent 块本机启动命令解析：GUI 裸 PATH 下 opencode 找不到命令（11-24-agent-local-cmd-resolve） |
-| `N-1124-hero-restore-header` | P1 | bug | 1/1 | clear | idle | 恢复的 hero 会话块 header 走通用显示逻辑：恢复时补盖章 hero 身份 meta |
+| `N-1124-hero-restore-header` | P1 | bug | 1/1 | clear | green | 恢复的 hero 会话块 header 走通用显示逻辑：恢复时补盖章 hero 身份 meta |
 | `N-1125-commontext-paste-default-writer-v2` | P1 | fix-small | 1/1 | clear | green | CommonText 图片粘贴默认 writer 未生效 |
 | `N-1127-perf-w3-1-backend-cpu-subset` | P1 | bug | 1/1 | clear | green | Wave 3-1（子集）: sysinfo 零订阅者门控 + RPC 反射缓存 |
 | `N-1127-perf-w3-2-index-rework` | P1 | bug | 0/1 | blocked:g2 | idle | 器具（G2）：no-red-proof |
@@ -51,22 +51,22 @@
 | `N-1208-pi-update-banner-false-gate` | P1 | bug | 1/1 | clear | green | agentgate: 修复 pi 更新通知横幅与无冷启动 hook 导致的误挂起及已就绪块二次扫描 |
 | `F-1107-commontext-sync-meta` | P1 | feature | 0/3 | blocked:g1 | idle | 需求（G1）：unsigned |
 | `F-1109-commontext-sync-watermark` | P1 | arch | 3/4 | blocked:g6 | committed | 方案（G6）：expired |
-| `F-1111-agent-property-scope` | P1 | feature | 3/3 | clear | idle | Agent 卡片属性：范围三选一 + 表单美化 + 外部操作支持 |
+| `F-1111-agent-property-scope` | P1 | feature | 3/3 | clear | green | Agent 卡片属性：范围三选一 + 表单美化 + 外部操作支持 |
 | `F-1112-persona-agent-create` | P1 | feature | 3/3 | clear | released | A2.5 Agent 自创建：CLI + propose 闸门 + 配额 + memory 纪律 |
 | `F-1112-persona-aisessions-r1` | P1 | feature | 3/3 | clear | released | A1.5 AISessions 集成：persona 属性 + 🎭 分组折叠 + 登场史 |
 | `F-1112-persona-core-r2` | P1 | feature | 3/3 | clear | released | A1 persona 核心：目录布局 + scaffold + wsh persona CLI |
 | `F-1113-persona-widget-launch-r2` | P1 | feature | 3/3 | clear | accepted | A3 widget 🎭 图标 + hover 登场弹窗 + 注入开关 + props.persona 派生补带 |
 | `F-1116-commontext-sync-ws-push` | P1 | arch | 3/4 | blocked:g6 | idle | 方案（G6）：expired |
 | `F-1116-hero-identity-inject` | P1 | arch | 3/4 | blocked:g6 | released | 方案（G6）：expired |
-| `F-1117-overview-card-props` | P1 | feature | 3/3 | clear | idle | Overview agent 卡面显示 Note/Tags/自定义属性（含状态） |
+| `F-1117-overview-card-props` | P1 | feature | 3/3 | clear | green | Overview agent 卡面显示 Note/Tags/自定义属性（含状态） |
 | `F-1120-overview-add-agent-card` | P1 | redesign | 2/5 | blocked:g1 | queued | 需求（G1）：unsigned |
-| `F-1121-agent-resume` | P1 | arch | 3/4 | blocked:g6 | running | 方案（G6）：expired |
+| `F-1121-agent-resume` | P1 | arch | 3/4 | blocked:g6 | green | 方案（G6）：expired |
 | `F-1122-overview-card-send` | P1 | feature | 3/3 | clear | queued | Overview 列表卡展开 + composer 发送（派发/等回复/失败原地重试） |
-| `F-1122-overview-tab-grouping` | P1 | feature | 3/3 | clear | running | Overview Tab 分组 tab-first 化：组不消失 + 未打开灰行 + 批量取块骨架 |
+| `F-1122-overview-tab-grouping` | P1 | feature | 3/3 | clear | green | Overview Tab 分组 tab-first 化：组不消失 + 未打开灰行 + 批量取块骨架 |
 | `F-1123-board-card-actions` | P1 | feature | 3/3 | clear | queued | 看板卡补齐能力：恢复 agent + composer 浮层发送（复用 AgentResumeCommand / card-send） |
-| `F-1124-agent-path-links` | P1 | feature | 3/3 | clear | idle | 终端/AI 面板 agent 路径链接：OSC8 激活 + 脏路径修复 + Search In Files 兜底 |
+| `F-1124-agent-path-links` | P1 | feature | 3/3 | clear | green | 终端/AI 面板 agent 路径链接：OSC8 激活 + 脏路径修复 + Search In Files 兜底 |
 | `F-1203-agent-card-squares` | P1 | feature | 3/3 | clear | committed | agent Block 悬浮卡显示会话方块条（复用 SessionMessageSquares + 停留门限，零额外请求） |
-| `F-1205-overview-tab-visibility` | P1 | feature | 3/3 | clear | running | Overview Tab 组对齐 Tab 栏可见性：收进「更多」的 Tab 默认不展示 + 开关放出 + 旧「本次打开的 Tab」筛选退役 |
+| `F-1205-overview-tab-visibility` | P1 | feature | 3/3 | clear | green | Overview Tab 组对齐 Tab 栏可见性：收进「更多」的 Tab 默认不展示 + 开关放出 + 旧「本次打开的 Tab」筛选退役 |
 | `F-1207-agent-dispatch-gate-resume` | P1 | feature | 3/3 | clear | green | Agent TUI 启动门 Pack 2：agentdispatch waiting_user 态 + 发送链路就绪门（hook 优先/禁盲敲回车/自动续投）+ SourceGate 联动 + 外置脚本执行器 + 诊断包 RPC |
 | `F-1207-agent-gate-screen-rules` | P1 | feature | 3/3 | clear | green | Agent TUI 启动门 Pack 1：pkg/agentgate（VT 屏幕快照+脱敏+具名按键表+JSON 规则热加载）+ BlockRead 后台快照兜底 |
 | `F-1207-agent-scope-mcp-surface` | P1 | feature | 3/3 | clear | green | 补齐外部 agent 控制面登记表：MCP 13 工具 + 连接期命令（scope 分配表需 nita 签 G1） |
@@ -75,38 +75,38 @@
 | `N-1105-tab-hover-clip` | P1 | bug | 1/1 | clear | parked | Tab 条悬停弹窗被截断（卡片贴视口边缘不做钳位） |
 | `N-1108-agent-chip-phase-duration` | P1 | bug | 1/1 | clear | queued | 状态徽章时长按当前阶段段计算（phaseSince），而非 working 总时长 |
 | `N-1114-commontext-tags-structured` | P1 | feature | 3/3 | clear | queued | CommonText 内容与标签分离（tags 结构化权威 + 读路径惰性迁移） |
-| `N-1114-tab-drag-switch-fix` | P1 | bug | 1/1 | clear | running | Tab 栏交互修复：点击误判拖拽换位 + 切换高亮迟滞 + 广播重复入队 |
-| `N-1114-tab-restore-all-r3` | P1 | bug | 1/1 | clear | running | 重启后 Tab 栏只恢复激活一个 Tab，其余全被藏进「更多」 |
-| `N-1119-agent-card-display` | P1 | bug | 1/1 | clear | running | Agent 卡片：模型新鲜度与供应商拆分 + 标题来源短标记 |
-| `N-1123-hero-sched-core` | P1 | arch | 3/4 | blocked:g6 | running | 方案（G6）：expired |
-| `N-1123-hero-sched-ui` | P1 | feature | 3/3 | clear | running | Hero 定时执行前端：任务编辑弹窗 hero 选择器 + Overview 独立「定时任务」区 |
-| `N-1123-overview-drag` | P1 | feature | 3/3 | clear | running | Overview 看板 Agent 卡跨 Tab 拖拽（拖到目标 Tab 组/折叠组头 = 移动块） |
+| `N-1114-tab-drag-switch-fix` | P1 | bug | 1/1 | clear | green | Tab 栏交互修复：点击误判拖拽换位 + 切换高亮迟滞 + 广播重复入队 |
+| `N-1114-tab-restore-all-r3` | P1 | bug | 1/1 | clear | green | 重启后 Tab 栏只恢复激活一个 Tab，其余全被藏进「更多」 |
+| `N-1119-agent-card-display` | P1 | bug | 1/1 | clear | green | Agent 卡片：模型新鲜度与供应商拆分 + 标题来源短标记 |
+| `N-1123-hero-sched-core` | P1 | arch | 3/4 | blocked:g6 | green | 方案（G6）：expired |
+| `N-1123-hero-sched-ui` | P1 | feature | 3/3 | clear | green | Hero 定时执行前端：任务编辑弹窗 hero 选择器 + Overview 独立「定时任务」区 |
+| `N-1123-overview-drag` | P1 | feature | 3/3 | clear | green | Overview 看板 Agent 卡跨 Tab 拖拽（拖到目标 Tab 组/折叠组头 = 移动块） |
 | `N-1125-commontext-send-model-path` | P1 | feature | 3/3 | clear | green | CommonText 发送 Agent 模型与路径选择 |
 | `N-1130-agent-registry-toggle` | P1 | feature | 3/3 | clear | green | 统一 Agent 注册表 + 一键启停开关（隐藏创建/探测/Hook，保留 AI Sessions 扫描与筛选） |
 | `N-1130-antigravity-cli-parity` | P1 | feature | 3/3 | clear | green | Antigravity CLI (agy) 升格一等公民（启动/模型/hooks.json 状态/--conversation 恢复/Logo） |
 | `N-1130-opencode-status-model` | P1 | feature | 3/3 | clear | green | OpenCode 实时状态 Hook（Windows 路径与事件补齐）+ 模型识别（model.json + 运行态模型） |
 | `N-1207-tab-content-width` | P1 | bug | 1/1 | clear | queued | Tab 宽度按内容分档：无 Agent 内容的 Tab 不再占满档位宽 |
 | `N-1207-newtab-black-boot-v2` | P1 | bug | 1/1 | clear | green | 新开/冷 Tab 黑屏：前端初始化容错（字体去阻塞 + 可见性先于 wave-ready + BadgeAutoClearing 判空 + 后端读取超时） |
-| `N-1120-property-status-to-select` | P1 | bug | 1/1 | clear | idle | 属性 status 类型彻底退役（数据迁移 status→select + 改类型浮层修复） |
+| `N-1120-property-status-to-select` | P1 | bug | 1/1 | clear | green | 属性 status 类型彻底退役（数据迁移 status→select + 改类型浮层修复） |
 | `N-1201-term-header-init-start` | P1 | bug | 1/1 | clear | green | agent 块 header 图标 init 态退化为重启入口：点击前复核 controller 状态 + 首次拉取补 catch + 重连补拉 |
 | `F-1113-persona-sync-r1` | P1 | feature | 3/3 | clear | accepted | A5 跨机同步 v1：rootdir 单仓 + gitignore + rebuild + journal 冲突合并 |
-| `F-1121-agent-roundtrip` | P1 | arch | 3/4 | blocked:g6 | running | 方案（G6）：expired |
+| `F-1121-agent-roundtrip` | P1 | arch | 3/4 | blocked:g6 | green | 方案（G6）：expired |
 | `F-1113-persona-journal-r1` | P1 | feature | 3/3 | clear | accepted | A6 journal 写入器 + 提议制记忆 + 蒸馏（含回滚） |
 | `F-1113-persona-relocate-r1` | P1 | feature | 3/3 | clear | accepted | A5.5 rootdir 设置 + relocate + journal 轮转 + 容量三项 |
-| `N-1119-prop-ui-add-option` | P1 | fix-small | 0/1 | blocked:g2 | idle | 器具（G2）：no-red-proof |
+| `N-1119-prop-ui-add-option` | P1 | fix-small | 1/1 | clear | green | UI 属性新值自动追加候选（select/status/multi_select，scope 门禁） |
 | `F-1113-persona-roster-r1` | P1 | feature | 3/3 | clear | accepted | A4 人设名册 Block persona://（列表/详情 + 登场复用） |
 | `N-1119-scheduled-task-agent` | P1 | feature | 0/3 | blocked:g1 | committed | 需求（G1）：unsigned |
 | `F-1113-persona-create-ui-r2` | P1 | feature | 3/3 | clear | accepted | A2 创建向导：两步向导 + 三入口 + 同源文件树预览 |
 | `N-1105-queue-failopen` | P2 | bug | 1/1 | clear | accepted | queue.json 解析失败不再静默清空（回退 last-good 快照） |
 | `N-1106-agent-tag-catalog` | P2 | feature | 3/3 | clear | released | Agent 卡片标签候选：全局清单 + 计数 |
-| `F-1205-hero-model-ambiguous` | P2 | bug | 0/1 | blocked:g2 | idle | 器具（G2）：no-red-proof |
+| `F-1205-hero-model-ambiguous` | P2 | bug | 1/1 | clear | green | Hero/定时任务的裸模型名在多 provider 认证下登场直接失败 |
 | `N-1117-conn-typeahead-row-rail-r3` | P2 | fix-small | 1/1 | clear | green | 连接下拉：右栏图标居右对齐 + hover 一键复制 + 使用次数排序 + 打开时加载骨架 |
-| `N-1124-overview-agent-fuse` | P2 | fix-small | 1/1 | clear | idle | 看板 agent 卡与列表融合：会话方块条共用组件 + 移除恢复 icon |
-| `N-1124-schedtask-entry-fix` | P2 | fix-small | 1/1 | clear | idle | 定时任务入口回归右侧 widget + 弹窗版式对齐 CommonText（11-24-schedtask-entry-fix） |
+| `N-1124-overview-agent-fuse` | P2 | fix-small | 1/1 | clear | green | 看板 agent 卡与列表融合：会话方块条共用组件 + 移除恢复 icon |
+| `N-1124-schedtask-entry-fix` | P2 | fix-small | 1/1 | clear | green | 定时任务入口回归右侧 widget + 弹窗版式对齐 CommonText（11-24-schedtask-entry-fix） |
 | `N-1127-perf-codex-capture-poll` | P2 | bug | 0/1 | blocked:g2 | idle | 器具（G2）：no-red-proof |
 | `N-1127-perf-pty-output-batch` | P2 | bug | 0/1 | blocked:g2 | idle | 器具（G2）：no-red-proof |
-| `N-1127-perf-tab-queue-decouple` | P2 | bug | 0/1 | blocked:g2 | idle | 器具（G2）：no-red-proof |
-| `N-1127-perf-vcs-git-fanout` | P2 | bug | 0/1 | blocked:g2 | idle | 器具（G2）：no-red-proof |
+| `N-1127-perf-tab-queue-decouple` | P2 | bug | 1/1 | clear | green | 冷切 Tab 队列解耦：先锁 6 项竞态单测，再开 action-queue / wave-ready 解耦开关（可回滚） |
+| `N-1127-perf-vcs-git-fanout` | P2 | bug | 1/1 | clear | green | Wave 3-1e: VCS 单仓 5-8 次串行 git 进程 + .git 内试探 svn info → 合并 porcelain=2 --branch + 并发池 + 跳过 svn |
 | `N-1127-perf-w3-1b-remote-sysinfo` | P2 | bug | 0/1 | blocked:g2 | idle | 器具（G2）：no-red-proof |
 | `N-1206-connmonitor-activity-clock` | P2 | bug | 1/1 | clear | green | 修复既有红：MakeConnMonitor 创建时不初始化活动时钟（测试契约与实现不一致） |
 | `F-1118-hero-header-display` | P2 | bug | 1/1 | clear | released | Hero Block Header 显示 Hero 名而非据点哈希路径 |
@@ -118,7 +118,7 @@
 | `F-1207-tab-shot` | P2 | feature | 3/3 | clear | green | wsh tab shot：整 Tab 截图（外部 agent 留证） |
 | `F-1209-web-block-tab-title` | P2 | feature | 0/3 | blocked:g1 | idle | 需求（G1）：unsigned |
 | `N-1109-overview-board-chip-polish` | P2 | redesign | 2/5 | blocked:g1 | queued | 需求（G1）：unsigned |
-| `N-1109-overview-board-empty-status-label` | P2 | bug | 1/1 | clear | idle | Overview 看板：无状态 agent 卡渲染空状态标签 |
+| `N-1109-overview-board-empty-status-label` | P2 | bug | 1/1 | clear | green | Overview 看板：无状态 agent 卡渲染空状态标签 |
 | `N-1113-commontext-editor-collapse` | P2 | bug | 1/1 | clear | queued | CommonText 弹窗：Editor 快捷收起 + 属性列表默认折叠 |
 | `N-1114-commontext-draft-autosave` | P2 | fix-small | 1/1 | clear | queued | CommonText Editor 文本持久草稿自动保存 |
 | `N-1114-commontext-tags-no-hash` | P2 | fix-small | 1/1 | clear | queued | CommonText 标签 chip 去 # 前缀（兼容历史数据）+ 折叠摘要展示标签名 |
@@ -126,8 +126,8 @@
 | `N-1114-commontext-tags-summary-chips` | P2 | fix-small | 1/1 | clear | queued | CommonText 折叠摘要标签样式与展开态统一（chip） |
 | `N-1117-tab-collapse-to-more` | P2 | feature | 0/3 | blocked:g1 | idle | 需求（G1）：unsigned |
 | `N-1119-hero-header-dup-emoji` | P2 | fix-small | 1/1 | clear | released | Hero Block Header 去重：保留左上 emoji，胶囊 Hero 名去掉 emoji |
-| `N-1123-hero-group-emoji` | P2 | fix-small | 1/1 | clear | running | AISessions Hero 折叠组头只留 emoji（不画 fa-folder/folder-open） |
-| `N-1123-schedtask-modal` | P2 | feature | 3/3 | clear | running | 定时任务管理面弹窗化（CommonText 同款 chrome，入口改工具栏按钮，不再建块） |
+| `N-1123-hero-group-emoji` | P2 | fix-small | 1/1 | clear | green | AISessions Hero 折叠组头只留 emoji（不画 fa-folder/folder-open） |
+| `N-1123-schedtask-modal` | P2 | feature | 3/3 | clear | green | 定时任务管理面弹窗化（CommonText 同款 chrome，入口改工具栏按钮，不再建块） |
 | `N-1124-agentsend-status-dispatch` | P2 | feature | 1/3 | blocked:g1 | idle | 需求（G1）：unsigned |
 | `N-1124-folder-index-badges-3` | P2 | feature | 3/3 | clear | green | 文件夹索引徽标（实验插件）：index.md 状态表 + badges.js 脚本源 + Agent 定向刷新 Block |
 | `N-1124-idxbadges-agent-surface` | P2 | feature | 3/3 | clear | green | 索引徽标的 agent 发现面：wsh block refresh + agent guide 能力条目 |
@@ -137,7 +137,8 @@
 | `N-1201-emoji-alias-surface` | P2 | feature | 3/3 | clear | queued | Emoji 搜索词外部可写：aliases 后端化 + wsh emoji alias + MCP 四工具 + 前端换源迁移 |
 | `N-1208-agent-error-message-ui` | P2 | bug | 1/1 | clear | green | agent 报错原文透出：chip tooltip + Overview 报错卡片一行摘要 + reply-agent-error 映射 |
 | `N-1208-agentjoin-inline-tab` | P2 | feature | 3/3 | clear | queued | 外部 agent 建块接入内联 Tab 组（--join <blockid>） |
-| `N-1208-tab-fit-height` | P2 | bug | 1/1 | clear | running | Tab 收口：宽度按名字实测 + 药丸/图标统一 24px 高 |
+| `N-1208-hero-widget-modal` | P2 | feature | 2/3 | blocked:g1 | idle | 需求（G1）：unsigned |
+| `N-1208-tab-fit-height` | P2 | bug | 1/1 | clear | green | Tab 收口：宽度按名字实测 + 药丸/图标统一 24px 高 |
 | `F-1109-agent-block-launch` | P2 | feature | 0/3 | blocked:g1 | idle | 需求（G1）：unsigned |
 | `F-1118-agent-block-send` | P2 | feature | 0/3 | blocked:g1 | idle | 需求（G1）：unsigned |
 | `N-1119-emoji-p0` | P2 | arch | 0/4 | blocked:g1 | idle | 需求（G1）：unsigned |

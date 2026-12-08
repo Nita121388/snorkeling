@@ -1,0 +1,21 @@
+# F-1205-hero-model-ambiguous 红证（G2）
+
+做法：实现前先写 `pkg/hero/model_test.go`（TestModelQualifier 断言 provider 限定解析），
+未实现时 `go test ./pkg/hero/... -run TestModelQualifier` 编译失败。
+
+## 结果（红）
+
+```
+# github.com/wavetermdev/waveterm/pkg/hero [github.com/wavetermdev/waveterm/pkg/hero.test]
+pkg/hero/model_test.go:20:15: undefined: ModelOption
+pkg/hero/model_test.go:43:16: undefined: QualifyModel
+pkg/hero/model_test.go:82:15: undefined: QualifyModel
+FAIL	github.com/wavetermdev/waveterm/pkg/hero [build failed]
+```
+
+## 绿（实现后）
+
+`go test ./pkg/hero/... -run TestModelQualifier -count=1` ok（7 子用例 + 空目录用例）。
+真机行为：本机 pi models.json 有 3 个 provider 挂 deepseek-v4.1-flash，裸名自动限定为
+deepseek/deepseek-v4.1-flash（`wsh hero create --dry-run` 输出 `model: deepseek/deepseek-v4.1-flash (qualified from "deepseek-v4.1-flash")`）；
+真歧义（多 provider）报错并列出全部候选 provider/id；未知名保持裸名不破坏兼容。

@@ -28,3 +28,5 @@
 - [ ] 2026-11-23 i18n:check 基线本就红：硬编码 CJK 扫描 72 条（allowlist 外 14，全在既有包产物：commontext-send / overview-card-send / agent-emoji-picker / emain 等）；本轮 drag 包的 [overview-drag] console.warn 也在此列。需要一次专项收口（提取为 i18n key 或扩 allowlist）
 - [ ] 2026-11-23 既有验证台 overview-board（77/79 基线）/ overview-ux（15/15）未在 11-23 夜间窗口复跑：其独立 profile+端口与在跑 dev 实例冲突，且本机 node_modules 曾半损。下次会话第一件事：node_modules 修好后复跑这两个 area，确认看板拖拽改动零回归
 - [ ] 2026-11-24 agent 路径链接（F-1124-agent-path-links）落地后补真机验证：终端打印 OSC 8 file:// 链接，Ctrl+点击应默认程序打开、hover 出 tooltip、右键有 Open File in Default App；AI 面板 markdown 链接兜底走 Search In Files。本机性能差，nita 说有空再验 @nita 2026-11-24：不需要真机验证，本机性能差，以后有空再验证
+- [ ] 2026-12-08 2026-12-08 既有红：commontext compose-modal 3 例在 macOS 必红（2 例焦点保护 dom 测试因 global-atoms/electron mock 漂移 isFullScreenChange/getZoomFactor/getUpdaterStatus undefined；1 例源码契约断言 searchCommitTimerRef 已随 11-19 重构消失），非 F-1123 引入，需专项收口 @macos-audit
+- [ ] 2026-12-08 2026-12-08 既有红：pkg/agentcontrol 整包在 macOS 必红（TestBuildUIActiveSelfDistinct / TestBuildUIActiveFocusedUnavailableDegrades 单独跑绿、全包跑红，已在 3459543c2 复现），属测试隔离/DB 残留问题，需专项修 @macos-audit

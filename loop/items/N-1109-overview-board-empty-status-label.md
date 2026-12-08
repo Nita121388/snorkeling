@@ -28,8 +28,8 @@ feature: overview-board
 
 ## 验收判据
 
-- [ ] `npx vitest run frontend/app/session-overview/overview-board.test.ts frontend/app/session-overview/overview-board-empty-label.test.tsx --reporter=dot > nul 2>&1 && echo EMPTY_LABEL_UNIT=1` → `EMPTY_LABEL_UNIT=1`
-- [ ] `npx vitest run frontend/app/session-overview --reporter=dot > nul 2>&1 && echo OVERVIEW_SUITE=1` → `OVERVIEW_SUITE=1`
+- [ ] `npx vitest run frontend/app/session-overview/overview-board.test.ts frontend/app/session-overview/overview-board-empty-label.test.tsx --reporter=dot >/dev/null 2>&1 && echo EMPTY_LABEL_UNIT=1` → `EMPTY_LABEL_UNIT=1`
+- [ ] `npx vitest run frontend/app/session-overview --reporter=dot >/dev/null 2>&1 && echo OVERVIEW_SUITE=1` → `OVERVIEW_SUITE=1`
 - [ ] `git grep -c "resolveBoardMetaLabel({" -- frontend/app/session-overview/overview-board.tsx` → `1`
 
 ## 记录

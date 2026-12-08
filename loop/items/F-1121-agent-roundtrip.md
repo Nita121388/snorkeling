@@ -28,12 +28,14 @@ feature: acs
 
 ## 验收判据
 
-- [ ] `powershell -NoProfile -ExecutionPolicy Bypass -Command ". .\scripts\use-local-env.ps1 -Quiet; go test ./pkg/wshrpc/wshserver ./pkg/agentcontrol ./pkg/agentmcp ./cmd/wsh/cmd -count=1"` → `ok`
-- [ ] `powershell -NoProfile -ExecutionPolicy Bypass -Command ". .\scripts\use-local-env.ps1 -Quiet; go build ./...; if ($LASTEXITCODE -eq 0) { echo BUILD_OK }"` → `BUILD_OK`
-- [ ] `node scripts/verify/index.mjs --area agent-roundtrip` → `12/12`
-- [ ] `powershell -NoProfile -ExecutionPolicy Bypass -Command ". .\scripts\use-local-env.ps1 -Quiet; go test ./pkg/wshrpc/wshserver -run 'TestReplyCompleteMatrix|TestReplySettled' -count=1"` → `ok`
+- [ ] `go test ./pkg/wshrpc/wshserver ./pkg/agentcontrol ./pkg/agentmcp ./cmd/wsh/cmd -count=1` → `ok`
+- [ ] `go build ./... && echo BUILD_OK` → `BUILD_OK`
+- [ ] `go test ./pkg/wshrpc/wshserver -run 'TestReplyCompleteMatrix|TestReplySettled' -count=1` → `ok`
 
 ## 记录
+
+- 2026-12-08（macOS 复核收口）：powershell 包装改裸 go 命令（POSIX）；`agent-roundtrip` 真机台
+  移出判据归 G7——历史证据已在（2026-11-21 真机 12/12，台账 note 可查），不重跑。
 
 - 2026-11-21 建包（arch）。门链 G1(H)/G2/G5/G6(H)/G7(H)。
 - 规划三件套：`.trellis/tasks/11-21-agent-roundtrip/{prd,design,implement}.md`。

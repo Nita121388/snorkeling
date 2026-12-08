@@ -1,0 +1,22 @@
+# N-1127-perf-tab-queue-decouple 红证（G2）
+
+工作项：动作队列与 wave-ready 解耦（后置，带开关）。
+做法：把 `emain/emain-window.ts` 的挂起槽位策略临时还原为旧实现（`actionQueue[1] = entry` 无条件覆盖），
+跑 `npx vitest run emain/emain-window-queue-decouple.test.ts --pool=threads`。
+
+## 结果（红）
+
+```
+ × emain/emain-window-queue-decouple.test.ts > action queue 槽位策略（顺序锁：不得吞掉挂起动作） > 挂起的 closetab 不会被随后的 switchtab 点击覆盖丢弃
+ × emain/emain-window-queue-decouple.test.ts > action queue 槽位策略（顺序锁：不得吞掉挂起动作） > 挂起的 createtab / switchworkspace 同样不被 switchtab 吞掉
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  emain/emain-window-queue-decouple.test.ts > 挂起的 closetab 不会被随后的 switchtab 点击覆盖丢弃
+ FAIL  emain/emain-window-queue-decouple.test.ts > 挂起的 createtab / switchworkspace 同样不被 switchtab 吞掉
+      Tests  2 failed | 2 passed (4)
+```
+
+## 说明
+
+旧实现 `if (actionQueue.length >= 2) actionQueue[1] = entry` 会把挂起的 closetab / createtab /
+switchworkspace 静默覆盖掉 —— 这是用户可见的「点了关闭/新建没反应」真 bug，不只是排队策略问题。
+解耦实现后同一套用例 4/4 绿。

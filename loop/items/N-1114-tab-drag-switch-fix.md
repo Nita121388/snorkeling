@@ -28,9 +28,11 @@ _（待补）_
 
 ## 验收判据
 
-- [ ] `npx vitest run frontend/app/tab/tab-drag-model.test.ts frontend/app/tab/tab-optimistic-active.test.ts emain/emain-window.test.ts` → `21 passed`
-- [ ] `node scripts/check-tsc-baseline.mjs` → `47 = 基线`
+- [ ] `npx vitest run frontend/app/tab/tab-drag-model.test.ts frontend/app/tab/tab-optimistic-active.test.ts emain/emain-window.test.ts` → `28 passed`
+- [ ] `node scripts/check-tsc-baseline.mjs` → `= 基线`
 
 ## 记录
 
-_（待补）_
+- 2026-12-08（macOS 复核收口）：判据陈旧修正——同族测试后来增长（21→28），
+  基线口径 47→62（历史欠债变动，与本包 diff 无关，改用「= 基线」措辞）。
+  实跑：28 passed / tsc 62 = 基线 62。

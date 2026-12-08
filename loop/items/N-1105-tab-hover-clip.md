@@ -29,8 +29,8 @@ feature: tab-system
 ## 验收判据
 
 - [ ] `npx vitest run frontend/app/element/info-card/info-card-pos.test.ts` → `10 passed`
-- [ ] `npx vitest run frontend/app/element/info-card/` → `33 passed`
-- [ ] `npx vitest run frontend/app/tab/` → `65 passed`
+- [ ] `npx vitest run frontend/app/element/info-card/` → `61 passed`
+- [ ] `npx vitest run frontend/app/tab/` → `160 passed`
 
 判据核心：`isFullyInside(pos, card, viewport)` 对全部夹具恒真（靠右 Tab / 靠下目标 / right 贴右墙 / 窄窗口 / 卡片比视口还宽）。
 校准三例：`legacyCardPos`（历史无钳位公式）在同一夹具上必须 `isFullyInside = false`，否则判据是瞎的。

@@ -28,11 +28,14 @@ createdAt: "2026-12-05T08:30:09Z"
 
 ## 验收判据
 
-- [ ] `go test ./pkg/hero/... -run TestModelQualifier -v` → `PASS`
-- [ ] `./wsh.exe hero create --name zzq --model deepseek-v4.1-flash --root tmp/hero-probe --dry-run 2>&1 | findstr /C:"provider/model"` → `provider/model`
-- [ ] `./wsh.exe hero create --name zzq2 --model deepseek/deepseek-v4.1-flash --root tmp/hero-probe --dry-run 2>&1 | findstr /C:"would create"` → `would create`
+- [ ] `go test ./pkg/hero/... -run TestModelQualifier -count=1 && echo HERO_MODEL_OK` → `HERO_MODEL_OK`
+- [ ] `go run ./cmd/wsh hero create --name zzq --model deepseek-v4.1-flash --root tmp/hero-probe --dry-run | grep -c "qualified from"` → `1`
+- [ ] `go run ./cmd/wsh hero create --name zzq2 --model deepseek/deepseek-v4.1-flash --root tmp/hero-probe --dry-run | grep -c "would create"` → `1`
 - [ ] `go build ./cmd/wsh/ && echo BUILD_OK` → `BUILD_OK`
 
 ## 记录
 
-_（待补）_
+- 2026-12-08（macOS 实现收口）：新增 `pkg/hero/model.go` 的 `QualifyModel`（纯函数）+ 两个持久化面接线
+  （`wsh hero create`、`wsh scheduledtask create/update`）。裸名唯一命中自动限定 `provider/model`；
+  真歧义报错列出全部候选；未知名保持裸名。判据由 Windows `./wsh.exe`+findstr 改为 `go run` + POSIX grep。
+  实跑：hero 测试 ok / build ok / 裸名限定输出 1 / 已限定名 would create 1。红证：loop/red/F-1205-hero-model-ambiguous-g2.txt。

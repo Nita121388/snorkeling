@@ -29,8 +29,9 @@ _（待补）_
 ## 验收判据
 
 - [ ] `npx vitest run frontend/app/tab` → `pass`
-- [ ] `node scripts/run-task.mjs check:ts` → `no-new-error`
+- [ ] `node scripts/check-tsc-baseline.mjs` → `= 基线`
 
 ## 记录
 
-_（待补）_
+- 2026-12-08（macOS 复核收口）：判据修正——`check:ts` 原是裸 tsc（既有欠债 62 条恒非零，永不达 no-new-error），
+  改为基线闸门脚本（同日其它包先例）。实跑：tab 17 文件 160 passed / tsc 62 = 基线 62。

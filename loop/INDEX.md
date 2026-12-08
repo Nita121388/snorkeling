@@ -2,7 +2,7 @@
 
 # 工作项索引
 
-> 生成于 2026-12-08T08:23:04Z · 真相源 `loop/items/*.md`（人写）+ `loop/gates.json`（机器写）
+> 生成于 2026-12-08T13:04:10Z · 真相源 `loop/items/*.md`（人写）+ `loop/gates.json`（机器写）
 
 ## P0（16）
 
@@ -36,7 +36,7 @@
 - [x] `N-1118-detail-scope-threading` — 会话详情弹窗/详情块丢失 connection 与 origin，Detail 回落本机 manager · bug · self · 门已清
 - [x] `N-1118-header-note-origin` — 标题缓存缺 origin 维度：外部 dump 会话的 Header 退化为 Session Details，写操作落错库 · bug · self · 门已清
 - [x] `N-1118-resolve-exact-id` — 会话定位的 id 前缀匹配：唯一命中时静默返回另一个会话 · bug · self · 门已清
-- [ ] `N-1120-aisessions-detail-binding-mismatch` — AI 会话详情块绑定错位：打开的详情常常不是列表里点的那一行 · bug · self · 器具（G2）待办
+- [ ] `N-1120-aisessions-detail-binding-mismatch` — AI 会话详情块绑定错位：打开的详情常常不是列表里点的那一行 · bug · self · 门已清
 - [ ] `N-1120-fsmonitor-no-daemon` — 内部 git 调用禁用 fsmonitor 常驻 daemon（三处收口） · fix-small · self · 门已清
 - [ ] `N-1120-wsh-session-emoji-unwired` — wsh CLI 接线 bug：session emoji 命令组不可达（init() 漏 AddCommand） · bug · self · 门已清
 - [ ] `N-1124-agent-cmd-resolve2` — Agent 块本机启动命令解析：GUI 裸 PATH 下 opencode 找不到命令（11-24-agent-local-cmd-resolve） · fix-small · self · 门已清
@@ -51,7 +51,7 @@
 - [ ] `N-1207-inlinetab-dropdown-shrink-v2` — 修复 Tab 化 Block 更多/＋菜单溢出时行高被 Flex 压矮（补 flex-shrink: 0） · bug · self · 门已清
 - [ ] `N-1207-overview-add-agent-image-paste-r2` — 修复：Overview「＋新建 Agent」编辑框不支持粘贴图片（漏接 11-24 R9 粘贴管线） · fix-small · self · 门已清
 - [ ] `N-1208-pi-error-hook-and-reply` — pi 运行期报错精准识别 + 持久 hook 槽 error（防洗白）+ waitForReply 终态早返回 · bug · internal · 门已清
-- [ ] `N-1208-pi-update-banner-false-gate` — agentgate: 修复 pi 更新通知横幅与无冷启动 hook 导致的误挂起及已就绪块二次扫描 · bug · user · 门已清
+- [ ] `N-1208-pi-update-banner-false-gate` — agentgate: 修复 pi 更新通知横幅与无冷启动 hook 导致的误挂起及已就绪块二次扫描 · bug · self · 门已清
 - [ ] `F-1107-commontext-sync-meta` — Common Text 同步元数据：createdBy/origin/rev/deletedat + 迁移 + 过滤 · feature · self · 需求（G1）待办
 - [ ] `F-1109-commontext-sync-watermark` — Common Text 条目级同步水位：区分已同步/待上传 + 增量推送 + 墓碑 · arch · self · 方案（G6）待办
 - [ ] `F-1111-agent-property-scope` — Agent 卡片属性：范围三选一 + 表单美化 + 外部操作支持 · feature · self · 门已清
@@ -96,23 +96,23 @@
 - [ ] `F-1121-agent-roundtrip` — ACS：agent roundtrip（send --wait-reply 等回合完成收回复）+ session wait · arch · self · 方案（G6）待办
 - [ ] `F-1113-persona-journal-r1` — A6 journal 写入器 + 提议制记忆 + 蒸馏（含回滚） · feature · self · 门已清
 - [ ] `F-1113-persona-relocate-r1` — A5.5 rootdir 设置 + relocate + journal 轮转 + 容量三项 · feature · self · 门已清
-- [ ] `N-1119-prop-ui-add-option` — UI 属性新值自动追加候选（select/status/multi_select，scope 门禁） · fix-small · self · 器具（G2）待办
+- [ ] `N-1119-prop-ui-add-option` — UI 属性新值自动追加候选（select/status/multi_select，scope 门禁） · fix-small · self · 门已清
 - [ ] `F-1113-persona-roster-r1` — A4 人设名册 Block persona://（列表/详情 + 登场复用） · feature · self · 门已清
 - [ ] `N-1119-scheduled-task-agent` — 定时任务 agent 化：CLI/MCP 创建 + headless/建块双模式 + 启动补跑 · feature · self · 需求（G1）待办
 - [ ] `F-1113-persona-create-ui-r2` — A2 创建向导：两步向导 + 三入口 + 同源文件树预览 · feature · self · 门已清
 
-## P2（44）
+## P2（45）
 
 - [ ] `N-1105-queue-failopen` — queue.json 解析失败不再静默清空（回退 last-good 快照） · bug · internal · 门已清
 - [x] `N-1106-agent-tag-catalog` — Agent 卡片标签候选：全局清单 + 计数 · feature · self · 门已清
-- [ ] `F-1205-hero-model-ambiguous` — Hero/定时任务的裸模型名在多 provider 认证下登场直接失败 · bug · self · 器具（G2）待办
+- [ ] `F-1205-hero-model-ambiguous` — Hero/定时任务的裸模型名在多 provider 认证下登场直接失败 · bug · self · 门已清
 - [ ] `N-1117-conn-typeahead-row-rail-r3` — 连接下拉：右栏图标居右对齐 + hover 一键复制 + 使用次数排序 + 打开时加载骨架 · fix-small · self · 门已清
 - [ ] `N-1124-overview-agent-fuse` — 看板 agent 卡与列表融合：会话方块条共用组件 + 移除恢复 icon · fix-small · internal · 门已清
 - [ ] `N-1124-schedtask-entry-fix` — 定时任务入口回归右侧 widget + 弹窗版式对齐 CommonText（11-24-schedtask-entry-fix） · fix-small · self · 门已清
 - [ ] `N-1127-perf-codex-capture-poll` — Wave 3-1d: Codex 会话捕捉 29 分钟轮询每次重读解析全部 rollout jsonl → 退出取消 + mtime 缓存 · bug · self · 器具（G2）待办
 - [ ] `N-1127-perf-pty-output-batch` — Wave 3-1c: PTY 4KB read 直发 base64 广播 → 32KB 缓冲 + 4-8ms 合批 · bug · self · 器具（G2）待办
-- [ ] `N-1127-perf-tab-queue-decouple` — 冷切 Tab 队列解耦：先锁 6 项竞态单测，再开 action-queue / wave-ready 解耦开关（可回滚） · bug · self · 器具（G2）待办
-- [ ] `N-1127-perf-vcs-git-fanout` — Wave 3-1e: VCS 单仓 5-8 次串行 git 进程 + .git 内试探 svn info → 合并 porcelain=2 --branch + 并发池 + 跳过 svn · bug · self · 器具（G2）待办
+- [ ] `N-1127-perf-tab-queue-decouple` — 冷切 Tab 队列解耦：先锁 6 项竞态单测，再开 action-queue / wave-ready 解耦开关（可回滚） · bug · self · 门已清
+- [ ] `N-1127-perf-vcs-git-fanout` — Wave 3-1e: VCS 单仓 5-8 次串行 git 进程 + .git 内试探 svn info → 合并 porcelain=2 --branch + 并发池 + 跳过 svn · bug · self · 门已清
 - [ ] `N-1127-perf-w3-1b-remote-sysinfo` — Wave 3-1b: 远端 sysinfo 订阅状态转发 RPC（main → connserver，砍掉远端每秒无条件采集） · bug · self · 器具（G2）待办
 - [ ] `N-1206-connmonitor-activity-clock` — 修复既有红：MakeConnMonitor 创建时不初始化活动时钟（测试契约与实现不一致） · bug · self · 门已清
 - [x] `F-1118-hero-header-display` — Hero Block Header 显示 Hero 名而非据点哈希路径 · bug · self · 门已清
@@ -143,6 +143,7 @@
 - [ ] `N-1201-emoji-alias-surface` — Emoji 搜索词外部可写：aliases 后端化 + wsh emoji alias + MCP 四工具 + 前端换源迁移 · feature · self · 门已清
 - [ ] `N-1208-agent-error-message-ui` — agent 报错原文透出：chip tooltip + Overview 报错卡片一行摘要 + reply-agent-error 映射 · bug · internal · 门已清
 - [ ] `N-1208-agentjoin-inline-tab` — 外部 agent 建块接入内联 Tab 组（--join <blockid>） · feature · self · 门已清
+- [ ] `N-1208-hero-widget-modal` — Hero widget 点击改为名册弹窗（CommonText 同款 chrome） · feature · self · 需求（G1）待办
 - [ ] `N-1208-tab-fit-height` — Tab 收口：宽度按名字实测 + 药丸/图标统一 24px 高 · bug · self · 门已清
 - [ ] `F-1109-agent-block-launch` — Agent Block 程序化创建：wsh agent launch + MCP 工具 · feature · internal · 需求（G1）待办
 - [ ] `F-1118-agent-block-send` — Agent Block 发送文本：wsh agent send + launch --send + TUI 就绪判定 · feature · internal · 需求（G1）待办

@@ -28,11 +28,12 @@ _（待补）_
 
 ## 验收判据
 
-- [ ] `npx vitest run frontend/app/session-overview/overview-tab-groups.test.ts frontend/app/store/wos-prime.test.ts` → `11 passed`
-- [ ] `npx vitest run frontend/app/session-overview` → `258 passed`
-- [ ] `node scripts/verify/index.mjs --area overview-ux` → `10/10`
-- [ ] `cmd /c "node scripts/i18n/check-parity.mjs >nul 2>&1 && echo PARITY_OK"` → `PARITY_OK`
+- [ ] `npx vitest run frontend/app/session-overview/overview-tab-groups.test.ts frontend/app/store/wos-prime.test.ts` → `17 passed`
+- [ ] `npx vitest run frontend/app/session-overview` → `415 passed`
+- [ ] `node scripts/i18n/check-parity.mjs && echo PARITY_OK` → `PARITY_OK`
 
 ## 记录
 
-_（待补）_
+- 2026-12-08（macOS 复核收口）：判据陈旧修正——同族测试后来增长（11→17 / 258→415）；
+  `overview-ux` 真机台（原判据第 3 行）移出，归 G7 真机验收（nita 指示本机不跑真机）；
+  Windows `cmd /c` 包装改 POSIX。实跑：17 passed / 415 passed / parity diff 0。

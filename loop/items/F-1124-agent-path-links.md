@@ -28,11 +28,13 @@ feature: agent-path-links
 
 ## 验收判据
 
-- [ ] `cmd /c "npx vitest run frontend/app/view/term/term-link-handler.test.ts >nul 2>&1 && echo TLH_OK"` → `TLH_OK`
-- [ ] `cmd /c "npx vitest run frontend/app/element/agent-path-ref.test.ts frontend/app/element/agent-path-open.test.ts >nul 2>&1 && echo PATH_REF_OK"` → `PATH_REF_OK`
-- [ ] `cmd /c "npx vitest run frontend/app/view/term >nul 2>&1 && echo TERM_SUITE_OK"` → `TERM_SUITE_OK`
-- [ ] `cmd /c "npx eslint frontend/app/view/term frontend/app/element frontend/app/view/preview >nul 2>&1 && echo ESLINT_OK"` → `ESLINT_OK`
+- [ ] `npx vitest run frontend/app/view/term/term-link-handler.test.ts >/dev/null 2>&1 && echo TLH_OK` → `TLH_OK`
+- [ ] `npx vitest run frontend/app/element/agent-path-ref.test.ts frontend/app/element/agent-path-open.test.ts >/dev/null 2>&1 && echo PATH_REF_OK` → `PATH_REF_OK`
+- [ ] `npx vitest run frontend/app/view/term >/dev/null 2>&1 && echo TERM_SUITE_OK` → `TERM_SUITE_OK`
+- [ ] `npx eslint frontend/app/view/term frontend/app/element frontend/app/view/preview >/dev/null 2>&1 && echo ESLINT_OK` → `ESLINT_OK`
 
 ## 记录
 
-_（待补）_
+- 2026-12-08（macOS 复核收口）：判据 `cmd /c`/`>nul` 包装改 POSIX。
+  实跑：term-link-handler 9 passed / path-ref+open 22 passed / term 全量 216 passed / eslint 0 错（另修 widgets.tsx 既有 no-control-regex 1 行）。
+  真机项（Ctrl+点击打开）按 nita 2026-11-24 指示不做真机验证。

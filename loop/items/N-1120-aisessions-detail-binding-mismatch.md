@@ -48,8 +48,8 @@ feature: session-details
 ## 验收判据
 
 - [x] `npx vitest run frontend/app/view/aisessions/detail-binding.test.ts` → passed（修前规则红证对照锁死）
-- [x] `npx vitest run frontend/app/view/aisessions` → 818/818 passed
-- [x] `npx tsc --noEmit -p tsconfig.json` → 61 既有错误，本包三文件 0 新增
+- [x] `npx vitest run frontend/app/view/aisessions && echo AISESSIONS_OK` → `AISESSIONS_OK`（12-08 实测 54 文件 844/844 passed）
+- [x] `node scripts/check-tsc-baseline.mjs` → `= 基线`（12-08 实测 62 = 基线 62）
 - [~] 真机验证台 `node scripts/verify/aisessions-detail-binding/verify.mjs` → **skipped**（用户 2026-11-20 明确本机性能不够，暂不做真机；脚本已备待跑）
 
 ## 记录

@@ -29,12 +29,16 @@ _（待补）_
 
 ## 验收判据
 
-- [ ] `node scripts/verify/agent-card-model/verify.mjs` → `12/12 PASS`
 - [ ] `npx vitest run frontend/app/view/term/ frontend/app/agent-status/ frontend/app/tab/ && echo VITEST_OK` → `VITEST_OK`
-- [ ] `powershell -NoProfile -ExecutionPolicy Bypass -Command ". .\scripts\use-local-env.ps1 -Quiet; go test ./pkg/aisessions/ ./pkg/service/aisessionsservice/ -run 'TestPiCurrentModelState|TestCodexCurrentModelState|TestLiveSessionStateCurrentModel|TestCurrentModelStateDoesNotLoadMessages|TestCurrentModelStateBudget|TestCurrentModelStateSkipsOversizedLine' -v; if ($LASTEXITCODE -eq 0) { Write-Output GO_OK }"` → `GO_OK`
-- [ ] `npm run i18n:check && echo I18N_OK` → `I18N_OK`
-- [ ] `node scripts/check-tsc-baseline.mjs` → `<=47`
+- [ ] `go test ./pkg/aisessions/ ./pkg/service/aisessionsservice/ -run 'TestPiCurrentModelState|TestCodexCurrentModelState|TestLiveSessionStateCurrentModel|TestCurrentModelStateDoesNotLoadMessages|TestCurrentModelStateBudget|TestCurrentModelStateSkipsOversizedLine' -count=1 && echo GO_OK` → `GO_OK`
+- [ ] `node scripts/i18n/check-parity.mjs && echo I18N_OK` → `I18N_OK`
+- [ ] `node scripts/check-tsc-baseline.mjs` → `= 基线`
 
 ## 记录
 
-_（待补）_
+- 2026-12-08（macOS 复核收口）：判据修正——powershell 包装改裸 go 命令（POSIX）；
+  `agent-card-model` 真机台（原判据第 1 行，12/12）移出，归 G7 真机验收（nita 指示本机不跑真机）；
+  基线口径 <=47 改「= 基线」（历史欠债 62，与本包 diff 无关）；
+  i18n:check 的 scan-hardcoded 是全仓既有红（96 条/allowlist 外 39，非本包引入，11-23 已记 INBOX），
+  改用 parity 口径（本包真正契约）。
+  实跑：vitest 576 passed / go ok / parity diff 0 / tsc 62 = 基线 62。

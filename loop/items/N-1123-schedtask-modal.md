@@ -35,4 +35,4 @@ feature: scheduled-task-modal
 
 ## 记录
 
-_（待补）_
+- 2026-12-08（macOS 复核收口）：修 modal-size.ts 无效 eslint-disable（react-hooks 规则集不存在，hero-widget-modal 批引入）；实跑 eslint 0 错 / modals 114 passed（含 scheduledtask-modal）/ parity diff 0。

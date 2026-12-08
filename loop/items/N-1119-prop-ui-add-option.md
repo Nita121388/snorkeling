@@ -26,9 +26,9 @@ nita 2026-11-19 拍板选法 B：仅 agent/global scope 的模板定义追加，
 
 ## 验收判据
 
-- [ ] `npx vitest run frontend/app/view/aisessions/property/` → 全绿（含新增追加单测）
-- [ ] `npx vitest run frontend/app/element/info-card/` → 全绿（schema helpers 共用方回归）
-- [ ] 幂等：重复提交同一新值不重写 settings；session scope 不写模板；模板写失败不阻断值写入
+- [ ] `npx vitest run frontend/app/view/aisessions/property/ && echo PROP_OK` → `PROP_OK`
+- [ ] `npx vitest run frontend/app/element/info-card/ && echo INFO_CARD_OK` → `INFO_CARD_OK`
+- [ ] `npx vitest run frontend/app/view/aisessions/property/property-list-append-option.dom.test.tsx && echo APPEND_OPTION_OK` → `APPEND_OPTION_OK`（幂等：重复新值不重写 settings / session scope 不写模板 / 模板写失败不阻断值写入）
 
 ## 记录
 

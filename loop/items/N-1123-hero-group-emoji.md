@@ -34,4 +34,4 @@ feature: hero-identity
 
 ## 记录
 
-_（待补）_
+- 2026-12-08（macOS 复核收口）：实跑 aisessions 842 passed（含 session-group 4 passed）。

@@ -34,4 +34,4 @@ feature: overview-drag
 
 ## 记录
 
-_（待补）_
+- 2026-12-08（macOS 复核收口）：实跑 session-overview 415 passed（含 overview-board-drag 11 passed）/ 4 文件 eslint 0 错。

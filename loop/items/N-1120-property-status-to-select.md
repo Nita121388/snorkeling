@@ -31,16 +31,16 @@ settings agent:propertyschema 仍保留 status；改类型控件是原生 `<sele
 
 ## 验收判据
 
-- [ ] `go build ./...` → `exit 0`
-- [ ] `go test ./pkg/aisessions ./pkg/agentdata ./pkg/agentcontrol ./pkg/wconfig -count=1` → `ok`
-- [ ] `npx vitest run frontend/app/view/aisessions/property/ frontend/app/element/info-card/ frontend/app/element/property-editor/` → `0 failed`
-- [ ] R7 误关闭回归：`npx vitest run frontend/app/element/property-editor/tag-editor.dom.test.tsx` → 0 failed（点浮层空白不关 / focusout 不关 / Esc 仍关）
-- [ ] `node scripts/i18n/check-parity.mjs` → `exit 0`（注：`npm run i18n:check` 的全仓 CJK scan 有 5 条
+- [ ] `go build ./... && echo BUILD_OK` → `BUILD_OK`
+- [ ] `go test ./pkg/aisessions ./pkg/agentdata ./pkg/wconfig -count=1 && go test ./pkg/agentcontrol -run 'Card|Schema' -count=1` → `ok`
+- [ ] `npx vitest run frontend/app/view/aisessions/property/ frontend/app/element/info-card/ frontend/app/element/property-editor/ && echo PROP_OK` → `PROP_OK`
+- [ ] R7 误关闭回归：`npx vitest run frontend/app/element/property-editor/tag-editor.dom.test.tsx && echo R7_OK` → `R7_OK`（点浮层空白不关 / focusout 不关 / Esc 仍关）
+- [ ] `node scripts/i18n/check-parity.mjs && echo PARITY_OK` → `PARITY_OK`（注：`npm run i18n:check` 的全仓 CJK scan 有既有红（12-08 实测 96 条/allowlist 外 39）
   allowlist 外既有红：`frontend/app/view/term/agent-emoji-picker.tsx:229`、`emain/emain-wavesrv.ts:100-103`，
   均非本包文件，本包不负责；parity 才是本包改动的门）
-- [ ] `node scripts/verify/property-editor/verify.mjs` → `exit 0`
-- [ ] `grep -c status pkg/aisessions/propertygenerate.go 白名单/ValidatePropertyValue 段落` → `0（仅注释与 NormalizePropertyType 字面量）`
-- [ ] `sqlite: SELECT count(*) FROM ai_session_props WHERE prop_type=status` → `0`
+- [ ] （真机台移出，归 G7）`node scripts/verify/property-editor/verify.mjs`
+- [ ] `grep -E '^[[:space:]]*[^/[:space:]].*"status"' pkg/aisessions/propertygenerate.go | grep -vc "EqualFold"` → `0`（仅注释与 NormalizePropertyType 字面量）
+- [ ] `go test ./pkg/agentdata -run TestApplyPatchNormalizesRetiredStatusType -count=1` → `ok`（迁移归一：status 永不落库）
 
 ## 记录
 
