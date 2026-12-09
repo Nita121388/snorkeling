@@ -4,7 +4,7 @@
 import { agentDoneElapsedMs, formatDoneElapsed, isAgentDoneUnread } from "@/app/agent-status/agent-status-done-unread";
 import { ackBumpAtom, agentStatusDoneAckStore } from "@/app/agent-status/agent-status-done-ack-store";
 import { nowMinuteTickAtom } from "@/app/agent-status/agent-status-done-tick";
-import { AgentStatusStore } from "@/app/agent-status/agent-status-store";
+import { AgentStatusStore, agentStatusStoreBumpAtom } from "@/app/agent-status/agent-status-store";
 import type { AgentStatus } from "@/app/agent-status/agent-status-types";
 import { deriveAgentStatusView, type AgentStatusView } from "@/app/agent-status/agent-status-view";
 import { isAgentStatusUnread, normalizeTimeMs, type AgentStatusFp } from "@/app/agent-status/agent-status-unread";
@@ -365,6 +365,10 @@ export function getTabAgentStatusDotsAtom(tabId: string): Atom<TabAgentStatusDot
         // Reading ackedFpAtom here creates the dependency so any write to it
         // (markAgentStatusAcked) invalidates and re-renders this derived atom.
         get(overview.agentStatusAckedFpAtom);
+        // N-1210: 订阅 store 侧「entry 诞生/消亡」信号。聚合 atom 用 peek 只偷看已 acquire 的
+        // entry，若某个 block 是在本 atom 首次派生之后才被 acquire（新建 agent / 非激活 tab 的
+        // inline 子 block），没有这条依赖就永不重派生 → 该 agent 在 Tab 栏永久缺员。
+        get(agentStatusStoreBumpAtom);
         const dots = collectBlockDots(get, blockIds, ackedFpMap, doneAckedAtMap);
         // 仅在有 D/S 点亮时才订阅 nowMinuteTickAtom — 不必让无点亮的 tab 跟着分钟刷新空跑.
         // 把 get 放在后面, 没有产生 D/S 的就跳过这次订阅, 减少无谓 rederive.
@@ -405,6 +409,9 @@ export function getTabAgentStatusEntriesAtom(tabId: string): Atom<TabAgentStatus
         const doneAckedAtMap = get(agentStatusDoneAckStore.doneAckedAtAtom) ?? {};
         get(ackBumpAtom);
         get(overview.agentStatusAckedFpAtom);
+        // N-1210: 同上，entries 是 B / C / G 三个展示面的数据源，缺了这条依赖
+        // 后 acquire 的 agent 永远不会出现在头像栈 / 状态轨 / +N 计数里。
+        get(agentStatusStoreBumpAtom);
 
         const expanded = expandBlockIdsWithSubblocks(get, blockIds);
         const entries: TabAgentStatusEntry[] = [];

@@ -35,6 +35,26 @@ type StatusEntry = {
 
 const TEARDOWN_DELAY_MS = 0;
 
+/**
+ * Store 级唤醒信号：只在「entry 诞生 / 消亡」时 bump，不携带数据。
+ *
+ * 背景 (N-1210-tab-agent-entries-subscribe-gap): Tab 栏的聚合 atom 用
+ * `peekPresentedStatusAtom()` 只偷看已 acquire 的 entry，不创建订阅。新建 Agent 的时序是
+ * 「block 进 tab.blockids → 聚合 atom 先派生（peek=null 跳过）→ workspace hook 后 acquire」。
+ * 此时聚合 atom 对 store 内部那只 status atom 没有任何依赖，永不重派生 → 该 agent 在 Tab 栏
+ * 长期缺员，只能靠切 Tab / 分钟 tick 等巧合捞回。
+ *
+ * 聚合 atom `get()` 本 atom 后，entry 诞生/消亡会强制它重派生一次：诞生那次 peek 拿到
+ * presented atom 并把依赖建立起来，之后状态写入自然能推动；消亡那次让已关闭 block 的
+ * 展示项及时消失。bump 只发生在 acquire / teardown，每个 block 生命周期至多 2 次，
+ * 不构成高频重派生。
+ */
+export const agentStatusStoreBumpAtom = atom(0);
+
+function bumpAgentStatusStore(): void {
+    globalStore.set(agentStatusStoreBumpAtom, (previous) => previous + 1);
+}
+
 export class AgentStatusStore {
     private static instance: AgentStatusStore | null = null;
     private entries = new Map<string, StatusEntry>();
@@ -145,6 +165,9 @@ export class AgentStatusStore {
             unsubscribe,
             teardownTimer: null,
         });
+        // 唤醒被动聚合方（Tab 栏头像栈 / 状态轨 / +N）：它们首次派生时还没人 acquire，
+        // 读到的是 null 且没建立订阅；entry 诞生这一下是它们唯一能拿到 presented atom 的时机。
+        bumpAgentStatusStore();
         return { raw: statusAtom, presented: presentedAtom };
     }
 
@@ -184,6 +207,8 @@ export class AgentStatusStore {
                 }
                 current.unsubscribe();
                 this.entries.delete(blockId);
+                // 消亡同样要唤醒：否则已删除 entry 的展示项会滞留在聚合结果里。
+                bumpAgentStatusStore();
             }, TEARDOWN_DELAY_MS);
         }
     }

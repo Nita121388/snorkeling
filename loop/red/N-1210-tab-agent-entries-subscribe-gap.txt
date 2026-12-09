@@ -1,0 +1,6 @@
+   → expected [] to deeply equal [ 'a', 'b' ]
+   → expected [] to deeply equal [ [ 'c', 'R' ] ]
+   → expected [] to deeply equal [ 'd' ]
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected [] to deeply equal [ 'a', 'b' ]
+AssertionError: expected [] to deeply equal [ [ 'c', 'R' ] ]

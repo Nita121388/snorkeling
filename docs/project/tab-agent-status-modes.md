@@ -20,6 +20,7 @@ App Tab 可显示 Tab 内每个 Agent 的状态。右键任意 Tab →「Agent �
 - 非 Agent Block 不进入状态编码，即使 store 有 fallback 状态。
 - inline 子 Block 与顶层 Block 使用同一展开规则。
 - ack 只把状态降为 seen，不删除 Agent。
+- 后 acquire 的 block 由 store 唤醒：聚合 atom 首次派生时若 block 尚未被 acquire（peek 返回 null），依赖 `agentStatusStoreBumpAtom` 在 entry 诞生/消亡时强制重派生，保证新建 Agent 在首个状态到达后进入 Tab 状态编码，且关闭后及时消失（N-1210 回归锁：`agent-status-tab-aggregate-late-acquire.test.ts`）。
 - working 显示不等于未阅；旧「未阅强制可见」逻辑保持不变。
 - 水平 Tab 仍保持 100–130px，不改变拖拽和布局模型。
 - 颜色不是唯一信号：头像有 tooltip / aria-label，轨段有状态属性，悬浮卡有完整文字。
