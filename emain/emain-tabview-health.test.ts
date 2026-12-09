@@ -354,4 +354,9 @@ describe("后台节流稳定性（禁止运行时动态翻转，防止 146 闪�
 
         expect(view.webContents.setBackgroundThrottling).not.toHaveBeenCalledWith(true);
     });
+
+    it("WaveTabView 构造期不得调用 setBackgroundThrottling(false)（保持默认节流，防止 AMD 核显整窗反复闪黑）", () => {
+        const view = makeTab("tab-ctor-throttle");
+        expect(view.webContents.setBackgroundThrottling).not.toHaveBeenCalled();
+    });
 });

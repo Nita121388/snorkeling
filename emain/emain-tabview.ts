@@ -183,9 +183,9 @@ export class WaveTabView extends WebContentsView {
         this.waveReadyPromise.catch(() => {});
         const wcId = this.webContents.id;
         wcIdToWaveTabMap.set(wcId, this);
-        // 初始化期（含热备预热）关闭后台节流：高负载下被节流的离屏 tabview init
-        // 实测会飙到 22s~71s（E3），节流只该发生在闲置之后
-        this.setBackgroundThrottling(false);
+        // 保持 Chromium 默认后台节流（true），不调用 setBackgroundThrottling(false)：
+        // 146/147 实测关闭后台节流会激活 Electron disable_hidden.patch 并让多个离屏
+        // WebContentsView 在核显上抢占合成器，导致停留页面时整窗反复黑一下恢复。
         if (isDevVite) {
             // dev workaround: on some Windows machines Chromium fails to resolve `localhost` (DNS err vs ::1 / DoH),
             // causing appMain to crash with ERR_NAME_NOT_RESOLVED. Force IPv4 loopback so no DNS is involved.

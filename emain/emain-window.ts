@@ -759,8 +759,7 @@ export class WaveBrowserWindow extends BaseWindow {
     private async initializeTab(tabView: WaveTabView, primaryStartupTab: boolean) {
         const clientId = await getClientId();
         tabView.isInitializing = true;
-        // 初始化期关闭后台节流：被节流的离屏初始化实测会飙到 22s~71s（E3）
-        tabView.setBackgroundThrottling(false);
+        // 保持默认后台节流，不调用 setBackgroundThrottling(false)，避免激活 Electron disable_hidden_ 导致整窗闪黑
         try {
             await this.awaitTabInitStep(tabView.initPromise, "initPromise", tabView.waveTabId);
             if (this.isDestroyed()) {

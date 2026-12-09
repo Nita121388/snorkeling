@@ -1,4 +1,21 @@
-# HANDOFF — 接手必读（2026-12-08 更新）
+# HANDOFF — 接手必读（2026-12-09 更新）
+
+## 2026-12-09 早：彻底移除 `setBackgroundThrottling(false)`，修复 146/147 停留页面时整窗反复黑屏（`N-1209-remove-bg-throttling-off`，prove 2/2 绿，G7 待验收）
+
+> 关联前序：`N-1207-newtab-black-main-v2`（`3e3eb407d`）· `N-1208-tab-flicker-throttling-v3`（`29edeeff0`）。
+
+- **用户真机复现与取证**（`0.0.147` 本机 `waveapp.log` + 进程树实锤）：
+  - 现象：**停在当前页面不动/打字/看输出时，整个 Snorkeling 窗口（含顶部 Tab 栏一起）也会突然黑掉，内部 Agent 仍在正常跑，拖拽/缩放窗口（`SetWindowPosAndSize`）或等待重绘后恢复**。
+  - 进程与日志核查：`08:57:17` 启动的 `0.0.147` 全程 **0 次** `render-process-gone`、**0 次** `child-process-gone`，`--type=gpu-process` 与 2 个活跃 Tab 渲染进程均从未重启；本机显卡为 AMD Radeon(TM) Graphics（1GB 核显，单 Tab 含 13~26 个块/WebGL2 终端）。
+  - 根因：`145` 及更早版本**从未调用过 `setBackgroundThrottling(false)`**；`146` 在 `WaveTabView` 构造期与 `initializeTab` 引入 `setBackgroundThrottling(false)`，`147` 仅移除了动态翻回 `true` 的代码，使所有 `WebContentsView`（含离屏 `(-15000,-15000)` 缓存视图）永久处于 `setBackgroundThrottling(false)`，激活 Electron `disable_hidden.patch`（`RenderWidgetHost::disable_hidden_ = true`）。在 Windows + 1GB 核显多视图合成下触发 Chromium `DelegatedFrameHost` / `FrameEvictor` 帧提交失步（上游 Electron `#42378` / `#50250` 同类症状：DOM 与后端 Agent 存活，仅合成表面停交帧变 `#222222` 黑屏，触发 `setBounds` 缩放后唤醒恢复）。
+  - 注：`146` 对冷 Tab 提速与防死锁的核心收益来自「9.47MB 字体去阻塞 `"ready"` + 离屏就绪再上屏 + 僵尸视图清理 + 15s/5s 硬超时」，完全不依赖 `setBackgroundThrottling(false)`。
+- **改动**：
+  - `emain/emain-tabview.ts`：删除 `WaveTabView` 构造器中的 `this.setBackgroundThrottling(false)`，恢复 `145` 默认节流（`true`）。
+  - `emain/emain-window.ts`：删除 `initializeTab()` 中的 `tabView.setBackgroundThrottling(false)`。
+  - `emain/emain-tabview-health.test.ts` & `emain/emain-window-init-prod.test.ts`：锁死构造期与 `initializeTab` 均不得调用 `setBackgroundThrottling(false)`。
+- **判据 prove 2/2 绿**：`npx vitest run emain/ --pool=threads`（11 文件 108 passed | 6 skipped）/ `node scripts/check-tsc-baseline.mjs`（`62 = 基线 62`）。
+- **红证**：`loop/red/N-1209-remove-bg-throttling-off.txt`（2 failed | 22 passed）。
+- **真机 G7 skipped**（本机性能限制不启动额外 Electron 实例）：待 `0.0.148` 构建后真机观察长时间停留页面 + Agent 输出场景不再整窗黑屏。（若在 `147` 上需立竿见影缓解核显显存压力，可在 `settings.json` 临时设 `"term:disablewebgl": true`，无需重启即时切 DOM 终端渲染。）
 
 ## 2026-12-08 收尾：批量授权 → 验收收口 → 0.0.147
 

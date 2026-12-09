@@ -198,8 +198,8 @@ describe("initializeTab 先离屏、就绪后才上屏", () => {
         expect(boundsAtAttach).toEqual({ x: -15000, y: -15000 });
         expect(view.positionTabOnScreen).not.toHaveBeenCalled();
         expect(view.isInitializing).toBe(true);
-        // 初始化期必须关闭后台节流（否则高负载下 tabview init 会飙到 22s~71s）
-        expect(view.setBackgroundThrottling).toHaveBeenCalledWith(false);
+        // 禁止在 initializeTab 调用 setBackgroundThrottling(false)：会触发 Electron disable_hidden_ 且与核显合成器冲突导致整窗闪黑
+        expect(view.setBackgroundThrottling).not.toHaveBeenCalled();
 
         resolveReady();
         await init;
