@@ -35,6 +35,7 @@ vi.mock("./emain-platform", () => ({
 }));
 vi.mock("./emain-tabview", () => ({
     evictBrokenTabView: vi.fn(),
+    getWaveTabView: vi.fn(),
     getOrCreateWebViewForTab: vi.fn(),
     getWaveTabViewByWebContentsId: vi.fn(),
     WaveTabView: class {},

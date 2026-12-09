@@ -90,6 +90,18 @@ if (unamePlatform === "win32") {
     // 导致视图恢复聚焦或切 Tab 时出现短暂黑屏/空帧
     electronApp.commandLine.appendSwitch("disable-features", "CalculateNativeWinOcclusion");
 }
+// N-1209-perf-tabswitch Pack 1：本地回环绕过系统代理探测。
+// 只追加 <-loopback>（Chromium 含义：跳过 localhost/127.0.0.1），绝不可全局禁用代理 ——
+// <webview> 外网与渲染进程的外部 URL 必须保持系统/Clash 代理行为不变。
+// 背景：系统代理/TUN/WPAD 抖动时 ProxyResolutionService 会把本地回环请求阻塞到 30s。
+{
+    const existingProxyBypass = electronApp.commandLine.getSwitchValue("proxy-bypass-list");
+    if (!existingProxyBypass) {
+        electronApp.commandLine.appendSwitch("proxy-bypass-list", "<-loopback>");
+    } else if (!existingProxyBypass.includes("<-loopback>")) {
+        electronApp.commandLine.appendSwitch("proxy-bypass-list", `${existingProxyBypass};<-loopback>`);
+    }
+}
 
 let confirmQuit = true;
 

@@ -16,6 +16,7 @@
 // 本文件专门覆盖 isDev=false 分支。
 
 const stubs = vi.hoisted(() => ({
+    getWaveTabView: vi.fn(),
     getOrCreateWebViewForTab: vi.fn(),
     getWaveTabViewByWebContentsId: vi.fn(),
     evictBrokenTabView: vi.fn(),
@@ -52,6 +53,7 @@ vi.mock("./emain-platform", () => ({
     unamePlatform: "win32",
 }));
 vi.mock("./emain-tabview", () => ({
+    getWaveTabView: stubs.getWaveTabView,
     getOrCreateWebViewForTab: stubs.getOrCreateWebViewForTab,
     getWaveTabViewByWebContentsId: stubs.getWaveTabViewByWebContentsId,
     evictBrokenTabView: stubs.evictBrokenTabView,
@@ -67,7 +69,12 @@ vi.mock("./updater", () => ({ updater: { status: "idle" } }));
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { evaluateCrashRecovery, ProdInitTimeoutMs, WaveBrowserWindow } from "./emain-window";
+import {
+    evaluateCrashRecovery,
+    ProdInitTimeoutMs,
+    setTabSwitchQueueDecoupleEnabled,
+    WaveBrowserWindow,
+} from "./emain-window";
 
 type AnyWindow = Record<string, any>;
 
@@ -268,6 +275,9 @@ describe("setTabViewIntoWindow 成功前不改写 activeTabView", () => {
 
 describe("processActionQueue 不会因初始化失败锁死", () => {
     it("首个 Tab 初始化超时 → 驱逐 + 重试一次 → 仍失败也不阻塞后续 Tab 切换", async () => {
+        // 本用例锁的是「串行队列不因初始化失败锁死」的语义（解耦开关关闭路径）。
+        // 解耦开关默认开启后，普通 switchtab 在队列里不再等 wave-ready，走 runner。
+        setTabSwitchQueueDecoupleEnabled(false);
         vi.useFakeTimers();
         const win = makeWindowStub();
         win.actionQueue = [
@@ -292,6 +302,7 @@ describe("processActionQueue 不会因初始化失败锁死", () => {
         expect(created.filter((t) => t === "tab-a").length).toBe(2);
         expect(created.filter((t) => t === "tab-b").length).toBe(2);
         expect(stubs.evictBrokenTabView).toHaveBeenCalled();
+        setTabSwitchQueueDecoupleEnabled(true);
     });
 });
 

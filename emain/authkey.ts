@@ -3,10 +3,16 @@
 
 import { ipcMain } from "electron";
 import { getWebServerEndpoint, getWSServerEndpoint } from "../frontend/util/endpoints";
+import { setMainProcessBackendAuthKey } from "../frontend/util/fetchutil";
 
 const AuthKeyHeader = "X-AuthKey";
 export const WaveAuthKeyEnv = "WAVETERM_AUTH_KEY";
 export const AuthKey = crypto.randomUUID();
+
+// N-1209-perf-tabswitch-main-fastpath: 把内存里的 AuthKey 注入 fetchutil，
+// 让主进程直连本地 wavesrv 时跳过 webRequest 跨进程注入（渲染进程仍走
+// onBeforeSendHeaders，两个通道注入同一个值，互不影响）。
+setMainProcessBackendAuthKey(AuthKey);
 
 ipcMain.on("get-auth-key", (event) => {
     event.returnValue = AuthKey;

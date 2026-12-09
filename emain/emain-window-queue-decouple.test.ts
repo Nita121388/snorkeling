@@ -43,6 +43,7 @@ vi.mock("./emain-platform", () => ({
 vi.mock("./emain-tabview", () => ({
     evictBrokenTabView: vi.fn(),
     getOrCreateWebViewForTab: vi.fn(),
+    getWaveTabView: vi.fn(),
     getWaveTabViewByWebContentsId: vi.fn(),
     WaveTabView: class {},
 }));
@@ -54,8 +55,16 @@ vi.mock("./emain-util", () => ({
 vi.mock("./emain-wsh", () => ({ ElectronWshClient: {} }));
 vi.mock("./updater", () => ({ updater: { status: "idle" } }));
 
+import * as tabviewMock from "./emain-tabview";
+import { fireAndForget } from "@/util/util";
+import { WorkspaceService } from "@/app/store/services";
 import {
     WaveBrowserWindow,
+    TABSWITCH_QUEUE_DECOUPLE_ENABLED,
+    WARM_TAB_INSTANT_COMMIT_ENABLED,
+    canInstantCommitWarmTab,
+    isWarmTabInstantCommitEnabled,
+    setWarmTabInstantCommitEnabled,
     decideTabSwitchCommit,
     isTabSwitchPending,
     planQueuedActionInsert,
@@ -214,5 +223,206 @@ describe("initializeTab 消息顺序（竞态 4 主进程侧不变量）", () =>
         await initDone;
         expect(events).toEqual(["position-offscreen", "send:wave-init", "send:fullscreen-change"]);
         expect(tabView.isInitializing).toBe(false);
+    });
+});
+
+// ---------------------------------------------------------------------------
+// N-1209-perf-tabswitch-main-fastpath：热切即时上屏 + 冷切→热切交错竞态锁
+// ---------------------------------------------------------------------------
+
+describe("热切快路径开关与纯判定（canInstantCommitWarmTab）", () => {
+    it("默认开关打开，且可在单测里翻回关闭", () => {
+        expect(TABSWITCH_QUEUE_DECOUPLE_ENABLED).toBe(true);
+        expect(WARM_TAB_INSTANT_COMMIT_ENABLED).toBe(true);
+        expect(isWarmTabInstantCommitEnabled()).toBe(true);
+        setWarmTabInstantCommitEnabled(false);
+        expect(isWarmTabInstantCommitEnabled()).toBe(false);
+        setWarmTabInstantCommitEnabled(true);
+        expect(isWarmTabInstantCommitEnabled()).toBe(true);
+    });
+
+    it("只有健康、已初始化、有 savedInitOpts 且非 primaryStartupTab 的缓存视图才可即时上屏", () => {
+        const warm = { isHealthy: () => true, isInitializing: false, savedInitOpts: { tabId: "t1" } };
+        expect(canInstantCommitWarmTab(warm, false)).toBe(true);
+        expect(canInstantCommitWarmTab(warm, true)).toBe(false);
+        expect(canInstantCommitWarmTab(warm, false, false)).toBe(false);
+        expect(canInstantCommitWarmTab(null, false)).toBe(false);
+        expect(canInstantCommitWarmTab(undefined, false)).toBe(false);
+        expect(canInstantCommitWarmTab({ isHealthy: () => false, isInitializing: false, savedInitOpts: {} }, false)).toBe(
+            false
+        );
+        expect(canInstantCommitWarmTab({ ...warm, isInitializing: true }, false)).toBe(false);
+        expect(canInstantCommitWarmTab({ ...warm, savedInitOpts: null }, false)).toBe(false);
+        expect(canInstantCommitWarmTab({ isInitializing: false, savedInitOpts: {} } as never, false)).toBe(false);
+    });
+});
+
+function makeWarmTabViewStub(tabId: string) {
+    const tabView: any = {
+        waveTabId: tabId,
+        isInitializing: false,
+        isActiveTab: false,
+        savedInitOpts: { tabId },
+        initPromise: Promise.resolve(),
+        waveReadyPromise: Promise.resolve(),
+        isHealthy: () => true,
+        positionTabOffScreen: vi.fn(),
+        destroy: vi.fn(),
+        webContents: { send: vi.fn(), focus: vi.fn(), isFocused: () => false },
+    };
+    return tabView;
+}
+
+function makeRealQueueWindow() {
+    const win: any = Object.create(WaveBrowserWindow.prototype);
+    win.actionQueue = [];
+    win.workspaceId = "ws-1";
+    win.waveWindowId = "win-1";
+    win.switchGen = 0;
+    win.pendingSwitchTabIds = new Set<string>();
+    win.allLoadedTabViews = new Map();
+    win.closedTabIds = new Set<string>();
+    win.activeTabView = null;
+    win.isDestroyed = () => false;
+    win.getContentBounds = () => ({ x: 0, y: 0, width: 800, height: 500 });
+    win.isFullScreen = () => false;
+    // commit 是同步块：单测里用 own property 影子捕获「谁被上屏」，并同步 activeTabView
+    win.commitTabViewIntoWindow = vi.fn((tabView: any) => {
+        win.activeTabView = tabView;
+        win.allLoadedTabViews.set(tabView.waveTabId, tabView);
+        tabView.isActiveTab = true;
+    });
+    return win;
+}
+
+describe("热切即时上屏时序（先 setview 再等 Go 落库）", () => {
+    it("SetActiveTab 未 resolve 时视图已经上屏；resolve 后队列才释放（写入仍串行）", async () => {
+        const win = makeRealQueueWindow();
+        const warm = makeWarmTabViewStub("tab-warm");
+        (tabviewMock.getWaveTabView as any).mockReturnValue(warm);
+
+        let resolveBackend: () => void = () => {};
+        const backendPromise = new Promise<void>((resolve) => {
+            resolveBackend = resolve;
+        });
+        (WorkspaceService as any).SetActiveTab = vi.fn(() => backendPromise);
+
+        const switching = win.setActiveTab("tab-warm", true);
+
+        await new Promise<void>((resolve) => setTimeout(resolve, 20));
+        // 后端还没返回，但视图已经上屏（1~2ms 路径）——这正是 R2 的修复点
+        expect(win.commitTabViewIntoWindow).toHaveBeenCalledTimes(1);
+        expect(win.commitTabViewIntoWindow.mock.calls[0][0]).toBe(warm);
+        // 队列仍占着 [0]：写入顺序与 R9.2 回声去重依赖这个串行槽位
+        expect(win.actionQueue).toHaveLength(1);
+        expect(win.switchGen).toBe(1);
+
+        resolveBackend();
+        await switching;
+        expect(win.actionQueue).toHaveLength(0);
+        expect(win.activeTabView).toBe(warm);
+    });
+
+    it("后端报错不吞掉已上屏的视图（catch 记录后释放队列）", async () => {
+        const win = makeRealQueueWindow();
+        const warm = makeWarmTabViewStub("tab-warm-err");
+        (tabviewMock.getWaveTabView as any).mockReturnValue(warm);
+        (WorkspaceService as any).SetActiveTab = vi.fn(async () => {
+            throw new Error("backend down");
+        });
+
+        await win.setActiveTab("tab-warm-err", true);
+
+        expect(win.commitTabViewIntoWindow).toHaveBeenCalledTimes(1);
+        expect(win.actionQueue).toHaveLength(0);
+        expect(win.activeTabView).toBe(warm);
+    });
+
+    it("不健康 / 初始化中的缓存视图不即时上屏（退回冷切路径）", async () => {
+        const win = makeRealQueueWindow();
+        const unhealthy = makeWarmTabViewStub("tab-sick");
+        unhealthy.isHealthy = () => false;
+        (tabviewMock.getWaveTabView as any).mockReturnValue(unhealthy);
+        (WorkspaceService as any).SetActiveTab = vi.fn(async () => {});
+
+        await win.setActiveTab("tab-sick", false);
+
+        // 快路径必须放弃：没有同步 commit，改走解耦冷切（代次推进 + 进 pending 集合；
+        // fireAndForget 在单测里被 mock 掉，所以到这里就结束）
+        expect(win.commitTabViewIntoWindow).not.toHaveBeenCalled();
+        expect(win.switchGen).toBe(1);
+        expect(win.pendingSwitchTabIds.has("tab-sick")).toBe(true);
+    });
+
+    it("primaryStartupTab 恒走常规路径（首屏必须在窗口 show 前就绪）", async () => {
+        const win = makeRealQueueWindow();
+        const warm = makeWarmTabViewStub("tab-primary");
+        (tabviewMock.getWaveTabView as any).mockReturnValue(warm);
+        (WorkspaceService as any).SetActiveTab = vi.fn(async () => {});
+        (tabviewMock.getOrCreateWebViewForTab as any).mockResolvedValue([warm, true]);
+
+        await win.setActiveTab("tab-primary", true, true);
+
+        expect(tabviewMock.getOrCreateWebViewForTab).toHaveBeenCalled();
+        expect(win.commitTabViewIntoWindow).toHaveBeenCalled();
+    });
+});
+
+describe("冷切→热切交错竞态（核心锁：冷 Tab 不得反抢已切好的热 Tab）", () => {
+    it("先点冷 X 挂起，再点热 A 即时上屏；冷 X 就绪后只被保留离屏，不抢屏", async () => {
+        const win = makeRealQueueWindow();
+        const warmA = makeWarmTabViewStub("tab-a");
+        (tabviewMock.getWaveTabView as any).mockImplementation((tabId: string) =>
+            tabId === "tab-a" ? warmA : undefined
+        );
+
+        const coldX: any = {
+            waveTabId: "tab-x",
+            isInitializing: true,
+            isActiveTab: false,
+            savedInitOpts: null,
+            isHealthy: () => true,
+            positionTabOffScreen: vi.fn(),
+            destroy: vi.fn(),
+            webContents: { send: vi.fn(), focus: vi.fn(), isFocused: () => false },
+        };
+        let resolveColdInit: () => void = () => {};
+        let resolveColdReady: () => void = () => {};
+        coldX.initPromise = new Promise<void>((resolve) => {
+            resolveColdInit = resolve;
+        });
+        coldX.waveReadyPromise = new Promise<void>((resolve) => {
+            resolveColdReady = resolve;
+        });
+        (tabviewMock.getOrCreateWebViewForTab as any).mockResolvedValue([coldX, false]);
+        win.initializeTab = vi.fn(async (tabView: any) => {
+            await tabView.initPromise;
+            await tabView.waveReadyPromise;
+        });
+
+        (WorkspaceService as any).SetActiveTab = vi.fn(async () => {});
+
+        // 1) 冷切：代次 1 的 runner 在队列外等待 wave-ready
+        const genX = ++win.switchGen;
+        win.pendingSwitchTabIds.add("tab-x");
+        const decoupledX = win.runDecoupledTabSwitch("tab-x", genX, false);
+        await new Promise<void>((resolve) => setTimeout(resolve, 10));
+        expect(win.activeTabView).toBeNull();
+
+        // 2) 热切 A：走队列，先上屏（并推进 switchGen 作废旧代次）
+        await win.setActiveTab("tab-a", true);
+        expect(win.activeTabView).toBe(warmA);
+        expect(win.switchGen).toBe(2);
+
+        // 3) 冷 X 就绪：必须判定 superseded → keep-loaded（离屏保留），不能反抢
+        resolveColdInit();
+        resolveColdReady();
+        await decoupledX;
+
+        expect(win.activeTabView).toBe(warmA);
+        expect(coldX.positionTabOffScreen).toHaveBeenCalled();
+        expect(win.allLoadedTabViews.get("tab-x")).toBe(coldX);
+        expect(coldX.isActiveTab).toBe(false);
+        expect(win.pendingSwitchTabIds.has("tab-x")).toBe(false);
     });
 });

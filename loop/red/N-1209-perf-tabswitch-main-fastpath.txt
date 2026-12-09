@@ -1,0 +1,33 @@
+=== vitest (fetchutil + emain queue-decouple) ===
+   → expected false to be true // Object.is equality
+   → expected "spy" to be called 1 times, but got 0 times
+   → expected "spy" to be called 1 times, but got 0 times
+⎯⎯⎯⎯⎯⎯ Failed Tests 12 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  emain/emain-window-queue-decouple.test.ts > 热切快路径开关与纯判定（canInstantCommitWarmTab） > 默认开关打开，且可在单测里翻回关闭
+AssertionError: expected false to be true // Object.is equality
+ FAIL  emain/emain-window-queue-decouple.test.ts > 热切快路径开关与纯判定（canInstantCommitWarmTab） > 只有健康、已初始化、有 savedInitOpts 且非 primaryStartupTab 的缓存视图才可即时上屏
+TypeError: canInstantCommitWarmTab is not a function
+ FAIL  emain/emain-window-queue-decouple.test.ts > 热切即时上屏时序（先 setview 再等 Go 落库） > SetActiveTab 未 resolve 时视图已经上屏；resolve 后队列才释放（写入仍串行）
+AssertionError: expected "spy" to be called 1 times, but got 0 times
+ FAIL  emain/emain-window-queue-decouple.test.ts > 热切即时上屏时序（先 setview 再等 Go 落库） > 后端报错不吞掉已上屏的视图（catch 记录后释放队列）
+AssertionError: expected "spy" to be called 1 times, but got 0 times
+ FAIL  emain/emain-window-queue-decouple.test.ts > 冷切→热切交错竞态（核心锁：冷 Tab 不得反抢已切好的热 Tab） > 先点冷 X 挂起，再点热 A 即时上屏；冷 X 就绪后只被保留离屏，不抢屏
+ FAIL  frontend/util/fetchutil.test.ts > isLocalWaveServerUrl > 只认同源（精确相等或以 / 开头的前缀）
+TypeError: isLocalWaveServerUrl is not a function
+ FAIL  frontend/util/fetchutil.test.ts > fetch() 主进程本地 wavesrv 直连 > 本地 wavesrv URL 走 Node 原生 fetch，自动附带内存 X-AuthKey，不碰 electron.net
+ FAIL  frontend/util/fetchutil.test.ts > fetch() 主进程本地 wavesrv 直连 > 调用方已自带 X-AuthKey 时不覆盖
+ FAIL  frontend/util/fetchutil.test.ts > fetch() 主进程本地 wavesrv 直连 > wavesrv respawn 换端口后动态跟随新 WAVE_SERVER_WEB_ENDPOINT
+ FAIL  frontend/util/fetchutil.test.ts > fetch() 主进程本地 wavesrv 直连 > 外部 URL 仍走 electron.net.fetch（系统 / Clash 代理行为不变）
+ FAIL  frontend/util/fetchutil.test.ts > fetch() 主进程本地 wavesrv 直连 > 开关关闭时本地 wavesrv 也回退 electron.net.fetch
+ FAIL  frontend/util/fetchutil.test.ts > fetch() 主进程本地 wavesrv 直连 > 没有注入 AuthKey 时不走直连（避免 401 静默失败，退回原注入通道）
+TypeError: setMainProcessBackendAuthKey is not a function
+ FAIL  frontend/util/fetchutil.test.ts > fetch() 主进程本地 wavesrv 直连 > 本地 wavesrv URL 走 Node 原生 fetch，自动附带内存 X-AuthKey，不碰 electron.net
+ FAIL  frontend/util/fetchutil.test.ts > fetch() 主进程本地 wavesrv 直连 > 调用方已自带 X-AuthKey 时不覆盖
+ FAIL  frontend/util/fetchutil.test.ts > fetch() 主进程本地 wavesrv 直连 > wavesrv respawn 换端口后动态跟随新 WAVE_SERVER_WEB_ENDPOINT
+
+=== go test ===
+--- FAIL: TestSetActiveTabWritesActiveTabId (0.01s)
+    workspaceservice_test.go:125: expected only workspace updates, got otype="tab" oid="wssvc-tab-2"
+FAIL
+FAIL	github.com/wavetermdev/waveterm/pkg/service/workspaceservice	0.119s
+FAIL

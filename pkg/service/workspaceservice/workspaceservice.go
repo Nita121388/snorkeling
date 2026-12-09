@@ -204,16 +204,11 @@ func (svc *WorkspaceService) SetActiveTab(workspaceId string, tabId string) (wav
 	if err != nil {
 		return nil, fmt.Errorf("error setting active tab: %w", err)
 	}
-	// check all blocks in tab and start controllers (if necessary)
-	tab, err := wstore.DBMustGet[*waveobj.Tab](ctx, tabId)
-	if err != nil {
-		return nil, fmt.Errorf("error getting tab: %w", err)
-	}
-	blockORefs := tab.GetBlockORefs()
-	blocks, err := wstore.DBSelectORefs(ctx, blockORefs)
-	if err != nil {
-		return nil, fmt.Errorf("error getting tab blocks: %w", err)
-	}
+	// N-1209-perf-tabswitch-main-fastpath: 这里曾额外做一次 DBMustGet[Tab] +
+	// DBSelectORefs(全部 blocks)，注释写 "start controllers" 但实际 0 行启动逻辑；
+	// 返回值只被 emain 主进程丢弃（渲染进程只收 wps.Broker 广播的 workspace 变更）。
+	// 在单连接 SQLite（MaxOpenConns(1)）上这等于每次热切白查 13~26 个 Block。
+	// wcore.SetActiveTab 已做过 Tab 存在性校验，这里直接返回本 ctx 的 updates。
 	updates := waveobj.ContextGetUpdatesRtn(ctx)
 	go func() {
 		defer func() {
@@ -221,11 +216,7 @@ func (svc *WorkspaceService) SetActiveTab(workspaceId string, tabId string) (wav
 		}()
 		wps.Broker.SendUpdateEvents(updates)
 	}()
-	var extraUpdates waveobj.UpdatesRtnType
-	extraUpdates = append(extraUpdates, updates...)
-	extraUpdates = append(extraUpdates, waveobj.MakeUpdate(tab))
-	extraUpdates = append(extraUpdates, waveobj.MakeUpdates(blocks)...)
-	return extraUpdates, nil
+	return updates, nil
 }
 
 type CloseTabRtnType struct {

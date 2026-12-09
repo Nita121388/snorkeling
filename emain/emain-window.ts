@@ -22,6 +22,7 @@ import { getElectronAppBasePath, isDev, unamePlatform } from "./emain-platform";
 import {
     evictBrokenTabView,
     getOrCreateWebViewForTab,
+    getWaveTabView,
     getWaveTabViewByWebContentsId,
     WaveTabView,
 } from "./emain-tabview";
@@ -58,8 +59,9 @@ export function evaluateCrashRecovery(history: number[], now: number): { allowed
 //  - activeTabView 互斥改由「切换代次 + 同步提交块」保证（decideTabSwitchCommit）
 //  - R9.2 去重同时看队列与在飞切换（isTabSwitchPending）
 //  - 队列挂起槽位只合并 switchtab→switchtab，不再吞掉 close/create/switchworkspace
-// 默认关闭：关闭时所有路径与现状逐项一致（primaryStartupTab 恒不走解耦路径）。
-export const TABSWITCH_QUEUE_DECOUPLE_ENABLED = false;
+// 默认开启（N-1209-perf-tabswitch-main-fastpath）：冷切不再锁死整窗。
+// 回滚：单常量改 false，所有路径与开关关闭时逐项一致。
+export const TABSWITCH_QUEUE_DECOUPLE_ENABLED = true;
 let tabSwitchQueueDecoupleEnabled = TABSWITCH_QUEUE_DECOUPLE_ENABLED;
 
 export function isTabSwitchQueueDecoupleEnabled(): boolean {
@@ -69,6 +71,45 @@ export function isTabSwitchQueueDecoupleEnabled(): boolean {
 /** 仅测试与灰发用：只影响之后入队/处理的动作 */
 export function setTabSwitchQueueDecoupleEnabled(enabled: boolean): void {
     tabSwitchQueueDecoupleEnabled = enabled;
+}
+
+// —— N-1209-perf-tabswitch Pack 1：热切即时上屏（可回滚开关） ——
+//
+// 背景（0.0.148 实机日志，114 次热切）：命中健康缓存视图时 commitTabViewIntoWindow
+// 只需 1~2ms（p50 = 2ms），却被挡在 `await WorkspaceService.SetActiveTab` 之后：
+// backend 等待 p50 = 35ms，33.3% > 100ms，21.1% > 200ms，峰值 30.8s（代理抖动）。
+//
+// 开启后：命中「健康 + 已初始化 + 有 savedInitOpts + 非 primaryStartupTab」的缓存视图时，
+// 先 ++switchGen（作废在飞的慢冷切，防它稍后就绪时反抢屏幕）+ 同步上屏，
+// 再在队列内串行 await SetActiveTab（保持写入顺序与 R9.2 回声去重）。
+export const WARM_TAB_INSTANT_COMMIT_ENABLED = true;
+let warmTabInstantCommitEnabled = WARM_TAB_INSTANT_COMMIT_ENABLED;
+
+export function isWarmTabInstantCommitEnabled(): boolean {
+    return warmTabInstantCommitEnabled;
+}
+
+/** 仅测试与灰发用 */
+export function setWarmTabInstantCommitEnabled(enabled: boolean): void {
+    warmTabInstantCommitEnabled = enabled;
+}
+
+/** 纯判定：这个缓存视图能不能走热切即时上屏快路径。 */
+export function canInstantCommitWarmTab(
+    tabView: { isHealthy?: () => boolean; isInitializing?: boolean; savedInitOpts?: unknown } | null | undefined,
+    primaryStartupTab: boolean,
+    enabled: boolean = warmTabInstantCommitEnabled
+): boolean {
+    if (!enabled || primaryStartupTab || tabView == null) {
+        return false;
+    }
+    if (typeof tabView.isHealthy !== "function" || !tabView.isHealthy()) {
+        return false;
+    }
+    if (tabView.isInitializing || tabView.savedInitOpts == null) {
+        return false;
+    }
+    return true;
 }
 
 export type WindowOpts = {
@@ -1184,9 +1225,47 @@ export class WaveBrowserWindow extends BaseWindow {
                     case "createtab":
                         tabId = await WorkspaceService.CreateTab(this.workspaceId, null, true);
                         break;
-                    case "switchtab":
+                    case "switchtab": {
                         tabId = entry.tabId;
                         if (this.activeTabView?.waveTabId == tabId) {
+                            continue;
+                        }
+                        // N-1209-perf-tabswitch Pack 1：热切快路径。
+                        // 命中健康已初始化的缓存视图（非 primaryStartupTab）时，视图切换只需 1~2ms，
+                        // 没理由排在 SetActiveTab 后面（实测 backend p50=35ms / 33% >100ms / 峰值 30.8s）。
+                        const warmView = getWaveTabView(tabId);
+                        if (canInstantCommitWarmTab(warmView, Boolean(entry.primaryStartupTab))) {
+                            // 先推进代次：在飞的慢冷切 runner 稍后就绪时会命中
+                            // supersededByNewerSwitch → keep-loaded（离屏保留），绝不反抢屏幕。
+                            ++this.switchGen;
+                            const setViewStart = Date.now();
+                            this.commitTabViewIntoWindow(warmView as WaveTabView, true);
+                            const setViewMs = Date.now() - setViewStart;
+                            // 串行落库：即使在极端情况下后端报错，视图也已经切好，
+                            // 只记录日志并释放队列，不锁死；落库完成前该项仍在 actionQueue[0]，
+                            // isTabSwitchInFlight() 保持 true，R9.2 workspace 回声去重 100% 生效。
+                            if (entry.setInBackend) {
+                                const backendStart = Date.now();
+                                try {
+                                    await WorkspaceService.SetActiveTab(this.workspaceId, tabId);
+                                } catch (e) {
+                                    console.log(
+                                        "[tabswitch] backend SetActiveTab failed after instant commit",
+                                        e?.message ?? e
+                                    );
+                                }
+                                backendMs = Date.now() - backendStart;
+                                if (backendMs > 100) {
+                                    console.log(
+                                        `[tabswitch][SLOW-backend] WorkspaceService.SetActiveTab took ${backendMs}ms, tab=${tabId}`
+                                    );
+                                }
+                            }
+                            const instantTotalMs = Date.now() - entryStart;
+                            console.log(
+                                `[tabswitch] total=${instantTotalMs}ms backend=${backendMs}ms webview=0ms(cache=hit) setview=${setViewMs}ms instant=1 tab=${tabId}`
+                            );
+                            // 跳过下方冷切/常规 getOrCreateWebViewForTab 段
                             continue;
                         }
                         if (entry.setInBackend) {
@@ -1210,6 +1289,7 @@ export class WaveBrowserWindow extends BaseWindow {
                             continue;
                         }
                         break;
+                    }
                     case "closetab": {
                         tabId = entry.tabId;
                         const rtn = await WorkspaceService.CloseTab(this.workspaceId, tabId, true);
