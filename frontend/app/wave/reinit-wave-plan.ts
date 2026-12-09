@@ -117,3 +117,111 @@ export function planWorkspaceTabReload(
     }
     return null;
 }
+
+// ---------------------------------------------------------------------------
+// N-1209-perf-tabswitch-fe-batch-reinit：热切轻量化 + 冷切批量预热的纯决策
+// ---------------------------------------------------------------------------
+
+/** 冷切 initWave：一次批量 GetObjects 预热 Workspace Tabs + 当前页 Blocks。 */
+export const WAVE_INIT_BATCH_PRIME_ENABLED = true;
+
+/** 热切 reinitWave：5 核心对象单批合并 + 2s 未断连短冷却。 */
+export const REINITWAVE_COALESCE_ENABLED = true;
+
+/** 未断连短冷却窗口：窗口内连续热切 0 次 HTTP 对账请求。 */
+export const ReinitRpcCooldownMs = 2000;
+
+/**
+ * 2s 冷却判定：只有「上次对账成功、WS 一直在线、期间没断连重连」时才跳过本次 RPC。
+ * WS 断过/重连过必须重新对账（后端可能重启换端口、对象可能变化）。
+ */
+export function shouldSkipReinitRpc(opts: {
+    now: number;
+    lastSuccessTs: number;
+    wsOpen: boolean;
+    wsReconnectedSinceLast: boolean;
+    cooldownMs?: number;
+    enabled?: boolean;
+}): boolean {
+    const enabled = opts.enabled ?? REINITWAVE_COALESCE_ENABLED;
+    const cooldownMs = opts.cooldownMs ?? ReinitRpcCooldownMs;
+    if (!enabled) {
+        return false;
+    }
+    if (!opts.wsOpen) {
+        return false;
+    }
+    if (opts.wsReconnectedSinceLast) {
+        return false;
+    }
+    if (!(opts.lastSuccessTs > 0)) {
+        return false;
+    }
+    return opts.now - opts.lastSuccessTs < cooldownMs;
+}
+
+/**
+ * 按需重排判定：只有核心对象 version 真变化（或 tabids 变化、或首帧）才值得
+ * 递增 atoms.reinitVersion（每次递增都会触发 TabBar.setSizeAndPosition 同步 DOM 测量）。
+ */
+export function didReinitObjectsChange(
+    prevVersions: ReadonlyMap<string, number>,
+    nextObjects: readonly ({ otype?: string; oid?: string; version?: number } | null | undefined)[],
+    tabIdsChanged: boolean
+): boolean {
+    if (tabIdsChanged) {
+        return true;
+    }
+    if (prevVersions.size === 0) {
+        return true;
+    }
+    for (const obj of nextObjects) {
+        if (obj == null || obj.otype == null || obj.oid == null) {
+            continue;
+        }
+        const key = `${obj.otype}:${obj.oid}`;
+        if (prevVersions.get(key) !== obj.version) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
+ * 冷切 initWave 的一次性预热清单：
+ * - Workspace 全部 tabids + pinnedtabids（去掉初始 tab 自己）的 tab:<id>
+ * - 初始 tab 的全部 block:<id>
+ * 去重、过滤空 id。旧路径是 16 次散装 GetObject("tab:*") + 挂载时 N 次 GetObject("block:*")。
+ */
+export function buildInitWavePrimeORefs(
+    ws: { tabids?: string[]; pinnedtabids?: string[] } | null | undefined,
+    initialTab: { oid?: string; blockids?: string[] } | null | undefined
+): string[] {
+    const orefs: string[] = [];
+    const seen = new Set<string>();
+    const initialTabId = initialTab?.oid;
+    const addORef = (otype: string, id: unknown) => {
+        if (typeof id !== "string" || id === "") {
+            return;
+        }
+        if (otype === "tab" && id === initialTabId) {
+            return;
+        }
+        const oref = `${otype}:${id}`;
+        if (seen.has(oref)) {
+            return;
+        }
+        seen.add(oref);
+        orefs.push(oref);
+    };
+    for (const tabId of ws?.tabids ?? []) {
+        addORef("tab", tabId);
+    }
+    for (const tabId of ws?.pinnedtabids ?? []) {
+        addORef("tab", tabId);
+    }
+    for (const blockId of initialTab?.blockids ?? []) {
+        addORef("block", blockId);
+    }
+    return orefs;
+}

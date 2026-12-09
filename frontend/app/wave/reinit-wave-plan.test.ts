@@ -107,3 +107,102 @@ describe("planWorkspaceTabReload", () => {
         );
     });
 });
+
+// ---------------------------------------------------------------------------
+// N-1209-perf-tabswitch-fe-batch-reinit：热切轻量化的纯决策
+// ---------------------------------------------------------------------------
+
+import {
+    buildInitWavePrimeORefs,
+    didReinitObjectsChange,
+    REINITWAVE_COALESCE_ENABLED,
+    ReinitRpcCooldownMs,
+    shouldSkipReinitRpc,
+    WAVE_INIT_BATCH_PRIME_ENABLED,
+} from "./reinit-wave-plan";
+
+describe("reinitWave 轻量化开关", () => {
+    it("合并对账与冷切批量预热默认开启，冷却窗口 2s", () => {
+        expect(REINITWAVE_COALESCE_ENABLED).toBe(true);
+        expect(WAVE_INIT_BATCH_PRIME_ENABLED).toBe(true);
+        expect(ReinitRpcCooldownMs).toBe(2000);
+    });
+});
+
+describe("shouldSkipReinitRpc（2s 未断连短冷却）", () => {
+    const base = { now: 100_000, lastSuccessTs: 99_000, wsOpen: true, wsReconnectedSinceLast: false };
+
+    it("刚成功过且 WS 一直在线 → 跳过（0 次 HTTP）", () => {
+        expect(shouldSkipReinitRpc(base)).toBe(true);
+    });
+
+    it("超过冷却窗口 → 不跳过", () => {
+        expect(shouldSkipReinitRpc({ ...base, now: 101_500 })).toBe(false);
+    });
+
+    it("WS 断过/重连过 → 不跳过（必须重新对账）", () => {
+        expect(shouldSkipReinitRpc({ ...base, wsReconnectedSinceLast: true })).toBe(false);
+        expect(shouldSkipReinitRpc({ ...base, wsOpen: false })).toBe(false);
+    });
+
+    it("从未成功过（lastSuccessTs=0）或开关关闭 → 不跳过", () => {
+        expect(shouldSkipReinitRpc({ ...base, lastSuccessTs: 0 })).toBe(false);
+        expect(shouldSkipReinitRpc({ ...base, enabled: false })).toBe(false);
+    });
+
+    it("自定义冷却窗口生效", () => {
+        expect(shouldSkipReinitRpc({ ...base, cooldownMs: 500 })).toBe(false);
+        expect(shouldSkipReinitRpc({ ...base, now: 99_400, cooldownMs: 500 })).toBe(true);
+    });
+});
+
+describe("didReinitObjectsChange（按需递增 reinitVersion）", () => {
+    const obj = (otype: string, oid: string, version: number) => ({ otype, oid, version });
+
+    it("prevVersions 为空 → 变化（首帧必须重排一次）", () => {
+        expect(didReinitObjectsChange(new Map(), [obj("tab", "t1", 1)], false)).toBe(true);
+    });
+
+    it("所有版本一致且 tabids 未变 → 不变化（不递增 reinitVersion）", () => {
+        const prev = new Map([
+            ["tab:t1", 3],
+            ["workspace:ws1", 7],
+        ]);
+        expect(
+            didReinitObjectsChange(prev, [obj("tab", "t1", 3), obj("workspace", "ws1", 7)], false)
+        ).toBe(false);
+    });
+
+    it("任一对象 version 变化 → 变化", () => {
+        const prev = new Map([["tab:t1", 3]]);
+        expect(didReinitObjectsChange(prev, [obj("tab", "t1", 4)], false)).toBe(true);
+    });
+
+    it("tabIds 变化 → 变化（即使对象版本没动）", () => {
+        const prev = new Map([["tab:t1", 3]]);
+        expect(didReinitObjectsChange(prev, [obj("tab", "t1", 3)], true)).toBe(true);
+    });
+
+    it("null / undefined 对象被忽略", () => {
+        const prev = new Map([["tab:t1", 3]]);
+        expect(didReinitObjectsChange(prev, [null, undefined, obj("tab", "t1", 3)], false)).toBe(false);
+    });
+});
+
+describe("buildInitWavePrimeORefs（冷切一次性预热）", () => {
+    it("汇总 tabids + pinnedtabids（去掉初始 tab）+ 初始 tab 的全部 block", () => {
+        const orefs = buildInitWavePrimeORefs(
+            { tabids: ["t1", "t2", "t3"], pinnedtabids: ["t9"] },
+            { oid: "t2", blockids: ["b1", "b2"] }
+        );
+        expect(orefs).toEqual(["tab:t1", "tab:t3", "tab:t9", "block:b1", "block:b2"]);
+    });
+
+    it("去重、过滤空 id、缺字段时不炸", () => {
+        expect(
+            buildInitWavePrimeORefs({ tabids: ["t1", "t1", "", null as any], pinnedtabids: ["t1"] }, null)
+        ).toEqual(["tab:t1"]);
+        expect(buildInitWavePrimeORefs(null, null)).toEqual([]);
+        expect(buildInitWavePrimeORefs({}, { blockids: [""] })).toEqual([]);
+    });
+});

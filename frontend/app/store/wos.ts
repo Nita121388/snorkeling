@@ -258,10 +258,14 @@ function createWaveValueObject<T extends WaveObj>(oref: string, shouldFetch: boo
     return wov;
 }
 
-function getWaveObjectValue<T extends WaveObj>(oref: string, createIfMissing = true): WaveObjectValue<T> {
+function getWaveObjectValue<T extends WaveObj>(
+    oref: string,
+    createIfMissing = true,
+    shouldFetch = true
+): WaveObjectValue<T> {
     let wov = waveObjectValueCache.get(oref);
     if (wov === undefined && createIfMissing) {
-        wov = createWaveValueObject(oref, true);
+        wov = createWaveValueObject(oref, shouldFetch);
         waveObjectValueCache.set(oref, wov);
     }
     return wov;
@@ -353,15 +357,23 @@ function updateWaveObject(update: WaveObjUpdate) {
         return;
     }
     const oref = makeORef(update.otype, update.oid);
-    const wov = getWaveObjectValue(oref);
+    // N-1209-perf-tabswitch Pack 2：无效 update 必须在建缓存之前早返回。
+    // 旧写法先 getWaveObjectValue(oref)（createIfMissing 默认 true + shouldFetch 默认 true）→
+    // 未缓存 oref 会 createWaveValueObject(oref, true)，在后台发一次 object.GetObject；
+    // 然后才校验 isValidWaveObj 返回 —— 既发了幽灵请求，又在缓存里留下一个
+    // loading:true 但没有 pendingPromise 的空壳。
+    if (update.updatetype !== "delete" && !isValidWaveObj(update.obj)) {
+        console.log("invalid wave object update", update);
+        return;
+    }
+    // update 路径只写缓存，永不发单件 GetObject：数据已经在手里（
+    // primeWaveObjects 的批量结果 / wps 广播 / RPC updates），懒加载只属于显式读路径。
+    // 旧写法在 prime 之后会对每个未缓存 oref 再发 N 次单件请求（与批量结果重复）。
+    const wov = getWaveObjectValue(oref, true, false);
     if (update.updatetype == "delete") {
         console.log("WaveObj deleted", oref);
         globalStore.set(wov.dataAtom, { value: null, loading: false });
     } else {
-        if (!isValidWaveObj(update.obj)) {
-            console.log("invalid wave object update", update);
-            return;
-        }
         const curValue: WaveObjectDataItemType<WaveObj> = globalStore.get(wov.dataAtom);
         // [ps-recv] trace whether waveobj updates arrive at the client (paired with [ps-publish]/[ps-route] on backend)
         if (pslogEnabled() && update.otype === "block") {

@@ -1,0 +1,35 @@
+=== vitest 4 文件（红测集）===
+ ✓ frontend/app/wave/reinit-wave-plan.test.ts > planWorkspaceTabReload > on：tabids 未变 → null（跳过 N 个 RPC） 0ms
+ ✓ frontend/app/wave/reinit-wave-plan.test.ts > planWorkspaceTabReload > on：tabids 变化 → 返回新 id 列表（逐个 reload） 0ms
+ ✓ frontend/app/wave/reinit-wave-plan.test.ts > planWorkspaceTabReload > on：首帧 prev 为 undefined → 返回当前 id（保持现状语义） 0ms
+ ✓ frontend/app/wave/reinit-wave-plan.test.ts > planWorkspaceTabReload > on：tabids 未变 → reload 调用次数为 0（A3 字面判据） 1ms
+ ✓ frontend/app/wave/reinit-wave-plan.test.ts > planWorkspaceTabReload > on：tabids 变化 → 逐个 reload 0ms
+ ✓ frontend/app/wave/reinit-wave-plan.test.ts > planWorkspaceTabReload > on：空 tabids 与空 prev 相等 → null 0ms
+   → expected undefined to be true // Object.is equality
+ × frontend/app/wave/reinit-wave-plan.test.ts > shouldSkipReinitRpc（2s 未断连短冷却） > 刚成功过且 WS 一直在线 → 跳过（0 次 HTTP） 1ms
+   → (0 , shouldSkipReinitRpc) is not a function
+ × frontend/app/wave/reinit-wave-plan.test.ts > shouldSkipReinitRpc（2s 未断连短冷却） > 超过冷却窗口 → 不跳过 0ms
+   → (0 , shouldSkipReinitRpc) is not a function
+ × frontend/app/wave/reinit-wave-plan.test.ts > shouldSkipReinitRpc（2s 未断连短冷却） > WS 断过/重连过 → 不跳过（必须重新对账） 0ms
+   → (0 , shouldSkipReinitRpc) is not a function
+ × frontend/app/wave/reinit-wave-plan.test.ts > shouldSkipReinitRpc（2s 未断连短冷却） > 从未成功过（lastSuccessTs=0）或开关关闭 → 不跳过 0ms
+   → (0 , shouldSkipReinitRpc) is not a function
+   → (0 , shouldSkipReinitRpc) is not a function
+ × frontend/app/wave/reinit-wave-plan.test.ts > didReinitObjectsChange（按需递增 reinitVersion） > prevVersions 为空 → 变化（首帧必须重排一次） 0ms
+   → (0 , didReinitObjectsChange) is not a function
+ × frontend/app/wave/reinit-wave-plan.test.ts > didReinitObjectsChange（按需递增 reinitVersion） > 所有版本一致且 tabids 未变 → 不变化（不递增 reinitVersion） 0ms
+   → (0 , didReinitObjectsChange) is not a function
+ × frontend/app/wave/reinit-wave-plan.test.ts > didReinitObjectsChange（按需递增 reinitVersion） > 任一对象 version 变化 → 变化 1ms
+   → (0 , didReinitObjectsChange) is not a function
+ × frontend/app/wave/reinit-wave-plan.test.ts > didReinitObjectsChange（按需递增 reinitVersion） > tabIds 变化 → 变化（即使对象版本没动） 0ms
+   → (0 , didReinitObjectsChange) is not a function
+   → (0 , didReinitObjectsChange) is not a function
+   → (0 , buildInitWavePrimeORefs) is not a function
+   → (0 , buildInitWavePrimeORefs) is not a function
+ ✓ frontend/app/wave/reinit-wave-executor.test.ts > executeReinitReloads：off 路径（回归锁，与改造前逐项一致） > RPC 序列逐项一致：client → window → workspace → tab → layout，共 5 次 0ms
+ ✓ frontend/app/wave/reinit-wave-executor.test.ts > executeWorkspaceTabReloads > null → 0 次；空数组 → 0 次；两个 id → 2 次且顺序一致 0ms
+ × frontend/app/wave/reinit-wave-executor.test.ts > executeCoalescedReinitReloads：5 次请求 → 1 次批量 GetObjects > cachedIds 齐全时单批 prime + 读缓存，不逐项 reload 9ms
+   → (0 , executeCoalescedReinitReloads) is not a function
+ × frontend/app/wave/reinit-wave-executor.test.ts > executeCoalescedReinitReloads：5 次请求 → 1 次批量 GetObjects > cachedIds 缺失（首次）→ 回退 executeReinitReloads 逐项路径 0ms
+
+说明：25 例红灯全是本包新增断言（导出缺失 / 幽灵单件 GetObject 实测 > 0 次）；既有用例 30 例全绿。

@@ -36,8 +36,23 @@ import {
     runInitWaveLifecycle,
     waitForPaint,
 } from "@/app/wave/init-boot";
-import { executeReinitReloads, executeWorkspaceTabReloads } from "@/app/wave/reinit-wave-executor";
-import { planReinitWave, planWorkspaceTabReload } from "@/app/wave/reinit-wave-plan";
+import {
+    executeBatchedWorkspaceTabReloads,
+    executeCoalescedReinitReloads,
+    executeReinitReloads,
+    executeWorkspaceTabReloads,
+} from "@/app/wave/reinit-wave-executor";
+import {
+    buildInitWavePrimeORefs,
+    didReinitObjectsChange,
+    planReinitWave,
+    planWorkspaceTabReload,
+    REINITWAVE_COALESCE_ENABLED,
+    shouldSkipReinitRpc,
+    WAVE_INIT_BATCH_PRIME_ENABLED,
+} from "@/app/wave/reinit-wave-plan";
+import { clearOptimisticActiveTab } from "@/app/tab/tab-optimistic-active";
+import { globalWS } from "@/app/store/ws";
 import { BuilderApp } from "@/builder/builder-app";
 import { getLayoutModelForStaticTab } from "@/layout/index";
 import { countersClear, countersPrint } from "@/store/counters";
@@ -264,9 +279,47 @@ async function initWaveWrap(initOpts: WaveInitOpts) {
 // 首帧为 undefined → planWorkspaceTabReload 返回当前 tabids（保持现状语义）。
 let lastWsTabIds: readonly string[] | undefined;
 
+// N-1209-perf-tabswitch Pack 2：热切 reinit 轻量化状态。
+// - lastReinitOkTs：上次对账成功时间（2s 未断连短冷却窗口的基准）；
+// - lastReinitWsReconnectTimes：上次对账时 globalWS 的重连计数，变了 = 中途断连过，必须重新对账；
+// - lastReinitCachedIds：上次对账确认的 workspaceId / layoutId（单批合并 prime 的依据）。
+let lastReinitOkTs = 0;
+let lastReinitWsReconnectTimes = 0;
+let lastReinitCachedIds: { workspaceId: string; layoutId: string } = { workspaceId: null, layoutId: null };
+
+/** 5 个核心对象的版本快照（key = "otype:oid"），didReinitObjectsChange 的 prev 输入。 */
+function collectCoreObjectVersions(deps: { clientId: string; windowId: string; tabId: string }): Map<string, number> {
+    const prev = new Map<string, number>();
+    const orefs = [
+        WOS.makeORef("client", deps.clientId),
+        WOS.makeORef("window", deps.windowId),
+        WOS.makeORef("tab", deps.tabId),
+        lastReinitCachedIds.workspaceId != null ? WOS.makeORef("workspace", lastReinitCachedIds.workspaceId) : null,
+        lastReinitCachedIds.layoutId != null ? WOS.makeORef("layout", lastReinitCachedIds.layoutId) : null,
+    ];
+    for (const oref of orefs) {
+        if (oref == null) continue;
+        const obj = WOS.getObjectValue<any>(oref);
+        if (obj != null && typeof obj.version === "number") {
+            prev.set(oref, obj.version);
+        }
+    }
+    return prev;
+}
+
 async function reinitWave() {
     console.log("Reinit Wave");
     getApi().sendLog("Reinit Wave");
+
+    // 入口第 0 帧（任何 await 之前）：先可见、可交互，再对账。
+    // 热切的视觉反馈不应等 5 次 RPC 往返（0.0.148 实测 backend p50=35ms、p90=368ms）。
+    // 旧实现把 revealBody / wave-ready / globalRefocus(50ms 延迟) 全压在 finally。
+    clearOptimisticActiveTab();
+    revealBody(document.body);
+    getApi().setWindowInitStatus("wave-ready");
+    requestAnimationFrame(() => {
+        globalRefocus();
+    });
 
     // We use this hack to prevent a flicker of the previously-hovered tab when this view was last active.
     document.body.classList.add("nohover");
@@ -278,19 +331,61 @@ async function reinitWave() {
 
     const deps = { clientId: savedInitOpts.clientId, windowId: savedInitOpts.windowId, tabId: savedInitOpts.tabId };
     let initialTab: Tab = null;
+
+    // 2s 未断连短冷却：刚对账过且 WS 一直在线 → 0 次 HTTP，只同步 updater 状态
+    if (
+        REINITWAVE_COALESCE_ENABLED &&
+        shouldSkipReinitRpc({
+            now: Date.now(),
+            lastSuccessTs: lastReinitOkTs,
+            wsOpen: globalWS != null && globalWS.open === true,
+            wsReconnectedSinceLast: globalWS != null && globalWS.reconnectTimes !== lastReinitWsReconnectTimes,
+        })
+    ) {
+        scheduleUpdaterStatusSync();
+        return;
+    }
+
     try {
         const plan = planReinitWave(deps);
-        const results = await executeReinitReloads(plan.batches, deps, WOS);
+        const prevVersions = collectCoreObjectVersions(deps);
+        const exec = {
+            makeORef: WOS.makeORef,
+            reloadWaveObject: WOS.reloadWaveObject,
+            primeWaveObjects: WOS.primeWaveObjects,
+            getCachedObject: (oref: string) => WOS.getObjectValue<any>(oref),
+        };
+        // 5 次单件 reload → 1 次批量 GetObjects（cachedIds 缺失时自动回退逐项路径）
+        const results = await executeCoalescedReinitReloads(deps, lastReinitCachedIds, exec);
 
         const ws = results.get("workspace") as Workspace;
         initialTab = results.get("tab") as Tab;
+        const waveWindow = results.get("window") as WaveWindow;
 
         const tabIdsToReload = planWorkspaceTabReload(lastWsTabIds, ws?.tabids);
         lastWsTabIds = ws?.tabids ? [...ws.tabids] : undefined;
-        executeWorkspaceTabReloads(tabIdsToReload, WOS);
+        // N 次单件 tab reload → 1 次批量 prime（tabIdsToReload 为 null 时一次都不发）
+        void executeBatchedWorkspaceTabReloads(tabIdsToReload, exec);
 
-        globalStore.set(atoms.reinitVersion, globalStore.get(atoms.reinitVersion) + 1);
+        // 只有核心对象 version / tabids 真变化才递增 reinitVersion：
+        // 每次递增都会触发 TabBar.setSizeAndPosition 的同步 DOM 测量。
+        const coreObjectsChanged = didReinitObjectsChange(
+            prevVersions,
+            [results.get("client"), waveWindow, initialTab, ws, results.get("layout")],
+            tabIdsToReload != null
+        );
+        if (coreObjectsChanged) {
+            globalStore.set(atoms.reinitVersion, globalStore.get(atoms.reinitVersion) + 1);
+        }
         scheduleUpdaterStatusSync();
+
+        if (waveWindow?.workspaceid != null && initialTab?.layoutstate != null) {
+            lastReinitCachedIds = { workspaceId: waveWindow.workspaceid, layoutId: initialTab.layoutstate };
+        }
+        lastReinitOkTs = Date.now();
+        if (globalWS != null) {
+            lastReinitWsReconnectTimes = globalWS.reconnectTimes;
+        }
     } catch (e) {
         // 单个 reload 超时（如 context deadline exceeded）只记日志，不许把
         // setWindowInitStatus("wave-ready") 与 globalRefocus 一起吞掉
@@ -300,11 +395,6 @@ async function reinitWave() {
         if (initialTab != null) {
             document.title = `Wave Terminal - ${initialTab.name}`;
         }
-        revealBody(document.body);
-        getApi().setWindowInitStatus("wave-ready");
-        setTimeout(() => {
-            globalRefocus();
-        }, 50);
     }
 }
 
@@ -374,7 +464,26 @@ async function initWave(initOpts: WaveInitOpts) {
             InitRpcTimeoutMs,
             "load workspace objects"
         );
-        loadAllWorkspaceTabs(ws);
+        // N-1209-perf-tabswitch Pack 2：冷切一次性批量预热。
+        // 旧路径：loadAllWorkspaceTabs 逐个发 N 次 GetObject("tab:*")，随后 root.render
+        // 挂载当前页 13~26 个 Block 又逐个发 GetObject("block:*")，40+ 个独立请求
+        // 塞满 6 连接池（实测排队 608~643ms）。这里 1 次批量 GetObjects 全部拉齐，
+        // 首帧即拥有完整数据；失败静默（单件懒加载仍是兜底）。
+        if (WAVE_INIT_BATCH_PRIME_ENABLED) {
+            await withTimeout(
+                WOS.primeWaveObjects(buildInitWavePrimeORefs(ws, initialTab)),
+                InitRpcTimeoutMs,
+                "prime workspace tabs and blocks"
+            ).catch((e) => {
+                console.warn("initWave prime failed", e);
+            });
+        } else {
+            loadAllWorkspaceTabs(ws);
+        }
+        // 记录首次对账依据：workspaceId / layoutId（reinitWave 单批合并 prime 用）
+        if (waveWindow?.workspaceid != null && initialTab?.layoutstate != null) {
+            lastReinitCachedIds = { workspaceId: waveWindow.workspaceid, layoutId: initialTab.layoutstate };
+        }
         WOS.wpsSubscribeToObject(WOS.makeORef("workspace", waveWindow.workspaceid));
         document.title = `Wave Terminal - ${initialTab.name}`; // TODO update with tab name change
     } catch (e) {

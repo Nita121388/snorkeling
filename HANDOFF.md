@@ -1,4 +1,34 @@
-# HANDOFF — 接手必读（2026-12-10 更新）
+# HANDOFF — 接手必读（2026-12-09 更新）
+
+## 2026-12-09 深夜：Tab 切换卡顿零折损优化（两包已落地，prove 全绿，G7 待真机复核）
+
+> 方案与日志实证：`design/plans/tab-switch-lag-elimination-2026-12-09.md`（五大根因 R1–R5）。
+
+| 包 | commit | 判据（prove） |
+|---|---|---|
+| `N-1209-perf-tabswitch-main-fastpath` | `65ea07c5f` | fetchutil 7 + emain-decouple 16 passed；`go test -p 1 ./pkg/service/workspaceservice/...` ok；tsc 62 = 基线 |
+| `N-1209-perf-tabswitch-fe-batch-reinit` | 见本批提交 | wos-prime 8 / reinit-plan 26 / reinit-executor 16 / tabbar-scrollbar 5 passed；side 218 passed；tsc 62 = 基线 |
+
+- **Pack 1（主进程快路径）**：① `fetch()` 命中 `getWebServerEndpoint()` 时绕过 `electron.net.fetch` 走 Node 原生
+  `globalThis.fetch` 直带内存 `X-AuthKey`（开关 `MAIN_DIRECT_LOOPBACK_FETCH_ENABLED`；动态读 endpoint，respawn 换端口自动跟随；
+  `fetchutil.ts` 零 `emain/*` 依赖，AuthKey 由 `authkey.ts` setter 注入）；② 主进程追加 `--proxy-bypass-list=<-loopback>`
+  （只绕本地回环，`<webview>`/外部 URL 代理行为不变）；③ 热切即时上屏 `WARM_TAB_INSTANT_COMMIT_ENABLED` +
+  `canInstantCommitWarmTab`：先 `++switchGen` 作废在飞慢冷切 + 同步 `commitTabViewIntoWindow`，再串行 `await SetActiveTab`；
+  ④ `TABSWITCH_QUEUE_DECOUPLE_ENABLED` 默认开启（冷切不再锁死整窗）；⑤ Go `SetActiveTab` 删除无人消费的
+  `DBMustGet[Tab]` + `DBSelectORefs(blocks)` 死查询。
+- **Pack 2（前端批量预热与 reinit 轻量化）**：① `wos.updateWaveObject` 先校验无效对象再建缓存，且走
+  `getWaveObjectValue(oref, true, false)`（**update 路径永不发单件 GetObject**）——修掉 prime 之后 N 次幽灵
+  `object.GetObject`；② 冷切 `initWave` 用 `primeWaveObjects(buildInitWavePrimeORefs(...))` 一次批量预热
+  Workspace Tabs + 当前页 Blocks（开关 `WAVE_INIT_BATCH_PRIME_ENABLED`）；③ 热切 `reinitWave` 入口第 0 帧
+  `clearOptimisticActiveTab` + `revealBody` + `wave-ready` + 立即 `globalRefocus`，2s 未断连短冷却（`shouldSkipReinitRpc`）、
+  5 核心对象单批 `primeWaveObjects({ force: true })`（`executeCoalescedReinitReloads`）、仅 version/tabids 真变化才
+  递增 `atoms.reinitVersion`（`didReinitObjectsChange`）；④ `tabbar.syncOverlayScrollbarInstance` 修 OverlayScrollbars
+  重复实例化与 destroy 后未置 null。
+- **真机 G7 skipped**（本机性能限制不启动 Electron 实例）：待新版本构建后实测热切延迟（目标：热切 backend 等待 p50
+  35ms → 0，33% >100ms 的尾巴消失；冷切不再锁死整窗）。
+- **回滚**：全部为模块级布尔开关（`MAIN_DIRECT_LOOPBACK_FETCH_ENABLED` / `WARM_TAB_INSTANT_COMMIT_ENABLED` /
+  `TABSWITCH_QUEUE_DECOUPLE_ENABLED` / `WAVE_INIT_BATCH_PRIME_ENABLED` / `REINITWAVE_COALESCE_ENABLED`），单常量翻回旧路径。
+
 
 ## 2026-12-10：新包 N-1210-tab-agent-entries-subscribe-gap（文档就绪，待开发；bug / S2 / 门 1/1 clear）
 

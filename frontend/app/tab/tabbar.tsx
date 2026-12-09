@@ -158,6 +158,28 @@ function strArrayIsEqual(a: string[], b: string[]) {
     return true;
 }
 
+/**
+ * OverlayScrollbars 实例的引用同步（N-1209-perf-tabswitch Pack 2）。
+ *
+ * - scrollable 为 true 且已有实例 → 复用（不重复 new；旧实现每次 setSizeAndPosition 都新实例化）；
+ * - scrollable 为 true 且无实例 → create() 一次；
+ * - scrollable 为 false → destroy() 并返回 null（旧实现 destroy 后不置空，引用悬挂）。
+ * 抽成纯函数以便脱离 DOM 直接单测（tabbar-scrollbar.test.ts）。
+ */
+export function syncOverlayScrollbarInstance<T extends { destroy: () => void }>(
+    scrollable: boolean,
+    current: T | null | undefined,
+    create: () => T | null
+): T | null {
+    if (scrollable) {
+        return current ?? create();
+    }
+    if (current != null) {
+        current.destroy();
+    }
+    return null;
+}
+
 const TabBar = memo(({ workspace, noTabs, onHeaderHoverChange }: TabBarProps) => {
     const { t } = useTranslation("tab");
     const env = useWaveEnv<TabBarEnv>();
@@ -542,13 +564,12 @@ const TabBar = memo(({ workspace, noTabs, onHeaderHoverChange }: TabBarProps) =>
         }
 
         // Initialize/destroy overlay scrollbars
-        if (newScrollable) {
-            osInstanceRef.current = OverlayScrollbars(tabBarRef.current, { ...(OSOptions as any) });
-        } else {
-            if (osInstanceRef.current) {
-                osInstanceRef.current.destroy();
-            }
-        }
+        // N-1209-perf-tabswitch Pack 2：经纯函数防重——setSizeAndPosition 每次重排都会
+        // 走到这里，旧实现每次 new 实例（OverlayScrollbars 对同一元素重复初始化是浪费），
+        // destroy() 后也不置 null，引用悬挂会让后续防重判定失效。
+        osInstanceRef.current = syncOverlayScrollbarInstance(newScrollable, osInstanceRef.current, () =>
+            OverlayScrollbars(tabBarRef.current, { ...(OSOptions as any) })
+        );
     };
 
     // 窗口 resize 需要 debounce；但 setSizeAndPosition 每次渲染都是新函数，

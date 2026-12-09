@@ -91,7 +91,10 @@ describe("WOS 读路径自愈", () => {
         const oid = nextOid();
         const oref = `block:${oid}`;
         const good = block(oid, 5, { "agent:provider": "pi" });
-        // waveobj:update 先到（创建 WOV 的同时 GetObject 发出，悬着）
+        // 首读创建 WOV（GetObject 发出，悬着）；N-1209 Pack 2 起 update 路径不再发单件
+        // GetObject，所以这条迟到的回包只能来自读路径。
+        expect(WOS.getObjectValue(oref)).toBeNull();
+        // wps 广播 / RPC updates 先把 good 写进去
         WOS.updateWaveObject({ updatetype: "update", otype: "block", oid, obj: good });
         expect(WOS.getObjectValue(oref)).toEqual(good);
 
@@ -125,10 +128,11 @@ describe("WOS 读路径自愈", () => {
         const oid = nextOid();
         const oref = `block:${oid}`;
         const good = block(oid, 5, { "agent:provider": "pi" });
-        WOS.updateWaveObject({ updatetype: "update", otype: "block", oid, obj: good });
-        // 吃掉创建时悬着的 GetObject（同版本，无害）
+        // 首读把 good 就位（N-1209 Pack 2 起 update 路径不再发单件 GetObject）
+        expect(WOS.getObjectValue(oref)).toBeNull();
         resolveGetObject(good);
         await flush();
+        expect((WOS.getObjectValue(oref) as any).version).toBe(5);
 
         const p = WOS.reloadWaveObject(oref);
         resolveGetObject(block(oid, 3, {})); // 旧快照
@@ -141,7 +145,8 @@ describe("WOS 读路径自愈", () => {
         const oid = nextOid();
         const oref = `block:${oid}`;
         const good = block(oid, 4);
-        WOS.updateWaveObject({ updatetype: "update", otype: "block", oid, obj: good });
+        // 首读把 good 就位（N-1209 Pack 2 起 update 路径不再发单件 GetObject）
+        expect(WOS.getObjectValue(oref)).toBeNull();
         resolveGetObject(good);
         await flush();
 

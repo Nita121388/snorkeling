@@ -1,6 +1,8 @@
 # Tab 切换卡顿根因实证与零折损性能优化方案（2026-12-09）
 
-> 状态：▲ 设计活跃（未实现，待按 `loop/` 门链拆为 2 包实施）
+> 状态：● 已落地（2026-12-09；Pack 1 `65ea07c5f`，Pack 2 见同批提交；prove 全绿，真机 G7 待复核）
+> 回滚：5 个模块级布尔开关（`MAIN_DIRECT_LOOPBACK_FETCH_ENABLED` / `WARM_TAB_INSTANT_COMMIT_ENABLED` /
+> `TABSWITCH_QUEUE_DECOUPLE_ENABLED` / `WAVE_INIT_BATCH_PRIME_ENABLED` / `REINITWAVE_COALESCE_ENABLED`）
 > 镜像源：`frontend/util/fetchutil.ts`、`emain/authkey.ts`、`emain/emain.ts`、`emain/emain-window.ts`、`pkg/service/workspaceservice/workspaceservice.go`、`frontend/app/store/wos.ts`、`frontend/wave.ts`、`frontend/app/wave/reinit-wave-plan.ts`、`frontend/app/wave/reinit-wave-executor.ts`、`frontend/app/tab/tabbar.tsx`
 > 对应原型：无（纯性能优化，零 UI 形态或交互功能变更）
 > 关联前序：`design/plans/new-tab-black-screen-fix-2026-12-07.md` · `N-1208-tab-flicker-throttling-v3`（`29edeeff0`）· `N-1209-remove-bg-throttling-off`（`0d54a580f`，随 `0.0.148` 发布）· `N-1127-perf-tab-queue-decouple`（`3b288d262`）· `.trellis/tasks/11-19-reinitwave-relief`

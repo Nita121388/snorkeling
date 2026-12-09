@@ -12,7 +12,7 @@
 // 行为与改造前的内联执行器逐项一致：批间串行，批内 Promise.all 并行，
 // workspace 依赖 window.workspaceid、layout 依赖 tab.layoutstate。
 
-import { forEachTabToReload, type ReloadKind } from "./reinit-wave-plan";
+import { forEachTabToReload, planReinitWave, type ReloadKind } from "./reinit-wave-plan";
 
 /** 执行器需要的 WOS 最小接口（便于注入 mock）。 */
 export interface ReloadExecutor {
@@ -86,4 +86,96 @@ export function executeWorkspaceTabReloads(tabIds: readonly string[] | null, exe
     forEachTabToReload(tabIds, (tabid) => {
         exec.reloadWaveObject(exec.makeORef("tab", tabid));
     });
+}
+
+// ---------------------------------------------------------------------------
+// N-1209-perf-tabswitch-fe-batch-reinit：单批合并执行器 + 批量 tab 重刷
+// ---------------------------------------------------------------------------
+
+/** 合并执行器：在 reload 之上加批量 prime 与缓存读取（均可选，缺失自动回退逐项路径）。 */
+export interface CoalescedExecutor extends ReloadExecutor {
+    primeWaveObjects?: (orefs: string[], opts?: { force?: boolean }) => Promise<void>;
+    getCachedObject?: (oref: string) => any;
+}
+
+export interface ReinitCachedIds {
+    workspaceId?: string;
+    layoutId?: string;
+}
+
+/**
+ * 5 次单件 reload → 1 次批量 GetObjects：
+ * 一次性 prime client/window/tab/workspace/layout 五个核心对象（force: true 对账语义），
+ * 然后从缓存读结果。极少见的「跨窗口切工作区 / 换布局」（刷新后的 window/tab 指向
+ * 别的 workspace/layout）再精准补拉新的两个对象。
+ * cachedIds 缺失（首次）或 primeWaveObjects 不可用时回退 executeReinitReloads。
+ */
+export async function executeCoalescedReinitReloads(
+    deps: ReinitExecutorDeps,
+    cachedIds: ReinitCachedIds,
+    exec: CoalescedExecutor
+): Promise<Map<ReloadKind, any>> {
+    const canCoalesce =
+        exec?.primeWaveObjects != null &&
+        exec?.getCachedObject != null &&
+        cachedIds?.workspaceId != null &&
+        cachedIds?.layoutId != null;
+    if (!canCoalesce) {
+        return executeReinitReloads(planReinitWave(deps).batches, deps, exec);
+    }
+    const orefs = [
+        exec.makeORef("client", deps.clientId),
+        exec.makeORef("window", deps.windowId),
+        exec.makeORef("tab", deps.tabId),
+        exec.makeORef("workspace", cachedIds.workspaceId),
+        exec.makeORef("layout", cachedIds.layoutId),
+    ];
+    await exec.primeWaveObjects(orefs, { force: true });
+
+    const results = new Map<ReloadKind, any>();
+    results.set("client", exec.getCachedObject(orefs[0]));
+    const waveWindow = exec.getCachedObject(orefs[1]) as WindowLike;
+    const initialTab = exec.getCachedObject(orefs[2]) as TabLike;
+    results.set("window", waveWindow);
+    results.set("tab", initialTab);
+    results.set("workspace", exec.getCachedObject(orefs[3]));
+    results.set("layout", exec.getCachedObject(orefs[4]));
+
+    // 跨窗口切工作区 / 换布局：window/tab 现在指向别的 workspace/layout → 精准补拉
+    const nextWorkspaceId = waveWindow?.workspaceid;
+    const nextLayoutId = initialTab?.layoutstate;
+    const newWorkspaceOref = nextWorkspaceId != null && nextWorkspaceId !== cachedIds.workspaceId ? exec.makeORef("workspace", nextWorkspaceId) : null;
+    const newLayoutOref = nextLayoutId != null && nextLayoutId !== cachedIds.layoutId ? exec.makeORef("layout", nextLayoutId) : null;
+    const extraOrefs = [newWorkspaceOref, newLayoutOref].filter((oref) => oref != null);
+    if (extraOrefs.length > 0) {
+        await exec.primeWaveObjects(extraOrefs, { force: true });
+        if (newWorkspaceOref != null) {
+            results.set("workspace", exec.getCachedObject(newWorkspaceOref));
+        }
+        if (newLayoutOref != null) {
+            results.set("layout", exec.getCachedObject(newLayoutOref));
+        }
+    }
+    return results;
+}
+
+/**
+ * workspace tabs 重刷：N 次单件 reloadWaveObject → 1 次批量 primeWaveObjects({ force: true })。
+ * primeWaveObjects 不可用时回退既有 executeWorkspaceTabReloads（现状语义）。
+ */
+export async function executeBatchedWorkspaceTabReloads(
+    tabIds: readonly string[] | null,
+    exec: CoalescedExecutor
+): Promise<void> {
+    if (tabIds == null || tabIds.length === 0) {
+        return;
+    }
+    if (exec?.primeWaveObjects == null) {
+        executeWorkspaceTabReloads(tabIds, exec);
+        return;
+    }
+    await exec.primeWaveObjects(
+        tabIds.map((tabId) => exec.makeORef("tab", tabId)),
+        { force: true }
+    );
 }

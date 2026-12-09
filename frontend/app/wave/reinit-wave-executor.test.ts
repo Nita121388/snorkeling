@@ -212,3 +212,116 @@ describe("executeWorkspaceTabReloads", () => {
         expect(results.has("layout")).toBe(false);
     });
 });
+
+// ---------------------------------------------------------------------------
+// N-1209-perf-tabswitch-fe-batch-reinit：单批合并执行器 + 批量 tab 重刷
+// ---------------------------------------------------------------------------
+
+import {
+    executeBatchedWorkspaceTabReloads,
+    executeCoalescedReinitReloads,
+} from "./reinit-wave-executor";
+
+function makePrimeExec() {
+    const primeCalls: string[][] = [];
+    const reloadCalls: string[] = [];
+    const primeWaveObjects = vi.fn(async (orefs: string[], opts?: { force?: boolean }) => {
+        primeCalls.push(orefs);
+        return undefined;
+    });
+    const reloadWaveObject = vi.fn((oref: string) => {
+        reloadCalls.push(oref);
+        return Promise.resolve(OBJECTS[oref]);
+    });
+    const makeORef = vi.fn((otype: string, oid: string) => (oid == null ? null : `${otype}:${oid}`));
+    const exec = { makeORef, reloadWaveObject, primeWaveObjects };
+    const getCachedObject = vi.fn((oref: string) => OBJECTS[oref] ?? null);
+    return { primeCalls, reloadCalls, exec, getCachedObject, primeWaveObjects, reloadWaveObject, makeORef };
+}
+
+describe("executeCoalescedReinitReloads：5 次请求 → 1 次批量 GetObjects", () => {
+    it("cachedIds 齐全时单批 prime + 读缓存，不逐项 reload", async () => {
+        const h = makePrimeExec();
+        const results = await executeCoalescedReinitReloads(
+            DEPS,
+            { workspaceId: "ws1", layoutId: "ls1" },
+            { ...h.exec, getCachedObject: h.getCachedObject } as any
+        );
+
+        // 单批：5 个核心 oref 一次拉齐
+        expect(h.primeWaveObjects).toHaveBeenCalledTimes(1);
+        expect(h.primeCalls[0]).toEqual(["client:c1", "window:w1", "tab:t1", "workspace:ws1", "layout:ls1"]);
+        // force: true（对账语义）
+        expect(h.primeWaveObjects.mock.calls[0][1]).toEqual({ force: true });
+        // 0 次单件 reload
+        expect(h.reloadWaveObject).not.toHaveBeenCalled();
+
+        // 结果 map 与逐项路径等价
+        expect(results.get("client")).toBe(OBJECTS["client:c1"]);
+        expect(results.get("window")).toBe(OBJECTS["window:w1"]);
+        expect(results.get("tab")).toBe(OBJECTS["tab:t1"]);
+        expect(results.get("workspace")).toBe(OBJECTS["workspace:ws1"]);
+        expect(results.get("layout")).toBe(OBJECTS["layout:ls1"]);
+    });
+
+    it("cachedIds 缺失（首次）→ 回退 executeReinitReloads 逐项路径", async () => {
+        const h = makePrimeExec();
+        await executeCoalescedReinitReloads(DEPS, {}, { ...h.exec, getCachedObject: h.getCachedObject } as any);
+        expect(h.primeWaveObjects).not.toHaveBeenCalled();
+        expect(h.reloadWaveObject).toHaveBeenCalledTimes(5);
+    });
+
+    it("primeWaveObjects 不可用 → 回退逐项路径", async () => {
+        const h = makePrimeExec();
+        const execNoPrime = { makeORef: h.makeORef, reloadWaveObject: h.reloadWaveObject };
+        await executeCoalescedReinitReloads(DEPS, { workspaceId: "ws1", layoutId: "ls1" }, execNoPrime as any);
+        expect(h.reloadWaveObject).toHaveBeenCalledTimes(5);
+    });
+
+    it("跨窗口切工作区/换布局时精准补拉新 workspace / layout", async () => {
+        const h = makePrimeExec();
+        // 缓存里 window 指向别的 workspace、tab 指向别的 layout
+        const objects = {
+            ...OBJECTS,
+            "window:w1": { otype: "window", oid: "w1", workspaceid: "ws-OTHER" },
+            "workspace:ws-OTHER": { otype: "workspace", oid: "ws-OTHER" },
+            "tab:t1": { otype: "tab", oid: "t1", name: "Tab One", layoutstate: "ls-OTHER" },
+            "layout:ls-OTHER": { otype: "layout", oid: "ls-OTHER" },
+        };
+        const getCachedObject = vi.fn((oref: string) => objects[oref] ?? null);
+        await executeCoalescedReinitReloads(
+            DEPS,
+            { workspaceId: "ws1", layoutId: "ls1" },
+            { ...h.exec, getCachedObject } as any
+        );
+        // 单批 5 个 + 精准补拉 workspace:ws1 / layout:ls1
+        expect(h.primeCalls[0]).toEqual(["client:c1", "window:w1", "tab:t1", "workspace:ws1", "layout:ls1"]);
+        expect(h.primeCalls[1]).toEqual(["workspace:ws-OTHER", "layout:ls-OTHER"]);
+    });
+});
+
+describe("executeBatchedWorkspaceTabReloads：N 次单件 → 1 次批量", () => {
+    it("tabIds 非空时发 1 次批量 prime，0 次单件 reload", async () => {
+        const h = makePrimeExec();
+        await executeBatchedWorkspaceTabReloads(["t1", "t2", "t3"], h.exec as any);
+        expect(h.primeWaveObjects).toHaveBeenCalledTimes(1);
+        expect(h.primeCalls[0]).toEqual(["tab:t1", "tab:t2", "tab:t3"]);
+        expect(h.reloadWaveObject).not.toHaveBeenCalled();
+    });
+
+    it("tabIds 为 null / 空数组时什么都不发", async () => {
+        const h = makePrimeExec();
+        await executeBatchedWorkspaceTabReloads(null, h.exec as any);
+        await executeBatchedWorkspaceTabReloads([], h.exec as any);
+        expect(h.primeWaveObjects).not.toHaveBeenCalled();
+        expect(h.reloadWaveObject).not.toHaveBeenCalled();
+    });
+
+    it("primeWaveObjects 不可用 → 回退逐项 reload（现状语义）", async () => {
+        const h = makePrimeExec();
+        const execNoPrime = { makeORef: h.makeORef, reloadWaveObject: h.reloadWaveObject };
+        await executeBatchedWorkspaceTabReloads(["t1", "t2"], execNoPrime as any);
+        expect(h.reloadWaveObject).toHaveBeenCalledTimes(2);
+        expect(h.reloadCalls).toEqual(["tab:t1", "tab:t2"]);
+    });
+});
