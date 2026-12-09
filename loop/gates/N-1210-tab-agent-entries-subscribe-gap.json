@@ -1,0 +1,6 @@
+{
+  "g2": {
+    "redProof": "vitest 3.2.4 实测 1 failed：先派生(peek=null跳过) → workspace effect acquire → 两个 block 的 working 事件到达，entries atom 断言 expected [] to deeply equal ['a','b']，一次未重派生（tmp/diag-entries-timing.test.ts，2026-12-10）",
+    "at": "2026-12-09T07:58:06Z"
+  }
+}

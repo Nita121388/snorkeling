@@ -1,6 +1,14 @@
-# HANDOFF — 接手必读（2026-12-09 更新）
+# HANDOFF — 接手必读（2026-12-10 更新）
 
-## 2026-12-09 早：彻底移除 `setBackgroundThrottling(false)`，修复 146/147 停留页面时整窗反复黑屏（`N-1209-remove-bg-throttling-off`，prove 2/2 绿，G7 待验收）
+## 2026-12-10：新包 N-1210-tab-agent-entries-subscribe-gap（文档就绪，待开发；bug / S2 / 门 1/1 clear）
+
+- **症状**：Tab 上的 Agent 头像栈 / 状态轨 / `+N` 有的显示有的不显示，数量不对，和 agent 创建时机与 Tab 激活时机相关（nita 2026-12-10 报障）。
+- **根因（已实测复现）**：`agent-status-tab-aggregate.ts` 两个聚合 atom 用 `peekPresentedStatusAtom()` 只偷看不订阅；新建 agent「先派生（peek=null 跳过）→ workspace hook 后 acquire → 状态写入 store 自有 jotai atom」时，聚合 atom 对后者无依赖，永不重派生，只能靠切 Tab / 分钟 tick 等巧合捞回。红证：`tmp/diag-entries-timing.test.ts`（vitest 1 failed：`expected [] to deeply equal ['a','b']`，2026-12-10）。
+- **方案（已论证写入任务）**：`AgentStatusStore` 加 `agentStatusStoreBumpAtom`，entry 创建/teardown 时 bump；dots / entries 两个聚合 atom `get()` 它唤醒重派生。改动面 6 个文件（白名单已登记），单 commit 可回滚。
+- **文档**：loop 包 `loop/items/N-1210-tab-agent-entries-subscribe-gap.md`（G2 已 clear，dry-run 准入通过）+ Trellis 任务 `.trellis/tasks/12-09-tab-agent-entries-subscribe-gap/`（prd.md 含验收判据，implement.md 含逐步清单与红证原文）。真机 G7 留实机复核（沿 12-09 惯例）。
+
+
+## 2026-12-09 早（历史）：彻底移除 `setBackgroundThrottling(false)`，修复 146/147 停留页面时整窗反复黑屏（`N-1209-remove-bg-throttling-off`，prove 2/2 绿，G7 待验收）
 
 > 关联前序：`N-1207-newtab-black-main-v2`（`3e3eb407d`）· `N-1208-tab-flicker-throttling-v3`（`29edeeff0`）。
 
