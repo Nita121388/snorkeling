@@ -27,6 +27,9 @@
 - `aisessions/session-detail-block-header/` — 同步状态：▲ 设计活跃（未实现）
 - `aisessions/session-detail-card-redesign/` — 同步状态：● 已落地（2026-12-03，A 方案进入 `session-detail-info-card.tsx` + `property-list.scss`；B/C 作对照保留）｜aisession detail 悬浮 info card 直接复用 `.info-card.agent-card` 骨架（同 CSS / 同类名 / 同 `SessionNoteSection variant="hover"`），只多 Connection / Path 两行、少状态 chip；含字段映射表、基线复刻、A/B/C、远程 / 新对话 / 加载态边界对照｜镜像源：session-detail-info-card.tsx, info-card.scss, session-note-section.tsx, property-list.scss, agent-hover-card.tsx
 
+## hero
+- `hero/heroes-a-c.html` — 同步状态：▲ 设计活跃（未实现；2026-12-10 用户手绘初稿入库，评审问题清单见 `hero/README.md`）
+
 ## collab
 - `collab/ui-prototypes/` — 同步状态：（待确认）
 

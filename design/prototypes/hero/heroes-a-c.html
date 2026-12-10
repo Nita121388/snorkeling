@@ -1,0 +1,1909 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Heroes — 极简 A+C 版</title>
+  <style>
+    /* =========================================================
+       1. 暗色桌面端基础令牌（克制、炭黑质感、零外部依赖）
+       ========================================================= */
+    :root {
+      --bg-backdrop: #0d0f12;
+      --bg-window: #14161a;
+      --bg-rail: #111317;
+      --bg-panel: #1a1d23;
+      --bg-card: #1d2128;
+      --bg-hover: #22262f;
+      --bg-active: #252a34;
+      --bg-input: #111317;
+
+      --border: #2a2f3a;
+      --border-light: rgba(255, 255, 255, 0.06);
+
+      --text-primary: #e6edf3;
+      --text-secondary: #9198a1;
+      --text-muted: #656d76;
+
+      --green: #2da44e;
+      --green-hover: #3fb950;
+      --green-soft: rgba(45, 164, 78, 0.14);
+      --green-border: rgba(63, 185, 80, 0.35);
+
+      --amber: #d29922;
+      --amber-soft: rgba(210, 153, 34, 0.15);
+      --amber-border: rgba(210, 153, 34, 0.35);
+
+      --blue: #58a6ff;
+      --blue-soft: rgba(88, 166, 255, 0.14);
+      --red: #f85149;
+      --red-soft: rgba(248, 81, 73, 0.14);
+
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --radius-sm: 6px;
+      --radius-md: 8px;
+      --radius-lg: 12px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      height: 100%;
+      background: var(--bg-backdrop);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      overflow: hidden;
+    }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.12); border-radius: 99px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.22); }
+
+    button, input { font-family: inherit; color: inherit; }
+    button { cursor: pointer; border: none; background: transparent; }
+
+    /* =========================================================
+       2. 居中桌面端模态弹窗容器
+       ========================================================= */
+    .viewport {
+      height: 100vh;
+      width: 100vw;
+      padding: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 1160px;
+      height: 100%;
+      max-height: 760px;
+      background: var(--bg-window);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* =========================================================
+       3. 顶部全局栏 (Header)
+       ========================================================= */
+    .header {
+      height: 46px;
+      padding: 0 16px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-rail);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .header-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: #fff;
+    }
+
+    .header-path {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      padding: 2px 8px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-panel);
+      border: 1px solid var(--border-light);
+      transition: background 0.15s, color 0.15s;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .header-path:hover {
+      background: var(--bg-hover);
+      color: var(--text-primary);
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .header-count {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .btn-ghost {
+      height: 26px;
+      padding: 0 10px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      font-size: 12px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: background 0.15s;
+    }
+    .btn-ghost:hover { background: var(--bg-hover); }
+
+    .btn-close {
+      width: 26px;
+      height: 26px;
+      border-radius: var(--radius-sm);
+      color: var(--text-secondary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      transition: background 0.15s, color 0.15s;
+    }
+    .btn-close:hover { background: var(--bg-hover); color: #fff; }
+
+    .btn-green {
+      height: 30px;
+      padding: 0 14px;
+      border-radius: var(--radius-sm);
+      background: var(--green);
+      color: #fff;
+      font-size: 12.5px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: background 0.15s;
+    }
+    .btn-green:hover { background: var(--green-hover); }
+
+    .btn-danger-outline {
+      height: 28px;
+      padding: 0 11px;
+      border-radius: var(--radius-sm);
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      font-size: 12px;
+      transition: all 0.15s;
+    }
+    .btn-danger-outline:hover {
+      background: var(--red-soft);
+      border-color: rgba(248, 81, 73, 0.35);
+      color: var(--red);
+    }
+
+    /* =========================================================
+       4. 主体区域：左侧 56px Icon Rail + 右侧动态视图
+       ========================================================= */
+    .body-shell {
+      flex: 1;
+      display: flex;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    /* 极简 56px 左侧图标栏 */
+    .icon-rail {
+      width: 56px;
+      flex-shrink: 0;
+      background: var(--bg-rail);
+      border-right: 1px solid var(--border);
+      padding: 12px 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .rail-btn {
+      position: relative;
+      width: 40px;
+      height: 40px;
+      border-radius: var(--radius-md);
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.15s, color 0.15s;
+    }
+    .rail-btn:hover {
+      background: var(--bg-hover);
+      color: #fff;
+    }
+    .rail-btn.active {
+      background: var(--bg-active);
+      color: #fff;
+    }
+    .rail-btn.active::before {
+      content: "";
+      position: absolute;
+      left: -8px;
+      top: 9px;
+      bottom: 9px;
+      width: 3px;
+      border-radius: 0 3px 3px 0;
+      background: var(--green-hover);
+    }
+    .rail-btn[data-view="approvals"].active::before {
+      background: var(--amber);
+    }
+
+    .rail-badge {
+      position: absolute;
+      top: 3px;
+      right: 2px;
+      min-width: 16px;
+      height: 16px;
+      padding: 0 4px;
+      border-radius: 99px;
+      background: var(--amber);
+      color: #14120c;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+    }
+
+    /* Hover Tooltip */
+    .rail-btn::after {
+      content: attr(data-tooltip);
+      position: absolute;
+      left: 50px;
+      top: 50%;
+      transform: translateY(-50%);
+      padding: 4px 8px;
+      border-radius: 5px;
+      background: #252a34;
+      border: 1px solid var(--border);
+      color: #fff;
+      font-size: 11.5px;
+      white-space: nowrap;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.12s;
+      z-index: 30;
+    }
+    .rail-btn:hover::after { opacity: 1; }
+
+    /* 主视图容器 */
+    .view-container {
+      flex: 1;
+      display: flex;
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    /* =========================================================
+       5. 视图 1：Hero 内容（280px 列表 + 详尽单列详情）
+       ========================================================= */
+    .sub-sidebar {
+      width: 280px;
+      flex-shrink: 0;
+      background: var(--bg-panel);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+
+    .sub-sidebar-top {
+      padding: 10px 10px 8px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .search-input {
+      width: 100%;
+      height: 30px;
+      padding: 0 10px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--text-primary);
+      outline: none;
+    }
+    .search-input:focus { border-color: var(--green-border); }
+    .search-input::placeholder { color: var(--text-muted); }
+
+    .filter-row {
+      display: flex;
+      gap: 6px;
+    }
+    .filter-chip {
+      flex: 1;
+      height: 24px;
+      border-radius: var(--radius-sm);
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      border: 1px solid transparent;
+      transition: all 0.15s;
+    }
+    .filter-chip:hover { background: var(--bg-hover); color: var(--text-primary); }
+    .filter-chip.active {
+      background: var(--bg-active);
+      color: #fff;
+      border-color: var(--border);
+    }
+
+    .list-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .hero-row {
+      width: 100%;
+      text-align: left;
+      padding: 9px 10px;
+      border-radius: var(--radius-md);
+      border: 1px solid transparent;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      transition: background 0.12s;
+    }
+    .hero-row:hover { background: var(--bg-hover); }
+    .hero-row.active {
+      background: var(--bg-active);
+      border-color: var(--green-border);
+    }
+
+    .hero-row-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .hero-row-title {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+    .hero-row-title span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .amber-pill {
+      padding: 1px 6px;
+      border-radius: 99px;
+      background: var(--amber-soft);
+      border: 1px solid var(--amber-border);
+      color: var(--amber);
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 600;
+      flex-shrink: 0;
+    }
+
+    .hero-row-desc {
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .hero-row-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 10.5px;
+      color: var(--text-muted);
+      margin-top: 1px;
+    }
+    .model-tag {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text-secondary);
+      max-width: 145px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .model-tag.warn { background: var(--red-soft); color: var(--red); }
+
+    /* 右侧 Hero 完整详情区（单列流畅滚动） */
+    .hero-detail-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px 24px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-width: 0;
+    }
+
+    .detail-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .detail-identity {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .hero-icon-lg {
+      width: 42px;
+      height: 42px;
+      border-radius: 10px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-primary);
+      flex-shrink: 0;
+    }
+
+    .detail-name-line {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .detail-name-line h2 {
+      font-size: 17px;
+      font-weight: 700;
+      color: #fff;
+    }
+    .slug-text {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .detail-path-line {
+      margin-top: 4px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      flex-wrap: wrap;
+    }
+
+    /* 轻量一行状态概览条 */
+    .status-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 10px 14px;
+      border-radius: var(--radius-md);
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      font-size: 12px;
+    }
+    .status-strip-group {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .strip-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--text-secondary);
+      transition: color 0.15s;
+    }
+    .strip-link:hover { color: #fff; }
+    .strip-link strong {
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+    }
+    .strip-action {
+      color: var(--amber);
+      font-weight: 600;
+      font-size: 12px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .strip-action:hover { text-decoration: underline; }
+
+    /* CHARTER 职责书大卡片 */
+    .charter-card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .charter-bar {
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.015);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .charter-bar-title {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .charter-bar-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .charter-body {
+      padding: 18px 22px 22px;
+    }
+
+    /* 精致 Markdown 排版 */
+    .md-prose h1 {
+      font-size: 17px;
+      font-weight: 700;
+      color: #fff;
+      padding-bottom: 8px;
+      margin-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .md-prose h2 {
+      font-size: 14px;
+      font-weight: 700;
+      color: #f0f6fc;
+      margin: 18px 0 8px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .md-prose h2::before {
+      content: "";
+      width: 3px;
+      height: 13px;
+      border-radius: 2px;
+      background: var(--green-hover);
+    }
+    .md-prose blockquote {
+      border-left: 3px solid var(--green);
+      background: rgba(45, 164, 78, 0.06);
+      padding: 9px 13px;
+      border-radius: 0 6px 6px 0;
+      color: #c9d1d9;
+      font-size: 12.5px;
+      margin: 8px 0 12px;
+      line-height: 1.65;
+    }
+    .md-prose p {
+      font-size: 13px;
+      color: #c9d1d9;
+      margin-bottom: 8px;
+      line-height: 1.7;
+    }
+    .md-prose ol, .md-prose ul {
+      padding-left: 20px;
+      margin-bottom: 12px;
+      color: #c9d1d9;
+      font-size: 13px;
+      line-height: 1.7;
+    }
+    .md-prose li { margin-bottom: 5px; }
+    .md-prose strong { color: #fff; font-weight: 600; }
+    .md-prose code {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: #79c0ff;
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+    .raw-pre {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.65;
+      color: #c9d1d9;
+      background: #0f1115;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 14px 16px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    /* =========================================================
+       6. 视图 2：待批审批（280px 分组栏 + 清爽审批列表）
+       ========================================================= */
+    .group-row {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: var(--radius-md);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      transition: background 0.12s, color 0.12s;
+    }
+    .group-row:hover { background: var(--bg-hover); color: #fff; }
+    .group-row.active {
+      background: var(--bg-active);
+      color: #fff;
+      font-weight: 600;
+    }
+    .group-row-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .group-row-left span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .approval-main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+    }
+    .approval-topbar {
+      padding: 12px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+    .approval-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px 20px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .proposal-card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      transition: opacity 0.18s ease, transform 0.18s ease;
+    }
+    .proposal-card.removing {
+      opacity: 0;
+      transform: translateX(14px);
+      pointer-events: none;
+    }
+    .proposal-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 11.5px;
+    }
+    .proposal-meta-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .file-badge {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 1px 7px;
+      border-radius: 4px;
+      background: var(--blue-soft);
+      color: var(--blue);
+    }
+    .file-badge.lesson { background: var(--amber-soft); color: var(--amber); }
+    .proposal-content {
+      font-size: 13px;
+      color: var(--text-primary);
+      line-height: 1.65;
+    }
+    .proposal-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-top: 6px;
+      border-top: 1px solid var(--border-light);
+      flex-wrap: wrap;
+    }
+    .proposal-context {
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+    .proposal-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* =========================================================
+       7. 视图 3：存储容量（4 张指标卡 + Notion 风格暗色表）
+       ========================================================= */
+    .storage-view {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px 24px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      min-width: 0;
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+    .metric-card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+    }
+    .metric-card.highlight { border-color: var(--green-border); }
+    .metric-label { font-size: 12px; color: var(--text-secondary); }
+    .metric-value {
+      font-family: var(--font-mono);
+      font-size: 20px;
+      font-weight: 700;
+      color: #fff;
+      margin-top: 4px;
+    }
+    .metric-sub { font-size: 11px; color: var(--text-muted); margin-top: 3px; }
+
+    .table-card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+    }
+    .storage-table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: 12.5px;
+    }
+    .storage-table th {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      color: var(--text-secondary);
+      font-weight: 500;
+      font-size: 11.5px;
+      background: rgba(255, 255, 255, 0.015);
+      white-space: nowrap;
+    }
+    .storage-table th.sortable {
+      cursor: pointer;
+      user-select: none;
+    }
+    .storage-table th.sortable:hover { color: #fff; }
+    .storage-table td {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border-light);
+      vertical-align: middle;
+    }
+    .storage-table tr:last-child td { border-bottom: none; }
+    .storage-table tr:hover td { background: rgba(255, 255, 255, 0.02); }
+    .storage-table tr.flash td { background: rgba(45, 164, 78, 0.12); }
+
+    .mono-num { font-family: var(--font-mono); color: var(--text-primary); }
+    .sub-files { font-size: 11px; color: var(--text-muted); margin-left: 4px; }
+
+    .ratio-bar {
+      width: 72px;
+      height: 5px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+    }
+    .ratio-fill {
+      height: 100%;
+      background: var(--green-hover);
+      border-radius: 99px;
+    }
+
+    /* 空状态 */
+    .empty-box {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 48px 20px;
+      text-align: center;
+      color: var(--text-secondary);
+      gap: 8px;
+    }
+    .empty-box h3 { font-size: 15px; color: #fff; }
+    .empty-box p { font-size: 12px; color: var(--text-muted); }
+
+    /* Toast */
+    .toast-wrap {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 99;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+    }
+    .toast {
+      pointer-events: auto;
+      padding: 9px 14px;
+      border-radius: var(--radius-md);
+      background: #22262f;
+      border: 1px solid var(--border);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
+      font-size: 12.5px;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .toast-undo {
+      padding: 2px 8px;
+      border-radius: 4px;
+      background: var(--amber-soft);
+      border: 1px solid var(--amber-border);
+      color: var(--amber);
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+
+    @media (max-width: 900px) {
+      .viewport { padding: 0; }
+      .modal { max-height: 100vh; border-radius: 0; }
+      .sub-sidebar { width: 230px; }
+      .metrics-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <div class="viewport">
+    <div class="modal">
+      <!-- 1. 顶部全局栏 -->
+      <header class="header">
+        <div class="header-left">
+          <span class="header-title">Heroes</span>
+          <button class="header-path" id="btn-root-path" title="点击复制根目录路径">E:\primary\heros</button>
+        </div>
+        <div class="header-right">
+          <span class="header-count" id="header-count">共 13 个</span>
+          <button class="btn-ghost" id="btn-refresh">刷新</button>
+          <button class="btn-close" id="btn-close" title="关闭">×</button>
+        </div>
+      </header>
+
+      <!-- 2. 主体三段式：56px Icon Rail + 主视图 -->
+      <div class="body-shell">
+        <nav class="icon-rail" aria-label="主导航">
+          <button class="rail-btn active" data-view="heroes" data-tooltip="Hero 内容">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
+              <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
+              <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
+              <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
+            </svg>
+          </button>
+          <button class="rail-btn" data-view="approvals" data-tooltip="待批审批">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M22 12h-6l-2 3h-4l-2-3H2"></path>
+              <path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"></path>
+            </svg>
+            <span class="rail-badge" id="rail-badge">36</span>
+          </button>
+          <button class="rail-btn" data-view="storage" data-tooltip="存储容量">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
+              <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>
+              <path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"></path>
+            </svg>
+          </button>
+        </nav>
+
+        <main class="view-container" id="view-container"></main>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-wrap" id="toast-wrap"></div>
+
+  <script>
+    // =========================================================
+    // 1. 本地内联 SVG 图标集（零外部依赖）
+    // =========================================================
+    const ICONS = {
+      box: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>`,
+      broom: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M12 3v12"/><path d="M8 15h8l2 6H6l2-6Z"/></svg>`,
+      leaf: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>`,
+      sync: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>`,
+      pulse: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>`,
+      hammer: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 12-8.5 8.5c-.83.83-2.17.83-3 0 0 0 0 0 0 0a2.12 2.12 0 0 1 0-3L12 9"/><path d="M17.64 15 22 10.64"/><path d="m20.91 11.7-1.25-1.25c-.6-.6-.93-1.4-.93-2.25v-.86L16.01 4.6a5.56 5.56 0 0 0-3.94-1.64H9l.92.82A6.18 6.18 0 0 1 12 8.4v1.56l2 2h2.47l2.26 1.91"/></svg>`,
+      rocket: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/></svg>`,
+      sparkle: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>`,
+      globe: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>`,
+      search: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>`,
+      shield: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>`,
+      cpu: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2"/></svg>`,
+      sliders: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="2" y1="14" x2="6" y2="14"/><line x1="10" y1="8" x2="14" y2="8"/><line x1="18" y1="16" x2="22" y2="16"/></svg>`
+    };
+
+    // =========================================================
+    // 2. 13 个真实感 Hero 与 36 条待批记忆提案
+    // =========================================================
+    const ROOT_PATH = 'E:\\primary\\heros';
+
+    const INITIAL_HEROES = [
+      {
+        id: 'app-installer',
+        name: 'App Installer',
+        icon: 'box',
+        desc: '装应用到 D:/Apps：选址、装、改 PATH、验、清、记账',
+        model: 'pi',
+        lastRun: '2026-12-10 01:09',
+        storage: { archive: 19.3, archiveFiles: 14, history: 0, historyFiles: 1, workspace: 5.2, workspaceFiles: 2 },
+        proposals: [],
+        charter: `# App Installer — 职责书 (CHARTER)
+
+> 跨平台、项目无关的应用安装/卸载工位：把工具与应用装进「本机约定的安装根」而不是系统盘默认位置，管好 PATH，装完必验证，卸完必复核，踩过的坑沉淀成坑库。
+> 不绑定操作系统（Windows / macOS / Linux 各有 playbook），不绑定具体应用（CLI / 桌面应用 / 脚本安装器都算），不绑定目录名（安装根由本机 \`env.local\` 指定）。
+
+## 定位
+用户说「帮我装 X」→ 本 Hero 负责 **选址 → 安装 → PATH → 验证 → 清理 → 记账** 全流程收尾。据点记忆是本机安装环境的权威：哪条命令可靠、哪个目录是约定的家、哪些坑踩过。
+
+## 职责
+1. **选址**：装到本机约定的非系统盘安装根（记在 \`env.local.md\`，如 \`D:/Apps\`、\`~/Apps\`、\`/opt/apps\`），禁写系统盘默认位置（npm 全局 prefix、安装器默认路径、\`/usr/local\` 未经确认）。
+2. **安装**：按类型选装法——npm 包用 \`--prefix\`、官方安装脚本用其自定义目录参数、单二进制直接落盘、桌面安装器默认装系统盘的先停下来报告。
+3. **PATH 管理**：入口录进「用户级」PATH（不碰系统级）；改前查重、改后核对条数；坏条目与重复条目发现即修并报告前后条数。
+4. **验证**：装完三件事——\`<bin> --version\` 真跑一遍、PATH 里路径属实且目录里真有该 bin、入口路径确实存在；卸完核对条数减一、目录消失。
+5. **清理**：安装中间产物（临时脚本、staging、下载包）当场删；不在安装根之外残留。中间文件只写安装根下的 \`tmp/\` 或项目 \`tmp/\`，禁写系统临时目录。
+6. **记账**：每次装/卸一条 journal；新坑走 \`MEMORY/inbox.md\` 提议进 lessons；facts 只收跨应用成立的判据。
+
+## 流程（硬顺序，不许跳步）
+1. **先查坑库**：\`lessons.md\` 与 \`facts.md\` TL;DR 里已有该应用/该装法的坑，先按坑走，不重新踩。
+2. **读本机环境**：\`env.local.md\` 拿安装根、PATH 基线、包管理器缓存位置；缺就先补。
+3. **问清归属**：应用名 + 是否进 PATH + 目标平台；有歧义（多发行版、多入口、多架构）先问用户再动手。
+4. **长耗时隔离**：预计超 60 秒或输出超 200 行的安装（编译、大下载、\`npm install\`）→ 交 async 子代理执行，不阻塞主会话。
+5. **执行安装**：按平台 playbook 抄命令；给脚本传路径用正斜杠（反斜杠会被参数解析吃掉，Windows 实证见 lessons）。`
+      },
+      {
+        id: 'disk-cleaner',
+        name: '磁盘保洁Hero',
+        icon: 'broom',
+        desc: '定期盘点磁盘 · 归档核验记账后清理 · junction 识别',
+        model: 'pi',
+        lastRun: '2026-12-10 01:09',
+        storage: { archive: 14.8, archiveFiles: 9, history: 3.2, historyFiles: 4, workspace: 1.8, workspaceFiles: 3 },
+        proposals: [],
+        charter: `# 磁盘保洁Hero — 职责书 (CHARTER)
+
+> 定期盘点 C/D/E 盘空间占用，识别重复缓存、孤立依赖与 NTFS Junction 符号链接，严禁误删软链指向的真实数据。
+
+## 定位
+负责本机存储健康度巡检：**扫描 → 识别 Junction → 归档核验 → 记账 → 清理**。
+
+## 职责
+1. **安全识别**：删除前必跑 \`fsutil reparsepoint query\`，严禁对 Junction 目录执行递归删除。
+2. **大文件追踪**：每次巡检记录 >500MB 的新增目录，输出 Top 10 变化榜单。
+3. **记账留痕**：所有释放空间的动作写入 \`journal.md\`，标注释放前/后可用容量。`
+      },
+      {
+        id: 'docs-gardener',
+        name: 'Docs Gardener',
+        icon: 'leaf',
+        desc: '文档生命周期分档 + 文件夹徽标维护',
+        model: 'pi',
+        lastRun: '2026-12-10 03:15',
+        storage: { archive: 28.4, archiveFiles: 21, history: 6.1, historyFiles: 5, workspace: 4.0, workspaceFiles: 3 },
+        proposals: [
+          { id: 'dg-1', target: 'MEMORY/lessons.md', kind: 'lesson', content: '归档超过 90 天的周报优先移入 archive/YYYY-Q#，避免根目录文件数突破 50 个导致检索变慢。', context: '触发自：每周文档整理任务 #402', time: '10分钟前' },
+          { id: 'dg-2', target: 'MEMORY/facts.md', kind: 'fact', content: '本机 docs 根目录固定为 E:/docs，Obsidian 同步库位于 E:/docs/vault。', context: '触发自：目录初始化校验 #401', time: '14分钟前' },
+          { id: 'dg-3', target: 'MEMORY/lessons.md', kind: 'lesson', content: '修改文件夹 desktop.ini 徽标后需调用 ie4uinit.exe -show 刷新图标缓存，否则 Windows 不会立即生效。', context: '触发自：文件夹徽标巡检 #398', time: '1小时前' },
+          { id: 'dg-4', target: 'MEMORY/facts.md', kind: 'fact', content: '草稿箱目录 _inbox/ 中带 [keep] 标签的文档豁免 30 天自动清理规则。', context: '触发自：草稿清理规则核对 #395', time: '2小时前' },
+          { id: 'dg-5', target: 'MEMORY/playbook.md', kind: 'playbook', content: '执行文档迁移时，先将绝对路径图片重写为 ./assets/ 相对路径，再移动主文件防止断链。', context: '触发自：知识库迁移 #390', time: '昨天' },
+          { id: 'dg-6', target: 'MEMORY/playbook.md', kind: 'playbook', content: '批量重命名超过 5 个文档前，必须先输出旧名 -> 新名映射表供人工核对确认。', context: '触发自：批量命名规范 #388', time: '昨天' },
+          { id: 'dg-7', target: 'MEMORY/facts.md', kind: 'fact', content: '设计评审纪要统一采用 YYYY-MM-DD-topic.md 命名规范。', context: '触发自：评审归档 #381', time: '2天前' },
+          { id: 'dg-8', target: 'MEMORY/lessons.md', kind: 'lesson', content: '遇到只读属性的历史归档文件，不可强行覆盖，需新建 v2 副本并记录差异说明。', context: '触发自：历史归档保护 #376', time: '3天前' },
+          { id: 'dg-9', target: 'MEMORY/facts.md', kind: 'fact', content: '每周五 18:00 触发一次全量孤立附件扫描并生成待清理报告。', context: '触发自：定时任务核对 #370', time: '4天前' }
+        ],
+        charter: `# Docs Gardener — 职责书 (CHARTER)
+
+> 维护个人与项目文档库的生命周期：收件箱分拣、过期草稿归档、目录结构健康检查与文件夹徽标一致性维护。
+
+## 定位
+让文档库像花园一样常青，不让 \`_inbox/\` 堆积成垃圾场。
+
+## 职责
+1. **生命周期分档**：按 Active / Reference / Archive 三态管理文档。
+2. **徽标维护**：确保一级核心目录均配置统一的自定义图标徽标。
+3. **过期清理**：识别超过 30 天未编辑且无引用的临时草稿，生成清理清单。`
+      },
+      {
+        id: 'repo-daily-sync',
+        name: '仓库每日同步',
+        icon: 'sync',
+        desc: '清单内仓库每日同步：拉取最新 -> 盘点 -> 定计',
+        model: 'pi',
+        lastRun: '2026-12-10 01:09',
+        storage: { archive: 11.2, archiveFiles: 8, history: 2.4, historyFiles: 3, workspace: 0.8, workspaceFiles: 1 },
+        proposals: [],
+        charter: `# 仓库每日同步 — 职责书 (CHARTER)
+
+> 每日定时巡检 \`repos.yaml\` 清单内的所有 Git 仓库，执行安全 \`git fetch --all\` 与无冲突 fast-forward 拉取，对脏工作区发出预警。
+
+## 职责
+1. **只拉不覆**：检测到未提交改动时仅记录状态，绝不执行 \`reset --hard\`。
+2. **冲突预警**：发现远程主分支分叉超过 5 个 commit 时高亮汇报。`
+      },
+      {
+        id: 'status-keeper',
+        name: '状态维护Hero',
+        icon: 'pulse',
+        desc: '看护活跃 agent 的 Note/Tags/状态：120s 心跳巡检',
+        model: 'pi-hero',
+        lastRun: '2026-12-10 03:10',
+        storage: { archive: 22.0, archiveFiles: 16, history: 8.5, historyFiles: 12, workspace: 3.1, workspaceFiles: 2 },
+        proposals: [
+          { id: 'sk-1', target: 'MEMORY/lessons.md', kind: 'lesson', content: '当活跃 agent 连续 3 次 120s 心跳无响应时，先抓取最后 50 行 stderr 日志再触发重启。', context: '触发自：心跳巡检 #812', time: '18分钟前' },
+          { id: 'sk-2', target: 'MEMORY/facts.md', kind: 'fact', content: '状态文件 state.json 写入必须采用原子重命名（write tmp -> rename），防止并发读取损坏。', context: '触发自：并发写入修复 #809', time: '1小时前' },
+          { id: 'sk-3', target: 'MEMORY/playbook.md', kind: 'playbook', content: '修改任意 Hero 的 Tags 字段后，立即触发索引缓存重建，避免前端筛选延迟。', context: '触发自：标签同步 #801', time: '3小时前' },
+          { id: 'sk-4', target: 'MEMORY/facts.md', kind: 'fact', content: '夜间 02:00-06:00 心跳巡检间隔自动放宽至 300s 以减少磁盘唤醒。', context: '触发自：节能策略调整 #795', time: '5小时前' },
+          { id: 'sk-5', target: 'MEMORY/lessons.md', kind: 'lesson', content: '重启前核对 exit_code 与 manual_pause 标记，避免误拉起用户主动暂停的任务。', context: '触发自：异常拉起复盘 #780', time: '昨天' },
+          { id: 'sk-6', target: 'MEMORY/facts.md', kind: 'fact', content: '核心守护进程 PID 统一记录在 workspace/pids.lock。', context: '触发自：进程锁核对 #772', time: '昨天' },
+          { id: 'sk-7', target: 'MEMORY/lessons.md', kind: 'lesson', content: 'Note 字段超过 200 字时自动截断摘要并保留全文路径链接。', context: '触发自：UI 溢出修复 #761', time: '2天前' },
+          { id: 'sk-8', target: 'MEMORY/playbook.md', kind: 'playbook', content: '自动拉起失败进程并确认心跳恢复后，发送一条低优先级恢复通知以闭环告警。', context: '触发自：告警闭环规范 #750', time: '3天前' }
+        ],
+        charter: `# 状态维护Hero — 职责书 (CHARTER)
+
+> 负责看护所有活跃 Agent 的运行状态、Note 摘要与 Tags 标签，执行 120s 心跳巡检与僵尸进程自动恢复。
+
+## 职责
+1. **心跳巡检**：每 120s 检查活跃会话健康度。
+2. **状态同步**：维护统一的 Note/Tags 元数据视图，确保前端展示实时准确。`
+      },
+      {
+        id: 'hero-forge',
+        name: 'Hero 铸造师',
+        icon: 'hammer',
+        desc: '创建与调教 Hero 的 Hero：访谈 -> 起草 CHARTER',
+        model: 'pi / deepseek-v4.1-flash',
+        lastRun: '2026-12-10 03:14',
+        storage: { archive: 31.6, archiveFiles: 19, history: 4.9, historyFiles: 6, workspace: 6.4, workspaceFiles: 4 },
+        proposals: [
+          { id: 'hf-1', target: 'MEMORY/lessons.md', kind: 'lesson', content: '新建 Hero 访谈阶段必须明确「不做什么（禁区）」，否则 Agent 容易越权修改系统配置。', context: '触发自：铸造会话 #114', time: '15分钟前' },
+          { id: 'hf-2', target: 'MEMORY/facts.md', kind: 'fact', content: '所有新铸造的 Hero 目录必须包含 CHARTER.md、MEMORY/lessons.md 与 MEMORY/facts.md 三个标准文件。', context: '触发自：模板校验 #112', time: '42分钟前' },
+          { id: 'hf-3', target: 'MEMORY/lessons.md', kind: 'lesson', content: 'CHARTER 长度控制在 800~1500 字最佳，过长会导致系统提示词注意力稀释。', context: '触发自：提示词调优 #108', time: '2小时前' },
+          { id: 'hf-4', target: 'MEMORY/facts.md', kind: 'fact', content: '轻量巡检类 Hero 默认优先分配 deepseek-v4.1-flash 以降低 Token 延迟与成本。', context: '触发自：模型路由策略 #102', time: '昨天' },
+          { id: 'hf-5', target: 'MEMORY/playbook.md', kind: 'playbook', content: '每次覆盖写入 CHARTER.md 前，先复制旧版本至 history/CHARTER-YYYYMMDD.md 方便回滚。', context: '触发自：版本归档 #99', time: '昨天' },
+          { id: 'hf-6', target: 'MEMORY/playbook.md', kind: 'playbook', content: '校验新 Hero 职责书时，检查是否遗漏了「执行后验证」与「记账沉淀」两个收尾步骤。', context: '触发自：质量门禁 #95', time: '2天前' },
+          { id: 'hf-7', target: 'MEMORY/facts.md', kind: 'fact', content: 'Hero 图标统一使用简洁本地 SVG 或单字符标识，不依赖外部网络图片。', context: '触发自：资产规范 #91', time: '3天前' },
+          { id: 'hf-8', target: 'MEMORY/lessons.md', kind: 'lesson', content: '职责书中的硬顺序流程需使用数字编号并在首句标注前置校验条件。', context: '触发自：流程重写 #88', time: '4天前' }
+        ],
+        charter: `# Hero 铸造师 — 职责书 (CHARTER)
+
+> 元级 Hero（Meta-Hero）：通过结构化访谈帮助用户从零设计、起草、评审并落地新的专属 Hero。
+
+## 流程
+1. **需求访谈**：厘清目标、输入输出、边界与禁区。
+2. **起草 CHARTER**：按标准范式生成职责书与硬顺序流程。
+3. **模板校验**：自动初始化目录结构、记忆文件与初始测试集。`
+      },
+      {
+        id: 'hnode-release',
+        name: 'H-Node 发布管家',
+        icon: 'rocket',
+        desc: 'hnode Demo 三版部署 · 验收 · 发布记录：779 端口',
+        model: 'pi / deepseek-v4.1-flash',
+        lastRun: '2026-12-10 03:14',
+        storage: { archive: 17.5, archiveFiles: 12, history: 5.0, historyFiles: 8, workspace: 2.8, workspaceFiles: 3 },
+        proposals: [
+          { id: 'hr-1', target: 'MEMORY/facts.md', kind: 'fact', content: 'hnode Demo 健康检查端点为 http://127.0.0.1:779/healthz，超时阈值 3s。', context: '触发自：发布 #v3.4.2', time: '20分钟前' },
+          { id: 'hr-2', target: 'MEMORY/lessons.md', kind: 'lesson', content: '三版并行部署前需先校验 779 端口占用情况，避免旧进程未优雅退出导致 EADDRINUSE。', context: '触发自：发布 #v3.4.1', time: '1小时前' },
+          { id: 'hr-3', target: 'MEMORY/playbook.md', kind: 'playbook', content: '每次发布记录必须附带 Git Commit Short SHA 与构建产物体积对比。', context: '触发自：发布 #v3.4.0', time: '3小时前' },
+          { id: 'hr-4', target: 'MEMORY/facts.md', kind: 'fact', content: '回滚快照保留最近 5 个稳定版本，统一存放在 releases/stable/。', context: '触发自：发布 #v3.3.9', time: '昨天' },
+          { id: 'hr-5', target: 'MEMORY/lessons.md', kind: 'lesson', content: '验收阶段需额外验证 WebSocket 长连接在反向代理下的心跳保活，防止 60s 静默断连。', context: '触发自：发布 #v3.3.8', time: '2天前' },
+          { id: 'hr-6', target: 'MEMORY/facts.md', kind: 'fact', content: 'Demo 环境环境变量模板以 .env.demo.example 为唯一基准。', context: '触发自：发布 #v3.3.5', time: '3天前' }
+        ],
+        charter: `# H-Node 发布管家 — 职责书 (CHARTER)
+
+> 负责 hnode Demo 三个演进版本的自动化构建、部署、779 端口健康验收与发布变更日志沉淀。
+
+## 职责
+1. **发布前检**：检查工作区干净度、依赖锁文件与端口状态。
+2. **健康验收**：部署后自动请求 779 端口核心接口并核对响应延迟。`
+      },
+      {
+        id: 'polisher',
+        name: 'Polisher',
+        icon: 'sparkle',
+        desc: '产品落地冲刺：清单化评审每个功能/按钮/界面细节',
+        model: 'pi / deepseek-v4.1-flash',
+        lastRun: '2026-12-10 03:15',
+        storage: { archive: 12.9, archiveFiles: 7, history: 1.2, historyFiles: 2, workspace: 1.9, workspaceFiles: 2 },
+        proposals: [],
+        charter: `# Polisher — 职责书 (CHARTER)
+
+> 产品上线前的最后一公里打磨专家：以严苛的清单化视角逐一评审每个交互按钮、空状态、报错提示与视觉对齐。
+
+## 评审维度
+1. **视觉一致性**：间距、圆角、字号层级与暗色对比度。
+2. **交互闭环**：Loading、空态、错误态与成功反馈是否齐全。`
+      },
+      {
+        id: 'proxy-ops',
+        name: '代理链路运维',
+        icon: 'globe',
+        desc: '自建代理链路 (Hysteria2 / VLESS Reality) 测速与续期',
+        model: '未知',
+        lastRun: '2026-12-10 01:28',
+        storage: { archive: 16.4, archiveFiles: 11, history: 2.1, historyFiles: 3, workspace: 0.9, workspaceFiles: 1 },
+        proposals: [
+          { id: 'po-1', target: 'MEMORY/lessons.md', kind: 'lesson', content: 'Hysteria2 服务端带宽上限配置需略低于实际物理出口 10%，避免拥塞控制抖动。', context: '触发自：链路巡检', time: '35分钟前' },
+          { id: 'po-2', target: 'MEMORY/facts.md', kind: 'fact', content: 'TLS 证书采用 acme.sh 自动续期，到期前 15 天触发告警。', context: '触发自：证书巡检', time: '2小时前' },
+          { id: 'po-3', target: 'MEMORY/lessons.md', kind: 'lesson', content: 'VLESS Reality 回落目标域名需定期检测 TLS 1.3 支持与延迟稳定性。', context: '触发自：链路巡检', time: '昨天' },
+          { id: 'po-4', target: 'MEMORY/facts.md', kind: 'fact', content: '国内直连分流规则集每周一凌晨同步 geosite/geoip 最新版。', context: '触发自：规则更新', time: '2天前' },
+          { id: 'po-5', target: 'MEMORY/playbook.md', kind: 'playbook', content: '测速脚本需连续采样 3 次取中位数，避免单次瞬时丢包误判节点离线。', context: '触发自：链路巡检', time: '4天前' }
+        ],
+        charter: `# 代理链路运维 — 职责书 (CHARTER)
+
+> 负责自建 Hysteria2 / VLESS Reality 节点的可用性监控、延迟测速、分流规则维护与 TLS 证书续期检查。
+
+## 职责
+1. **链路测速**：定时探测各节点延迟与丢包率。
+2. **证书看护**：提前 15 天预警即将过期的域名证书。`
+      },
+      {
+        id: 'log-detective',
+        name: '日志侦探',
+        icon: 'search',
+        desc: '聚合本地服务报错日志，自动归因堆栈异常并给出修复建议',
+        model: 'pi-hero',
+        lastRun: '2026-12-09 22:18',
+        storage: { archive: 10.6, archiveFiles: 6, history: 2.0, historyFiles: 3, workspace: 2.4, workspaceFiles: 4 },
+        proposals: [],
+        charter: `# 日志侦探 — 职责书 (CHARTER)
+
+> 快速定位本地微服务与脚本报错根因，输出最小复现步骤与修复补丁建议。
+
+## 职责
+1. **异常聚类**：按错误码与堆栈指纹折叠重复报错。
+2. **根因归档**：将高频环境异常沉淀至 \`lessons.md\`。`
+      },
+      {
+        id: 'dep-auditor',
+        name: '依赖体检官',
+        icon: 'shield',
+        desc: '扫描 package.json / Cargo.toml 安全漏洞与过期依赖',
+        model: 'pi / deepseek-v4.1-flash',
+        lastRun: '2026-12-09 20:40',
+        storage: { archive: 9.8, archiveFiles: 7, history: 1.1, historyFiles: 2, workspace: 1.3, workspaceFiles: 2 },
+        proposals: [],
+        charter: `# 依赖体检官 — 职责书 (CHARTER)
+
+> 定期核对项目依赖树中的 CVE 安全漏洞与主版本 Breaking Changes，生成安全的分批升级建议。
+
+## 职责
+1. **漏洞扫描**：优先标记高危可利用漏洞。
+2. **锁定核对**：检查 lockfile 一致性，避免隐式漂移。`
+      },
+      {
+        id: 'build-gatekeeper',
+        name: '构建守门员',
+        icon: 'cpu',
+        desc: '预检 CI 流水线、构建产物体积回归与缓存命中率',
+        model: 'pi',
+        lastRun: '2026-12-09 18:15',
+        storage: { archive: 13.4, archiveFiles: 9, history: 2.8, historyFiles: 4, workspace: 3.6, workspaceFiles: 5 },
+        proposals: [],
+        charter: `# 构建守门员 — 职责书 (CHARTER)
+
+> 在代码合并前预检本地构建产物、Bundle 体积变化与类型检查结果，拦截明显回归。
+
+## 职责
+1. **体积监控**：单次构建产物增幅超过 5% 时发出预警。
+2. **缓存清理**：定期清理失效的增量构建临时文件。`
+      },
+      {
+        id: 'config-inspector',
+        name: '配置巡检员',
+        icon: 'sliders',
+        desc: '核对本机 .env、SSH Config 与各项目配置文件一致性',
+        model: 'pi',
+        lastRun: '2026-12-09 15:02',
+        storage: { archive: 8.5, archiveFiles: 6, history: 0.9, historyFiles: 2, workspace: 0.6, workspaceFiles: 1 },
+        proposals: [],
+        charter: `# 配置巡检员 — 职责书 (CHARTER)
+
+> 核对本机开发配置文件与模板基准的一致性，防止明文密钥误提交或环境变量缺失。
+
+## 职责
+1. **基准比对**：对照 \`.env.example\` 检查必填项。
+2. **权限核验**：确保 SSH 私钥文件权限符合最小权限原则。`
+      }
+    ];
+
+    // =========================================================
+    // 3. 全局状态
+    // =========================================================
+    const state = {
+      activeView: 'heroes', // 'heroes' | 'approvals' | 'storage'
+      heroes: JSON.parse(JSON.stringify(INITIAL_HEROES)),
+      selectedHeroId: 'app-installer',
+      // 视图 1 状态
+      search: '',
+      heroFilter: 'all', // 'all' | 'pending'
+      rawCharter: false,
+      // 视图 2 状态
+      approvalHeroFilter: 'all',
+      // 视图 3 状态
+      sortKey: 'total', // 'total' | 'workspace' | 'syncable'
+      sortDir: 'desc',
+      highlightHeroId: null
+    };
+
+    // =========================================================
+    // 4. 工具函数
+    // =========================================================
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function getHero(id) {
+      return state.heroes.find(h => h.id === id) || state.heroes[0];
+    }
+
+    function getTotalProposals() {
+      return state.heroes.reduce((sum, h) => sum + h.proposals.length, 0);
+    }
+
+    function getHeroStorageStats(h) {
+      const syncable = +(h.storage.archive + h.storage.history).toFixed(1);
+      const total = +(syncable + h.storage.workspace).toFixed(1);
+      return { syncable, total };
+    }
+
+    function copyText(text, label) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(`已复制${label}：${text}`);
+      } catch (e) {
+        showToast(`路径：${text}`);
+      }
+      document.body.removeChild(ta);
+    }
+
+    function showToast(msg, undoFn = null) {
+      const wrap = document.getElementById('toast-wrap');
+      const el = document.createElement('div');
+      el.className = 'toast';
+      el.innerHTML = `<span>${escapeHtml(msg)}</span>`;
+      if (undoFn) {
+        const btn = document.createElement('button');
+        btn.className = 'toast-undo';
+        btn.textContent = '撤销';
+        btn.onclick = () => { undoFn(); el.remove(); };
+        el.appendChild(btn);
+      }
+      wrap.appendChild(el);
+      setTimeout(() => {
+        if (el.parentNode) el.remove();
+      }, undoFn ? 4000 : 2200);
+    }
+
+    function renderMarkdown(md) {
+      const lines = md.split('\n');
+      let html = '';
+      let inOl = false, inUl = false;
+      const fmt = (t) => escapeHtml(t)
+        .replace(/`([^`]+)`/g, '<code>$1</code>')
+        .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+      const closeLists = () => {
+        if (inOl) { html += '</ol>'; inOl = false; }
+        if (inUl) { html += '</ul>'; inUl = false; }
+      };
+      lines.forEach(line => {
+        const s = line.trim();
+        if (!s) { closeLists(); return; }
+        if (s.startsWith('# ')) { closeLists(); html += `<h1>${fmt(s.slice(2))}</h1>`; }
+        else if (s.startsWith('## ')) { closeLists(); html += `<h2>${fmt(s.slice(3))}</h2>`; }
+        else if (s.startsWith('> ')) { closeLists(); html += `<blockquote>${fmt(s.slice(2))}</blockquote>`; }
+        else if (/^\d+\.\s+/.test(s)) {
+          if (inUl) { html += '</ul>'; inUl = false; }
+          if (!inOl) { html += '<ol>'; inOl = true; }
+          html += `<li>${fmt(s.replace(/^\d+\.\s+/, ''))}</li>`;
+        } else if (s.startsWith('- ')) {
+          if (inOl) { html += '</ol>'; inOl = false; }
+          if (!inUl) { html += '<ul>'; inUl = true; }
+          html += `<li>${fmt(s.slice(2))}</li>`;
+        } else {
+          closeLists();
+          html += `<p>${fmt(s)}</p>`;
+        }
+      });
+      closeLists();
+      return html;
+    }
+
+    // =========================================================
+    // 5. 核心联动动作
+    // =========================================================
+    function updateRailBadge() {
+      const total = getTotalProposals();
+      const badge = document.getElementById('rail-badge');
+      if (total > 0) {
+        badge.style.display = 'flex';
+        badge.textContent = total;
+      } else {
+        badge.style.display = 'none';
+      }
+      document.querySelectorAll('.rail-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.view === state.activeView);
+      });
+    }
+
+    function handleProposal(heroId, propId, action) {
+      const hero = getHero(heroId);
+      const card = document.querySelector(`[data-card-id="${heroId}::${propId}"]`);
+      const commit = () => {
+        const idx = hero.proposals.findIndex(p => p.id === propId);
+        if (idx === -1) return;
+        const [removed] = hero.proposals.splice(idx, 1);
+        const snap = { heroId, idx, item: { ...removed } };
+
+        // 如果当前按某 Hero 筛选且已清空，自动切回全部
+        if (state.approvalHeroFilter === heroId && hero.proposals.length === 0) {
+          state.approvalHeroFilter = 'all';
+        }
+        render();
+
+        const verb = action === 'approve' ? '已批准入库' : '已驳回';
+        showToast(`${verb}：${hero.name} (${removed.target})`, () => {
+          const h = getHero(snap.heroId);
+          h.proposals.splice(snap.idx, 0, snap.item);
+          render();
+          showToast(`已撤销，提案已恢复至 ${h.name}`);
+        });
+      };
+
+      if (card) {
+        card.classList.add('removing');
+        setTimeout(commit, 160);
+      } else {
+        commit();
+      }
+    }
+
+    function handleApproveAllFiltered() {
+      const batch = [];
+      state.heroes.forEach(h => {
+        if (state.approvalHeroFilter !== 'all' && h.id !== state.approvalHeroFilter) return;
+        h.proposals.forEach((p, idx) => batch.push({ heroId: h.id, idx, item: { ...p } }));
+        h.proposals = [];
+      });
+      if (!batch.length) return;
+      state.approvalHeroFilter = 'all';
+      render();
+      showToast(`已全部批准 ${batch.length} 条记忆提案入库`, () => {
+        batch.reverse().forEach(b => getHero(b.heroId).proposals.splice(b.idx, 0, b.item));
+        render();
+        showToast(`已撤销，恢复 ${batch.length} 条提案`);
+      });
+    }
+
+    function handleCleanWorkspace(heroId) {
+      const hero = getHero(heroId);
+      if (hero.storage.workspace === 0) {
+        showToast(`${hero.name} 工作区已为空`);
+        return;
+      }
+      const freed = hero.storage.workspace;
+      hero.storage.workspace = 0;
+      hero.storage.workspaceFiles = 0;
+      render();
+      showToast(`已清理「${hero.name}」工作区，释放 ${freed.toFixed(1)} KB`);
+    }
+
+    // =========================================================
+    // 6. 渲染三个独立视图
+    // =========================================================
+    function renderHeroesView() {
+      const hero = getHero(state.selectedHeroId);
+      const { syncable, total } = getHeroStorageStats(hero);
+      const q = state.search.trim().toLowerCase();
+      const pendingHeroesCount = state.heroes.filter(h => h.proposals.length > 0).length;
+
+      const filtered = state.heroes.filter(h => {
+        const matchQ = !q ||
+          h.name.toLowerCase().includes(q) ||
+          h.desc.toLowerCase().includes(q) ||
+          h.model.toLowerCase().includes(q) ||
+          h.id.toLowerCase().includes(q);
+        const matchF = state.heroFilter === 'all' || h.proposals.length > 0;
+        return matchQ && matchF;
+      });
+
+      const heroPath = `${ROOT_PATH}\\${hero.id}`;
+
+      return `
+        <!-- 左侧 280px Hero 列表 -->
+        <aside class="sub-sidebar">
+          <div class="sub-sidebar-top">
+            <input class="search-input" id="hero-search" type="text" value="${escapeHtml(state.search)}" placeholder="搜索 Hero、职责或模型..." />
+            <div class="filter-row">
+              <button class="filter-chip ${state.heroFilter === 'all' ? 'active' : ''}" data-hf="all">全部 (${state.heroes.length})</button>
+              <button class="filter-chip ${state.heroFilter === 'pending' ? 'active' : ''}" data-hf="pending">有待批 (${pendingHeroesCount})</button>
+            </div>
+          </div>
+          <div class="list-scroll">
+            ${filtered.length === 0 ? `<div style="padding:32px 12px; text-align:center; color:var(--text-muted); font-size:12px;">无匹配 Hero</div>` : filtered.map(h => `
+              <button class="hero-row ${h.id === hero.id ? 'active' : ''}" data-select-hero="${h.id}">
+                <div class="hero-row-head">
+                  <div class="hero-row-title">
+                    ${ICONS[h.icon] || ICONS.box}
+                    <span>${escapeHtml(h.name)}</span>
+                  </div>
+                  ${h.proposals.length > 0 ? `<span class="amber-pill">+${h.proposals.length}</span>` : ''}
+                </div>
+                <div class="hero-row-desc">${escapeHtml(h.desc)}</div>
+                <div class="hero-row-foot">
+                  <span class="model-tag ${h.model === '未知' ? 'warn' : ''}">${escapeHtml(h.model)}</span>
+                  <span>${h.lastRun.slice(5)}</span>
+                </div>
+              </button>
+            `).join('')}
+          </div>
+        </aside>
+
+        <!-- 右侧 Hero 完整详情区（单列流畅滚动） -->
+        <section class="hero-detail-scroll">
+          <!-- 头部 -->
+          <div class="detail-header">
+            <div class="detail-identity">
+              <div class="hero-icon-lg">${ICONS[hero.icon] || ICONS.box}</div>
+              <div style="min-width:0;">
+                <div class="detail-name-line">
+                  <h2>${escapeHtml(hero.name)}</h2>
+                  <span class="slug-text">${hero.id}</span>
+                  <span class="model-tag ${hero.model === '未知' ? 'warn' : ''}">${escapeHtml(hero.model)}</span>
+                </div>
+                <div class="detail-path-line">
+                  <span>${heroPath}</span>
+                  <button class="btn-ghost" id="btn-open-hero-path" style="height:22px; padding:0 8px; font-size:11px;">打开</button>
+                </div>
+              </div>
+            </div>
+            <button class="btn-green" id="btn-confirm-hero">确定</button>
+          </div>
+
+          <!-- 一行轻量状态概览条 -->
+          <div class="status-strip">
+            <div class="status-strip-group">
+              <button class="strip-link" id="btn-goto-storage" title="前往存储容量视图并定位此 Hero">
+                <span>存储占用</span>
+                <strong>${total} KB</strong>
+                <span>(可同步 ${syncable} KB)</span>
+              </button>
+              <span style="color:var(--border);">|</span>
+              <span class="strip-link" style="cursor:default;">
+                <span>待批提案</span>
+                <strong style="color:${hero.proposals.length > 0 ? 'var(--amber)' : 'var(--text-primary)'};">${hero.proposals.length}</strong>
+              </span>
+            </div>
+            ${hero.proposals.length > 0 ? `
+              <button class="strip-action" id="btn-goto-approval">去审批 →</button>
+            ` : `
+              <span style="font-size:11.5px; color:var(--text-muted);">记忆已同步，无待批项</span>
+            `}
+          </div>
+
+          <!-- 完整 CHARTER 职责书卡片 -->
+          <div class="charter-card">
+            <div class="charter-bar">
+              <span class="charter-bar-title">CHARTER 职责书</span>
+              <div class="charter-bar-actions">
+                <button class="btn-ghost" id="btn-toggle-raw" style="height:24px; font-size:11.5px;">${state.rawCharter ? '预览' : '源码'}</button>
+                <button class="btn-ghost" id="btn-open-charter" style="height:24px; font-size:11.5px;">打开</button>
+              </div>
+            </div>
+            <div class="charter-body">
+              ${state.rawCharter
+                ? `<pre class="raw-pre">${escapeHtml(hero.charter)}</pre>`
+                : `<div class="md-prose">${renderMarkdown(hero.charter)}</div>`
+              }
+            </div>
+          </div>
+        </section>
+      `;
+    }
+
+    function renderApprovalsView() {
+      const total = getTotalProposals();
+      const heroesWithPending = state.heroes.filter(h => h.proposals.length > 0);
+      const list = [];
+      state.heroes.forEach(h => {
+        if (state.approvalHeroFilter !== 'all' && h.id !== state.approvalHeroFilter) return;
+        h.proposals.forEach(p => list.push({ ...p, heroId: h.id, heroName: h.name, heroIcon: h.icon }));
+      });
+
+      const currentTitle = state.approvalHeroFilter === 'all'
+        ? `全部待批提案 (${list.length})`
+        : `${getHero(state.approvalHeroFilter).name} 的待批提案 (${list.length})`;
+
+      return `
+        <!-- 左侧 280px 按 Hero 分组栏 -->
+        <aside class="sub-sidebar">
+          <div class="sub-sidebar-top" style="padding:12px 14px;">
+            <strong style="font-size:13px; color:#fff;">待批提案 (${total})</strong>
+          </div>
+          <div class="list-scroll">
+            <button class="group-row ${state.approvalHeroFilter === 'all' ? 'active' : ''}" data-af="all">
+              <div class="group-row-left"><span>全部待批</span></div>
+              <span class="amber-pill" style="${total === 0 ? 'background:transparent; border-color:var(--border); color:var(--text-muted);' : ''}">${total}</span>
+            </button>
+            ${heroesWithPending.map(h => `
+              <button class="group-row ${state.approvalHeroFilter === h.id ? 'active' : ''}" data-af="${h.id}">
+                <div class="group-row-left">
+                  ${ICONS[h.icon] || ICONS.box}
+                  <span>${escapeHtml(h.name)}</span>
+                </div>
+                <span class="amber-pill">${h.proposals.length}</span>
+              </button>
+            `).join('')}
+          </div>
+        </aside>
+
+        <!-- 右侧审批主区 -->
+        <section class="approval-main">
+          <div class="approval-topbar">
+            <strong style="font-size:14px; color:#fff;">${escapeHtml(currentTitle)}</strong>
+            ${list.length > 0 ? `<button class="btn-green" id="btn-approve-all">全部批准 (${list.length})</button>` : ''}
+          </div>
+          ${list.length === 0 ? `
+            <div class="empty-box">
+              <h3>没有待批的记忆提案</h3>
+              <p>所有 Hero 的 lessons / facts / playbook 均已核验完毕。</p>
+            </div>
+          ` : `
+            <div class="approval-list">
+              ${list.map(p => `
+                <article class="proposal-card" data-card-id="${p.heroId}::${p.id}">
+                  <div class="proposal-meta">
+                    <div class="proposal-meta-left">
+                      <span style="display:inline-flex; align-items:center; gap:6px; color:#fff; font-weight:600;">
+                        ${ICONS[p.heroIcon] || ICONS.box}
+                        ${escapeHtml(p.heroName)}
+                      </span>
+                      <span class="file-badge ${p.kind === 'lesson' ? 'lesson' : ''}">${p.target}</span>
+                    </div>
+                    <span style="color:var(--text-muted);">${p.time}</span>
+                  </div>
+                  <p class="proposal-content">${escapeHtml(p.content)}</p>
+                  <div class="proposal-foot">
+                    <span class="proposal-context">${escapeHtml(p.context)}</span>
+                    <div class="proposal-actions">
+                      <button class="btn-danger-outline" data-reject="${p.heroId}::${p.id}">驳回</button>
+                      <button class="btn-green" style="height:28px; font-size:12px;" data-approve="${p.heroId}::${p.id}">批准入库</button>
+                    </div>
+                  </div>
+                </article>
+              `).join('')}
+            </div>
+          `}
+        </section>
+      `;
+    }
+
+    function renderStorageView() {
+      let sumArchive = 0, sumHistory = 0, sumWork = 0, sumSync = 0;
+      let filesArchive = 0, filesHistory = 0, filesWork = 0;
+
+      const rows = state.heroes.map(h => {
+        const { syncable, total } = getHeroStorageStats(h);
+        sumArchive += h.storage.archive;
+        sumHistory += h.storage.history;
+        sumWork += h.storage.workspace;
+        sumSync += syncable;
+        filesArchive += h.storage.archiveFiles;
+        filesHistory += h.storage.historyFiles;
+        filesWork += h.storage.workspaceFiles;
+        return { h, syncable, total };
+      });
+
+      const grandTotal = Math.max(0.1, +(sumArchive + sumHistory + sumWork).toFixed(1));
+      const maxTotal = Math.max(...rows.map(r => r.total), 1);
+
+      rows.sort((a, b) => {
+        const valA = state.sortKey === 'workspace' ? a.h.storage.workspace : state.sortKey === 'syncable' ? a.syncable : a.total;
+        const valB = state.sortKey === 'workspace' ? b.h.storage.workspace : state.sortKey === 'syncable' ? b.syncable : b.total;
+        return state.sortDir === 'desc' ? valB - valA : valA - valB;
+      });
+
+      const arrow = (key) => state.sortKey === key ? (state.sortDir === 'desc' ? ' ↓' : ' ↑') : '';
+
+      return `
+        <section class="storage-view">
+          <!-- 顶部 4 张汇总指标卡 -->
+          <div class="metrics-grid">
+            <div class="metric-card">
+              <div class="metric-label">总占用 / 归档 (Archive)</div>
+              <div class="metric-value">${grandTotal.toFixed(1)} KB</div>
+              <div class="metric-sub">归档 ${sumArchive.toFixed(1)} KB · ${filesArchive} 个文件</div>
+            </div>
+            <div class="metric-card">
+              <div class="metric-label">历史 (History)</div>
+              <div class="metric-value">${sumHistory.toFixed(1)} KB</div>
+              <div class="metric-sub">${filesHistory} 个文件</div>
+            </div>
+            <div class="metric-card">
+              <div class="metric-label">工作区 (Workspace)</div>
+              <div class="metric-value" style="color:${sumWork > 0 ? 'var(--amber)' : '#fff'};">${sumWork.toFixed(1)} KB</div>
+              <div class="metric-sub">${filesWork} 个临时文件 · 仅本机</div>
+            </div>
+            <div class="metric-card highlight">
+              <div class="metric-label" style="color:var(--green-hover);">可同步总量</div>
+              <div class="metric-value" style="color:var(--green-hover);">${sumSync.toFixed(1)} KB</div>
+              <div class="metric-sub">同步只带归档 / 历史</div>
+            </div>
+          </div>
+
+          <!-- Notion 风格暗色数据表 -->
+          <div class="table-card">
+            <table class="storage-table">
+              <thead>
+                <tr>
+                  <th>Hero</th>
+                  <th>归档</th>
+                  <th>历史</th>
+                  <th class="sortable" data-sort="workspace">工作区${arrow('workspace')}</th>
+                  <th class="sortable" data-sort="syncable">可同步${arrow('syncable')}</th>
+                  <th class="sortable" data-sort="total">总占比${arrow('total')}</th>
+                  <th style="text-align:right;">操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${rows.map(({ h, syncable, total }) => `
+                  <tr class="${state.highlightHeroId === h.id ? 'flash' : ''}">
+                    <td>
+                      <button data-jump-hero="${h.id}" style="display:inline-flex; align-items:center; gap:8px; color:#fff; font-weight:500;">
+                        ${ICONS[h.icon] || ICONS.box}
+                        <span>${escapeHtml(h.name)}</span>
+                      </button>
+                    </td>
+                    <td><span class="mono-num">${h.storage.archive.toFixed(1)} KB</span><span class="sub-files">${h.storage.archiveFiles}</span></td>
+                    <td><span class="mono-num">${h.storage.history.toFixed(1)} KB</span><span class="sub-files">${h.storage.historyFiles}</span></td>
+                    <td><span class="mono-num" style="color:${h.storage.workspace > 0 ? 'var(--amber)' : 'var(--text-muted)'};">${h.storage.workspace.toFixed(1)} KB</span><span class="sub-files">${h.storage.workspaceFiles}</span></td>
+                    <td><span class="mono-num" style="color:var(--green-hover);">${syncable.toFixed(1)} KB</span></td>
+                    <td>
+                      <div style="display:flex; align-items:center; gap:8px;">
+                        <div class="ratio-bar"><div class="ratio-fill" style="width:${(total / maxTotal * 100).toFixed(0)}%"></div></div>
+                        <span class="mono-num" style="font-size:11px; color:var(--text-secondary);">${total.toFixed(1)}</span>
+                      </div>
+                    </td>
+                    <td style="text-align:right; white-space:nowrap;">
+                      <button class="btn-ghost" data-open-dir="${h.id}" style="height:24px; font-size:11px; margin-right:4px;">打开目录</button>
+                      <button class="btn-ghost" data-clean-ws="${h.id}" style="height:24px; font-size:11px; ${h.storage.workspace === 0 ? 'opacity:0.45;' : ''}">清理工作区</button>
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      `;
+    }
+
+    // =========================================================
+    // 7. 主渲染与事件绑定
+    // =========================================================
+    function render() {
+      updateRailBadge();
+      const container = document.getElementById('view-container');
+      const focusedId = document.activeElement ? document.activeElement.id : null;
+      const selStart = document.activeElement && document.activeElement.selectionStart;
+
+      if (state.activeView === 'heroes') {
+        container.innerHTML = renderHeroesView();
+        bindHeroesEvents();
+      } else if (state.activeView === 'approvals') {
+        container.innerHTML = renderApprovalsView();
+        bindApprovalsEvents();
+      } else {
+        container.innerHTML = renderStorageView();
+        bindStorageEvents();
+      }
+
+      if (focusedId === 'hero-search') {
+        const inp = document.getElementById('hero-search');
+        if (inp) {
+          inp.focus();
+          if (typeof selStart === 'number') inp.setSelectionRange(selStart, selStart);
+        }
+      }
+    }
+
+    function bindHeroesEvents() {
+      const search = document.getElementById('hero-search');
+      if (search) search.oninput = (e) => { state.search = e.target.value; render(); };
+
+      document.querySelectorAll('[data-hf]').forEach(btn => {
+        btn.onclick = () => { state.heroFilter = btn.dataset.hf; render(); };
+      });
+      document.querySelectorAll('[data-select-hero]').forEach(btn => {
+        btn.onclick = () => { state.selectedHeroId = btn.dataset.selectHero; render(); };
+      });
+
+      const hero = getHero(state.selectedHeroId);
+      document.getElementById('btn-confirm-hero').onclick = () => showToast(`已选用「${hero.name}」`);
+      document.getElementById('btn-open-hero-path').onclick = () => copyText(`${ROOT_PATH}\\${hero.id}`, '目录路径');
+      document.getElementById('btn-toggle-raw').onclick = () => { state.rawCharter = !state.rawCharter; render(); };
+      document.getElementById('btn-open-charter').onclick = () => showToast(`已打开 ${ROOT_PATH}\\${hero.id}\\CHARTER.md`);
+      document.getElementById('btn-goto-storage').onclick = () => {
+        state.highlightHeroId = hero.id;
+        state.activeView = 'storage';
+        render();
+        setTimeout(() => { state.highlightHeroId = null; }, 1600);
+      };
+      const gotoApp = document.getElementById('btn-goto-approval');
+      if (gotoApp) {
+        gotoApp.onclick = () => {
+          state.approvalHeroFilter = hero.id;
+          state.activeView = 'approvals';
+          render();
+        };
+      }
+    }
+
+    function bindApprovalsEvents() {
+      document.querySelectorAll('[data-af]').forEach(btn => {
+        btn.onclick = () => { state.approvalHeroFilter = btn.dataset.af; render(); };
+      });
+      const allBtn = document.getElementById('btn-approve-all');
+      if (allBtn) allBtn.onclick = handleApproveAllFiltered;
+
+      document.querySelectorAll('[data-approve]').forEach(btn => {
+        btn.onclick = () => {
+          const [hId, pId] = btn.dataset.approve.split('::');
+          handleProposal(hId, pId, 'approve');
+        };
+      });
+      document.querySelectorAll('[data-reject]').forEach(btn => {
+        btn.onclick = () => {
+          const [hId, pId] = btn.dataset.reject.split('::');
+          handleProposal(hId, pId, 'reject');
+        };
+      });
+    }
+
+    function bindStorageEvents() {
+      document.querySelectorAll('[data-sort]').forEach(th => {
+        th.onclick = () => {
+          const k = th.dataset.sort;
+          if (state.sortKey === k) state.sortDir = state.sortDir === 'desc' ? 'asc' : 'desc';
+          else { state.sortKey = k; state.sortDir = 'desc'; }
+          render();
+        };
+      });
+      document.querySelectorAll('[data-jump-hero]').forEach(btn => {
+        btn.onclick = () => {
+          state.selectedHeroId = btn.dataset.jumpHero;
+          state.activeView = 'heroes';
+          render();
+        };
+      });
+      document.querySelectorAll('[data-open-dir]').forEach(btn => {
+        btn.onclick = () => showToast(`已打开目录：${ROOT_PATH}\\${btn.dataset.openDir}`);
+      });
+      document.querySelectorAll('[data-clean-ws]').forEach(btn => {
+        btn.onclick = () => handleCleanWorkspace(btn.dataset.cleanWs);
+      });
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('btn-root-path').onclick = () => copyText(ROOT_PATH, '根目录路径');
+      document.getElementById('btn-refresh').onclick = () => showToast('已刷新本地 13 个 Hero 状态');
+      document.getElementById('btn-close').onclick = () => showToast('模拟关闭弹窗');
+
+      document.querySelectorAll('.rail-btn').forEach(btn => {
+        btn.onclick = () => {
+          state.activeView = btn.dataset.view;
+          render();
+        };
+      });
+
+      render();
+    });
+  </script>
+</body>
+</html>
