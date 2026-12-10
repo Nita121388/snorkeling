@@ -939,6 +939,14 @@ async function main() {
             const gs = await import("/frontend/app/store/jotaiStore.ts");
             const highlight = gs.globalStore.get(bm.BlockModel.getInstance().blockHighlightAtom);
             const dialog = document.querySelector(".agent-dialog") != null;
+            // 定位高亮遮罩必须只是视觉提示：带 show-block-highlight、不带
+            // show-block-mask（后者带 pointer-events: auto，会挡住目标块交互 1.2s）。
+            const masks = [...document.querySelectorAll(".block-mask")];
+            const highlightMask = masks.find((m) => m.classList.contains("show-block-highlight")) ?? null;
+            const interactiveHighlightMask =
+                highlightMask != null && highlightMask.classList.contains("show-block-mask");
+            const highlightMaskPointerEvents =
+                highlightMask == null ? null : getComputedStyle(highlightMask).pointerEvents;
             await sleep(1200);
             return {
                 ok: true,
@@ -946,6 +954,9 @@ async function main() {
                 jumpButtons: withJump.length,
                 targetBlockId,
                 highlightBlockId: highlight?.blockId ?? "",
+                highlightMaskPresent: highlightMask != null,
+                highlightMaskInteractive: interactiveHighlightMask,
+                highlightMaskPointerEvents,
                 dialog,
             };
         })()`);
@@ -957,10 +968,24 @@ async function main() {
                 `高亮=${jumpFlow.highlightBlockId} 目标=${jumpFlow.targetBlockId}`
             );
             check("board-card-jump-no-dialog", jumpFlow.dialog === false, `agent-dialog=${jumpFlow.dialog}`);
+            // 回归（任务 12-10-locate-highlight-nonblocking）：高亮遮罩接管过 pointer-events，
+            // 目标块 1.2~2.6s 内点不了。遮罩可以不在 DOM（目标块可能在别的 renderer/
+            // 高亮已撤），但一旦在，就必须是非交互的。
+            if (jumpFlow.highlightMaskPresent === true) {
+                check(
+                    "board-card-jump-mask-nonblocking",
+                    jumpFlow.highlightMaskInteractive === false &&
+                        (jumpFlow.highlightMaskPointerEvents == null || jumpFlow.highlightMaskPointerEvents === "none"),
+                    `pointer-events=${jumpFlow.highlightMaskPointerEvents} show-block-mask=${jumpFlow.highlightMaskInteractive}`
+                );
+            } else {
+                skip("board-card-jump-mask-nonblocking", "高亮遮罩不在本 renderer DOM（跨 tab 或已撤高亮）");
+            }
         } else {
             skip("board-card-jump-buttons", `定位流程采样失败: ${jumpFlow?.err ?? "unknown"}`);
             skip("board-card-jump-highlights", "定位流程采样失败");
             skip("board-card-jump-no-dialog", "定位流程采样失败");
+            skip("board-card-jump-mask-nonblocking", "定位流程采样失败");
         }
         await new Promise((r) => setTimeout(r, 300));
 

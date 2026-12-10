@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { BlockModel } from "@/app/block/block-model";
+import { blockMaskClassName, resolveBlockMaskMode } from "@/app/block/block-mask-plan";
 import { BlockMoveMenuItemsProvider } from "@/app/block/block-move-menu";
 import {
     BlockFrame_Header,
@@ -46,7 +47,7 @@ const BlockMask = React.memo(({ nodeModel }: { nodeModel: NodeModel }) => {
     const frameBorderColor = jotai.useAtomValue(waveEnv.getBlockMetaKeyAtom(nodeModel.blockId, "frame:bordercolor"));
     const [tabBorderColor, tabActiveBorderColor] = useTabBackground(waveEnv, tabModel.tabId);
     const style: React.CSSProperties = {};
-    let showBlockMask = false;
+    const maskMode = resolveBlockMaskMode(isLayoutMode, showOverlayBlockNums, blockHighlight != null);
 
     if (isFocused) {
         if (tabActiveBorderColor) {
@@ -72,15 +73,13 @@ const BlockMask = React.memo(({ nodeModel }: { nodeModel: NodeModel }) => {
     }
 
     let innerElem = null;
-    if (isLayoutMode && showOverlayBlockNums) {
-        showBlockMask = true;
+    if (maskMode === "layout") {
         innerElem = (
             <div className="block-mask-inner">
                 <div className="bignum">{blockNum}</div>
             </div>
         );
-    } else if (blockHighlight) {
-        showBlockMask = true;
+    } else if (maskMode === "highlight" && blockHighlight) {
         const iconClass = makeIconClass(blockHighlight.icon, false);
         innerElem = (
             <div className="block-mask-inner">
@@ -90,10 +89,7 @@ const BlockMask = React.memo(({ nodeModel }: { nodeModel: NodeModel }) => {
     }
 
     return (
-        <div
-            className={clsx("block-mask", { "show-block-mask": showBlockMask, "bg-blue-500/10": blockHighlight })}
-            style={style}
-        >
+        <div className={blockMaskClassName(maskMode, blockHighlight != null)} style={style}>
             {innerElem}
         </div>
     );

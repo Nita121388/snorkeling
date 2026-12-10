@@ -111,6 +111,12 @@ Questions to answer:
   实测代价：时间线在 221px 面板里轨道仍 540px 宽（溢出）。改完必须跑对应真机 area。
 - **几何类断言要带数字**：`trackVisible` 这种布尔断言失败时看不出原因。统一输出
   `{panelW, trackW, dl, dr}` 这类矩形差，下一次不用重新加打印。
+- **视觉提示型遮罩严禁接管 `pointer-events`（2026-12-10, task 12-10-locate-highlight-nonblocking）**：
+  `block.scss` 的 `.block-mask.show-block-mask { pointer-events: auto }` 是**布局模式（块号遮罩）专用**的交互屏蔽；
+  「定位到块」高亮曾复用同一个类，导致跳转后 1.2~2.6s 内目标块点不了（用户跳过去就是为了立刻操作它）。
+  高亮/提示类覆盖层一律走独立的 `show-block-highlight` 类（`pointer-events: none`）或只加视觉类（border/背景），
+  类名组装收敛在 `block-mask-plan.ts` 的 `blockMaskClassName`（单测锁住「highlight 模式绝不携带 show-block-mask」）；
+  新增任何全块覆盖层前先问一句：它是「看」的还是「挡」的——挡交互的类与纯视觉的类不许共用。
 
 ---
 

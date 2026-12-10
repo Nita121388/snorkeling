@@ -933,12 +933,21 @@
             border-radius: var(--block-border-radius);
             z-index: var(--zindex-block-mask-inner);
 
+            // 布局模式（control+shift 显示块号）：遮罩故意接管指针事件，挡住块内容交互。
             &.show-block-mask {
                 user-select: none;
                 pointer-events: auto;
             }
 
-            &.show-block-mask .block-mask-inner {
+            // 「定位到块」高亮：纯视觉提示，故意不接管指针事件（保持 .block-mask 默认的
+            // pointer-events: none）——高亮存续 1.2~2.6s 期间用户必须能立刻操作目标块。
+            &.show-block-highlight {
+                user-select: none;
+                pointer-events: none;
+            }
+
+            &.show-block-mask .block-mask-inner,
+            &.show-block-highlight .block-mask-inner {
                 margin-top: var(--header-height); // TODO fix this magic
                 background-color: rgb(from var(--block-bg-color) r g b / 50%);
                 height: calc(100% - var(--header-height));
