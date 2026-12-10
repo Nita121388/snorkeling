@@ -1,5 +1,12 @@
 # HANDOFF — 接手必读（2026-12-10 更新）
 
+## 2026-12-10 夜班收尾：0.0.150 已发版（22 assets + 中文 release notes）
+
+- tag `snorkeling-v0.14.6-beta.0-0.0.150` → commit `ad98c7056`；workflow run `48668252562` success（24m27s，三平台构建 + softprops Release）。
+- Release notes 已编辑为中文分区式（新功能/修复/内部与工具/安装）：https://github.com/Nita121388/snorkeling/releases/tag/snorkeling-v0.14.6-beta.0-0.0.150
+- 本版内容 = session watch P0（210bec233）+ 轮内时长段（8d649078d）+ hero 三处增强（root 解析 / launch --tab/--emoji / 批量写卡）+ 定位高亮/悬浮卡方块条修复。
+- G7 真机复核项（0.0.150 起）：① `wsh session watch` 双 agent 块 A/B 互唤醒（A 订阅 state，B 跑完一轮 ≤10s 收到含 eid 文本）；② 会话详情段条与头部三元组人工目检；③ 按日分页切回段条仍在。
+
 ## 2026-12-10 夜班：`F-1210-aisessions-turn-duration-v2` 完成（commit `8d649078d`，验证台 8/8 真机全绿）
 
 - **范围**：`turn-segments.ts`（纯函数四类段）+ `turn-duration-row` 段条（user 行内挂载，零虚拟行类型改动）+ 详情头三元组 + i18n en/zh + 真机验证台 `aisessions-turn-duration`。
