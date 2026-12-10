@@ -4,8 +4,10 @@
 package cmd
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"sort"
 	"strings"
@@ -31,6 +33,10 @@ var (
 	agentCardDryRun       bool
 	agentCardYes          bool
 	agentCardTimeoutMs    int64
+	// agentCardSetJSONFile backs the set subcommand's own --json flag. It
+	// shadows the card-level "output as JSON" bool: a bare --json keeps that
+	// meaning (via NoOptDefVal "true"), while --json <file|-> enters batch mode.
+	agentCardSetJSONFile string
 )
 
 var agentCardCmd = &cobra.Command{
@@ -69,8 +75,28 @@ Examples:
   wsh agent card set this --title "ACS 设计" --force --yes --expected-hash <hash>
   wsh agent card set this --prop 优先级=select:P1 --yes --expected-hash <hash>
   wsh agent card set this --prop 优先级=select:P1 --prop-scope agent --dry-run
-  wsh agent card set this --prop status=status:闲置 --prop-add-option status=闲置 --prop-scope agent --yes --expected-hash <hash>`,
-	Args:    cobra.ExactArgs(1),
+  wsh agent card set this --prop status=status:闲置 --prop-add-option status=闲置 --prop-scope agent --yes --expected-hash <hash>
+
+Batch mode: --json <file|-> submits N sessions' writes in ONE call (single
+transaction, single backup, all-or-nothing). Every operation carries its own
+precondition; the per-op fields mirror the flags above.
+
+  wsh agent card set --json ops.json --dry-run
+  wsh agent card set --json ops.json --yes
+  wsh agent card set --json - --yes        # read the operations from stdin
+
+ops.json format (one operation per session):
+  {"operations": [
+    {"identifier": "codex:abc:/...jsonl", "expectedhash": "<hash>",
+     "note": "已巡检", "tags": {"add": ["patrolled"]},
+     "props": {"status": {"type": "select", "value": "闲置", "scope": "agent"}}}
+  ]}
+
+In batch mode --dry-run/--yes apply to the whole batch, and the per-card
+flags (--note/--title/--tags-*/--prop*/--force/--expected-hash/--block) are
+rejected: each operation carries its own values. The result is printed as
+JSON (one entry per operation).`,
+	Args:    cobra.MaximumNArgs(1),
 	RunE:    agentCardSetRun,
 	PreRunE: preRunSetupRpcClient,
 }
@@ -83,6 +109,8 @@ func init() {
 	agentCardGetCmd.Flags().StringVar(&agentCardBlockId, "block", "", "block id for 'this' resolution (defaults to WAVETERM_BLOCKID)")
 
 	agentCardSetCmd.Flags().StringVar(&agentCardBlockId, "block", "", "block id for 'this' resolution (defaults to WAVETERM_BLOCKID)")
+	agentCardSetCmd.Flags().StringVar(&agentCardSetJSONFile, "json", "", "batch mode: read N sessions' operations from this JSON file, or '-' for stdin (a bare --json keeps the usual JSON-output meaning)")
+	agentCardSetCmd.Flags().Lookup("json").NoOptDefVal = "true"
 	agentCardSetCmd.Flags().StringVar(&agentCardNote, "note", "", "set the session note (use --note \"\" to clear)")
 	agentCardSetCmd.Flags().StringVar(&agentCardTitle, "title", "", "set the session title (marks titleSource=ai)")
 	agentCardSetCmd.Flags().StringSliceVar(&agentCardTagsSet, "tags-set", nil, "replace all tags")
@@ -151,6 +179,25 @@ func schemaScopeLabel(scope string) string {
 func agentCardSetRun(cmd *cobra.Command, args []string) (rtnErr error) {
 	defer func() { sendActivity("agent card set", rtnErr == nil) }()
 
+	jsonSource := agentCardSetJSONFile
+	if jsonSource == "true" {
+		// Bare --json: keep the historical "output as JSON" meaning of the
+		// card-level flag this set-level flag shadows.
+		agentCardJSON = true
+		jsonSource = ""
+	}
+	if jsonSource == "false" {
+		// --json=false is the spelled-out bool form of not passing --json at
+		// all; it must not be mistaken for a batch input file named "false".
+		jsonSource = ""
+	}
+	if jsonSource != "" {
+		return agentCardBatchSetRun(cmd, args, jsonSource)
+	}
+	if len(args) != 1 {
+		return fmt.Errorf("expected exactly one session identifier (or --json <file|-> for a batch)")
+	}
+
 	req := wshrpc.AgentCardSetRequest{
 		Identifier:   args[0],
 		BlockId:      agentCardBlockArg(),
@@ -207,6 +254,99 @@ func agentCardSetRun(cmd *cobra.Command, args []string) (rtnErr error) {
 	}
 	agentCardPrintSummary(res)
 	return nil
+}
+
+// agentCardBatchSetRun is the --json <file|-> path of 'agent card set': N
+// sessions' operations from one JSON document, submitted as a single RPC (one
+// transaction, one backup, all-or-nothing). The result is always printed as
+// JSON because the caller is itself a program.
+func agentCardBatchSetRun(cmd *cobra.Command, args []string, source string) error {
+	if len(args) != 0 {
+		return fmt.Errorf("batch mode (--json %s) takes no session argument: every target session comes from the operations file", source)
+	}
+	if conflicts := agentCardBatchConflictingFlags(cmd); len(conflicts) > 0 {
+		return fmt.Errorf("batch mode (--json %s) cannot be combined with %s: each operation in the file carries its own values, force flag and precondition", source, strings.Join(conflicts, ", "))
+	}
+	data, err := readAgentCardBatchInput(source)
+	if err != nil {
+		return err
+	}
+	req, err := parseAgentCardBatchInput(data)
+	if err != nil {
+		return err
+	}
+	req.DryRun = agentCardDryRun
+	req.Yes = agentCardYes && !agentCardDryRun
+	res, err := wshclient.AgentCardBatchSetCommand(RpcClient, *req, agentCardRpcOpts())
+	if res != nil {
+		// Print the per-operation report even on error: it says which
+		// operation of the batch failed and what (if anything) rolled back.
+		if writeErr := agentCardWriteJSON(res); writeErr != nil && err == nil {
+			return writeErr
+		}
+	}
+	return err
+}
+
+// readAgentCardBatchInput loads the batch operations document. "-" reads
+// stdin so a patrol loop can pipe its plan straight in without a temp file.
+func readAgentCardBatchInput(source string) ([]byte, error) {
+	if strings.TrimSpace(source) == "-" {
+		data, err := io.ReadAll(os.Stdin)
+		if err != nil {
+			return nil, fmt.Errorf("reading batch operations from stdin: %w", err)
+		}
+		return data, nil
+	}
+	data, err := os.ReadFile(source)
+	if err != nil {
+		return nil, fmt.Errorf("reading batch operations file %q: %w", source, err)
+	}
+	return data, nil
+}
+
+// parseAgentCardBatchInput parses the batch document strictly: unknown fields,
+// trailing content, an empty operation list or an operation without a target
+// or without anything to write are all E_USAGE here, before any RPC, so a
+// typo cannot silently drop half of a patrol's updates.
+func parseAgentCardBatchInput(data []byte) (*wshrpc.AgentCardBatchSetRequest, error) {
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	var req wshrpc.AgentCardBatchSetRequest
+	if err := decoder.Decode(&req); err != nil {
+		return nil, fmt.Errorf("invalid batch JSON: %w", err)
+	}
+	var extra any
+	if err := decoder.Decode(&extra); err != io.EOF {
+		return nil, fmt.Errorf("invalid batch JSON: unexpected trailing content after the operations document")
+	}
+	if len(req.Operations) == 0 {
+		return nil, fmt.Errorf("invalid batch JSON: \"operations\" must contain at least one operation")
+	}
+	for idx := range req.Operations {
+		op := &req.Operations[idx]
+		if strings.TrimSpace(op.Identifier) == "" {
+			return nil, fmt.Errorf("invalid batch JSON: operation %d has no identifier", idx)
+		}
+		if op.Note == nil && op.Tags == nil && op.Title == nil && len(op.Props) == 0 {
+			return nil, fmt.Errorf("invalid batch JSON: operation %d (%s) has nothing to set: pass note, tags, title or props", idx, strings.TrimSpace(op.Identifier))
+		}
+	}
+	return &req, nil
+}
+
+// agentCardBatchConflictingFlags lists the per-card flags that must not be
+// mixed with batch mode. They would be ambiguous: does --note apply to every
+// operation, or none? Each operation in the file carries its own values.
+func agentCardBatchConflictingFlags(cmd *cobra.Command) []string {
+	names := []string{"note", "title", "tags-set", "tags-add", "tags-remove", "prop", "prop-add-option", "prop-scope", "force", "expected-hash", "block"}
+	var conflicts []string
+	for _, name := range names {
+		if cmd.Flags().Changed(name) {
+			conflicts = append(conflicts, "--"+name)
+		}
+	}
+	return conflicts
 }
 
 // normalizePropScope validates --prop-scope. Unknown values are an error:

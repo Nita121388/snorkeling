@@ -122,8 +122,9 @@ var commandScopes = map[string]string{
 	"tabcreate":     Navigate,
 	"tabactivate":   Navigate,
 
-	"agentcardset":    Data,
-	"sessionannotate": Data,
+	"agentcardset":      Data,
+	"agentcardbatchset": Data,
+	"sessionannotate":   Data,
 
 	"agentlaunch": Launch,
 	"agentsend":   Launch,

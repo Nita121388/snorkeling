@@ -42,6 +42,12 @@ export class RpcApiType {
         return client.wshRpcCall("agentauthrevoke", data, opts);
     }
 
+    // command "agentcardbatchset" [call]
+    AgentCardBatchSetCommand(client: WshClient, data: AgentCardBatchSetRequest, opts?: RpcOpts): Promise<AgentCardBatchSetResult> {
+        if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "agentcardbatchset", data, opts);
+        return client.wshRpcCall("agentcardbatchset", data, opts);
+    }
+
     // command "agentcardget" [call]
     AgentCardGetCommand(client: WshClient, data: AgentCardGetRequest, opts?: RpcOpts): Promise<AgentCardResult> {
         if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "agentcardget", data, opts);

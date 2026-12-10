@@ -108,6 +108,9 @@ type WshRpcInterface interface {
 	// agent control surface (session card read/write, used by wsh agent card *)
 	AgentCardGetCommand(ctx context.Context, data AgentCardGetRequest) (*AgentCardResult, error)
 	AgentCardSetCommand(ctx context.Context, data AgentCardSetRequest) (*AgentCardSetResult, error)
+	// batch variant: N session card writes in one agentdata patch (wsh agent
+	// card set --json). Same write semantics, one transaction.
+	AgentCardBatchSetCommand(ctx context.Context, data AgentCardBatchSetRequest) (*AgentCardBatchSetResult, error)
 	// agent control surface (session timeline annotation write, used by wsh session annotate)
 	SessionAnnotateCommand(ctx context.Context, data SessionAnnotateRequest) (*SessionAnnotateResult, error)
 	// agent control surface (session emoji read/write + recommendation injection)
@@ -1016,6 +1019,54 @@ type AgentCardSetRequest struct {
 	ExpectedUpdatedAt int64                         `json:"expectedupdatedat,omitempty"`
 	DryRun            bool                          `json:"dryrun,omitempty"`
 	Yes               bool                          `json:"yes,omitempty"`
+}
+
+// AgentCardBatchOperation is one session's card write inside a batch. It
+// mirrors the per-flag fields of a single 'agent card set' call and carries its
+// own expectedhash precondition, because the batch is all-or-nothing: a real
+// apply requires a precondition on every operation, and any failure rejects
+// the whole batch.
+type AgentCardBatchOperation struct {
+	Identifier        string                        `json:"identifier"`
+	BlockId           string                        `json:"blockid,omitempty"`
+	Note              *string                       `json:"note,omitempty"`
+	Tags              *AgentCardTagPatch            `json:"tags,omitempty"`
+	Title             *string                       `json:"title,omitempty"`
+	Props             map[string]AgentCardPropPatch `json:"props,omitempty"`
+	Force             bool                          `json:"force,omitempty"`
+	ExpectedHash      string                        `json:"expectedhash,omitempty"`
+	ExpectedUpdatedAt int64                         `json:"expectedupdatedat,omitempty"`
+}
+
+// AgentCardBatchSetRequest submits N session card writes as one agentdata
+// patch: a single transaction with one backup and one audit entry, so a
+// patrol loop replaces N serial RPCs (and their SQLite lock contention) with
+// one call.
+type AgentCardBatchSetRequest struct {
+	Operations []AgentCardBatchOperation `json:"operations"`
+	DryRun     bool                      `json:"dryrun,omitempty"`
+	Yes        bool                      `json:"yes,omitempty"`
+}
+
+// AgentCardBatchOperationResult is the per-operation view of a batch report:
+// Target is the resolved canonical session key.
+type AgentCardBatchOperationResult struct {
+	Index      int                     `json:"index"`
+	Identifier string                  `json:"identifier,omitempty"`
+	Target     string                  `json:"target,omitempty"`
+	Changed    bool                    `json:"changed"`
+	Changes    []AgentCardChangeReport `json:"changes,omitempty"`
+	Messages   []string                `json:"messages,omitempty"`
+	Skipped    []string                `json:"skipped,omitempty"`
+}
+
+// AgentCardBatchSetResult aggregates the per-operation results plus the
+// batch-level backup ids (one patch = one backup per touched store).
+type AgentCardBatchSetResult struct {
+	DryRun     bool                            `json:"dryrun"`
+	Changed    bool                            `json:"changed"`
+	Operations []AgentCardBatchOperationResult `json:"operations"`
+	BackupIds  []string                        `json:"backupids,omitempty"`
 }
 
 // ---- Agent Control Surface: session annotate DTOs ----

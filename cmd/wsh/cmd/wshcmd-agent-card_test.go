@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/spf13/cobra"
 	"github.com/wavetermdev/waveterm/pkg/wshrpc"
 )
 
@@ -90,5 +91,71 @@ func TestMergeCardPropAddOptions(t *testing.T) {
 	}
 	if merged["status"].Type != "status" || merged["status"].Value != "Active" {
 		t.Fatalf("the --prop entry must survive the merge, got %#v", merged["status"])
+	}
+}
+
+func TestParseAgentCardBatchInput(t *testing.T) {
+	valid := `{"operations":[
+		{"identifier":"codex:a","note":"n1","tags":{"add":["patrolled"]},"expectedhash":"h1"},
+		{"identifier":"codex:b","props":{"status":{"type":"select","value":"闲置","scope":"agent"}},"expectedupdatedat":123},
+		{"identifier":"codex:c","note":""}
+	]}`
+	req, err := parseAgentCardBatchInput([]byte(valid))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(req.Operations) != 3 {
+		t.Fatalf("expected 3 operations, got %d", len(req.Operations))
+	}
+	if req.Operations[0].Identifier != "codex:a" || *req.Operations[0].Note != "n1" || req.Operations[0].ExpectedHash != "h1" {
+		t.Fatalf("operation 0 parsed wrong: %#v", req.Operations[0])
+	}
+	if req.Operations[1].ExpectedUpdatedAt != 123 || len(req.Operations[1].Props) != 1 {
+		t.Fatalf("operation 1 parsed wrong: %#v", req.Operations[1])
+	}
+	// An explicit empty note is a valid clear, not "nothing to set".
+	if req.Operations[2].Note == nil || *req.Operations[2].Note != "" {
+		t.Fatalf("operation 2 note must parse as an explicit clear, got %#v", req.Operations[2].Note)
+	}
+
+	invalid := map[string]string{
+		"empty document":     `{}`,
+		"empty operations":   `{"operations":[]}`,
+		"no identifier":      `{"operations":[{"note":"x"}]}`,
+		"nothing to set":     `{"operations":[{"identifier":"a"}]}`,
+		"unknown field":      `{"operations":[{"identifier":"a","note":"x","bogus":1}]}`,
+		"unknown prop field": `{"operations":[{"identifier":"a","props":{"k":{"typ":"text"}}}]}`,
+		"trailing content":   valid + `garbage`,
+		"not an object":      `[]`,
+	}
+	for name, input := range invalid {
+		if _, err := parseAgentCardBatchInput([]byte(input)); err == nil {
+			t.Fatalf("%s must be rejected, got a parsed request", name)
+		}
+	}
+}
+
+func TestAgentCardBatchConflictingFlags(t *testing.T) {
+	cmd := &cobra.Command{Use: "set"}
+	for _, name := range []string{"note", "title", "tags-set", "tags-add", "tags-remove", "prop", "prop-add-option", "prop-scope", "force", "expected-hash", "block", "dry-run", "yes"} {
+		cmd.Flags().String(name, "", "")
+	}
+	if conflicts := agentCardBatchConflictingFlags(cmd); len(conflicts) != 0 {
+		t.Fatalf("no flag changed, expected no conflicts, got %v", conflicts)
+	}
+	if err := cmd.Flags().Set("dry-run", "true"); err != nil {
+		t.Fatal(err)
+	}
+	if conflicts := agentCardBatchConflictingFlags(cmd); len(conflicts) != 0 {
+		t.Fatalf("--dry-run is a batch-level flag and must not conflict, got %v", conflicts)
+	}
+	for _, name := range []string{"note", "expected-hash", "prop-scope"} {
+		if err := cmd.Flags().Set(name, "x"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	conflicts := agentCardBatchConflictingFlags(cmd)
+	if strings.Join(conflicts, ",") != "--note,--prop-scope,--expected-hash" {
+		t.Fatalf("per-card flags must be listed as conflicts in flag order, got %v", conflicts)
 	}
 }
