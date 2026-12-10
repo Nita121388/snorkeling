@@ -1,30 +1,26 @@
-> 同步状态：▲ 设计活跃（未实现；nita 2026-12-10 出的一版手绘原型，未对齐真实组件）
+> 同步状态：▲ 设计活跃（未实现；v2 为 2026-12-10 评审后的优化版，原稿 A+C 保留作对照）
 > 镜像源：pkg/hero/hero.go, pkg/hero/journal.go（数据层）；前端真实组件待建，落地时补 frontend/app/... 路径
-> 最后同步：2026-12-10（初稿入库，尚未按 PROCESS.md 逐字段对齐真实组件）
+> 最后同步：2026-12-10（v2 优化版入库）
 
-# Heroes 管理器 — 极简 A+C 版
+# Heroes 管理器 — 信箱版
 
-单文件零依赖原型（`heroes-a-c.html`，直接浏览器打开）。来源：用户手绘初稿，2026-12-10 入库。
+两个文件：
 
-## 当前结构
+- `heroes-a-c.html` — nita 手绘初稿（A+C 版），**原样保留作对照**
+- `heroes-v2.html` — 评审后的优化版（v2），交互可直接浏览器打开
 
-- 居中模态弹窗（max 1160×760），炭黑主题
-- 左侧 icon rail 三个一级视图：
-  - **Hero 内容**：280px 列表（搜索 / 全部·有待批筛选）+ 右侧详情（身份头、charter markdown 全文、记忆提案列表）
-  - **待批审批**（badge 36）：按 hero 分组的记忆提案表格，支持逐条通过/驳回、一键全部批准
-  - **存储容量**：归档/历史/工作区/可同步 4 张指标卡 + 排序表格
-- 数据全部手写在 `INITIAL_HEROES`（13 个 hero + 36 条提案假数据）
+## v2 相对初稿的改动（2026-12-10 评审 7 条中的 6 条落地）
 
-## 已知问题（评审结论，2026-12-10）
+1. **信箱为默认入口**：rail 顺序改为 信箱 → Hero 内容；打开弹窗直接落在待办上，不再先看浏览视图
+2. **统一信箱条目模型**：新增 `INITIAL_REMINDERS`，kind ∈ {proposal / reminder / digest / decision}——Hero→人 的单向通知全走一个列表（对应数据契约：对齐 `wsh hero memory inbox` 的 status: pending/accepted/dismissed）
+3. **批量审批加门槛**：移除「全部批准 36 条」；改为按 hero 分组折叠，**展开过才出现批量按钮**（防未审先批），单条批准/驳回保留
+4. **CHARTER 默认折叠**：只显 TL;DR（标题 + 定位段 blockquote），「展开全文」后才渲染 markdown / 源码切换
+5. **存储降级**：rail 移除存储视图；数字内联进 hero 详情状态条（归档/历史/工作区/可同步）
+6. **数据契约注释**：代码头注释写死 kind/status 字段口径，避免第二真相源
 
-1. 默认落在 Hero 浏览视图，但打开这个弹窗的主场景是「处理待批」——入口顺序与真实意图错位
-2. 缺少「Hero→人」的提醒/回归摘要条目，当前只有记忆提案一类；应按同一 inbox entry 模型（kind: proposal/reminder/digest/decision）统一
-3. 一键批准全部 36 条 = 未审，需要按 hero 分组批量或批量前置门槛
-4. charter 全文渲染是阅读负担，默认应收起（只留 TL;DR blockquote）
-5. 存储视图（KB 级数字）不值一级导航位，降级到详情角落
-6. 数据契约未定义：proposals 状态字段需与 `wsh hero memory inbox` 的 JSON 对齐，避免第二真相源
-7. 未覆盖浅色主题（参考 `design-foundations/` 的浅色探索）
+未落地（后置）：浅色主题（design-foundations 浅色探索可复用）；存储视图代码保留但不可达（不删，便于回滚）。
 
-## 后续
+## 落地注意（给实现者）
 
-- 落地前按 `PROCESS.md` 对齐真实 DOM/字段；本目录 README 随实现推进更新状态（▲ → ◐ → ●）
+- 提醒/摘要/决策条目在生产里来自各 hero 的 outbox 流（append-only jsonl + `wsh hero post/pull`，带已读态）——v2 里只是内存数组模拟
+- 分组展开状态 `state.groupExpanded` 需持久化到 block meta，否则刷新丢门槛
