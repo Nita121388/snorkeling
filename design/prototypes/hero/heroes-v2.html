@@ -972,6 +972,22 @@
       border-left: 3px solid var(--border); background: var(--bg-input);
       border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
     }
+
+    /* 动作按钮：纯图标 + tooltip（v2 修订：按钮不用文字，说明走 title） */
+    .icon-btn {
+      height: 26px; min-width: 26px; padding: 0; border-radius: var(--radius-sm);
+      display: inline-flex; align-items: center; justify-content: center;
+      background: var(--bg-panel); border: 1px solid var(--border); color: var(--text-secondary);
+      transition: background 0.15s, color 0.15s, border-color 0.15s;
+    }
+    .icon-btn:hover { background: var(--bg-hover); color: #fff; }
+    .icon-btn.ok { border-color: var(--green-border); color: var(--green-hover); }
+    .icon-btn.ok:hover { background: var(--green-soft); }
+    .icon-btn.danger:hover {
+      background: var(--red-soft); border-color: rgba(248, 81, 73, 0.35); color: var(--red);
+    }
+    .icon-btn.bare { background: transparent; border-color: transparent; }
+    .icon-btn.bare:hover { background: var(--bg-hover); }
   </style>
 </head>
 <body>
@@ -981,11 +997,13 @@
       <header class="header">
         <div class="header-left">
           <span class="header-title">Heroes</span>
-          <button class="header-path" id="btn-root-path" title="点击复制根目录路径">E:\primary\heros</button>
+          <span class="header-path" id="btn-root-path" title="点击复制根目录路径" style="cursor:pointer;">E:\primary\heros</span>
         </div>
         <div class="header-right">
           <span class="header-count" id="header-count">共 13 个</span>
-          <button class="btn-ghost" id="btn-refresh">刷新</button>
+          <button class="icon-btn bare" id="btn-refresh" title="刷新">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+          </button>
           <button class="btn-close" id="btn-close" title="关闭">×</button>
         </div>
       </header>
@@ -1036,6 +1054,19 @@
       shield: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>`,
       cpu: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2"/></svg>`,
       sliders: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="2" y1="14" x2="6" y2="14"/><line x1="10" y1="8" x2="14" y2="8"/><line x1="18" y1="16" x2="22" y2="16"/></svg>`
+    };
+
+    // 动作图标（v2 修订：所有动作按钮纯图标，说明走 title tooltip）
+    const ACT = {
+      check: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>`,
+      dbl: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 7 17l-5-5"/><path d="m22 10-7.5 7.5L13 16"/></svg>`,
+      x: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>`,
+      ext: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>`,
+      refresh: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>`,
+      code: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>`,
+      chev: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>`,
+      folder: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>`,
+      arrow: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>`
     };
 
     // =========================================================
@@ -1643,11 +1674,11 @@
                 </div>
                 <div class="detail-path-line">
                   <span>${heroPath}</span>
-                  <button class="btn-ghost" id="btn-open-hero-path" style="height:22px; padding:0 8px; font-size:11px;">打开</button>
+                  <button class="icon-btn bare" id="btn-open-hero-path" title="打开目录">${ACT.ext}</button>
                 </div>
               </div>
             </div>
-            <button class="btn-green" id="btn-confirm-hero">确定</button>
+            <button class="icon-btn ok" id="btn-confirm-hero" title="确定选用">${ACT.check}</button>
           </div>
 
           <!-- 一行轻量状态概览条 -->
@@ -1666,7 +1697,7 @@
               </span>
             </div>
             ${hero.proposals.length > 0 ? `
-              <button class="strip-action" id="btn-goto-approval">去审批 →</button>
+              <button class="icon-btn ok" id="btn-goto-approval" title="去信箱处理">${ACT.arrow}</button>
             ` : `
               <span style="font-size:11.5px; color:var(--text-muted);">记忆已同步，无待批项</span>
             `}
@@ -1677,9 +1708,9 @@
             <div class="charter-bar">
               <span class="charter-bar-title">CHARTER 职责书${state.charterExpanded[hero.id] ? '' : '（已折叠 · 仅 TL;DR）'}</span>
               <div class="charter-bar-actions">
-                <button class="btn-ghost" id="btn-toggle-charter" style="height:24px; font-size:11.5px;">${state.charterExpanded[hero.id] ? '收起全文' : '展开全文'}</button>
-                ${state.charterExpanded[hero.id] ? `<button class="btn-ghost" id="btn-toggle-raw" style="height:24px; font-size:11.5px;">${state.rawCharter ? '预览' : '源码'}</button>` : ''}
-                <button class="btn-ghost" id="btn-open-charter" style="height:24px; font-size:11.5px;">打开</button>
+                <button class="icon-btn bare" id="btn-toggle-charter" title="${state.charterExpanded[hero.id] ? '收起全文' : '展开全文'}">${ACT.chev}</button>
+                ${state.charterExpanded[hero.id] ? `<button class="icon-btn bare" id="btn-toggle-raw" title="${state.rawCharter ? '预览' : '源码'}">${ACT.code}</button>` : ''}
+                <button class="icon-btn bare" id="btn-open-charter" title="打开 CHARTER.md">${ACT.ext}</button>
               </div>
             </div>
             <div class="charter-body">
@@ -1754,7 +1785,7 @@
                   <div class="proposal-foot">
                     <span class="proposal-context">${escapeHtml(r.evidence || '')}</span>
                     <div class="proposal-actions">
-                      <button class="btn-green" style="height:28px; font-size:12px;" data-ack="${r.id}">${r.kind === 'decision' ? '已处理' : '已读'}</button>
+                      <button class="icon-btn ok" data-ack="${r.id}" title="${r.kind === 'decision' ? '已处理' : '已读'}">${ACT.check}</button>
                     </div>
                   </div>
                 </article>
@@ -1770,14 +1801,14 @@
                 <div class="inbox-group">
                   <div class="inbox-group-head">
                     <button class="inbox-group-toggle" data-expand-group="${h.id}">
-                      <span class="inbox-caret">${expanded ? '▾' : '▸'}</span>
+                      <span class="inbox-caret" style="display:inline-flex;${expanded ? 'transform:rotate(90deg);' : ''}">${ACT.chev}</span>
                       ${ICONS[h.icon] || ICONS.box}
                       <strong>${escapeHtml(h.name)}</strong>
                       <span class="amber-pill">${h.proposals.length} 待批</span>
                     </button>
                     ${expanded
-                      ? `<button class="btn-green" style="height:26px; font-size:11.5px;" data-batch-group="${h.id}">批量批准这组 (${h.proposals.length})</button>`
-                      : `<span class="inbox-hint">展开过才可批量（防未审先批）</span>`}
+                      ? `<button class="icon-btn ok" data-batch-group="${h.id}" title="批量批准本组 ${h.proposals.length} 条">${ACT.dbl}</button>`
+                      : ''}
                   </div>
                   ${expanded ? `
                     <div class="approval-list" style="padding:8px 0 4px;">
@@ -1793,8 +1824,8 @@
                           <div class="proposal-foot">
                             <span class="proposal-context">${escapeHtml(p.context)}</span>
                             <div class="proposal-actions">
-                              <button class="btn-danger-outline" data-reject="${h.id}::${p.id}">驳回</button>
-                              <button class="btn-green" style="height:28px; font-size:12px;" data-approve="${h.id}::${p.id}">批准入库</button>
+                              <button class="icon-btn danger" data-reject="${h.id}::${p.id}" title="驳回">${ACT.x}</button>
+                              <button class="icon-btn ok" data-approve="${h.id}::${p.id}" title="批准入库">${ACT.check}</button>
                             </div>
                           </div>
                         </article>
@@ -1902,8 +1933,8 @@
                       </div>
                     </td>
                     <td style="text-align:right; white-space:nowrap;">
-                      <button class="btn-ghost" data-open-dir="${h.id}" style="height:24px; font-size:11px; margin-right:4px;">打开目录</button>
-                      <button class="btn-ghost" data-clean-ws="${h.id}" style="height:24px; font-size:11px; ${h.storage.workspace === 0 ? 'opacity:0.45;' : ''}">清理工作区</button>
+                      <button class="icon-btn bare" data-open-dir="${h.id}" style="margin-right:4px;" title="打开目录">${ACT.folder}</button>
+                      <button class="icon-btn bare" data-clean-ws="${h.id}" style="${h.storage.workspace === 0 ? 'opacity:0.45;' : ''}" title="清理工作区">${ICONS.broom}</button>
                     </td>
                   </tr>
                 `).join('')}
