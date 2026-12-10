@@ -1,0 +1,30 @@
+
+[1m[46m RUN [49m[22m [36mv3.2.4 [39m[90mE:/primary/projects/snorkeling-hero-launch[39m
+
+
+[31m⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Suites 1 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m frontend/app/view/aisessions/turn-segments.test.ts[2m [ frontend/app/view/aisessions/turn-segments.test.ts ][22m
+[31m[1mError[22m: Cannot find module './turn-segments' imported from 'E:/primary/projects/snorkeling-hero-launch/frontend/app/view/aisessions/turn-segments.test.ts'[39m
+[36m [2m❯[22m frontend/app/view/aisessions/turn-segments.test.ts:[2m20:1[22m[39m
+    [90m 18| [39m[35mimport[39m { describe[33m,[39m expect[33m,[39m it } [35mfrom[39m [32m"vitest"[39m[33m;[39m
+    [90m 19| [39m[35mimport[39m { buildSeqTimestamps } [35mfrom[39m [32m"./timeline-virtual"[39m[33m;[39m
+    [90m 20| [39m[35mimport[39m { buildTurnSegments[33m,[39m [33mIdleThresholdMs[39m } [35mfrom[39m [32m"./turn-segments"[39m[33m;[39m
+    [90m   | [39m[31m^[39m
+    [90m 21| [39m
+    [90m 22| [39m[35mconst[39m [33mT0[39m [33m=[39m [34m1_700_000_000_000[39m[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ code: 'ERR_MODULE_NOT_FOUND' }[39m
+[31m[1mCaused by: Error[22m: Failed to load url ./turn-segments (resolved id: ./turn-segments) in E:/primary/projects/snorkeling-hero-launch/frontend/app/view/aisessions/turn-segments.test.ts. Does the file exist?[39m
+[90m [2m❯[22m loadAndTransform node_modules/vite/dist/node/chunks/dep-Dq2t6Dq0.js:[2m35730:17[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [2mno tests[22m
+[2m   Start at [22m 16:13:58
+[2m   Duration [22m 5.60s[2m (transform 822ms, setup 77ms, collect 0ms, tests 0ms, environment 1ms, prepare 687ms)[22m
+
+JUNIT report written to E:/primary/projects/snorkeling-hero-launch/test-results.xml

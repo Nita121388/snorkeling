@@ -1,0 +1,17 @@
+{
+  "g1": {
+    "at": "2026-12-10T07:35:38Z",
+    "by": "nita",
+    "verdict": "confirmed",
+    "prdHash": "c41b06c72dc0"
+  },
+  "g2": {
+    "redProof": "vitest run turn-segments.test.ts → Test Files 1 failed (1) · Tests no tests（ERR_MODULE_NOT_FOUND ./turn-segments = not-implemented 红，非 0/0 空跑）@ 2026-12-10 · 全文 loop/red/F-1210-aisessions-turn-duration-v2-g2.txt",
+    "at": "2026-12-10T08:14:06Z"
+  },
+  "g5": {
+    "ok": true,
+    "executedAt": "2026-12-10T08:14:30Z",
+    "by": "梳理代理"
+  }
+}
