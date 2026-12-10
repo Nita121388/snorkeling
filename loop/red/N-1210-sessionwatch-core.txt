@@ -1,0 +1,26 @@
+# 红证 — N-1210-sessionwatch-core（采于 2026-12-10，建包时）
+
+环境：worktree 无 Go 工具链，临时装入 .tools/go（go1.25.6 windows/amd64，带代理手动下载）。
+模块缓存为空 → 判据 2/3/4 依赖第三方模块下载，未作为本包红证使用（见文末说明）。
+
+## 判据 1（期望 SW_CORE_OK）
+
+$ go test ./pkg/sessionwatch/ -count=1
+# ./pkg/sessionwatch
+stat E:\primary\projects\snorkeling-hero-launch\pkg\sessionwatch: directory not found
+FAIL    ./pkg/sessionwatch [setup failed]
+FAIL
+exit=1
+
+$ ls pkg/sessionwatch
+ls: cannot access 'pkg/sessionwatch': No such file or directory
+
+## 判据 6（期望 8）
+
+$ grep -c SessionWatch pkg/wshrpc/wshclient/wshclient.go
+0
+
+## 判据 2/3/4/5（环境受限，未采）
+
+go test ./pkg/wshrpc/wshserver/ 在空模块缓存下先触发依赖下载（github.com/* / modernc.org/sqlite 等），
+与本包无关；判据 3/4（go vet / go build）同理。夜班取件时在具备模块缓存的环境复跑红→绿。

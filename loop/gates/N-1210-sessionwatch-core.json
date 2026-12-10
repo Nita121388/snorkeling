@@ -1,0 +1,17 @@
+{
+  "g2": {
+    "redProof": "go test ./pkg/sessionwatch/ -> stat ...pkg\\sessionwatch: directory not found, FAIL [setup failed] (exit 1); ls pkg/sessionwatch -> No such file; grep -c SessionWatch pkg/wshrpc/wshclient/wshclient.go -> 0 (期望 8); 详见 loop/red/N-1210-sessionwatch-core.txt",
+    "at": "2026-12-10T06:02:33Z"
+  },
+  "g1": {
+    "at": "2026-12-10T06:17:07Z",
+    "by": "nita",
+    "verdict": "confirmed",
+    "prdHash": "cc458d6cdd49"
+  },
+  "g5": {
+    "ok": true,
+    "executedAt": "2026-12-10T06:17:08Z",
+    "by": "compliance"
+  }
+}

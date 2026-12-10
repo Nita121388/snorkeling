@@ -2,7 +2,7 @@
 
 # QUEUE
 
-> 生成于 2026-12-08T15:49:33Z · 真相源 `loop/queue.json`（人/看板经 `bin/queue.mjs` 写）
+> 生成于 2026-12-10T06:03:41Z · 真相源 `loop/queue.json`（人/看板经 `bin/queue.mjs` 写）
 
 | 包 | 优先级 | 类型 | 门 | 门状态 | 运行 | 说明 |
 |---|---|---|---|---|---|---|
@@ -11,6 +11,7 @@
 | `F-1123-commontext-create-send` | P0 | bug | 1/1 | clear | released | CommonText 新建 agent 发送丢失：create 路径改走后端 agentsend（提交确认+补回车） |
 | `N-1207-newtab-black-main-v2` | P0 | bug | 1/1 | clear | released | 新开/冷 Tab 黑屏：主进程视图生命周期（僵尸视图清理 + 离屏就绪再上屏 + 生产初始化硬超时 + 崩溃自愈） |
 | `N-1208-tab-flicker-throttling-v3` | P0 | bug | 1/1 | clear | released | 修复 146 切换/新开 Tab 偶发闪黑：去掉动态后台节流切换 + Windows 原生遮挡开关 |
+| `N-1209-remove-bg-throttling-off` | P0 | bug | 1/1 | clear | green | 彻底移除 setBackgroundThrottling(false)，修复 146/147 停留页面时整窗反复黑一下 |
 | `N-1126-perf-w0-1-mem-leaks` | P0 | bug | 1/1 | clear | released | Wave 0-1: 修 TermWrap 销毁定时器泄漏、emain Tab 缓存 LRU 比较器与离屏 setBounds 短路 |
 | `N-1126-perf-w0-2-ws-router` | P0 | bug | 1/1 | clear | released | Wave 0-2: 修 WebSocket 写 deadline 假断连、WshRpcProxy 并发关闭 panic 与 WshRouter 泄漏 |
 | `N-1126-perf-w0-3-preload-hooklog` | P0 | bug | 1/1 | clear | released | Wave 0-3: 关闭 hover 幽灵隐藏 Tab 预加载并给 agentstatus hook 日志加 5MB 轮转 |
@@ -28,7 +29,9 @@
 | `F-1106-agent-card-chip-title` | P1 | feature | 3/3 | clear | queued | Agent 卡片统一：状态 chip 收口 + 运行时长 + 标题编辑 |
 | `N-1105-cleanup-46to22` | P1 | arch | 1/4 | blocked:g2 | idle | 器具（G2）：no-red-proof |
 | `F-1106-move-block-tab-menu` | P1 | feature | 2/3 | blocked:g5 | released | 合规（G5）：not-run |
+| `N-1210-sessionwatch-core` | P1 | feature | 1/3 | blocked:g1 | idle | 需求（G1）：unsigned |
 | `N-1124-agentsend-false-fail` | P1 | bug | 1/1 | clear | released | Overview 发送已成功却显示发送失败（客户端超时预算 + 超时误映射 + 重复投递） |
+| `N-1209-perf-tabswitch-main-fastpath` | P1 | bug | 1/1 | clear | green | Tab 切换卡顿 Pack 1：主进程本地 wavesrv 直连 + 热切即时上屏 + Go SetActiveTab 去冗余 + 开启冷切队列解耦 |
 | `F-1205-newtab-visible` | P1 | fix-small | 1/1 | clear | queued | Overview 新建 Tab 立即标记「本次已打开」：不激活也在 Tab 栏与 Overview 可见 |
 | `N-1118-detail-scope-threading` | P1 | bug | 1/1 | clear | released | 会话详情弹窗/详情块丢失 connection 与 origin，Detail 回落本机 manager |
 | `N-1118-header-note-origin` | P1 | bug | 1/1 | clear | released | 标题缓存缺 origin 维度：外部 dump 会话的 Header 退化为 Session Details，写操作落错库 |
@@ -49,6 +52,7 @@
 | `N-1207-overview-add-agent-image-paste-r2` | P1 | fix-small | 1/1 | clear | released | 修复：Overview「＋新建 Agent」编辑框不支持粘贴图片（漏接 11-24 R9 粘贴管线） |
 | `N-1208-pi-error-hook-and-reply` | P1 | bug | 1/1 | clear | released | pi 运行期报错精准识别 + 持久 hook 槽 error（防洗白）+ waitForReply 终态早返回 |
 | `N-1208-pi-update-banner-false-gate` | P1 | bug | 1/1 | clear | released | agentgate: 修复 pi 更新通知横幅与无冷启动 hook 导致的误挂起及已就绪块二次扫描 |
+| `N-1209-perf-tabswitch-fe-batch-reinit` | P1 | bug | 1/1 | clear | green | Tab 切换卡顿 Pack 2：幽灵单件 GetObject 修复 + 冷切批量预热 + 热切 reinit 轻量化 + TabBar 滚动条防重 |
 | `F-1107-commontext-sync-meta` | P1 | feature | 0/3 | blocked:g1 | idle | 需求（G1）：unsigned |
 | `F-1109-commontext-sync-watermark` | P1 | arch | 3/4 | blocked:g6 | committed | 方案（G6）：expired |
 | `F-1111-agent-property-scope` | P1 | feature | 3/3 | clear | released | Agent 卡片属性：范围三选一 + 表单美化 + 外部操作支持 |
@@ -109,6 +113,7 @@
 | `N-1127-perf-vcs-git-fanout` | P2 | bug | 1/1 | clear | released | Wave 3-1e: VCS 单仓 5-8 次串行 git 进程 + .git 内试探 svn info → 合并 porcelain=2 --branch + 并发池 + 跳过 svn |
 | `N-1127-perf-w3-1b-remote-sysinfo` | P2 | bug | 1/1 | clear | released | Wave 3-1b: 远端 sysinfo 订阅状态转发 RPC（main → connserver，砍掉远端每秒无条件采集） |
 | `N-1206-connmonitor-activity-clock` | P2 | bug | 1/1 | clear | released | 修复既有红：MakeConnMonitor 创建时不初始化活动时钟（测试契约与实现不一致） |
+| `N-1210-tab-agent-entries-subscribe-gap` | P2 | bug | 1/1 | clear | green | Tab 头像/状态轨缺员：聚合 atom 只 peek 不订阅，后 acquire 的 Agent 永远不唤醒 |
 | `F-1118-hero-header-display` | P2 | bug | 1/1 | clear | released | Hero Block Header 显示 Hero 名而非据点哈希路径 |
 | `F-1118-tab-collapse-active` | P2 | feature | 3/3 | clear | committed | Tab 收起激活 Tab：收起并切走 |
 | `F-1122-overview-new-tab` | P2 | feature | 3/3 | clear | queued | Overview 新建 Tab：工具栏 + 组尾入口 + 三选一弹窗 |

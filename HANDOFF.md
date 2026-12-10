@@ -1,4 +1,14 @@
-# HANDOFF — 接手必读（2026-12-09 更新）
+# HANDOFF — 接手必读（2026-12-10 更新）
+
+## 2026-12-10：Agent 事件订阅设计定稿 + P0 包入队（`N-1210-sessionwatch-core`，feature，等 G1，今晚开发）
+
+> 设计（唯一技术来源）：`design/plans/agent-event-subscription-20261210.md`（12 问逐条结论 + RPC 草图 + 状态机 + 失败模式表 + P0/P1/P2 判据）。一页版：`docs/answers/agent-event-subscription-20261210.html`。
+
+- **需求**：外部 agent（状态 Hero）要「会话状态变化自动唤醒我」；用户 2026-12-10 点名取消订阅必须一等公民。现状：`session wait` 单会话阻塞轮询无取消、`scheduledtask` 只时间触发、wps Broker 只发前端。
+- **三个关键决策**：① 进程级订阅注册表锚订阅者 blockId，租约 30m 默认 + 取消幂等 + 三层死亡回收（block 关闭 / TTL 扫描 / 连续投递失败且进程死）；② 唤醒复用 `wsh agent send` 异步 dispatch，不新建推送通道；③ 默认不持久化（幂等重建），`session wait` 保留不动，scheduledtask 事件型触发不补跑（catchup 天然 zero，加测试锁死）。
+- **P0 包**：`N-1210-sessionwatch-core`（loop item + `.trellis/tasks/12-10-sessionwatch-core/` prd/implement 齐套，6 条判据全带数字，G2 红证已采）。**卡在 G1**：`node E:/primary/projects/loop/bin/queue.mjs gate --id N-1210-sessionwatch-core --gate g1 --by nita` → 然后 `queue run --id N-1210-sessionwatch-core --dry-run` 准入。
+- **范围**：3 类事件（state / block-closed / session-created）+ 4 RPC + `wsh session watch` CLI + agentscope 登记；P1（card-changed/stale/dispatch/重放/follow/scheduledtask 触发）与 P2（persist/MCP/远程）待 P0 验收后建包。
+- **环境**：本 worktree 无 Go 工具链，已起 `npm run setup`（`.tools/` pinned task+go+zig，日志 `tmp/toolchain-setup.log`），夜班前确认装完。
 
 ## 2026-12-09 深夜：Tab 切换卡顿零折损优化（两包已落地，prove 全绿，G7 待真机复核）
 
