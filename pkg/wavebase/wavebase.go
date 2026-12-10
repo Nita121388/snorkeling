@@ -159,6 +159,58 @@ func GetWaveConfigDir() string {
 	return ConfigHome_VarCache
 }
 
+// EnsureConfigHomeSet fills ConfigHome_VarCache for processes the app did not
+// spawn with WAVETERM_CONFIG_HOME: a plain-shell `wsh`, and `wsh` run from an
+// app terminal block (terminal blocks inherit the Electron main-process env,
+// which does NOT carry WAVETERM_CONFIG_HOME — only the wavesrv child gets it).
+//
+// Without it GetWaveConfigDir() returns "", every
+// wconfig.ReadWaveHomeConfigFile / SetBaseConfigValue call fails with
+// "os: DirFS with empty root", and callers silently fall back to hardcoded
+// defaults (that is the hero-root bug: settings.json hero:rootdir was never
+// readable from a standalone wsh).
+//
+// The chain mirrors the Electron side (emain/emain-platform.ts
+// getWaveConfigDir): WAVETERM_CONFIG_HOME > legacy ~/.snorkeling/config (only
+// when that home holds wave.lock) > XDG_CONFIG_HOME/snorkeling >
+// ~/.config/snorkeling. Dev builds resolve to ~/.config/snorkeling-dev on the
+// Electron side; a standalone wsh cannot tell prod from dev, so it uses the
+// prod name — dev runs that need isolation already export
+// WAVETERM_CONFIG_HOME (scripts/start-light.ps1 does).
+//
+// A no-op when the app already cached the dir, so server and in-app agent
+// paths are unaffected.
+func EnsureConfigHomeSet() string {
+	if ConfigHome_VarCache != "" {
+		return ConfigHome_VarCache
+	}
+	homeDir := GetHomeDir()
+	legacyHome := false
+	if _, err := os.Stat(filepath.Join(homeDir, RemoteWaveHomeDirName, WaveLockFile)); err == nil {
+		legacyHome = true
+	}
+	ConfigHome_VarCache = resolveConfigDir(homeDir,
+		os.Getenv(WaveConfigHomeEnvVar), os.Getenv("XDG_CONFIG_HOME"), legacyHome)
+	return ConfigHome_VarCache
+}
+
+// resolveConfigDir is the pure core of EnsureConfigHomeSet (kept separate so
+// the precedence chain is unit-testable without mutating the environment).
+// legacyHome means <home>/.snorkeling exists and contains wave.lock, which is
+// how the Electron side detects the pre-XDG layout.
+func resolveConfigDir(homeDir, envConfigHome, xdgConfigHome string, legacyHome bool) string {
+	if env := strings.TrimSpace(envConfigHome); env != "" {
+		return env
+	}
+	if legacyHome {
+		return filepath.Join(homeDir, RemoteWaveHomeDirName, "config")
+	}
+	if xdg := strings.TrimSpace(xdgConfigHome); xdg != "" {
+		return filepath.Join(xdg, "snorkeling")
+	}
+	return filepath.Join(homeDir, ".config", "snorkeling")
+}
+
 func GetWaveAppBinPath() string {
 	return filepath.Join(GetWaveAppPath(), AppPathBinDir)
 }

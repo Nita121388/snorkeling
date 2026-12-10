@@ -8,11 +8,13 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/spf13/cobra"
 	"github.com/wavetermdev/waveterm/pkg/agentcatalog"
 	"github.com/wavetermdev/waveterm/pkg/hero"
+	"github.com/wavetermdev/waveterm/pkg/wavebase"
 	"github.com/wavetermdev/waveterm/pkg/waveobj"
 	"github.com/wavetermdev/waveterm/pkg/wconfig"
 	"github.com/wavetermdev/waveterm/pkg/wshrpc"
@@ -45,6 +47,12 @@ var (
 	heroRole     string
 	heroProvider string
 	heroModel    string
+
+	// heroRootSource records WHICH layer produced the effective root
+	// (heroRootSourceFlag / Env / Settings / Default), so list/create/relocate
+	// can print it and `hero where` can trust it. Set once per command by
+	// heroResolveRootSource (PersistentPreRunE).
+	heroRootSource string
 
 	heroFromSession       string
 	heroAgentName         string
@@ -107,6 +115,20 @@ var heroListCmd = &cobra.Command{
 	Short: "List heroes from a directory scan",
 	Args:  cobra.NoArgs,
 	RunE:  heroListRun,
+}
+
+var heroWhereCmd = &cobra.Command{
+	Use:   "where",
+	Short: "Show how the hero root is resolved (--root / HERO_ROOT / settings.json / default)",
+	Long: `Print every layer of the hero root resolution chain and the winner.
+
+Chain: --root flag > HERO_ROOT env > settings.json hero:rootdir > default.
+
+Use this when the roster looks empty or a new hero does not show up in the
+app: it makes an unreadable settings.json visible instead of silently
+falling back to the default root.`,
+	Args: cobra.NoArgs,
+	RunE: heroWhereRun,
 }
 
 var heroGetCmd = &cobra.Command{
@@ -309,14 +331,16 @@ func init() {
 	heroCreateCmd.Flags().BoolVar(&heroMemoryFromSession, "memory-from-session", false, "use the calling session's note/tags as a MEMORY/inbox.md draft")
 	heroCreateCmd.Flags().StringVar(&heroBlockFlag, "block", "", "block id for --from-session this (defaults to WAVETERM_BLOCKID)")
 	heroCmd.PersistentPreRunE = func(cmd *cobra.Command, args []string) error {
-		if strings.TrimSpace(heroRoot) == "" && strings.TrimSpace(os.Getenv(hero.EnvRoot)) == "" {
-			heroRoot = heroRootFromSettings()
+		if cmd.Name() == "where" {
+			// `where` prints every layer raw; resolving would collapse them.
+			return nil
 		}
+		heroResolveRootSource()
 		return nil
 	}
 	heroCmd.PersistentFlags().BoolVar(&heroJSON, "json", false, "output as JSON")
 	heroCmd.PersistentFlags().BoolVar(&heroYes, "yes", false, "apply writes (default is dry-run)")
-	heroCmd.PersistentFlags().StringVar(&heroRoot, "root", "", "hero root dir (default ~/.snorkeling/heroes, override with HERO_ROOT)")
+	heroCmd.PersistentFlags().StringVar(&heroRoot, "root", "", "hero root dir (--root > HERO_ROOT env > settings.json hero:rootdir > ~/.snorkeling/heroes default)")
 	heroRenameCmd.Flags().BoolVar(&heroDryRun, "dry-run", false, "explicitly force a preview (writes already default to dry-run)")
 	heroMemoryAddCmd.Flags().StringVar(&heroSection, "section", "", "memory section: facts | lessons | journal")
 	heroMemoryAddCmd.Flags().StringVar(&heroText, "text", "", "the memory text")
@@ -338,6 +362,7 @@ func init() {
 	heroProposeCmd.AddCommand(heroProposeListCmd)
 	heroCmd.AddCommand(heroCreateCmd, heroListCmd, heroGetCmd, heroRenameCmd,
 		heroProposeCmd, heroApproveCmd, heroRejectCmd, heroMemoryCmd, heroSyncCmd)
+	heroCmd.AddCommand(heroWhereCmd)
 	heroSyncCmd.AddCommand(heroSyncInitCmd, heroSyncStatusCmd, heroSyncPullCmd,
 		heroSyncPushCmd, heroSyncRebuildCmd, heroSyncModeCmd)
 	heroJournalCmd.AddCommand(heroJournalAppendCmd, heroJournalRotateCmd)
@@ -515,7 +540,10 @@ func heroCreateRun(cmd *cobra.Command, args []string) (rtnErr error) {
 		return err
 	}
 	if heroJSON {
-		return writeJSONObj(res)
+		return writeJSONWithRootSource(res)
+	}
+	if root, err := hero.ResolveRoot(heroRootFlagValue()); err == nil {
+		heroWriteRootLine(root)
 	}
 	if res.Proposal != nil {
 		path := heroProposalPath(res.Proposal.Slug)
@@ -564,6 +592,75 @@ func heroProposalPath(slug string) string {
 	return dir + string(os.PathSeparator) + slug + ".json"
 }
 
+// heroWhereRun prints the root resolution chain layer by layer. Unlike every
+// other hero subcommand it runs raw: --root stays the literal flag value and
+// only the resolved line shows what the other commands would actually use.
+func heroWhereRun(cmd *cobra.Command, args []string) (rtnErr error) {
+	defer func() {
+		sendActivity("hero where", rtnErr == nil)
+	}()
+	flagValue := strings.TrimSpace(heroRoot)
+	envValue := strings.TrimSpace(os.Getenv(hero.EnvRoot))
+	settingsValue, settingsNote := heroRootFromSettingsDiag()
+	defaultValue, defaultErr := hero.DefaultRootDir()
+	// ResolveRoot itself only knows explicit-arg > env > default; the settings
+	// layer is a CLI concern, so it is folded in here exactly the way the
+	// other hero commands do it (heroRootFlagValue): settings only when both
+	// the flag and the env are unset.
+	explicit := flagValue
+	if explicit == "" && envValue == "" {
+		explicit = settingsValue
+	}
+	resolved, err := hero.ResolveRoot(explicit)
+	if err != nil {
+		return err
+	}
+	source := heroRootSourceDefault
+	switch {
+	case flagValue != "":
+		source = heroRootSourceFlag
+	case envValue != "":
+		source = heroRootSourceEnv
+	case settingsValue != "":
+		source = heroRootSourceSettings
+	}
+	configDir := wavebase.GetWaveConfigDir()
+	if heroJSON {
+		defaultStr := defaultValue
+		if defaultErr != nil {
+			defaultStr = ""
+		}
+		return writeJSONObj(map[string]any{
+			"flag":         flagValue,
+			"env":          envValue,
+			"settings":     settingsValue,
+			"settingsFile": filepath.Join(configDir, wconfig.SettingsFile),
+			"default":      defaultStr,
+			"configDir":    configDir,
+			"resolved":     resolved,
+			"rootSource":   source,
+			"settingsNote": settingsNote,
+		})
+	}
+	if configDir == "" {
+		configDir = "<unknown>"
+	}
+	defaultStr := defaultValue
+	if defaultErr != nil {
+		defaultStr = fmt.Sprintf("<error: %v>", defaultErr)
+	}
+	WriteStdout("--root flag:                %s\n", orDash(flagValue))
+	WriteStdout("HERO_ROOT env:              %s\n", orDash(envValue))
+	WriteStdout("settings.json hero:rootdir: %s\n", orDash(settingsValue))
+	if settingsNote != "" {
+		WriteStdout("  settings.json unreadable: %s\n", settingsNote)
+	}
+	WriteStdout("default:                    %s\n", defaultStr)
+	WriteStdout("config dir:                 %s\n", configDir)
+	WriteStdout("resolved root:              %s (source: %s)\n", resolved, source)
+	return nil
+}
+
 func heroListRun(cmd *cobra.Command, args []string) (rtnErr error) {
 	defer func() {
 		sendActivity("hero list", rtnErr == nil)
@@ -577,8 +674,9 @@ func heroListRun(cmd *cobra.Command, args []string) (rtnErr error) {
 		return err
 	}
 	if heroJSON {
-		return writeJSONObj(map[string]any{"root": root, "heroes": heroes})
+		return writeJSONObj(map[string]any{"root": root, "rootSource": heroRootSourceLabel(), "heroes": heroes})
 	}
+	heroWriteRootLine(root)
 	if len(heroes) == 0 {
 		WriteStdout("no heroes under %s\n", root)
 		return nil
@@ -772,22 +870,65 @@ func writeJSONObj(v any) error {
 	return nil
 }
 
-// heroRootFromSettings reads settings.json's hero:rootdir without needing
-// the app (A5.5). Empty means "fall through to the A1 default".
-func heroRootFromSettings() string {
+// writeJSONWithRootSource keeps v's own JSON shape (no wrapper object) and
+// adds the rootSource key, so existing --json consumers keep their schema and
+// only gain the new field.
+func writeJSONWithRootSource(v any) error {
+	barr, err := json.Marshal(v)
+	if err != nil {
+		return fmt.Errorf("encoding json: %w", err)
+	}
+	var out map[string]any
+	if err := json.Unmarshal(barr, &out); err != nil {
+		return fmt.Errorf("decoding json: %w", err)
+	}
+	out["rootSource"] = heroRootSourceLabel()
+	return writeJSONObj(out)
+}
+
+// Hero root resolution layers (design §3.5 / A5.5): the explicit flag wins,
+// then the HERO_ROOT sandbox, then settings.json hero:rootdir, then the A1
+// default. The source labels are printed in human output and carried in
+// `--json` as rootSource.
+const (
+	heroRootSourceFlag     = "--root flag"
+	heroRootSourceEnv      = "HERO_ROOT env"
+	heroRootSourceSettings = "settings.json hero:rootdir"
+	heroRootSourceDefault  = "default"
+)
+
+// heroRootFromSettingsDiag reads settings.json's hero:rootdir without needing
+// the app (A5.5). Empty value means "fall through to the A1 default". The
+// note explains why settings could NOT be consulted (nil when hero:rootdir is
+// simply absent or the file does not exist) — it goes to stderr so `--json`
+// consumers never see it mixed into stdout.
+func heroRootFromSettingsDiag() (value string, note string) {
+	if wavebase.GetWaveConfigDir() == "" {
+		return "", "config directory unknown (WAVETERM_CONFIG_HOME unset and no default resolved)"
+	}
 	m, cerrs := wconfig.ReadWaveHomeConfigFile(wconfig.SettingsFile)
 	if len(cerrs) > 0 {
-		return ""
+		return "", fmt.Sprintf("%s: %s", cerrs[0].File, cerrs[0].Err)
+	}
+	if m == nil {
+		return "", "" // settings.json does not exist yet — same as no hero:rootdir
 	}
 	raw, ok := m["hero:rootdir"]
 	if !ok {
-		return ""
+		return "", ""
 	}
 	str, ok := raw.(string)
 	if !ok {
-		return ""
+		return "", fmt.Sprintf("hero:rootdir is %T, expected string", raw)
 	}
-	return strings.TrimSpace(str)
+	return strings.TrimSpace(str), ""
+}
+
+// heroRootFromSettings keeps the original signature for the flag-default
+// path in init() (read-only, diagnostics dropped).
+func heroRootFromSettings() string {
+	value, _ := heroRootFromSettingsDiag()
+	return value
 }
 
 // heroRootFlagValue resolves the root for CLI calls: --root > HERO_ROOT >
@@ -801,6 +942,53 @@ func heroRootFlagValue() string {
 		return ""
 	}
 	return heroRootFromSettings()
+}
+
+// heroResolveRootSource records WHICH layer produced the effective root and
+// emits one stderr diagnostic when settings.json was supposed to be consulted
+// but could not be read (never for a plain missing hero:rootdir — that is a
+// normal default). It runs from heroCmd.PersistentPreRunE for every hero
+// subcommand except `where`, which shows all layers raw instead.
+func heroResolveRootSource() {
+	heroRootSource = ""
+	if strings.TrimSpace(heroRoot) != "" {
+		heroRootSource = heroRootSourceFlag
+		return
+	}
+	if strings.TrimSpace(os.Getenv(hero.EnvRoot)) != "" {
+		heroRootSource = heroRootSourceEnv
+		return
+	}
+	value, note := heroRootFromSettingsDiag()
+	if value != "" {
+		heroRoot = value
+		heroRootSource = heroRootSourceSettings
+		return
+	}
+	heroRootSource = heroRootSourceDefault
+	if note != "" {
+		resolved, err := hero.ResolveRoot("")
+		if err != nil {
+			resolved = fmt.Sprintf("<unresolved: %v>", err)
+		}
+		WriteStderr("hero root: %s (source: default; settings.json unreadable: %s)\n", resolved, note)
+	}
+}
+
+// heroRootSourceLabel is the source of the effective root for output
+// printing; falls back to "default" when no resolution ran (defensive —
+// only reachable from tests that bypass PersistentPreRunE).
+func heroRootSourceLabel() string {
+	if heroRootSource == "" {
+		return heroRootSourceDefault
+	}
+	return heroRootSource
+}
+
+// heroWriteRootLine prints the resolved root and its source into human
+// output (list/create/relocate): root: <path> (source: <layer>).
+func heroWriteRootLine(root string) {
+	WriteStdout("root: %s (source: %s)\n", root, heroRootSourceLabel())
 }
 
 // writeHeroRootSetting merges hero:rootdir into settings.json through the
@@ -1096,6 +1284,28 @@ func heroDistillRun(cmd *cobra.Command, args []string) (rtnErr error) {
 
 // ---- A5.5 relocate / stats / rotation runners -----------------------------
 
+// heroSettingsWritable checks that the settings.json layer is usable BEFORE a
+// relocation moves anything: a successful move followed by a failed settings
+// write leaves the heroes at the new root while the app still points at the
+// old one. HERO_ROOT set means the caller deliberately overrides config
+// (tests / sandboxes), so callers skip this check.
+func heroSettingsWritable() error {
+	configDir := wavebase.EnsureConfigHomeSet()
+	if configDir == "" {
+		return errors.New("config directory unknown (WAVETERM_CONFIG_HOME unset and no default resolved)")
+	}
+	if _, cerrs := wconfig.ReadWaveHomeConfigFile(wconfig.SettingsFile); len(cerrs) > 0 {
+		return fmt.Errorf("settings.json unreadable: %s: %s", cerrs[0].File, cerrs[0].Err)
+	}
+	settingsPath := filepath.Join(configDir, wconfig.SettingsFile)
+	f, err := os.OpenFile(settingsPath, os.O_WRONLY, 0)
+	if err != nil {
+		return fmt.Errorf("settings.json not writable: %w", err)
+	}
+	f.Close()
+	return nil
+}
+
 func heroRelocateRun(cmd *cobra.Command, args []string) (rtnErr error) {
 	defer func() {
 		sendActivity("hero relocate", rtnErr == nil)
@@ -1115,6 +1325,17 @@ func heroRelocateRun(cmd *cobra.Command, args []string) (rtnErr error) {
 		Exclude:     exclude,
 		CopyNotMove: heroRelocateCopyNotMove,
 	}
+	// Validate the settings layer BEFORE moving anything: the new root only
+	// becomes the configured home after a verified move, and a move that
+	// succeeds while the settings write would fail leaves files at the new
+	// root with the app still pointing at the old one. When HERO_ROOT is set
+	// the caller is deliberately overriding the config (tests / sandboxes),
+	// so settings.json is not written and need not be writable.
+	if !opts.DryRun && strings.TrimSpace(os.Getenv(hero.EnvRoot)) == "" {
+		if err := heroSettingsWritable(); err != nil {
+			return fmt.Errorf("refusing to relocate (settings.json hero:rootdir could not be updated afterwards): %w", err)
+		}
+	}
 	result, err := hero.Relocate(root, args[0], opts)
 	if err != nil {
 		return err
@@ -1131,8 +1352,9 @@ func heroRelocateRun(cmd *cobra.Command, args []string) (rtnErr error) {
 		}
 	}
 	if heroJSON {
-		return writeJSONObj(map[string]any{"result": result})
+		return writeJSONWithRootSource(map[string]any{"result": result})
 	}
+	heroWriteRootLine(root)
 	WriteStdout("relocate %s → %s: %d hero(s), %d file(s), %d byte(s)\n",
 		result.Plan.From, result.Plan.To, len(result.Plan.Entries), result.Plan.Files, result.Plan.Bytes)
 	if len(result.Plan.Excluded) > 0 {
