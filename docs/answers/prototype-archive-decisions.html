@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>原型归档决策 · design/prototypes</title>
+<style>
+  :root{
+    --bg:#f5f6f8;--card:#fff;--line:#e3e6eb;--text:#1c2333;--muted:#6b7280;
+    --green:#16a34a;--red:#dc2626;--blue:#2563eb;--amber:#d97706;--purple:#6d28d9;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--text)}
+  .top{position:sticky;top:0;z-index:50;background:#fffffff2;backdrop-filter:blur(6px);border-bottom:1px solid var(--line);padding:14px 20px}
+  .top-inner{max-width:1180px;margin:0 auto;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+  h1{font-size:18px;margin:0}
+  .bar{flex:1;min-width:160px;height:10px;background:#e3e6eb;border-radius:6px;overflow:hidden}
+  .bar span{display:block;height:100%;background:var(--blue);width:0;transition:width .25s}
+  .stat{font-size:13px;color:var(--muted);white-space:nowrap}
+  .tb{display:flex;gap:8px;flex-wrap:wrap}
+  .tb button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer}
+  .tb button:hover{border-color:var(--blue);color:var(--blue)}
+  .tb .primary{background:var(--blue);border-color:var(--blue);color:#fff}
+  .wrap{max-width:1180px;margin:0 auto;padding:20px 16px 80px}
+  .hint{background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;padding:12px 16px;font-size:13.5px;line-height:1.7;margin-bottom:20px}
+  h2.domain{font-size:16px;margin:28px 0 12px;display:flex;gap:10px;align-items:center}
+  h2.domain .n{color:var(--muted);font-weight:400;font-size:13px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.04);display:flex;flex-direction:column}
+  .card.decided{border-color:#b6c6e3}
+  .shot{display:block;aspect-ratio:1280/900;background:#0b1220;object-fit:cover;width:100%;max-height:210px}
+  .cbody{padding:12px 14px 14px;display:flex;flex-direction:column;gap:8px;flex:1}
+  .name{font-size:14.5px;font-weight:700;word-break:break-all}
+  .tier{display:inline-block;font-size:11px;font-weight:700;border-radius:20px;padding:2px 9px;color:#fff;vertical-align:2px;margin-left:6px}
+  .T1{background:var(--red)}.T2{background:var(--green)}.T3{background:var(--amber)}
+  .idea{font-size:12.5px;color:var(--muted);line-height:1.55}
+  .status{font-size:11.5px;color:var(--muted);background:#f6f7f9;border-radius:6px;padding:5px 8px;line-height:1.5;word-break:break-all}
+  .seg{display:flex;gap:0;border:1px solid var(--line);border-radius:9px;overflow:hidden;margin-top:2px}
+  .seg button{flex:1;border:0;background:#fff;padding:9px 0;font-size:14px;font-weight:600;cursor:pointer;color:var(--muted)}
+  .seg button + button{border-left:1px solid var(--line)}
+  .seg button.v-keep.on{background:var(--green);color:#fff}
+  .seg button.v-archive.on{background:var(--red);color:#fff}
+  .seg button.v-other.on{background:var(--purple);color:#fff}
+  .seg button:hover{filter:brightness(.96)}
+  .reason{width:100%;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13px;font-family:inherit;resize:vertical;min-height:34px;margin-top:2px}
+  .reason:focus{outline:2px solid #c7dbff;border-color:var(--blue)}
+  .reason.warn{border-color:var(--red);background:#fff7f7}
+  details.others{margin-top:36px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  details.others summary{cursor:pointer;font-weight:700;font-size:15px;user-select:none}
+  .otable{width:100%;border-collapse:collapse;margin-top:10px;font-size:13px}
+  .otable td{border-top:1px solid var(--line);padding:8px 6px;vertical-align:middle}
+  .otable .oname{width:34%;font-weight:600;word-break:break-all}
+  .otable .ostatus{color:var(--muted);font-size:12px;line-height:1.5}
+  .oseg{display:flex;gap:0;border:1px solid var(--line);border-radius:8px;overflow:hidden;width:190px}
+  .oseg button{flex:1;border:0;background:#fff;padding:6px 0;font-size:12.5px;font-weight:600;cursor:pointer;color:var(--muted)}
+  .oseg button + button{border-left:1px solid var(--line)}
+  .oseg button.v-keep.on{background:var(--green);color:#fff}
+  .oseg button.v-archive.on{background:var(--red);color:#fff}
+  .oseg button.v-other.on{background:var(--purple);color:#fff}
+  .oreason{width:100%;border:1px solid var(--line);border-radius:6px;padding:5px 8px;font-size:12.5px;font-family:inherit;margin-top:6px}
+  #exportZone{margin-top:32px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+  #exportZone h3{margin:0 0 8px;font-size:15px}
+  #exportText{width:100%;min-height:180px;font-family:monospace;font-size:12.5px;border:1px solid var(--line);border-radius:8px;padding:10px;background:#1e1e1e;color:#d4d4d4}
+  .donebadge{font-size:12px;color:var(--green);font-weight:700}
+  .undo{font-size:12px;color:var(--amber);font-weight:600}
+  .copied{color:var(--green);font-weight:700;margin-left:8px}
+</style>
+</head>
+<body>
+<div class="top"><div class="top-inner">
+  <h1>🗄️ 原型归档决策</h1>
+  <div class="bar"><span id="bar"></span></div>
+  <div class="stat" id="stat"></div>
+  <div class="tb">
+    <button id="btnSuggest">⚡ 全部按建议</button>
+    <button id="btnClear">清空</button>
+    <button id="btnExport" class="primary">📋 生成决策清单</button>
+  </div>
+</div></div>
+<div class="wrap">
+  <div class="hint">
+    每份原型三选：<b>保留</b>（可填原因）／<b>归档</b>／<b>其他</b>（请写明处理方式）。
+    前 25 张是本次对账的处置对象（按功能域分组，含截图）；
+    点开底部折叠区，其余 75 个活跃原型也逐个可改判。
+    选择自动存本地，最后点「生成决策清单」，把导出内容贴回对话即可执行。
+  </div>
+  <div id="zones"></div>
+  <details class="others"><summary>其余 75 个原型（默认保留，点开逐个改判）</summary>
+    <table class="otable"><tbody id="othersBody"></tbody></table>
+  </details>
+  <div id="exportZone">
+    <h3>决策清单</h3>
+    <button id="btnCopy" class="primary" style="border:0;border-radius:8px;padding:8px 16px;font-weight:700;cursor:pointer">复制到剪贴板</button>
+    <button id="btnDownload" style="border:1px solid var(--line);border-radius:8px;padding:8px 16px;font-weight:700;cursor:pointer;background:#fff">下载 .md</button>
+    <textarea id="exportText" readonly placeholder="点上方「生成决策清单」"></textarea>
+  </div>
+</div>
+<script>
+const PROTOS = [{"rel":"agent/agent-card-accent","domain":"agent","status":"▼ 过时（2026-11-03 被 `agent-card-hybrid` 取代：左侧 3px 色条已从 `info-card.scss` 移除，状态改由右上 chip + 标题引用线表达）","idea":"Agent 卡左侧 3px 色条方案对照（6 种）","cand":true,"tier":"T1","shot":"agent-card-accent","tierLabel":"明确归档"},{"rel":"agent/agent-card-beautify","domain":"agent","status":"▲ 设计活跃（未实现）","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"agent/agent-card-hybrid","domain":"agent","status":"◐ 部分落地（2026-11-03：C 行骨架 + 头像/引用块 + 右上三件套已写入真实组件；折叠与 usage 指标仍是备选）","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"agent/agent-id-card","domain":"agent","status":"▲ 设计活跃（未实现）","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"agent/new-agent-panel","domain":"agent","status":"◐ 部分落地（阶段 1 已实现，继承开关为 future concept）","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"agent/new-agent-vendor.html","domain":"agent","status":"—","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"agent/notion-property-agent-card","domain":"agent","status":"▲ 设计活跃（未实现）","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"agent/property-add-scope","domain":"agent","status":"◐ 部分落地（2026-11-11：UI 浮层 + 范围三选一 + AgentPropertyDefType.Scope + 外部写入/读取已实现；真机 CDP 验证未跑——用户要求不跑真机）","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"aisessions/aisessions-annotation-card-ux","domain":"aisessions","status":"▲ 设计活跃（未实现）","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"aisessions/aisessions-chat-redesign","domain":"aisessions","status":"▲ 设计活跃（未实现）｜● 已落地｜▼ 过时待清理｜◐ 部分落地","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"aisessions/aisessions-fold-redesign","domain":"aisessions","status":"▲ 设计活跃（未实现）","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"aisessions/aisessions-freshness-encoding","domain":"aisessions","status":"（待确认）","idea":"会话列表新鲜度进度条（已落地 session-row.tsx）","cand":true,"tier":"T1","shot":"aisessions-freshness-encoding","tierLabel":"明确归档"},{"rel":"aisessions/aisessions-list-redesign","domain":"aisessions","status":"▲ 设计活跃（原型已落地，未实现）｜镜像源：frontend/app/view/aisessions/aisessions.tsx, session-row.tsx","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"aisessions/aisessions-no-tag-filter.html","domain":"aisessions","status":"—","idea":"无标签筛选视图（单文件，无 README）","cand":true,"tier":"T3","shot":"aisessions-no-tag-filter","tierLabel":"悬置待拍板"},{"rel":"aisessions/aisessions-path-filter","domain":"aisessions","status":"◐ 部分落地（前端+后端已实现，待真实 UI 验证）","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"aisessions/aisessions-running-indicator","domain":"aisessions","status":"▲ 设计活跃（未实现）","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"aisessions/aisessions-timeline-v2","domain":"aisessions","status":"▲ 设计活跃（未实现）","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"aisessions/list-grouping-modes","domain":"aisessions","status":"▲ 设计活跃（待确认是否仍作为现行参考）","idea":"会话分组三模式：项目分组 / 按来源 / 平铺","cand":true,"tier":"T1","shot":"list-grouping-modes","tierLabel":"明确归档"},{"rel":"aisessions/pi-skill-messages-guide","domain":"aisessions","status":"▲ 设计活跃（未实现）","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"aisessions/session-detail-block-header","domain":"aisessions","status":"▲ 设计活跃（未实现）","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"aisessions/session-detail-card-redesign","domain":"aisessions","status":"● 已落地（2026-12-03，task 12-03-agent-card-sessiondetailinfocard-agent-card-chip：A 方案落地；B/C 仅作对照保留）","idea":"详情信息卡 A/B/C，A 已落地（12-03）","cand":true,"tier":"T2","shot":"session-detail-card-redesign","tierLabel":"已落地封版"},{"rel":"collab/ui-prototypes","domain":"collab","status":"（待确认）","idea":"群组 / 成员 / 消息 / 主持人 / 注册 5 页，仓库无对应代码","cand":true,"tier":"T3","shot":"collab-group-create","tierLabel":"悬置待拍板"},{"rel":"commontext/commontext-cloud-sync-notion","domain":"commontext","status":"▲ 设计活跃（未实现）","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"commontext/commontext-compose-modal-improved.html","domain":"commontext","status":"—","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"commontext/commontext-emoji-select","domain":"commontext","status":"▲ 设计活跃（2026-11-30）","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"commontext/commontext-freshness-meta","domain":"commontext","status":"✅ 已落地（2026-11-09，`frontend/app/commontext/commontext-freshness.ts` + `commontext-freshness-square.tsx`，任务 `11-","idea":"行尾新鲜度方块（11-09 落地）","cand":true,"tier":"T2","shot":"commontext-freshness-meta","tierLabel":"已落地封版"},{"rel":"commontext/commontext-list-meta-sort","domain":"commontext","status":"✅ 已落地（2026-11-05，`frontend/app/commontext/`，分支 `feat/commontext-list-meta-sort`）","idea":"列表元信息行 + 排序 chip（11-05 落地）","cand":true,"tier":"T2","shot":"commontext-list-meta-sort","tierLabel":"已落地封版"},{"rel":"commontext/commontext-pinned-detail-insert.html","domain":"commontext","status":"—","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"commontext/commontext-row-filter-polish","domain":"commontext","status":"● 已落地（2026-11-21，commit 由任务 11-21-commontext-row-filter-polish 落入 `commontext-compose-modal.tsx`；52px 两行 + 徽章居","idea":"52px 两行 + 徽章居右 + 筛选单行（11-21 落地）","cand":true,"tier":"T2","shot":"commontext-row-filter-polish","tierLabel":"已落地封版"},{"rel":"commontext/commontext-search-virtual.html","domain":"commontext","status":"—","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"commontext/commontext-send-agent-block","domain":"commontext","status":"◐ 部分落地（发送链路 / 目标二选一 / Agents logo 行已落地；**发送时机 = 原型中，未实现**）","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"commontext/commontext-send-agent-unify","domain":"commontext","status":"▲ 设计活跃（未实现）","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"commontext/commontext-send-compact","domain":"commontext","status":"◐ 部分落地（2026-11-18：A 档常显形态 + 目录候选随 Tab 已实现于 `frontend/app/commontext/commontext-send-button.tsx`；B 折叠档未实现）","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"commontext/notebook-unify","domain":"commontext","status":"▲ 设计活跃（未实现）","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"connections-settings/ssh-config-edit","domain":"connections-settings","status":"▲ 设计活跃（未实现）","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"design-foundations/design-system.html","domain":"design-foundations","status":"—","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"design-foundations/light-theme-variations.html","domain":"design-foundations","status":"—","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"design-foundations/review-boundary","domain":"design-foundations","status":"—","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"design-foundations/skeleton-loaders","domain":"design-foundations","status":"▲ 设计活跃（未实现，纯设计探索）","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"editor-block-ux/block-info-cards","domain":"editor-block-ux","status":"▲ 设计活跃（未实现）","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"editor-block-ux/message-queue-redesign","domain":"editor-block-ux","status":"▲ 设计活跃（未实现）","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"files-preview/files-block-favorites","domain":"files-preview","status":"▲ 设计活跃（未实现）","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"files-preview/files-header-split-reveal","domain":"files-preview","status":"● 已落地（2026-11-07，task 11-07-files-header-hover-latch）","idea":"Files 头部 hover 分裂揭示（11-07 落地）","cand":true,"tier":"T2","shot":"files-header-split-reveal","tierLabel":"已落地封版"},{"rel":"files-preview/files-vcs-header-enhance","domain":"files-preview","status":"**设计中（待确认）**，真实代码未改动","idea":"Files 头路径变色 + 跳转仓库（设计中）","cand":true,"tier":"T3","shot":"files-vcs-header-enhance","tierLabel":"悬置待拍板"},{"rel":"files-preview/folder-index-badges","domain":"files-preview","status":"▲ 设计活跃（未实现）","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"files-preview/markdown-banner","domain":"files-preview","status":"● 已落地（真实组件已实现）","idea":"Markdown 顶部 banner（已落地，镜像路径已迁）","cand":true,"tier":"T2","shot":"markdown-banner","tierLabel":"已落地封版"},{"rel":"files-preview/save-conflict-protection","domain":"files-preview","status":"▲ 设计活跃（未实现）","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"hero/heroes-a-c.html","domain":"hero","status":"—","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"hero/heroes-v2.html","domain":"hero","status":"—","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"landing-hero","domain":"landing-hero","status":"—","idea":"官网首屏原型，无 README 无状态标记","cand":true,"tier":"T3","shot":"landing-hero","tierLabel":"悬置待拍板"},{"rel":"logging/diagnostics-hub","domain":"logging","status":"▲ 设计活跃（未实现）","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"overview-dashboard/agent-card-hierarchy","domain":"overview-dashboard","status":"▲ 设计活跃（2026-11-22：原型成稿；emoji 整条不渲染已拍板；间距刻度与实测卡高已入表）","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"overview-dashboard/agent-card-metrics","domain":"overview-dashboard","status":"◐ 部分落地（2026-11-09：组件 + 单测 + verify 断言已落地）","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"overview-dashboard/board-chip-polish","domain":"overview-dashboard","status":"◐ 部分落地（2026-11-09：CSS 已写入 `session-overview.scss`，观感待 nita 验收）","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"overview-dashboard/combine-dashboard-legacy.html","domain":"overview-dashboard","status":"—","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"overview-dashboard/overview-add-agent-card","domain":"overview-dashboard","status":"● 已落地（2026-11-20，frontend/app/session-overview/overview-add-agent{,-modal}.ts(x) + overview-board.tsx + sessio","idea":"看板底部＋新建卡 → 新建 Agent 弹窗（11-20 落地）","cand":true,"tier":"T2","shot":"overview-add-agent-card","tierLabel":"已落地封版"},{"rel":"overview-dashboard/overview-board-v2","domain":"overview-dashboard","status":"## 同步状态","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"overview-dashboard/overview-card-click","domain":"overview-dashboard","status":"（待确认）","idea":"看板卡点击交互探索（空壳 README）","cand":true,"tier":"T3","shot":"overview-card-click","tierLabel":"悬置待拍板"},{"rel":"overview-dashboard/overview-emoji-select","domain":"overview-dashboard","status":"▲ 设计活跃（2026-11-30）","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"overview-dashboard/overview-group-views","domain":"overview-dashboard","status":"（待确认）","idea":"Overview 分组视图（被 v2 系列接棒?）","cand":true,"tier":"T3","shot":"overview-group-views","tierLabel":"悬置待拍板"},{"rel":"overview-dashboard/overview-kanban","domain":"overview-dashboard","status":"—","idea":"看板四方案入口（无状态标注）","cand":true,"tier":"T3","shot":"overview-kanban","tierLabel":"悬置待拍板"},{"rel":"overview-dashboard/session-card-unify","domain":"overview-dashboard","status":"▲ 设计活跃（2026-11-23 第三稿：样式已对齐真实实现——token 与几何全部从生产 SCSS 原样搬运；","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"overview-dashboard/tab-group-more-actions","domain":"overview-dashboard","status":"▲ 设计活跃（未实现，等 nita 拍板 D-A～D-D）","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"persona/index.html","domain":"persona","status":"—","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"remote-ios-client/analysis","domain":"remote-ios-client","status":"—","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"remote-ios-client/index.html","domain":"remote-ios-client","status":"—","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"settings-density","domain":"settings-density","status":"—","idea":"设置面板排版去密化 before/after","cand":true,"tier":"T1","shot":"settings-density","tierLabel":"明确归档"},{"rel":"settings-unified/index.html","domain":"settings-unified","status":"—","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"tabs-shell-launch/block-sidebar","domain":"tabs-shell-launch","status":"▲ 设计活跃（未实现）","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"tabs-shell-launch/env-launch-entry","domain":"tabs-shell-launch","status":"◉ 已落地（阶段 2/3 进真实代码 + 阶段 4 的 OSC 10/11 应答根因修复）","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"tabs-shell-launch/inline-tab-add-menu","domain":"tabs-shell-launch","status":"◉ 真实代码已落地（与本文原型存在两处行为差异，见末尾「与原型差异」）","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"tabs-shell-launch/move-block-modal-v3","domain":"tabs-shell-launch","status":"● 已落地（菜单收敛 1 条 + 每行双图标 + New tab 置顶均已进真实代码；后续清 v4：粒度与词表，见 `../move-block-modal-v4/`）","idea":"移动 Block 弹窗 v3：菜单收敛 + 每行双图标","cand":true,"tier":"T1","shot":"move-block-modal-v3","tierLabel":"明确归档"},{"rel":"tabs-shell-launch/move-block-modal-v4","domain":"tabs-shell-launch","status":"▲ 设计活跃（未实现，等 nita 拍板 §6 三件事）","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"tabs-shell-launch/quick-launch.html","domain":"tabs-shell-launch","status":"—","idea":"快速启动面板（单文件，无 README）","cand":true,"tier":"T3","shot":"quick-launch","tierLabel":"悬置待拍板"},{"rel":"tabs-shell-launch/shell-settings","domain":"tabs-shell-launch","status":"▲ 设计活跃（未实现）","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"tabs-shell-launch/tab-agent-status","domain":"tabs-shell-launch","status":"◐ 部分落地（B / C / G 已进入真实代码；A / D / E / F 与 180px 宽度实验仅保留在原型。2026-11-27 构图重构后 B / C / G 的水平与垂直呈现已对齐原型 G：tab-inner","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"tabs-shell-launch/tab-card-v2","domain":"tabs-shell-launch","status":"◐ 部分落地（2026-11-02 起，变体 #4 v-notion 已进 `tab-info-card.tsx` 与 `info-card.scss`；其余 7 个变体仅作参考）","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"tabs-shell-launch/widget-quick-launch","domain":"tabs-shell-launch","status":"● 已落地（真实组件已实现）","idea":"Widgets 栏快速启动（已落地）","cand":true,"tier":"T2","shot":"widget-quick-launch","tierLabel":"已落地封版"},{"rel":"ui-ux-audit-batch/01-tabbar.html","domain":"ui-ux-audit-batch","status":"—","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"ui-ux-audit-batch/02-block-header.html","domain":"ui-ux-audit-batch","status":"—","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"ui-ux-audit-batch/03-overview-board.html","domain":"ui-ux-audit-batch","status":"—","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"ui-ux-audit-batch/04-aisessions.html","domain":"ui-ux-audit-batch","status":"—","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"ui-ux-audit-batch/05-agent-card.html","domain":"ui-ux-audit-batch","status":"—","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"ui-ux-audit-batch/06-files-preview.html","domain":"ui-ux-audit-batch","status":"—","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"ui-ux-audit-batch/07-vcs-diff.html","domain":"ui-ux-audit-batch","status":"—","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"ui-ux-audit-batch/08-widgets-bar.html","domain":"ui-ux-audit-batch","status":"—","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"ui-ux-audit-batch/09-commontext.html","domain":"ui-ux-audit-batch","status":"—","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"ui-ux-audit-batch/10-launcher-settings.html","domain":"ui-ux-audit-batch","status":"—","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"ui-ux-audit-batch/index.html","domain":"ui-ux-audit-batch","status":"—","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"updater-flow/index.html","domain":"updater-flow","status":"—","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"vcs/files-vcs-tree-status","domain":"vcs","status":"**设计中（待确认）**，未改动任何真实代码","idea":"目录树 VCS 图标变色（设计中，91 天无动）","cand":true,"tier":"T3","shot":"files-vcs-tree-status","tierLabel":"悬置待拍板"},{"rel":"vcs/vcs-block-redesign","domain":"vcs","status":"▲ 设计活跃（未实现）","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"vcs/vcs-block-tabs","domain":"vcs","status":"● 已落地（真实组件已实现）","idea":"VCS 块 Changes/Commits/History 标签页（已落地）","cand":true,"tier":"T2","shot":"vcs-block-tabs","tierLabel":"已落地封版"},{"rel":"vcs/vcs-header-hover-panel","domain":"vcs","status":"▲ 设计活跃（未实现）","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"vcs/vcs-history-graph","domain":"vcs","status":"◐ 部分落地（2026-11-15：数据层 + graph-layout.ts + vcs-history-tab.tsx 已写入真实组件并过真机验证 17/17；头像升级为远端图片等增强未做）","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"vcs/vcs-remote-sync-widget","domain":"vcs","status":"◐ 部分落地（代码已实现：`RemoteCommitRow`/`RemoteCommitList` + sync bar + `vcs-time.ts`；真机截图验证待做）","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"vcs/vcs-repo-switcher","domain":"vcs","status":"▲ 设计活跃（未实现）","idea":"VCS 仓库切换器 v1：多仓库列表 + 状态","cand":true,"tier":"T1","shot":"vcs-repo-switcher","tierLabel":"明确归档"},{"rel":"vcs/vcs-repo-switcher-v2","domain":"vcs","status":"◐ 部分落地","idea":"—","cand":false,"tier":null,"shot":null},{"rel":"vcs/vcs-status-settings","domain":"vcs","status":"**设计中（待确认）**，未改动真实代码","idea":"VCS 显示设置面板（设计中）","cand":true,"tier":"T3","shot":"vcs-status-settings","tierLabel":"悬置待拍板"},{"rel":"webview/webblock-header-ux","domain":"webview","status":"▲ 设计活跃（未实现）","idea":"—","cand":false,"tier":null,"shot":null}];
+const CANDS = [{"rel":"agent/agent-card-accent","domain":"agent","status":"▼ 过时（2026-11-03 被 `agent-card-hybrid` 取代：左侧 3px 色条已从 `info-card.scss` 移除，状态改由右上 chip + 标题引用线表达）","idea":"Agent 卡左侧 3px 色条方案对照（6 种）","cand":true,"tier":"T1","shot":"agent-card-accent","tierLabel":"明确归档"},{"rel":"aisessions/aisessions-freshness-encoding","domain":"aisessions","status":"（待确认）","idea":"会话列表新鲜度进度条（已落地 session-row.tsx）","cand":true,"tier":"T1","shot":"aisessions-freshness-encoding","tierLabel":"明确归档"},{"rel":"aisessions/aisessions-no-tag-filter.html","domain":"aisessions","status":"—","idea":"无标签筛选视图（单文件，无 README）","cand":true,"tier":"T3","shot":"aisessions-no-tag-filter","tierLabel":"悬置待拍板"},{"rel":"aisessions/list-grouping-modes","domain":"aisessions","status":"▲ 设计活跃（待确认是否仍作为现行参考）","idea":"会话分组三模式：项目分组 / 按来源 / 平铺","cand":true,"tier":"T1","shot":"list-grouping-modes","tierLabel":"明确归档"},{"rel":"aisessions/session-detail-card-redesign","domain":"aisessions","status":"● 已落地（2026-12-03，task 12-03-agent-card-sessiondetailinfocard-agent-card-chip：A 方案落地；B/C 仅作对照保留）","idea":"详情信息卡 A/B/C，A 已落地（12-03）","cand":true,"tier":"T2","shot":"session-detail-card-redesign","tierLabel":"已落地封版"},{"rel":"collab/ui-prototypes","domain":"collab","status":"（待确认）","idea":"群组 / 成员 / 消息 / 主持人 / 注册 5 页，仓库无对应代码","cand":true,"tier":"T3","shot":"collab-group-create","tierLabel":"悬置待拍板"},{"rel":"commontext/commontext-freshness-meta","domain":"commontext","status":"✅ 已落地（2026-11-09，`frontend/app/commontext/commontext-freshness.ts` + `commontext-freshness-square.tsx`，任务 `11-","idea":"行尾新鲜度方块（11-09 落地）","cand":true,"tier":"T2","shot":"commontext-freshness-meta","tierLabel":"已落地封版"},{"rel":"commontext/commontext-list-meta-sort","domain":"commontext","status":"✅ 已落地（2026-11-05，`frontend/app/commontext/`，分支 `feat/commontext-list-meta-sort`）","idea":"列表元信息行 + 排序 chip（11-05 落地）","cand":true,"tier":"T2","shot":"commontext-list-meta-sort","tierLabel":"已落地封版"},{"rel":"commontext/commontext-row-filter-polish","domain":"commontext","status":"● 已落地（2026-11-21，commit 由任务 11-21-commontext-row-filter-polish 落入 `commontext-compose-modal.tsx`；52px 两行 + 徽章居","idea":"52px 两行 + 徽章居右 + 筛选单行（11-21 落地）","cand":true,"tier":"T2","shot":"commontext-row-filter-polish","tierLabel":"已落地封版"},{"rel":"files-preview/files-header-split-reveal","domain":"files-preview","status":"● 已落地（2026-11-07，task 11-07-files-header-hover-latch）","idea":"Files 头部 hover 分裂揭示（11-07 落地）","cand":true,"tier":"T2","shot":"files-header-split-reveal","tierLabel":"已落地封版"},{"rel":"files-preview/files-vcs-header-enhance","domain":"files-preview","status":"**设计中（待确认）**，真实代码未改动","idea":"Files 头路径变色 + 跳转仓库（设计中）","cand":true,"tier":"T3","shot":"files-vcs-header-enhance","tierLabel":"悬置待拍板"},{"rel":"files-preview/markdown-banner","domain":"files-preview","status":"● 已落地（真实组件已实现）","idea":"Markdown 顶部 banner（已落地，镜像路径已迁）","cand":true,"tier":"T2","shot":"markdown-banner","tierLabel":"已落地封版"},{"rel":"landing-hero","domain":"landing-hero","status":"—","idea":"官网首屏原型，无 README 无状态标记","cand":true,"tier":"T3","shot":"landing-hero","tierLabel":"悬置待拍板"},{"rel":"overview-dashboard/overview-add-agent-card","domain":"overview-dashboard","status":"● 已落地（2026-11-20，frontend/app/session-overview/overview-add-agent{,-modal}.ts(x) + overview-board.tsx + sessio","idea":"看板底部＋新建卡 → 新建 Agent 弹窗（11-20 落地）","cand":true,"tier":"T2","shot":"overview-add-agent-card","tierLabel":"已落地封版"},{"rel":"overview-dashboard/overview-card-click","domain":"overview-dashboard","status":"（待确认）","idea":"看板卡点击交互探索（空壳 README）","cand":true,"tier":"T3","shot":"overview-card-click","tierLabel":"悬置待拍板"},{"rel":"overview-dashboard/overview-group-views","domain":"overview-dashboard","status":"（待确认）","idea":"Overview 分组视图（被 v2 系列接棒?）","cand":true,"tier":"T3","shot":"overview-group-views","tierLabel":"悬置待拍板"},{"rel":"overview-dashboard/overview-kanban","domain":"overview-dashboard","status":"—","idea":"看板四方案入口（无状态标注）","cand":true,"tier":"T3","shot":"overview-kanban","tierLabel":"悬置待拍板"},{"rel":"settings-density","domain":"settings-density","status":"—","idea":"设置面板排版去密化 before/after","cand":true,"tier":"T1","shot":"settings-density","tierLabel":"明确归档"},{"rel":"tabs-shell-launch/move-block-modal-v3","domain":"tabs-shell-launch","status":"● 已落地（菜单收敛 1 条 + 每行双图标 + New tab 置顶均已进真实代码；后续清 v4：粒度与词表，见 `../move-block-modal-v4/`）","idea":"移动 Block 弹窗 v3：菜单收敛 + 每行双图标","cand":true,"tier":"T1","shot":"move-block-modal-v3","tierLabel":"明确归档"},{"rel":"tabs-shell-launch/quick-launch.html","domain":"tabs-shell-launch","status":"—","idea":"快速启动面板（单文件，无 README）","cand":true,"tier":"T3","shot":"quick-launch","tierLabel":"悬置待拍板"},{"rel":"tabs-shell-launch/widget-quick-launch","domain":"tabs-shell-launch","status":"● 已落地（真实组件已实现）","idea":"Widgets 栏快速启动（已落地）","cand":true,"tier":"T2","shot":"widget-quick-launch","tierLabel":"已落地封版"},{"rel":"vcs/files-vcs-tree-status","domain":"vcs","status":"**设计中（待确认）**，未改动任何真实代码","idea":"目录树 VCS 图标变色（设计中，91 天无动）","cand":true,"tier":"T3","shot":"files-vcs-tree-status","tierLabel":"悬置待拍板"},{"rel":"vcs/vcs-block-tabs","domain":"vcs","status":"● 已落地（真实组件已实现）","idea":"VCS 块 Changes/Commits/History 标签页（已落地）","cand":true,"tier":"T2","shot":"vcs-block-tabs","tierLabel":"已落地封版"},{"rel":"vcs/vcs-repo-switcher","domain":"vcs","status":"▲ 设计活跃（未实现）","idea":"VCS 仓库切换器 v1：多仓库列表 + 状态","cand":true,"tier":"T1","shot":"vcs-repo-switcher","tierLabel":"明确归档"},{"rel":"vcs/vcs-status-settings","domain":"vcs","status":"**设计中（待确认）**，未改动真实代码","idea":"VCS 显示设置面板（设计中）","cand":true,"tier":"T3","shot":"vcs-status-settings","tierLabel":"悬置待拍板"}];
+const SUGG = { T1: "archive", T2: "archive", T3: "archive" };
+const KEY = "proto-archive-decisions-2026-12-10";
+let D = {};
+try { D = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) {}
+let storageOk = true;
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(D)); } catch (e) { storageOk = false; } };
+
+const zones = document.getElementById("zones");
+const byDomain = new Map();
+for (const p of CANDS) { if (!byDomain.has(p.domain)) byDomain.set(p.domain, []); byDomain.get(p.domain).push(p); }
+
+function esc(s) { return String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function segHtml(rel) {
+  return '<div class="seg" data-rel="' + rel + '">' +
+    '<button class="v-keep" data-v="keep">保留</button>' +
+    '<button class="v-archive" data-v="archive">归档</button>' +
+    '<button class="v-other" data-v="other">其他</button></div>';
+}
+function card(p) {
+  const el = document.createElement("div");
+  el.className = "card"; el.dataset.rel = p.rel;
+  el.innerHTML =
+    '<a href="prototype-archive-review-assets/' + p.shot + '.png" target="_blank"><img class="shot" loading="lazy" src="prototype-archive-review-assets/' + p.shot + '.png" alt="' + esc(p.idea) + '"></a>' +
+    '<div class="cbody">' +
+      '<div class="name">' + esc(p.rel) + '<span class="tier ' + p.tier + '">' + p.tierLabel + '</span></div>' +
+      '<div class="idea">' + esc(p.idea) + '　<span style="color:var(--blue)">建议：归档</span></div>' +
+      '<div class="status">README：' + esc(p.status) + '</div>' +
+      segHtml(p.rel) +
+      '<textarea class="reason" data-rel="' + p.rel + '" placeholder="原因（可选；选「其他」请写明处理方式）"></textarea>' +
+    '</div>';
+  return el;
+}
+function row(p) {
+  const tr = document.createElement("tr");
+  tr.dataset.rel = p.rel;
+  tr.innerHTML =
+    '<td class="oname">' + esc(p.rel) + '</td>' +
+    '<td class="ostatus">' + esc(p.status) + '</td>' +
+    '<td><div class="oseg" data-rel="' + p.rel + '">' +
+      '<button class="v-keep" data-v="keep">保留</button>' +
+      '<button class="v-archive" data-v="archive">归档</button>' +
+      '<button class="v-other" data-v="other">其他</button></div>' +
+      '<textarea class="oreason" data-rel="' + p.rel + '" placeholder="原因（可选）"></textarea></td>';
+  return tr;
+}
+for (const [domain, list] of byDomain) {
+  const h = document.createElement("h2");
+  h.className = "domain";
+  h.innerHTML = esc(domain) + ' <span class="n">' + list.length + ' 个处置对象</span>';
+  zones.appendChild(h);
+  const g = document.createElement("div");
+  g.className = "grid";
+  for (const p of list) g.appendChild(card(p));
+  zones.appendChild(g);
+}
+const OTHERS = PROTOS.filter(p => !p.cand);
+const ob = document.getElementById("othersBody");
+for (const p of OTHERS) ob.appendChild(row(p));
+
+function refresh() {
+  const total = CANDS.length;
+  const done = CANDS.filter(p => D[p.rel]).length;
+  document.getElementById("bar").style.width = (done / total * 100) + "%";
+  const undecided = total - done;
+  document.getElementById("stat").innerHTML = "已决定 " + done + "/" + total +
+    (undecided ? ' <span class="undo">（剩 ' + undecided + '）</span>' : ' <span class="donebadge">✓</span>') +
+    (storageOk ? "" : ' <span class="undo">（本地保存不可用：决策仅本次有效，做完请直接生成清单）</span>');
+  for (const el of document.querySelectorAll("[data-rel]")) {
+    const rel = el.dataset.rel, d = D[rel];
+    if (el.classList.contains("seg") || el.classList.contains("oseg")) {
+      el.querySelectorAll("button").forEach(b => b.classList.toggle("on", !!d && b.dataset.v === d.v));
+    }
+  }
+  for (const ta of document.querySelectorAll("textarea[data-rel]")) {
+    const rel = ta.dataset.rel, d = D[rel];
+    if (document.activeElement !== ta) ta.value = d ? (d.reason || "") : "";
+    ta.classList.toggle("warn", !!(d && d.v === "other" && !(d.reason || "").trim()));
+  }
+  for (const c of document.querySelectorAll(".card[data-rel]")) c.classList.toggle("decided", !!D[c.dataset.rel]);
+}
+document.body.addEventListener("click", e => {
+  const b = e.target.closest(".seg button, .oseg button");
+  if (!b) return;
+  const rel = b.closest("[data-rel]").dataset.rel;
+  D[rel] = { v: b.dataset.v, reason: (D[rel] && D[rel].reason) || "" };
+  save(); refresh();
+});
+document.body.addEventListener("input", e => {
+  const ta = e.target.closest("textarea[data-rel]");
+  if (!ta) return;
+  const rel = ta.dataset.rel;
+  D[rel] = { v: (D[rel] && D[rel].v) || "keep", reason: ta.value };
+  save(); refresh();
+});
+document.getElementById("btnSuggest").addEventListener("click", () => {
+  for (const p of CANDS) D[p.rel] = { v: SUGG[p.tier], reason: (D[p.rel] && D[p.rel].reason) || "" };
+  save(); refresh();
+});
+document.getElementById("btnClear").addEventListener("click", () => {
+  if (!confirm("清空全部选择（含本地存档）？")) return;
+  D = {}; save(); refresh();
+});
+
+function exportText() {
+  const lines = ["# 原型归档决策（2026-12-10）", "> 由 prototype-archive-decisions.html 导出；贴回给 agent 执行。", ""];
+  const dm = new Map();
+  for (const p of CANDS) { if (!dm.has(p.domain)) dm.set(p.domain, []); dm.get(p.domain).push(p); }
+  const label = { keep: "保留", archive: "归档", other: "其他" };
+  const miss = [], noReason = [];
+  for (const [domain, list] of dm) {
+    lines.push("## " + domain);
+    for (const p of list) {
+      const d = D[p.rel];
+      if (!d) { lines.push("- " + p.rel + " →（未选｜建议：归档）"); miss.push(p.rel); continue; }
+      let ln = "- " + p.rel + " → " + label[d.v];
+      if (d.reason && d.reason.trim()) ln += "｜原因：" + d.reason.trim().replace(/\n/g, " ");
+      lines.push(ln);
+      if (d.v === "other" && !(d.reason || "").trim()) noReason.push(p.rel);
+    }
+    lines.push("");
+  }
+  const otherChanged = PROTOS.filter(p => !p.cand && D[p.rel]);
+  if (otherChanged.length) {
+    lines.push("## 其余原型改判");
+    for (const p of otherChanged) {
+      const d = D[p.rel];
+      let ln = "- " + p.rel + " → " + label[d.v];
+      if (d.reason && d.reason.trim()) ln += "｜原因：" + d.reason.trim().replace(/\n/g, " ");
+      lines.push(ln);
+    }
+    lines.push("", "（未列出的其余原型 = 维持保留）", "");
+  }
+  if (miss.length) lines.push("> ⚠ 有 " + miss.length + " 个未选，默认按建议「归档」前请确认。");
+  if (noReason.length) lines.push("> ⚠ 选「其他」但未写原因：" + noReason.join("、"));
+  return lines.join("\n");
+}
+document.getElementById("btnExport").addEventListener("click", () => {
+  document.getElementById("exportText").value = exportText();
+  document.getElementById("exportText").scrollIntoView({ behavior: "smooth" });
+});
+document.getElementById("btnCopy").addEventListener("click", async () => {
+  const t = document.getElementById("exportText");
+  if (!t.value) t.value = exportText();
+  try { await navigator.clipboard.writeText(t.value); }
+  catch (e) { t.select(); document.execCommand("copy"); }
+  const old = document.querySelector(".copied"); if (old) old.remove();
+  const ok = document.createElement("span"); ok.className = "copied"; ok.textContent = "✓ 已复制";
+  t.after(ok); setTimeout(() => ok.remove(), 2500);
+});
+document.getElementById("btnDownload").addEventListener("click", () => {
+  const t = document.getElementById("exportText");
+  if (!t.value) t.value = exportText();
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([t.value], { type: "text/markdown" }));
+  a.download = "prototype-archive-decisions.md"; a.click();
+});
+refresh();
+</script>
+</body>
+</html>

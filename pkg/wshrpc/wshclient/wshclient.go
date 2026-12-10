@@ -6,10 +6,10 @@
 package wshclient
 
 import (
+	"github.com/wavetermdev/waveterm/pkg/aiusechat/uctypes"
 	"github.com/wavetermdev/waveterm/pkg/agentcatalog"
 	"github.com/wavetermdev/waveterm/pkg/agentdispatch"
 	"github.com/wavetermdev/waveterm/pkg/agentstatus"
-	"github.com/wavetermdev/waveterm/pkg/aiusechat/uctypes"
 	"github.com/wavetermdev/waveterm/pkg/baseds"
 	"github.com/wavetermdev/waveterm/pkg/ccswitch"
 	"github.com/wavetermdev/waveterm/pkg/telemetry/telemetrydata"
@@ -45,6 +45,12 @@ func AgentAuthRevokeCommand(w *wshutil.WshRpc, data wshrpc.AgentAuthRevokeReques
 	return resp, err
 }
 
+// command "agentcardbatchset", wshserver.AgentCardBatchSetCommand
+func AgentCardBatchSetCommand(w *wshutil.WshRpc, data wshrpc.AgentCardBatchSetRequest, opts *wshrpc.RpcOpts) (*wshrpc.AgentCardBatchSetResult, error) {
+	resp, err := sendRpcRequestCallHelper[*wshrpc.AgentCardBatchSetResult](w, "agentcardbatchset", data, opts)
+	return resp, err
+}
+
 // command "agentcardget", wshserver.AgentCardGetCommand
 func AgentCardGetCommand(w *wshutil.WshRpc, data wshrpc.AgentCardGetRequest, opts *wshrpc.RpcOpts) (*wshrpc.AgentCardResult, error) {
 	resp, err := sendRpcRequestCallHelper[*wshrpc.AgentCardResult](w, "agentcardget", data, opts)
@@ -54,12 +60,6 @@ func AgentCardGetCommand(w *wshutil.WshRpc, data wshrpc.AgentCardGetRequest, opt
 // command "agentcardset", wshserver.AgentCardSetCommand
 func AgentCardSetCommand(w *wshutil.WshRpc, data wshrpc.AgentCardSetRequest, opts *wshrpc.RpcOpts) (*wshrpc.AgentCardSetResult, error) {
 	resp, err := sendRpcRequestCallHelper[*wshrpc.AgentCardSetResult](w, "agentcardset", data, opts)
-	return resp, err
-}
-
-// command "agentcardbatchset", wshserver.AgentCardBatchSetCommand
-func AgentCardBatchSetCommand(w *wshutil.WshRpc, data wshrpc.AgentCardBatchSetRequest, opts *wshrpc.RpcOpts) (*wshrpc.AgentCardBatchSetResult, error) {
-	resp, err := sendRpcRequestCallHelper[*wshrpc.AgentCardBatchSetResult](w, "agentcardbatchset", data, opts)
 	return resp, err
 }
 
@@ -1601,3 +1601,5 @@ func WslStatusCommand(w *wshutil.WshRpc, opts *wshrpc.RpcOpts) ([]wshrpc.ConnSta
 	resp, err := sendRpcRequestCallHelper[[]wshrpc.ConnStatus](w, "wslstatus", nil, opts)
 	return resp, err
 }
+
+
