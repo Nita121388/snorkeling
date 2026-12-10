@@ -40,6 +40,16 @@ var (
 	sessionWaitUntil     string
 	sessionWaitTimeoutMs int
 
+	sessionWatchEvents    string
+	sessionWatchSessions  []string
+	sessionWatchLease     string
+	sessionWatchNotify    string
+	sessionWatchOwner     string
+	sessionWatchList      bool
+	sessionWatchCancel     string
+	sessionWatchCancelAll bool
+	sessionWatchRenew     string
+
 	sessionAnnotateAnchor       string
 	sessionAnnotateKind         string
 	sessionAnnotateTitle        string
@@ -167,6 +177,40 @@ unknown session fails immediately with E_NOT_FOUND.
 	PreRunE: preRunSetupRpcClient,
 }
 
+var sessionWatchCmd = &cobra.Command{
+	Use:   "watch",
+	Short: "Subscribe to session events (wake me when something happens)",
+	Long: `Register a process-level session event subscription (N-1210 P0).
+
+The subscription wakes the notify block through the same async dispatch
+'wsh agent send' uses, so a busy agent queues the wake-up instead of losing
+it. Events are at-least-once: dedupe by the eid in each line.
+
+The registry is NOT persisted: an app restart drops every watch -- re-run
+'session watch' with the same arguments and you get the same watch back
+(idempotent subscribe; the patrol pattern).
+
+Events (comma separated, default 'state'):
+  state            canonical agent status transitions (working→idle, →blocked, ...)
+  block-closed     a watched block was closed
+  session-created  first report of an unseen session
+
+Lifecycle: the watch is anchored to the owner block (default 'this') -- closing
+that block recycles it. A lease (default 30m, range 1m..7d) recycles abandoned
+watches; every successful delivery implicitly renews it.
+
+Examples:
+  wsh session watch --events state,block-closed --json
+  wsh session watch --session this --notify this
+  wsh session watch --list --json
+  wsh session watch --cancel sw_ab12cd34
+  wsh session watch --cancel-all --owner this
+  wsh session watch --renew sw_ab12cd34 --lease 2h`,
+	Args:    cobra.NoArgs,
+	RunE:    sessionWatchRun,
+	PreRunE: preRunSetupRpcClient,
+}
+
 var sessionMarkCmd = &cobra.Command{
 	Use:   "mark <sessionKey|sessionId|this>",
 	Short: "Star (mark) or unstar one session",
@@ -189,7 +233,7 @@ func init() {
 	sessionCmd.PersistentFlags().Int64Var(&sessionTimeoutMs, "timeout", 8000, "RPC timeout in milliseconds")
 	sessionCmd.AddCommand(sessionLiveCmd, sessionGetCmd, sessionListCmd, sessionForBlockCmd,
 		sessionInfoCmd, sessionUsersCmd, sessionTurnsCmd, sessionTurnCmd, sessionWaitCmd,
-		sessionAnnotateCmd, sessionMarkCmd, sessionEmojiCmd)
+		sessionAnnotateCmd, sessionMarkCmd, sessionEmojiCmd, sessionWatchCmd)
 
 	sessionLiveCmd.Flags().BoolVar(&sessionIncludeIdle, "include-idle", false, "include idle sessions")
 	sessionLiveCmd.Flags().IntVar(&sessionMaxRows, "max-rows", 200, "maximum rows to return")
@@ -237,6 +281,16 @@ func init() {
 
 	sessionWaitCmd.Flags().StringVar(&sessionWaitUntil, "until", "", "target state: idle | blocked | done | working (required; done = idle)")
 	sessionWaitCmd.Flags().IntVar(&sessionWaitTimeoutMs, "timeout-ms", 0, "wait budget in ms (default 60000, max 300000)")
+
+	sessionWatchCmd.Flags().StringVar(&sessionWatchEvents, "events", "state", "comma-separated event kinds: state | block-closed | session-created")
+	sessionWatchCmd.Flags().StringSliceVar(&sessionWatchSessions, "session", nil, "session key / id / block id selector (repeatable; empty = all sessions)")
+	sessionWatchCmd.Flags().StringVar(&sessionWatchLease, "lease", "30m", "lease duration (range 1m..7d); successful deliveries renew it")
+	sessionWatchCmd.Flags().StringVar(&sessionWatchNotify, "notify", "", "block to wake (defaults to the owner; 'this' = the calling block)")
+	sessionWatchCmd.Flags().StringVar(&sessionWatchOwner, "owner", "", "owner block for --cancel-all (defaults to 'this')")
+	sessionWatchCmd.Flags().BoolVar(&sessionWatchList, "list", false, "list active watches with delivery stats")
+	sessionWatchCmd.Flags().StringVar(&sessionWatchCancel, "cancel", "", "cancel one watch (idempotent)")
+	sessionWatchCmd.Flags().BoolVar(&sessionWatchCancelAll, "cancel-all", false, "cancel every watch of --owner")
+	sessionWatchCmd.Flags().StringVar(&sessionWatchRenew, "renew", "", "explicitly extend one watch lease")
 
 	rootCmd.AddCommand(sessionCmd)
 }
@@ -682,6 +736,156 @@ const (
 	sessionWaitDefaultTimeoutMs = 60000
 	sessionWaitMaxTimeoutMs     = 300000
 )
+
+// parseWatchLeaseMs parses a Go duration and clamps it into the registry's
+// lease range, in ms.
+func parseWatchLeaseMs(raw string) (int, error) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		trimmed = "30m"
+	}
+	d, err := time.ParseDuration(trimmed)
+	if err != nil {
+		return 0, fmt.Errorf("E_USAGE: invalid --lease %q: %v", raw, err)
+	}
+	ms := int(d.Milliseconds())
+	if ms < 60000 {
+		ms = 60000
+	}
+	if ms > 7*24*3600_000 {
+		ms = 7 * 24 * 3600_000
+	}
+	return ms, nil
+}
+
+func sessionWatchRun(cmd *cobra.Command, args []string) (rtnErr error) {
+	defer func() { sendActivity("session watch", rtnErr == nil) }()
+	rpcOpts := sessionRpcOpts()
+
+	switch {
+	case sessionWatchList:
+		res, err := wshclient.SessionWatchListCommand(RpcClient, wshrpc.SessionWatchListRequest{
+			OwnerBlockId: sessionBlockArg(sessionWatchOwner),
+		}, rpcOpts)
+		if err != nil {
+			return err
+		}
+		if sessionJSON {
+			return writeJSON(res)
+		}
+		if len(res.Watches) == 0 {
+			fmt.Fprintln(WrappedStdout, "no active watches")
+			return nil
+		}
+		for _, w := range res.Watches {
+			fmt.Fprintf(WrappedStdout, "%s\towner=%s\tevents=%s\tlease=%s\tdelivered=%d\tcoalesced=%d\tdropped=%d\tfailures=%d", w.WatchId, w.OwnerBlockId, strings.Join(w.Events, ","), (time.Duration(w.LeaseRemainMs) * time.Millisecond).Round(time.Second), w.Stats.Delivered, w.Stats.Coalesced, w.Stats.Dropped, w.Stats.NotifyFailures)
+			if w.Stats.Throttled {
+				fmt.Fprint(WrappedStdout, "\tthrottled")
+			}
+			if w.Stats.LastError != "" {
+				fmt.Fprintf(WrappedStdout, "\tlasterror=%s", w.Stats.LastError)
+			}
+			fmt.Fprintln(WrappedStdout)
+		}
+		return nil
+
+	case sessionWatchCancelAll:
+		owner := sessionBlockArg(sessionWatchOwner)
+		if owner == "" {
+			owner = "this"
+		}
+		res, err := wshclient.SessionWatchCancelCommand(RpcClient, wshrpc.SessionWatchCancelRequest{
+			All:          true,
+			OwnerBlockId: owner,
+		}, rpcOpts)
+		if err != nil {
+			return err
+		}
+		if sessionJSON {
+			return writeJSON(res)
+		}
+		if res.Cancelled {
+			fmt.Fprintf(WrappedStdout, "cancelled %d watch(es)\n", res.Count)
+		} else {
+			fmt.Fprintln(WrappedStdout, "nothing to cancel")
+		}
+		return nil
+
+	case sessionWatchCancel != "":
+		res, err := wshclient.SessionWatchCancelCommand(RpcClient, wshrpc.SessionWatchCancelRequest{
+			WatchId: sessionWatchCancel,
+		}, rpcOpts)
+		if err != nil {
+			return err
+		}
+		if sessionJSON {
+			return writeJSON(res)
+		}
+		if res.Cancelled {
+			fmt.Fprintf(WrappedStdout, "cancelled %s\n", sessionWatchCancel)
+		} else {
+			fmt.Fprintf(WrappedStdout, "%s already cancelled\n", sessionWatchCancel)
+		}
+		return nil
+
+	case sessionWatchRenew != "":
+		leaseMs, err := parseWatchLeaseMs(sessionWatchLease)
+		if err != nil {
+			return err
+		}
+		res, err := wshclient.SessionWatchRenewCommand(RpcClient, wshrpc.SessionWatchRenewRequest{
+			WatchId: sessionWatchRenew,
+			LeaseMs: leaseMs,
+		}, rpcOpts)
+		if err != nil {
+			return err
+		}
+		if sessionJSON {
+			return writeJSON(res)
+		}
+		if res.Renewed {
+			fmt.Fprintf(WrappedStdout, "renewed %s\n", sessionWatchRenew)
+		} else {
+			fmt.Fprintf(WrappedStdout, "%s not active (%s)\n", sessionWatchRenew, res.Reason)
+		}
+		return nil
+	}
+
+	// Default: subscribe.
+	leaseMs, err := parseWatchLeaseMs(sessionWatchLease)
+	if err != nil {
+		return err
+	}
+	var events []string
+	for _, raw := range strings.Split(sessionWatchEvents, ",") {
+		kind := strings.TrimSpace(raw)
+		if kind != "" {
+			events = append(events, kind)
+		}
+	}
+	owner := sessionBlockArg(sessionWatchOwner)
+	if owner == "" {
+		owner = "this"
+	}
+	res, err := wshclient.SessionWatchCommand(RpcClient, wshrpc.SessionWatchRequest{
+		Events:        events,
+		SessionIds:    sessionWatchSessions,
+		OwnerBlockId:  owner,
+		NotifyBlockId: sessionBlockArg(sessionWatchNotify),
+		LeaseMs:       leaseMs,
+	}, rpcOpts)
+	if err != nil {
+		return err
+	}
+	if sessionJSON {
+		return writeJSON(res)
+	}
+	fmt.Fprintf(WrappedStdout, "watchid\t%s\n", res.WatchId)
+	fmt.Fprintf(WrappedStdout, "created\t%v\n", res.Created)
+	fmt.Fprintf(WrappedStdout, "events\t%s\n", strings.Join(events, ","))
+	fmt.Fprintf(WrappedStdout, "lease\t%s\n", sessionWatchLease)
+	return nil
+}
 
 func sessionAnnotateRun(cmd *cobra.Command, args []string) (rtnErr error) {
 	defer func() { sendActivity("session annotate", rtnErr == nil) }()

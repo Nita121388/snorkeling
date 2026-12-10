@@ -173,6 +173,19 @@ func Commands() []Command {
 			Notes:   []string{"A bare rootdir reports initialized=false; it is a valid state, not an error."},
 		},
 		{
+			Cmd:   "session watch",
+			Scope: "launch",
+			Summary: "Subscribe to session events; wake-ups are injected into your block as one message per batch.",
+			Flags: []string{"--events state,block-closed,session-created", "--session <key|id|this>", "--lease 30m", "--list", "--cancel <id>", "--renew <id>", "--json"},
+			Notes: []string{
+				"Wake-up lines are machine-parseable: [sessionwatch wid=<id> eid=<n>] state <session> from→to provider=<p> \"title\". Dedupe by eid: delivery is at-least-once.",
+				"Events carry sessionKey/sessionId/blockId/provider/title only — no note bodies, no terminal content; payloads are redacted.",
+				"State events are the same canonical merge `session live` uses and are debounced per session (5s, latest edge wins); →blocked/error/rate-limited edges skip the debounce.",
+				"The subscription is anchored to your block: closing it cancels the watch. A lease (default 30m) recycles abandoned watches; each delivery renews it. Nothing is persisted across app restarts — re-subscribe with the same args and you get the same watch id.",
+				"On any doubt (or after a gap line), reconcile with `session live` — wake-ups are hints, not state.",
+			},
+		},
+		{
 			Cmd:     "block key",
 			Scope:   "launch",
 			Summary: "Press named keys in a term block (TUI menu navigation) and return the post-write redacted screen.",

@@ -1324,6 +1324,30 @@ func SessionWaitCommand(w *wshutil.WshRpc, data wshrpc.SessionWaitRequest, opts 
 	return resp, err
 }
 
+// command "sessionwatch", wshserver.SessionWatchCommand
+func SessionWatchCommand(w *wshutil.WshRpc, data wshrpc.SessionWatchRequest, opts *wshrpc.RpcOpts) (*wshrpc.SessionWatchResult, error) {
+	resp, err := sendRpcRequestCallHelper[*wshrpc.SessionWatchResult](w, "sessionwatch", data, opts)
+	return resp, err
+}
+
+// command "sessionwatchcancel", wshserver.SessionWatchCancelCommand
+func SessionWatchCancelCommand(w *wshutil.WshRpc, data wshrpc.SessionWatchCancelRequest, opts *wshrpc.RpcOpts) (*wshrpc.SessionWatchCancelResult, error) {
+	resp, err := sendRpcRequestCallHelper[*wshrpc.SessionWatchCancelResult](w, "sessionwatchcancel", data, opts)
+	return resp, err
+}
+
+// command "sessionwatchlist", wshserver.SessionWatchListCommand
+func SessionWatchListCommand(w *wshutil.WshRpc, data wshrpc.SessionWatchListRequest, opts *wshrpc.RpcOpts) (*wshrpc.SessionWatchListResult, error) {
+	resp, err := sendRpcRequestCallHelper[*wshrpc.SessionWatchListResult](w, "sessionwatchlist", data, opts)
+	return resp, err
+}
+
+// command "sessionwatchrenew", wshserver.SessionWatchRenewCommand
+func SessionWatchRenewCommand(w *wshutil.WshRpc, data wshrpc.SessionWatchRenewRequest, opts *wshrpc.RpcOpts) (*wshrpc.SessionWatchRenewResult, error) {
+	resp, err := sendRpcRequestCallHelper[*wshrpc.SessionWatchRenewResult](w, "sessionwatchrenew", data, opts)
+	return resp, err
+}
+
 // command "setblockfocus", wshserver.SetBlockFocusCommand
 func SetBlockFocusCommand(w *wshutil.WshRpc, data string, opts *wshrpc.RpcOpts) error {
 	_, err := sendRpcRequestCallHelper[any](w, "setblockfocus", data, opts)

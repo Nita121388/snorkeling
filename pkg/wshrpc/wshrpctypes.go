@@ -105,6 +105,17 @@ type WshRpcInterface interface {
 	SessionTurnCommand(ctx context.Context, data SessionTurnRequest) (*SessionTurnResult, error)
 	// SessionWaitCommand polls one session until it reaches a state (F-1121).
 	SessionWaitCommand(ctx context.Context, data SessionWaitRequest) (*SessionWaitResult, error)
+	// SessionWatchCommand registers (or idempotently re-finds) a process-level
+	// session event subscription (N-1210 P0). Wake-ups ride the existing
+	// agent-send async dispatch; the registry is not persisted across restarts.
+	SessionWatchCommand(ctx context.Context, data SessionWatchRequest) (*SessionWatchResult, error)
+	// SessionWatchListCommand lists active watches with delivery stats.
+	SessionWatchListCommand(ctx context.Context, data SessionWatchListRequest) (*SessionWatchListResult, error)
+	// SessionWatchCancelCommand cancels one watch or all watches of an owner
+	// (idempotent: repeating a cancel is ok, not an error).
+	SessionWatchCancelCommand(ctx context.Context, data SessionWatchCancelRequest) (*SessionWatchCancelResult, error)
+	// SessionWatchRenewCommand explicitly extends one watch lease.
+	SessionWatchRenewCommand(ctx context.Context, data SessionWatchRenewRequest) (*SessionWatchRenewResult, error)
 	// agent control surface (session card read/write, used by wsh agent card *)
 	AgentCardGetCommand(ctx context.Context, data AgentCardGetRequest) (*AgentCardResult, error)
 	AgentCardSetCommand(ctx context.Context, data AgentCardSetRequest) (*AgentCardSetResult, error)
@@ -931,6 +942,116 @@ type SessionWaitResult struct {
 	WaitedMs   int      `json:"waitedms"`
 	Polls      int      `json:"polls"`
 	Warnings   []string `json:"warnings,omitempty"`
+}
+
+// ---- Session watch P0: process-level event subscription registry (N-1210) ----
+
+// SessionWatchEvent is one subscription event. EventId is globally monotonic
+// within the app lifetime (consumer-side dedupe key); at-least-once delivery
+// means consumers must tolerate repeats, never gaps without a gap event.
+type SessionWatchEvent struct {
+	EventId int64 `json:"eventid"`
+	Kind    string `json:"kind"` // state | block-closed | session-created | gap
+	// SessionKey / SessionId / BlockId identify the observed session. Any of
+	// the three may match a watch's --session selector.
+	SessionKey string `json:"sessionkey,omitempty"`
+	SessionId  string `json:"sessionid,omitempty"`
+	BlockId    string `json:"blockid,omitempty"`
+	Provider   string `json:"provider,omitempty"`
+	Title      string `json:"title,omitempty"`
+	// From / To are the state transition edges (state events only).
+	From string `json:"from,omitempty"`
+	To   string `json:"to,omitempty"`
+	// OccurredAtMs is when the underlying report landed (unix ms).
+	OccurredAtMs int64 `json:"occurredatms"`
+}
+
+// SessionWatchRequest registers a subscription (wsh session watch). The
+// registry is process-level and NOT persisted: a restart drops every watch
+// and callers rebuild with an idempotent subscribe (patrol pattern).
+type SessionWatchRequest struct {
+	// Events defaults to ["state"]; kinds: state | block-closed | session-created.
+	Events []string `json:"events,omitempty"`
+	// SessionIds selects sessions by key / id / block id; empty = all.
+	SessionIds []string `json:"sessionids,omitempty"`
+	// OwnerBlockId anchors the subscription lifetime: closing that block
+	// recycles the watch. "this" resolves at the RPC layer.
+	OwnerBlockId string `json:"ownerblockid,omitempty"`
+	// NotifyBlockId is where wake-ups go (defaults to the owner).
+	NotifyBlockId string `json:"notifyblockid,omitempty"`
+	// LeaseMs bounds the idle lifetime (default 30m, clamped to [1m, 7d]); a
+	// successful delivery implicitly renews one default cycle.
+	LeaseMs int `json:"leasems,omitempty"`
+}
+
+// SessionWatchResult reports the (idempotent) subscription outcome.
+type SessionWatchResult struct {
+	WatchId         string `json:"watchid"`
+	Created         bool   `json:"created"` // false = idempotent re-subscribe
+	LeaseDeadlineMs int64  `json:"leasedeadlinems"`
+	LastSeq         int64  `json:"lastseq"`
+}
+
+// SessionWatchStats is the observable delivery bookkeeping (wsh session
+// watch --list). Throttled counts queue pressure, not loss.
+type SessionWatchStats struct {
+	Delivered       int64  `json:"delivered"`
+	Coalesced       int64  `json:"coalesced"`
+	Dropped         int64  `json:"dropped"`
+	NotifyFailures  int64  `json:"notifyfailures"`
+	Throttled       bool   `json:"throttled,omitempty"`
+	LastDeliveredAt int64  `json:"lastdeliveredat,omitempty"`
+	LastError       string `json:"lasterror,omitempty"`
+}
+
+// SessionWatchInfo is one --list row.
+type SessionWatchInfo struct {
+	WatchId         string              `json:"watchid"`
+	OwnerBlockId    string              `json:"ownerblockid"`
+	NotifyBlockId   string              `json:"notifyblockid"`
+	Events          []string            `json:"events"`
+	State           string              `json:"state"`
+	LeaseDeadlineMs int64               `json:"leasedeadlinems"`
+	LeaseRemainMs   int64               `json:"leaseremainms"`
+	Stats           SessionWatchStats   `json:"stats"`
+}
+
+// SessionWatchListRequest lists watches (all when OwnerBlockId is empty).
+type SessionWatchListRequest struct {
+	OwnerBlockId string `json:"ownerblockid,omitempty"`
+}
+
+type SessionWatchListResult struct {
+	Watches []SessionWatchInfo `json:"watches"`
+}
+
+// SessionWatchCancelRequest cancels one watch or every watch of an owner.
+// Cancel is idempotent: an unknown or already-terminal id returns
+// already-cancelled, never an error.
+type SessionWatchCancelRequest struct {
+	WatchId      string `json:"watchid,omitempty"`
+	All          bool   `json:"all,omitempty"`
+	OwnerBlockId string `json:"ownerblockid,omitempty"`
+}
+
+type SessionWatchCancelResult struct {
+	Cancelled bool   `json:"cancelled"`
+	Reason    string `json:"reason,omitempty"` // not-found | already-cancelled
+	Count     int    `json:"count,omitempty"`  // --cancel-all count
+	State     string `json:"state,omitempty"`
+}
+
+// SessionWatchRenewRequest explicitly extends a lease (keep-alive without
+// waiting for events).
+type SessionWatchRenewRequest struct {
+	WatchId string `json:"watchid"`
+	LeaseMs int    `json:"leasems,omitempty"`
+}
+
+type SessionWatchRenewResult struct {
+	Renewed         bool   `json:"renewed"`
+	LeaseDeadlineMs int64  `json:"leasedeadlinems,omitempty"`
+	Reason          string `json:"reason,omitempty"`
 }
 
 // ---- Agent Control Surface: session card DTOs ----

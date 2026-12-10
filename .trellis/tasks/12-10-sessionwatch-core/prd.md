@@ -44,7 +44,7 @@
 - [ ] `go test ./pkg/agentscope/ ./pkg/agentskill/ -count=1 && echo SW_SCOPE_OK` → `SW_SCOPE_OK`（surface 登记完整 + skill 手册 drift）
 - [ ] `go vet ./pkg/sessionwatch/... ./pkg/wshrpc/... ./cmd/wsh/... && echo SW_VET_OK` → `SW_VET_OK`
 - [ ] `go build ./cmd/wsh/ && echo SW_BUILD_OK` → `SW_BUILD_OK`
-- [ ] `node scripts/run-task.mjs generate && grep -c SessionWatch pkg/wshrpc/wshclient/wshclient.go` → `8`（4 命令 × 注释+函数行，生成器口径）
+- [ ] `node scripts/run-task.mjs generate && grep -c SessionWatch pkg/wshrpc/wshclient/wshclient.go` → `12`（4 命令 × 注释/func/泛型返回行，2026-12-10 实测修正；建包时误估 8）
 - [ ] G7 真机（留实机复核，沿 12-09 惯例）：两个真实 agent 块 A/B——A 订阅全部会话 `state`，B 跑完一轮 → A 在 ≤10s 内收到含 eid 的唤醒文本；`wsh session watch --list` 数字与实际一致；关 A 的块 → `--list` 清空。
 
 ## Notes

@@ -4206,6 +4206,84 @@ declare global {
         warnings?: string[];
     };
 
+    // wshrpc.SessionWatchCancelRequest
+    type SessionWatchCancelRequest = {
+        watchid?: string;
+        all?: boolean;
+        ownerblockid?: string;
+    };
+
+    // wshrpc.SessionWatchCancelResult
+    type SessionWatchCancelResult = {
+        cancelled: boolean;
+        reason?: string;
+        count?: number;
+        state?: string;
+    };
+
+    // wshrpc.SessionWatchInfo
+    type SessionWatchInfo = {
+        watchid: string;
+        ownerblockid: string;
+        notifyblockid: string;
+        events: string[];
+        state: string;
+        leasedeadlinems: number;
+        leaseremainms: number;
+        stats: SessionWatchStats;
+    };
+
+    // wshrpc.SessionWatchListRequest
+    type SessionWatchListRequest = {
+        ownerblockid?: string;
+    };
+
+    // wshrpc.SessionWatchListResult
+    type SessionWatchListResult = {
+        watches: SessionWatchInfo[];
+    };
+
+    // wshrpc.SessionWatchRenewRequest
+    type SessionWatchRenewRequest = {
+        watchid: string;
+        leasems?: number;
+    };
+
+    // wshrpc.SessionWatchRenewResult
+    type SessionWatchRenewResult = {
+        renewed: boolean;
+        leasedeadlinems?: number;
+        reason?: string;
+    };
+
+    // wshrpc.SessionWatchRequest
+    type SessionWatchRequest = {
+        events?: string[];
+        sessionids?: string[];
+        ownerblockid?: string;
+        notifyblockid?: string;
+        leasems?: number;
+    };
+
+    // wshrpc.SessionWatchResult
+    type SessionWatchResult = {
+        watchid: string;
+        created: boolean;
+        leasedeadlinems: number;
+        lastseq: number;
+    };
+
+    // wshrpc.SessionWatchStats
+    type SessionWatchStats = {
+        delivered: number;
+        coalesced: number;
+        dropped: number;
+        notifyfailures: number;
+        throttled?: boolean;
+        lastdeliveredat?: number;
+        lasterror?: string;
+    };
+
     // aisessions.SessionsChangedEvent
     type SessionsChangedEvent = {
         connection?: string;

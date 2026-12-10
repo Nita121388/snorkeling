@@ -1326,6 +1326,30 @@ export class RpcApiType {
         return client.wshRpcCall("sessionwait", data, opts);
     }
 
+    // command "sessionwatch" [call]
+    SessionWatchCommand(client: WshClient, data: SessionWatchRequest, opts?: RpcOpts): Promise<SessionWatchResult> {
+        if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "sessionwatch", data, opts);
+        return client.wshRpcCall("sessionwatch", data, opts);
+    }
+
+    // command "sessionwatchcancel" [call]
+    SessionWatchCancelCommand(client: WshClient, data: SessionWatchCancelRequest, opts?: RpcOpts): Promise<SessionWatchCancelResult> {
+        if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "sessionwatchcancel", data, opts);
+        return client.wshRpcCall("sessionwatchcancel", data, opts);
+    }
+
+    // command "sessionwatchlist" [call]
+    SessionWatchListCommand(client: WshClient, data: SessionWatchListRequest, opts?: RpcOpts): Promise<SessionWatchListResult> {
+        if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "sessionwatchlist", data, opts);
+        return client.wshRpcCall("sessionwatchlist", data, opts);
+    }
+
+    // command "sessionwatchrenew" [call]
+    SessionWatchRenewCommand(client: WshClient, data: SessionWatchRenewRequest, opts?: RpcOpts): Promise<SessionWatchRenewResult> {
+        if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "sessionwatchrenew", data, opts);
+        return client.wshRpcCall("sessionwatchrenew", data, opts);
+    }
+
     // command "setblockfocus" [call]
     SetBlockFocusCommand(client: WshClient, data: string, opts?: RpcOpts): Promise<void> {
         if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "setblockfocus", data, opts);

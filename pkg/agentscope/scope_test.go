@@ -55,6 +55,10 @@ func surfaceCommands() map[string]string {
 		"sessionturns":                Observe,
 		"sessionturn":                 Observe,
 		"sessionwait":                 Observe,
+		"sessionwatch":                Launch,
+		"sessionwatchlist":            Observe,
+		"sessionwatchcancel":          Observe,
+		"sessionwatchrenew":           Observe,
 		"sessionforblock":             Observe,
 		"agentcardget":                Observe,
 		"blockslist":                  Observe,
@@ -146,6 +150,12 @@ func TestRequiredForCommand(t *testing.T) {
 		"agentcardset": Data,
 		"agentlaunch":  Launch,
 		"agentsend":    Launch,
+		// session watch: the wake-up rides agent send, so subscribing is the
+		// same level as talking to an agent.
+		"sessionwatch":       Launch,
+		"sessionwatchlist":   Observe,
+		"sessionwatchcancel": Observe,
+		"sessionwatchrenew":  Observe,
 	}
 	for cmd, want := range cases {
 		got, ok := RequiredForCommand(cmd)
