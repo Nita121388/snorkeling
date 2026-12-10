@@ -21,7 +21,19 @@ import (
 // setupCardSession builds a throwaway codex session so the card read/write path
 // runs against the real manager + sqlite index instead of a fake.
 func setupCardSession(t *testing.T) (string, *aisessions.Manager) {
+	keys, manager := setupCardSessions(t, "agentcontrol-card-session")
+	return keys[0], manager
+}
+
+// setupCardSessions builds N throwaway codex sessions in ONE index so the
+// batch card-write path (SetAgentCards) can touch several sessions in a single
+// agentdata patch. Every session starts with the historical "old note" state
+// the single-session fixtures use.
+func setupCardSessions(t *testing.T, sessionIDs ...string) ([]string, *aisessions.Manager) {
 	t.Helper()
+	if len(sessionIDs) == 0 {
+		t.Fatal("need at least one session id")
+	}
 	dir := t.TempDir()
 	wavebase.DataHome_VarCache = filepath.Join(dir, "data")
 	wavebase.ConfigHome_VarCache = filepath.Join(dir, "config")
@@ -33,12 +45,13 @@ func setupCardSession(t *testing.T) (string, *aisessions.Manager) {
 	if err := os.MkdirAll(sessionDir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	sessionID := "agentcontrol-card-session"
-	sessionPath := filepath.Join(sessionDir, "rollout-2026-06-16T00-00-00-agentcontrol-card.jsonl")
-	content := `{"timestamp":"2026-06-16T00:00:00Z","type":"session_meta","payload":{"id":"` + sessionID + `","cwd":"/tmp/project"}}` + "\n" +
-		`{"timestamp":"2026-06-16T00:00:01Z","type":"response_item","payload":{"type":"message","role":"user","content":"Initial request"}}` + "\n"
-	if err := os.WriteFile(sessionPath, []byte(content), 0o600); err != nil {
-		t.Fatal(err)
+	for _, sessionID := range sessionIDs {
+		sessionPath := filepath.Join(sessionDir, fmt.Sprintf("rollout-2026-06-16T00-00-00-%s.jsonl", sessionID))
+		content := `{"timestamp":"2026-06-16T00:00:00Z","type":"session_meta","payload":{"id":"` + sessionID + `","cwd":"/tmp/project"}}` + "\n" +
+			`{"timestamp":"2026-06-16T00:00:01Z","type":"response_item","payload":{"type":"message","role":"user","content":"Initial request"}}` + "\n"
+		if err := os.WriteFile(sessionPath, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
 	}
 	manager := aisessions.NewManagerWithOptions(aisessions.ManagerOptions{
 		Providers: []aisessions.Provider{aisessions.NewCodexProvider(sessionDir)},
@@ -46,10 +59,12 @@ func setupCardSession(t *testing.T) (string, *aisessions.Manager) {
 	if _, errs := manager.Index(context.Background()); len(errs) > 0 {
 		t.Fatalf("index session: %v", errs[0])
 	}
-	if _, err := manager.NoteAndTags(context.Background(), sessionID, "old note", []string{"old"}); err != nil {
-		t.Fatal(err)
+	for _, sessionID := range sessionIDs {
+		if _, err := manager.NoteAndTags(context.Background(), sessionID, "old note", []string{"old"}); err != nil {
+			t.Fatal(err)
+		}
 	}
-	return sessionID, manager
+	return sessionIDs, manager
 }
 
 // TestAgentCardEndToEnd exercises the exact path the CLI uses: card get ->

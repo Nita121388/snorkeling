@@ -11,18 +11,18 @@ func TestAllows(t *testing.T) {
 		required string
 		want     bool
 	}{
-		{nil, Data, true},                       // app-level token: unrestricted
+		{nil, Data, true}, // app-level token: unrestricted
 		{[]string{Observe}, Observe, true},
 		{[]string{Observe}, Navigate, false},
 		{[]string{Observe, Navigate}, Data, false},
-		{[]string{Data}, Navigate, true},        // higher grants lower
+		{[]string{Data}, Navigate, true}, // higher grants lower
 		{[]string{Destructive}, Data, true},
-		{[]string{Data}, Launch, false},         // data cannot start a process
-		{[]string{Launch}, Data, true},          // launch grants the levels below it
-		{[]string{Destructive}, Launch, true},   // destructive still covers launch
+		{[]string{Data}, Launch, false},       // data cannot start a process
+		{[]string{Launch}, Data, true},        // launch grants the levels below it
+		{[]string{Destructive}, Launch, true}, // destructive still covers launch
 		{[]string{Launch}, Destructive, false},
-		{[]string{Observe}, "bogus", false},     // unknown requirement never passes
-		{[]string{"bogus"}, Observe, false},     // unknown grant grants nothing
+		{[]string{Observe}, "bogus", false}, // unknown requirement never passes
+		{[]string{"bogus"}, Observe, false}, // unknown grant grants nothing
 	}
 	for _, tc := range cases {
 		if got := Allows(tc.granted, tc.required); got != tc.want {
@@ -41,42 +41,43 @@ func TestAllows(t *testing.T) {
 func surfaceCommands() map[string]string {
 	return map[string]string{
 		// observe: read-only views
-		"uiactive":               Observe,
-		"uistate":                Observe,
-		"blockread":              Observe,
-		"blockshot":              Observe,
-		"tabshot":                Observe,
-		"tablist":                Observe,
-		"sessionlive":            Observe,
-		"sessionget":             Observe,
-		"sessionlist":            Observe,
-		"sessioninfo":            Observe,
-		"sessionusers":           Observe,
-		"sessionturns":           Observe,
-		"sessionturn":            Observe,
-		"sessionwait":            Observe,
-		"sessionforblock":        Observe,
-		"agentcardget":           Observe,
-		"blockslist":             Observe,
-		"workspacelist":          Observe,
-		"resolveids":             Observe,
-		"waveinfo":               Observe,
-		"getupdatechannel":       Observe,
-		"sessionemojiget":        Observe,
+		"uiactive":                    Observe,
+		"uistate":                     Observe,
+		"blockread":                   Observe,
+		"blockshot":                   Observe,
+		"tabshot":                     Observe,
+		"tablist":                     Observe,
+		"sessionlive":                 Observe,
+		"sessionget":                  Observe,
+		"sessionlist":                 Observe,
+		"sessioninfo":                 Observe,
+		"sessionusers":                Observe,
+		"sessionturns":                Observe,
+		"sessionturn":                 Observe,
+		"sessionwait":                 Observe,
+		"sessionforblock":             Observe,
+		"agentcardget":                Observe,
+		"blockslist":                  Observe,
+		"workspacelist":               Observe,
+		"resolveids":                  Observe,
+		"waveinfo":                    Observe,
+		"getupdatechannel":            Observe,
+		"sessionemojiget":             Observe,
 		"sessionemojirecommendations": Observe,
-		"sessionemojiprefs":      Observe,
-		"emojialiasget":          Observe,
-		"emojialiaslist":         Observe,
-		"scheduledtasklist":      Observe,
+		"sessionemojiprefs":           Observe,
+		"emojialiasget":               Observe,
+		"emojialiaslist":              Observe,
+		"scheduledtasklist":           Observe,
 
 		// navigate: change what is on screen
-		"blockopen":    Navigate,
-		"blockclose":   Navigate,
-		"tabcreate":    Navigate,
-		"tabactivate":  Navigate,
+		"blockopen":   Navigate,
+		"blockclose":  Navigate,
+		"tabcreate":   Navigate,
+		"tabactivate": Navigate,
 
 		// data: write user-visible state
 		"agentcardset":           Data,
+		"agentcardbatchset":      Data,
 		"sessionannotate":        Data,
 		"sessionmark":            Data,
 		"sessionemojiset":        Data,
@@ -87,10 +88,10 @@ func surfaceCommands() map[string]string {
 		"scheduledtaskcreate":    Data,
 
 		// launch: start a process the user has to see
-		"agentlaunch":       Launch,
-		"agentsend":         Launch,
-		"agentresume":       Launch,
-		"scheduledtaskrun":  Launch,
+		"agentlaunch":      Launch,
+		"agentsend":        Launch,
+		"agentresume":      Launch,
+		"scheduledtaskrun": Launch,
 	}
 }
 
@@ -129,22 +130,22 @@ func TestConnectionCommandsAreNotCapabilities(t *testing.T) {
 
 func TestRequiredForCommand(t *testing.T) {
 	cases := map[string]string{
-		"uiactive":       Observe,
-		"uistate":        Observe,
-		"blockread":      Observe,
-		"sessionlive":    Observe,
-		"sessioninfo":    Observe,
-		"sessionusers":   Observe,
-		"sessionturns":   Observe,
-		"sessionturn":    Observe,
-		"tablist":        Observe,
-		"agentcardget":   Observe,
-		"blockopen":      Navigate,
-		"tabcreate":      Navigate,
-		"tabactivate":    Navigate,
-		"agentcardset":   Data,
-		"agentlaunch":    Launch,
-		"agentsend":      Launch,
+		"uiactive":     Observe,
+		"uistate":      Observe,
+		"blockread":    Observe,
+		"sessionlive":  Observe,
+		"sessioninfo":  Observe,
+		"sessionusers": Observe,
+		"sessionturns": Observe,
+		"sessionturn":  Observe,
+		"tablist":      Observe,
+		"agentcardget": Observe,
+		"blockopen":    Navigate,
+		"tabcreate":    Navigate,
+		"tabactivate":  Navigate,
+		"agentcardset": Data,
+		"agentlaunch":  Launch,
+		"agentsend":    Launch,
 	}
 	for cmd, want := range cases {
 		got, ok := RequiredForCommand(cmd)

@@ -754,6 +754,45 @@ declare global {
         revoked: boolean;
     };
 
+    // wshrpc.AgentCardBatchOperation
+    type AgentCardBatchOperation = {
+        identifier: string;
+        blockid?: string;
+        note?: string;
+        tags?: AgentCardTagPatch;
+        title?: string;
+        props?: {[key: string]: AgentCardPropPatch};
+        force?: boolean;
+        expectedhash?: string;
+        expectedupdatedat?: number;
+    };
+
+    // wshrpc.AgentCardBatchOperationResult
+    type AgentCardBatchOperationResult = {
+        index: number;
+        identifier?: string;
+        target?: string;
+        changed: boolean;
+        changes?: AgentCardChangeReport[];
+        messages?: string[];
+        skipped?: string[];
+    };
+
+    // wshrpc.AgentCardBatchSetRequest
+    type AgentCardBatchSetRequest = {
+        operations: AgentCardBatchOperation[];
+        dryrun?: boolean;
+        yes?: boolean;
+    };
+
+    // wshrpc.AgentCardBatchSetResult
+    type AgentCardBatchSetResult = {
+        dryrun: boolean;
+        changed: boolean;
+        operations: AgentCardBatchOperationResult[];
+        backupids?: string[];
+    };
+
     // wshrpc.AgentCardChangeReport
     type AgentCardChangeReport = {
         field: string;
@@ -868,6 +907,7 @@ declare global {
         tab?: string;
         workspaceid?: string;
         split?: string;
+        join?: string;
         cwd?: string;
         connection?: string;
         magnified?: boolean;
@@ -1380,6 +1420,7 @@ declare global {
         workspaceid?: string;
         split?: string;
         replace?: string;
+        join?: string;
         magnified?: boolean;
         nofocus?: boolean;
         wait?: boolean;

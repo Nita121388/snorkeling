@@ -191,6 +191,181 @@ func buildCardOperations(sessionKey string, req wshrpc.AgentCardSetRequest) ([]a
 	return operations, nil
 }
 
+// SetAgentCards writes N session cards through one agentdata patch.
+//
+// It exists so a patrol loop can replace N serial 'card set' RPCs (and their
+// SQLite lock contention) with a single call: every operation is resolved,
+// translated and then applied in ONE patch — one transaction, one backup, one
+// audit entry. The batch is all-or-nothing: an unresolvable identifier, a
+// missing or stale precondition, or a write error rejects every operation, so
+// a partial patrol can never leave half its cards updated.
+//
+// Per-call semantics are exactly the single-call ones: dry-run unless Yes,
+// force only on what the file asks for, prop scopes/add-options validated per
+// operation, and a real apply requires every operation to carry its own
+// expectedhash (or expectedupdatedat).
+func SetAgentCards(ctx context.Context, req wshrpc.AgentCardBatchSetRequest) (*wshrpc.AgentCardBatchSetResult, error) {
+	if len(req.Operations) == 0 {
+		return nil, newError(CodeUsage, "batch requires at least one operation").
+			WithHint("pass a JSON file with {\"operations\": [...]} via --json <file|->")
+	}
+	dryRun := req.DryRun || !req.Yes
+
+	// prepared keeps the resolved shape of each request-level operation so the
+	// flattened patch report can be sliced back per operation afterwards.
+	type preparedOperation struct {
+		operation  wshrpc.AgentCardBatchOperation
+		sessionKey string
+		patchCount int
+	}
+	prepared := make([]preparedOperation, 0, len(req.Operations))
+	var operations []agentdata.PatchOperation
+
+	for idx, batchOp := range req.Operations {
+		identifier, err := ResolveSessionIdentifier(ctx, batchOp.Identifier, batchOp.BlockId)
+		if err != nil {
+			return nil, err
+		}
+		manager := aisessions.NewManager("", nil)
+		summary, err := manager.Summary(ctx, identifier, false)
+		if err != nil {
+			return nil, newError(CodeNotFound, "operation %d: session %q not found", idx, identifier).
+				WithHint("use 'wsh session live' to read the current session keys and their card hashes")
+		}
+
+		// Same normalization/validation order as SetAgentCard, wrapped with the
+		// batch index so a rejected operation is identifiable in a 40-op call.
+		for key, prop := range batchOp.Props {
+			prop.Type = aisessions.NormalizePropertyType(prop.Type)
+			batchOp.Props[key] = prop
+		}
+		if err := validateCardPropScopes(batchOp.Props); err != nil {
+			return nil, newError(CodeUsage, "operation %d: %s", idx, err.Error()).
+				WithHint("scope must be session (default), agent or all")
+		}
+		if err := validateCardPropAddOptions(batchOp.Props); err != nil {
+			return nil, newError(CodeUsage, "operation %d: %s", idx, err.Error()).
+				WithHint("adding options requires agent or all scope")
+		}
+
+		patchOps, err := buildCardOperations(summary.Key, wshrpc.AgentCardSetRequest{
+			Identifier:        summary.Key,
+			Note:              batchOp.Note,
+			Tags:              batchOp.Tags,
+			Title:             batchOp.Title,
+			Props:             batchOp.Props,
+			Force:             batchOp.Force,
+			ExpectedHash:      batchOp.ExpectedHash,
+			ExpectedUpdatedAt: batchOp.ExpectedUpdatedAt,
+		})
+		if err != nil {
+			return nil, err
+		}
+		if len(patchOps) == 0 {
+			return nil, newError(CodeUsage, "operation %d: nothing to set", idx).
+				WithHint("pass note, tags, title or props for this operation")
+		}
+		// Mirrors the single-call precondition gate; a batch is only as safe as
+		// its weakest member, so one blind operation rejects the whole batch.
+		if !dryRun && strings.TrimSpace(batchOp.ExpectedHash) == "" && batchOp.ExpectedUpdatedAt == 0 {
+			return nil, newError(CodeUsage, "operation %d: real apply requires a precondition", idx).
+				WithHint("give every operation an expectedhash from a fresh 'wsh agent card get'")
+		}
+		for opIdx := range patchOps {
+			if patchOps[opIdx].ExpectedHash == "" && patchOps[opIdx].ExpectedUpdatedAt == 0 {
+				patchOps[opIdx].ExpectedHash = strings.TrimSpace(batchOp.ExpectedHash)
+				patchOps[opIdx].ExpectedUpdatedAt = batchOp.ExpectedUpdatedAt
+			}
+		}
+
+		prepared = append(prepared, preparedOperation{
+			operation:  batchOp,
+			sessionKey: summary.Key,
+			patchCount: len(patchOps),
+		})
+		operations = append(operations, patchOps...)
+	}
+
+	patch := agentdata.Patch{
+		Version:    agentdata.PatchVersion,
+		Source:     "wsh agent card set --json",
+		Operations: operations,
+	}
+	report, applyErr := agentdata.ApplyPatch(ctx, patch, agentdata.ApplyOptions{
+		DryRun: dryRun,
+		Yes:    req.Yes,
+	})
+
+	result := &wshrpc.AgentCardBatchSetResult{
+		DryRun:     dryRun,
+		Operations: make([]wshrpc.AgentCardBatchOperationResult, 0, len(prepared)),
+	}
+	// Slice the flattened patch report back per request-level operation. The
+	// report can be shorter than the submitted patch when ApplyPatch failed
+	// during preview/apply, so every slice is clamped.
+	offset := 0
+	for idx, p := range prepared {
+		opResult := wshrpc.AgentCardBatchOperationResult{
+			Index:      idx,
+			Identifier: strings.TrimSpace(p.operation.Identifier),
+			Target:     p.sessionKey,
+		}
+		end := offset + p.patchCount
+		if end > len(report.Operations) {
+			end = len(report.Operations)
+		}
+		if end > offset {
+			for _, operation := range report.Operations[offset:end] {
+				if operation.Target != "" {
+					opResult.Target = operation.Target
+				}
+				if operation.Changed {
+					opResult.Changed = true
+					result.Changed = true
+				}
+				for _, change := range operation.Changes {
+					opResult.Changes = append(opResult.Changes, wshrpc.AgentCardChangeReport{
+						Field:  change.Field,
+						Before: change.Before,
+						After:  change.After,
+					})
+				}
+				opResult.Messages = append(opResult.Messages, operation.Messages...)
+				opResult.Skipped = append(opResult.Skipped, operation.Skipped...)
+				if operation.Error != "" {
+					opResult.Messages = append(opResult.Messages, "error: "+operation.Error)
+				}
+			}
+			offset = end
+		}
+		result.Operations = append(result.Operations, opResult)
+	}
+	for _, backup := range report.Backups {
+		result.BackupIds = append(result.BackupIds, backup.ID)
+	}
+	if applyErr != nil {
+		return result, mapApplyError(applyErr)
+	}
+
+	if !dryRun {
+		// Values are committed now; agent/all scopes additionally publish their
+		// definitions. A schema failure is surfaced (never hidden) but never
+		// rolls back the already-written per-session values.
+		for idx := range prepared {
+			props := prepared[idx].operation.Props
+			if len(props) == 0 {
+				continue
+			}
+			if err := syncPropertySchema(prepared[idx].sessionKey, props); err != nil {
+				result.Operations[idx].Messages = append(result.Operations[idx].Messages, "schema write failed: "+err.Error())
+				return result, newError(CodeInternal, "operation %d: schema write failed: %s", idx, err.Error())
+			}
+			result.Operations[idx].Messages = append(result.Operations[idx].Messages, schemaSyncMessages(prepared[idx].sessionKey, props)...)
+		}
+	}
+	return result, nil
+}
+
 func flattenCardReport(report agentdata.Report, dryRun bool) *wshrpc.AgentCardSetResult {
 	result := &wshrpc.AgentCardSetResult{DryRun: dryRun}
 	for _, operation := range report.Operations {

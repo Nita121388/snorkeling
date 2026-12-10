@@ -201,6 +201,13 @@ func (ws *WshServer) AgentCardSetCommand(ctx context.Context, data wshrpc.AgentC
 	return agentcontrol.SetAgentCard(ctx, data)
 }
 
+// AgentCardBatchSetCommand writes N session cards through one agentdata patch
+// (single transaction, single backup, all-or-nothing). Dry-run unless Yes is
+// set; every operation needs its own precondition for a real apply.
+func (ws *WshServer) AgentCardBatchSetCommand(ctx context.Context, data wshrpc.AgentCardBatchSetRequest) (*wshrpc.AgentCardBatchSetResult, error) {
+	return agentcontrol.SetAgentCards(ctx, data)
+}
+
 // SessionAnnotateCommand writes one machine annotation draft onto a session
 // timeline node. Dry-run unless Yes is set; a real write requires ExpectedHash.
 func (ws *WshServer) SessionAnnotateCommand(ctx context.Context, data wshrpc.SessionAnnotateRequest) (*wshrpc.SessionAnnotateResult, error) {
