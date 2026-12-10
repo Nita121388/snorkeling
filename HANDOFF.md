@@ -10,6 +10,12 @@
 - **范围**：3 类事件（state / block-closed / session-created）+ 4 RPC + `wsh session watch` CLI + agentscope 登记；P1（card-changed/stale/dispatch/重放/follow/scheduledtask 触发）与 P2（persist/MCP/远程）待 P0 验收后建包。
 - **环境**：本 worktree 无 Go 工具链，已起 `npm run setup`（`.tools/` pinned task+go+zig，日志 `tmp/toolchain-setup.log`），夜班前确认装完。
 
+## 2026-12-09 收尾：0.0.149 已发版（22 assets + 中文 release notes）
+
+- tag `snorkeling-v0.14.6-beta.0-0.0.149` → commit `35e760056`；workflow run `48427206228` success（三平台构建 + softprops Release）。
+- Release notes 已编辑为中文分区式（性能/修复/内部与文档/安装）：https://github.com/Nita121388/snorkeling/releases/tag/snorkeling-v0.14.6-beta.0-0.0.149
+- 本版内容 = N-1210 + Tab 切换卡顿 Pack 1/2（见下一节）；G7 真机复核项：① 热切延迟实测（backend 等待归零、33%>100ms 尾巴消失）；② 冷切不再锁死整窗；③ N-1209 remove-bg-throttling 闪黑确认（0.0.148 起）。
+
 ## 2026-12-09 深夜：Tab 切换卡顿零折损优化（两包已落地，prove 全绿，G7 待真机复核）
 
 > 方案与日志实证：`design/plans/tab-switch-lag-elimination-2026-12-09.md`（五大根因 R1–R5）。
