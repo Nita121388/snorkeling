@@ -28,9 +28,11 @@ const (
 
 // HeroRootSetting is wired by the app layer (wshserver.InitScheduledTasks) to
 // the settings "hero:rootdir" value. pkg/hero is stdlib-only, so the app is
-// the layer that knows about settings; an empty value keeps pkg/hero's own
-// resolution chain (HERO_ROOT env > ~/.snorkeling/heroes default), which is
-// also what tests rely on.
+// the layer that knows about settings; an empty hook result keeps pkg/hero's
+// own resolution chain (HERO_ROOT env > ~/.snorkeling/heroes default), which
+// is also what tests rely on. The full CLI chain is --root > HERO_ROOT >
+// settings.json hero:rootdir > default (the CLI reads settings itself, via
+// wavebase.EnsureConfigHomeSet + wconfig).
 var HeroRootSetting = func() string { return "" }
 
 // TaskExecution is the fully derived execution shape of a scheduled task:
