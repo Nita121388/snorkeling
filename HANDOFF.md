@@ -1,5 +1,14 @@
 # HANDOFF — 接手必读（2026-12-10 更新）
 
+## 2026-12-10 夜班：`F-1210-aisessions-turn-duration-v2` 完成（commit `8d649078d`，验证台 8/8 真机全绿）
+
+- **范围**：`turn-segments.ts`（纯函数四类段）+ `turn-duration-row` 段条（user 行内挂载，零虚拟行类型改动）+ 详情头三元组 + i18n en/zh + 真机验证台 `aisessions-turn-duration`。
+- **判据全绿**：turn-segments 12 passed（三文件 84）· tsc 62=基线 · verify 8/8（`20261210T16465` launch+reset；台账已入库）。
+- **夹具裁决（方案 A）**：nita 做饭期间授权自主推进——Test 1 补第三段 think、Test 4/10 idle 改 6m gap/阈值覆写（135.5s 是 G3 用户回合中位数 < 5min 阈值），design §3.3 零改动。
+- **修过一个真 bug**：组件段 class 与 scss 选择器不一致（样式没生效，单测掩盖，真机探针抓到）。
+- **验证台坑 6 条已回写** `docs/project/ui-verify-playbook.md` 2026-12-10 节（冷块 mask 热身重开 / 虚拟列表滚动累计采样 / 慢机会话尺寸档 / 多 target 择页 / `1ms` 正则吞并 / class 对拍）。
+- **G7 人验**：打开任一有 ts 的会话详情看段条与三元组；按日分页切回确认段条仍在。
+
 ## 2026-12-10 夜班：`N-1210-sessionwatch-core` 已实现并提交（commit `210bec233`，G7 真机待复核）
 
 - **落地**：新包 `pkg/sessionwatch`（幂等订阅/取消、30m 租约 + 60s 扫描器、block 关闭/过期/投递健康三层回收、5s debounce + 限速 + ≤20 打包 + gap、全单调 eventId）；唤醒复用 `AgentSendCommand{Async:true}`；4 RPC + `wsh session watch`（--events/--session/--lease/--notify/--list/--cancel/--cancel-all/--renew）；agentscope 登记（watch=Launch，其余 Observe）。
