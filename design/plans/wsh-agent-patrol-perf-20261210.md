@@ -83,3 +83,18 @@ refreshAllSummaries 扇出），而 `ResolveSummaries`（pkg/aisessions/summarie
 若要「自动选」，加 `--emoji auto` 让调用方模型决定，或文档推荐「父代理选 / 子代理自述」两种约定。
 顺带一条编排便利项：`wsh agent send --wait-reply` 已能阻塞到目标 agent 本轮结束并返回 reply 摘要，
 建议在 MCP 工具描述里点明，它是父代理监督子代理最省事的原语。
+
+### 7. 事件订阅型触发器（编排层最大缺口）
+
+用户痛点：外部 agent（如状态 Hero）只能轮询发现「某会话停了」，没有被动唤醒机制。
+现有原语其实齐了——`session wait`（单会话阻塞等状态）、`agent send`（送文字进任何块）、
+`scheduledtask send` 模式——但没有任何一条命令把「会话状态变化」变成「唤醒某块」，
+消费方只能自己接线（状态 Hero 已自组：30s 一次 `session live` diff + `agent send` 通知自己）。
+
+**建议**（三选一或递进）：
+1. `wsh session watch --until idle --notify <blockid>`：组合 wait+send 的一步化，多会话可并subscribe；
+2. `scheduledtask` 增加事件触发器：`--trigger session-state:working→idle`、`--trigger block-closed` 等，命中即向目标块 send——把「定时唤醒」升级为「条件唤醒」；
+3. 事件总线直推：live registry 的状态变化本就在进程内发生，暴露一个 subscribe RPC（或 MCP 通知）开销最小。
+
+附实测细节：`agent send` 注入需要目标块 400ms 安静窗，目标 agent 正在忙时 30s 内注入失败——
+所以「事件唤醒」天然只在对方空闲时生效，这个语义可以直接沿用，不需要新设计。
