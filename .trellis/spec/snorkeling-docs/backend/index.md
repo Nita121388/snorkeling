@@ -23,6 +23,7 @@
 | [AI 会话消息时间戳契约](./aisessions-message-timestamps-contract.md) | 一条消息一个条目时间戳；assistant 条目时间戳=生成完成/工具发起时刻；think 只能估算必须标注；批量取数禁用 ReadTurns，需专用纯数字轻量读+段数封顶 | 有效 |
 | [Persona 存储契约](./hero-store-contract.md) | 目录名=id 写死；CHARTER+MEMORY 单一真源、agents/AGENTS 是生成物；记忆纯 Markdown 不进 DB；写命令默认 dry-run + 幂等；名册是注入面；scope 门在 A2.5 | 有效 |
 | [CommonText 同步实时推送契约](./commontext-sync-realtime-contract.md) | WS 只发 rev 信号不带数据；协议不因新端点 bump；timer 永远在、watcher 只是加速器；`ErrAlreadyRunning` 一律良性；`Realtime` 只在握手成功后置真 | 有效 |
+| [Session Watch 订阅契约](./sessionwatch-contract.md) | 唤醒复用 agent send 异步 dispatch；at-least-once+eid；取消/租约/回收一等公民；不持久化；5s debounce 只对 state、紧急沿直发；队列用 mutex slice 不用 channel（锁序 registry→watch）；behavior 白名单与 agentscope 同 commit | 有效 |
 
 ---
 
