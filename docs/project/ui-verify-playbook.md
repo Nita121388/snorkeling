@@ -317,3 +317,29 @@ async function hoverUntil(client, point, probe, ready, { tries = 14, waitMs = 70
 - **i18next 类型增强只接受资源里的字面量 key**：`i18n.t(\`tab:contextMenu.agentStatus${suffix}\`)` 和 `i18n.t(anyStringVar)` 都报 TS2345。正解：写显式 `Record<Mode, 字面量key>` 映射，key 类型用字面量 union。
 - **配置键变更要前后端 schema 同步**：加 `tab:width` 时先改 `schema/settings.json` + `pkg/wconfig/settingsconfig.go` + `metaconsts.go`，再跑 `node scripts/run-task.mjs generate` 刷新 `gotypes.d.ts`；跳过 generate 会让 TS 报 key 不在 `SettingsType`。
 - **宽度/档位类配置切换必须进布局 effect 依赖**：`tabbar.tsx` 的 `setSizeAndPosition` 虽用 ref 持有最新实现，但如果主布局 effect 的依赖数组不含档位 atom，配置变了 DOM 的 `style.width` 不会更新。验证台用 `waitForProbe(v.tabWidth===expected)` 能稳定抓到这类漏依赖。
+
+## 踩坑记录（2026-12-10, 轮内运行时长段 / aisessions-turn-duration 验证台）
+
+- **冷启动实例上 `createBlock({view:"aisessions"})` 的首块可能被 `.block-mask` 盖住不渲染**
+  （症状：block 在、`.block-mask` 在、`[data-detail-session-key]` 30s 不出现；同一块在实例热身
+  数分钟后自己渲染出来）。这是既有「新开/冷 Tab 黑屏」（12-07-newtab-black 系列）的地盘，
+  **不要在本台里断言它**：验证台固定句式 = `openAndAwaitPane → 30s 未出现 → log 已知问题 → 重开一块`，
+  第二次仍不出现才按环境错误（exit 2）退出。判断"热身"是否完成：重试块的 pane 在 ≤30s 内出现。
+- **慢机上大会话的详情首屏按分钟计。** 7.6MB 的 pi 会话在本机首次渲染 >30s（RPC 解析 + 索引），
+  1.5MB 量级 5~10s 内出 pane。验证台选会话必须限尺寸档（本台取 80KB..1.5MB），否则会把
+  "机器慢"误判成"功能坏"。
+- **虚拟化列表的断言必须滚动累计采样。** 单一停位的快照只含可视窗口内的行：本台最初在列表底部
+  取快照得到 `bars=0`，但渐进滚动时明明见过段条——`turn-segments` 按 user 行挂载，长会话里的
+  user 行往往是稀疏的。正解：在页面内 IIFE 里 `scrollTop` 逐屏推进，**边滚边 collect 去重**，
+  断言用累计集合，不用停位快照。
+- **多 target（主窗口 vs Tab renderer）要按选择器挑页。** `pickLiveRenderer` 会选块最多/最大的页，
+  但 WidgetsBar（含 AI Sessions 入口）在主窗口页、blocks 在 Tab renderer 页；"哪页有入口"和
+  "哪页有数据"必须分别探测。本台改为：widget 页找 `[aria-label*="AI Sessions"]`，数据页找
+  `.block`，两页各连各的 client。
+- **时长字符串解析要防前缀吞并。** `formatDuration(1)` 产出 `1ms`，`/(\d+)m/` 会把 `1ms` 读成
+  `1m`（60s）→ 三元组自洽断言假红。解析 `m` 必须加负向断言 `/(\d+)m(?!s)/`，且正则候选顺序
+  `ms` 先于 `m`。
+- **组件 class 与 scss 选择器要逐字对拍。** 本包段条组件初版输出 `turn-segment--think`，
+  scss 写的是 `.turn-duration-row__segment--think` —— 样式完全没生效、探针也查不到 think 段，
+  单测（纯函数）全部通过掩盖了它。凡是"新组件 + 新 scss + 像素/类名探针"的包，**先 grep 两边的
+  class 字面量是否一致**再跑验证台。

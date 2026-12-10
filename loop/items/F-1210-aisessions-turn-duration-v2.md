@@ -27,13 +27,20 @@ createdAt: "2026-12-10T07:35:23Z"
 
 ## 验收判据
 
-- [ ] `npx vitest run frontend/app/view/aisessions/turn-segments.test.ts` → `12 passed`
-- [ ] `npx vitest run frontend/app/view/aisessions/fold-duration.test.ts` → `13 passed`
-- [ ] `npx vitest run frontend/app/view/aisessions/timeline-virtual.test.ts` → `59 passed`
-- [ ] `node scripts/check-tsc-baseline.mjs` → `= 基线`
-- [ ] `node scripts/verify/aisessions-turn-duration/verify.mjs` → `8/8`
+- [x] `npx vitest run frontend/app/view/aisessions/turn-segments.test.ts` → `12 passed` ✅ 2026-12-10 夜班（夹具两处自相矛盾按方案 A 修正：Test 1 补第三段 think；Test 4/10 的 idle 改用 ≥5min gap / 阈值覆写——135.5s 是 G3 中位数不是过阈样例；design §3.3 零改动）
+- [x] `npx vitest run frontend/app/view/aisessions/fold-duration.test.ts` → `13 passed` ✅（三文件合计 84 passed）
+- [x] `npx vitest run frontend/app/view/aisessions/timeline-virtual.test.ts` → `59 passed` ✅
+- [x] `node scripts/check-tsc-baseline.mjs` → `= 基线` ✅（62 = 基线 62）
+- [x] `node scripts/verify/aisessions-turn-duration/verify.mjs` → `8/8` ✅ 2026-12-10 16:48 launch+reset 全绿（9/9 含 deps；台账 `20261210T16465`，7 次失败迭代全是验证台自身取样问题，明细见 playbook 2026-12-10 节）
 
 ## 记录
+
+- 2026-12-10 夜班完成（S2→S5 全链路；park 解除：夹具矛盾按方案 A 修正，nita 做饭期间授权自主推进，假设已在 park 条目写明）：
+  - S2：`turn-segments.ts`（纯函数，复用 buildSeqTimestamps；>60 合并 merged；缺 ts 跳过；未收口轮不出 idle）→ 12/12 绿。
+  - S3：`turn-duration-row.tsx/.scss`（堆叠段条 + ≈ 标注 + idle 斜纹）+ session-detail user 行挂载 + 头部三元组 chip + i18n（en/zh turnDuration.*）；tsc 62=基线。
+  - S4：新验证台 `scripts/verify/aisessions-turn-duration/`（8 断言全绿）：滚动累计采样 / 冷块 mask 自动热身重开 / 慢机限 80KB..1.5MB 会话档。坑已回写 `docs/project/ui-verify-playbook.md` 2026-12-10 节（6 条）。
+  - 修过一个真 bug：组件段 class（`turn-segment--think`）与 scss 选择器（`turn-duration-row__segment--think`）不一致——样式没生效，单测掩盖，真机探针抓到。
+  - G7 人验：打开任一有 ts 的会话详情看段条与头部三元组；按日分页切回确认段条仍在。
 
 - 2026-12-10 夜班 **park:gate-reopen**（夹具自相矛盾，不许改判据需人裁决）：
   - 已完成 S2 实现 `turn-segments.ts`（严格按 design §3：纯问答轮=think、缺 ts 跳过、>60 合并、idle 归前一轮、未收口轮不出 idle）。

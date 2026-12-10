@@ -1,0 +1,52 @@
+// Copyright 2026, Command Line Inc.
+// SPDX-License-Identifier: Apache-2.0
+
+// 轮内运行时长段条（F-1210）：单行堆叠条，段间 1px 缝。
+// 只用既有 token 色；idle 用斜纹（低对比、可区分）；think 低透明度 accent。
+
+.turn-duration-row {
+    display: flex;
+    align-items: center;
+    gap: 1px;
+    height: 4px; // 与 DurationBar 同视觉高度（h-1）
+    width: 100%;
+    margin-top: 2px;
+    border-radius: 2px;
+    overflow: hidden;
+    cursor: default;
+}
+
+.turn-duration-row__segment {
+    min-width: 2px; // 极短段仍可见
+    height: 100%;
+    flex-shrink: 1;
+    transition: width 150ms ease; // 流式轮宽度变化不做闪跳动画以外的位移
+}
+
+.turn-duration-row__segment--think {
+    background: color-mix(in srgb, var(--accent-color) 40%, transparent);
+}
+
+.turn-duration-row__segment--tool {
+    background: color-mix(in srgb, var(--text-secondary) 45%, transparent);
+}
+
+.turn-duration-row__segment--reply {
+    background: var(--accent-color);
+}
+
+.turn-duration-row__segment--idle {
+    // 斑马纹：用户走开的时间，与运行态区分
+    background: repeating-linear-gradient(
+        -45deg,
+        color-mix(in srgb, var(--text-secondary) 30%, transparent),
+        color-mix(in srgb, var(--text-secondary) 30%, transparent) 2px,
+        transparent 2px,
+        transparent 4px
+    );
+}
+
+.turn-duration-row__segment--merged {
+    // 中性：合并段（>60 段收敛产物）
+    background: color-mix(in srgb, var(--text-secondary) 25%, transparent);
+}

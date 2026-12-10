@@ -77,7 +77,9 @@ import {
 import { ChatComposer } from "./chat-composer";
 import { CopyIconButton, IconButton } from "./controls";
 import { EmptyState } from "./empty-state";
-import { toolGroupDurationMs } from "./fold-duration";
+import { formatDuration, toolGroupDurationMs } from "./fold-duration";
+import { buildTurnSegments, type TurnSegment } from "./turn-segments";
+import { TurnDurationRow } from "./turn-duration-row";
 import { GenActionButton } from "./gen-action-button";
 import { MessageQueueStore, useMessageQueueStore } from "./message-queue-store";
 import { NoteAIButton, NoteAISuggestionBar, useNoteAIGenerate } from "./note-ai-controls";
@@ -675,6 +677,39 @@ export function SessionDetailPane({
     // 后端本就一次返回整份可读消息（toolResult 的 base64 图片不进 payload），
     // 契约上不存在"点一次加载一页"的语义，分页窗口纯属前端历史遗留。
     const detailMessages = readableMessages;
+    // 轮内时长段（F-1210）：纯前端派生，零后端/零新行类型。依赖消息数+末条 ts，
+    // 流式增长每帧重算一次完整列表（<2k 条可接受，design §5 简单版）。
+    const turnSegmentsByUserSeq = useMemo(() => {
+        const map = new Map<number, TurnSegment[]>();
+        const userSeqs = detailMessages.filter((m) => m.role === "user").map((m) => m.seq);
+        if (userSeqs.length === 0) return map;
+        const segments = buildTurnSegments(detailMessages);
+        let turnIdx = 0;
+        for (const segment of segments) {
+            while (turnIdx + 1 < userSeqs.length && userSeqs[turnIdx + 1] <= segment.seqStart) turnIdx++;
+            if (userSeqs[turnIdx] <= segment.seqStart) {
+                const bucket = map.get(userSeqs[turnIdx]);
+                if (bucket == null) map.set(userSeqs[turnIdx], [segment]);
+                else bucket.push(segment);
+            }
+        }
+        return map;
+    }, [detailMessages]);
+    // 头部三元组：总时长 / 有效工作 / 等人。首末条任一缺 ts → 不渲染（半真半假不如不显示）。
+    const turnDurationSummary = useMemo(() => {
+        if (detailMessages.length === 0) return null;
+        const first = detailMessages.find((m) => (m.timestamp ?? 0) > 0);
+        const last = [...detailMessages].reverse().find((m) => (m.timestamp ?? 0) > 0);
+        if (first == null || last == null || !(last.timestamp! > first.timestamp!)) return null;
+        const totalMs = last.timestamp! - first.timestamp!;
+        let idleMs = 0;
+        for (const segment of turnSegmentsByUserSeq.values()) {
+            for (const seg of segment) {
+                if (seg.kind === "idle") idleMs += seg.toMs - seg.fromMs;
+            }
+        }
+        return { totalMs, workMs: Math.max(0, totalMs - idleMs), idleMs };
+    }, [detailMessages, turnSegmentsByUserSeq]);
     const timelineItems = useMemo(
         () =>
             buildSessionDetailTimeline(
@@ -2260,6 +2295,9 @@ export function SessionDetailPane({
                             if (node) messageRefs.current[item.message.seq] = node;
                         }}
                     >
+                        {item.message.role === "user" && turnSegmentsByUserSeq.has(item.message.seq) ? (
+                            <TurnDurationRow segments={turnSegmentsByUserSeq.get(item.message.seq)!} className="mt-1" />
+                        ) : null}
                         {foldedSubagents != null && model.service != null
                             ? foldedSubagents.map((match) =>
                                   match.status !== "matched" && match.status !== "ambiguous" ? (
@@ -2485,6 +2523,23 @@ export function SessionDetailPane({
                                 })}
                             >
                                 {chatAgentModel || actualModel}
+                            </span>
+                        ) : null}
+                        {turnDurationSummary != null ? (
+                            <span
+                                className="inline-flex h-[22px] shrink-0 items-center whitespace-nowrap px-1 text-[11px] text-secondary"
+                                data-testid="turn-duration-summary"
+                                title={i18n.t("aisessions:turnDuration.totalWork", {
+                                    total: formatDuration(turnDurationSummary.totalMs),
+                                    work: formatDuration(turnDurationSummary.workMs),
+                                    idle: formatDuration(turnDurationSummary.idleMs),
+                                })}
+                            >
+                                {i18n.t("aisessions:turnDuration.totalWorkShort", {
+                                    total: formatDuration(turnDurationSummary.totalMs),
+                                    work: formatDuration(turnDurationSummary.workMs),
+                                    idle: formatDuration(turnDurationSummary.idleMs),
+                                })}
                             </span>
                         ) : null}
                         {openBlockCount > 1 ? (

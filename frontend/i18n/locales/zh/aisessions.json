@@ -713,5 +713,15 @@
             "matches_one": "{{count}} 个匹配",
             "matches_other": "{{count}} 个匹配"
         }
+    },
+    "turnDuration": {
+        "think": "思考",
+        "tool": "工具",
+        "reply": "回复",
+        "idle": "空闲",
+        "merged": "合并",
+        "estimated": "≈",
+        "totalWork": "总时长 {{total}} · 有效工作 {{work}} · 等人 {{idle}}",
+        "totalWorkShort": "{{total}} · 工作 {{work}} · 等 {{idle}}"
     }
 }

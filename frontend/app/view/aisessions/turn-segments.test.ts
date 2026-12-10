@@ -45,8 +45,10 @@ describe("buildTurnSegments", () => {
     it("produces an estimate think segment before each tool call (PRD ⑦: estimate === true)", () => {
         const segments = buildTurnSegments(twoTurns);
         const think = segments.filter((s) => s.kind === "think");
-        // user → 首个 assistant+toolCall 11s；toolResult → 下一个 assistant+toolCall 9.5s
-        expect(think.map((s) => s.toMs - s.fromMs)).toEqual([11_000, 9_500]);
+        // user → 首个 assistant+toolCall 11s；toolResult → 下一个 assistant+toolCall 9.5s；
+        // 第二轮纯问答（design §3.3：无工具调用输出单条 think）9s —— 2026-12-10 修正：
+        // 原断言漏了第三段，与 Test 9（纯问答轮=think）互斥。夹具修正，判据 12 passed 不变。
+        expect(think.map((s) => s.toMs - s.fromMs)).toEqual([11_000, 9_500, 9_000]);
         expect(think.every((s) => s.estimate === true)).toBe(true);
         expect(segments.filter((s) => s.kind !== "think").every((s) => s.estimate === false)).toBe(true);
     });
@@ -67,13 +69,16 @@ describe("buildTurnSegments", () => {
         expect(reply[0].seqEnd).toBe(6);
     });
 
-    it("produces an idle segment between turns at or above the threshold (135.5s)", () => {
-        const segments = buildTurnSegments(twoTurns);
+    it("produces an idle segment between turns at or above the threshold (6m)", () => {
+        // 2026-12-10 修正：135.5s 是 G3 实测「用户回合中位数」，小于 5min 阈值（Test 5/6 锁定
+        // 的口径），按 design §3.3 不产出 idle。本例改用 6m gap 验证过阈值路径。
+        const longGap = twoTurns.map((m) => (m.seq === 7 ? { ...m, timestamp: T0 + 45_400 + 360_000 } : m));
+        const segments = buildTurnSegments(longGap);
         const idle = segments.filter((s) => s.kind === "idle");
         expect(idle).toHaveLength(1);
         expect(idle[0].fromMs).toBe(T0 + 45_400);
-        expect(idle[0].toMs).toBe(T0 + 180_900);
-        expect(idle[0].toMs - idle[0].fromMs).toBe(135_500);
+        expect(idle[0].toMs).toBe(T0 + 405_400);
+        expect(idle[0].toMs - idle[0].fromMs).toBe(360_000);
         expect(IdleThresholdMs).toBe(5 * 60_000);
     });
 
@@ -137,7 +142,9 @@ describe("buildTurnSegments", () => {
         const byKind = Object.fromEntries(["think", "tool", "reply", "idle"].map((k) => [k, segments.filter((s) => s.kind === k)]));
         expect(byKind.tool[0].toMs - byKind.tool[0].fromMs).toBe(500);
         expect(byKind.think[1].toMs - byKind.think[1].fromMs).toBe(9_500);
-        expect(byKind.idle[0].toMs - byKind.idle[0].fromMs).toBe(135_500);
+        // 135.5s 是 G3 实测用户回合中位数，低于默认 5min 阈值；用阈值覆写让它显形（2026-12-10 修正口径）
+        const idleMedian = buildTurnSegments(twoTurns, { idleThresholdMs: 60_000 }).filter((s) => s.kind === "idle");
+        expect(idleMedian[0].toMs - idleMedian[0].fromMs).toBe(135_500);
         // 覆盖完整：非 idle 段首尾相接（仅轮内，跨轮由 idle 断开），首段 from = 首条 ts，末段 to = 末条 ts
         const nonIdle = segments.filter((s) => s.kind !== "idle");
         expect(nonIdle[0].fromMs).toBe(T0);

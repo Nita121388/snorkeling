@@ -713,5 +713,15 @@
             "matches_one": "{{count}} match",
             "matches_other": "{{count}} matches"
         }
+    },
+    "turnDuration": {
+        "think": "Thinking",
+        "tool": "Tools",
+        "reply": "Reply",
+        "idle": "Idle",
+        "merged": "Merged",
+        "estimated": "≈",
+        "totalWork": "Total {{total}} · Working {{work}} · Waiting {{idle}}",
+        "totalWorkShort": "{{total}} · work {{work}} · wait {{idle}}"
     }
 }
