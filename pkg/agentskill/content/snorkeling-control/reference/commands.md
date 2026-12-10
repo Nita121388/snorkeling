@@ -179,9 +179,10 @@ Flags: `<tabid|active>`, `--out <name>.png`, `--max-bytes <n>`, `--json`
 
 Open a block: file, url, terminal, preview or agent view.
 
-Flags: `--view <term|web|preview|edit|agent>`, `--tab active|new|<id>`, `--split right|down|left|up`, `--replace <blockid>`, `--dedupe`, `--magnified`, `--no-focus`, `--wait`, `--file`, `--url`, `--cwd`, `--conn`, `--meta k=v`, `--json`
+Flags: `--view <term|web|preview|edit|agent>`, `--tab active|new|<id>`, `--split right|down|left|up`, `--replace <blockid>`, `--join <blockid>`, `--dedupe`, `--magnified`, `--no-focus`, `--wait`, `--file`, `--url`, `--cwd`, `--conn`, `--meta k=v`, `--json`
 
 - --split and --replace are mutually exclusive.
+- --join is mutually exclusive with --split/--replace: the new block is appended to the inline tab group holding the target block and activated.
 - syncState: db-only = written; layout-queued = written but NOT drawn yet; layout-applied = on screen.
 - Never report a block as open on layout-queued.
 
