@@ -1,6 +1,14 @@
 # HANDOFF — 接手必读（2026-12-10 更新）
 
-## 2026-12-10：Agent 事件订阅设计定稿 + P0 包入队（`N-1210-sessionwatch-core`，feature，等 G1，今晚开发）
+## 2026-12-10 夜班：`N-1210-sessionwatch-core` 已实现并提交（commit `210bec233`，G7 真机待复核）
+
+- **落地**：新包 `pkg/sessionwatch`（幂等订阅/取消、30m 租约 + 60s 扫描器、block 关闭/过期/投递健康三层回收、5s debounce + 限速 + ≤20 打包 + gap、全单调 eventId）；唤醒复用 `AgentSendCommand{Async:true}`；4 RPC + `wsh session watch`（--events/--session/--lease/--notify/--list/--cancel/--cancel-all/--renew）；agentscope 登记（watch=Launch，其余 Observe）。
+- **判据**：`pkg/sessionwatch` 8 用例 / `wshserver -run SessionWatch` 5 用例 / agentscope+agentskill / vet / `go build ./cmd/wsh/` / 全仓 `go build ./...` 全绿；`grep -c SessionWatch wshclient.go`=12（实测修正建包时误估的 8，PRD 与 item 已同步）。
+- **两处设计口径修正**（详见 loop item 记录）：① 队列用 mutex slice 不用 channel（持锁阻塞 receive 与 worker select 竞争会死锁）；② block-closed/session-created 不进 debounce。
+- **G7 留实机**：两 agent 块 A/B——A 订阅全部 `state`，B 跑完一轮 → A ≤10s 收到含 eid 唤醒；`--list` 数字对账；关 A 块 → `--list` 清空。
+- **台账**：loop 引擎本机（macOS）不可用，`loop/items/N-1210-sessionwatch-core.md` 记录 + `loop/LEDGER-2026-12.jsonl` 手记 verify/commit 两条；queue 侧 G6/G7 待引擎补记。
+
+## 2026-12-10：Agent 事件订阅设计定稿 + P0 包入队（`N-1210-sessionwatch-core`，feature，G1 已签、夜班已实现——见上节）
 
 > 设计（唯一技术来源）：`design/plans/agent-event-subscription-20261210.md`（12 问逐条结论 + RPC 草图 + 状态机 + 失败模式表 + P0/P1/P2 判据）。一页版：`docs/answers/agent-event-subscription-20261210.html`。
 
