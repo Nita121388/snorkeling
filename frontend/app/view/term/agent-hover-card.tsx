@@ -344,18 +344,6 @@ const AgentHoverCard = React.memo(({ blockId, blockData, mode, embedded = false,
                     </div>
                 </InfoCardSection>
             )}
-            {/* 最近消息方块（F-1203）：身位与看板卡一致 —— 身份 → 最近动作 → 备注。
-                空态纪律：无 sessionId / 还没拉到 / 拉不到时 items 为空，整段不渲染（不留空行）。 */}
-            {recentSquares.items.length > 0 ? (
-                <InfoCardSection>
-                    <SessionMessageSquares
-                        surface="hover"
-                        items={recentSquares.items}
-                        overflow={recentSquares.overflow}
-                        onOpen={openSquareMessage}
-                    />
-                </InfoCardSection>
-            ) : null}
             {/* Note + tags section（与会话详情卡片共用）；悬浮卡也允许内联编辑，
                 编辑时 InfoCardPortal 的 cardProps 焦点保活会防止 hover 离开打断。
                 session id + 复制通过 footerExtra 进到「Add property」同一行。
@@ -388,6 +376,20 @@ const AgentHoverCard = React.memo(({ blockId, blockData, mode, embedded = false,
                     ) : null
                 }
             />
+            {/* 最近消息方块（F-1203）：放在卡底（备注/属性之后），与整卡放大弹窗
+                （AgentCardModal 把方块条放在属性区下面）同一顺序 —— 之前挂在头部正下方
+                = 钉在卡顶，和放大后的同一张卡顺序相反（用户 2026-12-10 截图反馈）。
+                空态纪律：无 sessionId / 还没拉到 / 拉不到时 items 为空，整段不渲染（不留空行）。 */}
+            {recentSquares.items.length > 0 ? (
+                <InfoCardSection>
+                    <SessionMessageSquares
+                        surface="hover"
+                        items={recentSquares.items}
+                        overflow={recentSquares.overflow}
+                        onOpen={openSquareMessage}
+                    />
+                </InfoCardSection>
+            ) : null}
         </InfoCard>
     );
 });

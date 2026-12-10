@@ -11,7 +11,8 @@
 //   · 到点（≥250ms）→ 恰好 1 次 Detail；
 //   · 无 sessionId / 无消息 / embedded（整卡弹窗内）→ 整段不渲染、不取数；
 //   · 方块点击 → push AISessionMessageDetailModal（点的是那条消息）；
-//   · 溢出 → 上限 8 条 + `+n`（悬浮卡比看板 10 条更窄）。
+//   · 溢出 → 上限 8 条 + `+n`（悬浮卡比看板 10 条更窄）；
+//   · 位置 → 在卡底（备注/属性之后），不钉在卡顶（用户 2026-12-10 截图反馈）。
 //
 // 断言锚点一律是共用组件的类名（SessionMessageSquares），不是复刻版。
 
@@ -248,6 +249,24 @@ describe("AgentHoverCard 会话方块条（F-1203）", () => {
         const container = mountCard(makeBlock("sess-1"));
         expect(squares(container)).toHaveLength(8);
         expect(container.querySelector(".session-overview-more")?.textContent).toBe("+5");
+    });
+
+    // 用户 2026-12-10 截图反馈：方块条钉在卡顶（头部正下方），与整卡放大弹窗
+    //（AgentCardModal 把方块区放在属性行下面）顺序相反。锁死：方块条在卡底。
+    it("位置：方块条在备注/属性之后（卡底），不在头部正下方", () => {
+        getCachedSessionDetail.mockReturnValue(makeDetail([msg(1, "user", "hello")]));
+        const container = mountCard(makeBlock("sess-1"));
+        const note = container.querySelector('[data-testid="note-section"]');
+        const strip = container.querySelector(".session-overview-message-strip");
+        expect(note).not.toBeNull();
+        expect(strip).not.toBeNull();
+        // DOCUMENT_POSITION_FOLLOWING：strip 在 note（备注/属性区）之后。
+        expect(
+            (note!.compareDocumentPosition(strip!) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+        ).toBe(true);
+        // 卡顶第一个子节点不是方块区（不钉在卡顶）。
+        const card = container.querySelector(".info-card")!;
+        expect(card.firstElementChild?.contains(strip!)).toBe(false);
     });
 
     it("embedded（整卡弹窗内）→ 不在卡内渲染方块，避免与弹窗自己的方块区重复", () => {
