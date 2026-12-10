@@ -868,6 +868,7 @@ declare global {
         tab?: string;
         workspaceid?: string;
         split?: string;
+        join?: string;
         cwd?: string;
         connection?: string;
         magnified?: boolean;
@@ -875,6 +876,7 @@ declare global {
         wait?: boolean;
         waitms?: number;
         send?: AgentSendRequest;
+        emoji?: string;
     };
 
     // wshrpc.AgentLaunchResult
@@ -887,6 +889,7 @@ declare global {
         model?: string;
         cmd: string;
         args?: string[];
+        emoji?: string;
         isolationmode: string;
         syncstate?: string;
         waitedms?: number;
@@ -1380,6 +1383,7 @@ declare global {
         workspaceid?: string;
         split?: string;
         replace?: string;
+        join?: string;
         magnified?: boolean;
         nofocus?: boolean;
         wait?: boolean;
