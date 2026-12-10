@@ -7,10 +7,12 @@ import (
 	"context"
 	"encoding/base64"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 
 	"github.com/wavetermdev/waveterm/pkg/agentcatalog"
+	"github.com/wavetermdev/waveterm/pkg/aisessions"
 	"github.com/wavetermdev/waveterm/pkg/blockcontroller"
 	"github.com/wavetermdev/waveterm/pkg/scheduler"
 	"github.com/wavetermdev/waveterm/pkg/service/clientservice"
@@ -30,6 +32,10 @@ const (
 	// maxModelCandidates bounds the E_MODEL_NOT_IN_CATALOG hint so an agent with a
 	// 20-model catalog (pi) does not get a wall of text back.
 	maxModelCandidates = 20
+
+	// maxTabNameCandidates bounds the same kind of hint for E_NOT_FOUND on a
+	// --tab value that is neither a tab id nor a tab name.
+	maxTabNameCandidates = 20
 )
 
 // AgentLaunchCommand creates a TUI agent block (term block + agent:* meta) from
@@ -48,14 +54,22 @@ func (ws *WshServer) AgentLaunchCommand(ctx context.Context, data wshrpc.AgentLa
 	if err != nil {
 		return nil, err
 	}
+	// Emoji is validated before any tab or block is created, so an invalid
+	// value leaves nothing behind (same write-nothing-on-failure rule as the
+	// tab resolution below).
+	normalizedEmoji, err := normalizeLaunchEmoji(data.Emoji)
+	if err != nil {
+		return nil, err
+	}
 	meta := buildAgentBlockMeta(profile, resolvedModel, data)
 
 	// Resolve the target tab through the same path `block open` uses; a `new`
 	// tab is created before any block exists, so a failure here writes nothing.
-	tabId, err := resolveTabTarget(ctx, data.Tab, data.WorkspaceId)
+	target, err := resolveTabTargetDetail(ctx, data.Tab, data.WorkspaceId)
 	if err != nil {
 		return nil, err
 	}
+	tabId := target.TabId
 
 	targetBlockId, targetAction, err := placementTargetAction(data.Split, "", data.Join)
 	if err != nil {
@@ -94,9 +108,21 @@ func (ws *WshServer) AgentLaunchCommand(ctx context.Context, data wshrpc.AgentLa
 		Model:     resolvedModel,
 		Cmd:       profile.Cmd,
 		Args:      meta.GetStringArray(waveobj.MetaKey_CmdArgs),
+		Emoji:     normalizedEmoji,
 		Isolation: AgentIsolationModeSystem,
 		SyncState: BlockSyncStateDbOnly,
 		Meta:      agentMetaEcho(meta),
+		Warnings:  tabResolutionWarnings(target),
+	}
+
+	// The block header icon lands after creation: one meta patch + one event,
+	// then a readback so a lost write cannot masquerade as success.
+	if normalizedEmoji != "" {
+		if err := applyLaunchEmoji(ctx, oref.OID, normalizedEmoji); err != nil {
+			// The block exists and is usable; the caller gets the partial result
+			// together with the error, same contract as the send path below.
+			return rtn, err
+		}
 	}
 
 	if data.Wait {
@@ -436,57 +462,283 @@ func agentMetaEcho(meta waveobj.MetaMapType) map[string]any {
 const (
 	agentIsolationModeMetaKey  = "agent:isolationmode"
 	agentRequestedModelMetaKey = "agent:requestedmodel"
+	// agentEmojiMetaKey is the block header icon the frontend block title and
+	// persona editor read (frontend/app/block/block-title.ts, persona-store.ts).
+	agentEmojiMetaKey = "agent:emoji"
 )
 
+// normalizeLaunchEmoji validates a --emoji value up front, before any tab or
+// block is written. Empty means "no icon requested" and is not an error. The
+// grapheme rule itself is the shared aisessions.NormalizeEmoji validator — the
+// same one the frontend persona editor enforces on agent:emoji — so the CLI and
+// the GUI accept exactly the same inputs. (It is a session-emoji helper by
+// origin, but the validator is a pure grapheme rule; the session props pipeline
+// is deliberately NOT used here, this is a plain block meta write.)
+func normalizeLaunchEmoji(raw string) (string, error) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return "", nil
+	}
+	normalized, err := aisessions.NormalizeEmoji(trimmed)
+	if err != nil {
+		return "", fmt.Errorf("E_INVALID_EMOJI: %v", err)
+	}
+	return normalized, nil
+}
+
+// applyLaunchEmoji writes agent:emoji onto a freshly created agent block and
+// reads it back from the store. It uses the same store+event path as
+// SetMetaCommand (wstore.UpdateObjectMeta + SendWaveObjUpdate) but WITHOUT
+// SetMetaCommand's agent-sessionid riders: on a brand new block agent:sessionid
+// is still empty, so a full SetMetaCommand patch would let the pi/claude manual
+// capture riders mint a synthetic session id and race the real one the agent
+// CLI is about to persist.
+func applyLaunchEmoji(ctx context.Context, blockId string, emoji string) error {
+	oref := waveobj.ORef{OType: waveobj.OType_Block, OID: blockId}
+	if err := wstore.UpdateObjectMeta(ctx, oref, waveobj.MetaMapType{agentEmojiMetaKey: emoji}, false); err != nil {
+		return fmt.Errorf("write agent:emoji: %w", err)
+	}
+	wcore.SendWaveObjUpdate(oref)
+	block, err := wstore.DBMustGet[*waveobj.Block](ctx, blockId)
+	if err != nil {
+		return fmt.Errorf("read back agent:emoji: %w", err)
+	}
+	if got := block.Meta.GetString(agentEmojiMetaKey, ""); got != emoji {
+		return fmt.Errorf("E_META_MISMATCH: agent:emoji readback got %q, want %q", got, emoji)
+	}
+	return nil
+}
+
+// tabTarget is the outcome of resolving a --tab value. MatchedName is empty
+// for active/new/<tabid> and carries the tab name when the value was resolved
+// by name; AmbiguousTabIds then lists the other tabs sharing that name.
+type tabTarget struct {
+	TabId           string
+	MatchedName     string
+	AmbiguousTabIds []string
+}
+
+// tabNameCandidate is one tab considered for name-based --tab resolution.
+// Seq is the tab's position in its workspace's TabIds (created tabs append,
+// so a higher Seq is a newer tab).
+type tabNameCandidate struct {
+	TabId       string
+	Name        string
+	WorkspaceId string
+	Active      bool
+	Seq         int
+}
+
 // resolveTabTarget is the shared tab resolution used by `block open` and
-// `agent launch`: active tab of the current workspace, a brand new tab, or an
-// explicitly verified tab id.
+// `agent launch`: active tab of the current workspace, a brand new tab, an
+// explicitly verified tab id, or a tab NAME (case-insensitive, ambiguity
+// resolved by preference order, see resolveTabTargetByName).
 func resolveTabTarget(ctx context.Context, tab string, workspaceId string) (string, error) {
+	target, err := resolveTabTargetDetail(ctx, tab, workspaceId)
+	return target.TabId, err
+}
+
+// resolveTabTargetDetail is resolveTabTarget with the match details the agent
+// launch result echoes back as warnings (tab-resolved-by-name / ambiguity).
+func resolveTabTargetDetail(ctx context.Context, tab string, workspaceId string) (tabTarget, error) {
 	switch tab {
 	case "", "active":
 		client, err := wstore.DBGetSingleton[*waveobj.Client](ctx)
 		if err != nil {
-			return "", fmt.Errorf("E_NO_ROUTE: no active window")
+			return tabTarget{}, fmt.Errorf("E_NO_ROUTE: no active window")
 		}
 		if len(client.WindowIds) == 0 {
-			return "", fmt.Errorf("E_NO_ROUTE: no active window")
+			return tabTarget{}, fmt.Errorf("E_NO_ROUTE: no active window")
 		}
 		win, err := wcore.GetWindow(ctx, client.WindowIds[0])
 		if err != nil {
-			return "", err
+			return tabTarget{}, err
 		}
 		wsObj, err := wcore.GetWorkspace(ctx, win.WorkspaceId)
 		if err != nil {
-			return "", err
+			return tabTarget{}, err
 		}
 		if wsObj.ActiveTabId == "" {
-			return "", fmt.Errorf("E_NO_ROUTE: no active tab")
+			return tabTarget{}, fmt.Errorf("E_NO_ROUTE: no active tab")
 		}
-		return wsObj.ActiveTabId, nil
+		return tabTarget{TabId: wsObj.ActiveTabId}, nil
 	case "new":
 		wsId := workspaceId
 		if wsId == "" {
 			client, err := wstore.DBGetSingleton[*waveobj.Client](ctx)
 			if err != nil || len(client.WindowIds) == 0 {
-				return "", fmt.Errorf("E_NO_ROUTE: no active window for --tab new")
+				return tabTarget{}, fmt.Errorf("E_NO_ROUTE: no active window for --tab new")
 			}
 			win, err := wcore.GetWindow(ctx, client.WindowIds[0])
 			if err != nil {
-				return "", err
+				return tabTarget{}, err
 			}
 			wsId = win.WorkspaceId
 		}
 		newTabId, err := wcore.CreateTab(ctx, wsId, "", true, false)
 		if err != nil {
-			return "", err
+			return tabTarget{}, err
 		}
-		return newTabId, nil
+		return tabTarget{TabId: newTabId}, nil
 	default:
-		if _, err := wstore.DBMustGet[*waveobj.Tab](ctx, tab); err != nil {
-			return "", fmt.Errorf("E_NOT_FOUND: tab %q not found", tab)
+		// Tab ids win over names: a value that is an existing tab id keeps its
+		// exact-match semantics untouched.
+		trimmed := strings.TrimSpace(tab)
+		if _, err := wstore.DBMustGet[*waveobj.Tab](ctx, trimmed); err == nil {
+			return tabTarget{TabId: trimmed}, nil
 		}
-		return tab, nil
+		return resolveTabTargetByName(ctx, trimmed)
 	}
+}
+
+// resolveTabTargetByName resolves a --tab value that is not active/new/<tabid>
+// against tab NAMES (case-insensitive). The candidate set is the same data
+// `wsh tab list` reports (workspace TabIds -> Tab.Name), just read directly
+// from the store instead of an RPC roundtrip. Ambiguity (same name in several
+// tabs) is resolved by preference order and reported back in the target so the
+// caller can warn.
+func resolveTabTargetByName(ctx context.Context, name string) (tabTarget, error) {
+	cands, currentWorkspaceId, err := collectTabNameCandidates(ctx)
+	if err != nil {
+		// A store failure is an internal error, not a miss: keep it distinguishable
+		// from E_NOT_FOUND so callers (and tests) can tell them apart.
+		return tabTarget{}, fmt.Errorf("tab name resolution failed: %w", err)
+	}
+	if strings.TrimSpace(name) == "" {
+		return tabTarget{}, tabNameNotFoundError(name, cands)
+	}
+	ordered := orderTabNameCandidates(cands, currentWorkspaceId)
+	chosen, others, ok := pickTabByName(ordered, name)
+	if !ok {
+		return tabTarget{}, tabNameNotFoundError(name, ordered)
+	}
+	var otherIds []string
+	for _, other := range others {
+		otherIds = append(otherIds, other.TabId)
+	}
+	return tabTarget{TabId: chosen.TabId, MatchedName: chosen.Name, AmbiguousTabIds: otherIds}, nil
+}
+
+// collectTabNameCandidates reads every tab of every workspace, plus the id of
+// the current workspace (the active window's workspace) that drives
+// preference ordering.
+func collectTabNameCandidates(ctx context.Context) ([]tabNameCandidate, string, error) {
+	currentWsId := ""
+	if client, err := wstore.DBGetSingleton[*waveobj.Client](ctx); err == nil && len(client.WindowIds) > 0 {
+		if win, werr := wcore.GetWindow(ctx, client.WindowIds[0]); werr == nil {
+			currentWsId = win.WorkspaceId
+		}
+	}
+	workspaces, err := wstore.DBGetAllObjsByType[*waveobj.Workspace](ctx, waveobj.OType_Workspace)
+	if err != nil {
+		return nil, currentWsId, err
+	}
+	var cands []tabNameCandidate
+	for _, wsObj := range workspaces {
+		for seq, tabId := range wsObj.TabIds {
+			tabObj, terr := wstore.DBMustGet[*waveobj.Tab](ctx, tabId)
+			if terr != nil || tabObj == nil {
+				continue
+			}
+			cands = append(cands, tabNameCandidate{
+				TabId:       tabId,
+				Name:        tabObj.Name,
+				WorkspaceId: wsObj.OID,
+				Active:      tabId == wsObj.ActiveTabId,
+				Seq:         seq,
+			})
+		}
+	}
+	return cands, currentWsId, nil
+}
+
+// orderTabNameCandidates arranges tabs in --tab-name preference order:
+//  1. the current workspace's active tab ("最近活跃" is exactly the active tab;
+//     tabs carry no other recency data)
+//  2. the current workspace's remaining tabs, newest first (TabIds appends on
+//     create, so a higher Seq is newer)
+//  3. other workspaces, each under the same active-then-newest rule, workspace
+//     id order for determinism
+func orderTabNameCandidates(cands []tabNameCandidate, currentWorkspaceId string) []tabNameCandidate {
+	out := append([]tabNameCandidate(nil), cands...)
+	sort.SliceStable(out, func(i, j int) bool {
+		a, b := out[i], out[j]
+		aCurrent, bCurrent := a.WorkspaceId == currentWorkspaceId, b.WorkspaceId == currentWorkspaceId
+		if aCurrent != bCurrent {
+			return aCurrent
+		}
+		if a.Active != b.Active {
+			return a.Active
+		}
+		if a.Seq != b.Seq {
+			return a.Seq > b.Seq
+		}
+		if a.WorkspaceId != b.WorkspaceId {
+			return a.WorkspaceId < b.WorkspaceId
+		}
+		return a.TabId < b.TabId
+	})
+	return out
+}
+
+// pickTabByName returns the first case-insensitive name match in the given
+// (preference-ordered) candidate list, plus the other tabs sharing the name so
+// the caller can report ambiguity.
+func pickTabByName(ordered []tabNameCandidate, name string) (chosen tabNameCandidate, others []tabNameCandidate, ok bool) {
+	query := strings.TrimSpace(name)
+	if query == "" {
+		return chosen, nil, false
+	}
+	for _, cand := range ordered {
+		if strings.TrimSpace(cand.Name) == "" {
+			continue
+		}
+		if !strings.EqualFold(strings.TrimSpace(cand.Name), query) {
+			continue
+		}
+		if !ok {
+			chosen, ok = cand, true
+			continue
+		}
+		others = append(others, cand)
+	}
+	return chosen, others, ok
+}
+
+// tabNameNotFoundError keeps the historical E_NOT_FOUND tab error and adds the
+// available tab names (bounded) so a wrong --tab value is self-diagnosing.
+func tabNameNotFoundError(name string, cands []tabNameCandidate) error {
+	seen := make(map[string]bool)
+	var names []string
+	for _, cand := range cands {
+		trimmed := strings.TrimSpace(cand.Name)
+		if trimmed == "" || seen[trimmed] {
+			continue
+		}
+		seen[trimmed] = true
+		names = append(names, fmt.Sprintf("%q", trimmed))
+		if len(names) >= maxTabNameCandidates {
+			break
+		}
+	}
+	if len(names) == 0 {
+		return fmt.Errorf("E_NOT_FOUND: tab %q not found", name)
+	}
+	return fmt.Errorf("E_NOT_FOUND: tab %q not found; available tab names: %s", name, strings.Join(names, ", "))
+}
+
+// tabResolutionWarnings turns a tab resolution into result warnings: name
+// matches (and name ambiguity) must be visible to the caller because the tab id
+// in the result is then the launcher's pick, not the caller's spelling.
+func tabResolutionWarnings(target tabTarget) []string {
+	if target.MatchedName == "" {
+		return nil
+	}
+	warn := fmt.Sprintf("tab-resolved-by-name: %q -> %s", target.MatchedName, target.TabId)
+	if len(target.AmbiguousTabIds) > 0 {
+		warn += fmt.Sprintf(" (ambiguous: %d other tab(s) share that name: %s)", len(target.AmbiguousTabIds), strings.Join(target.AmbiguousTabIds, ", "))
+	}
+	return []string{warn}
 }
 
 // waitForLayoutApplied polls until the frontend has consumed the layout action.

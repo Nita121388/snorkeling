@@ -1612,6 +1612,11 @@ type AgentLaunchRequest struct {
 	// block is created the text is injected into the agent TUI (bracketed paste
 	// + enter submit). See AgentSendRequest.
 	Send *AgentSendRequest `json:"send,omitempty"`
+	// Emoji, when non-empty, becomes the block header icon (block meta
+	// `agent:emoji`, the same key the frontend block title and persona editor
+	// read). Must be a single pictographic color emoji grapheme; it is validated
+	// BEFORE any tab or block is created, so an invalid value writes nothing.
+	Emoji string `json:"emoji,omitempty"`
 }
 
 // AgentLaunchResult reports the created block with the meta the caller can
@@ -1626,7 +1631,8 @@ type AgentLaunchResult struct {
 	Model     string         `json:"model,omitempty"` // the model actually used (provider/id form kept)
 	Cmd       string         `json:"cmd"`
 	Args      []string       `json:"args,omitempty"`
-	Isolation string         `json:"isolationmode"` // always "system" in v1
+	Emoji     string         `json:"emoji,omitempty"` // normalized agent:emoji written to the block
+	Isolation string         `json:"isolationmode"`   // always "system" in v1
 	SyncState string         `json:"syncstate,omitempty"`
 	WaitedMs  int            `json:"waitedms,omitempty"`
 	Meta      map[string]any `json:"meta,omitempty"` // the agent-relevant meta written to the block

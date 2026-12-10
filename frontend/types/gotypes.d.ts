@@ -915,6 +915,7 @@ declare global {
         wait?: boolean;
         waitms?: number;
         send?: AgentSendRequest;
+        emoji?: string;
     };
 
     // wshrpc.AgentLaunchResult
@@ -927,6 +928,7 @@ declare global {
         model?: string;
         cmd: string;
         args?: string[];
+        emoji?: string;
         isolationmode: string;
         syncstate?: string;
         waitedms?: number;

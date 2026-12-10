@@ -33,6 +33,7 @@ var (
 	agentLaunchSendStdin bool
 	agentLaunchJSON      bool
 	agentLaunchHeadless  bool
+	agentLaunchEmoji     string
 
 	agentSendBlock         string
 	agentSendText          string
@@ -63,7 +64,8 @@ same events and the block is an ordinary, visible block in the target tab.
   wsh agent list --json                       # discover profiles/models first
   wsh agent launch --profile pi --wait --json
   wsh agent launch --profile claude --model claude-sonnet-4 --tab new
-  wsh agent launch --profile pi --cwd ~/proj --send "summarize this repo" --json`,
+  wsh agent launch --profile pi --cwd ~/proj --send "summarize this repo" --json
+  wsh agent launch --profile pi --tab snorkeling --emoji 🧰   # --tab also takes a tab NAME`,
 	RunE:    agentLaunchRun,
 	Args:    cobra.NoArgs,
 	PreRunE: preRunSetupRpcClient,
@@ -99,7 +101,7 @@ be mistaken for a done turn. A timeout is not an error: replied=false plus a
 func init() {
 	agentLaunchCmd.Flags().StringVar(&agentLaunchProfile, "profile", "", "agent profile from the catalog (required)")
 	agentLaunchCmd.Flags().StringVar(&agentLaunchModel, "model", "", "model id or provider/id (default: profile default)")
-	agentLaunchCmd.Flags().StringVar(&agentLaunchTab, "tab", "active", "active | new | <tabid>")
+	agentLaunchCmd.Flags().StringVar(&agentLaunchTab, "tab", "active", "active | new | <tabid> | <tab-name> (name match is case-insensitive)")
 	agentLaunchCmd.Flags().StringVar(&agentLaunchWsId, "workspace", "", "workspace id (only with --tab new)")
 	agentLaunchCmd.Flags().StringVar(&agentLaunchSplit, "split", "", "right|down|left|up")
 	agentLaunchCmd.Flags().StringVar(&agentLaunchJoin, "join", "", "join an existing block's inline tab group (block id)")
@@ -113,6 +115,7 @@ func init() {
 	agentLaunchCmd.Flags().BoolVar(&agentLaunchSendStdin, "send-stdin", false, "read the text to deliver from stdin")
 	agentLaunchCmd.Flags().BoolVar(&agentLaunchJSON, "json", false, "output the result as JSON")
 	agentLaunchCmd.Flags().BoolVar(&agentLaunchHeadless, "headless", false, "run the agent CLI once without creating a block (one-shot, log under ~/.snorkeling/scheduledtask-runs/)")
+	agentLaunchCmd.Flags().StringVar(&agentLaunchEmoji, "emoji", "", "block header icon (single color emoji, written to block meta agent:emoji)")
 	agentLaunchCmd.MarkFlagRequired("profile")
 	agentCmd.AddCommand(agentLaunchCmd)
 
@@ -148,35 +151,9 @@ func agentLaunchRun(cmd *cobra.Command, args []string) (rtnErr error) {
 		return agentLaunchHeadlessRun(cmd, args)
 	}
 
-	req := wshrpc.AgentLaunchRequest{
-		Profile:     strings.TrimSpace(agentLaunchProfile),
-		Model:       strings.TrimSpace(agentLaunchModel),
-		Tab:         agentLaunchTab,
-		WorkspaceId: agentLaunchWsId,
-		Split:       agentLaunchSplit,
-		Join:        agentLaunchJoin,
-		Cwd:         agentLaunchCwd,
-		Connection:  agentLaunchConn,
-		Magnified:   agentLaunchMagnified,
-		NoFocus:     agentLaunchNoFocus,
-		Wait:        agentLaunchWait,
-		WaitMs:      agentLaunchWaitMs,
-	}
-	if agentLaunchSend != "" || agentLaunchSendStdin {
-		text := agentLaunchSend
-		if agentLaunchSendStdin {
-			stdinText, err := readStdinText()
-			if err != nil {
-				return err
-			}
-			text = stdinText
-		}
-		if strings.TrimSpace(text) == "" {
-			return fmt.Errorf("--send/--send-stdin produced no text")
-		}
-		// Text64 keeps the payload intact through the RPC layer (newlines, tabs,
-		// very long prompts). The backend still sanitizes it.
-		req.Send = &wshrpc.AgentSendRequest{Text64: base64.StdEncoding.EncodeToString([]byte(text))}
+	req, err := buildAgentLaunchRequest()
+	if err != nil {
+		return err
 	}
 
 	res, err := wshclient.AgentLaunchCommand(RpcClient, req, &wshrpc.RpcOpts{Timeout: 60000})
@@ -192,6 +169,9 @@ func agentLaunchRun(cmd *cobra.Command, args []string) (rtnErr error) {
 	if res.Model != "" {
 		WriteStdout("model\t%s\n", res.Model)
 	}
+	if res.Emoji != "" {
+		WriteStdout("emoji\t%s\n", res.Emoji)
+	}
 	WriteStdout("cmd\t%s\n", res.Cmd)
 	if res.SyncState != "" {
 		WriteStdout("syncstate\t%s\n", res.SyncState)
@@ -203,6 +183,44 @@ func agentLaunchRun(cmd *cobra.Command, args []string) (rtnErr error) {
 		WriteStdout("warning\t%s\n", warn)
 	}
 	return nil
+}
+
+// buildAgentLaunchRequest maps the --profile/--tab/--emoji/... flags onto
+// AgentLaunchRequest. Extracted from agentLaunchRun so the flag->DTO mapping
+// is unit-testable without an RPC client (same pattern as buildAgentResumeRequest).
+func buildAgentLaunchRequest() (wshrpc.AgentLaunchRequest, error) {
+	req := wshrpc.AgentLaunchRequest{
+		Profile:     strings.TrimSpace(agentLaunchProfile),
+		Model:       strings.TrimSpace(agentLaunchModel),
+		Tab:         agentLaunchTab,
+		WorkspaceId: agentLaunchWsId,
+		Split:       agentLaunchSplit,
+		Join:        agentLaunchJoin,
+		Cwd:         agentLaunchCwd,
+		Connection:  agentLaunchConn,
+		Magnified:   agentLaunchMagnified,
+		NoFocus:     agentLaunchNoFocus,
+		Wait:        agentLaunchWait,
+		WaitMs:      agentLaunchWaitMs,
+		Emoji:       strings.TrimSpace(agentLaunchEmoji),
+	}
+	if agentLaunchSend != "" || agentLaunchSendStdin {
+		text := agentLaunchSend
+		if agentLaunchSendStdin {
+			stdinText, err := readStdinText()
+			if err != nil {
+				return req, err
+			}
+			text = stdinText
+		}
+		if strings.TrimSpace(text) == "" {
+			return req, fmt.Errorf("--send/--send-stdin produced no text")
+		}
+		// Text64 keeps the payload intact through the RPC layer (newlines, tabs,
+		// very long prompts). The backend still sanitizes it.
+		req.Send = &wshrpc.AgentSendRequest{Text64: base64.StdEncoding.EncodeToString([]byte(text))}
+	}
+	return req, nil
 }
 
 // agentLaunchHeadlessRun runs the profile's CLI once (no block). The prompt

@@ -766,7 +766,7 @@ func toolSpecs() []toolSpec {
 			Schema: obj(map[string]any{
 				"profile":     str("agent profile from the catalog (required)"),
 				"model":       str("model id or provider/id (default: profile default)"),
-				"tab":         str("active|new|<tabid>"),
+				"tab":         str("active|new|<tabid>|<tab-name> (name match is case-insensitive)"),
 				"workspaceid": str("workspace id (only with tab=new)"),
 				"split":       str("right|down|left|up"),
 				"join":        str("join the inline tab group that contains this block id"),
@@ -775,6 +775,7 @@ func toolSpecs() []toolSpec {
 				"nofocus":     boolean("do not focus the new block"),
 				"wait":        boolean("wait until the frontend applied the layout"),
 				"waitms":      num("layout wait budget (default 5000)"),
+				"emoji":       str("block header icon (single color emoji, written to block meta agent:emoji)"),
 				"message":     str("text to deliver to the new TUI (bracketed paste + enter)"),
 			}, "profile"),
 			Invoke: func(ctx context.Context, be Backend, args json.RawMessage) (any, error) {
@@ -794,6 +795,7 @@ func toolSpecs() []toolSpec {
 					NoFocus:     req.NoFocus,
 					Wait:        req.Wait,
 					WaitMs:      req.WaitMs,
+					Emoji:       strings.TrimSpace(req.Emoji),
 				}
 				if strings.TrimSpace(req.Message) != "" {
 					launchReq.Send = &wshrpc.AgentSendRequest{
@@ -1058,6 +1060,7 @@ type agentCreateArgs struct {
 	NoFocus     bool   `json:"nofocus,omitempty"`
 	Wait        bool   `json:"wait,omitempty"`
 	WaitMs      int    `json:"waitms,omitempty"`
+	Emoji       string `json:"emoji,omitempty"`
 	Message     string `json:"message,omitempty"`
 }
 

@@ -214,7 +214,7 @@ wsh ui active [--json]                         # where am I vs where is the user
 wsh ui state  [--window <id>] [--workspace <id>] [--json]
 wsh block read <block|this> [--tail 80] [--max-bytes 65536] [--lastcommand] [--json]
 wsh block open --view <term|web|preview|edit|agent>
-               [--tab active|new|<tabid>] [--workspace <id>]
+               [--tab active|new|<tabid>|<tab-name>] [--workspace <id>]
                [--split right|down|left|up] [--replace <blockid>] [--join <blockid>]
                [--magnified] [--no-focus] [--wait] [--wait-ms N] [--dedupe]
                [--url <u>] [--file <path>] [--cwd <dir>] [--conn <conn>]
@@ -295,10 +295,10 @@ feeds both, so they cannot drift.
 ## Agent block launch + text delivery (P0.4)
 
 ```
-wsh agent launch --profile <p> [--model <id|provider/id>] [--tab active|new|<tabid>]
+wsh agent launch --profile <p> [--model <id|provider/id>] [--tab active|new|<tabid>|<tab-name>]
                  [--workspace <id>] [--split right|down|left|up] [--join <blockid>] [--cwd <dir>]
                  [--magnified] [--no-focus] [--wait] [--wait-ms N]
-                 [--send <text> | --send-stdin] [--json]
+                 [--emoji <emoji>] [--send <text> | --send-stdin] [--json]
 wsh agent send --block <id|this> [--text <s> | --stdin]
                [--no-submit] [--no-wait] [--wait-ms N] [--quiet-ms N]
                [--submit-delay-ms N] [--json]
@@ -317,6 +317,17 @@ Key semantics:
   The block is an ordinary Tab member and shows up in AISessions/Overview like any other.
 - **No command injection**: callers cannot pass `cmd` / `cmd:env` / arbitrary meta. Command,
   args and env come from the catalog profile only.
+- **Tab by name**: a `--tab` value that is neither `active`/`new` nor an existing tab id is
+  matched against tab names case-insensitively (the same data `wsh tab list` reports; shared
+  `resolveTabTarget`, so `block open` / `agent resume` get it too). Tab ids
+  always win over names; duplicates resolve by preference (current workspace → its active tab
+  → newest) and the agent launch result echoes a `tab-resolved-by-name` warning (+ ambiguous
+  tab ids), so a name-based pick is visible. A miss is `E_NOT_FOUND` listing the available tab
+  names.
+- **Header icon**: `--emoji` must be one color emoji grapheme (shared
+  `aisessions.NormalizeEmoji` validator; invalid = `E_INVALID_EMOJI` before anything is
+  created). It is written to block meta `agent:emoji` right after creation and read back from
+  the store; the result echoes the normalized value.
 - **Inline tab join**: `--join <blockid>` (mutually exclusive with `--split`/`--replace`) puts the
   new block into the inline tab group that already holds `<blockid>`. The backend validates the
   target belongs to the resolved tab (`E_NOT_FOUND` otherwise) and queues a `mergeinlinetab`
@@ -344,7 +355,8 @@ Key semantics:
   injected payload cannot smuggle terminal escape sequences; 64KB cap → `E_USAGE`.
 - **Remote blocks** are refused (`E_UNSUPPORTED`) until the remote PTY route is verified.
 - Scope: `launch` (between `data` and `destructive`) covers both `agentlaunch` and `agentsend`.
-- MCP: `snorkeling_agent_create` (`message` delivers text in the same call) and
+- MCP: `snorkeling_agent_create` (`emoji` sets the same `agent:emoji` header icon, `tab`
+  accepts a tab name, `message` delivers text in the same call) and
   `snorkeling_agent_send`.
 
 ## Cross-surface acceptance script
