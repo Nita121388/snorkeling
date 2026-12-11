@@ -280,7 +280,7 @@ export function buildTimelineSegments(
         return [{ state: row.state ?? "unknown", fromMs: to, toMs: to }];
     }
 
-    // 有历史（目前没有调用方传，留给后端 ring buffer 落地后接）→ 直接裁剪使用。
+    // 有历史（后端 ring buffer，N-1211）→ 先裁剪到窗口，再补当前开段。
     const history = opts.history;
     if (history != null && history.length > 0) {
         const clipped: OverviewTimelineSegment[] = [];
@@ -294,6 +294,20 @@ export function buildTimelineSegments(
             // 历史首段之前若有空洞，补 unknown（宁可斜纹，也不谎报状态）。
             if (clipped[0].fromMs > from) {
                 clipped.unshift({ state: "unknown", fromMs: from, toMs: clipped[0].fromMs });
+            }
+            // 历史只存**已关闭**段：当前态（activeSince → endedAt）必须在末尾接上，
+            // 否则活跃会话的 bar 会在最后一个关闭段处断掉，看不出“现在还在跑”。
+            // 关闭段与当前段之间的空洞同样补 unknown（宁可斜纹，也不谎报状态）。
+            const lastTo = clipped[clipped.length - 1].toMs;
+            if (to > lastTo) {
+                const curFrom =
+                    row.state != null ? Math.max(lastTo, Math.min(row.activeSince > 0 ? row.activeSince : lastTo, to)) : to;
+                if (curFrom > lastTo) {
+                    clipped.push({ state: "unknown", fromMs: lastTo, toMs: curFrom });
+                }
+                if (row.state != null && curFrom < to) {
+                    clipped.push({ state: row.state, fromMs: curFrom, toMs: to });
+                }
             }
             return clipped;
         }

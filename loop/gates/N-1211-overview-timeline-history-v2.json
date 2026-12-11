@@ -1,0 +1,17 @@
+{
+  "g1": {
+    "at": "2026-12-11T04:27:12Z",
+    "by": "nita",
+    "verdict": "confirmed",
+    "prdHash": "b83281fea97e"
+  },
+  "g2": {
+    "redProof": "loop/red/N-1211-overview-timeline-history-g2.txt → go test ./pkg/agentstatus/ 编译失败（undefined: AgentStatusSegment / History / HistoryMaxSegmentsPerBlock ×8）= not-implemented 红，红测文件 history_test.go 已写（presented 变化才 append / 同态不 append / 200 cap / LRU / release 终段 / 拷贝 / 多块查询）@ 2026-12-11",
+    "at": "2026-12-11T03:20:46Z"
+  },
+  "g5": {
+    "ok": true,
+    "executedAt": "2026-12-11T03:21:09Z",
+    "by": "deepseek-flash"
+  }
+}

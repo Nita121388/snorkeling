@@ -107,9 +107,12 @@ const (
 |---|---|---|
 | L1 | `go test ./pkg/agentstatus/` | ring 规则（append 条件/裁剪/LRU/持久化还原/release 终段） |
 | L1 | `vitest overview-timeline-model.test.ts` | history 裁剪/补洞/多段 pct 换算 |
-| L4 | `scripts/verify/overview-timeline/verify.mjs` | 真机渲染：多段可见、斜纹可见、段色对状态 |
+| L1 | `frontend/app/agent-status/agent-status-history-cache.test.ts` | 缓存语义：5s 去重 / peek / 失败降级 / 失效重取（替代真机台的离线判据） |
 
-verify 台如何造多段数据（resetProfile 起始为空）：**通过 store 注入**——探针在 renderer 里直接调用历史缓存的写入面（不新增测试专用 RPC），把 3 段历史塞进缓存后触发重渲染。后端真实链路由 go test + G7 人验（真机自然累积）覆盖。若实现期发现 store 无法从探针写入，则退一步：探针用 `wsh` 两次 `agentstatus` 上报（working→idle）制造 2 段真实历史；两者取先可行者。
+**真机台后置（2026-12-11 nita：本机性能不足，不起真机实例）**：`scripts/verify/overview-timeline/verify.mjs`
+新增的多段断言已写好但不在本包判据内，留待有富余的机器或 G7 复核时执行。
+届时造多段数据的方式：**store 注入**——探针在 renderer 里调用历史缓存写入面（不新增测试专用 RPC）
+塞 3 段历史后触发重渲染；若 store 无法从探针写入，退回 `wsh` 两次 `agentstatus` 上报（working→idle）。
 
 ## 7. 风险与对策
 

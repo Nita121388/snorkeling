@@ -107,14 +107,23 @@ type blockState struct {
 }
 
 var manager = &statusManager{
-	blocks: make(map[string]*blockState),
-	nowFn:  func() time.Time { return time.Now() },
+	blocks:  make(map[string]*blockState),
+	history: make(map[string]*blockHistory),
+	nowFn:   func() time.Time { return time.Now() },
 }
 
 type statusManager struct {
 	lock   sync.Mutex
 	blocks map[string]*blockState
 	nowFn  func() time.Time
+
+	// 状态环形历史（N-1211 G2，见 history.go）：独立于 blocks 存活——
+	// 关块后 blocks[blockId] 会被删掉，历史必须留下（甘特图要看已结束的会话）。
+	history       map[string]*blockHistory
+	histBytes     int64
+	histBudget    int64
+	historyLoaded bool
+	persist       historyPersistState
 }
 
 func NormalizeState(state string) string {
@@ -360,6 +369,12 @@ func ResetForTesting() {
 	manager.lock.Lock()
 	defer manager.lock.Unlock()
 	manager.blocks = make(map[string]*blockState)
+	manager.history = make(map[string]*blockHistory)
+	manager.histBytes = 0
+	manager.historyLoaded = false
+	closeHistoryFileLocked()
+	// 测试默认不做 jsonl 持久化：显式 setHistoryFileForTesting 才会打开写盘。
+	manager.persist = historyPersistState{disabled: true}
 	manager.nowFn = func() time.Time { return time.Now() }
 }
 
@@ -454,6 +469,10 @@ func (m *statusManager) report(report AgentStatusReport, fallbackBlockId string)
 	attachPrevState(nextCanonical, prevCanonical)
 	same, diffField := sameStatus(prevCanonical, nextCanonical)
 	willEmit := !same
+	// 写点唯一（见 history.go 顶部注释）：呈现态真的变了才关上一段。
+	if willEmit {
+		m.recordTransitionLocked(report.BlockId, prevCanonical, nowMs)
+	}
 	emitStatusDecisionEvent("report", report.BlockId, report.SessionId, prevCanonical, nextCanonical, willEmit, diffField)
 	return nextCanonical, willEmit, nil
 }
@@ -508,6 +527,10 @@ func (m *statusManager) releaseLocked(blockId string, source string, seq int64, 
 	attachPrevState(nextCanonical, prevCanonical)
 	same, diffField := sameStatus(prevCanonical, nextCanonical)
 	willEmit := !same
+	// release 也把前一段按其状态收口：关块后的 bar 要有明确右端（不重涂 release 色）。
+	if willEmit {
+		m.recordTransitionLocked(blockId, prevCanonical, nowMs)
+	}
 	emitStatusDecisionEvent("release", blockId, "", prevCanonical, nextCanonical, willEmit, diffField)
 	return nextCanonical, willEmit, nil
 }

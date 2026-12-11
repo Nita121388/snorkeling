@@ -7,6 +7,7 @@
 // 尾巴一小段用当前状态色（与列头色点 / 卡片 chip 同一套 token），历史段斜纹表示「状态未知」。
 // 位置/刻度全部来自 `overview-timeline-model.ts`（纯函数），这里只管渲染。
 
+import { peekAgentStatusHistory } from "@/app/agent-status/agent-status-history-cache";
 import { i18n } from "@/i18n/config";
 import { cn } from "@/util/util";
 import {
@@ -99,7 +100,12 @@ export function OverviewTimeline({ rows, range, now, onOpenSession }: OverviewTi
             </div>
             <div className="session-overview-timeline-rows">
                 {visible.map((row) => {
-                    const bar = buildTimelineBar(row, { nowMs: now, windowMs });
+                    const bar = buildTimelineBar(row, {
+                        nowMs: now,
+                        windowMs,
+                        // N-1211：有状态历史就用真实分段（没有则模型层退回 G2.1 两段）。
+                        history: peekAgentStatusHistory(row.blockId) ?? undefined,
+                    });
                     const age = formatLastActivity(row.lastActivityAt, now);
                     const meta = [
                         row.providerLabel,

@@ -73,6 +73,9 @@ type WshRpcInterface interface {
 	EventUnsubAllCommand(ctx context.Context) error
 	EventReadHistoryCommand(ctx context.Context, data CommandEventReadHistoryData) ([]*wps.WaveEvent, error)
 	AgentStatusCommand(ctx context.Context, data agentstatus.AgentStatusReport) (*agentstatus.AgentStatus, error)
+	// AgentStatusHistoryCommand 返回若干块的状态环形历史（Overview 甘特分段用）。
+	// 只读、无广播：历史不进 agentstatus 事件载荷（那是高频推送面）。
+	AgentStatusHistoryCommand(ctx context.Context, data []string) (*AgentStatusHistoryData, error)
 
 	FileRestoreBackupCommand(ctx context.Context, data CommandFileRestoreBackupData) error
 	GetTempDirCommand(ctx context.Context, data CommandGetTempDirData) (string, error)
@@ -403,6 +406,14 @@ func (rc RpcContext) GenerateRouteId() string {
 		return rc.RouteId
 	}
 	return "proc:" + uuid.New().String()
+}
+
+// AgentStatusHistoryData 是 agentstatushistory 的返回体。
+// 为什么是命名结构而不是裸 map[string][]Segment：tsgen 的 GenerateTSType 对「map 的值是
+// slice」不会继续展开（先剥 map 就停在 slice 上），裸 map 返回值会让 AgentStatusSegment
+// 永远进不了 frontend/types/gotypes.d.ts，而生成的 wshclientapi.ts 已经引用了这个名字。
+type AgentStatusHistoryData struct {
+	History map[string][]agentstatus.AgentStatusSegment `json:"history"`
 }
 
 type CommandAuthenticateRtnData struct {

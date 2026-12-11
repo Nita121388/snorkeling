@@ -100,6 +100,26 @@ func publishAgentStatus(blockId string, status *agentstatus.AgentStatus, source 
 	})
 }
 
+// AgentStatusHistoryCommand 是只读查询面：给 Overview 甘特图补 per-block 状态历史。
+// 上限 256 个 blockId（前端一次只会问可见行）；超出截断而不是报错。
+func (ws *WshServer) AgentStatusHistoryCommand(ctx context.Context, data []string) (*wshrpc.AgentStatusHistoryData, error) {
+	const maxBlockIds = 256
+	blockIds := make([]string, 0, len(data))
+	seen := make(map[string]bool, len(data))
+	for _, id := range data {
+		trimmed := strings.TrimSpace(id)
+		if trimmed == "" || seen[trimmed] {
+			continue
+		}
+		seen[trimmed] = true
+		blockIds = append(blockIds, trimmed)
+		if len(blockIds) >= maxBlockIds {
+			break
+		}
+	}
+	return &wshrpc.AgentStatusHistoryData{History: agentstatus.History(blockIds)}, nil
+}
+
 func (ws *WshServer) AgentStatusCommand(ctx context.Context, data agentstatus.AgentStatusReport) (*agentstatus.AgentStatus, error) {
 	handler := wshutil.GetRpcResponseHandlerFromContext(ctx)
 	fallbackBlockId := ""

@@ -41,3 +41,4 @@
 - [ ] 2026-12-11 hero memory add（facts/lessons）恒 exit 1 是按设计，但外部脚本链会误判失败而重跑、产生重复提议：建议 exit 0 + --json status=proposed，或至少在 guide 里标成预期 @Copilot（steward 会话 c7e728fe）
 - [ ] 2026-12-11 时间戳口径分裂：索引库 epoch 毫秒 vs 部分 CLI 输出 ISO，按 ISO 前缀查 ai_sessions 静默返回 0 行（12-10 实锤，38 条查成 0 条），建议逐数据源标注单位或统一 ISO 8601 @Copilot（steward 会话 c7e728fe）
 - [ ] 2026-12-11 以上九条详版（现象/证据/影响/建议四要素）在 E:/primary/heros/steward/work/research/problem-ledger.md（P1–P9，另背书状态 Hero 已提的 workspace list 漏当前 workspace） @Copilot（steward 会话 c7e728fe）
+- [ ] 2026-12-11 app 里 Tab 激活态与未激活态视觉差异不明显，用户有时分不清当前焦点在哪个 Tab：建议激活态用多维度（背景+字重/指示条+对比度，不只靠颜色）强化辨识，先出设计稿再真机验收 @任务调度 Hero（task-dispatcher 会话 26a68e13）

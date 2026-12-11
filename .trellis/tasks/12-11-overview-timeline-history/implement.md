@@ -45,12 +45,12 @@
 - [ ] 两处 `buildTimelineBar/Segments` 传 `history`
 - [ ] `node scripts/check-tsc-baseline.mjs` → 62 = 基线
 
-## S6 验证台
+## S6 离线验证（真机台后置）
 
-- [ ] `scripts/verify/overview-timeline/verify.mjs` 扩展 ≥3 断言（多段 ≥3 / unknown 斜纹 / 段色对状态）；探针写入路径按 design §6 优先级选（store 注入 → wsh 真实上报）
-- [ ] 红证回看：S1 开工前先跑 `node scripts/verify/overview-timeline/verify.mjs` 记录修前输出（L3 stash 对照用）
-- [ ] 验证：`node scripts/verify/overview-timeline/verify.mjs && echo OTL_HIST_OK`
-- [ ] 台账 `docs/project/verify-ledger.md` + 命中的新坑回写 `docs/project/ui-verify-playbook.md`
+- [ ] `scripts/verify/overview-timeline/verify.mjs` 扩展 ≥3 断言（多段 ≥3 / unknown 斜纹 / 段色对状态）——**已写，不在判据内**（nita 2026-12-11：本机性能不足，不起真机实例；留 G7 / 富余机器）
+- [ ] `frontend/app/agent-status/agent-status-history-cache.test.ts`（≥4 例：5s 去重 / peek / 失败降级 / 失效重取）
+- [ ] 验证：`npx vitest run frontend/app/agent-status/agent-status-history-cache.test.ts && echo ASHC_OK`
+- [ ] 台账 `docs/project/verify-ledger.md` 记一行（真机台标 deferred + 原因）
 
 ## S7 收口
 

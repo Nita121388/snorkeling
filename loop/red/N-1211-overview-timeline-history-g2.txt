@@ -1,0 +1,11 @@
+# github.com/wavetermdev/waveterm/pkg/agentstatus [github.com/wavetermdev/waveterm/pkg/agentstatus.test]
+pkg\agentstatus\history_test.go:16:45: undefined: AgentStatusSegment
+pkg\agentstatus\history_test.go:18:7: undefined: History
+pkg\agentstatus\history_test.go:74:18: undefined: HistoryMaxSegmentsPerBlock
+pkg\agentstatus\history_test.go:83:15: undefined: HistoryMaxSegmentsPerBlock
+pkg\agentstatus\history_test.go:84:43: undefined: HistoryMaxSegmentsPerBlock
+pkg\agentstatus\history_test.go:162:18: undefined: HistoryMaxSegmentsPerBlock
+pkg\agentstatus\history_test.go:170:9: undefined: History
+pkg\agentstatus\history_test.go:192:9: undefined: History
+FAIL	github.com/wavetermdev/waveterm/pkg/agentstatus [build failed]
+FAIL

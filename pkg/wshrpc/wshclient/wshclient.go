@@ -135,6 +135,12 @@ func AgentStatusCommand(w *wshutil.WshRpc, data agentstatus.AgentStatusReport, o
 	return resp, err
 }
 
+// command "agentstatushistory", wshserver.AgentStatusHistoryCommand
+func AgentStatusHistoryCommand(w *wshutil.WshRpc, data []string, opts *wshrpc.RpcOpts) (*wshrpc.AgentStatusHistoryData, error) {
+	resp, err := sendRpcRequestCallHelper[*wshrpc.AgentStatusHistoryData](w, "agentstatushistory", data, opts)
+	return resp, err
+}
+
 // command "aisendmessage", wshserver.AiSendMessageCommand
 func AiSendMessageCommand(w *wshutil.WshRpc, data wshrpc.AiMessageData, opts *wshrpc.RpcOpts) error {
 	_, err := sendRpcRequestCallHelper[any](w, "aisendmessage", data, opts)

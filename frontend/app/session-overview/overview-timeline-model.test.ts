@@ -252,9 +252,137 @@ describe("buildTimelineSegments — G2.1 真实分段", () => {
             windowMs: 8 * H,
             history: [{ state: "working", fromMs: NOW - 90 * 60_000, toMs: NOW - 30 * 60_000 }],
         });
-        expect(segments).toHaveLength(2);
+        // N-1211 起：历史之后还要接当前开段（state=working，activeSince 未知 → 从 lastTo 起算）。
+        expect(segments).toHaveLength(3);
         expect(segments[0]).toMatchObject({ state: "unknown", fromMs: NOW - 2 * H });
         expect(segments[1]).toMatchObject({ state: "working", toMs: NOW - 30 * 60_000 });
+        expect(segments[2]).toMatchObject({ state: "working", fromMs: NOW - 30 * 60_000, toMs: NOW });
+    });
+});
+
+describe("buildTimelineSegments — G2 环形历史（N-1211）", () => {
+    const rowOf = (overrides: Partial<Parameters<typeof buildTimelineSegments>[0]> = {}) => ({
+        blockId: "a",
+        sessionId: "s-a",
+        title: "session a",
+        avatar: { kind: "emoji" as const, emoji: "🦊" },
+        providerLabel: "Claude",
+        projectName: "snorkeling",
+        messageCount: 3,
+        state: "working",
+        startedAt: NOW - 2 * H,
+        startUnknown: false,
+        endedAt: NOW,
+        lastActivityAt: NOW,
+        live: true,
+        activeSince: 0,
+        completedAt: 0,
+        ...overrides,
+    });
+    const M = 60_000;
+
+    it("clips history to the window without producing empty segments", () => {
+        const segments = buildTimelineSegments(
+            rowOf({ startedAt: NOW - 10 * H, endedAt: NOW, activeSince: NOW - 10 * M }),
+            {
+                nowMs: NOW,
+                windowMs: 2 * H,
+                history: [
+                    { state: "working", fromMs: NOW - 6 * H, toMs: NOW - 4 * H },
+                    { state: "idle", fromMs: NOW - 4 * H, toMs: NOW - 30 * M },
+                ],
+            }
+        );
+        // 窗口起点 NOW-2H 之前的整段被裁掉；第二段被裁头；
+        // 关闭段（-30M）与当前开段（-10M）之间的 20M 空洞补 unknown。
+        expect(segments).toHaveLength(3);
+        expect(segments[0]).toMatchObject({ state: "idle", fromMs: NOW - 2 * H, toMs: NOW - 30 * M });
+        expect(segments[1]).toMatchObject({ state: "unknown", fromMs: NOW - 30 * M, toMs: NOW - 10 * M });
+        expect(segments[2]).toMatchObject({ state: "working", fromMs: NOW - 10 * M, toMs: NOW });
+    });
+
+    it("pads the gap before the first history segment with unknown", () => {
+        const segments = buildTimelineSegments(
+            rowOf({ activeSince: NOW - 20 * M }),
+            {
+                nowMs: NOW,
+                windowMs: 8 * H,
+                history: [
+                    { state: "working", fromMs: NOW - 50 * M, toMs: NOW - 30 * M },
+                    { state: "idle", fromMs: NOW - 30 * M, toMs: NOW - 20 * M },
+                ],
+            }
+        );
+        expect(segments[0]).toMatchObject({ state: "unknown", fromMs: NOW - 2 * H, toMs: NOW - 50 * M });
+    });
+
+    it("appends the current open segment after the history tail (live block)", () => {
+        const segments = buildTimelineSegments(
+            rowOf({ state: "working", activeSince: NOW - 10 * M }),
+            {
+                nowMs: NOW,
+                windowMs: 8 * H,
+                history: [
+                    { state: "working", fromMs: NOW - 50 * M, toMs: NOW - 30 * M },
+                    { state: "idle", fromMs: NOW - 30 * M, toMs: NOW - 10 * M },
+                ],
+            }
+        );
+        expect(segments).toHaveLength(4);
+        expect(segments[3]).toMatchObject({ state: "working", fromMs: NOW - 10 * M, toMs: NOW });
+        expect(segments[2]).toMatchObject({ state: "idle", fromMs: NOW - 30 * M, toMs: NOW - 10 * M });
+    });
+
+    it("drops zero-width history segments instead of rendering empty slices", () => {
+        const segments = buildTimelineSegments(rowOf({ state: null }), {
+            nowMs: NOW,
+            windowMs: 8 * H,
+            history: [
+                { state: "working", fromMs: NOW - 50 * M, toMs: NOW - 50 * M },
+                { state: "idle", fromMs: NOW - 50 * M, toMs: NOW - 20 * M },
+            ],
+        });
+        // 零宽段被丢弃；无当前态（state=null）的尾洞补 unknown（to=NOW）。
+        expect(segments).toHaveLength(3);
+        expect(segments[1]).toMatchObject({ state: "idle", toMs: NOW - 20 * M });
+        expect(segments[2]).toMatchObject({ state: "unknown", fromMs: NOW - 20 * M, toMs: NOW });
+    });
+
+    it("does not append a current tail for released blocks (state=null)", () => {
+        const segments = buildTimelineSegments(rowOf({ state: null, live: false, endedAt: NOW - 20 * M }), {
+            nowMs: NOW,
+            windowMs: 8 * H,
+            history: [{ state: "working", fromMs: NOW - 50 * M, toMs: NOW - 20 * M }],
+        });
+        expect(segments).toHaveLength(2);
+        expect(segments[segments.length - 1].toMs).toBe(NOW - 20 * M);
+    });
+
+    it("falls back to the G2.1 two-segment shape when history is empty (regression)", () => {
+        const activeSince = NOW - 30 * M;
+        const segments = buildTimelineSegments(rowOf({ activeSince }), { nowMs: NOW, windowMs: 8 * H });
+        expect(segments).toHaveLength(2);
+        expect(segments[0]).toMatchObject({ state: "unknown" });
+        expect(segments[1]).toMatchObject({ state: "working", fromMs: activeSince, toMs: NOW });
+    });
+
+    it("turns history segments into bar percentages that sum to the bar width", () => {
+        const bar = buildTimelineBar(
+            rowOf({ startedAt: NOW - 60 * M, activeSince: NOW - 10 * M }),
+            {
+                nowMs: NOW,
+                windowMs: 8 * H,
+                history: [
+                    { state: "working", fromMs: NOW - 60 * M, toMs: NOW - 40 * M },
+                    { state: "idle", fromMs: NOW - 40 * M, toMs: NOW - 30 * M },
+                    { state: "working", fromMs: NOW - 30 * M, toMs: NOW - 10 * M },
+                ],
+            }
+        );
+        expect(bar).not.toBeNull();
+        const sum = bar!.segments.reduce((acc, seg) => acc + seg.widthPct, 0);
+        expect(sum).toBeCloseTo(100, 1);
+        expect(bar!.segments.map((seg) => seg.state)).toEqual(["working", "idle", "working", "working"]);
     });
 });
 

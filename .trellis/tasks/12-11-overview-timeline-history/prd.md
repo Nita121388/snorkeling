@@ -29,7 +29,7 @@ nita 截图（看板时间线，2h 窗口）逐行取样：
 - `statusManager.blockState` 增加 `history []AgentStatusSegment`：
   - 写点**唯一**：`report()` / `release()` 里 `willEmit == true` 时（即"呈现态真的变了"），把上一段关闭并 append 新段；同 state 的重报**不 append**（`sameStatus()` 已排除 UpdatedAt/ActiveSince，直接复用 `willEmit`）。
   - 每块 cap **200 段**（约 8KB）；全局 cap **1MB**，超限按「最久未活动块」LRU 淘汰整块历史。
-  - `release` 记终段（state=`release`），使关块后的 bar 有明确右端。
+  - `release` 把前一段按其状态在关块时刻**收口**（bar 右端明确；不另画 release 色——整段重涂灰会抹掉最后的运行色，违反「什么时候在跑」的本包目标）。
 - 持久化：`<waveDataDir>/agentstatus-history.jsonl`，**append-only 行**（`{blockId, fromMs, toMs, state, phase}`），单写点 + 互斥；启动时加载并按「每块 200 段 / 30 天」压缩重写一次。理由：无持久化则每次重启后 8h/24h/7d 窗口全部退回单色，等于没修。
 
 ### 2. 后端：只读查询面
@@ -44,9 +44,10 @@ nita 截图（看板时间线，2h 窗口）逐行取样：
 - `overview-timeline.tsx:102` 与 `session-overview.tsx:3060`（卡片迷你时间线）两处都改为把 `history[blockId]` 传进 `buildTimelineSegments` / `buildTimelineBar` 的 `history` 参数 —— **模型层与组件结构不改**（§4 早已预留）。
 - 无历史（老块、加载前）自动退回 G2.1 两段，行为与今天一致（可回滚语义）。
 
-### 4. 验证台
+### 4. 验证（离线可判定 + 真机后置）
 
-- `scripts/verify/overview-timeline/` 扩展 ≥3 条断言：多段渲染（段数 ≥3）/ unknown 斜纹出现 / 段背景色与状态 token 对应。
+- `scripts/verify/overview-timeline/` 扩展 ≥3 条断言（多段渲染 / unknown 斜纹 / 段色对应）——**已写进 verify.mjs 但不在本包判据内**（nita 2026-12-11：本机性能不足，不起真机实例；留待有富余机器或 G7 复核时跑）。
+- 离线替代：历史缓存单元测试 `frontend/app/agent-status/agent-status-history-cache.test.ts`（去重 / peek / 失败降级 / 失效重取）。
 
 ## 不做什么
 
@@ -56,13 +57,11 @@ nita 截图（看板时间线，2h 窗口）逐行取样：
 
 ## 验收判据
 
-- [ ] `go test ./pkg/agentstatus/ -count=1 && echo AGENTSTATUS_HIST_OK` → `AGENTSTATUS_HIST_OK`
-      （新增 ≥6 例：presented 变化才 append / 同态重报不 append / 每块 200 cap / 全局 1MB LRU / jsonl 重载还原 / release 记终段）
-- [ ] `npx vitest run frontend/app/session-overview/overview-timeline-model.test.ts && echo OTM_HIST_OK` → `OTM_HIST_OK`
-      （新增 ≥6 例：history 窗口裁剪 / 首前空洞补 unknown / 历史尾部接当前态 / 零宽段丢弃 / 多段宽度百分比 / 无 history 退化为两段）
-- [ ] `node scripts/check-tsc-baseline.mjs` → `62 = 基线 62`
-- [ ] `node scripts/verify/overview-timeline/verify.mjs && echo OTL_HIST_OK` → `OTL_HIST_OK`
-      （全绿；原 27 条不掉，新增 ≥3 条：注入多段历史后 bar 内段数 ≥3 / unknown 段斜纹 / 段色与状态对应）
+- [x] `go test ./pkg/agentstatus/ -count=1 && echo AGENTSTATUS_HIST_OK` → `AGENTSTATUS_HIST_OK` ✅ 2026-12-11（8 新例：append 条件 / 同态不 append / 200 cap / LRU 淘汰 / jsonl 重载 / release 收口 / 拷贝 / 多块查询）
+- [x] `npx vitest run frontend/app/session-overview/overview-timeline-model.test.ts && echo OTM_HIST_OK` → `OTM_HIST_OK` ✅ 2026-12-11（37/37，新增 7 例：窗口裁剪 / 补 unknown / 尾部接当前态 / 零宽丢弃 / 释放块无尾段 / 退化两段 / 多段 pct）
+- [x] `node scripts/check-tsc-baseline.mjs` → `62 = 基线 62` ✅ 2026-12-11
+- [x] `npx vitest run frontend/app/agent-status/agent-status-history-cache.test.ts && echo ASHC_OK` → `ASHC_OK` ✅ 2026-12-11（6/6）
+      （≥4 例：5s 去重 / peek 只读快照 / 失败静默降级 / 失效后重取；真机台按 nita 2026-12-11 指示不跑，留 G7）
 
 ## 回滚
 

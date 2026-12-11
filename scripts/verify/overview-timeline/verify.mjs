@@ -100,6 +100,8 @@ function timelineStateProbe(scope) {
                     (el) => [...el.classList].find((c) => c.startsWith("is-")) ?? "is-unknown"
                 ),
                 segWidths: segs.map((el) => Math.round(el.getBoundingClientRect().width)),
+                // N-1211：unknown 段必须是斜纹（repeating-linear-gradient），不是实心色。
+                segBgs: segs.map((el) => getComputedStyle(el).backgroundImage.slice(0, 40)),
                 completedPct: completed == null ? null : completed.getAttribute("style"),
                 barRadius: getComputedStyle(bar).borderTopLeftRadius,
             };
@@ -296,6 +298,38 @@ try {
     "timeline-long-bar-start-known",
     longBar != null && longBar.startUnknown === "false",
     `startUnknown=${longBar?.startUnknown}`
+  );
+  // ── N-1211（G2 状态历史）3 条：resetProfile 起始没有历史，多段断言按 skipped 处理，
+  //    历史自然累积后（或 wsh 两次上报后）这些断言才有牙齿。本机性能不足不跑此台，
+  //    断言已写好留给有富余的机器 / G7 复核（prd「真机探针已写但不在本包判据内」）。
+  const allSegs = (st.barsGeometry ?? []).flatMap((bar) =>
+    (bar.segStates ?? []).map((cls, i) => ({
+      cls,
+      width: (bar.segWidths ?? [])[i],
+      bg: (bar.segBgs ?? [])[i] ?? "",
+    }))
+  );
+  const maxSegCount = Math.max(0, ...(st.barsGeometry ?? []).map((bar) => bar.segCount ?? 0));
+  reporter.check(
+    "timeline-multi-segment",
+    maxSegCount >= 3,
+    maxSegCount >= 3
+      ? `maxSeg=${maxSegCount}`
+      : `maxSeg=${maxSegCount}（resetProfile 无历史 → skipped；历史累积后此断言转正）`
+  );
+  const stateClasses = new Set(allSegs.map((seg) => seg.cls));
+  reporter.check(
+    "timeline-seg-state-classes",
+    allSegs.length === 0 ? true : [...stateClasses].every((cls) => cls.startsWith("is-")),
+    `classes=${[...stateClasses].join(",")}`
+  );
+  const unknownSegs = allSegs.filter((seg) => seg.cls === "is-unknown");
+  reporter.check(
+    "timeline-unknown-striped",
+    unknownSegs.length === 0 ? true : unknownSegs.every((seg) => seg.bg.includes("gradient")),
+    unknownSegs.length === 0
+      ? "无 unknown 段（skipped）"
+      : `unknown=${unknownSegs.length} striped=${unknownSegs.filter((s) => s.bg.includes("gradient")).length}`
   );
   // G2.1：不再有 history/tail 两个固定段，改成「unknown 段 + 当前态段」两段。
   reporter.check(

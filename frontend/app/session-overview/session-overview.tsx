@@ -91,6 +91,12 @@ import {
 } from "./session-message-items";
 import { SessionMessageSquares } from "./session-message-squares";
 import { normalizeTimeMs } from "./session-time";
+import {
+    agentStatusHistoryVersionAtom,
+    ensureAgentStatusHistory,
+    invalidateAgentStatusHistory,
+    peekAgentStatusHistory,
+} from "@/app/agent-status/agent-status-history-cache";
 import { OverviewTimeline } from "./overview-timeline";
 import { buildTabGroups, type OverviewTabGroup } from "./overview-tab-groups";
 import {
@@ -2513,6 +2519,8 @@ function SessionOverviewPanel({ blockId, model }: ViewComponentProps<SessionOver
     const viewMode = jotai.useAtomValue(overviewViewModeAtom);
     const boardGroup = jotai.useAtomValue(overviewBoardGroupAtom);
     const timelineRange = jotai.useAtomValue(overviewTimelineRangeAtom) ?? OverviewTimelineRangeDefault;
+    // 状态历史缓存版本（N-1211）：bump 后时间线 memo 重派生。
+    const agentStatusHistoryVersion = jotai.useAtomValue(agentStatusHistoryVersionAtom);
     const openedThisLaunchTabIds = jotai.useAtomValue(openedThisLaunchTabIdsAtom);
     // Tab 栏收纳态：与 VTabBar /「更多」下拉同一份判定输入（F-1205）。
     const tabBarCollapsedTabIds = jotai.useAtomValue(collapsedTabIdsAtom);
@@ -3068,11 +3076,43 @@ function SessionOverviewPanel({ blockId, model }: ViewComponentProps<SessionOver
         const result: Record<string, readonly OverviewTimelineSegment[]> = {};
         const windowMs = timelineRangeToMs(timelineRange);
         for (const row of timelineRows) {
-            const segments = buildTimelineSegments(row, { nowMs: now, windowMs });
+            const segments = buildTimelineSegments(row, {
+                nowMs: now,
+                windowMs,
+                history: peekAgentStatusHistory(row.blockId) ?? undefined,
+            });
             result[row.blockId] = segments.length > 8 ? segments.slice(segments.length - 8) : segments;
         }
         return result;
-    }, [timelineRows, now, timelineRange]);
+    }, [timelineRows, now, timelineRange, agentStatusHistoryVersion]);
+    /**
+     * 状态历史取数（N-1211）：只在该看板块可见且处于时间线视图时打 RPC。
+     *
+     * - 可见行 blockIds 变化 / 窗口切换 → 立即补数（窗口切换先失效，避免旧窗口缓存挡住）
+     * - agentstatus 事件（状态跳变）→ 2s debounce 失效 + 补数，避免高频状态抖动打满 RPC
+     * - 失败静默：缓存层自己降级，时间线退回 G2.1 两段
+     */
+    const timelineHistoryKey = useMemo(
+        () => timelineRows.map((row) => row.blockId).join(","),
+        [timelineRows]
+    );
+    useEffect(() => {
+        if (!OVERVIEW_BOARD_ENABLED || viewMode !== "timeline" || !overviewVisible) return;
+        if (timelineHistoryKey === "") return;
+        const blockIds = timelineHistoryKey.split(",");
+        ensureAgentStatusHistory(blockIds);
+    }, [viewMode, overviewVisible, timelineHistoryKey, timelineRange, agentStatusHistoryVersion]);
+    useEffect(() => {
+        if (!OVERVIEW_BOARD_ENABLED || viewMode !== "timeline" || !overviewVisible) return;
+        if (timelineHistoryKey === "") return;
+        const blockIds = timelineHistoryKey.split(",");
+        const timer = setTimeout(() => {
+            invalidateAgentStatusHistory();
+            ensureAgentStatusHistory(blockIds);
+        }, 2000);
+        return () => clearTimeout(timer);
+        // agentStatuses 每次状态跳变都会换引用：只在时间线可见时 debounce 补数。
+    }, [agentStatuses]);
     const setViewMode = React.useCallback((mode: OverviewViewMode) => {
         globalStore.set(overviewViewModeAtom, mode);
     }, []);

@@ -1115,6 +1115,11 @@ declare global {
         expiresAt?: number;
     };
 
+    // wshrpc.AgentStatusHistoryData
+    type AgentStatusHistoryData = {
+        history: {[key: string]: AgentStatusSegment[]};
+    };
+
     // agentstatus.AgentStatusReport
     type AgentStatusReport = {
         blockId: string;
@@ -1129,6 +1134,14 @@ declare global {
         seq?: number;
         ttlMs?: number;
         reportedAt?: number;
+    };
+
+    // agentstatus.AgentStatusSegment
+    type AgentStatusSegment = {
+        fromMs: number;
+        toMs: number;
+        state: string;
+        phase?: string;
     };
 
     // wshrpc.AiMessageData

@@ -132,6 +132,12 @@ export class RpcApiType {
         return client.wshRpcCall("agentstatus", data, opts);
     }
 
+    // command "agentstatushistory" [call]
+    AgentStatusHistoryCommand(client: WshClient, data: string[], opts?: RpcOpts): Promise<AgentStatusHistoryData> {
+        if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "agentstatushistory", data, opts);
+        return client.wshRpcCall("agentstatushistory", data, opts);
+    }
+
     // command "aisendmessage" [call]
     AiSendMessageCommand(client: WshClient, data: AiMessageData, opts?: RpcOpts): Promise<void> {
         if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "aisendmessage", data, opts);

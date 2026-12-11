@@ -783,3 +783,4 @@
 | 2026-12-11 01:59 | aisessions-turn-duration | ❌ fatal（未跑） | launch+reset | `20261211T01594-aisessions-turn-duration` | e3c89f0f1 |
 | 2026-12-11 10:42 | aisessions-turn-duration | ❌ fatal（未跑：启动器 generate 需 go，装好 go 后重跑仍被中止，run 目录为空；nita 指示本机不起真机实例） | launch+reset | `20261211T02421-aisessions-turn-duration`（空目录，中止在启动阶段） | e3c89f0f1 |
 | 2026-12-11 10:35 | aisessions-turn-duration（F-1211 离线检查） | ✅ 9/9 | offline | `scripts/verify/aisessions-turn-duration/check-legibility-offline.mjs`（红绿对照：旧样式 8 项红 → 新样式 9/9 绿，`loop/red/F-1211-turn-duration-legibility-v2-g2.txt`） | 未提交 |
+| 2026-12-11 12:20 | overview-timeline（N-1211 G2） | ⏭ deferred | offline | 真机台按 nita 指示不跑（本机性能不足）；3 条多段断言已写进 `scripts/verify/overview-timeline/verify.mjs`（timeline-multi-segment / seg-state-classes / unknown-striped）待富余机器或 G7 复核。离线判据：go test agentstatus +2 文件、vitest model 37/37、cache 6/6、tsc 62=基线 | 未提交 |
