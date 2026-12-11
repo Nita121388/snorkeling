@@ -2,7 +2,7 @@
 
 # QUEUE
 
-> 生成于 2026-12-11T00:42:22Z · 真相源 `loop/queue.json`（人/看板经 `bin/queue.mjs` 写）
+> 生成于 2026-12-11T04:30:13Z · 真相源 `loop/queue.json`（人/看板经 `bin/queue.mjs` 写）
 
 | 包 | 优先级 | 类型 | 门 | 门状态 | 运行 | 说明 |
 |---|---|---|---|---|---|---|
@@ -23,9 +23,11 @@
 | `N-1127-perf-w2-1b-entry-chunk-layout` | P0 | bug | 1/1 | clear | released | Wave 2-1b: 入口 chunk 布局——monaco/shiki 脱离入口静态闭包（31.52MB → 10.62MB） |
 | `N-1130-wavesrv-respawn-fix` | P0 | bug | 1/1 | clear | released | wavesrv OOM 自动拉起链路 P0 修复：Node ws error 监听 + 端点/AuthKey/globalWS 重定向 + respawn hook 持久化 + 崩溃取证 |
 | `N-1109-agent-chip-conditional-hook` | P0 | bug | 1/1 | clear | released | Agent 状态 chip 条件调用 hook 导致整窗白屏（React #310） |
+| `F-1211-turn-duration-legibility-v2` | P1 | bug | 1/1 | clear | committed | 轮内时长段条不可读：同色相低透明度 + 4px 高度 → 分色 / 加高 / 段级 title |
 | `F-1210-aisessions-turn-duration-v2` | P1 | feature | 3/3 | clear | committed | AI 会话详情：轮内运行时长段 think/tool/reply/idle + 头部时长三元组 |
 | `N-1105-harness-redproof` | P1 | chore | 0/1 | blocked:g5 | idle | 合规（G5）：not-run |
 | `N-1106-overview-card-actions` | P1 | feature | 3/3 | clear | released | Overview 看板卡片动作：关闭 / 删除（含彻底删除）+ 内联 Tab 组不被误删 |
+| `N-1211-overview-timeline-history-v2` | P1 | feature | 3/3 | clear | committed | Overview 甘特分段失真：后端 per-block 状态环形历史 + 前端 history 接线（G2） |
 | `N-1106-overview-board-motion` | P1 | feature | 3/3 | clear | released | Overview 看板卡片跨列移动动画（FLIP + WAAPI） |
 | `F-1106-agent-card-chip-title` | P1 | feature | 3/3 | clear | queued | Agent 卡片统一：状态 chip 收口 + 运行时长 + 标题编辑 |
 | `N-1105-cleanup-46to22` | P1 | arch | 1/4 | blocked:g2 | idle | 器具（G2）：no-red-proof |
