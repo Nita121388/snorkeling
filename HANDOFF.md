@@ -1,4 +1,28 @@
-# HANDOFF — 接手必读（2026-12-10 更新）
+# HANDOFF — 接手必读（2026-12-11 更新）
+
+## 2026-12-11 上午：两个时间线可读性包已提交（G7 人验待 nita）
+
+nita 反馈两处「看不出状态」→ 建两包按 loop 门链走完，均已 commit：
+
+1. **`F-1211-turn-duration-legibility-v2`**（commit `3c445e0c0`）— 会话详情轮内时长段条：
+   think 蓝(working 45%) / tool 橙(warning 60%) / reply 绿(accent) / idle 斜纹；高度 4→7px、
+   缝 1→2px、**每段自带 title**（kind+时长，think 带 ≈）。v1 判据含真机台 → 按 nita
+   「不要真机验证 本机性能不足」drop 重建 v2，改用离线 `check-legibility-offline.mjs`（9 条，
+   旧样式实测 8 红 → 新样式全绿）。真机 4 条探针已写进 verify.mjs，留 G7 复核。
+   **G7 看什么**：会话详情任一 user 行下方的段条应是**多色**且逐段 hover 有文字；纯问答轮整条为蓝（think）。
+2. **`N-1211-overview-timeline-history-v2`**（commit `c51e80bb0`）— 看板甘特真实分段（G2）：
+   后端 `pkg/agentstatus/history.go`（每块 200 段 / 全局 1MB LRU / jsonl 持久化
+   `agentstatus-history.jsonl` / 只读 RPC `agentstatushistory`）+ 前端 history 接线
+   （缓存 5s 去重、agentstatus 事件 2s debounce、窗口切换失效重取）。
+   **G7 看什么**：时间线视图任一 agent 行在一次「跑完→空闲」循环后出现**≥3 段不同颜色**，
+   段间空洞是斜纹（状态未知）。历史从本版上线时刻开始积累，老会话仍是单色（预期降级）。
+   3 条多段断言已写进 `scripts/verify/overview-timeline/verify.mjs`，待富余机器跑。
+
+**纪律变化**：本机不再起真机验证实例（性能不足）。样式类判据一律用离线脚本或 vitest DOM，
+真机台只在 G7 或富余机器上执行，台账标的 `deferred`。
+
+**环境**：`.tools/go` 之前缺（验证台 generate 步骤挂掉），现已装 go1.25.6 并校验 sha256；
+`powershell -File scripts/use-local-env.ps1` 后可正常 `go test`。
 
 ## 2026-12-10 夜班收尾：0.0.150 已发版（22 assets + 中文 release notes）
 
