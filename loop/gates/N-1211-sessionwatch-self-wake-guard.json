@@ -1,0 +1,6 @@
+{
+  "g2": {
+    "redProof": "真机（wsh 0.14.6-beta.0.snorkeling.0.0.150，win）：订阅 wsh session watch --events state,block-closed,session-created（notify=this，空 selector）→ 本块一轮问答结束（working→idle，期间无其它会话跳变）→ wsh session watch --list --json 返回 {watchid sw_d918454d, state active, delivered:1, dropped:0, notifyfailures:0}——投递目标即订阅者自身块。代码复核：pkg/sessionwatch/source.go handleAgentStatus 无 notify/owner 过滤，deliver.go matchesSession 空 selector 全放行。",
+    "at": "2026-12-11T00:42:14Z"
+  }
+}

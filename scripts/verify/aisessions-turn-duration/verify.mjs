@@ -12,7 +12,7 @@
 // 取数口径：直接 createBlock({view:"aisessions","aisessions:sessionid":…}) 打开真实会话详情
 // （session-detail-card 验证台同款范式），不依赖小组件栏入口。
 //
-// 判据（8 条，机器判定；prd 第 5 条）：
+// 判据（8 条 + F-1211 新增 4 条，机器判定）：
 //   1. 长会话详情每轮有段条（[data-testid=turn-duration-row] ≥1）
 //   2. 单轮段数 ≤60
 //   3. think 段带 ≈ 标注（段条 title 含 ≈ 且存在 think 段）
@@ -21,6 +21,10 @@
 //   6. 切「按日」分页后段条仍在
 //   7. 段条不落后面板渲染（面板出现 → 段条出现 <300ms）
 //   8. 段条与三元组同现同缺 + 全程零未捕获异常
+//   9. 分色：think/tool/reply 两两合成色相差 ≥40°（同色相只差透明度 = 不可辨，F-1211）
+//  10. 段条高度 ≥6px（4px 细线读不出段，F-1211）
+//  11. 段级 title：至少一个已渲染段自带时长 title（F-1211）
+//  12. idle 斜纹与实心段可区分（回归守卫）
 //
 // 退出码：0 全绿 / 1 断言失败 / 2 环境错误（本机会话文件不足 = 环境问题）。
 
@@ -139,6 +143,100 @@ const barsProbe = (blockId) => `(() => {
         })),
     };
 })()`;
+
+// ── F-1211 可读性探针：分色 / 高度 / 段级 title ─────────────────────────────
+//
+// 不依赖「当前数据里恰好有哪些段」：把四类段注入离屏容器读 computed style，
+// 再把 alpha 合成到面板底色上用 canvas 取真实 RGB —— 主题无关，且能区分
+// 「同色相、只差透明度」这种肉眼看不出、字符串比对却会通过的坏样式。
+const legibilityProbe = (blockId) => `(() => {
+    const root = document.querySelector('.block[data-blockid="' + ${JSON.stringify(blockId)} + '"]');
+    if (root == null) return null;
+
+    const host = document.createElement('div');
+    host.setAttribute('data-probe', 'legibility');
+    host.style.cssText = 'position:fixed;left:-9999px;top:0;width:200px;';
+    host.innerHTML =
+        '<div class="turn-duration-row" style="width:200px">' +
+        ['think', 'tool', 'reply', 'idle']
+            .map((k) => '<div class="turn-duration-row__segment turn-duration-row__segment--' + k + '"></div>')
+            .join('') +
+        '</div>';
+    root.appendChild(host);
+
+    const row = host.querySelector('.turn-duration-row');
+    const segs = {};
+    for (const kind of ['think', 'tool', 'reply', 'idle']) {
+        const el = host.querySelector('.turn-duration-row__segment--' + kind);
+        const cs = el == null ? null : getComputedStyle(el);
+        segs[kind] = cs == null ? null : { bg: cs.backgroundColor, bgImage: cs.backgroundImage };
+    }
+    const rowStyle = row == null ? null : getComputedStyle(row);
+    const height = rowStyle == null ? 0 : parseFloat(rowStyle.height) || 0;
+    const gap = rowStyle == null ? 0 : parseFloat(rowStyle.columnGap || rowStyle.gap || '0') || 0;
+
+    // 真机已渲染的段是否各带 title（段级时长可读）
+    const titledSegs = root.querySelectorAll('.turn-duration-row__segment[title]').length;
+    const totalSegs = root.querySelectorAll('.turn-duration-row__segment').length;
+    host.remove();
+
+    // 面板底色（往上找第一个非透明背景），用于把 alpha 合成成「实际看到的颜色」
+    const surface = (() => {
+        let el = root;
+        while (el != null) {
+            const bg = getComputedStyle(el).backgroundColor;
+            if (bg && bg !== 'rgba(0, 0, 0, 0)' && bg !== 'transparent') return bg;
+            el = el.parentElement;
+        }
+        return 'rgb(26, 27, 26)';
+    })();
+    const canvas = document.createElement('canvas');
+    canvas.width = 1;
+    canvas.height = 1;
+    const ctx = canvas.getContext('2d');
+    if (ctx == null) return null;
+    const composite = (color) => {
+        ctx.clearRect(0, 0, 1, 1);
+        ctx.fillStyle = surface;
+        ctx.fillRect(0, 0, 1, 1);
+        ctx.fillStyle = color;
+        ctx.fillRect(0, 0, 1, 1);
+        const d = ctx.getImageData(0, 0, 1, 1).data;
+        return [d[0], d[1], d[2]];
+    };
+    const hueOf = ([r, g, b]) => {
+        const mx = Math.max(r, g, b);
+        const mn = Math.min(r, g, b);
+        const d = mx - mn;
+        if (d === 0) return null;
+        let h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+        h *= 60;
+        return h < 0 ? h + 360 : h;
+    };
+    const rgb = {};
+    const hue = {};
+    for (const kind of ['think', 'tool', 'reply']) {
+        rgb[kind] = segs[kind] == null ? null : composite(segs[kind].bg);
+        hue[kind] = rgb[kind] == null ? null : hueOf(rgb[kind]);
+    }
+    return {
+        height,
+        gap,
+        rgb,
+        hue,
+        titledSegs,
+        totalSegs,
+        idleBgImage: segs.idle == null ? '' : segs.idle.bgImage,
+        thinkBgImage: segs.think == null ? '' : segs.think.bgImage,
+    };
+})()`;
+
+/** 色相环形距离（0..180）。任一侧灰（无饱和度）返回 null。 */
+function hueGap(a, b) {
+  if (a == null || b == null) return null;
+  const d = Math.abs(a - b) % 360;
+  return d > 180 ? 360 - d : d;
+}
 
 function parseDurationMs(text) {
   const value = String(text).trim();
@@ -420,8 +518,8 @@ try {
   if (bars.length === 0) {
     reporter.finish({
       skipped: [
-        "判据 1-6：选中会话无段条（可能全缺 timestamp 或会话无多轮）",
-        "判据 7-8：同上不可测",
+        "判据 1-8 + F-1211 四条：选中会话无段条（可能全缺 timestamp 或会话无多轮）",
+        "判据 7-12：同上不可测",
       ],
       cleanup: () => {
         client.close?.();
@@ -507,6 +605,43 @@ try {
     reporter.check("bars-follow-pane-under-300ms", true, "无法同帧采样（首条段条与首条 user 行不同视口），记 skipped");
   } else {
     reporter.check("bars-follow-pane-under-300ms", firstFrameMs < 300, `row→bar ${firstFrameMs}ms（同帧挂载）`);
+  }
+
+  // ⑨–⑫ F-1211 段条可读性（分色 / 高度 / 段级 title / idle 斜纹）
+  const legibility = await client.evaluate(legibilityProbe(blockId));
+  if (legibility == null) {
+    reporter.check("seg-hue-distinct", false, "可读性探针不可用（canvas 或块根节点取不到）");
+    reporter.check("bar-height-readable", false, "可读性探针不可用");
+    reporter.check("segment-title-present", false, "可读性探针不可用");
+    reporter.check("idle-striped-vs-solid", false, "可读性探针不可用");
+  } else {
+    const pairs = [
+      ["think", "tool"],
+      ["think", "reply"],
+      ["tool", "reply"],
+    ];
+    const gaps = pairs.map(([a, b]) => [a, b, hueGap(legibility.hue[a], legibility.hue[b])]);
+    const minGap = Math.min(...gaps.map(([, , g]) => (g == null ? 0 : g)));
+    reporter.check(
+      "seg-hue-distinct",
+      minGap >= 40,
+      `rgb=${JSON.stringify(legibility.rgb)} hue=${JSON.stringify(legibility.hue)} minGap=${minGap.toFixed(1)}°（要求 ≥40°）`
+    );
+    reporter.check(
+      "bar-height-readable",
+      legibility.height >= 6,
+      `height=${legibility.height}px gap=${legibility.gap}px（要求 ≥6px）`
+    );
+    reporter.check(
+      "segment-title-present",
+      legibility.titledSegs >= 1,
+      `titledSegs=${legibility.titledSegs}/${legibility.totalSegs}（要求 ≥1；段级时长可读）`
+    );
+    reporter.check(
+      "idle-striped-vs-solid",
+      legibility.idleBgImage.includes("gradient") && !legibility.thinkBgImage.includes("gradient"),
+      `idle=${legibility.idleBgImage.slice(0, 40)} think=${legibility.thinkBgImage.slice(0, 40)}`
+    );
   }
 
   // ⑧ 段条与三元组同现同缺（会话级：用滚动累计的段条数，不看停位视口）+ 零未捕获异常

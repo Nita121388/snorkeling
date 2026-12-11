@@ -70,6 +70,12 @@ export function TurnDurationRow({ segments, className }: TurnDurationRowProps) {
         const prefix = kind === "think" ? t("aisessions:turnDuration.estimated") : "";
         return `${prefix}${t(segmentLabelKey(kind))} ${formatDuration(aggregate.get(kind) ?? 0)}`;
     };
+    // F-1211：hover 信息下沉到每一段——否则用户只能看到整条一个聚合 title，
+    // 而 7px 高的条本身读不出「哪段是思考、哪段是工具」。
+    const segmentTitle = (segment: TurnSegment) => {
+        const prefix = segment.kind === "think" ? t("aisessions:turnDuration.estimated") : "";
+        return `${prefix}${t(segmentLabelKey(segment.kind))} ${formatDuration(segment.toMs - segment.fromMs)}`;
+    };
     const titleParts = ([...aggregate.keys()] as TurnSegmentKind[]).map(label);
     const title = titleParts.join(" · ");
 
@@ -86,6 +92,8 @@ export function TurnDurationRow({ segments, className }: TurnDurationRowProps) {
                     key={`${segment.seqStart}-${segment.seqEnd}-${segment.kind}`}
                     className={cn("turn-duration-row__segment", segmentClassName(segment.kind))}
                     style={{ width: `${fraction * 100}%` }}
+                    title={segmentTitle(segment)}
+                    aria-hidden="true"
                 />
             ))}
         </div>

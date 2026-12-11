@@ -2,7 +2,7 @@
 
 # 工作项索引
 
-> 生成于 2026-12-10T08:16:29Z · 真相源 `loop/items/*.md`（人写）+ `loop/gates.json`（机器写）
+> 生成于 2026-12-11T00:42:22Z · 真相源 `loop/items/*.md`（人写）+ `loop/gates.json`（机器写）
 
 ## P0（17）
 
@@ -24,7 +24,7 @@
 - [x] `N-1130-wavesrv-respawn-fix` — wavesrv OOM 自动拉起链路 P0 修复：Node ws error 监听 + 端点/AuthKey/globalWS 重定向 + respawn hook 持久化 + 崩溃取证 · bug · self · 门已清
 - [x] `N-1109-agent-chip-conditional-hook` — Agent 状态 chip 条件调用 hook 导致整窗白屏（React #310） · bug · self · 门已清
 
-## P1（79）
+## P1（80）
 
 - [ ] `F-1210-aisessions-turn-duration-v2` — AI 会话详情：轮内运行时长段 think/tool/reply/idle + 头部时长三元组 · feature · self · 门已清
 - [ ] `N-1105-harness-redproof` — 既有 4 个 harness 登记 red_proof · chore · internal · 合规（G5）待办
@@ -33,7 +33,8 @@
 - [ ] `F-1106-agent-card-chip-title` — Agent 卡片统一：状态 chip 收口 + 运行时长 + 标题编辑 · feature · self · 门已清
 - [ ] `N-1105-cleanup-46to22` — 清账：活跃任务 46 → ≤22（归档清单须人工过） · arch · internal · 器具（G2）待办
 - [x] `F-1106-move-block-tab-menu` — Move Block to Tab：菜单 4→1 条 + 弹窗内新建 / 每行双图标动作 · feature · self · 合规（G5）待办
-- [ ] `N-1210-sessionwatch-core` — session watch P0：进程级事件订阅注册表（租约 TTL / 幂等取消 / 三层死亡回收 / wsh agent send 唤醒 / state+block-closed+session-created 三类事件） · feature · internal · 门已清
+- [ ] `N-1210-sessionwatch-core` — session watch P0：进程级事件订阅注册表（租约 TTL / 幂等取消 / 三层死亡回收 / wsh agent send 唤醒 / state+block-closed+session-created 三类事件） · feature · internal · 需求（G1）待办
+- [ ] `N-1211-sessionwatch-self-wake-guard` — session watch 自身事件回灌：订阅者块自己的状态跳变会投递给订阅者自身（巡检模式自唤醒闭环） · bug · internal · 门已清
 - [x] `N-1124-agentsend-false-fail` — Overview 发送已成功却显示发送失败（客户端超时预算 + 超时误映射 + 重复投递） · bug · internal · 门已清
 - [ ] `N-1209-perf-tabswitch-main-fastpath` — Tab 切换卡顿 Pack 1：主进程本地 wavesrv 直连 + 热切即时上屏 + Go SetActiveTab 去冗余 + 开启冷切队列解耦 · bug · internal · 门已清
 - [ ] `F-1205-newtab-visible` — Overview 新建 Tab 立即标记「本次已打开」：不激活也在 Tab 栏与 Overview 可见 · fix-small · self · 门已清

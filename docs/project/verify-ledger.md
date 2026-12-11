@@ -779,3 +779,7 @@
 | 2026-12-10 16:44 | aisessions-turn-duration | ❌ 5/9 | launch+reset | `20261210T16424-aisessions-turn-duration` | fc27e4c68 |
 | 2026-12-10 16:46 | aisessions-turn-duration | ❌ fatal（未跑） | attach | `20261210T16463-aisessions-turn-duration` | fc27e4c68 |
 | 2026-12-10 16:48 | aisessions-turn-duration | ✅ 9/9 | launch+reset | `20261210T16465-aisessions-turn-duration` | fc27e4c68 |
+| 2026-12-11 01:58 | aisessions-turn-duration | ❌ fatal（未跑） | launch+reset | `20261211T01584-aisessions-turn-duration` | e3c89f0f1 |
+| 2026-12-11 01:59 | aisessions-turn-duration | ❌ fatal（未跑） | launch+reset | `20261211T01594-aisessions-turn-duration` | e3c89f0f1 |
+| 2026-12-11 10:42 | aisessions-turn-duration | ❌ fatal（未跑：启动器 generate 需 go，装好 go 后重跑仍被中止，run 目录为空；nita 指示本机不起真机实例） | launch+reset | `20261211T02421-aisessions-turn-duration`（空目录，中止在启动阶段） | e3c89f0f1 |
+| 2026-12-11 10:35 | aisessions-turn-duration（F-1211 离线检查） | ✅ 9/9 | offline | `scripts/verify/aisessions-turn-duration/check-legibility-offline.mjs`（红绿对照：旧样式 8 项红 → 新样式 9/9 绿，`loop/red/F-1211-turn-duration-legibility-v2-g2.txt`） | 未提交 |

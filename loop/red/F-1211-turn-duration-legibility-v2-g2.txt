@@ -1,0 +1,12 @@
+FAIL  think-uses-working-color-token — think 段必须用 --agent-working-color（蓝，模型往返）
+FAIL  tool-uses-warning-color-token — tool 段必须用 --warning-color（橙，外部执行）
+PASS  reply-uses-accent-color-token — reply 段必须用 --accent-color（绿，产出）
+PASS  idle-uses-striped-gradient — idle 段必须用斜纹（与实心段可区分）
+FAIL  bar-height-7px — height=4px（要求 7px）
+FAIL  segment-gap-2px — gap=1px（要求 2px）
+FAIL  segment-tool-token-resolve — --text-secondary 在 theme.scss 解析失败：null
+FAIL  hue-gap-think-tool — 合成色相差 n/a°（要求 ≥40°）
+FAIL  hue-gap-think-reply — 合成色相差 0.1°（要求 ≥40°）
+FAIL  hue-gap-tool-reply — 合成色相差 n/a°（要求 ≥40°）
+
+8 项失败

@@ -1,0 +1,12 @@
+{
+  "g1": {
+    "at": "2026-12-11T03:10:16Z",
+    "by": "nita",
+    "verdict": "confirmed",
+    "prdHash": "c5b28696eaac"
+  },
+  "g2": {
+    "redProof": "loop/red/F-1211-turn-duration-legibility-v2-g2.txt → 旧样式（HEAD）实测 8 项红：think/tool token 绑定错（think 用了 accent 同色相）+ height 4px + gap 1px + hue-gap-think-reply 0.1°（= nita 截图的「整条一个绿」）+ tool token 解析失败；新样式 9/9 全绿 @ 2026-12-11",
+    "at": "2026-12-11T02:56:52Z"
+  }
+}
