@@ -21,6 +21,13 @@ const num = async (sel) => Number((await p.textContent(sel)).trim());
 const n = (sel) => p.locator(sel).count();
 
 console.log("\n[1] 骨架");
+// 产品默认简单档：先锁默认态（切档前断言），再切数据档跑功能回归（原 26 项断言零改动）
+ok("默认档 = 简单（body.simple 且 #emode-data 未激活）",
+  (await p.evaluate(() => document.body.classList.contains("simple"))) &&
+  !(await p.evaluate(() => document.getElementById("emode-data").classList.contains("on"))));
+ok("简单档隐藏技术面（.eschema / .vtypebar / #eagent 不可见）",
+  !(await p.isVisible(".eschema")) && !(await p.isVisible(".vtypebar")) && !(await p.isVisible("#eagent")));
+await p.click("#emode-data"); await p.waitForTimeout(120);   // 功能回归全部在数据档跑
 ok("schema 字段", (await n("#efields .fieldrow")) >= 6, await n("#efields .fieldrow"));
 ok("实体类型", (await n("#etypes .etype")) === 8, await n("#etypes .etype"));
 ok("视图预设", (await n("#evchips .vchip")) === 4, await n("#evchips .vchip"));

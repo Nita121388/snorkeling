@@ -59,6 +59,36 @@
   .winbar .tool { border: none; background: none; color: var(--sub); font-size: 12px; }
   .winbar .tool:hover { color: var(--accent); }
   .winbar .wtag { font-size: 10.5px; color: var(--faint); margin-left: 8px; }
+  /* 视角开关：简单（默认）/ 数据 —— 渲染代码只有一套，这里只管显隐 */
+  .winbar .seg { margin-left: auto; display: inline-flex; border: 1px solid var(--line);
+    border-radius: 8px; overflow: hidden; background: var(--card); }
+  .winbar .seg button { border: none; background: none; padding: 3px 12px; font-size: 11.5px; color: var(--sub); }
+  .winbar .seg button.on { background: var(--accent-15); color: var(--accent); font-weight: 600; }
+  .winbar .seg button:hover:not(.on) { color: var(--ink); }
+  /* 简单档：技术面收掉（DOM 仍在文档里，probe 与回归照旧可寻址） */
+  body.simple .eschema, body.simple .vtypebar, body.simple .eproof,
+  body.simple .wtag, body.simple .viewbar .vlabel, body.simple .vchip .vt { display: none; }
+  /* 技术词全藏：schema 内部名（回合/版本/路径/AI 生成）、字段类型字形、引用 chip、裁定 chip */
+  body.simple table.etbl th .ty,
+  body.simple table.etbl th[data-key="turn"], body.simple table.etbl td[data-k="turn"],
+  body.simple table.etbl th[data-key="rev"],  body.simple table.etbl td[data-k="rev"],
+  body.simple table.etbl th[data-key="ai"],   body.simple table.etbl td[data-k="ai"],
+  body.simple table.etbl th[data-key="path"], body.simple table.etbl td[data-k="path"],
+  body.simple .revb, body.simple .refchip, body.simple .dchip { display: none; }
+  /* 双文案：同一节点两个 span，按档位取一句（不是两套渲染） */
+  body.simple .tech { display: none; }
+  body:not(.simple) .simp { display: none; }
+  /* 看板卡的人话摘要、动作回执：只给简单档；数据档保持原信息密度 */
+  body:not(.simple) .ekcard .hsum, body:not(.simple) .receipt { display: none; }
+  /* 简单档表格：摘要读得完（换行）、动作一行不折；主表格不受紧凑表 110px 上限约束（那是并排投影的密度） */
+  body.simple table.etbl.dbtbl td { max-width: none; }
+  body.simple table.etbl.dbtbl td[data-k="sum"] { max-width: 250px; white-space: normal; line-height: 1.4; }
+  body.simple table.etbl.dbtbl td[data-k="tags"] { white-space: normal; }
+  body.simple table.etbl.dbtbl td.acts-cell .acts2 { flex-wrap: nowrap; }
+  /* 动作回执：写进记录、常驻可见（不再静默 done） */
+  .receipt { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--ok);
+    background: var(--ok-15); border-radius: 5px; padding: 1px 7px; margin-left: 5px; }
+  .receipt.no { color: var(--err); background: #FDF7F6; }
 
   /* ── 通用：左栏 / 面板 ── */
   .winbody { flex: 1; display: flex; min-height: 0; }
@@ -607,7 +637,7 @@
   footer { max-width: 1180px; margin: 18px auto; padding: 0 20px; color: var(--faint); font-size: 11px; }
 </style>
 </head>
-<body>
+<body class="simple">
 
 <header><div class="hwrap">
   <h1>消息中枢<small>数据驱动 · schema + 视图 + 动作 · 2026-12-12</small></h1>
@@ -618,8 +648,12 @@
 <!-- ═══════════════ 方案 E：数据驱动 ═══════════════ -->
 <section id="vE">
   <div class="stage"><div class="window">
-    <div class="winbar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><b>消息中枢</b>
-      <span class="wtag">界面 = f(数据, schema) · 动作 = f(类型, 状态)</span></div>
+    <div class="winbar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><b id="wtitle">今天要你动手的事（0）</b>
+      <span class="wtag">界面 = f(数据, schema) · 动作 = f(类型, 状态)</span>
+      <span class="seg" id="emodeseg">
+        <button id="emode-simple" data-mode="simple" class="on" title="只看要你动手的事">简单</button>
+        <button id="emode-data" data-mode="data" title="看 schema / 视图类型 / 投影这些技术面">数据</button>
+      </span></div>
     <div class="edrive">
       <aside class="eschema">
         <h5>SCHEMA · 字段定义</h5>
@@ -664,8 +698,9 @@
         </div>
         <div class="acthint" id="eacthint">
           <span class="hintdef" id="ehintdefault">
-            <span>⚡ 待批 <b id="epending">0</b> 条 · 动作由「类型+状态」决定，在表格行尾 / 看板卡底 / 时间流条目上都能直接批</span>
-            <button class="go" id="egotable">切到表格看全部操作</button>
+            <span class="tech">⚡ 待批 <b id="epending">0</b> 条 · 动作由「类型+状态」决定，在表格行尾 / 看板卡底 / 时间流条目上都能直接批</span>
+            <span class="simp">有 <b id="ependings">0</b> 件事等你定，每件下面都有按钮，点一下就好</span>
+            <button class="go" id="egotable"><span class="tech">切到表格看全部操作</span><span class="simp">看全部</span></button>
           </span>
           <span class="hintsel" id="ehintsel" hidden>
             已选 <b id="eseln">0</b> 条
@@ -998,6 +1033,23 @@
 
   var curType = "table";   // 当前形态；"__par" = 三投影并排
 
+  // ── 视角开关：简单（默认）/ 数据 ──
+  // 关键：不改渲染代码，只切 <body class="simple"> 让 CSS 决定显隐；renderAll 一套跑两档。
+  var MODE = document.body.classList.contains("simple") ? "simple" : "data";
+  function setMode(m) {
+    MODE = (m === "data") ? "data" : "simple";
+    document.body.classList.toggle("simple", MODE === "simple");
+    ["simple", "data"].forEach(function (k) {
+      var b = document.getElementById("emode-" + k);
+      if (b) b.classList.toggle("on", k === MODE);
+    });
+    renderAll();
+  }
+  ["simple", "data"].forEach(function (k) {
+    var b = document.getElementById("emode-" + k);
+    if (b) b.addEventListener("click", function () { setMode(k); });
+  });
+
   var RECORDS = [
     { id: "r1", name: "⚡ 写入 lessons",        type: "提议",   src: "steward",  status: "pending", time: "09:03", sum: "GOMEMLIMIT 要在 spawn 前设",
       rev: 7, turn: "t-8781", tags: ["阈值", "基础设施"], ai: true },
@@ -1039,13 +1091,18 @@
     var hit = SCHEMA.types.filter(function (x) { return x.key === t; })[0];
     return hit ? hit.color : "#9AA3AD";
   }
+  // 简单档人话：类型名直译（派发门 = 卡住了）；数据档保留字面类型（adapter 注册名）
+  var TYPE_SIMPLE_LABEL = { "派发门": "卡住了" };
+  function typeLabel(t) { return (MODE === "simple" && TYPE_SIMPLE_LABEL[t]) ? TYPE_SIMPLE_LABEL[t] : t; }
   function pill(t) {
     var c = typeColor(t);
-    return '<span style="font-size:10px;color:' + c + ';background:' + c + '1A;border-radius:4px;padding:0 5px">' + t + '</span>';
+    return '<span style="font-size:10px;color:' + c + ';background:' + c + '1A;border-radius:4px;padding:0 5px">' +
+      typeLabel(t) + '</span>';
   }
   function stDot(st) {
     var c = st === "pending" ? "#C9861C" : st === "doing" ? "#4A6BC4" : st === "done" ? "#1F9D84" : st === "edit" ? "#7A57C4" : "#9AA3AD";
-    return '<span style="font-size:10.5px;color:' + c + '"><i style="display:inline-block;width:6px;height:6px;border-radius:50%;background:' + c + ';margin-right:4px"></i>' + STATUS_LABEL[st] + '</span>';
+    var lbl = (MODE === "simple" && st === "read") ? "已看过" : STATUS_LABEL[st];
+    return '<span style="font-size:10.5px;color:' + c + '"><i style="display:inline-block;width:6px;height:6px;border-radius:50%;background:' + c + ';margin-right:4px"></i>' + lbl + '</span>';
   }
   // 属性值进 HTML/属性前的转义（分组名 / 筛选值都来自数据）
   function esc(s) {
@@ -1080,6 +1137,51 @@
     return v ? '<span style="color:var(--ok)" title="是">✓</span>' : '<span class="tdim" title="否">—</span>';
   }
   var ACT_LABEL = { approve: "同意", reject: "拒绝", edit: "改后批", dismiss: "已处理", markread: "已读", goto: "跳终端", open: "打开", reply: "回复" };
+  // 简单档动作文案：同一套 ACTIONS，只换显示词（键 / 事件 / 逻辑零改动）
+  var ACT_SIMPLE_LABEL = { goto: "允许", dismiss: "不允许" };
+  function actLabel(a) { return (MODE === "simple" && ACT_SIMPLE_LABEL[a.key]) || a.label; }
+  // 简单档 sum 人话模板：把「派发门 / waiting_user」这类术语翻译成场景句
+  var TYPE_SIMPLE_SUM = {
+    "派发门": function (r) { return (r.src || "它") + " 在等你决定：" + deJargon(r.sum || r.name); },
+    "提议":   function (r) { return (r.src || "它") + " 想改一个设置，等你点头：" + (r.sum || r.name); },
+    "消息":   function (r) { return (r.src || "它") + " 给 " + ((r._msg && r._msg.to) || "同事") + " 留了话：" + (r.sum || r.name); }
+  };
+  function humanSum(r) {
+    if (MODE !== "simple") return (r.sum == null ? "" : String(r.sum));
+    var f = TYPE_SIMPLE_SUM[r.type];
+    return f ? f(r) : (r.sum == null ? "" : String(r.sum));
+  }
+  // 简单档杂词清洗：名字 / 摘要里的英文状态词 → 人话
+  var JARGON = { "waiting_user": "它在终端里停住了", "blocked": "卡住了", "，文本已存队列": "" };
+  function deJargon(s) {
+    s = String(s == null ? "" : s);
+    Object.keys(JARGON).forEach(function (k) { s = s.split(k).join(JARGON[k]); });
+    return s;
+  }
+  function humanName(r) {
+    var n = String(r.name == null ? "" : r.name);
+    if (MODE !== "simple") return n;
+    if (r.type === "派发门") n = n.replace(/^⏸?\s*派发门\s*·?\s*/, "⏸ ");
+    return deJargon(n);
+  }
+  // 动作回执：写进记录本身，常驻可见（不再静默 done）；数据档已有 dchip，所以 receipt 只在简单档显示
+  function receiptText(r) {
+    if (!r || !r.decided) return "";
+    var d = r.decided, src = r.src || "它";
+    switch (d.act) {
+      case "goto":     return "✓ 已放行 · " + src + " 继续跑了";
+      case "dismiss":  return "✕ 没放行 · " + src + " 会停在这里";
+      case "approve":  return "✓ 已同意";
+      case "reject":   return "✕ 已拒绝";
+      case "edit":     return "✎ 改完后同意了";
+      case "markread": return "✓ 已读";
+    }
+    return "";
+  }
+  function receiptHTML(r) {
+    var t = receiptText(r); if (!t) return "";
+    return '<span class="receipt' + (t.charAt(0) === "✕" ? " no" : "") + '">' + t + '</span>';
+  }
   function decidedHTML(r) {
     if (!r || !r.decided) return "";
     var d = r.decided, ic = d.act === "reject" ? "✕" : d.act === "edit" ? "✎" : "✓";
@@ -1092,7 +1194,7 @@
     switch (f.type) {
       case "select":
         if (f.key === "type") return pill(r.type);
-        if (f.key === "status") return stDot(r.status) + decidedHTML(r);
+        if (f.key === "status") return stDot(r.status) + decidedHTML(r) + receiptHTML(r);
         return v === undefined || v === null ? "" : String(v);
       case "person":      return personHTML(v);
       case "relation":    return relationHTML(v, f.target || "记录");
@@ -1100,6 +1202,10 @@
       case "number":      return numberHTML(v, f.key);
       case "bool":        return boolHTML(v);
       case "date":        return v ? '<span class="tdim">' + v + '</span>' : "";
+      case "text":
+        if (f.key === "sum") { var s = humanSum(r); return s === "" ? "" : String(s); }
+        if (f.key === "name") return humanName(r);
+        return v === undefined || v === null || v === "" ? "" : String(v);
       default:            return v === undefined || v === null || v === "" ? "" : String(v);
     }
   }
@@ -1117,7 +1223,7 @@
     var el = document.getElementById("elist"); if (!el) return;
     el.innerHTML = viewRecords(currentView()).map(function (r) {
       return '<div class="erow' + (r.id === flashId ? " newflash" : "") + (refFocus && r.turn === refFocus ? " reflit" : "") + '">' + pill(r.type) +
-        '<span class="nm">' + r.name + '</span>' + stDot(r.status) + actionsHTML(r, true) + '</div>';
+        '<span class="nm">' + humanName(r) + '</span>' + stDot(r.status) + actionsHTML(r, true) + '</div>';
     }).join("");
   }
   // 投影 ②：表格（表头由 schema 生成）
@@ -1127,7 +1233,7 @@
     var head = '<tr><th>名称</th><th>类型</th><th>状态</th><th>操作</th></tr>';
     var body = viewRecords(currentView()).map(function (r) {
       return '<tr class="' + (r.id === flashId ? " newflash" : "") + '">' +
-        '<td>' + r.name + '</td><td>' + pill(r.type) + '</td><td>' + stDot(r.status) + '</td>' +
+        '<td>' + humanName(r) + '</td><td>' + pill(r.type) + '</td><td>' + stDot(r.status) + '</td>' +
         '<td class="acts-cell">' + (actionsHTML(r, true) || '<span style="color:#C4CBD2;font-size:9px">—</span>') + '</td></tr>';
     }).join("");
     el.innerHTML = '<table class="etbl"><thead>' + head + '</thead><tbody>' + body + '</tbody></table>';
@@ -1142,9 +1248,10 @@
       var rs = base.filter(function (r) { return r.status === c[0]; });
       return '<div class="ecol"><h6>' + c[1] + ' ' + rs.length + '</h6>' + rs.map(function (r) {
         return '<div class="ekcard' + (r.id === flashId ? " newflash" : "") + (refFocus && r.turn === refFocus ? " reflit" : "") + '">' + pill(r.type) +
-          '<div class="nm" style="margin-top:2px">' + r.name + '</div>' +
+          '<div class="nm" style="margin-top:2px">' + humanName(r) + '</div>' +
+          '<div class="hsum" style="margin-top:2px;font-size:11px;color:var(--sub)">' + humanSum(r) + '</div>' +
           personHTML(r.src) + '<span class="revb" style="margin-left:4px">r' + r.rev + '</span>' +
-          (r.decided ? '<div style="margin-top:2px">' + decidedHTML(r) + '</div>' : "") +
+          (r.decided ? '<div style="margin-top:2px">' + decidedHTML(r) + receiptHTML(r) + '</div>' : "") +
           actionsHTML(r, true) + '</div>';
       }).join("") + '</div>';
     }).join("") + '</div>';
@@ -1156,8 +1263,14 @@
     var sv = document.getElementById("evsolo"); if (sv) sv.hidden = !solo;
     renderList(); renderTable(); renderBoard(); renderSolo();
     renderSelBar();
+    var pendN = RECORDS.filter(function (r) { return r.status === "pending"; }).length;
     var pend = document.getElementById("epending");
-    if (pend) pend.textContent = RECORDS.filter(function (r) { return r.status === "pending"; }).length;
+    if (pend) pend.textContent = pendN;
+    var pend2 = document.getElementById("ependings");
+    if (pend2) pend2.textContent = pendN;
+    // winbar 标题跟档位走：简单档说人话（动态 N），数据档留原名
+    var wt = document.getElementById("wtitle");
+    if (wt) wt.textContent = MODE === "simple" ? "今天要你动手的事（" + pendN + "）" : "消息中枢";
     var v = currentView(), n = viewRecords(v).length;
     var c = document.getElementById("ecount"); if (c) c.textContent = n;
     var note = document.getElementById("eviewnote");
@@ -1576,7 +1689,7 @@
     if (!list.length) return "";
     return '<span class="acts2" data-act-for="' + rec.id + '">' + list.map(function (a) {
       return '<button class="' + (a.primary ? "primary" : "") + '" data-act="' + a.key +
-        '" data-rec="' + rec.id + '" data-rev="' + (rec.rev || 1) + '">' + a.label + '</button>';
+        '" data-rec="' + rec.id + '" data-rev="' + (rec.rev || 1) + '">' + actLabel(a) + '</button>';
     }).join("") + '</span>';
   }
   // 变更通知条：rev 冲突（warn）/ schema 变更（info）
@@ -1673,10 +1786,15 @@
   // 空状态：表格 / 看板 / 时间流等任何形态都走同一块
   function emptyHTML() {
     var v = currentView();
+    var title = MODE === "simple" ? "这里现在是空的" : "没有符合条件的记录";
+    var sub = MODE === "simple"
+      ? "换个条件再试，或者把筛选清空"
+      : "视图「" + esc(v.name) + "」的 " + v.filters.length + " 条筛选条件未命中任何记录";
+    var btn = MODE === "simple" ? "清空筛选" : "清除筛选";
     return '<div class="empty"><div class="eic">🗂</div>' +
-      '<div class="etitle">没有符合条件的记录</div>' +
-      '<div class="esub">视图「' + esc(v.name) + '」的 ' + v.filters.length + ' 条筛选条件未命中任何记录</div>' +
-      '<button class="ebtn" id="eclrfilt">清除筛选</button></div>';
+      '<div class="etitle">' + title + '</div>' +
+      '<div class="esub">' + sub + '</div>' +
+      '<button class="ebtn" id="eclrfilt">' + btn + '</button></div>';
   }
   // 批量动作：循环调 runAction（同一个函数、同一套 rev 冲突 + 幂等）
   function bulkAction(act) {
@@ -1712,7 +1830,7 @@
     function rowHTML(r) {
       return '<tr' + rowClass(r) + '><td class="cbt"><input type="checkbox" data-sel="' + r.id + '"' +
         (selectedIds[r.id] ? " checked" : "") + '></td>' + cols.map(function (f) {
-        return '<td' + (f.type === "number" ? ' class="num"' : "") + '>' + cellHTML(f, r) + '</td>';
+        return '<td data-k="' + f.key + '"' + (f.type === "number" ? ' class="num"' : "") + '>' + cellHTML(f, r) + '</td>';
       }).join("") + '<td class="acts-cell">' + (actionsHTML(r) || '<span style="color:#C4CBD2;font-size:10px">—</span>') + '</td></tr>';
     }
     var body = "";
@@ -1858,7 +1976,7 @@
   document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeThMenu(); });
   function renderAsList(rs) {
     return rs.map(function (r) {
-      return '<div class="erow"' + (refFocus && r.turn === refFocus ? ' style="box-shadow:inset 0 0 0 2px var(--accent)"' : "") + '>' + pill(r.type) + '<span class="nm">' + r.name + '</span>' +
+      return '<div class="erow"' + (refFocus && r.turn === refFocus ? ' style="box-shadow:inset 0 0 0 2px var(--accent)"' : "") + '>' + pill(r.type) + '<span class="nm">' + humanName(r) + '</span>' +
         personHTML(r.src) + relationHTML(r.turn, "turnid") + stDot(r.status) +
         actionsHTML(r) + '</div>';
     }).join("");
@@ -1870,9 +1988,10 @@
       return '<div class="ecol"><h6>' + c[1] + '<span class="cnt">' + g.length + '</span></h6>' +
         g.map(function (r) {
           return '<div class="ekcard' + (refFocus && r.turn === refFocus ? " reflit" : "") + '">' + pill(r.type) +
-            '<div class="nm" style="margin-top:2px">' + r.name + '</div>' +
+            '<div class="nm" style="margin-top:2px">' + humanName(r) + '</div>' +
+            '<div class="hsum" style="margin-top:2px;font-size:11px;color:var(--sub)">' + humanSum(r) + '</div>' +
             personHTML(r.src) + '<span class="revb" style="margin-left:4px">r' + r.rev + '</span>' +
-            (r.decided ? '<div style="margin-top:2px">' + decidedHTML(r) + '</div>' : "") +
+            (r.decided ? '<div style="margin-top:2px">' + decidedHTML(r) + receiptHTML(r) + '</div>' : "") +
             actionsHTML(r, true) + '</div>';
         }).join("") + '</div>';
     }).join("") + '</div>';
@@ -1924,7 +2043,7 @@
     var sorted = rs.slice().sort(function (a, b) { return (a.date + a.time).localeCompare(b.date + b.time); });
     return '<div class="vtl">' + sorted.map(function (r) {
       return '<div class="row2"><span class="tm">' + r.time + '</span>' + pill(r.type) +
-        '<span style="font-weight:600;font-size:12px">' + r.name + '</span>' +
+        '<span style="font-weight:600;font-size:12px">' + humanName(r) + '</span>' +
         '<span style="color:#9AA3AD;font-size:10.5px;margin-left:auto">' + r.date + '</span></div>';
     }).join("") + '</div>';
   }
@@ -1932,7 +2051,7 @@
     var ICON = { "提议": "⚡", "派发门": "⏸", "汇报": "📰", "运行": "✅", "记忆": "📓", "笔记": "🗒", "常用文本": "📚", "消息": "✉" };
     return '<div class="vgal">' + rs.map(function (r) {
       return '<div class="gcard"><div class="cov">' + (ICON[r.type] || "📄") + '</div>' +
-        '<div class="gt">' + r.name + '</div>' +
+        '<div class="gt">' + humanName(r) + '</div>' +
         '<div style="color:#9AA3AD;font-size:10px">' + r.src + '</div></div>';
     }).join("") + '</div>';
   }
@@ -1950,7 +2069,7 @@
         '<div class="fbody"><div class="ftop"><span class="fwho">' + r.src + '</span>' + pill(r.type) +
         relationHTML(r.turn, "turnid") +
         '<span class="ftm">' + r.time + '</span></div>' +
-        '<div class="ftxt">' + (r.sum || r.name) + '</div>' + decidedHTML(r) + actionsHTML(r) + '</div></div>';
+        '<div class="ftxt">' + (humanSum(r) || humanName(r)) + '</div>' + decidedHTML(r) + actionsHTML(r) + receiptHTML(r) + '</div></div>';
     });
     return html + '</div>';
   }
@@ -2052,7 +2171,9 @@
     var t = VIEW_TYPES.filter(function (x) { return x.key === curType; })[0];
     if (!t) { solo.hidden = true; views.hidden = false; return; }
     var rs = viewRecords(currentView());
-    document.getElementById("evsoloname").textContent = t.icon + " " + t.label + " 视图 · " + rs.length + " 条记录";
+    document.getElementById("evsoloname").textContent = MODE === "simple"
+      ? t.icon + " " + t.label + " · " + rs.length + " 条"
+      : t.icon + " " + t.label + " 视图 · " + rs.length + " 条记录";
     var note = document.getElementById("evsolonote");
     note.textContent = t.ok ? "" : "⚠ 预留形态：schema 缺字段 " + t.needKey + "，以下为近似渲染";
     var body = document.getElementById("evsolobody");
