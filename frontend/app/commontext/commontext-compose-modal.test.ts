@@ -243,7 +243,10 @@ describe("CommonTextComposeModal hook order", () => {
         expect(filteredMemo).toContain("computeFilteredItems(state, baseItems, state.searchText, state.searchCaret)");
         expect(filteredMemo).not.toContain("state.editorCaret");
         expect(source).toContain("pendingSearchRef.current = { text, caret, revision: caretContextSignature(text, caret) };");
-        expect(source).toContain("searchCommitTimerRef.current = window.setTimeout(() => {");
+        // 排版无关：这一句在 2026-12 的格式化里被拆成多行，行为未变（2026-12-12 复测发现
+        // 单行字面量断言因此常红）。用正则锚“清 timer 后立刻续一个 setTimeout( () => {”，
+        // 守卫意图不变：pending 搜索靠一个定时器提交。
+        expect(source).toMatch(/searchCommitTimerRef\.current = window\.setTimeout\(\s*\(\) => \{/);
         expect(source).toContain("const SEARCH_COMMIT_DEBOUNCE_MS = 80;");
         // flushSearch：清 timer → commit pending → 用 pending 快照同步算出新列表并返回，
         // 是 Enter / 行内插入的唯一消费列表来源。

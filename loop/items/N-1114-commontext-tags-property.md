@@ -43,3 +43,4 @@ feature: commontext-tags
   property-grid-six-rows 并补 tags 浮层 9 条断言，修复后补跑（台账已记 skipped）。
 
 - 2026-12-12（交卷复核）：同上：commontext 套件被同一既有红污染（compose-modal 源文本断言），本包暂不交卷。
+- 2026-12-12（解封交卷）：commontext 套件已全绿（15 文件 221 passed），本包判据满足。

@@ -42,3 +42,4 @@ Editor 文本只在关弹窗时快照进模块级内存 `composeDraft`，同进�
   行为断言由 jsdom 台兜住；真机台已补 editor-draft-persisted/cleared 断言，启动器修复后补跑（台账已记 skipped）。
 
 - 2026-12-12（交卷复核）：同上：判据要求 frontend/app/commontext 全绿；实测 15 文件 14 绿 1 红（commontext-compose-modal.test.ts 源文本断言被排版打破），与本包无关。nita 2026-12-12 决定先跳过该红，本包暂不交卷。
+- 2026-12-12（解封交卷）：commontext 套件已全绿（15 文件 221 passed，含 compose-modal.dom 草稿台），本包判据满足。

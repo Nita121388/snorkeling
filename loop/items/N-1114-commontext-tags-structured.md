@@ -45,3 +45,4 @@ feature: commontext-tags
   跨机混合版本风险 note（text 语义变化可能引发一次冲突）。
 - 真机台断言改分离语义（tags-create-separate-from-text / tags-remove-drops-tag）；
   启动器故障依旧，台账 skipped。
+- 2026-12-12（解封交卷）：commontext 套件已全绿（15 文件 221 passed），本包判据「全绿」满足。
