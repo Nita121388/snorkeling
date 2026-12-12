@@ -183,6 +183,30 @@
    "sha": "e2103020c3",
    "file": "v023.html",
    "note": "R7 手机端 acthint 换行修复（三按钮不挤竖排）"
+  },
+  {
+   "n": 24,
+   "time": "2026-12-12T21:14:25.250Z",
+   "bytes": 227472,
+   "sha": "f5fb7cdc14",
+   "file": "v024.html",
+   "note": "R8-B1 写侧收口（runAction 校验 def.when，已决记录拒因 chip 不再二次裁定）+ palette 删盲批回退 + 批量/键盘代批进审计链（via=batch/batchId/keyboard）+ reviewMark 进 decides 链 + unreviewedAuto 扫链 + reset 清决断队列 + 指纹计数不少报；probe 140→151"
+  },
+  {
+   "n": 25,
+   "time": "2026-12-12T21:19:29.552Z",
+   "bytes": 227943,
+   "sha": "07635e94a9",
+   "file": "v025.html",
+   "note": "R8-B2 goto 语义拆分（authorize=放行 done / seen=已看过不授权 read，liveActs 与回执对齐）+ gatebar 通知脱敏（不透内容原文，锁屏通知同模板）；probe 150→156"
+  },
+  {
+   "n": 26,
+   "time": "2026-12-12T21:23:13.705Z",
+   "bytes": 231654,
+   "sha": "0286c416e1",
+   "file": "v026.html",
+   "note": "R8-B3 语音批复复述确认层：识别结果先回显→确认才落笔（via=voice+confidence）+ 取消不落笔 + 无游标拒绝盲批 + 语音批进回看队列；probe 156→163"
   }
  ]
 }

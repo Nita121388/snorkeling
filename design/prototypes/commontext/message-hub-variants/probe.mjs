@@ -464,7 +464,7 @@ await p.click("#ereset"); await p.waitForTimeout(200);
 await p.click("#etrust"); await p.waitForTimeout(300);   // 自动批消化 r1（steward）
 ok("自动批带 via=trust_budget 且未回看", await p.evaluate(() => {
   const r = RECORDS.find(x => x.id === "r1");
-  return !!(r.decided && r.decided.via === "trust_budget" && !r.decided.review);
+  return !!(r.decides || []).some(d => d.via === "trust_budget" && !d.review);
 }));
 // 清空 pending（含门）→ 简单档庆祝态出现回看入口
 await p.evaluate(() => {
@@ -479,9 +479,9 @@ ok("回看卡打开（全屏单卡，复用决断卡骨架）", await p.isVisibl
 ok("回看卡显示自动批记录", (await p.textContent("#ereviewcard")).includes("lessons"));
 await p.keyboard.press("Enter"); await p.waitForTimeout(300);   // Enter = 这条值
 ok("标「值」后回看结束", !(await p.isVisible("#ereview")));
-ok("标「值」→ decided.review=ok，额度不动", await p.evaluate(() => {
+ok("标「值」→ 回看落进 trust_budget 条目，额度不动", await p.evaluate(() => {
   const r = RECORDS.find(x => x.id === "r1");
-  return r.decided.review === "ok" && TRUST.steward.max === 10;
+  return r.decides.some(d => d.via === "trust_budget" && d.review === "ok") && TRUST.steward.max === 10;
 }));
 ok("回看完 → 庆祝态不再出现回看入口", !(await p.textContent("#evsolobody")).includes("回看它替你定的"));
 // 标「不值」→ 重定价（额度 -1，log 留痕）
@@ -498,11 +498,154 @@ await p.keyboard.press("2"); await p.waitForTimeout(300);   // 2 = 这条不值
 const reprice = await p.evaluate(() => ({
   max: TRUST.steward.max,
   logged: (TRUST.steward.log || []).some(x => x.kind === "repricing"),
-  review: RECORDS.find(x => x.id === "r1").decided.review,
+  review: RECORDS.find(x => x.id === "r1").decides.some(d => d.via === "trust_budget" && d.review === "bad"),
+  inChain: RECORDS.find(x => x.id === "r1").decides.some(d => d.act === "review_bad"),
 }));
 ok("标「不值」→ 额度重定价 10→9（教会系统你的价格，不是惩罚）", reprice.max === 9, JSON.stringify(reprice));
 ok("重定价进 TRUST.log 审计", reprice.logged === true);
-ok("decided.review=bad 落在记录上", reprice.review === "bad");
+ok("回看裁定落进 decides 链（审计不破例）", reprice.inChain === true && reprice.review === true);
+
+console.log("\n[20] R8-B1：写侧收口 + 盲批删除 + 通道审计 + 指纹计数诚实");
+await p.click("#emode-data"); await p.waitForTimeout(120);
+await p.click("#ereset"); await p.waitForTimeout(200);
+await p.click('.vt[data-vt="table"]'); await p.waitForTimeout(120);
+// ① 已批记录不能被拒因 chip 二次裁定（写侧校验 def.when）
+await p.evaluate(() => {   // 先造一条 steward 的被拒记录（有拒因），让 r1 的浮层长出拒因 chip
+  const d = { by: "人", at: "09:05", act: "reject", note: "阈值别动", d: "2026-12-12", ts: 1 };
+  RECORDS.unshift({ id: "z1", name: "⚡ 旧的 steward 提议", type: "提议", src: "steward", status: "read", sum: "旧事",
+    time: "09:00", date: "2026-12-12", rev: 2, tags: [], ai: true, decides: [d], decided: d });
+  renderAll();
+});
+await p.click('#evsolobody tr[data-peek="r1"]'); await p.waitForTimeout(250);
+await p.click('#epeek [data-act="approve"]'); await p.waitForTimeout(300);
+await p.keyboard.press("Escape"); await p.waitForTimeout(120);
+await p.click('#evsolobody tr[data-peek="r1"]'); await p.waitForTimeout(250);
+ok("已批记录仍出现拒因 chip（UI 不藏）", (await n("#epeek .rchip")) >= 1, await n("#epeek .rchip"));
+await p.click('#epeek .rchip'); await p.waitForTimeout(300);
+const r1state = await p.evaluate(() => {
+  const r = RECORDS.find(x => x.id === "r1");
+  return { n: r.decides.length, status: r.status, notice: document.getElementById("enotice").textContent };
+});
+ok("点 chip 被写侧拦住（decides 不多一条，状态不变）", r1state.n === 1 && r1state.status === "done", JSON.stringify(r1state));
+ok("拦截提示说清「不能」（不静默）", r1state.notice.includes("不能"), r1state.notice);
+await p.keyboard.press("Escape"); await p.waitForTimeout(120);
+// ② palette 无游标不出动作项（删 cand[0] 盲批回退）
+await p.click('.vt[data-vt="stat"]'); await p.waitForTimeout(200);
+await p.evaluate(() => { kbdRowId = null; });
+await p.keyboard.press("Control+k"); await p.waitForTimeout(200);
+await p.fill("#epalq", "同意"); await p.waitForTimeout(180);
+ok("无游标时 palette 不出动作项（不盲批）", !(await p.textContent("#epallist")).includes("动作"), (await p.textContent("#epallist")).slice(0, 40));
+await p.keyboard.press("Escape"); await p.waitForTimeout(150);
+// ③ 批量与键盘代批进审计链（via 可区分：keyboard / batch+batchId）
+await p.click('.vt[data-vt="table"]'); await p.waitForTimeout(150);
+await p.evaluate(() => {
+  ["k1", "k2"].forEach((id, i) => RECORDS.push({ id, name: "⚡ 通道测试 " + (i + 1), type: "提议", src: "codex",
+    status: "pending", sum: "x", time: "刚刚", date: "2026-12-13", rev: 1, tags: [], ai: false }));
+  renderAll();
+});
+await p.evaluate(() => { kbdRowId = "k1"; paintKbd(); });
+await p.evaluate(() => { document.activeElement && document.activeElement.blur && document.activeElement.blur(); });
+await p.keyboard.press("y"); await p.waitForTimeout(250);
+const kb = await p.evaluate(() => {
+  const r = RECORDS.find(x => x.id === "k1");
+  return r.decided ? { via: r.decided.via, act: r.decided.act } : null;
+});
+ok("键盘代批写 via=keyboard", kb && kb.via === "keyboard" && kb.act === "approve", JSON.stringify(kb));
+await p.click('[data-sel="k2"]'); await p.waitForTimeout(100);
+await p.click("#ebulkapprove"); await p.waitForTimeout(300);
+const batch = await p.evaluate(() => {
+  const r = RECORDS.find(x => x.id === "k2");
+  return r.decided ? { via: r.decided.via, batchId: r.decided.batchId } : null;
+});
+ok("批量代批写 via=batch + batchId", batch && batch.via === "batch" && !!batch.batchId, JSON.stringify(batch));
+// ④ reset 清 decide 队列（决断中重置不留僵尸卡）
+await p.click("#ereset"); await p.waitForTimeout(200);
+await p.click("#emode-simple"); await p.waitForTimeout(150);
+await p.click("#estartdecide"); await p.waitForTimeout(250);
+ok("决断卡打开", await p.isVisible("#edecide"));
+// 决断中遮罩挡住底层按钮——真实路径是经 Ctrl+K 面板切档后执行「重置」（R8 一致性师指出的叠开路径；简单档 palette 无重置词条，先切数据档）
+await p.keyboard.press("Control+k"); await p.waitForTimeout(200);
+await p.fill("#epalq", "数据档"); await p.waitForTimeout(180);
+await p.keyboard.press("Enter"); await p.waitForTimeout(250);
+ok("决断中面板可切档（卡片仍开）", await p.isVisible("#edecide"));
+await p.keyboard.press("Control+k"); await p.waitForTimeout(200);
+await p.fill("#epalq", "重置"); await p.waitForTimeout(180);
+await p.keyboard.press("Enter"); await p.waitForTimeout(300);
+ok("决断中重置 → 决断卡不残留", !(await p.isVisible("#edecide")));
+// ⑤ 指纹计数不少报：同指纹连提两次 → 第 3 次
+await p.click("#emode-data"); await p.waitForTimeout(150);   // ④ 收尾在简单档（palette 重置），演示按钮与视图条都在数据档
+await p.click('.vt[data-vt="table"]'); await p.waitForTimeout(120);
+await p.click('#evsolobody tr[data-peek="r1"]'); await p.waitForTimeout(200);
+await p.click('#epeek [data-act="reject"]'); await p.waitForTimeout(250);
+await p.keyboard.press("Escape"); await p.waitForTimeout(120);
+for (let i = 0; i < 8; i++) { await p.click("#eagent"); await p.waitForTimeout(70); }
+ok("同指纹连续重提 → 计数 2、3（不少报）", await p.evaluate(() => {
+  const rs = RECORDS.filter(x => (x.reprop || 0) >= 2).map(x => x.reprop).sort();
+  return rs.length >= 2 && rs[0] === 2 && rs[rs.length - 1] === 3;
+}), await p.evaluate(() => RECORDS.filter(x => (x.reprop || 0) >= 2).map(x => x.reprop).join(",")));
+
+console.log("\n[21] R8-B2：goto 语义拆分（authorize/seen）+ 通知脱敏");
+await p.click("#emode-data"); await p.waitForTimeout(120);
+await p.click("#ereset"); await p.waitForTimeout(200);
+await p.click('.vt[data-vt="table"]'); await p.waitForTimeout(120);
+// seen：看过但不授权 → read（不再直接落 done）
+await p.click('#evsolobody tr[data-peek="r3"]'); await p.waitForTimeout(250);
+ok("派发门动作拆为「放行 / 已看过（不授权）」", (await p.textContent("#epeek")).includes("放行") && (await p.textContent("#epeek")).includes("已看过（不授权）"));
+await p.click('#epeek [data-act="seen"]'); await p.waitForTimeout(300);
+const seenState = await p.evaluate(() => {
+  const r = RECORDS.find(x => x.id === "r3");
+  return { status: r.status, act: r.decided && r.decided.act };
+});
+ok("已看过（不授权）→ status=read（不再丢活到 done）", seenState.status === "read" && seenState.act === "seen", JSON.stringify(seenState));
+await p.keyboard.press("Escape"); await p.waitForTimeout(120);
+// authorize：放行 → done + 回执
+await p.click("#ereset"); await p.waitForTimeout(200);
+await p.click('#evsolobody tr[data-peek="r3"]'); await p.waitForTimeout(250);
+await p.click('#epeek [data-act="authorize"]'); await p.waitForTimeout(300);
+const authState = await p.evaluate(() => {
+  const r = RECORDS.find(x => x.id === "r3");
+  return { status: r.status, act: r.decided && r.decided.act };
+});
+ok("放行 → done + decided.act=authorize", authState.status === "done" && authState.act === "authorize", JSON.stringify(authState));
+ok("放行回执「已放行 · 继续跑了」", (await p.textContent("#evsolobody")).includes("已放行"));
+await p.keyboard.press("Escape"); await p.waitForTimeout(120);
+// 通知脱敏：gatebar 不透内容原文（锁屏通知同模板）
+await p.click("#emode-simple"); await p.waitForTimeout(150);
+const gb = (await p.textContent("#egatebar")).replace(/\s+/g, " ");
+ok("gatebar 只说「有事等你」（不透内容原文）", gb.includes("等你说句话") && !gb.includes("waiting") && !gb.includes("目录信任"), gb);
+ok("gatebar 保留「去看看」入口", gb.includes("去看看"));
+
+console.log("\n[22] R8-B3：语音批复复述确认层（识别错误不静默）");
+await p.click("#emode-data"); await p.waitForTimeout(120);
+await p.click("#ereset"); await p.waitForTimeout(200);
+await p.click('.vt[data-vt="table"]'); await p.waitForTimeout(120);
+// 复述确认：识别结果先回显，确认才落笔
+await p.evaluate(() => { kbdRowId = "r1"; paintKbd(); });
+await p.click("#evoice"); await p.waitForTimeout(200);
+ok("识别结果先回显（复述确认条）", (await p.isVisible("#evoicebar.on")) && (await p.textContent("#evoicebar")).includes("识别为"));
+ok("未确认前不落笔", await p.evaluate(() => { const r = RECORDS.find(x => x.id === "r1"); return !r.decided; }));
+await p.click("[data-voice-ok]"); await p.waitForTimeout(300);
+const vb = await p.evaluate(() => {
+  const r = RECORDS.find(x => x.id === "r1");
+  return r.decided ? { via: r.decided.via, conf: typeof r.decided.confidence, status: r.status } : null;
+});
+ok("确认后落笔 via=voice + confidence（识别置信度进审计链）", vb && vb.via === "voice" && vb.conf === "number" && vb.status === "done", JSON.stringify(vb));
+ok("确认后确认条消失", !(await p.isVisible("#evoicebar.on")));
+ok("语音批进回看队列（可校准）", await p.evaluate(() => unreviewedAuto().length >= 1));
+// 取消路径：不确认不落笔
+await p.click("#ereset"); await p.waitForTimeout(200);
+await p.evaluate(() => { kbdRowId = "r2"; paintKbd(); });
+await p.click("#evoice"); await p.waitForTimeout(200);
+await p.click("[data-voice-cancel]"); await p.waitForTimeout(200);
+ok("取消 → 不落笔（识别错误不静默成裁定）", await p.evaluate(() => {
+  const r = RECORDS.find(x => x.id === "r2");
+  return r.status === "pending" && !r.decided;
+}));
+// 无游标拒绝盲批
+await p.click("#ereset"); await p.waitForTimeout(200);
+await p.evaluate(() => { kbdRowId = null; });
+await p.click("#evoice"); await p.waitForTimeout(200);
+ok("无游标语音批被拒（不盲批）", !(await p.isVisible("#evoicebar.on")) && (await p.evaluate(() => !RECORDS.some(x => x.decided))));
 
 console.log(`\n${fails.length ? "❌ 失败 " + fails.length + " 项" : "✅ 全部通过"}`);
 if (fails.length) { fails.forEach((f) => console.log("   - " + f)); await b.close(); process.exit(1); }

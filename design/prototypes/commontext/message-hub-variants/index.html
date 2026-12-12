@@ -279,6 +279,15 @@
   .palitem .palsub { margin-left: auto; font-size: 10.5px; color: var(--faint); max-width: 40%;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .palnone { padding: 16px; text-align: center; font-size: 12px; color: var(--faint); }
+  /* ── R8-B3：语音批复复述确认条（识别结果先回显，确认才落笔）── */
+  .voicebar { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 40; background: #fff;
+    border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 30px rgba(23,32,42,.14);
+    padding: 10px 14px; display: none; align-items: center; gap: 10px; font-size: 12.5px; color: var(--ink); max-width: 92vw; }
+  .voicebar.on { display: flex; flex-wrap: wrap; }
+  .voicebar .vb-say { color: var(--sub); font-size: 11.5px; }
+  .voicebar button { font-family: inherit; font-size: 12px; border: 1px solid var(--line); background: #fff;
+    border-radius: 6px; padding: 5px 12px; cursor: pointer; color: var(--ink); }
+  .voicebar button.ok { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
   @media (max-width: 720px) { .palette { top: 7vh; } .palitem { padding: 10px; } }
 
   /* ── 通用：左栏 / 面板 ── */
@@ -866,6 +875,7 @@
           <span class="grow"></span>
           <button id="eagent">▶ agent 写入一条</button>
           <button id="eresolve" title="演示：被你拒绝的提议，它后来自己搞定了——回来看一眼（regret check，演示数据）">🤝 演示：它自己搞定了</button>
+          <button id="evoice" title="演示：语音批复必须复述确认——识别结果先回显，确认才落笔（模拟识别，不接麦克风）">🎤 语音批复（演示）</button>
           <button id="etrust" title="模拟 agent 用今日信任预算自动同意一条待批提议（耗尽则降回只能提议）">🔓 用信任预算自动批</button>
           <button id="emsg">✉ agent→agent 发消息</button>
           <button id="ereset">重置</button>
@@ -945,6 +955,7 @@
 </div>
 <div class="decide" id="edecide" hidden role="dialog" aria-modal="true" aria-label="决断时刻" tabindex="-1"><div class="dcard" id="edecidecard" tabindex="-1"></div></div>
 <div class="pal-ov" id="epalov"></div>
+<div class="voicebar" id="evoicebar" role="status" aria-live="polite"></div>
 <div class="palette" id="epalette" hidden role="dialog" aria-modal="true" aria-label="查找与命令" tabindex="-1">
   <input id="epalq" placeholder="找记录 / 切视图 / 执行动作…" autocomplete="off" aria-label="搜索">
   <div class="pallist" id="epallist" role="listbox"></div>
@@ -1360,9 +1371,9 @@
   function boolHTML(v) {
     return v ? '<span style="color:var(--ok)" title="是">✓</span>' : '<span class="tdim" title="否">—</span>';
   }
-  var ACT_LABEL = { approve: "同意", reject: "拒绝", edit: "改后批", dismiss: "已处理", markread: "已读", goto: "跳终端", open: "打开", reply: "回复" };
+  var ACT_LABEL = { approve: "同意", reject: "拒绝", edit: "改后批", dismiss: "已处理", markread: "已读", goto: "跳终端", authorize: "放行", seen: "已看过", open: "打开", reply: "回复" };
   // 简单档动作文案：同一套 ACTIONS，只换显示词（键 / 事件 / 逻辑零改动）
-  var ACT_SIMPLE_LABEL = { goto: "允许", dismiss: "不允许" };
+  var ACT_SIMPLE_LABEL = { authorize: "允许", seen: "不允许" };   // 语义拆分：允许=授权继续（done）/ 不允许=看过但不授权（read）
   function actLabel(a) { return (MODE === "simple" && ACT_SIMPLE_LABEL[a.key]) || a.label; }
   // 简单档 sum 人话模板：把「派发门 / waiting_user」这类术语翻译成场景句
   var TYPE_SIMPLE_SUM = {
@@ -1393,6 +1404,8 @@
     if (!r || !r.decided) return "";
     var d = r.decided, src = r.src || "它";
     switch (d.act) {
+      case "authorize": return "✓ 已放行 · " + src + " 继续跑了";
+      case "seen":      return "✕ 没放行 · " + src + " 会先停在这里";
       case "goto":     return "✓ 已放行 · " + src + " 继续跑了";
       case "dismiss":  return "✕ 没放行 · " + src + " 会停在这里";
       case "approve":  return d.via === "trust_budget" ? "✓ " + src + " 自动同意了（额度内）" : "✓ 同意了 · " + src + " 会照做";
@@ -1446,17 +1459,16 @@
     }
     return (rec.src || "") + "|name:" + String(rec.name || "").replace(/^[^\w\u4e00-\u9fa5]+/, "");
   }
-  // 新提议与被拒提议同指纹 → 挂 supersedes 链 + 重提计数（挂指纹不挂记录/agent：两头都不漏）
+  // 新提议与同指纹记录链回（不限被拒：上一条重提还 pending 时再提也算第 3 次，计数不少报）
   function linkReproposal(rec) {
     var fp = propFingerprint(rec);
     if (!fp) return;
-    var rejected = RECORDS.filter(function (x) {
-      return x !== rec && propFingerprint(x) === fp && x.decided && x.decided.act === "reject";
-    });
-    if (!rejected.length) return;
-    var base = rejected.reduce(function (m, x) { return (!m || (x.reprop || 1) > (m.reprop || 1)) ? x : m; }, null);
-    rec.supersedes = base.id;
-    rec.reprop = (base.reprop || 1) + 1;
+    var same = RECORDS.filter(function (x) { return x !== rec && propFingerprint(x) === fp; });
+    if (!same.length) return;
+    var max = 1;
+    same.forEach(function (x) { if ((x.reprop || 1) > max) max = (x.reprop || 1); });
+    rec.supersedes = same[0].id;   // RECORDS 头插：same[0] 是最新同指纹记录（链头）
+    rec.reprop = max + 1;
   }
   // 重提议徽标：第 N 次出现在你面前——上次被拒的理由它还没消化
   function repropHTML(r) {
@@ -1575,8 +1587,9 @@
       var gates = RECORDS.filter(function (r) { return r.type === "派发门" && r.status === "pending"; });
       if (gates.length && MODE === "simple") {
         var g0 = gates[0];
-        gb.innerHTML = '<span>⏸</span><span><b>' + esc(g0.src || "一个 agent") + '</b> 卡住了，在等你说句话：' +
-          esc(deJargon(g0.sum || g0.name)) + (gates.length > 1 ? '（还有 ' + (gates.length - 1) + ' 条）' : '') + '</span>' +
+        // 通知脱敏：横幅（与未来锁屏通知同模板）不透内容原文——持机者可见面只说「有事等你」，内容点开看
+        gb.innerHTML = '<span>⏸</span><span><b>' + esc(g0.src || "一个 agent") + '</b> 卡住了，在等你说句话（内容点开看）' +
+          (gates.length > 1 ? '（还有 ' + (gates.length - 1) + ' 条）' : '') + '</span>' +
           '<button class="gbtn" data-peek="' + g0.id + '">去看看</button>';
         gb.classList.add("on");
       } else {
@@ -1987,8 +2000,8 @@
       { key: "edit",    label: "改后批", when: ["pending"], effect: { status: "done" } }
     ],
     "派发门": [
-      { key: "goto",    label: "跳去终端", primary: true, when: ["pending"], effect: { status: "done" } },
-      { key: "dismiss", label: "已处理", when: ["pending"], effect: { status: "done" } }
+      { key: "authorize", label: "放行", primary: true, when: ["pending"], effect: { status: "done" } },
+      { key: "seen",      label: "已看过（不授权）", when: ["pending"], effect: { status: "read" } }
     ],
     "汇报": [{ key: "markread", label: "标为已读", when: ["pending", "doing"], effect: { status: "read" } }],
     "笔记": [{ key: "open", label: "打开", primary: true }],
@@ -2066,11 +2079,18 @@
         notify("「" + (ACT_LABEL[actKey] || actKey) + "」已执行过（幂等跳过，rev 不变）", "info");
         return false;
       }
+      // 写侧收口：状态不匹配的动作不落库（已批的记录不能被拒因 chip 二次裁定——审计链完整性之根）
+      if (def.when && def.when.indexOf(rec.status) < 0) {
+        notify("这条已是「" + (STATUS_LABEL[rec.status] || rec.status) + "」，不能「" + (ACT_LABEL[actKey] || actKey) + "」", "warn");
+        return false;
+      }
       // 裁定写入 decides 链（decided 永远指向最新一条，所有现有读者零改动）；sum 保持原样（重放不叠加）
       rec.status = def.effect.status || rec.status;
       var d0 = { by: opts.by || "人", at: nowHM(), act: actKey, ts: Date.now() };
       d0.d = isoDay(d0.ts);
       if (opts.via) d0.via = opts.via;
+      if (opts.batchId) d0.batchId = opts.batchId;
+      if (opts.confidence != null) d0.confidence = opts.confidence;
       if (opts.note) d0.note = String(opts.note).slice(0, 60);
       rec.decides = Array.isArray(rec.decides) ? rec.decides : [];
       rec.decides.push(d0);
@@ -2191,9 +2211,9 @@
     // 诚实性：只有「放行/同意」类裁定才说「已继续跑」；已读不是功绩，拒绝不奖励
     var live = ds.filter(function (r) {
       var a = r.decided.act;
-      return a === "approve" || a === "edit" || a === "goto";
+      return a === "approve" || a === "edit" || a === "authorize";
     });
-    var rejected = ds.filter(function (r) { return r.decided.act === "reject" || r.decided.act === "dismiss"; }).length;
+    var rejected = ds.filter(function (r) { return r.decided.act === "reject" || r.decided.act === "dismiss" || r.decided.act === "seen"; }).length;
     var who = {};
     live.forEach(function (r) { if (r.src) who[r.src] = 1; });
     var names = Object.keys(who).slice(0, 3).join(" / ");
@@ -2234,6 +2254,7 @@
   function bulkAction(act) {
     var ids = Object.keys(selectedIds);
     if (!ids.length) return;
+    var batchId = "b" + Date.now();   // 同一次批量共事一个 batchId——审计链里可区分「批量代批」与手点
     // 权限门要逐条看：不批量放行，先打开第一条（E 分级按钮的落点）
     if (act === "gate") {
       var gates = ids.map(function (id) {
@@ -2250,7 +2271,7 @@
       var rec = RECORDS.filter(function (r) { return r.id === id; })[0];
       if (!rec) return;
       if (!actionsFor(rec).some(function (a) { return a.key === act; })) { skipped++; return; }
-      if (runAction(rec.id, act, rec.rev)) done++; else skipped++;   // 幂等跳过/冲突也是 skipped
+      if (runAction(rec.id, act, rec.rev, { via: "batch", batchId: batchId })) done++; else skipped++;   // 幂等跳过/冲突也是 skipped
     });
     selectedIds = {}; lastSelIndex = -1;
     notify("批量「" + (ACT_LABEL[act] || act) + "」：" + done + " 条已执行" +
@@ -2672,7 +2693,8 @@
         })() : "") +
         (r.supersedes ? (function () {
           var o = RECORDS.filter(function (x) { return x.id === r.supersedes; })[0];
-          return '<div class="pkev"><i style="background:#C9861C"></i>第 ' + (r.reprop || 2) + ' 次提：接「' + esc(o ? o.id : r.supersedes) + '」的旧拒绝' + (o && o.decided && o.decided.note ? '，上次理由「' + esc(o.decided.note) + '」' : '') + '</div>';
+          var note = o && o.decided && o.decided.act === "reject" ? '（上次被拒' + (o.decided.note ? '，理由「' + o.decided.note + '」' : '') + '）' : '（接上一条同类提议）';
+          return '<div class="pkev"><i style="background:#C9861C"></i>第 ' + (r.reprop || 2) + ' 次提：接「' + esc(o ? o.id : r.supersedes) + '」' + note + '</div>';
         })() : "") +
         '<div class="pkev"><i></i>创建 · ' + esc(r.src || "—") + ' · ' + esc(r.time || "") + '</div>' +
         (r.decides && r.decides.length ? r.decides : (r.decided ? [r.decided] : [])).map(function (d, di, arr) {
@@ -2780,7 +2802,7 @@
   function ratioHTML(recs) {
     var mine = recs.filter(function (r) { return r.decided && r.decided.by === "人"; });
     if (!mine.length) return "";
-    var yes = mine.filter(function (r) { return r.decided.act !== "reject" && r.decided.act !== "dismiss"; }).length;
+    var yes = mine.filter(function (r) { return ["reject", "dismiss", "seen"].indexOf(r.decided.act) < 0; }).length;
     // 「从不拒」不是满分：样本足够时改说「几乎没拒过它」——它没被你真正考验过
     if (mine.length >= 3 && yes / mine.length >= 0.95) {
       return '<div class="fratio">你几乎没拒过它（' + yes + '/' + mine.length + '）</div>';
@@ -3008,8 +3030,11 @@
     selectedIds = {}; lastSelIndex = -1; closeEditor();
     TRUST = JSON.parse(JSON.stringify(TRUST0));
     faceFilterSrc = null; kbdRowId = null;
+    var dec = document.getElementById("edecide"); if (dec) dec.hidden = true;
+    decideQueue = []; decideIdx = 0; decideStartAt = 0;
     var rvel = document.getElementById("ereview"); if (rvel) rvel.hidden = true;
     reviewQueue = []; reviewIdx = 0;
+    voicePending = null; renderVoiceBar();
     renderSchema();   // schema 还原后重算视图可用性（虚线/实线跟随）
     renderViewChips(); renderTypeChips(); renderAll();
   });
@@ -3194,7 +3219,13 @@
   /* ═══ 预算校准仪式：回看它替你自动批的（重定价，不是惩罚）
      触发只挂在庆祝态尾巴上——人不开决断时刻它就永远不出现，这是「不 nagging」的结构性保证 ═══ */
   function unreviewedAuto() {
-    return RECORDS.filter(function (r) { return r.decided && r.decided.via === "trust_budget" && !r.decided.review; });
+    // 扫 decides 链（不只 decided 单槽）：自动批后续被别的裁定覆盖时，回看义务不蒸发
+    // 语音批也要进回看队列——识别错误不能静默成不可校准的裁定
+    return RECORDS.filter(function (r) {
+      return Array.isArray(r.decides) && r.decides.some(function (d) {
+        return (d.via === "trust_budget" || d.via === "voice") && !d.review;
+      });
+    });
   }
   var reviewQueue = [], reviewIdx = 0;
   function reviewOpen() { var el = document.getElementById("ereview"); return !!(el && !el.hidden); }
@@ -3209,7 +3240,7 @@
   function currentReview() {
     while (reviewIdx < reviewQueue.length) {
       var r = RECORDS.filter(function (x) { return x.id === reviewQueue[reviewIdx]; })[0];
-      if (r && r.decided && !r.decided.review) return r;
+      if (r && Array.isArray(r.decides) && r.decides.some(function (d) { return (d.via === "trust_budget" || d.via === "voice") && !d.review; })) return r;
       reviewIdx++;
     }
     return null;
@@ -3224,7 +3255,9 @@
         '<span class="dbar"><i style="width:' + Math.round((reviewIdx + 1) / reviewQueue.length * 100) + '%"></i></span>' +
         '<button class="dclose" id="ereviewx" title="退出（Esc）">×</button></div>' +
       '<div class="dwho"><i style="background:' + personColor(rec.src || "未知") + '"></i>' + esc(rec.src || "未知") + pill(rec.type) +
-        '<span style="margin-left:auto;font-size:10px;color:var(--faint)">它用今日额度自动同意 · ' + esc(rec.decided.at || "") + '</span></div>' +
+        '<span style="margin-left:auto;font-size:10px;color:var(--faint)">' +
+          (rec.decided && rec.decided.via === "voice" ? "你复述确认的语音批 · " : "它用今日额度自动同意 · ") +
+          esc(rec.decided.at || "") + '</span></div>' +
       '<div class="dname">' + esc(humanName(rec)) + '</div>' +
       '<div class="dsum">' + esc(humanSum(rec) || "（没有摘要，看完整记录）") + '</div>' +
       diffSummaryHTML(rec) +
@@ -3237,8 +3270,13 @@
   }
   function reviewMark(verdict) {
     var rec = currentReview(); if (!rec) return;
-    rec.decided.review = verdict;
-    if (verdict === "bad") rec.decided.reviewAt = isoDay();
+    // 回看裁定也进 decides 链（谁回看的、何时）——审计链=裁定链+回看链，不破例
+    var d0 = { by: "人", at: nowHM(), act: "review_" + verdict, ts: Date.now() };
+    d0.d = isoDay(d0.ts);
+    rec.decides.push(d0);
+    // review 标在被指认的 trust_budget / voice 条目上（不跟 decided 单槽走，后续裁定不会带走它）
+    var tb = rec.decides.filter(function (d) { return (d.via === "trust_budget" || d.via === "voice") && !d.review; })[0];
+    if (tb) { tb.review = verdict; if (verdict === "bad") tb.reviewAt = isoDay(); }
     rec.rev = (typeof rec.rev === "number" ? rec.rev : 1) + 1;
     reviewIdx++;
     renderReview();
@@ -3250,9 +3288,12 @@
     var badBySrc = {}, seen = 0;
     reviewQueue.forEach(function (id) {
       var r = RECORDS.filter(function (x) { return x.id === id; })[0];
-      if (!r || !r.decided) return;
-      if (r.decided.review) seen++;
-      if (r.decided.review === "bad") { var s = r.src || "未知"; badBySrc[s] = (badBySrc[s] || 0) + 1; }
+      if (!r || !Array.isArray(r.decides)) return;
+      r.decides.forEach(function (d) {
+        if (d.via !== "trust_budget" && d.via !== "voice") return;
+        if (d.review) seen++;
+        if (d.review === "bad" && d.via === "trust_budget") { var s = r.src || "未知"; badBySrc[s] = (badBySrc[s] || 0) + 1; }
+      });
     });
     var msgs = [];
     Object.keys(badBySrc).forEach(function (src) {
@@ -3275,6 +3316,45 @@
     if (e.key === "2" || e.key === "b") { reviewMark("bad"); e.preventDefault(); return; }
     if (e.key === "ArrowRight") { reviewIdx++; renderReview(); e.preventDefault(); }
   }
+
+  /* ═══ 语音批复：先复述确认再落笔（识别错误不能静默成裁定）；原型为模拟识别，不接麦克风 ═══ */
+  var voicePending = null;
+  function renderVoiceBar() {
+    var el = document.getElementById("evoicebar"); if (!el) return;
+    if (!voicePending) { el.classList.remove("on"); el.innerHTML = ""; return; }
+    var rec = RECORDS.filter(function (r) { return r.id === voicePending.recId; })[0];
+    if (!rec) { voicePending = null; el.classList.remove("on"); return; }
+    var a = actionDef(rec.type, voicePending.act);
+    el.innerHTML = '<span class="vb-say">🎤 识别为：</span><b>' +
+      esc(actLabel(a || { key: voicePending.act, label: ACT_LABEL[voicePending.act] || voicePending.act })) +
+      '「' + esc(String(humanName(rec)).replace(/<[^>]+>/g, "")) + '」</b>' +
+      '<span class="vb-say">（模拟识别，先确认再说）</span>' +
+      '<button class="ok" data-voice-ok="1">就说这个</button>' +
+      '<button data-voice-cancel="1">取消</button>';
+    el.classList.add("on");
+  }
+  var evoice = document.getElementById("evoice");
+  if (evoice) evoice.addEventListener("click", function () {
+    var rec = kbdRowId ? RECORDS.filter(function (r) { return r.id === kbdRowId; })[0] : null;
+    if (!rec) { notify("先选一条记录（点行或 j/k）——语音批不能盲批", "warn"); return; }
+    var a = actionsFor(rec)[0];
+    if (!a) { notify("这条没有可批的动作", "info"); return; }
+    voicePending = { recId: rec.id, act: a.key };
+    renderVoiceBar();
+  });
+  document.addEventListener("click", function (e) {
+    var ok = e.target.closest && e.target.closest("[data-voice-ok]");
+    if (ok && voicePending) {
+      var rec = RECORDS.filter(function (r) { return r.id === voicePending.recId; })[0];
+      var act = voicePending.act;
+      voicePending = null;
+      if (rec) runAction(rec.id, act, rec.rev, { via: "voice", confidence: 0.78 });
+      renderVoiceBar();
+      return;
+    }
+    var no = e.target.closest && e.target.closest("[data-voice-cancel]");
+    if (no) { voicePending = null; renderVoiceBar(); }
+  });
   document.addEventListener("click", function (e) {
     if (e.target.closest && e.target.closest("#estartreview")) { startReview(); return; }
     if (!reviewOpen()) return;
@@ -3318,7 +3398,7 @@
       notify("「" + (ACT_LABEL[key] || key) + "」不适用于这条（" + typeLabel(rec.type) + "）", "info");
       return;
     }
-    runAction(rec.id, key, rec.rev);
+    runAction(rec.id, key, rec.rev, { via: "keyboard" });
   }
   function toggleKbdHelp() {
     var h = document.getElementById("ekbdhelp");
@@ -3372,9 +3452,8 @@
   }
   function buildPaletteItems(q) {
     var out = [], target = null;
-    var cand = RECORDS.filter(function (r) { return r.status === "pending"; });
+    // 动作只绑游标记录（j/k 或点行选中）——无游标不出动作项，兑现「不盲批」；不再回退到首条 pending（语音/锁屏入口会放大这条静默误批路径）
     if (kbdRowId) target = RECORDS.filter(function (r) { return r.id === kbdRowId; })[0];
-    if (!target) target = cand[0] || null;
     // 1) 记录：人话层跟档位走（简单档 humanName，数据档原名）
     RECORDS.forEach(function (r) {
       out.push({ kind: "记录", label: MODE === "simple" ? humanName(r) : String(r.name || ""),

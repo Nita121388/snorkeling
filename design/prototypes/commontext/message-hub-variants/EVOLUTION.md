@@ -589,3 +589,76 @@ R2 三个实施 worker 全部 30 分钟超时，但**分块落盘纪律三次都
 - 回到 B2 前：`node snap.mjs --restore 20`
 - 回到 B1 前：`node snap.mjs --restore 19`
 - 回到 R6：`node snap.mjs --restore 18`
+
+---
+
+## R8 · 三新角色审查（2026-12-13）
+
+**角色（并行三子代理，只读，原文见 `~/.pi/agent/sessions/--E--code-snorkeling--/subagent-artifacts/76c9a4c4*_ 与 0478ba41*_ 与 f628ef82*_reviewer_output.md`）**
+
+| 角色 | 立场 | 核心贡献 |
+|---|---|---|
+| 安全与隐私工程师 | 锁屏/误触/审计 | gatebar 通知零脱敏是未来锁屏通知的原文模板 + palette 盲批回退实锤 + 批量/键盘代批零审计字段 + 语音误识无确认层 |
+| 系统集成架构师 | API 契约/事件 | 类型显示名当 API 键三处同断 + goto/dismiss 双落 done + 演示入口是无契约裸写路径 + view-as-contract 三件套 |
+| 状态机与数据一致性工程师 | 并发/幂等/审计链 | runAction 不校验 def.when（拒因 chip 可对已决记录二次裁定）+ reviewMark 不进 decides 链 + 指纹计数少报 + reset 不清 decideQueue |
+
+### 三方共同裂缝（R8 实施队列）
+
+| # | 问题 | 提出者 | 落点 |
+|---|---|---|---|
+| P0 | **写侧不校验 def.when**：已 approve 的记录可被拒因 chip 二次裁定（decides 链被污染，唯一真实多链条目路径）；修法 = runAction 加 2 行 when 检查，chip/bulk/palette 全自动归位 | 一致 P1-A | B1 |
+| P0 | **palette 盲批回退**：注释说「无目标不盲批」但代码 `if (!target) target = cand[0]` 默认绑首条 pending——语音/锁屏入口会继承这条静默误批路径 | 安全 2B | B1 |
+| P1 | **批量/键盘代批零审计字段**：bulkAction/kbdAct 不传 opts，批量批 37 条与手点在 decides 链里不可区分；补 via:"batch"+batchId / via:"keyboard" | 安全 2A | B1 |
+| P1 | **reviewMark 不进 decides 链 + unreviewedAuto 只看 decided 单槽**：自动批后再被裁定（经 P0-A 路径）→ via 消失 → 回看义务静默蒸发；review 也应作为链条目（act:"review_ok/bad"），review 标在 trust_budget 条目上 | 一致 P1-B | B1 |
+| P1 | **reset 不清 decideQueue / 不藏 #edecide**：决断中经 palette 重置 → 双卡僵尸 | 一致 #4 | B1 |
+| P1 | **指纹计数少报**：只数被拒池——上一条重提还 pending 时再提，两条都标「第2次」（真应为 3）；修法 = 全同指纹池 max+1，supersedes 指最新同指纹记录 | 一致 P1-C | B1 |
+| P1 | **goto 语义拆分**：goto 与 dismiss 双落 done 不可区分；拆 seen（read，「✓ 已看过（未授权）」）+ authorize（done，「✓ 已放行」），liveActs 改计 authorize；probe 零破断（无一处点 data-act="goto"） | 契约 3 / R1 用户诉求 | B2 |
+| P1 | **通知脱敏层**：gatebar 对派发门全文上屏（未来锁屏通知的原文模板）→ redact() 只说「X 有 1 件事等你决定（点开看内容）」 | 安全 P0 | B2 |
+| P2 | 语音批复复述确认层（识别结果回显「将同意【X】，再说一次确认」+ via:"voice" 进回看队列）+ typeKey 稳定化 + view-as-contract 三件套 + writeRecord seam | 安全/契约 | 转 R9 |
+
+### 三方★设想归档
+
+1. **锁屏只递话，不落笔**（安全★）：锁屏「同意」不产生 decided，而是生成一条会过期的 pending_confirm 提议（复用 p-scope 语义），5 分钟内进 App 过认证才落笔——口袋误触/他人持机只制造一条会过期的提议，而非一次裁定
+2. **视图即订阅**（契约★）：VIEWS 带 vrev+audience 后，视图变更本身也是一条记录，agent 订阅 = {viewId, atRev}，「订阅即视图」+ 裁定链合流
+3. **单一提交闸 commit(rec, patch, why)**（一致★）：runAction/reviewMark/加额/regretSeen/reset 全走同一函数，decides 条目带 prevHash 变哈希链——「界面说谎」从纪律降级为结构不可能
+
+### R8 实施（主 agent 亲自写，分三块独立 snap + 截图目测）
+
+**B1（v024）写侧收口 + 通道审计 + 指数诚实**
+- `runAction` 补 `def.when` 校验（2 行）：已批记录点拒因 chip → 「这条已是「完成」，不能「拒绝」」，decides 不多一条（审计链完整性之根——一致性师 P0）；幂等检查仍在 when 之前，重放同动作还是「已执行过」
+- palette 删 `cand[0]` 盲批回退：无游标（如统计视图）搜「同意」不出动作项——兑现注释里的「不盲批」承诺（安全师现行 bug）
+- 通道审计：`bulkAction` 传 `{via:"batch", batchId}`（同一次批量共事一个 batchId）、`kbdAct` 传 `{via:"keyboard"}`——批量/键盘/手点/代批/语音五种入口在 decides 链里可区分
+- `reviewMark` 进 decides 链（`act:"review_ok"/"review_bad"` 条目 + 时间戳），review 标在被指认的 trust_budget 条目上（不跟 decided 单槽走）；`unreviewedAuto`/`currentReview`/`finishReview` 全部改扫 decides 链——自动批后续被别的裁定覆盖时回看义务不蒸发（一致性师 P1-B）
+- reset 补清 decideQueue + 藏 #edecide（决断中经 Ctrl+K 重置不再留僵尸卡）；`linkReproposal` 池改为全部同指纹记录（上一条重提还 pending 时再提也算第 3 次，计数不少报；「写入 facts」同名重提也被诚实计数）
+- probe [20] 10 项：拦截/不静默/无游标不盲批/keyboard/batch+batchId/决断中 palette 切档+重置/计数 2、3
+
+**B2（v025）goto 语义拆分 + 通知脱敏**
+- 派发门动作拆为 `authorize`（放行，done，「✓ 已放行 · X 继续跑了」）与 `seen`（已看过（不授权），read，「✕ 没放行 · X 会先停在这里」）——「跳去终端」直接落 done 的 R1 语义债正式还清（契约师 3）；liveActs 改计 authorize，seen 计入「回掉了」家族；ratioHTML 同步
+- gatebar 通知脱敏：横幅（与未来锁屏通知同模板）只说「X 卡住了，在等你说句话（内容点开看）」，不再透「目录信任 / waiting_user」原文（安全师 P0）；「去看看」入口保留，内容详情在浮层/决断卡里
+- probe [21] 6 项：动作拆分/read 不丢活/authorize 落 done/回执/脱敏三连
+
+**B3（v026）语音批复复述确认层**
+- `#evoice`（数据档，title 明说模拟识别不接麦克风）：识别结果先回显底部确认条「🎤 识别为：同意「X」（模拟识别，先确认再说）[就说这个] [取消]」，确认才走同一条 `runAction`（`via:"voice", confidence:0.78` 进审计链），取消不落笔——识别错误不能静默成裁定（安全师）
+- 语音批进回看队列（`unreviewedAuto` 覆盖 `via:"voice"`，回看卡头区分「你复述确认的语音批」）；重定价只作用于 trust_budget 条目（语音不是委托额度）；无游标拒绝盲批
+- probe [22] 7 项：回显/不落笔/落笔带置信度/进回看/取消/无游标拒绝
+
+### R8 判据
+
+- `node probe.mjs` **163/163 全绿**（140 → 163，+23：[20]×10 + [21]×6 + [22]×7）
+- 截图目测：r3 浮层「放行/已看过（不授权）」双动作 + decides 链历史 / 语音确认条居中回显 / 手机 390×844 脱敏横幅「（内容点开看）」+ [去看看]；无 pageerror
+
+### R8 未落（转 R9 候选）
+
+- **typeKey 稳定化**（契约师 2）：ACTIONS 外层中文名 + filters val + TYPE_SIMPLE_SUM 键三处同断——改动面大，需独立一轮
+- **writeRecord seam**（契约师 1）：emsg 回执/eresolve/eagent 裸写路径收进唯一写入口 + decided 审计
+- **view-as-contract 三件套**（契约师 4）：audience/actions/vrev + 动作白名单随视图
+- **★锁屏只递话不落笔**（安全师★）：锁屏「同意」= 会过期的 pending_confirm 提议（复用 p-scope），进 App 过认证才落笔
+- **★单一提交闸 commit()**（一致师★）：decides 条目带 prevHash 变哈希链
+- probe evaluate 注入断言换端到端（一致师 P1-D：伪造 decided 无 ts/d/decides 形状绕过 runAction）
+
+### 回滚版本号
+
+- 回到 B3 前：`node snap.mjs --restore 25`
+- 回到 B2 前：`node snap.mjs --restore 24`
+- 回到 B1 前：`node snap.mjs --restore 23`
+- 回到 R7：`node snap.mjs --restore 18`
