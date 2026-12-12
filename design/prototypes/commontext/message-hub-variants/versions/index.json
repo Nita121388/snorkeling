@@ -31,6 +31,30 @@
    "sha": "4f1b89c5bf",
    "file": "v004.html",
    "note": "R2-A schema 即契约：字段 6→12（person/relation/multiselect + turn/tags/path/date 入 schema）/ VIEW_TYPES.ok 从 schema 派生（calendar 转可用，预留 6→5）/ 记录 rev + 冲突检测 / 动作幂等（sum 不再被污染）/ scope 三态徽章（probe 26/26）"
+  },
+  {
+   "n": 5,
+   "time": "2026-12-12T16:55:26.350Z",
+   "bytes": 126282,
+   "sha": "fb3e00b32e",
+   "file": "v005.html",
+   "note": "R2-B 第1块：表头=视图配置入口——th data-key 三态排序(升/降/无,↑↓图标,sorts进视图)+按字段类型比较(number数值/date时间戳/text localeCompare)；hover ⋯ popover(升序/降序/清除/按此分组/隐藏此属性)；分组头行(灰底▾值条数,可折叠)；view.hidden 隐藏列+表尾还原条。probe 26/26"
+  },
+  {
+   "n": 6,
+   "time": "2026-12-12T17:01:41.792Z",
+   "bytes": 140204,
+   "sha": "2d0cc0d320",
+   "file": "v006.html",
+   "note": "R2-B 第2块：过滤器栈替换新建视图表单——VIEWS 升级 {filters:[{key,op,val}], sorts, groupBy, render, hidden}（旧 type/status 字面量自动迁移成等价 filters）；操作符 is/is not/contains/is empty/is not empty（multiselect 的 is=含该值）；表单变 chips 编辑器（＋筛选/＋排序/＋分组，可删 chip，key/op/val 三控件，值控件按字段类型给下拉或输入）；当前视图 chip 右侧「编辑」直接展开条件；表头 ⌕ 筛选入口。待批提议仍=2 条，probe 26/26"
+  },
+  {
+   "n": 7,
+   "time": "2026-12-12T17:20:33.204Z",
+   "bytes": 147221,
+   "sha": "f176201d72",
+   "file": "v007.html",
+   "note": "R2-B 收尾：EVOLUTION 归档 + 已知问题登记（表格 12 列超宽待处理）"
   }
  ]
 }

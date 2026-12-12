@@ -246,6 +246,65 @@
   .addprop { color: var(--faint); font-size: 11px; padding: 7px 10px; cursor: pointer; }
   .addprop:hover { color: var(--accent); }
 
+  /* ── 表头 = 视图配置入口（排序 / 隐藏 / 分组 / 筛选） ── */
+  table.etbl th[data-key] { cursor: pointer; user-select: none; white-space: nowrap; }
+  table.etbl th[data-key]:hover { color: var(--accent); background: #F3F6F8; }
+  table.etbl th .sarrow { color: var(--accent); font-size: 10px; margin-left: 3px; }
+  table.etbl th .thmore { margin-left: 4px; padding: 0 3px; border-radius: 4px; color: var(--sub);
+    font-size: 12px; line-height: 1; opacity: 0; }
+  table.etbl th[data-key]:hover .thmore, table.etbl th .thmore:focus { opacity: 1; }
+  table.etbl th .thmore:hover { background: var(--line2); color: var(--accent); }
+  .thpop { position: fixed; z-index: 40; background: var(--card); border: 1px solid var(--line);
+    border-radius: 9px; box-shadow: 0 10px 26px rgba(31,35,40,.14); padding: 4px; min-width: 172px; }
+  .thpop .it { display: flex; align-items: center; gap: 7px; padding: 5px 9px; border-radius: 6px;
+    font-size: 11.5px; color: var(--ink); cursor: pointer; white-space: nowrap; }
+  .thpop .it:hover { background: var(--accent-15); }
+  .thpop .it .ic { width: 13px; color: var(--sub); font-size: 11px; text-align: center; flex: none; }
+  .thpop .sep { height: 1px; background: var(--line2); margin: 3px 4px; }
+  .thpop .it.dim { color: var(--faint); }
+  /* 分组头行：灰底 + ▾ + 值 + 条数 */
+  table.etbl tr.grow td { background: #F3F5F7; font-size: 11px; color: var(--sub); font-weight: 600;
+    padding: 5px 8px; cursor: pointer; }
+  table.etbl tr.grow:hover td { background: #EDF1F4; }
+  table.etbl tr.grow .gcaret { color: var(--faint); font-size: 9px; margin-right: 5px; }
+  table.etbl tr.grow .gcount { color: var(--faint); font-weight: 400; margin-left: 6px; }
+  /* 隐藏字段还原条 */
+  .hiddenbar { display: flex; align-items: center; gap: 5px; padding: 6px 2px 0; font-size: 10.5px; color: var(--faint); flex-wrap: wrap; }
+  .hiddenbar .hchip { border: 1px dashed var(--line); border-radius: 5px; padding: 0 6px;
+    color: var(--sub); cursor: pointer; background: var(--card); }
+  .hiddenbar .hchip:hover { color: var(--accent); border-color: var(--accent); }
+  /* 主表格（单视图里的）行高 32px + 数字列右对齐；并排投影里的紧凑表格保持原样 */
+  table.etbl.dbtbl td { height: 32px; padding: 0 10px; }
+  table.etbl.dbtbl th { padding: 6px 10px; }
+  table.etbl th.num, table.etbl td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  /* 批量选择 */
+  table.etbl th.cbth, table.etbl td.cbt { width: 26px; padding: 0 4px 0 9px; text-align: center; }
+  table.etbl th.cbth input, table.etbl td.cbt input { cursor: pointer; accent-color: var(--accent);
+    width: 13px; height: 13px; vertical-align: middle; }
+  table.etbl tr.selrow td { background: var(--accent-15); }
+  table.etbl tr.selrow:hover td { background: var(--accent-15); }
+  /* 空状态 */
+  .empty { border: 1px dashed var(--line); border-radius: 12px; padding: 34px 20px; text-align: center;
+    background: linear-gradient(#FCFDFE, #F7F9FA); }
+  .empty .eic { font-size: 30px; line-height: 1; margin-bottom: 10px; opacity: .75; }
+  .empty .etitle { font-size: 13px; font-weight: 600; color: var(--ink); }
+  .empty .esub { font-size: 11.5px; color: var(--sub); margin-top: 4px; }
+  .empty .ebtn { margin-top: 14px; border: 1px solid var(--accent); background: var(--card);
+    color: var(--accent); border-radius: 7px; padding: 4px 14px; font-size: 12px; }
+  .empty .ebtn:hover { background: var(--accent-15); }
+  /* 有选中时 #eacthint 变浮动批量条 */
+  .acthint .hintdef { display: flex; align-items: center; gap: 8px; flex: 1; }
+  .acthint .hintsel { display: inline-flex; align-items: center; gap: 8px; }
+  .acthint.selecting { position: fixed; left: 50%; transform: translateX(-50%); bottom: 22px; z-index: 30;
+    background: #16785F; color: #fff; border: 1px solid #0F5D49; border-radius: 999px;
+    padding: 7px 16px; box-shadow: 0 10px 28px rgba(31,35,40,.22); font-size: 12px;
+    border-bottom: none; justify-content: center; }
+  .acthint.selecting b { color: #fff; }
+  .acthint.selecting button { border: 1px solid rgba(255,255,255,.45); background: rgba(255,255,255,.12);
+    color: #fff; border-radius: 6px; padding: 2px 10px; font-size: 11px; cursor: pointer; }
+  .acthint.selecting button:hover { background: rgba(255,255,255,.26); }
+  .acthint.selecting button.go { margin-left: 0; }
+
   /* Note 列表与编辑器增强 */
   .notelist { flex: 1; overflow-y: auto; padding: 14px 18px; display: flex; flex-direction: column; gap: 10px; }
   .notecard { display: flex; gap: 12px; border: 1px solid var(--line); border-radius: 10px;
@@ -376,6 +435,23 @@
   .vform select, .vform input { border: 1px solid var(--line); border-radius: 6px; padding: 3px 7px; font-size: 11.5px; }
   .vform button { border: 1px solid var(--accent); background: var(--accent); color: #fff; border-radius: 6px; padding: 3px 12px; font-size: 11.5px; }
   .vform .cancel { background: none; color: var(--sub); border-color: var(--line); }
+  /* 条件 chips 编辑器：筛选 / 排序 / 分组 */
+  .vform .cedit { display: inline-flex; gap: 5px; flex-wrap: wrap; align-items: center; }
+  .vform .cond { display: inline-flex; align-items: center; gap: 2px; border: 1px solid var(--line);
+    background: #F1F4F6; border-radius: 999px; padding: 1px 3px 1px 8px; font-size: 11px; color: var(--sub); }
+  .vform .cond .clab { color: var(--faint); font-size: 10px; margin-right: 2px; }
+  .vform .cond select { border: none; background: none; padding: 1px 2px; font-size: 11px; color: var(--ink); }
+  .vform .cond input { border: none; background: var(--card); border-radius: 4px; padding: 1px 5px; font-size: 11px; }
+  .vform .cond .dir { cursor: pointer; color: var(--accent); font-size: 10.5px; padding: 0 2px; }
+  .vform .cond .cdel { cursor: pointer; color: var(--faint); padding: 0 4px; font-size: 11px; }
+  .vform .cond .cdel:hover { color: var(--err); }
+  .vform .cempty { color: var(--faint); font-size: 11px; }
+  .vform .cadd { border: 1px dashed var(--line); background: none; color: var(--sub);
+    border-radius: 999px; padding: 1px 9px; font-size: 11px; }
+  .vform .cadd:hover { color: var(--accent); border-color: var(--accent); }
+  .vform .cvsep { width: 1px; height: 16px; background: var(--line); }
+  .vchip .edit { color: var(--accent); font-size: 10px; border-left: 1px solid var(--line); padding-left: 6px; cursor: pointer; }
+  .vchip .edit:hover { text-decoration: underline; }
   /* agent 消息卡 */
   .msgrec { display: flex; align-items: center; gap: 5px; font-size: 10px; color: var(--sub); }
   .msgrec .arrow { color: var(--accent); }
@@ -574,19 +650,30 @@
           <button class="vnew" id="evnew">＋ 新建视图</button>
         </div>
         <div class="vform" id="evform">
-          <span style="font-size:11px;color:var(--faint)">名称</span><input id="evname" placeholder="如 我的待办" style="width:110px">
-          <span style="font-size:11px;color:var(--faint)">类型</span>
-          <select id="evtype"><option value="all">全部</option></select>
-          <span style="font-size:11px;color:var(--faint)">状态</span>
-          <select id="evstatus"><option value="all">全部</option><option value="pending">待批</option>
-            <option value="doing">进行中</option><option value="done">完成</option></select>
-          <span style="font-size:11px;color:var(--faint)">形态</span>
+          <input id="evname" placeholder="视图名" style="width:96px">
+          <span class="cedit" id="evconds"></span>
+          <span style="display:inline-flex;gap:4px">
+            <button class="cadd" id="evaddfilter" type="button">＋ 筛选</button>
+            <button class="cadd" id="evaddsort" type="button">＋ 排序</button>
+            <button class="cadd" id="evaddgroup" type="button">＋ 分组</button>
+          </span>
+          <span class="cvsep"></span>
+          <select id="evtype" title="快速按类型筛选（等价于一条「类型 is X」筛选）"><option value="all">类型 · 全部</option></select>
           <select id="evrender"><option value="table">表格</option><option value="board">看板</option><option value="list">列表</option></select>
           <button id="evsave">保存</button><button class="cancel" id="evcancel">取消</button>
         </div>
         <div class="acthint" id="eacthint">
-          <span>⚡ 待批 <b id="epending">0</b> 条 · 动作由「类型+状态」决定，在表格行尾 / 看板卡底 / 时间流条目上都能直接批</span>
-          <button class="go" id="egotable">切到表格看全部操作</button>
+          <span class="hintdef" id="ehintdefault">
+            <span>⚡ 待批 <b id="epending">0</b> 条 · 动作由「类型+状态」决定，在表格行尾 / 看板卡底 / 时间流条目上都能直接批</span>
+            <button class="go" id="egotable">切到表格看全部操作</button>
+          </span>
+          <span class="hintsel" id="ehintsel" hidden>
+            已选 <b id="eseln">0</b> 条
+            <button data-bulk="approve">同意</button>
+            <button data-bulk="reject">拒绝</button>
+            <button data-bulk="markread">标为已读</button>
+            <button data-bulk="clear">取消选择</button>
+          </span>
         </div>
         <div class="vtypebar">
           <button class="vt on" id="evpar" style="flex:none">▦ 并排</button>
@@ -960,6 +1047,11 @@
     var c = st === "pending" ? "#C9861C" : st === "doing" ? "#4A6BC4" : st === "done" ? "#1F9D84" : st === "edit" ? "#7A57C4" : "#9AA3AD";
     return '<span style="font-size:10.5px;color:' + c + '"><i style="display:inline-block;width:6px;height:6px;border-radius:50%;background:' + c + ';margin-right:4px"></i>' + STATUS_LABEL[st] + '</span>';
   }
+  // 属性值进 HTML/属性前的转义（分组名 / 筛选值都来自数据）
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  }
 
   // ── 字段类型控件：schema 声明类型 → 对应展示（表格列 / 卡片 / 列表行共用） ──
   var PERSON_PAL = ["#0C6B63", "#4A6BC4", "#7A57C4", "#C9861C", "#1F9D84", "#C2413B", "#6A737D"];
@@ -1011,11 +1103,12 @@
       default:            return v === undefined || v === null || v === "" ? "" : String(v);
     }
   }
-  // 行高亮态：新写入闪烁 / 引用 chip 点亮
+  // 行高亮态：新写入闪烁 / 引用 chip 点亮 / 批量选中
   function rowClass(r) {
     var cls = [];
     if (r.id === flashId) cls.push("newflash");
     if (refFocus && r.turn === refFocus) cls.push("reflit");
+    if (selectedIds[r.id]) cls.push("selrow");
     return cls.length ? ' class="' + cls.join(" ") + '"' : "";
   }
 
@@ -1062,13 +1155,13 @@
     var par = document.getElementById("eviews"); if (par) par.hidden = solo;
     var sv = document.getElementById("evsolo"); if (sv) sv.hidden = !solo;
     renderList(); renderTable(); renderBoard(); renderSolo();
+    renderSelBar();
     var pend = document.getElementById("epending");
     if (pend) pend.textContent = RECORDS.filter(function (r) { return r.status === "pending"; }).length;
     var v = currentView(), n = viewRecords(v).length;
     var c = document.getElementById("ecount"); if (c) c.textContent = n;
     var note = document.getElementById("eviewnote");
-    if (note) note.textContent = v.name + (v.type !== "all" ? " · 类型=" + v.type : "") +
-      (v.status !== "all" ? " · 状态=" + (STATUS_LABEL[v.status] || v.status) : "");
+    if (note) note.textContent = v.name + (v.filters.length ? " · " + v.filters.map(condText).join(" · ") : "");
     // 主投影高亮（view.render 对应的那一栏）
     ["list", "table", "board"].forEach(function (k) {
       var el = document.getElementById("eproj-" + k);
@@ -1092,35 +1185,116 @@
     }).join("");
     syncViewTypes();   // schema 变了 → 视图可用性重算（虚线/实线跟随）
   }
-  // ═══ 自定义视图：View = 查询 + 形态 ═══
+  // ═══ 自定义视图：View = 筛选栈 + 排序 + 分组 + 形态 + 字段可见集 ═══
+  // 操作符：is / is not / contains / is empty / is not empty（multiselect 的 is = 含该值）
+  var OPS = ["is", "is not", "contains", "is empty", "is not empty"];
+  function needsValue(op) { return op !== "is empty" && op !== "is not empty"; }
   var VIEWS0 = null;   // 原始快照（重置用）
   var VIEWS = [
-    { id: "v-all",  name: "全部记录", type: "all", status: "all", render: "table" },
-    { id: "v-todo", name: "我的待办", type: "all", status: "pending", render: "board" },
-    { id: "v-note", name: "笔记库",   type: "笔记", status: "all", render: "list" },
-    { id: "v-prop", name: "待批提议", type: "提议", status: "pending", render: "table" }
+    { id: "v-all",  name: "全部记录", filters: [], render: "table", sorts: [], groupBy: "", hidden: [] },
+    { id: "v-todo", name: "我的待办", filters: [{ key: "status", op: "is", val: "pending" }], render: "board", sorts: [], groupBy: "", hidden: [] },
+    { id: "v-note", name: "笔记库",   filters: [{ key: "type", op: "is", val: "笔记" }], render: "list",  sorts: [], groupBy: "", hidden: [] },
+    { id: "v-prop", name: "待批提议", filters: [
+        { key: "type",   op: "is", val: "提议" },
+        { key: "status", op: "is", val: "pending" }], render: "table", sorts: [], groupBy: "", hidden: [] }
   ];
+  // 视图状态兑底：旧结构（type/status 字面量）→ 等价 filters；缺的键一律补齐
+  function normalizeView(v) {
+    if (!v) return v;
+    if (!Array.isArray(v.filters)) {
+      v.filters = [];
+      if (v.type && v.type !== "all") v.filters.push({ key: "type", op: "is", val: v.type });
+      if (v.status && v.status !== "all") v.filters.push({ key: "status", op: "is", val: v.status });
+    }
+    delete v.type; delete v.status;   // 旧字段转换后不再保留
+    v.filters.forEach(function (f) {
+      if (!f.op) f.op = "is";
+      if (f.val === undefined || f.val === null) f.val = "";
+    });
+    if (!Array.isArray(v.sorts)) v.sorts = [];
+    if (!Array.isArray(v.hidden)) v.hidden = [];
+    if (typeof v.groupBy !== "string") v.groupBy = "";
+    return v;
+  }
+  function fieldDef(key) {
+    return SCHEMA.fields.filter(function (f) { return f.key === key; })[0] || null;
+  }
+  function fieldLabel(key) {
+    var f = fieldDef(key); return f ? f.label : key;
+  }
   VIEWS0 = JSON.parse(JSON.stringify(VIEWS));
   var curView = "v-all";
+  // 筛选求值：按字段类型（multiselect 的 is = 含该值；bool/is empty 对空值友好）
+  function matchFilter(r, f) {
+    var v = r[f.key], arr = Array.isArray(v) ? v : null;
+    var val = String(f.val == null ? "" : f.val);
+    var strv = arr ? arr.join(" ") : String(v == null ? "" : v);
+    var isVal = arr ? arr.some(function (x) { return String(x) === val; }) : strv === val;
+    var empty = arr ? arr.length === 0 : (v === undefined || v === null || v === "");
+    switch (f.op) {
+      case "is":           return isVal;
+      case "is not":       return !isVal;
+      case "contains":     return strv.indexOf(val) >= 0;
+      case "is empty":     return empty;
+      case "is not empty": return !empty;
+    }
+    return true;
+  }
+  function condText(f) {
+    return fieldLabel(f.key) + " " + f.op + (needsValue(f.op) ? " " + f.val : "");
+  }
+  // 排序按字段类型比较：number/bool 数值、date 先试时间戳再退文本、其余 localeCompare
+  function compareField(a, b, key) {
+    var f = fieldDef(key), type = f ? f.type : "text";
+    var va = a[key], vb = b[key];
+    if (type === "number" || type === "bool") return (Number(va) || 0) - (Number(vb) || 0);
+    if (type === "date") {
+      var ta = Date.parse(String(va == null ? "" : va).replace(/-/g, "/"));
+      var tb = Date.parse(String(vb == null ? "" : vb).replace(/-/g, "/"));
+      if (!isNaN(ta) && !isNaN(tb)) return ta - tb;   // 2026-12-09 走时间戳
+      return String(va == null ? "" : va).localeCompare(String(vb == null ? "" : vb));  // 09:03 / 12-09 走文本
+    }
+    if (type === "multiselect") {
+      return (Array.isArray(va) ? va.join(",") : "").localeCompare(Array.isArray(vb) ? vb.join(",") : "", "zh");
+    }
+    return String(va == null ? "" : va).localeCompare(String(vb == null ? "" : vb), "zh");
+  }
   function viewRecords(v) {
-    return RECORDS.filter(function (r) {
-      return (v.type === "all" || r.type === v.type) && (v.status === "all" || r.status === v.status);
+    normalizeView(v);
+    var rs = RECORDS.filter(function (r) {
+      return v.filters.every(function (f) { return matchFilter(r, f); });
     });
+    // 多键排序：从末位键向前依次稳定比较（后指定的优先）
+    for (var i = v.sorts.length - 1; i >= 0; i--) {
+      (function (s) {
+        var dir = s.dir === "desc" ? -1 : 1;
+        rs.sort(function (a, b) { return compareField(a, b, s.key) * dir; });
+      })(v.sorts[i]);
+    }
+    return rs;
   }
   function renderViewChips() {
     var box = document.getElementById("evchips"); if (!box) return;
     box.innerHTML = VIEWS.map(function (v) {
+      normalizeView(v);
       return '<span class="vchip' + (v.id === curView ? " on" : "") + '" data-vid="' + v.id + '">' +
-        v.name + '<span class="vt">' + v.render + '</span>' +
+        esc(v.name) + '<span class="vt">' + v.render + (v.filters.length ? " · " + v.filters.length + " 条件" : "") + '</span>' +
+        (v.id === curView ? '<span class="edit" data-edit="' + v.id + '" title="编辑这个视图的筛选条件">编辑</span>' : '') +
         (v.id === "v-all" ? '' : '<span class="x" data-del="' + v.id + '">×</span>') + '</span>';
     }).join(" ");
     box.querySelectorAll(".vchip").forEach(function (c) {
       c.addEventListener("click", function (e) {
         if (e.target.dataset.del) {
           VIEWS = VIEWS.filter(function (x) { return x.id !== e.target.dataset.del; });
-          if (curView === e.target.dataset.del) curView = "v-all";
+          if (curView === e.target.dataset.del) { curView = "v-all"; closeEditor(); }
           renderViewChips(); renderAll(); return;
         }
+        if (e.target.dataset.edit) {
+          if (editing && editing.mode === "edit" && editing.id === e.target.dataset.edit) closeEditor();
+          else openEditor("edit", e.target.dataset.edit);
+          return;
+        }
+        if (curView !== c.dataset.vid) closeEditor();
         curView = c.dataset.vid; renderViewChips(); renderAll();
       });
     });
@@ -1128,7 +1302,176 @@
   function currentView() {
     return VIEWS.filter(function (v) { return v.id === curView; })[0] || VIEWS[0];
   }
-  // 类型下拉选项（从 schema 生成）
+
+  // ── 字段值控件：select 用 schema 选项 / bool 是·否 / 多值字段用现值去重 / 其余输入框 ──
+  function distinctValues(key) {
+    var out = [];
+    RECORDS.forEach(function (r) {
+      var v = r[key], arr = Array.isArray(v) ? v : [v];
+      arr.forEach(function (x) {
+        if (x === undefined || x === null || x === "") return;
+        if (out.indexOf(String(x)) < 0) out.push(String(x));
+      });
+    });
+    return out;
+  }
+  function valuesFor(key) {
+    var f = fieldDef(key), type = f ? f.type : "text";
+    if (type === "select") return { kind: "select", list: (f.options || []).map(String) };
+    if (type === "bool") return { kind: "select", list: ["true", "false"] };
+    if (type === "multiselect" || type === "person" || type === "relation") {
+      var d = distinctValues(key);
+      if (d.length && d.length <= 14) return { kind: "select", list: d };
+    }
+    return { kind: "input" };
+  }
+  function defaultVal(key) {
+    var spec = valuesFor(key);
+    return spec.kind === "select" && spec.list.length ? spec.list[0] : "";
+  }
+  function defaultFilterKey(t) {
+    var used = t.filters.map(function (f) { return f.key; });
+    var pref = ["status", "type", "src", "tags", "path"];
+    for (var i = 0; i < pref.length; i++) if (used.indexOf(pref[i]) < 0) return pref[i];
+    return SCHEMA.fields[0].key;
+  }
+  function optionLabel(key, val) {
+    if (key === "status") return STATUS_LABEL[val] || val;
+    if (val === "true") return "是";
+    if (val === "false") return "否";
+    return val;
+  }
+  function fieldOptionsHTML(key) {
+    return SCHEMA.fields.map(function (f) {
+      return '<option value="' + f.key + '"' + (f.key === key ? " selected" : "") + '>' + f.label + '</option>';
+    }).join("");
+  }
+
+  // ── 视图条件编辑器：新建 / 编辑共用一个面板（chips：筛选 · 排序 · 分组） ──
+  var editing = null;    // null | { mode:"new" } | { mode:"edit", id }
+  var draft = null;      // 新建模式的草稿视图
+  function editTarget() {
+    if (!editing) return null;
+    if (editing.mode === "new") return draft;
+    return VIEWS.filter(function (v) { return v.id === editing.id; })[0] || null;
+  }
+  function openEditor(mode, id) {
+    if (mode === "new") {
+      draft = { id: "v-" + Date.now(), name: "", filters: [], sorts: [], groupBy: "", render: "table", hidden: [] };
+      editing = { mode: "new" };
+    } else {
+      editing = { mode: "edit", id: id };
+    }
+    renderViewForm();
+  }
+  function closeEditor() {
+    editing = null; draft = null;
+    renderViewForm();
+  }
+  function filterChipHTML(f, i) {
+    var vh = "";
+    if (needsValue(f.op)) {
+      var spec = valuesFor(f.key);
+      if (spec.kind === "select") {
+        vh = '<select data-cval="' + i + '">' + spec.list.map(function (x) {
+          return '<option value="' + esc(x) + '"' + (String(f.val) === String(x) ? " selected" : "") + '>' + esc(optionLabel(f.key, x)) + '</option>';
+        }).join("") + '</select>';
+      } else {
+        vh = '<input data-cval="' + i + '" value="' + esc(f.val) + '" placeholder="值" style="width:72px">';
+      }
+    }
+    return '<span class="cond"><select data-ckey="' + i + '" title="属性">' + fieldOptionsHTML(f.key) + '</select>' +
+      '<select class="op" data-cop="' + i + '" title="操作符">' + OPS.map(function (o) {
+        return '<option value="' + o + '"' + (o === f.op ? " selected" : "") + '>' + o + '</option>';
+      }).join("") + '</select>' + vh +
+      '<span class="cdel" data-cdel="' + i + '" title="删除这条筛选">×</span></span>';
+  }
+  function sortChipHTML(s, i) {
+    return '<span class="cond"><span class="clab">排序</span><select data-skey="' + i + '">' + fieldOptionsHTML(s.key) + '</select>' +
+      '<span class="dir" data-sdir="' + i + '" title="点击切换升/降序">' + (s.dir === "desc" ? "↓ 降序" : "↑ 升序") + '</span>' +
+      '<span class="cdel" data-sdel="' + i + '" title="删除排序">×</span></span>';
+  }
+  function groupChipHTML(key) {
+    return '<span class="cond"><span class="clab">分组</span><select data-gkey="1">' + fieldOptionsHTML(key) + '</select>' +
+      '<span class="cdel" data-gdel="1" title="取消分组">×</span></span>';
+  }
+  function renderViewForm() {
+    var form = document.getElementById("evform");
+    if (!form) return;
+    form.classList.toggle("on", !!editing);
+    var t = editTarget();
+    if (!t) return;
+    normalizeView(t);
+    var nameEl = document.getElementById("evname");
+    if (document.activeElement !== nameEl) nameEl.value = t.name || "";
+    document.getElementById("evrender").value = t.render || "table";
+    var typeSel = document.getElementById("evtype");
+    var tf = t.filters.filter(function (f) { return f.key === "type" && f.op === "is"; })[0];
+    typeSel.value = tf ? String(tf.val) : "all";
+    var box = document.getElementById("evconds");
+    var chips = t.filters.map(filterChipHTML).join("") + t.sorts.map(sortChipHTML).join("") +
+      (t.groupBy ? groupChipHTML(t.groupBy) : "");
+    box.innerHTML = chips || '<span class="cempty">无筛选条件 · 全部记录</span>';
+    document.getElementById("evsave").textContent = editing.mode === "new" ? "保存" : "完成";
+
+    var after = function () { renderViewForm(); if (editing && editing.mode === "edit") renderAll(); };
+    box.querySelectorAll("select[data-ckey]").forEach(function (el) {
+      el.addEventListener("change", function () {
+        var f = editTarget().filters[+el.dataset.ckey]; if (!f) return;
+        f.key = el.value; f.val = defaultVal(el.value); after();
+      });
+    });
+    box.querySelectorAll("select[data-cop]").forEach(function (el) {
+      el.addEventListener("change", function () {
+        var f = editTarget().filters[+el.dataset.cop]; if (!f) return;
+        f.op = el.value;
+        if (needsValue(f.op) && f.val === "") f.val = defaultVal(f.key);   // 操作符切回需要值时补默认值
+        after();
+      });
+    });
+    box.querySelectorAll("select[data-cval]").forEach(function (el) {
+      el.addEventListener("change", function () {
+        var f = editTarget().filters[+el.dataset.cval]; if (!f) return;
+        f.val = el.value; after();
+      });
+    });
+    box.querySelectorAll("input[data-cval]").forEach(function (el) {
+      el.addEventListener("input", function () {
+        var f = editTarget().filters[+el.dataset.cval]; if (!f) return;
+        f.val = el.value;
+        if (editing && editing.mode === "edit") renderAll();   // 不重绘表单，保住光标
+      });
+    });
+    box.querySelectorAll("[data-cdel]").forEach(function (el) {
+      el.addEventListener("click", function () {
+        editTarget().filters.splice(+el.dataset.cdel, 1); after();
+      });
+    });
+    box.querySelectorAll("select[data-skey]").forEach(function (el) {
+      el.addEventListener("change", function () {
+        editTarget().sorts[+el.dataset.skey].key = el.value; after();
+      });
+    });
+    box.querySelectorAll("[data-sdir]").forEach(function (el) {
+      el.addEventListener("click", function () {
+        var s = editTarget().sorts[+el.dataset.sdir]; if (!s) return;
+        s.dir = s.dir === "desc" ? "asc" : "desc"; after();
+      });
+    });
+    box.querySelectorAll("[data-sdel]").forEach(function (el) {
+      el.addEventListener("click", function () {
+        editTarget().sorts.splice(+el.dataset.sdel, 1); after();
+      });
+    });
+    box.querySelectorAll("select[data-gkey]").forEach(function (el) {
+      el.addEventListener("change", function () { editTarget().groupBy = el.value; after(); });
+    });
+    box.querySelectorAll("[data-gdel]").forEach(function (el) {
+      el.addEventListener("click", function () { editTarget().groupBy = ""; after(); });
+    });
+  }
+
+  // 类型下拉选项（从 schema 生成，作为「类型 is X」筛选的快捷入口）
   (function fillTypeSelect() {
     var sel = document.getElementById("evtype"); if (!sel) return;
     SCHEMA.types.forEach(function (t) {
@@ -1136,23 +1479,71 @@
     });
   })();
   var vnew = document.getElementById("evnew"), vform = document.getElementById("evform");
-  if (vnew) vnew.addEventListener("click", function () { vform.classList.toggle("on"); });
+  if (vnew) vnew.addEventListener("click", function () {
+    if (editing && editing.mode === "new") { closeEditor(); return; }
+    openEditor("new");
+    var ne = document.getElementById("evname"); if (ne) ne.focus();
+  });
   var vcancel = document.getElementById("evcancel");
-  if (vcancel) vcancel.addEventListener("click", function () { vform.classList.remove("on"); });
+  if (vcancel) vcancel.addEventListener("click", function () { closeEditor(); });
+  var vname = document.getElementById("evname");
+  if (vname) vname.addEventListener("input", function () {
+    var t = editTarget(); if (!t) return;
+    t.name = vname.value;
+    if (editing.mode === "edit") { renderViewChips(); renderAll(); }
+  });
+  var evrenderSel = document.getElementById("evrender");
+  if (evrenderSel) evrenderSel.addEventListener("change", function () {
+    var t = editTarget(); if (!t) return;
+    t.render = evrenderSel.value;
+    if (editing && editing.mode === "edit") { renderViewChips(); if (curType !== "__par") curType = evrenderSel.value; renderTypeChips(); renderAll(); }
+  });
+  var evtypeSel = document.getElementById("evtype");
+  if (evtypeSel) evtypeSel.addEventListener("change", function () {
+    var t = editTarget(); if (!t) return;
+    normalizeView(t);
+    t.filters = t.filters.filter(function (f) { return !(f.key === "type" && f.op === "is"); });
+    if (evtypeSel.value !== "all") t.filters.unshift({ key: "type", op: "is", val: evtypeSel.value });
+    renderViewForm();
+    if (editing && editing.mode === "edit") renderAll();
+  });
+  [
+    ["evaddfilter", function (t) {
+      var key = defaultFilterKey(t);
+      t.filters.push({ key: key, op: "is", val: defaultVal(key) });
+    }],
+    ["evaddsort", function (t) {
+      if (t.sorts.length >= 3) return;
+      t.sorts.push({ key: "status", dir: "asc" });
+    }],
+    ["evaddgroup", function (t) {
+      if (!t.groupBy) t.groupBy = "type";
+    }]
+  ].forEach(function (pair) {
+    var btn = document.getElementById(pair[0]);
+    if (!btn) return;
+    btn.addEventListener("click", function () {
+      var t = editTarget(); if (!t) return;
+      normalizeView(t);
+      pair[1](t);
+      renderViewForm();
+      if (editing && editing.mode === "edit") renderAll();
+    });
+  });
   var vsave = document.getElementById("evsave");
   if (vsave) vsave.addEventListener("click", function () {
-    var name = (document.getElementById("evname").value || "").trim();
-    if (!name) { document.getElementById("evname").focus(); return; }
-    var v = {
-      id: "v-" + Date.now(), name: name,
-      type: document.getElementById("evtype").value,
-      status: document.getElementById("evstatus").value,
-      render: document.getElementById("evrender").value
-    };
-    VIEWS.push(v); curView = v.id;
-    document.getElementById("evname").value = "";
-    vform.classList.remove("on");
-    renderViewChips(); renderAll();
+    var t = editTarget(); if (!t) return;
+    var nameEl = document.getElementById("evname");
+    var name = (nameEl.value || "").trim();
+    if (!name) { nameEl.focus(); return; }
+    t.name = name;
+    t.render = document.getElementById("evrender").value;
+    if (editing.mode === "new") {
+      normalizeView(t);
+      VIEWS.push(t); curView = t.id;
+      nameEl.value = "";
+    }
+    closeEditor(); renderViewChips(); renderAll();
   });
 
 
@@ -1247,19 +1638,224 @@
     renderAll();
   });
 
-  // ═══ 视图渲染器 ═══
-  // 表格：列由 SCHEMA.fields 生成，单元格由字段类型控件渲染（加字段/加类型不改这里）
-  function renderAsTable(rs) {
-    var head = '<tr>' + SCHEMA.fields.map(function (f) {
-      return '<th>' + f.label + '</th>';
-    }).join("") + '<th>操作</th></tr>';
-    var body = rs.map(function (r) {
-      return '<tr' + rowClass(r) + '>' + SCHEMA.fields.map(function (f) {
-        return '<td>' + cellHTML(f, r) + '</td>';
-      }).join("") + '<td class="acts-cell">' + (actionsHTML(r) || '<span style="color:#C4CBD2;font-size:10px">—</span>') + '</td></tr>';
-    }).join("");
-    return '<table class="etbl"><thead>' + head + '</thead><tbody>' + body + '</tbody></table>';
+  // 分组折叠态："viewId|字段|组值" → true（同一视图同一组记忆状态）
+  var collapsedGroups = {};
+  function groupKeyOf(v, r) {
+    var val = r[v.groupBy];
+    if (Array.isArray(val)) return val.length ? val.join(" / ") : "（空）";
+    if (val === undefined || val === null || val === "") return "（空）";
+    return String(val);
   }
+  function sortOf(v, key) {
+    return v.sorts.filter(function (s) { return s.key === key; })[0] || null;
+  }
+  function visibleFields(v) {
+    return SCHEMA.fields.filter(function (f) { return (v.hidden || []).indexOf(f.key) < 0; });
+  }
+  // 批量选择：选中 id 集合（只活在当前视图范围内）
+  var selectedIds = {};
+  var lastSelIndex = -1;   // Shift 范围选的锚点
+  function visibleIds() {
+    return viewRecords(currentView()).map(function (r) { return r.id; });
+  }
+  function renderSelBar() {
+    var ids = visibleIds();
+    Object.keys(selectedIds).forEach(function (id) { if (ids.indexOf(id) < 0) delete selectedIds[id]; });
+    var n = Object.keys(selectedIds).length;
+    var bar = document.getElementById("eacthint");
+    var def = document.getElementById("ehintdefault"), sel = document.getElementById("ehintsel");
+    if (bar) bar.classList.toggle("selecting", n > 0);
+    if (def) def.hidden = n > 0;
+    if (sel) sel.hidden = n === 0;
+    var cnt = document.getElementById("eseln");
+    if (cnt) cnt.textContent = n;
+  }
+  // 空状态：表格 / 看板 / 时间流等任何形态都走同一块
+  function emptyHTML() {
+    var v = currentView();
+    return '<div class="empty"><div class="eic">🗂</div>' +
+      '<div class="etitle">没有符合条件的记录</div>' +
+      '<div class="esub">视图「' + esc(v.name) + '」的 ' + v.filters.length + ' 条筛选条件未命中任何记录</div>' +
+      '<button class="ebtn" id="eclrfilt">清除筛选</button></div>';
+  }
+  // 批量动作：循环调 runAction（同一个函数、同一套 rev 冲突 + 幂等）
+  function bulkAction(act) {
+    var ids = Object.keys(selectedIds);
+    if (!ids.length) return;
+    var done = 0, skipped = 0;
+    ids.forEach(function (id) {
+      var rec = RECORDS.filter(function (r) { return r.id === id; })[0];
+      if (!rec) return;
+      if (!actionsFor(rec).some(function (a) { return a.key === act; })) { skipped++; return; }
+      runAction(rec.id, act, rec.rev);
+      done++;
+    });
+    selectedIds = {}; lastSelIndex = -1;
+    notify("批量「" + (ACT_LABEL[act] || act) + "」：" + done + " 条已执行" +
+      (skipped ? "，" + skipped + " 条不适用已跳过" : ""), "info");
+    renderAll();
+  }
+  // ═══ 表头 = 视图配置入口：th 点击三态排序 / hover ⋯ 菜单（排序·隐藏·分组·筛选） ═══
+  function renderAsTable(rs) {
+    var v = currentView(); normalizeView(v);
+    var cols = visibleFields(v);
+    var allSel = rs.length > 0 && rs.every(function (r) { return selectedIds[r.id]; });
+    var head = '<tr><th class="cbth"><input type="checkbox" id="evselall" title="全选当前视图"' + (allSel ? " checked" : "") + '></th>' +
+      cols.map(function (f) {
+      var s = sortOf(v, f.key);
+      var cls = (s ? (s.dir === "desc" ? "sorted-desc" : "sorted-asc") : "") + (f.type === "number" ? " num" : "");
+      return '<th class="' + cls + '" data-key="' + f.key + '" data-type="' + f.type + '" title="点击排序 · ⋯ 打开属性菜单">' +
+        f.label + '<span class="ty">' + (TYPE_GLYPH[f.type] || "Aa") + '</span>' +
+        (s ? '<span class="sarrow">' + (s.dir === "desc" ? "↓" : "↑") + '</span>' : '') +
+        '<span class="thmore" data-thm="' + f.key + '" title="排序 / 隐藏 / 分组 / 筛选">⋯</span></th>';
+    }).join("") + '<th>操作</th></tr>';
+    function rowHTML(r) {
+      return '<tr' + rowClass(r) + '><td class="cbt"><input type="checkbox" data-sel="' + r.id + '"' +
+        (selectedIds[r.id] ? " checked" : "") + '></td>' + cols.map(function (f) {
+        return '<td' + (f.type === "number" ? ' class="num"' : "") + '>' + cellHTML(f, r) + '</td>';
+      }).join("") + '<td class="acts-cell">' + (actionsHTML(r) || '<span style="color:#C4CBD2;font-size:10px">—</span>') + '</td></tr>';
+    }
+    var body = "";
+    if (v.groupBy) {
+      // 按字段分组：灰底 + ▾ + 值 + 条数，点分组头行折叠/展开
+      var order = [], groups = {};
+      rs.forEach(function (r) {
+        var k = groupKeyOf(v, r);
+        if (!groups[k]) { groups[k] = []; order.push(k); }
+        groups[k].push(r);
+      });
+      order.sort(function (a, b) { return a.localeCompare(b, "zh"); });
+      order.forEach(function (k) {
+        var gkey = v.id + "|" + v.groupBy + "|" + k;
+        var closed = !!collapsedGroups[gkey];
+        body += '<tr class="grow" data-group="' + esc(k) + '" data-gkey="' + esc(gkey) + '"><td colspan="' + (cols.length + 2) + '"><span class="gcaret">' +
+          (closed ? "▸" : "▾") + '</span>' + esc(k) + '<span class="gcount">' + groups[k].length + ' 条</span></td></tr>';
+        if (!closed) groups[k].forEach(function (r) { body += rowHTML(r); });
+      });
+    } else {
+      body = rs.map(rowHTML).join("");
+    }
+    var hb = v.hidden.length
+      ? '<div class="hiddenbar">' + v.hidden.length + ' 个隐藏字段：' + v.hidden.map(function (k) {
+          return '<span class="hchip" data-unhide="' + k + '" title="点击重新显示">' + fieldLabel(k) + ' ×</span>';
+        }).join("") + '</div>'
+      : "";
+    return '<table class="etbl dbtbl"><thead>' + head + '</thead><tbody>' + body + '</tbody></table>' + hb;
+  }
+  // th 点击：三态排序（升 → 降 → 无），排序写进当前视图 sorts
+  function cycleSort(key) {
+    var v = currentView(); normalizeView(v);
+    var s = sortOf(v, key);
+    if (!s) v.sorts = [{ key: key, dir: "asc" }];
+    else if (s.dir === "asc") v.sorts = [{ key: key, dir: "desc" }];
+    else v.sorts = v.sorts.filter(function (x) { return x.key !== key; });
+    renderAll();
+  }
+  // ── 表头属性菜单（popover）：排序 / 隐藏 / 分组 ──
+  var thMenuKey = null;
+  function closeThMenu() {
+    var pop = document.getElementById("ethpop");
+    if (pop) pop.hidden = true;
+    thMenuKey = null;
+  }
+  function openThMenu(key, anchor) {
+    var v = currentView(), f = fieldDef(key), s = sortOf(v, key);
+    var pop = document.getElementById("ethpop");
+    if (!pop) {
+      pop = document.createElement("div");
+      pop.className = "thpop"; pop.id = "ethpop"; pop.hidden = true;
+      document.body.appendChild(pop);
+    }
+    thMenuKey = key;
+    pop.innerHTML =
+      '<div class="it" data-thact="asc"><span class="ic">↑</span>升序排列</div>' +
+      '<div class="it" data-thact="desc"><span class="ic">↓</span>降序排列</div>' +
+      (s ? '<div class="it dim" data-thact="clear"><span class="ic">✕</span>清除排序</div>' : '') +
+      '<div class="sep"></div>' +
+      '<div class="it" data-thact="group"><span class="ic">▤</span>' + (v.groupBy === key ? "取消分组" : "按「" + f.label + "」分组") + '</div>' +
+      '<div class="it" data-thact="filter"><span class="ic">⌕</span>筛选「' + f.label + '」</div>' +
+      '<div class="it" data-thact="hide"><span class="ic">⌀</span>隐藏此属性</div>';
+    pop.hidden = false;
+    var r = anchor.getBoundingClientRect();
+    var w = pop.offsetWidth || 180, h = pop.offsetHeight || 170;
+    pop.style.left = Math.max(8, Math.min(r.left, window.innerWidth - w - 10)) + "px";
+    pop.style.top = (r.bottom + 4 + h > window.innerHeight ? r.top - h - 4 : r.bottom + 4) + "px";
+  }
+  function thAction(act) {
+    var key = thMenuKey, v = currentView();
+    if (!key) return;
+    normalizeView(v);
+    if (act === "filter") {
+      // 打开条件编辑器（绑定当前视图），并给该字段加一条默认筛选
+      closeThMenu();
+      openEditor("edit", v.id);
+      var t = editTarget();
+      t.filters.push({ key: key, op: "is", val: defaultVal(key) });
+      renderViewForm(); renderAll();
+      return;
+    }
+    if (act === "asc") v.sorts = [{ key: key, dir: "asc" }];
+    else if (act === "desc") v.sorts = [{ key: key, dir: "desc" }];
+    else if (act === "clear") v.sorts = v.sorts.filter(function (s) { return s.key !== key; });
+    else if (act === "group") v.groupBy = (v.groupBy === key) ? "" : key;
+    else if (act === "hide") {
+      if (v.hidden.indexOf(key) < 0) v.hidden.push(key);
+      notify("已隐藏属性「" + fieldLabel(key) + "」（表尾可点回）", "info");
+    }
+    closeThMenu(); renderAll();
+  }
+  // 表头 / 分组行 / 隐藏字段还原条 / 属性菜单 / 批量选择（事件委托，重渲染后仍生效）
+  document.addEventListener("click", function (e) {
+    if (e.target.id === "evselall") {
+      var ids0 = visibleIds();
+      var on = !ids0.every(function (id) { return selectedIds[id]; });
+      ids0.forEach(function (id) { if (on) selectedIds[id] = true; else delete selectedIds[id]; });
+      lastSelIndex = -1; renderAll(); return;
+    }
+    var cb = e.target.closest && e.target.closest("[data-sel]");
+    if (cb) {
+      var ids = visibleIds();
+      var i = ids.indexOf(cb.dataset.sel);
+      if (e.shiftKey && lastSelIndex >= 0) {
+        // Shift 范围选：从锚点到当前行全部选中
+        var a2 = Math.min(lastSelIndex, i), b2 = Math.max(lastSelIndex, i);
+        for (var k = a2; k <= b2; k++) selectedIds[ids[k]] = true;
+      } else {
+        if (selectedIds[cb.dataset.sel]) delete selectedIds[cb.dataset.sel];
+        else selectedIds[cb.dataset.sel] = true;
+      }
+      lastSelIndex = i; renderAll(); return;
+    }
+    var bulk = e.target.closest && e.target.closest("[data-bulk]");
+    if (bulk) {
+      if (bulk.dataset.bulk === "clear") { selectedIds = {}; lastSelIndex = -1; renderAll(); }
+      else bulkAction(bulk.dataset.bulk);
+      return;
+    }
+    var clr = e.target.closest && e.target.closest("#eclrfilt");
+    if (clr) {
+      var cv = currentView(); normalizeView(cv);
+      if (!cv.filters.length) { notify("当前视图没有筛选条件", "info"); return; }
+      cv.filters = []; renderViewForm(); renderViewChips(); renderAll();
+      return;
+    }
+    var more = e.target.closest && e.target.closest("#evsolobody .thmore");
+    if (more) { e.stopPropagation(); openThMenu(more.dataset.thm, more); return; }
+    var g = e.target.closest && e.target.closest("#evsolobody tr.grow");
+    if (g) { collapsedGroups[g.dataset.gkey] = !collapsedGroups[g.dataset.gkey]; renderAll(); return; }
+    var un = e.target.closest && e.target.closest("#evsolobody [data-unhide]");
+    if (un) {
+      var v0 = currentView();
+      v0.hidden = v0.hidden.filter(function (k) { return k !== un.dataset.unhide; });
+      renderAll(); return;
+    }
+    var act = e.target.closest && e.target.closest("#ethpop [data-thact]");
+    if (act) { e.stopPropagation(); thAction(act.dataset.thact); return; }
+    var th = e.target.closest && e.target.closest("#evsolobody th[data-key]");
+    if (th) { cycleSort(th.dataset.key); return; }
+    closeThMenu();
+  });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeThMenu(); });
   function renderAsList(rs) {
     return rs.map(function (r) {
       return '<div class="erow"' + (refFocus && r.turn === refFocus ? ' style="box-shadow:inset 0 0 0 2px var(--accent)"' : "") + '>' + pill(r.type) + '<span class="nm">' + r.name + '</span>' +
@@ -1460,7 +2056,10 @@
     var note = document.getElementById("evsolonote");
     note.textContent = t.ok ? "" : "⚠ 预留形态：schema 缺字段 " + t.needKey + "，以下为近似渲染";
     var body = document.getElementById("evsolobody");
-    if (RENDERERS[curType]) {
+    if (!rs.length) {
+      // 筛出 0 条：任何形态都走同一块空状态（图标 + 文案 + 清除筛选）
+      body.innerHTML = emptyHTML();
+    } else if (RENDERERS[curType]) {
       body.innerHTML = RENDERERS[curType](rs);
     } else {
       body.innerHTML = '<div style="border:1px dashed var(--line);border-radius:10px;padding:22px;text-align:center;color:var(--sub)">' +
@@ -1543,6 +2142,7 @@
     VIEWS = JSON.parse(JSON.stringify(VIEWS0));
     curView = "v-all"; curType = "table"; agentSeq = 0; msgSeq = 0;
     flashId = null; refFocus = null; clearNotice();
+    selectedIds = {}; lastSelIndex = -1; closeEditor();
     renderSchema();   // schema 还原后重算视图可用性（虚线/实线跟随）
     renderViewChips(); renderTypeChips(); renderAll();
   });
