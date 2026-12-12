@@ -207,6 +207,38 @@
    "sha": "0286c416e1",
    "file": "v026.html",
    "note": "R8-B3 语音批复复述确认层：识别结果先回显→确认才落笔（via=voice+confidence）+ 取消不落笔 + 无游标拒绝盲批 + 语音批进回看队列；probe 156→163"
+  },
+  {
+   "n": 27,
+   "time": "2026-12-12T21:46:11.057Z",
+   "bytes": 233082,
+   "sha": "8eba297acc",
+   "file": "v027.html",
+   "note": "R9-B1 修两真bug(paintKbd清游标含隐藏三投影/emsg回执走runAction) + 四入口via + TRUST懒授予0额度+扣费移成功后"
+  },
+  {
+   "n": 28,
+   "time": "2026-12-12T22:07:26.759Z",
+   "bytes": 238357,
+   "sha": "db1abac37e",
+   "file": "v028.html",
+   "note": "R9-B2 单一提交闸commit+prevHash全局单链(cyrb128非密码学)+创世/重置断点+#eagent/#eresolve/_regretSeen收口+回看targetSeq链回+重定价幂等"
+  },
+  {
+   "n": 29,
+   "time": "2026-12-12T22:20:11.990Z",
+   "bytes": 239531,
+   "sha": "5bc51977a0",
+   "file": "v029.html",
+   "note": "R9-B3 typeKey稳定化:SCHEMA.types加ASCII key+label+icon单一真相,ACTIONS/TYPE_SIMPLE_*/filters val/图标/路径/派生全链迁移,normalizeView存量迁移"
+  },
+  {
+   "n": 30,
+   "time": "2026-12-12T22:32:43.443Z",
+   "bytes": 249128,
+   "sha": "2c1c3c6760",
+   "file": "v030.html",
+   "note": "R9-B4 view-as-contract(vrev+bumpView/audience/actions白名单)+★锁屏只递话不落笔(pending_confirm+APP时钟缝+惰性过期offer_expired进链+认证两步confirmOf)"
   }
  ]
 }

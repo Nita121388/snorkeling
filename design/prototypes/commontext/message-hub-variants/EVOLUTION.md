@@ -662,3 +662,100 @@ R2 三个实施 worker 全部 30 分钟超时，但**分块落盘纪律三次都
 - 回到 B2 前：`node snap.mjs --restore 24`
 - 回到 B1 前：`node snap.mjs --restore 23`
 - 回到 R7：`node snap.mjs --restore 18`
+
+## R9 · 三新角色审查（2026-12-13）
+
+**角色（并行三子代理，只读，原文见 `~/.pi/agent/sessions/--E--code-snorkeling--/subagent-artifacts/86582d65*_(Schema演化) 与 64cb0407*_(防篡改账本) 与 bfcade05*_(混沌测试)_reviewer_output.md`）**
+
+| 角色 | 立场 | 核心贡献 |
+|---|---|---|
+| 数据建模与 Schema 演化架构师 | typeKey 迁移完备性 | 10 键控点 + 10 硬比较点全清单；现修法漏四件：存量数据迁移（RECORDS[].type + VIEWS filter val）、ICON×2 并进 SCHEMA.types、L1399 名称前缀正则改 typeKey 判定、类型排序 locale 不稳 |
+| 防篡改账本与密码学审计工程师 | 写路径完整性 | 7 条绕过审计的写路径逐个带行号；★commit() 的最小正确实现：全局 LEDGER[] 单链（decides 降级为投影）、条目不可变铁律（reviewMark 3278 突变已入链条目是第一断点）、canonical 数组序列化、创世含种子快照、reset=新链留断点证据 |
+| 混沌与故障注入测试工程师 | probe 注入与时序竞争 | 两个真 bug：paintKbd 无 [data-peek] 行时不清 kbdRowId（3374，stat 视图里 y/n/语音/palette 对不可见记录落笔，probe 用注入掩盖）+ #emsg 定时器 reset 后 msgSeq=0 同 id 碰撞（旧定时器误杀新记录）；probe 9 处 evaluate 伪造 decided 的端到端替换表；过期机制须时钟缝 APP.now + 惰性谓词 + 显式 #efast 演示按钮（禁再造一个 emsg 定时器） |
+
+### 三方共同裂缝（R9 实施队列）
+
+| # | 问题 | 提出者 | 落点 |
+|---|---|---|---|
+| P0 | **#emsg 回执 setTimeout 裸改 status**（2950-2955）：无 decides/无 rev/无 when 校验；坏案例① 1.4s 内人先动 → 定时器覆盖人的裁定；坏案例② reset 归零 msgSeq → 同 id 碰撞 | 账本+混沌 | B1 |
+| P0 | **paintKbd 不清 kbdRowId**（3374-3381）：`if (!els.length) return` 直接返回——stat/图表视图里游标仍指向上张表的记录 | 混沌 | B1 |
+| P1 | **四入口 via 缺省**：表格/浮层点击（2112）、拒因 chip（2151）、决断卡 decideAct（3186）、palette（3467）——「五种入口可区分」未达成，链上「无 via」歧义 | 账本 | B1 |
+| P1 | **TRUST 懒授予默认 max:10**（2968 budgetOf）：无凭据的授权创建且 etrust 会真用；**预算先扣后写**（2983-2985）：runAction 失败额度照扣 | 账本 | B1 |
+| P1 | **writeRecord seam**：#eagent 裸创建（2891，date 还硬编码）/ #eresolve 单边链回（2913，删掉自解记录证据即蒸发）/ _regretSeen 阅后即焚无账（2924） | 账本 | B2 |
+| P1 | **★commit() 单一提交闸 + prevHash 哈希链**：同步哈希（crypto.subtle 是 async 不可用；内嵌 SHA-256 或 cyrb128 标注非密码学）+ 全局 LEDGER 单链 + 条目不可变（review 的 review 字段改投影推导）+ reset=新链断点 | 账本★ | B2 |
+| P1 | **typeKey 稳定化**：SCHEMA.types 加 ASCII key/label/icon 单一真相，ACTIONS 外层键 / TYPE_SIMPLE_* / filters val / fillTypeSelect / ICON×2 / ensureDerived / humanName / propFingerprint / gates 比较 全链迁移 + normalizeView 兑底迁移存量 filter val；optionLabel/condText 显示链同步 | Schema | B3 |
+| P1 | **view-as-contract**：vrev（单一 bumpView 出缝，6 处散点必漏）/ audience 数组默认 []（["\*"]=全部）/ actions 白名单（ASCII key 数组，省略=继承全量）——三键进 normalizeView | Schema | B4 |
+| P1 | **★锁屏只递话不落笔**：锁屏「同意」= pending_confirm 提议（offer 条目进链）；APP.now 时钟缝 + 惰性 isExpired + expired 也进链（不改目标 status）；认证落笔带 confirmOf 链回 | 安全(转 R8)→账本/混沌细化 | B4 |
+| P2 | probe 9 处 evaluate 伪造 decided 换端到端（拒因 chip 三处卡在产品缺口：note 只能经 chip 复用而 chip 需要历史 note——种子拒因记录是数据决策） | 混沌 | 随块 |
+| P2 | finishReview 重定价非幂等（旧 bad 二次扣）/ 回看卡显示 decided.at 但标记第一条未回看条目（多自动批记录分叉）/ voicePending 无 TTL / reset 不清 collapsedGroups 与在途定时器 | 账本 | B2 顺手 |
+
+### 三方★设想归档（未实施，转 R10 候选）
+
+1. **视图变更也是记录**（Schema）：vrev 单上是半成品——视图变更走 commit 进审计链才闭环（「视图即订阅」的 R8 契约师★的落地前置）
+2. **ebump 反用**（混沌）：模拟并发写正好当「链校验抓到链外写」的演示——链断点可视化（哈希链 B2 落地后才有意义）
+3. **键鼠分叉**（混沌 P2）：决断卡键盘分支传现值 rec.rev 永远撞不上 rev 冲突，鼠标按钮带 data-rev 会拦——应传渲染时捕获的 rev
+
+## R9 实施（2026-12-13）
+
+主 agent 亲自写，四块独立 probe + snap（v027-v030）。R9 审查节见上。
+
+### B1（v027）先修两真 bug + 通道路径审计补齐
+
+- **paintKbd 游标作废**：`kbdTargets()` 改为**只认可见行**（`offsetParent !== null`）——比混沌师诊断更深一层：`#eviews` 在单视图下 `hidden` 却仍在 DOM，三投影片行仍是 target（3374 的 `!els.length` 修不动真因）；`paintKbd` 无可见行即 `kbdRowId = null`。stat/图表视图里 y/n/语音/palette 不再对不可见记录落笔
+- **#emsg 回执走 runAction**：ACTIONS.msg 加 `msg_ack`（`hidden:true`——只给机器通道，actionsFor 过滤不出按钮）；回执不再裸改 `status`，写 decides + rev+1 + `def.when` 校验。混案例②：`msgSeq` 不随 reset 归零（同 id 复用会让旧定时器误杀新记录）+ 定时器内 `RECORDS.indexOf(rec) < 0` 判断旧世界作废
+- **四入口 via**：click / reason_chip / decide / palette 补齐（R8 只补了 batch/keyboard/trust/voice，账本师 P1 指出的「五种入口可区分」至此闭环）
+- **预算扣费移进成功分支**：`runAction` 返回 false 时不扣额度不记消费，提示「额度没扣」；`budgetOf` 懒授予默认 `max:0`（授权创建必须留痕——新 agent 从零额度起步）
+- probe [23] 10 项
+
+### B2（v028）单一提交闸 commit() + prevHash 全局单链
+
+- **`commit(rec, act, opts)` 唯一写入口**：runAction / reviewMark / 回执 / 创建 / 自解 / regret_seen / reset 断点全部经此进链——`decides[]` 降级为投影（同一对象引用，现有读者零改动）
+- **全局 `LEDGER[]` 单链**：`seq` 单调 + `prevHash` 链回上一条 + `hash` 同步 cyrb128（**标注非密码学**——生产应换 SHA-256；crypto.subtle 是 async 会拖垮同步 render）
+- canonical 序列化用固定顺序数组（禁 `JSON.stringify(obj)`）；派生字段 at/d 不进哈希（防双源漂移，display 由 ts 推）
+- **创世锚**：条目 0 = `act:"genesis"` + 种子快照哈希——r7 那种 done/rev 12 凭空 11 次变更的存量状态不在链外
+- **条目不可变**：reviewMark 改 `targetSeq` 链回被指认条目（旧 `tb.review` 降为兼容缓存，真相从 review 链条目推导：`reviewedSeq/firstUnreviewed`）；`finishReview` 只重定价本回 `badTargets`（幂等，旧 bad 不二次扣）
+- **#eagent/#eresolve/#regretSeen 收口**：创建进链（`act:"created"`）；自解在被拒记录上补 `resolved_externally` 引用条目（双向可验证，删自解记录证据不蒸发）；「人看过回访」进链不可无痕擦除
+- **reset = 新链 + 断点证据**：追加 `act:"reset"` 条目不抹旧链，`verifyLedger()` 全程可校验
+- **probe 断言改造（说明理由）**：[9] 庆祝诚实原本用 `r.decided.act = "reject"` 直接改——`decided` 就是链目引用，哈希链如实抓到「链外改写」（seq 5/30 两次实锤）。改为端到端逐条拒（r1/r2 reject + r3 seen）；[16] 拒因历史原本改 `r.decides[0].note`，改为「数据诚实」的 t0 演示记录带出历史拒因——这正是一致性师 P1-D「evaluate 注入换端到端」的前两处落地
+- probe [24] 14 项（创世/链完整性/seq/回看 targetSeq/创建/自解双向/reset 断点/篡改检测+还原）
+
+### B3（v029）typeKey 稳定化
+
+- `SCHEMA.types` 升级为 `{key: ASCII, label: 中文, color, icon}`——**单一真相**：字段 options 从 types 派生，两份手写 ICON 表并进 `icon`，ACTIONS / TYPE_SIMPLE_SUM / TYPE_SIMPLE_LABEL 外层键全改 ASCII
+- `RECORDS[].type` / VIEWS filter val / AGENT_POOL / #eagent/#eresolve/#emsg 全改 ASCII；`typeDef/typeLabel/typeIcon` 成为唯一显示出口（typeLabel 对初始化早期 TYPE_SIMPLE_LABEL 未赋值的时序做了防御）
+- **显示链同步**：`optionLabel` type → label（filter 存 key 人看 label）、`condText`、`ensureDerived` 路径用 `typeLabel`、`renderSchema` 实体类型显 label、`fillTypeSelect` value=key/text=label
+- **存量迁移**：`TYPE_KEY_LEGACY` + `normalizeView` 兑底（旧中文 filter val 自动换 ASCII key）
+- **硬判据**（Schema 师）：probe [25] 动态把 proposal 的 label 改成「建议」→ 胶囊跟显示名、动作按钮/actionsFor/视图命中/筛选器人话全部照旧，再还原——「改显示名不断链」从纪律变成可测事实
+- probe [25] 8 项
+
+### B4（v030）view-as-contract 三件套 + ★锁屏只递话不落笔
+
+- **vrev**：视图变更计数进 normalizeView（默认 1）+ 单一 `bumpView(v)` 出缝，接线点：编辑器 after / render select / type select / 快速添加（筛选·排序·分组）/ 保存 / th 三态排序 / th 菜单（排序·分组·隐藏·筛选）/ 隐藏列还原——散点计数收口（Schema 师警告的「6 处必漏」）
+- **audience**：数组默认 `[]`=仅自己，`["*"]`=全部 agent；视图 chip tooltip 显示 vrev/受众/白名单
+- **actions 白名单**：`actionsFor` 末尾按 `currentView().actions` 过滤（空=继承全量，向后兼容）；probe 锁定「v-prop 设 [approve] → 拒绝按钮消失、清空即回归」
+- **★锁屏只递话不落笔**：`#elockscreen` 生成 `_offer` 待认证提议（目标记录零改动）+ `act:"offer"` 链条目（by=lockscreen）；待认证条 `#eofferbar` 明说「还没落笔，进 App 认证才生效（剩 N 分钟）」；「认证并落笔」→ **两步认证**（复述确认「确认是你本人？」）→ 才走 runAction（`via:"pending_confirm"` + `confirmOf` 链回 offer seq）
+- **过期机制**：`APP.now` 时钟缝（禁 setTimeout 造时间）+ 惰性 `settleOffers()`（renderAll 开头收敛，幂等）+ `act:"offer_expired"` 进链、**只改提议自身状态**（目标记录零改动）；`#efast` 演示「⏩ 过了 5 分钟」；`_offer` 记录不接常规动作（actionsFor 直接空），不进决断队列/预算自动批（防绕过认证闸）
+- probe [26] 5 项 + [27] 11 项
+
+### R9 判据
+
+- `node probe.mjs` **211/211 全绿**（163 → 211，+48：[23]×10 + [24]×14 + [25]×8 + [26]×5 + [27]×11）；`node --check` 抽出的 script 通过（每次 edit 后）
+- 桌面 1440×1000 截图：待认证条 + 两步认证复述条 + offer 行无常规动作按钮
+- 手机 390×844 触屏：待认证条换行可触、「⏩ 过了 5 分钟」后条消失 + 目标记录仍在；简单档卡片文案正常（TYPE_SIMPLE_SUM 走 ASCII 键）；无 pageerror
+- 链完整性：每次 commit 后 [24] 断言 `verifyLedger().ok`——篡改任一链目会被 hash 校验抓到
+
+### R9 未落（转 R10 候选）
+
+- probe 其余 evaluate 伪造 decided 断言端到端化（混沌师 9 处表：真链已挡住「改已入链条目」，剩余是伪造新 decided 的注入——需要种子拒因/历史数据的正式产品决策，不是 probe 问题）
+- 决断卡进度双色条改「已回看驱动」语义（量化师 R7 建议，未动）
+- 视图变更本身进审计链（Schema 师：vrev 单上是半成品——`commit()` 已就绪，把 bumpView 接进链即「视图即记录/订阅」，R8 契约师★的落地前置）
+- ebump 反用为「链校验抓到链外写」的演示（哈希链已就绪，可做链断点可视化）
+- 决断卡键盘分支传渲染时 rev（键鼠语义分叉，混沌师 P2）/ voicePending 带 TTL / ebump 指定目标 id / reset 清 collapsedGroups 与在途定时器
+
+### 回滚版本号
+
+- 回到 B4 前：`node snap.mjs --restore 29`
+- 回到 B3 前：`node snap.mjs --restore 28`
+- 回到 B2 前：`node snap.mjs --restore 27`
+- 回到 B1 前：`node snap.mjs --restore 26`
+- 回到 R8：`node snap.mjs --restore 26`
