@@ -1,4 +1,19 @@
-# HANDOFF — 接手必读（2026-12-11 更新）
+# HANDOFF — 接手必读（2026-12-12 更新）
+
+## 2026-12-12：`N-1211-sessionwatch-self-wake-guard` 已提交（commit `c320070ab`，判据 3/3 全绿）
+
+巡检 agent 订阅「全会话 state」时会被自己的 `working→idle` 唤醒 → 自维持闭环（旧刹车只有 5/min 限速）。
+
+- **落地**：`dispatchEvent` 分发前过滤 `!includeSelf && ev.BlockId == w.notify`（只丢这一条，不终止 watch；
+  自身块关闭仍走 `handleBlockCloseEvent` 的 owner 回收）；`SessionWatchRequest.IncludeSelf` + `wsh session watch --include-self`；
+  `watchIdempotencyKey` 并入 includeSelf（两种口径是两个不同 watch，开关不会静默失效）；
+  agentguide / agentskill `commands.md` 补默认口径（原来 skill 里 `session watch` 整条命令都没写）；
+  `sessionwatch-contract.md` 加第 14 条硬约束。
+- **判据**：`go test ./pkg/sessionwatch/ -run SelfWake` ok（3 例）/ sessionwatch 全包 + wshserver `-run SessionWatch` ok /
+  `grep -c include-self cmd/wsh/cmd/wshcmd-session.go`=1。
+- **G7 真机（留 nita）**：A 块订阅他块 → B 跑完一轮 ≤10s A 收到含 eid 唤醒；A 自己转 idle 后 `--list` delivered **不增**。
+- **顺手发现**：`queue prove` 派生的 shell 不继承 `use-local-env.ps1` 的 PATH，需先 `export PATH=$PWD/.tools/go/bin:$PATH`
+  （GOCACHE/GOMODCACHE 同 `.cache/`），否则三条 Go 判据全红（误报）。
 
 ## 2026-12-11 上午：两个时间线可读性包已提交（G7 人验待 nita）
 
