@@ -611,6 +611,12 @@ if [ ! -f {{.installPath}} ]; then
     {{.diagnostics}};
     exit 1;
 fi;
+ver_out=$({{.installPath}} version 2>&1) || { echo "installed wsh version check failed: {{.installPath}}" >&2; {{.diagnostics}}; exit 1; };
+if [ "$ver_out" != "{{.expectedVersion}}" ]; then
+    echo "installed wsh version mismatch: expected {{.expectedVersion}}, got ${ver_out}" >&2;
+    {{.diagnostics}};
+    exit 1;
+fi;
 `)
 var installTemplate = template.Must(template.New("wsh-install-template").Parse(installTemplateRawDefault))
 
@@ -628,12 +634,14 @@ func appendWshUploadDiag(stage string, kv ...any) {
 	pslog.Append("ssh-wsh-upload", fields...)
 }
 
-// prepareWindowsGzipUpload produces (or reuses) a pre-compressed copy of the local
-// wsh binary so the Windows SFTP upload moves ~60% fewer bytes (measured: 19.1MB ->
-// 7.4MB). The cache lives under the app caches dir keyed by source mtime+size, so a
+// prepareGzipUpload produces (or reuses) a pre-compressed copy of the local
+// wsh binary so the upload moves ~60% fewer bytes (measured: 19.1MB -> 7.4MB).
+// The cache lives under the app caches dir keyed by source mtime+size, so a
 // rebuilt binary always recompresses; a cache hit costs one stat. Any failure is
-// non-fatal: callers fall back to the original uncompressed upload path.
-func prepareWindowsGzipUpload(wshLocalPath string, wshSize int64) (gzPath string, gzSize int64, err error) {
+// non-fatal: callers fall back to the original uncompressed upload path (or the
+// runtime gzip.NewWriter stream on POSIX). Shared by the Windows SFTP path and
+// the POSIX gzip path, so one .gz cache serves both.
+func prepareGzipUpload(wshLocalPath string, wshSize int64) (gzPath string, gzSize int64, err error) {
 	srcInfo, err := os.Stat(wshLocalPath)
 	if err != nil {
 		return "", 0, err
@@ -690,6 +698,12 @@ func prepareWindowsGzipUpload(wshLocalPath string, wshSize int64) (gzPath string
 		return "", 0, err
 	}
 	return gzPath, st.Size(), nil
+}
+
+// prepareWindowsGzipUpload is the historical name kept as a thin delegate for
+// existing callers/tests; the implementation is platform-neutral now.
+func prepareWindowsGzipUpload(wshLocalPath string, wshSize int64) (gzPath string, gzSize int64, err error) {
+	return prepareGzipUpload(wshLocalPath, wshSize)
 }
 
 // cpWshToWindowsRemote installs the bundled wsh.exe on a Windows remote using the
@@ -804,7 +818,8 @@ func cpWshToWindowsRemote(ctx context.Context, client *ssh.Client, input *os.Fil
 	var uploadInput io.Reader = input
 	uploadSize := inputSize
 	gzipUpload := false
-	if gzPath, gzSize, gzErr := prepareWindowsGzipUpload(input.Name(), inputSize); gzErr == nil {
+	gzPath, gzSize, gzErr := prepareWindowsGzipUpload(input.Name(), inputSize)
+	if gzErr == nil {
 		if gzFile, openErr := os.Open(gzPath); openErr == nil {
 			gzipUpload = true
 			uploadInput = gzFile
@@ -856,12 +871,13 @@ func cpWshToWindowsRemote(ctx context.Context, client *ssh.Client, input *os.Fil
 	appendWshUploadDiag("install-complete", "stdout_bytes", len(strings.TrimSpace(installStdout)), "stderr_bytes", len(strings.TrimSpace(installStderr)), "duration_ms", time.Since(uploadStarted).Milliseconds())
 	return nil
 }
+
 type sftpCopyResult struct {
 	written int64
 	err     error
 }
 
-func buildPosixWshInstallCommand(remoteWshPath string, remoteTempPath string, expectedSize int64, diagnosticsCmd string, gzipSupported bool) (string, error) {
+func buildPosixWshInstallCommand(remoteWshPath string, remoteTempPath string, expectedSize int64, diagnosticsCmd string, gzipSupported bool, expectedVersion string) (string, error) {
 	// The receiver MUST match the sender's encoding: a gzip stream must never be
 	// fed into a plain `cat`, and a raw stream must not go through `gzip -dc`.
 	receiveCmd := "cat > " + remoteTempPath
@@ -869,12 +885,13 @@ func buildPosixWshInstallCommand(remoteWshPath string, remoteTempPath string, ex
 		receiveCmd = "gzip -dc > " + remoteTempPath
 	}
 	installWords := map[string]string{
-		"installDir":   filepath.ToSlash(filepath.Dir(remoteWshPath)),
-		"tempPath":     remoteTempPath,
-		"installPath":  remoteWshPath,
-		"expectedSize": fmt.Sprintf("%d", expectedSize),
-		"diagnostics":  diagnosticsCmd,
-		"receiveCmd":   receiveCmd,
+		"installDir":      filepath.ToSlash(filepath.Dir(remoteWshPath)),
+		"tempPath":        remoteTempPath,
+		"installPath":     remoteWshPath,
+		"expectedSize":    fmt.Sprintf("%d", expectedSize),
+		"expectedVersion": expectedVersion,
+		"diagnostics":     diagnosticsCmd,
+		"receiveCmd":      receiveCmd,
 	}
 	var installCmd bytes.Buffer
 	if err := installTemplate.Execute(&installCmd, installWords); err != nil {
@@ -1292,6 +1309,10 @@ type WshUploadOpts struct {
 	// or ProbeGzipSupport is used on the rare manual-update path). Windows remotes
 	// compress through the SFTP + .NET GZipStream path independently of this flag.
 	GzipSupported bool
+	// RemoteWshPath optionally overrides the remote install destination (the
+	// conn:wshpath connection setting). Empty falls back to the canonical
+	// GetRemoteWshPath(clientOs) destination.
+	RemoteWshPath string
 }
 
 // ProbeGzipSupport checks (one short SSH session) whether the remote can run gzip.
@@ -1336,13 +1357,21 @@ func CpWshToRemoteWithProgressOpts(ctx context.Context, client *ssh.Client, clie
 	if inputInfo.Size() <= 0 {
 		return fmt.Errorf("local wsh binary %s is empty", wshLocalPath)
 	}
-	remoteWshPath := GetRemoteWshPath(clientOs)
+	remoteWshPath := opts.RemoteWshPath
+	if remoteWshPath == "" {
+		remoteWshPath = GetRemoteWshPath(clientOs)
+	}
 	remoteTempPath := getRemoteWshTempPath(clientOs, remoteWshPath)
 	diagnosticsCmd := getRemoteWshInstallDiagnosticCmdForOs(clientOs)
 	if clientOs == "windows" {
 		return cpWshToWindowsRemote(ctx, client, input, inputInfo.Size(), remoteWshPath, remoteTempPath, diagnosticsCmd, onProgress)
 	}
-	installCmdStr, err := buildPosixWshInstallCommand(remoteWshPath, remoteTempPath, inputInfo.Size(), diagnosticsCmd, opts.GzipSupported)
+	// The post-install version verification is embedded in the install template
+	// itself (installTemplateRawDefault), so the upload command's own session
+	// verifies the installed binary — no separate serial `wsh version` SSH session
+	// after the copy completes.
+	expectedVersionLine := fmt.Sprintf("wsh v%s", wavebase.WaveVersion)
+	installCmdStr, err := buildPosixWshInstallCommand(remoteWshPath, remoteTempPath, inputInfo.Size(), diagnosticsCmd, opts.GzipSupported, expectedVersionLine)
 	if err != nil {
 		return err
 	}
@@ -1369,14 +1398,30 @@ func CpWshToRemoteWithProgressOpts(ctx context.Context, client *ssh.Client, clie
 	go func() {
 		defer close(copyDone)
 		defer stdin.Close()
+		// Prefer streaming the shared cached .gz (one compression per binary, reused
+		// across remotes); if the cache is unavailable, fall back to the original
+		// runtime gzip.NewWriter(stdin) stream.
 		var reader io.Reader = newProgressReader(input, inputInfo.Size(), onProgress)
+		var gzFile *os.File
+		if opts.GzipSupported {
+			if gzPath, gzSize, gzErr := prepareGzipUpload(wshLocalPath, inputInfo.Size()); gzErr == nil {
+				if f, openErr := os.Open(gzPath); openErr == nil {
+					gzFile = f
+					reader = newProgressReader(f, gzSize, onProgress)
+					blocklogger.Debugf(ctx, "[conndebug] wsh upload stage=gzip-cache-selected gz_bytes=%d raw_bytes=%d\n", gzSize, inputInfo.Size())
+				}
+			}
+		}
 		var sink io.Writer = stdin
 		var gz *gzip.Writer
-		if opts.GzipSupported {
+		if opts.GzipSupported && gzFile == nil {
 			gz = gzip.NewWriter(stdin)
 			sink = gz
 		}
 		_, copyErr := io.Copy(sink, reader)
+		if gzFile != nil {
+			_ = gzFile.Close()
+		}
 		if gz != nil {
 			if closeErr := gz.Close(); copyErr == nil {
 				copyErr = closeErr
@@ -1401,24 +1446,13 @@ func CpWshToRemoteWithProgressOpts(ctx context.Context, client *ssh.Client, clie
 		return fmt.Errorf("remote wsh upload canceled (context deadline exceeded, %s remaining): %w", remaining, ctx.Err())
 	}
 	if procErr != nil {
+		// The install template's embedded version check reports its own
+		// `installed wsh version mismatch` / `installed wsh version check failed`
+		// messages on the remote stderr, which diagnoseWshInstallError keys on.
 		return fmt.Errorf("remote command failed: %w (stderr: %s)", procErr, stderrBuf.String())
 	}
 	if copyErr != nil {
 		return fmt.Errorf("failed to copy data: %w (stderr: %s)", copyErr, stderrBuf.String())
-	}
-	verifyStdout, verifyStderr, err := genconn.RunSimpleCommand(ctx, genconn.MakeSSHShellClient(client), genconn.CommandSpec{
-		Cmd: remoteWshPath + " version",
-	})
-	if err != nil {
-		diagStdout, diagStderr, _ := genconn.RunSimpleCommand(ctx, genconn.MakeSSHShellClient(client), genconn.CommandSpec{
-			Cmd: diagnosticsCmd,
-		})
-		return fmt.Errorf("installed wsh version check failed for %s: %w (stderr: %s; diagnostics stdout: %s; diagnostics stderr: %s)",
-			remoteWshPath, err, strings.TrimSpace(verifyStderr), strings.TrimSpace(diagStdout), strings.TrimSpace(diagStderr))
-	}
-	expectedVersionLine := fmt.Sprintf("wsh v%s", wavebase.WaveVersion)
-	if extractWshVersionLine(verifyStdout) != expectedVersionLine {
-		return fmt.Errorf("installed wsh version mismatch: expected %q, got stdout %q stderr %q", expectedVersionLine, strings.TrimSpace(verifyStdout), strings.TrimSpace(verifyStderr))
 	}
 	return nil
 }

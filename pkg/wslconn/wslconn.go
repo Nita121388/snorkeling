@@ -66,9 +66,15 @@ type WslConn struct {
 	cancelFn           func()
 }
 
+// ConnServerCmdTemplate is kept strictly POSIX (printf instead of the
+// non-portable `echo -n`; a { ...; } group instead of a subshell so `exit 0`
+// actually terminates the script). The optional protocol probe prints the
+// `wsh-proto none` sentinel when the remote wsh lacks --proto support, so the
+// client never burns a read timeout waiting for a line that never comes.
 var ConnServerCmdTemplate = strings.TrimSpace(
 	strings.Join([]string{
-		"%s version 2> /dev/null || (echo -n \"not-installed \"; uname -sm);",
+		"%s version 2> /dev/null || { printf 'not-installed '; uname -sm; exit 0; };",
+		"(%s version --proto 2> /dev/null || printf 'wsh-proto none\\n');",
 		"exec %s connserver --router --conn %s %s",
 	}, "\n"))
 
@@ -271,7 +277,7 @@ func (conn *WslConn) StartConnServer(ctx context.Context, afterUpdate bool) (boo
 	if wavebase.IsDevMode() {
 		devFlag = "--dev"
 	}
-	cmdStr := fmt.Sprintf(ConnServerCmdTemplate, wshPath, wshPath, shellutil.HardQuote(conn.GetName()), devFlag)
+	cmdStr := fmt.Sprintf(ConnServerCmdTemplate, wshPath, wshPath, wshPath, shellutil.HardQuote(conn.GetName()), devFlag)
 	shWrappedCmdStr := fmt.Sprintf("sh -c %s", shellutil.HardQuote(cmdStr))
 	cmd := client.WslCommand(connServerCtx, shWrappedCmdStr)
 	pipeRead, pipeWrite := io.Pipe()
@@ -296,6 +302,20 @@ func (conn *WslConn) StartConnServer(ctx context.Context, afterUpdate bool) (boo
 	if err != nil {
 		cancelFn()
 		return false, "", "", fmt.Errorf("error checking wsh version: %w", err)
+	}
+	// A remote whose build is behind may still speak a compatible remote
+	// protocol: read the optional `wsh version --proto` line (the template's
+	// `wsh-proto none` sentinel returns immediately; a timeout just keeps the
+	// semver fallback) and let IsWshVersionUpToDateWithProto decide.
+	if !isUpToDate && clientVersion != "not-installed" {
+		protoLine, protoErr := utilfn.ReadLineWithTimeout(linesChan, 3*time.Second)
+		if protoErr == nil && strings.HasPrefix(strings.TrimSpace(protoLine), "wsh-proto ") {
+			protoUpToDate, protoVersion, protoOsArchStr, protoCheckErr := conncontroller.IsWshVersionUpToDateWithProto(ctx, versionLine, protoLine)
+			if protoCheckErr == nil {
+				isUpToDate, clientVersion, osArchStr = protoUpToDate, protoVersion, protoOsArchStr
+				conn.Infof(ctx, "remote proto line %q -> up-to-date: %v\n", strings.TrimSpace(protoLine), isUpToDate)
+			}
+		}
 	}
 	if isUpToDate && !afterUpdate && os.Getenv(wavebase.WaveWshForceUpdateVarName) != "" {
 		isUpToDate = false

@@ -5,6 +5,7 @@ package remote
 
 import (
 	"bytes"
+	"compress/gzip"
 	"context"
 	"errors"
 	"fmt"
@@ -453,7 +454,7 @@ func TestComputeAdaptiveTimeout_CappedAtMaxTimeout(t *testing.T) {
 	// 100 MB at a slow-but-alive 50 KiB/s — well over 5min real time.
 	const total = 100 * 1024 * 1024
 	bytesSoFar := int64(5 * 1024 * 1024) // 5 MB written
-	elapsed := 100 * time.Second        // 100s in
+	elapsed := 100 * time.Second         // 100s in
 	now := time.Now()
 	need := computeAdaptiveTimeout(bytesSoFar, total, elapsed, now)
 	// need is measured from `now`, not from start; the cap is start+UploadMaxTimeout.
@@ -787,12 +788,15 @@ func TestGetClientPlatformFromOsArchStrToleratesGzipMarker(t *testing.T) {
 // gzip-negotiated remotes decompress on the fly ("gzip -dc > temp"),
 // non-negotiated remotes keep the exact original "cat > temp". The size
 // check always compares the DEcompressed byte count against the original
-// expected size, and the compressed stream is never fed to cat.
+// expected size, the compressed stream is never fed to cat, and the embedded
+// version verification (wsh v<expected>) runs after chmod a+x / -f check
+// inside the SAME session (no separate serial `wsh version` SSH round trip).
 func TestPosixWshInstallCommandGzipNegotiation(t *testing.T) {
 	const remoteWshPath = "~/.snorkeling/bin/wsh"
 	const tempPath = "~/.snorkeling/bin/wsh.123.456.temp"
 	const expectedSize = int64(18604216)
-	gzipCmd, err := buildPosixWshInstallCommand(remoteWshPath, tempPath, expectedSize, "diag-cmd", true)
+	const expectedVersion = "wsh v0.14.6-beta.0.snorkeling.0.0.150"
+	gzipCmd, err := buildPosixWshInstallCommand(remoteWshPath, tempPath, expectedSize, "diag-cmd", true, expectedVersion)
 	if err != nil {
 		t.Fatalf("buildPosixWshInstallCommand(gzip=true): %v", err)
 	}
@@ -802,7 +806,7 @@ func TestPosixWshInstallCommandGzipNegotiation(t *testing.T) {
 	if strings.Contains(gzipCmd, "cat > ") {
 		t.Fatalf("gzip variant must not contain the raw cat receiver: %q", gzipCmd)
 	}
-	plainCmd, err := buildPosixWshInstallCommand(remoteWshPath, tempPath, expectedSize, "diag-cmd", false)
+	plainCmd, err := buildPosixWshInstallCommand(remoteWshPath, tempPath, expectedSize, "diag-cmd", false, expectedVersion)
 	if err != nil {
 		t.Fatalf("buildPosixWshInstallCommand(gzip=false): %v", err)
 	}
@@ -819,6 +823,129 @@ func TestPosixWshInstallCommandGzipNegotiation(t *testing.T) {
 		if !strings.Contains(cmd, "mv "+tempPath+" "+remoteWshPath) {
 			t.Fatalf("%s variant must move the temp into place", name)
 		}
+		// Embedded post-install version verification (replaces the separate
+		// serial `wsh version` SSH session).
+		if !strings.Contains(cmd, "ver_out=$("+remoteWshPath+" version 2>&1)") {
+			t.Fatalf("%s variant must verify the installed version in-session: %q", name, cmd)
+		}
+		if !strings.Contains(cmd, "installed wsh version mismatch: expected "+expectedVersion) {
+			t.Fatalf("%s variant must report the version mismatch keyword diagnoseWshInstallError keys on", name)
+		}
+		if !strings.Contains(cmd, "installed wsh version check failed") {
+			t.Fatalf("%s variant must report the version-check-failed keyword diagnoseWshInstallError keys on", name)
+		}
+		chmodIdx := strings.Index(cmd, "chmod a+x "+remoteWshPath)
+		verIdx := strings.Index(cmd, "version 2>&1")
+		if chmodIdx < 0 || verIdx < 0 || verIdx < chmodIdx {
+			t.Fatalf("%s variant must run the version check after chmod a+x", name)
+		}
+	}
+}
+
+// TestPosixWshInstallCommandCustomRemoteWshPath: a conn:wshpath destination is
+// honored verbatim (installPath, version probe and installDir all point at the
+// configured path).
+func TestPosixWshInstallCommandCustomRemoteWshPath(t *testing.T) {
+	const customWshPath = "/opt/wsh/bin/wsh"
+	const tempPath = "/opt/wsh/bin/wsh.123.456.temp"
+	cmd, err := buildPosixWshInstallCommand(customWshPath, tempPath, 42, "diag-cmd", false, "wsh v1.2.3")
+	if err != nil {
+		t.Fatalf("buildPosixWshInstallCommand(custom path): %v", err)
+	}
+	if !strings.Contains(cmd, "ver_out=$("+customWshPath+" version 2>&1)") {
+		t.Fatalf("custom remote wsh path must be used for the in-session version check: %q", cmd)
+	}
+	if !strings.Contains(cmd, "mkdir -p /opt/wsh/bin") {
+		t.Fatalf("custom remote wsh path must create its install dir: %q", cmd)
+	}
+}
+
+// TestPrepareGzipUploadCachesAndRoundTrips locks the shared .gz cache: the
+// same source file produces the same cache entry, the cached stream decompresses
+// back to the exact original bytes (so the POSIX `gzip -dc` receiver and the
+// Windows GZipStream path can both stream it), and the historical
+// prepareWindowsGzipUpload name delegates to it.
+func TestPrepareGzipUploadCachesAndRoundTrips(t *testing.T) {
+	dir := t.TempDir()
+	src := filepath.Join(dir, "wsh-fake.bin")
+	payload := make([]byte, 300*1024)
+	for i := range payload {
+		payload[i] = byte(i % 251)
+	}
+	if err := os.WriteFile(src, payload, 0o644); err != nil {
+		t.Fatalf("cannot write fake wsh binary: %v", err)
+	}
+	gzPath1, gzSize1, err := prepareGzipUpload(src, int64(len(payload)))
+	if err != nil {
+		t.Fatalf("prepareGzipUpload: %v", err)
+	}
+	if gzSize1 <= 0 || gzSize1 >= int64(len(payload)) {
+		t.Fatalf("compressed size %d must be positive and smaller than the raw %d", gzSize1, len(payload))
+	}
+	gzPath2, gzSize2, err := prepareGzipUpload(src, int64(len(payload)))
+	if err != nil {
+		t.Fatalf("second prepareGzipUpload: %v", err)
+	}
+	if gzPath1 != gzPath2 || gzSize1 != gzSize2 {
+		t.Fatalf("cache miss on the unchanged source file: %q/%d vs %q/%d", gzPath1, gzSize1, gzPath2, gzSize2)
+	}
+	delegatedPath, delegatedSize, err := prepareWindowsGzipUpload(src, int64(len(payload)))
+	if err != nil || delegatedPath != gzPath1 || delegatedSize != gzSize1 {
+		t.Fatalf("prepareWindowsGzipUpload must delegate to prepareGzipUpload: %q/%d err=%v", delegatedPath, delegatedSize, err)
+	}
+	f, err := os.Open(gzPath1)
+	if err != nil {
+		t.Fatalf("cannot open cached gz: %v", err)
+	}
+	defer f.Close()
+	gzw, err := gzip.NewReader(f)
+	if err != nil {
+		t.Fatalf("cached file is not a gzip stream: %v", err)
+	}
+	got, err := io.ReadAll(gzw)
+	if err != nil {
+		t.Fatalf("cannot decompress cached gz: %v", err)
+	}
+	if !bytes.Equal(got, payload) {
+		t.Fatal("decompressed cache does not round-trip to the original payload")
+	}
+}
+
+// TestWshInstallSpeedupPosixGzipCacheStreaming: the POSIX upload must prefer the
+// shared cached .gz (newProgressReader over the gz file) and only fall back to
+// the runtime gzip.NewWriter(stdin) stream when the cache is unavailable.
+func TestWshInstallSpeedupPosixGzipCacheStreaming(t *testing.T) {
+	src := readPackageSource(t, "connutil.go")
+	body := extractFuncSource(t, src, "func CpWshToRemoteWithProgressOpts(")
+	if !strings.Contains(body, "prepareGzipUpload(") {
+		t.Fatal("POSIX gzip upload must try the shared cached .gz before streaming")
+	}
+	if !strings.Contains(body, "gzip.NewWriter(stdin)") {
+		t.Fatal("POSIX gzip upload must keep the runtime gzip.NewWriter fallback")
+	}
+	if !strings.Contains(body, "opts.GzipSupported && gzFile == nil") {
+		t.Fatal("the runtime gzip writer must only engage when the cached .gz is unavailable")
+	}
+	// The extra serial `wsh version` verification session must be gone: the
+	// install template verifies in-session now.
+	if strings.Contains(body, `remoteWshPath + " version"`) {
+		t.Fatal("CpWshToRemoteWithProgressOpts must not open a separate `wsh version` SSH session after the upload")
+	}
+}
+
+// TestWshUploadOptsRemoteWshPathFallback: an unset RemoteWshPath must fall
+// back to the canonical per-OS destination inside the upload entry point.
+func TestWshUploadOptsRemoteWshPathFallback(t *testing.T) {
+	src := readPackageSource(t, "connutil.go")
+	body := extractFuncSource(t, src, "func CpWshToRemoteWithProgressOpts(")
+	if !strings.Contains(body, "remoteWshPath := opts.RemoteWshPath") {
+		t.Fatal("CpWshToRemoteWithProgressOpts must honor the RemoteWshPath override")
+	}
+	if !strings.Contains(body, "GetRemoteWshPath(clientOs)") {
+		t.Fatal("an empty RemoteWshPath must fall back to GetRemoteWshPath(clientOs)")
+	}
+	if !strings.Contains(body, "expectedVersionLine := fmt.Sprintf(\"wsh v%s\", wavebase.WaveVersion)") {
+		t.Fatal("the POSIX install command must receive the expected version line for the in-session check")
 	}
 }
 
@@ -864,4 +991,3 @@ func TestProgressReaderAtomicCountStress(t *testing.T) {
 		t.Fatalf("written=%d, want %d", got, len(payload))
 	}
 }
-

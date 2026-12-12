@@ -114,19 +114,21 @@ func windowsWshPrepareBody() string {
 //   - Post-install `wsh version` verification that the installed binary reports the
 //     exact expected version line before the lock is released.
 //
-// remoteTempPath 应为相对于 $HOME 的路径（例如 ".snorkeling/tmp/wsh.exe.<ts>.temp"），也可以带有 "~/" 前缀；生成脚本时会统一规范化并转义为反斜杠路径。remoteWshPath 当前被忽略，安装路径
-// is hardcoded to $HOME\.snorkeling\bin\wsh.exe to match the canonical RemoteFullWshBinPath
-// — but is kept on the signature for parity with the posix variant and future flexibility.
+// remoteTempPath 应为相对于 $HOME 的路径（例如 ".snorkeling/tmp/wsh.exe.<ts>.temp"），也可以带有 "~/" 前缀；生成脚本时会统一规范化并转义为反斜杠路径。remoteWshPath 为空或指向
+// ~/.snorkeling/bin/wsh(.exe) 时安装到精确的 $HOME\.snorkeling\bin\wsh.exe（与 RemoteFullWshBinPath
+// 及手动安装语义完全一致）；若是其他路径，则安装到该路径并在 replace 前确保其父目录存在且通过
+// Assert-SafeInstallDirectory 校验。
 func BuildWindowsWshInstallScripts(remoteTempPath string, remoteWshPath string, expectedSize int64, expectedSHA256 string, expectedVersion string) (prepareCmd string, installCmd string, cleanupCmd string) {
-	_ = remoteWshPath // reserved; canonical install path is $HOME\.snorkeling\bin\wsh.exe
 	remoteTempPath = strings.ReplaceAll(remoteTempPath, "/", `\`)
 	remoteTempPath = strings.TrimPrefix(remoteTempPath, `~\`)
 	remotePrepareBody := windowsWshPrepareBody()
+	wshPathExpr, wshParentSetup := windowsWshPathSpec(remoteWshPath)
 	remoteInstallBody := strings.Join([]string{
 		remotePrepareBody,
 		`$InstallStage = "verify-upload"`,
 		`$TempPath = Join-Path $HOME ` + HardQuotePowerShell(remoteTempPath),
-		`$WshPath = Join-Path $HOME ".snorkeling\bin\wsh.exe"`,
+		`$WshPath = ` + wshPathExpr,
+		wshParentSetup,
 		fmt.Sprintf(`$ExpectedSize = [Int64]%d`, expectedSize),
 		`$ExpectedHash = ` + HardQuotePowerShell(expectedSHA256),
 		`$ExpectedVersion = ` + HardQuotePowerShell(expectedVersion),
@@ -229,11 +231,85 @@ func BuildWindowsWshInstallScripts(remoteTempPath string, remoteWshPath string, 
 // full-file read is gone. The hardening guarantees match the uncompressed path
 // (reparse-point checks, exclusive lock, atomic replace with backup, exact
 // version verify, rollback, exact-path cleanup of BOTH temp files).
+// windowsWshPathSpec converts the caller-supplied remoteWshPath into the
+// PowerShell path expression for the install target plus (for non-canonical
+// paths) the setup lines that create the parent directory and assert it is a
+// safe install directory (not a reparse point). The empty string and the
+// canonical ~/.snorkeling/bin/wsh(.exe) / $HOME/.snorkeling/bin/wsh(.exe) inputs
+// all produce the exact historical `Join-Path $HOME ".snorkeling\bin\wsh.exe"`
+// expression with no extra setup, so the manual install path (which always
+// passes the canonical path) keeps byte-identical scripts.
+func windowsWshPathSpec(remoteWshPath string) (wshPathExpr string, parentSetupLines string) {
+	path := strings.TrimSpace(remoteWshPath)
+	if path == "" {
+		return canonicalWindowsWshPathExpr, ""
+	}
+	homeRelative := false
+	switch {
+	case strings.HasPrefix(path, "~/") || strings.HasPrefix(path, `~\`):
+		path = path[2:]
+		homeRelative = true
+	case strings.HasPrefix(path, "$HOME/") || strings.HasPrefix(path, `$HOME\`):
+		path = path[len("$HOME/"):]
+		homeRelative = true
+	}
+	if homeRelative {
+		path = strings.ReplaceAll(path, "/", `\`)
+		path = strings.TrimPrefix(path, `\`)
+	}
+	if !strings.HasSuffix(strings.ToLower(path), ".exe") {
+		path += ".exe"
+	}
+	if homeRelative {
+		if path == `.snorkeling\bin\wsh.exe` {
+			return canonicalWindowsWshPathExpr, ""
+		}
+		if dir := windowsParentDir(path); dir != "" {
+			return "Join-Path $HOME " + HardQuotePowerShell(path), windowsWshParentSetupLines("Join-Path $HOME " + HardQuotePowerShell(dir))
+		}
+		return "Join-Path $HOME " + HardQuotePowerShell(path), windowsWshParentSetupLines(`$HOME`)
+	}
+	dir := windowsParentDir(path)
+	if dir == "" {
+		return HardQuotePowerShell(path), ""
+	}
+	return HardQuotePowerShell(path), windowsWshParentSetupLines(HardQuotePowerShell(dir))
+}
+
+// windowsParentDir returns everything before the last path separator of a
+// backslash-normalized path (either separator is honored), or "" when the path
+// has no directory component.
+func windowsParentDir(path string) string {
+	idx := strings.LastIndexAny(path, `\/`)
+	if idx <= 0 {
+		return ""
+	}
+	return path[:idx]
+}
+
+// windowsWshParentSetupLines emits the PowerShell lines that make sure the
+// install target's parent directory exists and passes the same safety check as
+// the canonical directories (Assert-SafeInstallDirectory is defined by the
+// prepare body embedded at the head of every install script).
+func windowsWshParentSetupLines(parentDirExpr string) string {
+	return strings.Join([]string{
+		`$WshParentDir = ` + parentDirExpr,
+		`if (!(Test-Path -LiteralPath $WshParentDir)) { [System.IO.Directory]::CreateDirectory($WshParentDir) | Out-Null }`,
+		`Assert-SafeInstallDirectory $WshParentDir`,
+	}, "\n")
+}
+
+const canonicalWindowsWshPathExpr = `Join-Path $HOME ".snorkeling\bin\wsh.exe"`
+
 // windowsWshGzipDecompressBody is the single-pass decompress+verify stage of
 // the gzip install: GZipStream -> SHA256 TransformBlock -> decompressed staging
 // file, then size+hash checks against the ORIGINAL (decompressed) expectations.
 // tempPathExpr/decPathExpr are full PowerShell path expressions (e.g. `Join-Path
 // $HOME '...'`); the test harness passes absolute single-quoted paths instead.
+// The body is embedded inside the install script's own try/catch/finally, so it
+// must NOT open a try block of its own — an unbalanced `try {` here is a
+// PowerShell syntax error that Parser::ParseInput rejects (see
+// TestBuildWindowsWshScriptsPowerShellSyntaxValid).
 func windowsWshGzipDecompressBody(tempPathExpr string, decPathExpr string, expectedSize int64, expectedSHA256 string) string {
 	return strings.Join([]string{
 		`$InstallStage = "decompress"`,
@@ -241,7 +317,6 @@ func windowsWshGzipDecompressBody(tempPathExpr string, decPathExpr string, expec
 		`$DecompressedPath = ` + decPathExpr,
 		fmt.Sprintf(`$ExpectedSize = [Int64]%d`, expectedSize),
 		`$ExpectedHash = ` + HardQuotePowerShell(expectedSHA256),
-		`try {`,
 		`    if (-not (Test-Path -LiteralPath $TempPath -PathType Leaf)) { throw "uploaded wsh temp file is missing" }`,
 		`    $TempFile = Get-Item -LiteralPath $TempPath -Force`,
 		`    if (($TempFile.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) { throw "uploaded wsh temp path is a reparse point" }`,
@@ -279,16 +354,17 @@ func windowsWshGzipDecompressBody(tempPathExpr string, decPathExpr string, expec
 }
 
 func BuildWindowsWshGzipInstallScripts(remoteTempPath string, remoteDecPath string, remoteWshPath string, expectedSize int64, expectedSHA256 string, expectedVersion string) (prepareCmd string, installCmd string, cleanupCmd string) {
-	_ = remoteWshPath // reserved; canonical install path is $HOME\.snorkeling\bin\wsh.exe
 	remoteTempPath = strings.ReplaceAll(remoteTempPath, "/", `\`)
 	remoteTempPath = strings.TrimPrefix(remoteTempPath, `~\`)
 	remoteDecPath = strings.ReplaceAll(remoteDecPath, "/", `\`)
 	remoteDecPath = strings.TrimPrefix(remoteDecPath, `~\`)
 	remotePrepareBody := windowsWshPrepareBody()
 	decompressBody := windowsWshGzipDecompressBody("Join-Path $HOME "+HardQuotePowerShell(remoteTempPath), "Join-Path $HOME "+HardQuotePowerShell(remoteDecPath), expectedSize, expectedSHA256)
+	wshPathExpr, wshParentSetup := windowsWshPathSpec(remoteWshPath)
 	remoteInstallBody := strings.Join([]string{
 		remotePrepareBody,
-		`$WshPath = Join-Path $HOME ".snorkeling\bin\wsh.exe"`,
+		`$WshPath = ` + wshPathExpr,
+		wshParentSetup,
 		`$ExpectedVersion = ` + HardQuotePowerShell(expectedVersion),
 		`$BackupPath = $null`,
 		`$InstalledWithoutBackup = $false`,

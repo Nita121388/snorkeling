@@ -1,0 +1,17 @@
+﻿# G2 Red Proof: N-1212-wsh-remote-install-fix (2026-12-12)
+
+## 1. BuildWindowsWshGzipInstallScripts PowerShell AST Parse Error
+PARSE_ERRORS=2
+Line 3: Missing closing '}' in statement block or type definition.
+Line 133: The Try statement is missing its Catch or Finally block.
+
+## 2. Windows PowerShell 5.1 ErrorActionPreference=Stop + 2>null native stderr abort
+ABORTED: RemoteException: Error: unknown flag: --nonexistent-flag
+
+## 3. Source facts before fix
+- pkg/util/shellutil/wshinstallscript.go:244 unclosed try { inside windowsWshGzipDecompressBody
+- pkg/remote/conncontroller/conncontroller.go:176,188,195 ErrorActionPreference=Stop + native 2>null without guard
+- pkg/remote/conncontroller/conncontroller.go:633-652 detectWindowsRemoteWithDiagnostics runs ver + cmd /c ver even after uname -s returns Linux/Darwin
+- pkg/remote/conncontroller/conncontroller.go:1219-1255 InstallWsh passes GzipSupported=false whenever osArchStr is empty (all POSIX upgrades and reinstalls)
+- pkg/wslconn/wslconn.go:295 calls IsWshVersionUpToDate without proto support
+- pkg/wshrpc/wshserver/wshserver.go:917 passes bare ClientVersion without 'wsh v' prefix or proto

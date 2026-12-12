@@ -162,12 +162,14 @@ var ConnServerCmdTemplate = strings.TrimSpace(
 		// The not-installed line carries the gzip capability marker with zero extra
 		// RTT so the install path can stream a compressed upload (and never feeds a
 		// gzip stream to `cat`). Old clients ignore unknown trailing tokens only via
-		// the os/arch parser, which tolerates the marker.
-		"\"$wshbin\" version 2> /dev/null || (echo -n \"not-installed \"; if command -v gzip >/dev/null 2>&1; then echo -n \"gzip \"; fi; uname -sm; exit 0);",
+		// the os/arch parser, which tolerates the marker. printf/braces keep the
+		// template strictly POSIX: `echo -n` and a subshell `( ...; exit 0 )` are
+		// not portable (a subshell exit never terminates the outer sh -c either).
+		"\"$wshbin\" version 2> /dev/null || { printf 'not-installed '; if command -v gzip >/dev/null 2>&1; then printf 'gzip '; fi; uname -sm; exit 0; };",
 		// Optional protocol probe: old wsh binaries reject the unknown flag (stderr
-		// suppressed) and print nothing, so old remotes keep the exact same output
-		// and fall back to the semver comparison client-side.
-		"\"$wshbin\" version --proto 2> /dev/null || true;",
+		// suppressed) and print nothing, so the sentinel `wsh-proto none` line lets
+		// the client return immediately instead of burning the 3s read timeout.
+		"(\"$wshbin\" version --proto 2> /dev/null || printf 'wsh-proto none\\n');",
 		"exec \"$wshbin\" connserver --conn %s %s %s",
 	}, "\n"))
 
@@ -185,14 +187,27 @@ var WindowsConnServerPowerShellTemplate = strings.TrimSpace(
 		`Write-Diag ("WshExists=" + $WshExists)`,
 		`if (!$WshExists) { Write-Diag "wsh missing"; Write-Output "not-installed windows $Arch"; exit 0 }`,
 		`Write-Diag "running wsh version"`,
+		// PS 5.1 quirk: under $ErrorActionPreference = "Stop" a native exe that
+		// writes anything to stderr (e.g. an old wsh.exe rejecting an unknown
+		// flag) raises a RemoteException even when stderr is redirected to $null,
+		// aborting the whole start script. Relax to "Continue" around each native
+		// probe and restore "Stop" right after capturing $LASTEXITCODE.
+		`$ErrorActionPreference = "Continue"`,
 		`& $WshPath version 2>$null`,
 		`$VersionExitCode = $LASTEXITCODE`,
+		`$ErrorActionPreference = "Stop"`,
 		`Write-Diag ("wsh version exit=" + $VersionExitCode)`,
 		`if ($VersionExitCode -ne 0) { Write-Diag "wsh version failed"; Write-Output "not-installed windows $Arch"; exit 0 }`,
 		// Optional protocol probe; old binaries fail on the unknown flag and print
-		// nothing (stderr suppressed), preserving the old output shape.
+		// nothing (stderr suppressed). The sentinel `wsh-proto none` line lets the
+		// client return immediately instead of waiting out the 3s read timeout.
 		`Write-Diag "probing wsh protocol version"`,
-		`& $WshPath version --proto 2>$null`,
+		`$ErrorActionPreference = "Continue"`,
+		`$ProtoOut = (& $WshPath version --proto 2>$null | Out-String)`,
+		`$ProtoExitCode = $LASTEXITCODE`,
+		`$ErrorActionPreference = "Stop"`,
+		`Write-Diag ("wsh proto exit=" + $ProtoExitCode)`,
+		`if ($ProtoExitCode -eq 0 -and -not [string]::IsNullOrWhiteSpace($ProtoOut)) { Write-Output $ProtoOut } else { Write-Output "wsh-proto none" }`,
 		`Write-Diag "starting connserver"`,
 		`& $WshPath connserver --conn %s %s %s`,
 		`$ConnserverExitCode = $LASTEXITCODE`,
@@ -627,28 +642,81 @@ func runRemoteCommandOutput(ctx context.Context, client *ssh.Client, cmd string)
 	return outputBuf.String(), err
 }
 
-func detectWindowsRemoteWithDiagnostics(ctx context.Context, client *ssh.Client) (bool, string) {
+// classifyUnameSMOutput parses the output of `uname -sm`. It returns known=false
+// for anything that is not a definitive 2-token POSIX/MSYS identity, so the
+// caller falls through to the cmd.exe probes. MINGW*/MSYS*/CYGWIN* normalize to
+// windows; an explicit POSIX os (linux/darwin/freebsd/openbsd/netbsd) lets the
+// caller stop immediately instead of paying for two more doomed SSH sessions
+// (`ver` and `cmd /c ver`) on every Linux/macOS connect.
+func classifyUnameSMOutput(stdout string) (known bool, isWindows bool, clientOs string, clientArch string) {
+	parts := strings.Fields(strings.ToLower(strings.TrimSpace(stdout)))
+	if len(parts) != 2 {
+		return false, false, "", ""
+	}
+	osName := parts[0]
+	arch := normalizeUnameArch(parts[1])
+	switch {
+	case strings.HasPrefix(osName, "mingw"), strings.HasPrefix(osName, "msys"), strings.HasPrefix(osName, "cygwin"):
+		return true, true, "windows", arch
+	case osName == "linux" || osName == "darwin" || osName == "freebsd" || osName == "openbsd" || osName == "netbsd":
+		return true, false, osName, arch
+	default:
+		return false, false, "", ""
+	}
+}
+
+// normalizeUnameArch mirrors remote.normalizeArch for the arch tokens `uname -sm`
+// reports (remote's helper is package-private).
+func normalizeUnameArch(arch string) string {
+	switch strings.ToLower(strings.TrimSpace(arch)) {
+	case "x86_64", "amd64":
+		return "x64"
+	case "aarch64":
+		return "arm64"
+	default:
+		return strings.ToLower(strings.TrimSpace(arch))
+	}
+}
+
+// detectRemotePlatformQuick performs the single cheap platform probe shared by
+// the router-mode choice, the connserver start and the install path. It runs
+// `uname -sm` first and returns the detected (os, arch) as soon as the output is
+// definitive — a Linux/macOS remote no longer pays for the two guaranteed-to-fail
+// `ver` / `cmd /c ver` sessions that used to follow. Only an inconclusive uname
+// falls through to the historical cmd.exe probes (whose os/arch come back
+// empty; the caller re-detects with DetectRemotePlatform if it needs them).
+func detectRemotePlatformQuick(ctx context.Context, client *ssh.Client) (isWindows bool, clientOs string, clientArch string, diag string) {
 	detectCtx, cancelFn := context.WithTimeout(ctx, 5*time.Second)
 	defer cancelFn()
-	stdout, err := runRemoteCommandOutput(detectCtx, client, "uname -s")
-	if err == nil && isWindowsUname(stdout) {
-		return true, fmt.Sprintf("uname=%q", strings.TrimSpace(stdout))
+	stdout, err := runRemoteCommandOutput(detectCtx, client, "uname -sm")
+	if err == nil {
+		if known, unameWindows, unameOs, unameArch := classifyUnameSMOutput(stdout); known {
+			if unameWindows {
+				return true, "windows", unameArch, fmt.Sprintf("uname=%q", strings.TrimSpace(stdout))
+			}
+			return false, unameOs, unameArch, fmt.Sprintf("uname=%q posix os=%s arch=%s", strings.TrimSpace(stdout), unameOs, unameArch)
+		}
 	}
 	unameDiag := fmt.Sprintf("uname stdout=%q err=%v", strings.TrimSpace(stdout), err)
 	if err != nil && isWindowsCmdUnknownCommand(stdout, "uname") {
-		return true, unameDiag + "; detected windows cmd unknown-command response"
+		return true, "", "", unameDiag + "; detected windows cmd unknown-command response"
 	}
 	stdout, err = runRemoteCommandOutput(detectCtx, client, "ver")
 	if err == nil && strings.Contains(strings.ToLower(stdout), "windows") {
-		return true, fmt.Sprintf("%s; ver stdout=%q", unameDiag, strings.TrimSpace(stdout))
+		return true, "", "", fmt.Sprintf("%s; ver stdout=%q", unameDiag, strings.TrimSpace(stdout))
 	}
 	verDiag := fmt.Sprintf("%s; ver stdout=%q err=%v", unameDiag, strings.TrimSpace(stdout), err)
 	stdout, err = runRemoteCommandOutput(detectCtx, client, "cmd /c ver")
 	if err != nil {
-		return false, fmt.Sprintf("%s; cmdver err=%v", verDiag, err)
+		return false, "", "", fmt.Sprintf("%s; cmdver err=%v", verDiag, err)
 	}
-	isWindows := strings.Contains(strings.ToLower(stdout), "windows")
-	return isWindows, fmt.Sprintf("%s; cmdver stdout=%q", verDiag, strings.TrimSpace(stdout))
+	isWindows = strings.Contains(strings.ToLower(stdout), "windows")
+	return isWindows, "", "", fmt.Sprintf("%s; cmdver stdout=%q", verDiag, strings.TrimSpace(stdout))
+}
+
+func detectWindowsRemoteWithDiagnostics(ctx context.Context, client *ssh.Client) (bool, string) {
+	isWindows, _, _, diag := detectRemotePlatformQuick(ctx, client)
+	return isWindows, diag
 }
 
 func detectWindowsRemote(ctx context.Context, client *ssh.Client) bool {
@@ -833,11 +901,11 @@ func readJwtStatusLine(ctx context.Context, linesChan chan utilfn.LineOutput, re
 }
 
 // readWshProtoVersionLine reads the optional `wsh version --proto` line printed
-// by new remotes between the version line and the connserver start. Old remotes
-// print nothing, so this times out quietly and the caller keeps the semver
-// fallback. Callers only invoke it when the remote build is behind (i.e. an
-// install would otherwise happen), so the timeout never touches the healthy
-// up-to-date connect path.
+// by new remotes between the version line and the connserver start. The matcher
+// accepts any `wsh-proto <anything>` line, including the `wsh-proto none`
+// sentinel that the start templates print when the remote wsh has no --proto
+// support: the sentinel returns immediately (0ms) instead of burning the 3s
+// timeout, and never swallows the NEED-JWT line that follows.
 func readWshProtoVersionLine(ctx context.Context, linesChan chan utilfn.LineOutput, recentStdout *recentLinesBuffer, recentStderr *recentLinesBuffer) (string, error) {
 	return readMatchingLineWithTimeout(ctx, linesChan, 3*time.Second, isWshProtoVersionLine, recentStdout, recentStderr)
 }
@@ -1144,10 +1212,11 @@ func (conn *SSHConn) UpdateWsh(ctx context.Context, clientDisplayName string, re
 		gzipSupported = remote.ProbeGzipSupport(ctx, client)
 	}
 	err := remote.CpWshToRemoteWithProgressOpts(uploadCtx, client, remoteInfo.ClientOs, remoteInfo.ClientArch, remote.WshUploadOpts{
-		OnProgress:    func(written, total int64) {
+		OnProgress: func(written, total int64) {
 			conn.updateWshInstallState(WshInstallStatus_Uploading, fmt.Sprintf("Uploading wsh binary: %d/%d bytes", written, total), "", true)
 		},
 		GzipSupported: gzipSupported,
+		RemoteWshPath: conn.getWshPath(),
 	})
 	if err != nil {
 		conn.updateWshInstallState(WshInstallStatus_Failed, diagnoseWshInstallError(err), wshInstallErrorCode(err), true)
@@ -1205,6 +1274,16 @@ func (conn *SSHConn) getPermissionToInstallWsh(ctx context.Context, clientDispla
 }
 
 func (conn *SSHConn) InstallWsh(ctx context.Context, osArchStr string) error {
+	return conn.installWshWithPlatform(ctx, osArchStr, "", "")
+}
+
+// installWshWithPlatform is the platform-aware install. The connect hot path
+// (tryEnableWsh) already knows the remote platform from its single quick probe
+// and passes it through (detectedOs/detectedArch), so the install no longer
+// re-runs DetectRemotePlatform's serial probe sessions. Public InstallWsh keeps
+// the historical signature and delegates with no passthrough (empty strings make
+// it detect on its own, exactly like before).
+func (conn *SSHConn) installWshWithPlatform(ctx context.Context, osArchStr string, detectedOs string, detectedArch string) error {
 	conn.Infof(ctx, "running installWsh...\n")
 	client := conn.GetClient()
 	if client == nil {
@@ -1220,6 +1299,11 @@ func (conn *SSHConn) InstallWsh(ctx context.Context, osArchStr string) error {
 	if osArchStr != "" {
 		conn.updateWshInstallState(WshInstallStatus_DetectingPlatform, fmt.Sprintf("Using detected remote platform: %s", osArchStr), "", true)
 		clientOs, clientArch, err = remote.GetClientPlatformFromOsArchStr(ctx, osArchStr)
+	} else if detectedOs != "" && detectedArch != "" {
+		// Reuse the platform the connect flow already detected (tryEnableWsh's
+		// single quick probe); no DetectRemotePlatform session is opened.
+		conn.updateWshInstallState(WshInstallStatus_DetectingPlatform, fmt.Sprintf("Using previously detected remote platform: %s/%s", detectedOs, detectedArch), "", true)
+		clientOs, clientArch = detectedOs, detectedArch
 	} else {
 		// Use DetectRemotePlatform instead of GetClientPlatform(MakeSSHShellClient),
 		// because the latter routes every command through BuildShellCommand's
@@ -1236,6 +1320,13 @@ func (conn *SSHConn) InstallWsh(ctx context.Context, osArchStr string) error {
 		return fmt.Errorf("error detecting client platform: %w", err)
 	}
 	conn.Infof(ctx, "detected remote platform os:%s arch:%s\n", clientOs, clientArch)
+	// POSIX upgrade / manual-retry path: osArchStr was empty so no gzip marker
+	// rode along — probe the remote's gzip capability (one short SSH session) so
+	// the upgrade also uploads the compressed stream.
+	if clientOs != "windows" && !gzipSupported {
+		gzipSupported = remote.ProbeGzipSupport(ctx, client)
+		conn.Infof(ctx, "remote gzip support (probed): %v\n", gzipSupported)
+	}
 	conn.updateWshInstallState(WshInstallStatus_FindingBinary, fmt.Sprintf("Finding local wsh binary for %s/%s", clientOs, clientArch), "", true)
 	if _, err := shellutil.GetLocalWshBinaryPath(wavebase.WaveVersion, clientOs, clientArch); err != nil {
 		conn.updateWshInstallState(WshInstallStatus_Failed, diagnoseWshInstallError(err), NoWshCode_InstallError, true)
@@ -1252,6 +1343,7 @@ func (conn *SSHConn) InstallWsh(ctx context.Context, osArchStr string) error {
 			conn.updateWshInstallState(WshInstallStatus_Uploading, fmt.Sprintf("Uploading wsh binary: %d/%d bytes", written, total), "", true)
 		},
 		GzipSupported: gzipSupported,
+		RemoteWshPath: conn.getWshPath(),
 	})
 	if err != nil {
 		conn.Infof(ctx, "ERROR copying wsh binary to remote: %v\n", err)
@@ -1537,10 +1629,15 @@ func (conn *SSHConn) tryEnableWsh(ctx context.Context, clientDisplayName string)
 	connServerMode := ConnServerMode_DomainSocketRouter
 	var isWindowsRemote bool
 	var windowsDetectDiag string
+	var detectedOs, detectedArch string
 	client := conn.GetClient()
 	if client != nil {
-		isWindowsRemote, windowsDetectDiag = detectWindowsRemoteWithDiagnostics(ctx, client)
-		conn.Infof(ctx, "windows remote detect before router setup: isWindows=%v diag=%s\n", isWindowsRemote, windowsDetectDiag)
+		// One quick probe supplies the router-mode decision AND the platform
+		// passthrough consumed by installWshWithPlatform below (a Linux/macOS
+		// remote returns here without the two doomed `ver`/`cmd /c ver` sessions,
+		// and the install path never re-detects).
+		isWindowsRemote, detectedOs, detectedArch, windowsDetectDiag = detectRemotePlatformQuick(ctx, client)
+		conn.Infof(ctx, "windows remote detect before router setup: isWindows=%v os=%s arch=%s diag=%s\n", isWindowsRemote, detectedOs, detectedArch, windowsDetectDiag)
 		if isWindowsRemote {
 			conn.Infof(ctx, "using stdio connserver router for windows remote\n")
 			connServerMode = ConnServerMode_StdioRouter
@@ -1571,7 +1668,7 @@ func (conn *SSHConn) tryEnableWsh(ctx context.Context, clientDisplayName string)
 	}
 	if needsInstall {
 		conn.Infof(ctx, "connserver needs to be (re)installed\n")
-		err = conn.InstallWsh(ctx, osArchStr)
+		err = conn.installWshWithPlatform(ctx, osArchStr, detectedOs, detectedArch)
 		if err != nil {
 			conn.Infof(ctx, "ERROR installing wsh: %v\n", err)
 			err = fmt.Errorf("error installing wsh: %w", err)

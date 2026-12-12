@@ -903,6 +903,24 @@ func (ws *WshServer) ConnReinstallWshCommand(ctx context.Context, data wshrpc.Co
 	return conn.InstallWsh(ctx, "")
 }
 
+// normalizeRemoteWshVersionLine adapts the version strings remote wsh binaries
+// report into the 2-token "wsh v<version>" line IsWshVersionUpToDate expects.
+// wshutil.GetInfo() reports the bare build version (e.g.
+// "0.14.6-beta.0.snorkeling.0.0.150") with no "wsh v" prefix — feeding that
+// raw string to IsWshVersionUpToDate fails with "unexpected version format".
+// Lines that already match ("wsh v…", "not-installed…") pass through
+// unchanged; a bare or "v"-prefixed version gains the "wsh v" prefix.
+func normalizeRemoteWshVersionLine(clientVersion string) string {
+	trimmed := strings.TrimSpace(clientVersion)
+	if trimmed == "" {
+		return trimmed
+	}
+	if strings.HasPrefix(trimmed, "wsh ") || strings.HasPrefix(trimmed, "not-installed") {
+		return trimmed
+	}
+	return "wsh v" + strings.TrimPrefix(trimmed, "v")
+}
+
 func (ws *WshServer) ConnUpdateWshCommand(ctx context.Context, remoteInfo wshrpc.RemoteInfo) (bool, error) {
 	handler := wshutil.GetRpcResponseHandlerFromContext(ctx)
 	if handler == nil {
@@ -914,7 +932,7 @@ func (ws *WshServer) ConnUpdateWshCommand(ctx context.Context, remoteInfo wshrpc
 	}
 
 	log.Printf("checking wsh version for connection %s (current: %s)", connName, remoteInfo.ClientVersion)
-	upToDate, _, _, err := conncontroller.IsWshVersionUpToDate(ctx, remoteInfo.ClientVersion)
+	upToDate, _, _, err := conncontroller.IsWshVersionUpToDate(ctx, normalizeRemoteWshVersionLine(remoteInfo.ClientVersion))
 	if err != nil {
 		return false, fmt.Errorf("unable to compare wsh version: %w", err)
 	}

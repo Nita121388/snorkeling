@@ -268,3 +268,154 @@ func TestWshInstallSpeedupAsyncTempCleanup(t *testing.T) {
 		t.Fatal("tryEnableWsh must schedule the stale-temp cleanup as a background task after the connserver is up")
 	}
 }
+
+// --- N-1212-wsh-remote-install-fix ---
+
+// TestConnServerCmdTemplatePosixStrictness locks the POSIX strictness fixes in
+// the connserver start template: printf instead of the non-portable `echo -n`, a
+// { ...; exit 0; } group instead of a subshell (whose exit never terminates the
+// outer sh -c), and the `wsh-proto none` sentinel instead of `|| true`.
+func TestConnServerCmdTemplatePosixStrictness(t *testing.T) {
+	cmd := fmt.Sprintf(
+		ConnServerCmdTemplate,
+		shellutil.SoftQuote("~/.snorkeling/bin/wsh"),
+		shellutil.SoftQuote("~/.snorkeling/bin/wsh.exe"),
+		shellutil.SoftQuote("~/.snorkeling/bin/wsh.exe"),
+		shellutil.SoftQuote("~/.snorkeling/bin/wsh.exe"),
+		shellutil.SoftQuote("~/.snorkeling/bin/wsh.exe"),
+		shellutil.HardQuote("break@100.65.122.71"),
+		"",
+		"--router",
+	)
+	if strings.Contains(cmd, "echo -n") {
+		t.Fatalf("connserver template must not use the non-POSIX `echo -n`: %q", cmd)
+	}
+	for _, want := range []string{
+		`printf 'not-installed '`,
+		`{ printf 'not-installed '`,
+		`exit 0; }`,
+		`printf 'gzip '`,
+		`printf 'wsh-proto none`,
+	} {
+		if !strings.Contains(cmd, want) {
+			t.Errorf("connserver template is missing %q:\n%s", want, cmd)
+		}
+	}
+	if strings.Contains(cmd, "(echo -n") || strings.Contains(cmd, `exit 0);`) {
+		t.Fatalf("connserver template still contains the non-POSIX subshell not-installed branch: %q", cmd)
+	}
+}
+
+// TestClassifyUnameSMOutput locks the uname -sm classifier: explicit POSIX
+// identities return immediately (no more doomed `ver` / `cmd /c ver` sessions),
+// MINGW/MSYS/CYGWIN normalize to windows, and anything else falls through.
+func TestClassifyUnameSMOutput(t *testing.T) {
+	cases := []struct {
+		input      string
+		known      bool
+		isWindows  bool
+		clientOs   string
+		clientArch string
+	}{
+		{"Linux x86_64", true, false, "linux", "x64"},
+		{"Linux aarch64\n", true, false, "linux", "arm64"},
+		{"Darwin arm64", true, false, "darwin", "arm64"},
+		{"FreeBSD amd64", true, false, "freebsd", "x64"},
+		{"MINGW64_NT-10.0-26200 x86_64", true, true, "windows", "x64"},
+		{"CYGWIN_NT-10.0 x86_64", true, true, "windows", "x64"},
+		{"", false, false, "", ""},
+		{"garbage", false, false, "", ""},
+		{"three token output", false, false, "", ""},
+		{"plan9 x86_64", false, false, "", ""},
+	}
+	for _, c := range cases {
+		known, isWindows, clientOs, clientArch := classifyUnameSMOutput(c.input)
+		if known != c.known || isWindows != c.isWindows || clientOs != c.clientOs || clientArch != c.clientArch {
+			t.Errorf("classifyUnameSMOutput(%q) = (%v, %v, %q, %q), want (%v, %v, %q, %q)",
+				c.input, known, isWindows, clientOs, clientArch, c.known, c.isWindows, c.clientOs, c.clientArch)
+		}
+	}
+}
+
+// TestDetectRemotePlatformQuickDelegation: the legacy detector must delegate to
+// the quick probe (so the Linux/macOS early return also applies to StartConnServer).
+func TestDetectRemotePlatformQuickDelegation(t *testing.T) {
+	src := readConnControllerSource(t)
+	body := extractConnControllerFunc(t, src, "func detectWindowsRemoteWithDiagnostics(")
+	if !strings.Contains(body, "detectRemotePlatformQuick(") {
+		t.Fatal("detectWindowsRemoteWithDiagnostics must delegate to detectRemotePlatformQuick")
+	}
+	quickBody := extractConnControllerFunc(t, src, "func detectRemotePlatformQuick(")
+	if !strings.Contains(quickBody, `"uname -sm"`) {
+		t.Fatal("detectRemotePlatformQuick must probe `uname -sm` first")
+	}
+	if !strings.Contains(quickBody, "classifyUnameSMOutput(") {
+		t.Fatal("detectRemotePlatformQuick must classify the uname output via classifyUnameSMOutput")
+	}
+	// A known POSIX answer must return before the ver fallbacks are reached.
+	classifyIdx := strings.Index(quickBody, "classifyUnameSMOutput(")
+	verIdx := strings.Index(quickBody, `"ver"`)
+	if classifyIdx < 0 || verIdx < 0 || classifyIdx > verIdx {
+		t.Fatalf("classifyUnameSMOutput must be consulted before the `ver` fallback")
+	}
+}
+
+// TestWshInstallSpeedupTryEnableWshPassesPlatformToInstall: the platform
+// detected once in tryEnableWsh must flow into the install call so the POSIX
+// upgrade no longer re-runs DetectRemotePlatform's probe sessions.
+func TestWshInstallSpeedupTryEnableWshPassesPlatformToInstall(t *testing.T) {
+	src := readConnControllerSource(t)
+	body := extractConnControllerFunc(t, src, "func (conn *SSHConn) tryEnableWsh(")
+	if !strings.Contains(body, "detectRemotePlatformQuick(") {
+		t.Fatal("tryEnableWsh must use the quick platform probe")
+	}
+	if !strings.Contains(body, "installWshWithPlatform(ctx, osArchStr, detectedOs, detectedArch)") {
+		t.Fatal("tryEnableWsh must pass the detected platform into installWshWithPlatform instead of re-detecting")
+	}
+	if strings.Contains(body, "conn.InstallWsh(") {
+		t.Fatal("tryEnableWsh must not call the re-detecting InstallWsh wrapper")
+	}
+}
+
+// TestInstallWshDelegationKeepsSignature: the public InstallWsh signature must
+// stay unchanged and delegate with no platform passthrough.
+func TestInstallWshDelegationKeepsSignature(t *testing.T) {
+	src := readConnControllerSource(t)
+	body := extractConnControllerFunc(t, src, "func (conn *SSHConn) InstallWsh(")
+	if !strings.Contains(body, `installWshWithPlatform(ctx, osArchStr, "", "")`) {
+		t.Fatalf("InstallWsh must delegate to installWshWithPlatform with empty platform passthrough:\n%s", body)
+	}
+}
+
+// TestInstallWshWithPlatformProbesGzipForUpgrade: the POSIX upgrade / retry path
+// has no gzip capability marker in its version line, so it must probe once to
+// still upload the compressed stream. It must also reuse an already-detected
+// platform and pass the conn:wshpath destination through.
+func TestInstallWshWithPlatformProbesGzipForUpgrade(t *testing.T) {
+	src := readConnControllerSource(t)
+	body := extractConnControllerFunc(t, src, "func (conn *SSHConn) installWshWithPlatform(")
+	for _, want := range []string{
+		"remote.ProbeGzipSupport(ctx, client)",
+		`clientOs != "windows" && !gzipSupported`,
+		"detectedOs",
+		"detectedArch",
+		"RemoteWshPath: conn.getWshPath()",
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("installWshWithPlatform is missing %q:\n%s", want, body)
+		}
+	}
+	if !strings.Contains(body, "remote.DetectRemotePlatform(ctx, client)") {
+		t.Fatal("installWshWithPlatform must keep DetectRemotePlatform as the last-resort fallback")
+	}
+}
+
+// TestUpdateWshPassesConfiguredWshPath: the manual update path must install to
+// the conn:wshpath destination when the user configured one.
+func TestUpdateWshPassesConfiguredWshPath(t *testing.T) {
+	src := readConnControllerSource(t)
+	body := extractConnControllerFunc(t, src, "func (conn *SSHConn) UpdateWsh(")
+	if !strings.Contains(body, "RemoteWshPath: conn.getWshPath()") {
+		t.Fatalf("UpdateWsh must pass conn.getWshPath() as the upload destination:\n%s", body)
+	}
+}
