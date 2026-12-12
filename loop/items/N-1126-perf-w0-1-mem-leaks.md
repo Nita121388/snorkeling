@@ -36,3 +36,4 @@ _（待补）_
 ## 记录
 
 _（待补）_
+- 2026-12-12（交卷复核）：prove 2/2 绿——`termwrap-dispose-leak.test.ts` 与 `emain/emain-tabview-cache.test.ts` 通过。实现 commit bf36afc2f（TermWrap dispose 清定时器 + Tab 缓存 LRU 比较器 + 离屏 setBounds 短路），此前未跑判据。

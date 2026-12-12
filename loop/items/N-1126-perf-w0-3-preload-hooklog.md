@@ -36,3 +36,4 @@ _（待补）_
 ## 记录
 
 _（待补）_
+- 2026-12-12（交卷复核）：prove 2/2 绿——`preload-tabs.test.ts` + `go test ./pkg/agentstatus/...`。实现 commit 715b4475a（关掉 hover 幽灵隐藏 Tab 预加载 + Windows hook 日志 5MB 轮转）。

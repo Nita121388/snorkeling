@@ -33,3 +33,4 @@ feature: loop-workflow
 ## 记录
 
 _（待补）_
+- 2026-12-12 核查：本包判据是全队列 `pendingRedProof: 0`，当前仍有 7 个包无红证（N-1127-w3-2 / N-1119-scheduled-task-agent / F-1107 / F-1116 / F-1209 / N-1117 / F-1109-agent-block-launch / F-1118-agent-block-send / N-1119-emoji-p0），因此**不能交卷**；且这些红证必须各自对应真实缺陷，不能在本包里代签。

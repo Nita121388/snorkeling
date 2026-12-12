@@ -35,3 +35,4 @@ _（待补）_
 ## 记录
 
 _（待补）_
+- 2026-12-12（交卷复核）：prove 绿——`go test -race ./pkg/web ./pkg/wshutil` ok（11.6s / 5.0s）。实现 commit 7049212b1。注意：首次 prove 报 ETIMEDOUT 是 -race 首次编译超时（直跑 31s），热缓存后 prove 通过。
