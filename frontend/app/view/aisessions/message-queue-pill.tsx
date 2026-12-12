@@ -23,7 +23,16 @@ type MessageQueuePillProps = {
     onCancel: (id: string) => void;
     onPromote: (id: string) => void;
     onReorder: (id: string, targetIdx: number) => void;
+    /** Replace a queued message's body (INBOX #29). Omitted = editing disabled. */
+    onUpdate?: (id: string, body: QueuedMessage["body"]) => void;
 };
+
+/** A row is editable only while it is still waiting and carries plain text. */
+function editableBody(item: QueuedMessage): string | null {
+    if (item.status !== "queued") return null;
+    if (item.body.command != null) return null; // command messages: no free-text body
+    return item.body.message ?? "";
+}
 
 function messagePreview(item: QueuedMessage): string {
     const text = item.body.message?.trim();
@@ -40,12 +49,39 @@ export function MessageQueuePill({
     onCancel,
     onPromote,
     onReorder,
+    onUpdate,
 }: MessageQueuePillProps) {
     const { t } = useTranslation("aisessions");
     const [open, setOpen] = useState(false);
     const listRef = useRef<HTMLDivElement | null>(null);
     const dragIdRef = useRef<string | null>(null);
     const dragOverIdxRef = useRef<number>(-1);
+    // Inline editor state: one row at a time. Kept here (not per row) so the
+    // draft survives list re-renders caused by unrelated queue mutations.
+    const [editingId, setEditingId] = useState<string | null>(null);
+    const [draft, setDraft] = useState("");
+
+    const startEdit = useCallback(
+        (item: QueuedMessage) => {
+            const body = editableBody(item);
+            if (body == null || onUpdate == null) return;
+            setEditingId(item.id);
+            setDraft(body);
+        },
+        [onUpdate]
+    );
+
+    const commitEdit = useCallback(() => {
+        if (editingId == null) return;
+        const item = items.find((m) => m.id === editingId);
+        const next = draft.replace(/^\s+|\s+$/g, "");
+        // Empty or unchanged drafts are treated as a cancel: never enqueue a
+        // silently emptied message, and never emit for a no-op.
+        if (item != null && next !== "" && next !== (item.body.message ?? "").trim() && onUpdate != null) {
+            onUpdate(editingId, { ...item.body, message: draft });
+        }
+        setEditingId(null);
+    }, [draft, editingId, items, onUpdate]);
 
     // If everything drains while open, collapse back.
     useEffect(() => {
@@ -141,6 +177,18 @@ export function MessageQueuePill({
                             onDragEnd={handleDragEnd}
                             onPromote={onPromote}
                             onCancel={onCancel}
+                            editing={editingId === item.id}
+                            draft={draft}
+                            canEdit={onUpdate != null && editableBody(item) != null}
+                            readOnlyReason={
+                                item.status === "queued" && item.body.command != null
+                                    ? t("aisessions:queue.commandReadonly")
+                                    : undefined
+                            }
+                            onStartEdit={() => startEdit(item)}
+                            onDraftChange={setDraft}
+                            onCommit={commitEdit}
+                            onCancelEdit={() => setEditingId(null)}
                         />
                     ))}
                     {items.length === 0 && active == null ? (
@@ -161,9 +209,35 @@ type QueueRowProps = {
     onDragEnd?: () => void;
     onPromote: (id: string) => void;
     onCancel: (id: string) => void;
+    editing?: boolean;
+    draft?: string;
+    canEdit?: boolean;
+    /** Shown as the row title when editing is refused (e.g. command message). */
+    readOnlyReason?: string;
+    onStartEdit?: () => void;
+    onDraftChange?: (value: string) => void;
+    onCommit?: () => void;
+    onCancelEdit?: () => void;
 };
 
-function QueueRow({ item, sending, onDragStart, onDragOver, onDrop, onDragEnd, onPromote, onCancel }: QueueRowProps) {
+function QueueRow({
+    item,
+    sending,
+    onDragStart,
+    onDragOver,
+    onDrop,
+    onDragEnd,
+    onPromote,
+    onCancel,
+    editing = false,
+    draft = "",
+    canEdit = false,
+    readOnlyReason,
+    onStartEdit,
+    onDraftChange,
+    onCommit,
+    onCancelEdit,
+}: QueueRowProps) {
     const { t } = useTranslation("aisessions");
     const cancelled = item.status === "cancelled";
     return (
@@ -192,14 +266,57 @@ function QueueRow({ item, sending, onDragStart, onDragOver, onDrop, onDragEnd, o
             >
                 {item.priority === "high" ? "⚡" : "N"}
             </span>
-            <span
-                className={cn("min-w-0 flex-1 truncate", cancelled ? "line-through text-muted" : "text-primary")}
-                title={messagePreview(item)}
-            >
-                {messagePreview(item)}
-            </span>
-            {!sending ? (
+            {editing ? (
+                <textarea
+                    autoFocus
+                    rows={2}
+                    value={draft}
+                    aria-label={t("aisessions:queue.edit")}
+                    title={t("aisessions:queue.editHint")}
+                    className="min-w-0 flex-1 resize-none rounded border border-accent/40 bg-block px-1.5 py-1 text-xs text-primary outline-none"
+                    onChange={(e) => onDraftChange?.(e.target.value)}
+                    onClick={(e) => e.stopPropagation()}
+                    onKeyDown={(e) => {
+                        // IME guard: Enter during composition confirms the IME, not the edit.
+                        if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+                        if (e.key === "Enter" && !e.shiftKey) {
+                            e.preventDefault();
+                            onCommit?.();
+                        } else if (e.key === "Escape") {
+                            e.preventDefault();
+                            onCancelEdit?.();
+                        }
+                    }}
+                    onBlur={() => onCommit?.()}
+                />
+            ) : (
+                <span
+                    className={cn("min-w-0 flex-1 truncate", cancelled ? "line-through text-muted" : "text-primary")}
+                    title={readOnlyReason ?? t("aisessions:queue.editHint")}
+                    onDoubleClick={(e) => {
+                        if (!canEdit) return;
+                        e.stopPropagation();
+                        onStartEdit?.();
+                    }}
+                >
+                    {messagePreview(item)}
+                </span>
+            )}
+            {!sending && !editing ? (
                 <span className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
+                    {canEdit ? (
+                        <button
+                            type="button"
+                            className="flex h-5 w-5 items-center justify-center rounded text-muted hover:bg-hover hover:text-accent"
+                            title={t("aisessions:queue.edit")}
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                onStartEdit?.();
+                            }}
+                        >
+                            <i className="fa-sharp fa-solid fa-pen text-[9px]" />
+                        </button>
+                    ) : null}
                     <button
                         type="button"
                         className="flex h-5 w-5 items-center justify-center rounded text-muted hover:bg-hover hover:text-warning"
@@ -223,6 +340,9 @@ function QueueRow({ item, sending, onDragStart, onDragOver, onDrop, onDragEnd, o
                         <i className="fa-sharp fa-solid fa-xmark text-[10px]" />
                     </button>
                 </span>
+            ) : null}
+            {editing ? (
+                <span className="shrink-0 text-[9px] text-muted">{t("aisessions:queue.editHint")}</span>
             ) : null}
         </div>
     );

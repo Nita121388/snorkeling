@@ -110,6 +110,8 @@ type ChatComposerProps = {
     onQueueCancel?: (id: string) => void;
     onQueuePromote?: (id: string) => void;
     onQueueReorder?: (id: string, targetIdx: number) => void;
+    /** Edit a still-queued message's body (INBOX #29). */
+    onQueueUpdate?: (id: string, body: ChatRequestBody) => void;
     onSourceChange?: (source: string) => void;
     contextUsagePercent?: number;
     usage?: { input?: number; output?: number };
@@ -136,6 +138,7 @@ function ChatComposerInner({
     onQueueCancel,
     onQueuePromote,
     onQueueReorder,
+    onQueueUpdate,
     onSourceChange,
     contextUsagePercent,
     usage,
@@ -619,6 +622,7 @@ function ChatComposerInner({
                         onCancel={onQueueCancel ?? (() => {})}
                         onPromote={onQueuePromote ?? (() => {})}
                         onReorder={onQueueReorder ?? (() => {})}
+                        onUpdate={onQueueUpdate}
                     />
                 ) : null}
                 <div ref={cardRef} className="relative">

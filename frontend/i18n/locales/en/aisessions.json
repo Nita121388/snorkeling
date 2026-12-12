@@ -119,7 +119,10 @@
         "cancel": "Cancel message",
         "newMessage": "New message",
         "moveToNormal": "Move to normal",
-        "sendNext": "Send next (high priority)"
+        "sendNext": "Send next (high priority)",
+        "edit": "Edit message",
+        "editHint": "Enter to save · Esc to cancel · double-click a row to edit",
+        "commandReadonly": "Command messages can't be edited"
     },
     "liveTurn": {
         "noToolDetail": "No tool detail.",

@@ -2974,6 +2974,7 @@ export function SessionDetailPane({
                                     onQueueCancel={(id) => queueStoreRef.current.cancel(id)}
                                     onQueuePromote={(id) => queueStoreRef.current.promote(id)}
                                     onQueueReorder={(id, idx) => queueStoreRef.current.reorder(id, idx)}
+                                    onQueueUpdate={(id, body) => queueStoreRef.current.update(id, body)}
                                     contextUsagePercent={contextUsagePercent}
                                     usage={chatUsage}
                                 />
@@ -3001,6 +3002,7 @@ export function SessionDetailPane({
                                     onQueueCancel={(id) => queueStoreRef.current.cancel(id)}
                                     onQueuePromote={(id) => queueStoreRef.current.promote(id)}
                                     onQueueReorder={(id, idx) => queueStoreRef.current.reorder(id, idx)}
+                                    onQueueUpdate={(id, body) => queueStoreRef.current.update(id, body)}
                                 />
                             </div>
                         ) : null}

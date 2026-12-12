@@ -145,3 +145,64 @@ describe("MessageQueueStore reorder + priority interplay", () => {
         void c;
     });
 });
+
+// INBOX #29: queued messages are editable; active / cancelled / unknown are not.
+describe("MessageQueueStore update (queue editing)", () => {
+    it("replaces the body of a queued item and keeps identity + order", () => {
+        const store = new MessageQueueStore();
+        const a = store.enqueue(makeBody("a"));
+        const b = store.enqueue(makeBody("b"));
+        expect(store.update(a.id, makeBody("a-edited"))).toBe(true);
+        const items = store.getSnapshot().items;
+        expect(items.map((i) => i.body.message)).toEqual(["a-edited", "b"]);
+        expect(items[0].id).toBe(a.id);
+        expect(items[0].enqueuedAt).toBe(a.enqueuedAt);
+        // ordering untouched: the edited item is still first
+        expect(store.takeNext()?.id).toBe(a.id);
+        expect(store.takeNext()).toBeNull(); // one at a time while active
+        store.completeActive();
+        expect(store.takeNext()?.id).toBe(b.id);
+    });
+
+    it("keeps priority lane when editing a high-priority item", () => {
+        const store = new MessageQueueStore();
+        const high = store.enqueue(makeBody("h"), "high");
+        store.enqueue(makeBody("n"));
+        store.update(high.id, makeBody("h-edited"));
+        const snap = store.getSnapshot();
+        expect(snap.highCount).toBe(1);
+        expect(store.takeNext()?.body.message).toBe("h-edited");
+    });
+
+    it("refuses to edit the active item (already being sent)", () => {
+        const store = new MessageQueueStore();
+        const a = store.enqueue(makeBody("a"));
+        store.takeNext();
+        expect(store.update(a.id, makeBody("late"))).toBe(false);
+        expect(store.getSnapshot().active?.body.message).toBe("a");
+    });
+
+    it("refuses to edit a cancelled or unknown id", () => {
+        const store = new MessageQueueStore();
+        const a = store.enqueue(makeBody("a"));
+        store.cancel(a.id);
+        expect(store.update(a.id, makeBody("x"))).toBe(false);
+        expect(store.update("qm-does-not-exist", makeBody("y"))).toBe(false);
+    });
+
+    it("emits once per successful edit and not at all on refusal", () => {
+        const store = new MessageQueueStore();
+        const a = store.enqueue(makeBody("a"));
+        let count = 0;
+        const unsub = store.subscribe(() => {
+            count += 1;
+        });
+        store.update(a.id, makeBody("a2"));
+        expect(count).toBe(1);
+        store.update(a.id, makeBody("a2")); // still queued: allowed, emits again
+        expect(count).toBe(2);
+        store.update("missing", makeBody("z"));
+        expect(count).toBe(2);
+        unsub();
+    });
+});

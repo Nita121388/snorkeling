@@ -122,6 +122,28 @@ export class MessageQueueStore {
     }
 
     /** Move a queued item to a target display index (priority-ordered lane). */
+    /**
+     * Edit a queued message in place (INBOX #29).
+     *
+     * Only items still waiting (status === "queued") are editable: the active
+     * item is already being streamed (editing it would desync what the user sees
+     * from what the agent got) and a cancelled item is on its way out. Identity
+     * and ordering are preserved — id, priority, enqueuedAt and the array slot
+     * all stay put, so pending promote/reorder state is not reset by an edit.
+     *
+     * Returns true when the body was replaced (callers use it to close the
+     * inline editor only on success).
+     */
+    update(id: string, body: ChatRequestBody): boolean {
+        const idx = this.items.findIndex((m) => m.id === id);
+        if (idx < 0) return false;
+        const item = this.items[idx];
+        if (item.status !== "queued") return false;
+        this.items[idx] = { ...item, body };
+        this.emit();
+        return true;
+    }
+
     reorder(id: string, displayTargetIdx: number): void {
         const item = this.items.find((m) => m.id === id);
         if (item == null || item.status !== "queued") return;

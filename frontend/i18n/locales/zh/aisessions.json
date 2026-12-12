@@ -119,7 +119,10 @@
         "cancel": "取消消息",
         "newMessage": "新消息",
         "moveToNormal": "改为普通优先",
-        "sendNext": "下一条发送（高优先）"
+        "sendNext": "下一条发送（高优先）",
+        "edit": "编辑消息",
+        "editHint": "回车保存 · Esc 放弃 · 双击行也可编辑",
+        "commandReadonly": "命令消息不可编辑"
     },
     "liveTurn": {
         "noToolDetail": "没有工具详情。",
