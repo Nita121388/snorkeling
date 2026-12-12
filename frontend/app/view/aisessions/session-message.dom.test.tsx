@@ -12,7 +12,7 @@ import { act } from "react";
 import { initI18n } from "@/i18n/config";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MessageCard } from "./session-message";
+import { MessageCard, messageRowSpacing } from "./session-message";
 
 // WaveStreamdown 依赖 app theme store，无法在 jsdom 里裸渲染；这里用纯文本替身。
 vi.mock("@/app/element/streamdown", () => ({
@@ -131,5 +131,54 @@ describe("MessageCard annotation entry", () => {
         });
         expect(onOpenAnnotations).toHaveBeenCalledTimes(1);
         expect(onOpenAnnotations.mock.calls[0][1]).toBe("seq:7");
+    });
+});
+
+// INBOX #28: 工具执行连续段紧凑化 + AI meta 行改 hover 浮层（不占流内高度）。
+describe("MessageCard spacing + AI meta overlay", () => {
+    it("keeps tool runs tight and leaves regular group gaps unchanged", () => {
+        // 连续两条工具消息：4px
+        expect(messageRowSpacing(true, true, true)).toBe("mt-1");
+        expect(messageRowSpacing(false, true, true)).toBe("mt-1");
+        // 工具段的第一条：仍按组头 16px
+        expect(messageRowSpacing(true, false, true)).toBe("mt-4");
+        // 普通消息之间的组头/组内：与改前一致
+        expect(messageRowSpacing(true, false, false)).toBe("mt-4");
+        expect(messageRowSpacing(false, false, false)).toBe("mt-1");
+        // 工具段之后回到普通消息：组头判定照旧
+        expect(messageRowSpacing(false, true, false)).toBe("mt-1");
+    });
+
+    it("renders the assistant meta row as an absolute hover overlay", () => {
+        const message = makeMessage();
+        act(() => {
+            root.render(<MessageCard message={message} registerRef={() => {}} />);
+        });
+        const row = container.querySelector<HTMLElement>('[id="aisession-message-7"]');
+        expect(row).not.toBeNull();
+        // 浮层需要一个定位祖先
+        expect(row.className).toContain("relative");
+        const overlays = Array.from(row.querySelectorAll<HTMLElement>("div")).filter((d) =>
+            d.className.includes("absolute")
+        );
+        expect(overlays.length).toBeGreaterThan(0);
+        const meta = overlays.find((d) => (d.textContent ?? "").includes("#7"));
+        expect(meta).toBeDefined();
+        // 不参与布局 + 默认隐藏 + hover/focus 才出现
+        expect(meta.className).toContain("opacity-0");
+        expect(meta.className).not.toContain("mt-1 ");
+        expect(meta.className).toContain("group-hover:opacity-100");
+    });
+
+    it("honours spacingClass when the parent computes tool-group spacing", () => {
+        const message = makeMessage({ toolName: "bash", text: "" });
+        act(() => {
+            root.render(
+                <MessageCard message={message} registerRef={() => {}} groupStart spacingClass="mt-1" />
+            );
+        });
+        const row = container.querySelector<HTMLElement>('[id="aisession-message-7"]');
+        expect(row.className).toContain("mt-1");
+        expect(row.className).not.toContain("mt-4");
     });
 });

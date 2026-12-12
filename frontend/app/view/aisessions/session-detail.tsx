@@ -94,7 +94,7 @@ import {
 } from "./page-mode-persist";
 import { SessionDetailSkeleton } from "./session-detail-skeleton";
 import { SessionMoreMenu, buildSessionMarkdown } from "./session-menu";
-import { MessageCard, ToolCallRow } from "./session-message";
+import { MessageCard, ToolCallRow, messageRowSpacing } from "./session-message";
 import { NoteAutoSaveDelayMs, shouldAutoSaveNote } from "./session-note-autosave";
 import { SessionTagChips } from "./session-tag-chips";
 import {
@@ -2279,6 +2279,9 @@ export function SessionDetailPane({
                 prevItem == null ||
                 prevItem.kind !== "message" ||
                 prevItem.message.role !== item.message.role;
+            // 工具执行连续段是一个视觉块（INBOX #28）：段内 4px，交界才 16px。
+            const prevWasTool = prevItem?.kind === "message" && prevItem.message.toolName != null;
+            const curIsTool = item.kind === "message" && item.message.toolName != null;
             if (item.kind === "message") {
                 const foldedSubagents = subagentMatchesByAnchor.get(item.message.seq);
                 return (
@@ -2287,6 +2290,7 @@ export function SessionDetailPane({
                         searchQuery={detailSearchQuery}
                         searchActive={item.message.seq === activeSearchSeq}
                         groupStart={isGroupStart}
+                        spacingClass={messageRowSpacing(isGroupStart, prevWasTool, curIsTool)}
                         contextAttrs={contextAttrsBySeq.get(item.message.seq)}
                         contextText={contextTextBySeq.get(item.message.seq)}
                         annotationCount={scopedAnnotationCounts.get(item.message.seq) ?? 0}

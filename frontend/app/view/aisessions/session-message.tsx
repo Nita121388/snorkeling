@@ -319,6 +319,20 @@ export function HighlightedMessageText({
     return <>{parts}</>;
 }
 
+/**
+ * Row spacing for one message (INBOX #28).
+ *
+ * 连续的「工具执行」行是一个视觉块：它们之间只留 4px（mt-1），只有块首/块尾
+ * 与普通消息交界处才用 16px（mt-4）。以前只看 role 切换，导致每条工具消息
+ * 各自算一个组头，间距翻倍。
+ */
+export function messageRowSpacing(isGroupStart: boolean, prevWasTool: boolean, curIsTool: boolean): string {
+    if (prevWasTool && curIsTool) {
+        return "mt-1";
+    }
+    return isGroupStart ? "mt-4" : "mt-1";
+}
+
 export const MessageCard = memo(
     function MessageCard({
         message,
@@ -326,6 +340,7 @@ export const MessageCard = memo(
         searchQuery,
         searchActive = false,
         groupStart = true,
+        spacingClass,
         contextAttrs,
         contextText,
         children,
@@ -338,6 +353,11 @@ export const MessageCard = memo(
         searchActive?: boolean;
         /** 是否为同角色连续消息分组的开头（决定上间距 + 组头） */
         groupStart?: boolean;
+        /**
+         * 显式覆盖上间距类（交给 messageRowSpacing 计算工具行紧凑间距）。
+         * 缺省时维持旧的 groupStart 逻辑。
+         */
+        spacingClass?: string;
         /**
          * Copy Context 的 DOM 标注（`data-copy-context-kind` / `-meta`）。
          * 由 session-detail 传入；缺省时不挂属性，不影响任何既有行为。
@@ -386,9 +406,9 @@ export const MessageCard = memo(
                 id={`aisession-message-${message.seq}`}
                 {...contextAttrs}
                 className={cn(
-                    "group scroll-mt-3 ly-enter",
+                    "group relative scroll-mt-3 ly-enter",
                     isUser ? "flex flex-col items-end" : "",
-                    groupStart ? "mt-4" : "mt-1"
+                    spacingClass ?? (groupStart ? "mt-4" : "mt-1")
                 )}
             >
                 <div
@@ -457,8 +477,10 @@ export const MessageCard = memo(
                         ) : null}
                     </div>
                 ) : (
-                    // AI：meta 行（时间 + #seq + 复制）落在 prose 之外（左对齐）
-                    <div className="mt-1 flex items-center justify-start gap-1.5 px-1">
+                    // AI：meta 行（时间 + #seq + 复制）改成 hover 浮层（INBOX #28）：
+                    // 以前它常驻在流里，即使子元素 opacity-0 也占一行高度，工具行之间因此
+                    // 白多出一行。现在绝对定位在右上角、不参与布局，只在 hover/focus 时出现。
+                    <div className="pointer-events-none absolute right-1 top-0 flex items-center gap-1.5 rounded bg-block/85 px-1 py-0.5 opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:opacity-100">
                         {message.timestamp ? (
                             <span className="text-[10px] text-secondary opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
                                 {formatDateTimeToSecond(message.timestamp)}
