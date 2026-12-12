@@ -25,7 +25,8 @@ ok("schema 字段", (await n("#efields .fieldrow")) >= 6, await n("#efields .fie
 ok("实体类型", (await n("#etypes .etype")) === 8, await n("#etypes .etype"));
 ok("视图预设", (await n("#evchips .vchip")) === 4, await n("#evchips .vchip"));
 ok("视图类型 14 种", (await n("#evtypes .vt")) === 14, await n("#evtypes .vt"));
-ok("预留 6 个", (await n("#evtypes .vt.reserved")) === 6, await n("#evtypes .vt.reserved"));
+// 5 = 14 种视图里 5 个预留（date 进 schema 后 calendar 转可用；原 6 是派生化之前的快照数）
+ok("预留 5 个", (await n("#evtypes .vt.reserved")) === 5, await n("#evtypes .vt.reserved"));
 ok("默认单视图（不是并排）", !(await p.isVisible("#eviews")));
 
 console.log("\n[2] 14 种视图全渲染");

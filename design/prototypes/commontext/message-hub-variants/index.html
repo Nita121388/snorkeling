@@ -287,8 +287,13 @@
   .eschema h5 { font-size: 11px; color: var(--faint); letter-spacing: .5px; margin: 0 0 8px; }
   .fieldrow { display: flex; align-items: center; gap: 6px; padding: 5px 0; border-bottom: 1px dashed var(--line2); font-size: 12px; }
   .fieldrow .fk { font-weight: 600; color: var(--ink); }
-  .fieldrow .ft { margin-left: auto; font-size: 10px; color: var(--accent); background: var(--accent-15); border-radius: 4px; padding: 0 5px; }
-  .fieldrow .fs { font-size: 9.5px; color: var(--faint); }
+  .fieldrow .ft { font-size: 9.5px; color: var(--accent); background: var(--accent-15); border-radius: 4px; padding: 0 5px; }
+  /* scope 三态徽章：r 读 / w 写 / p 只能提议 */
+  .fieldrow .fsc { margin-left: auto; font-size: 9.5px; border-radius: 4px; padding: 0 5px; cursor: help;
+    color: var(--sub); background: var(--card); border: 1px solid var(--line); }
+  .fsc.fs-r { color: var(--sub); }
+  .fsc.fs-w { color: var(--accent); background: var(--accent-15); border-color: transparent; }
+  .fsc.fs-p { color: var(--warn); background: var(--warn-15); border-color: transparent; }
   .etype { display: flex; align-items: center; gap: 6px; padding: 4px 0; font-size: 11.5px; color: var(--sub); }
   .etype .dot { width: 7px; height: 7px; border-radius: 2px; }
   .emain { flex: 1; display: flex; flex-direction: column; min-width: 0; }
@@ -325,6 +330,34 @@
   .ekcard .nm { font-weight: 600; }
   .newflash { animation: flash 1.2s ease; }
   @keyframes flash { 0% { background: var(--ok-15); box-shadow: 0 0 0 2px var(--ok); } 100% { background: transparent; } }
+
+  /* 字段类型控件：person / relation / multiselect / number / bool */
+  .person { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; white-space: nowrap; }
+  .person i { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+  .refchip { font-size: 10.5px; color: var(--accent); background: var(--accent-15); border-radius: 4px;
+    padding: 0 5px; cursor: pointer; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .refchip:hover, .refchip.on { box-shadow: inset 0 0 0 1px var(--accent); }
+  .refchip.on { font-weight: 600; }
+  .stag { font-size: 9.5px; color: var(--sub); border: 1px solid var(--line); border-radius: 999px;
+    padding: 0 6px; margin-right: 3px; white-space: nowrap; }
+  .revb { font-size: 9.5px; color: var(--sub); background: var(--line2); border-radius: 4px;
+    padding: 0 4px; font-variant-numeric: tabular-nums; }
+  .tdim { color: var(--faint); font-size: 10.5px; }
+  .dchip { font-size: 9.5px; color: var(--ok); background: var(--ok-15); border-radius: 4px;
+    padding: 0 5px; margin-left: 5px; white-space: nowrap; }
+  .reflit { box-shadow: inset 0 0 0 2px var(--accent); }
+  /* 变更提示条（rev 冲突 / schema 变更通知） */
+  .enotice { display: none; font-size: 11.5px; padding: 5px 14px; border-bottom: 1px solid var(--line2); }
+  .enotice.on { display: block; }
+  .enotice.warn { background: var(--warn-15); color: var(--warn); }
+  .enotice.info { background: var(--accent-15); color: var(--accent); }
+  /* schema 面板：加字段入口 / 模拟并发写 */
+  .fieldadd { border: 1px dashed var(--line); border-radius: 6px; color: var(--faint); font-size: 10.5px;
+    padding: 3px 8px; margin-top: 6px; cursor: pointer; text-align: center; }
+  .fieldadd:hover { color: var(--accent); border-color: var(--accent); }
+  .eschema .simwrite { margin-top: 10px; width: 100%; border: 1px dashed var(--line); background: var(--card);
+    color: var(--sub); border-radius: 7px; padding: 4px 8px; font-size: 11px; }
+  .eschema .simwrite:hover { color: var(--warn); border-color: var(--warn); }
 
   /* 视图条 */
   .viewbar { display: flex; gap: 6px; align-items: center; padding: 8px 14px; border-bottom: 1px solid var(--line2); flex-wrap: wrap; background: #FCFDFE; }
@@ -515,11 +548,14 @@
       <aside class="eschema">
         <h5>SCHEMA · 字段定义</h5>
         <div id="efields"></div>
+        <div class="fieldadd" id="efadd" title="往 schema 追加 start 字段（时间跳度）→ 时间线视图从虚线变实线">＋ 加字段 start</div>
         <h5 style="margin-top:14px">实体类型（adapter 注册）</h5>
         <div id="etypes"></div>
-        <div style="margin-top:14px;font-size:10.5px;color:var(--faint);line-height:1.5">
-          加实体类型 = 注册一行；加字段 = 改 schema。<br>三处投影自动跟随，不改界面代码。
+        <div style="margin-top:14px;font-size:10.5px;color:var(--faint);line-height:1.6">
+          加实体类型 = 注册一行；加字段 = 改 schema。<br>三处投影自动跟随，不改界面代码。<br>
+          <span class="fsc fs-r">r</span> 读 · <span class="fsc fs-w">w</span> 写 · <span class="fsc fs-p">p</span> 只能提议
         </div>
+        <button class="simwrite" id="ebump" title="随机把一条待批记录的 rev +1（视图不刷新），用来演示「记录已变更」冲突检测">⇄ 模拟并发写</button>
       </aside>
       <div class="emain">
         <div class="eproof">
@@ -531,6 +567,7 @@
           <button id="emsg">✉ agent→agent 发消息</button>
           <button id="ereset">重置</button>
         </div>
+        <div class="enotice" id="enotice"></div>
         <div class="viewbar">
           <span class="vlabel">VIEWS</span>
           <span id="evchips"></span>
@@ -807,14 +844,21 @@
 
 
   /* ═══ 方案 E：数据驱动 ═══ */
+  // scope：r = 只读（视图/agent 只能读），w = 可写（人与 agent 都能写），p = 只能提议（写入须人批）
   var SCHEMA = {
     fields: [
-      { key: "name",   label: "名称", type: "text",   scope: "data" },
-      { key: "type",   label: "类型", type: "select", scope: "data", options: ["提议","派发门","汇报","运行","记忆","笔记","常用文本","消息"] },
-      { key: "src",    label: "来源", type: "text",   scope: "data" },
-      { key: "status", label: "状态", type: "select", scope: "data", options: ["pending","doing","done","read","edit"] },
-      { key: "time",   label: "时间", type: "date",   scope: "data" },
-      { key: "sum",    label: "摘要", type: "text",   scope: "data" }
+      { key: "name",   label: "名称", type: "text",        scope: "w" },
+      { key: "type",   label: "类型", type: "select",      scope: "r", options: ["提议","派发门","汇报","运行","记忆","笔记","常用文本","消息"] },
+      { key: "src",    label: "来源", type: "person",      scope: "r" },
+      { key: "status", label: "状态", type: "select",      scope: "p", options: ["pending","doing","done","read","edit"] },
+      { key: "time",   label: "时间", type: "date",        scope: "r" },
+      { key: "date",   label: "日期", type: "date",        scope: "r" },
+      { key: "path",   label: "路径", type: "text",        scope: "r" },
+      { key: "turn",   label: "回合", type: "relation",    scope: "r", target: "turnid" },
+      { key: "tags",   label: "标签", type: "multiselect", scope: "w" },
+      { key: "ai",     label: "AI 生成", type: "bool",      scope: "r" },
+      { key: "rev",    label: "版本", type: "number",      scope: "p" },
+      { key: "sum",    label: "摘要", type: "text",        scope: "w" }
     ],
     types: [
       { key: "提议",   color: "#C9861C" }, { key: "派发门", color: "#4A6BC4" },
@@ -824,27 +868,40 @@
     ]
   };
   var STATUS_LABEL = { pending: "待批", doing: "进行中", done: "完成", read: "已读", edit: "编辑中" };
-  // 视图类型注册表：4 必做 + 3 预留
+  // 字段类型 → 左栏小字形（与渲染控件一一对应）
+  var TYPE_GLYPH = { text: "Aa", select: "☑", date: "📅", person: "👤", relation: "↗", multiselect: "◫", number: "#", bool: "◑" };
+  var SCOPE_TITLE = {
+    r: "r · 只读：视图与 agent 只能读取",
+    w: "w · 可写：持有人与 agent 都能直接写入",
+    p: "p · 只能提议：agent 不能直接写，须经人审批才落库"
+  };
+  // 视图类型注册表：可用性由 schema 派生（needKey 存不存在），无 needKey = 零前置
   var VIEW_TYPES = [
     // ── 记录视图 ──
-    { key: "table",    label: "表格", icon: "▦",  cat: "记录", ok: true,  need: null },
-    { key: "list",     label: "列表", icon: "☰",  cat: "记录", ok: true,  need: null },
-    { key: "feed",     label: "时间流", icon: "🌊", cat: "记录", ok: true,  need: null },
-    { key: "board",    label: "看板", icon: "▤",  cat: "记录", ok: true,  need: "status" },
-    { key: "tree",     label: "树形", icon: "🌲", cat: "记录", ok: true,  need: "path" },
-    { key: "calendar", label: "日历", icon: "📅", cat: "记录", ok: false, need: "date（已规范化的日期字段）" },
-    { key: "timeline", label: "时间线", icon: "⏱", cat: "记录", ok: false, need: "start/end 跨度字段" },
-    { key: "gallery",  label: "画廊", icon: "🖼", cat: "记录", ok: false, need: "preview/cover 预览字段" },
+    { key: "table",    label: "表格", icon: "▦",  cat: "记录" },
+    { key: "list",     label: "列表", icon: "☰",  cat: "记录" },
+    { key: "feed",     label: "时间流", icon: "🌊", cat: "记录" },
+    { key: "board",    label: "看板", icon: "▤",  cat: "记录", needKey: "status" },
+    { key: "tree",     label: "树形", icon: "🌲", cat: "记录", needKey: "path" },
+    { key: "calendar", label: "日历", icon: "📅", cat: "记录", needKey: "date" },
+    { key: "timeline", label: "时间线", icon: "⏱", cat: "记录", needKey: "start" },
+    { key: "gallery",  label: "画廊", icon: "🖼", cat: "记录", needKey: "cover" },
     // ── 聚合视图 ──
-    { key: "stat",     label: "数字", icon: "🔢", cat: "聚合", ok: true,  need: null },
-    { key: "chart",    label: "图表", icon: "📊", cat: "聚合", ok: true,  need: null },
-    { key: "heatmap",  label: "热力", icon: "🔥", cat: "聚合", ok: false, need: "规范化日期序列" },
+    { key: "stat",     label: "数字", icon: "🔢", cat: "聚合" },
+    { key: "chart",    label: "图表", icon: "📊", cat: "聚合" },
+    { key: "heatmap",  label: "热力", icon: "🔥", cat: "聚合", needKey: "dateSeries" },
     // ── 关系视图 ──
-    { key: "graph",    label: "关系图", icon: "🕸", cat: "关系", ok: false, need: "解析后的关系字段（双链/引用）" },
-    { key: "matrix",   label: "矩阵", icon: "⊞",  cat: "关系", ok: true,  need: null },
+    { key: "graph",    label: "关系图", icon: "🕸", cat: "关系", needKey: "refs" },
+    { key: "matrix",   label: "矩阵", icon: "⊞",  cat: "关系" },
     // ── 变更视图 ──
-    { key: "history",  label: "历史", icon: "🕓", cat: "变更", ok: false, need: "版本/审计字段" }
+    { key: "history",  label: "历史", icon: "🕓", cat: "变更", needKey: "audit" }
   ];
+  // ok = needKey ? schema 里有这个字段 : true（renderSchema 后重算 → 加字段即虚线变实线）
+  function syncViewTypes() {
+    VIEW_TYPES.forEach(function (t) {
+      t.ok = t.needKey ? SCHEMA.fields.some(function (f) { return f.key === t.needKey; }) : true;
+    });
+  }
   // 状态列从 schema 的 status options 派生（不硬编码 → 加状态自动长列）
   function statusCols() {
     var f = SCHEMA.fields.filter(function (x) { return x.key === "status"; })[0];
@@ -855,26 +912,41 @@
   var curType = "table";   // 当前形态；"__par" = 三投影并排
 
   var RECORDS = [
-    { id: "r1", name: "⚡ 写入 lessons",        type: "提议",   src: "steward",  status: "pending", time: "09:03", sum: "GOMEMLIMIT 要在 spawn 前设" },
-    { id: "r2", name: "⚡ CHARTER 修订",        type: "提议",   src: "copilot",  status: "pending", time: "07:31", sum: "晨报 07:30 → 07:00" },
-    { id: "r3", name: "⏸ 派发门 · 目录信任",    type: "派发门", src: "pi 巡检",  status: "pending", time: "22:41", sum: "waiting_user，文本已存队列" },
-    { id: "r4", name: "✅ 收尾 catchup",        type: "运行",   src: "定时任务", status: "done",    time: "08:00", sum: "commit a91a02a · push ok" },
-    { id: "r5", name: "📰 copilot 晨报",        type: "汇报",   src: "copilot",  status: "read",    time: "07:30", sum: "6 项完成，1 项阻塞" },
-    { id: "r6", name: "◐ steward 巡检",         type: "汇报",   src: "steward",  status: "doing",   time: "14:03", sum: "32 块 · 看板自愈" },
-    { id: "r7", name: "📓 lessons · GOMEMLIMIT", type: "记忆",   src: "steward",  status: "done",    time: "12-09", sum: "spawn 前设置" },
-    { id: "r8", name: "🗒 接班蓝图 v2",         type: "笔记",   src: "我",       status: "edit",    time: "12:44", sum: "643 字" }
+    { id: "r1", name: "⚡ 写入 lessons",        type: "提议",   src: "steward",  status: "pending", time: "09:03", sum: "GOMEMLIMIT 要在 spawn 前设",
+      rev: 7, turn: "t-8781", tags: ["阈值", "基础设施"], ai: true },
+    { id: "r2", name: "⚡ CHARTER 修订",        type: "提议",   src: "copilot",  status: "pending", time: "07:31", sum: "晨报 07:30 → 07:00",
+      rev: 4, turn: "t-8770", tags: ["charter"], ai: false },
+    { id: "r3", name: "⏸ 派发门 · 目录信任",    type: "派发门", src: "pi 巡检",  status: "pending", time: "22:41", sum: "waiting_user，文本已存队列",
+      rev: 2, turn: "t-8792", tags: ["权限", "waiting"], ai: false },
+    { id: "r4", name: "✅ 收尾 catchup",        type: "运行",   src: "定时任务", status: "done",    time: "08:00", sum: "commit a91a02a · push ok",
+      rev: 9, turn: "t-8760", tags: ["vcs"], ai: false },
+    { id: "r5", name: "📰 copilot 晨报",        type: "汇报",   src: "copilot",  status: "read",    time: "07:30", sum: "6 项完成，1 项阻塞",
+      rev: 3, turn: "t-8761", tags: ["晨报"], ai: true },
+    { id: "r6", name: "◐ steward 巡检",         type: "汇报",   src: "steward",  status: "doing",   time: "14:03", sum: "32 块 · 看板自愈",
+      rev: 5, turn: "t-8775", tags: ["巡检", "看板"], ai: true },
+    { id: "r7", name: "📓 lessons · GOMEMLIMIT", type: "记忆",   src: "steward",  status: "done",    time: "12-09", sum: "spawn 前设置",
+      rev: 12, turn: "t-8740", tags: ["lessons", "golang"], ai: true },
+    { id: "r8", name: "🗒 接班蓝图 v2",         type: "笔记",   src: "我",       status: "edit",    time: "12:44", sum: "643 字",
+      rev: 6, turn: "t-8795", tags: ["接班", "蓝图"], ai: false }
   ];
-  // 补 path / date（真实系统里由数据层提供；这里派生以演示树/日历）
-  RECORDS.forEach(function (r, i) {
-    if (!r.path) {
-      var folder = r.type === "笔记" ? "笔记" : r.type === "记忆" ? "记忆/" + (r.src || "未知") :
-                   r.type === "消息" ? "消息/" + (r.src || "未知") : "工作/" + r.type;
-      r.path = folder + "/" + r.name.replace(/^[^\w\u4e00-\u9fa5]+/, "");
-    }
-    if (!r.date) r.date = "2026-12-" + String(9 + (i % 4)).padStart(2, "0");
-  });
+  // 兜底派生：path / date / rev / tags（真实系统里由数据层提供；这里保证任何入口写入的记录不缺字段）
+  function ensureDerived(rs) {
+    rs.forEach(function (r, i) {
+      if (!r.path) {
+        var folder = r.type === "笔记" ? "笔记" : r.type === "记忆" ? "记忆/" + (r.src || "未知") :
+                     r.type === "消息" ? "消息/" + (r.src || "未知") : "工作/" + r.type;
+        r.path = folder + "/" + String(r.name).replace(/^[^\w\u4e00-\u9fa5]+/, "");
+      }
+      if (!r.date) r.date = "2026-12-" + String(9 + (i % 4)).padStart(2, "0");
+      if (typeof r.rev !== "number") r.rev = 1;
+      if (!Array.isArray(r.tags)) r.tags = [];
+    });
+  }
+  ensureDerived(RECORDS);
   var RECORDS0 = JSON.parse(JSON.stringify(RECORDS));
+  var SCHEMA0 = JSON.parse(JSON.stringify(SCHEMA));   // 重置还原点（含演示性加字段）
   var flashId = null;
+  var refFocus = null;   // 当前点亮的引用 chip（relation）
 
   function typeColor(t) {
     var hit = SCHEMA.types.filter(function (x) { return x.key === t; })[0];
@@ -889,11 +961,69 @@
     return '<span style="font-size:10.5px;color:' + c + '"><i style="display:inline-block;width:6px;height:6px;border-radius:50%;background:' + c + ';margin-right:4px"></i>' + STATUS_LABEL[st] + '</span>';
   }
 
+  // ── 字段类型控件：schema 声明类型 → 对应展示（表格列 / 卡片 / 列表行共用） ──
+  var PERSON_PAL = ["#0C6B63", "#4A6BC4", "#7A57C4", "#C9861C", "#1F9D84", "#C2413B", "#6A737D"];
+  function personColor(name) {
+    var h = 0; for (var i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) % 9973;
+    return PERSON_PAL[h % PERSON_PAL.length];
+  }
+  function personHTML(name) {
+    if (!name) return "";
+    return '<span class="person" title="person · ' + name + '"><i style="background:' + personColor(name) + '"></i>' + name + '</span>';
+  }
+  function relationHTML(v, target) {
+    if (!v) return "";
+    return '<span class="refchip' + (refFocus === v ? " on" : "") + '" data-ref="' + v +
+      '" title="relation → ' + target + ' ' + v + '（点击高亮同回合记录）">↗ ' + v + '</span>';
+  }
+  function multiHTML(vals) {
+    if (!Array.isArray(vals) || !vals.length) return "";
+    return vals.map(function (t) { return '<span class="stag">' + t + '</span>'; }).join("");
+  }
+  function numberHTML(v, key) {
+    if (v === undefined || v === null || v === "") return "";
+    return key === "rev" ? '<span class="revb" title="revision ' + v + '（乐观锁基准版本）">r' + v + '</span>' : String(v);
+  }
+  function boolHTML(v) {
+    return v ? '<span style="color:var(--ok)" title="是">✓</span>' : '<span class="tdim" title="否">—</span>';
+  }
+  var ACT_LABEL = { approve: "同意", reject: "拒绝", edit: "改后批", dismiss: "已处理", markread: "已读", goto: "跳终端", open: "打开", reply: "回复" };
+  function decidedHTML(r) {
+    if (!r || !r.decided) return "";
+    var d = r.decided, ic = d.act === "reject" ? "✕" : d.act === "edit" ? "✎" : "✓";
+    return '<span class="dchip" title="裁定：' + (ACT_LABEL[d.act] || d.act) + ' · ' + d.by + ' · ' + d.at + '">' +
+      ic + " " + (ACT_LABEL[d.act] || d.act) + " · " + d.by + " " + d.at + '</span>';
+  }
+  // 单元格 = f(字段类型, 值)：加字段类型不改表格代码
+  function cellHTML(f, r) {
+    var v = r[f.key];
+    switch (f.type) {
+      case "select":
+        if (f.key === "type") return pill(r.type);
+        if (f.key === "status") return stDot(r.status) + decidedHTML(r);
+        return v === undefined || v === null ? "" : String(v);
+      case "person":      return personHTML(v);
+      case "relation":    return relationHTML(v, f.target || "记录");
+      case "multiselect": return multiHTML(v);
+      case "number":      return numberHTML(v, f.key);
+      case "bool":        return boolHTML(v);
+      case "date":        return v ? '<span class="tdim">' + v + '</span>' : "";
+      default:            return v === undefined || v === null || v === "" ? "" : String(v);
+    }
+  }
+  // 行高亮态：新写入闪烁 / 引用 chip 点亮
+  function rowClass(r) {
+    var cls = [];
+    if (r.id === flashId) cls.push("newflash");
+    if (refFocus && r.turn === refFocus) cls.push("reflit");
+    return cls.length ? ' class="' + cls.join(" ") + '"' : "";
+  }
+
   // 投影 ①：列表
   function renderList() {
     var el = document.getElementById("elist"); if (!el) return;
     el.innerHTML = viewRecords(currentView()).map(function (r) {
-      return '<div class="erow' + (r.id === flashId ? " newflash" : "") + '">' + pill(r.type) +
+      return '<div class="erow' + (r.id === flashId ? " newflash" : "") + (refFocus && r.turn === refFocus ? " reflit" : "") + '">' + pill(r.type) +
         '<span class="nm">' + r.name + '</span>' + stDot(r.status) + actionsHTML(r, true) + '</div>';
     }).join("");
   }
@@ -918,9 +1048,11 @@
     el.innerHTML = '<div class="ecols">' + cols.map(function (c) {
       var rs = base.filter(function (r) { return r.status === c[0]; });
       return '<div class="ecol"><h6>' + c[1] + ' ' + rs.length + '</h6>' + rs.map(function (r) {
-        return '<div class="ekcard' + (r.id === flashId ? " newflash" : "") + '">' + pill(r.type) +
+        return '<div class="ekcard' + (r.id === flashId ? " newflash" : "") + (refFocus && r.turn === refFocus ? " reflit" : "") + '">' + pill(r.type) +
           '<div class="nm" style="margin-top:2px">' + r.name + '</div>' +
-          '<div style="color:#6A737D;font-size:10px">' + r.src + '</div>' + actionsHTML(r, true) + '</div>';
+          personHTML(r.src) + '<span class="revb" style="margin-left:4px">r' + r.rev + '</span>' +
+          (r.decided ? '<div style="margin-top:2px">' + decidedHTML(r) + '</div>' : "") +
+          actionsHTML(r, true) + '</div>';
       }).join("") + '</div>';
     }).join("") + '</div>';
   }
@@ -950,14 +1082,15 @@
     var f = document.getElementById("efields");
     if (f) f.innerHTML = SCHEMA.fields.map(function (x) {
       return '<div class="fieldrow"><span class="fk">' + x.key + '</span>' +
-        '<span class="ft">' + (x.type === "text" ? "Aa" : x.type === "select" ? "☑" : "📅") + '</span>' +
-        '<span class="fs">' + x.scope + '</span></div>';
+        '<span class="ft" title="' + x.type + '">' + (TYPE_GLYPH[x.type] || "Aa") + '</span>' +
+        '<span class="fsc fs-' + x.scope + '" title="' + SCOPE_TITLE[x.scope] + '">' + x.scope + '</span></div>';
     }).join("");
     var t = document.getElementById("etypes");
     if (t) t.innerHTML = SCHEMA.types.map(function (x) {
       return '<div class="etype"><span class="dot" style="background:' + x.color + '"></span>' + x.key +
         '<span style="margin-left:auto;color:#C4CBD2;font-size:9.5px">adapter</span></div>';
     }).join("");
+    syncViewTypes();   // schema 变了 → 视图可用性重算（虚线/实线跟随）
   }
   // ═══ 自定义视图：View = 查询 + 形态 ═══
   var VIEWS0 = null;   // 原始快照（重置用）
@@ -1052,24 +1185,47 @@
     if (!list.length) return "";
     return '<span class="acts2" data-act-for="' + rec.id + '">' + list.map(function (a) {
       return '<button class="' + (a.primary ? "primary" : "") + '" data-act="' + a.key +
-        '" data-rec="' + rec.id + '">' + a.label + '</button>';
+        '" data-rec="' + rec.id + '" data-rev="' + (rec.rev || 1) + '">' + a.label + '</button>';
     }).join("") + '</span>';
   }
+  // 变更通知条：rev 冲突（warn）/ schema 变更（info）
+  var noticeTimer = null;
+  function notify(msg, cls) {
+    var el = document.getElementById("enotice"); if (!el) return;
+    el.textContent = msg;
+    el.className = "enotice on " + (cls || "warn");
+    clearTimeout(noticeTimer);
+    noticeTimer = setTimeout(function () { el.className = "enotice"; }, 4500);
+  }
+  function clearNotice() {
+    var el = document.getElementById("enotice");
+    if (el) el.className = "enotice";
+    clearTimeout(noticeTimer);
+  }
+  function nowHM() {
+    var d = new Date();
+    return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+  }
   // 执行动作：改数据 → 全视图更新（视图不各自持有状态）
-  function runAction(recId, actKey) {
+  // baseRev：按钮渲染时捕获的 rev；与记录当前 rev 不一致 → 拒绝写入，提示重看后重试
+  var DECISION_ACTS = ["approve", "reject", "edit", "dismiss", "markread", "goto"];
+  function runAction(recId, actKey, baseRev) {
     var rec = RECORDS.filter(function (r) { return r.id === recId; })[0];
     if (!rec) return;
-    if (actKey === "approve" || actKey === "dismiss" || actKey === "markread" || actKey === "goto") {
-      rec.status = "done";
-      if (actKey === "approve") rec.sum = "✓ 已批准 · " + rec.sum;
-      if (actKey === "dismiss") rec.sum = "✓ 已处理 · " + rec.sum;
-    } else if (actKey === "reject") {
-      rec.status = "read";
-      rec.sum = "✕ 已拒绝 · " + rec.sum;
-    } else if (actKey === "edit") {
-      // 改后批：直接在汇总里标记，真实实现会开编辑器
-      rec.status = "done";
-      rec.sum = "✎ 改后批准 · " + rec.sum;
+    if (baseRev !== undefined && baseRev !== null && baseRev !== "" && Number(baseRev) !== rec.rev) {
+      notify("记录已变更（rev " + Number(baseRev) + " → " + rec.rev + "），重看后重试", "warn");
+      renderAll();   // 刷新到最新版本，按钮带回新 rev
+      return;
+    }
+    if (DECISION_ACTS.indexOf(actKey) >= 0) {
+      if (rec.decided && rec.decided.act === actKey) {
+        notify("「" + (ACT_LABEL[actKey] || actKey) + "」已执行过（幂等跳过，rev 不变）", "info");
+        return;
+      }
+      // 裁定写入独立字段 decided，sum 保持原样（重放不叠加）
+      rec.status = actKey === "reject" ? "read" : "done";
+      rec.decided = { by: "人", at: nowHM(), act: actKey };
+      rec.rev = (typeof rec.rev === "number" ? rec.rev : 1) + 1;
     }
     flashId = rec.id;
     renderAll();
@@ -1080,27 +1236,34 @@
     var b = e.target.closest && e.target.closest("[data-act]");
     if (!b) return;
     e.stopPropagation();
-    runAction(b.dataset.rec, b.dataset.act);
+    runAction(b.dataset.rec, b.dataset.act, b.dataset.rev);
+  });
+  // 引用 chip：点击高亮同回合记录，再点取消
+  document.addEventListener("click", function (e) {
+    var c = e.target.closest && e.target.closest("[data-ref]");
+    if (!c) return;
+    e.stopPropagation();
+    refFocus = (refFocus === c.dataset.ref) ? null : c.dataset.ref;
+    renderAll();
   });
 
-  // ═══ 7 种视图渲染器 ═══
+  // ═══ 视图渲染器 ═══
+  // 表格：列由 SCHEMA.fields 生成，单元格由字段类型控件渲染（加字段/加类型不改这里）
   function renderAsTable(rs) {
     var head = '<tr>' + SCHEMA.fields.map(function (f) {
       return '<th>' + f.label + '</th>';
     }).join("") + '<th>操作</th></tr>';
     var body = rs.map(function (r) {
-      return '<tr class="' + (r.id === flashId ? "newflash" : "") + '">' + SCHEMA.fields.map(function (f) {
-        if (f.key === "type") return '<td>' + pill(r.type) + '</td>';
-        if (f.key === "status") return '<td>' + stDot(r.status) + '</td>';
-        return '<td>' + (r[f.key] || "") + '</td>';
+      return '<tr' + rowClass(r) + '>' + SCHEMA.fields.map(function (f) {
+        return '<td>' + cellHTML(f, r) + '</td>';
       }).join("") + '<td class="acts-cell">' + (actionsHTML(r) || '<span style="color:#C4CBD2;font-size:10px">—</span>') + '</td></tr>';
     }).join("");
     return '<table class="etbl"><thead>' + head + '</thead><tbody>' + body + '</tbody></table>';
   }
   function renderAsList(rs) {
     return rs.map(function (r) {
-      return '<div class="erow">' + pill(r.type) + '<span class="nm">' + r.name + '</span>' +
-        '<span style="color:#9AA3AD;font-size:10.5px">' + r.src + '</span>' + stDot(r.status) +
+      return '<div class="erow"' + (refFocus && r.turn === refFocus ? ' style="box-shadow:inset 0 0 0 2px var(--accent)"' : "") + '>' + pill(r.type) + '<span class="nm">' + r.name + '</span>' +
+        personHTML(r.src) + relationHTML(r.turn, "turnid") + stDot(r.status) +
         actionsHTML(r) + '</div>';
     }).join("");
   }
@@ -1110,8 +1273,11 @@
       var g = rs.filter(function (r) { return r.status === c[0]; });
       return '<div class="ecol"><h6>' + c[1] + '<span class="cnt">' + g.length + '</span></h6>' +
         g.map(function (r) {
-          return '<div class="ekcard">' + pill(r.type) + '<div class="nm" style="margin-top:2px">' + r.name + '</div>' +
-            '<div style="color:#6A737D;font-size:10px">' + r.src + '</div>' + actionsHTML(r, true) + '</div>';
+          return '<div class="ekcard' + (refFocus && r.turn === refFocus ? " reflit" : "") + '">' + pill(r.type) +
+            '<div class="nm" style="margin-top:2px">' + r.name + '</div>' +
+            personHTML(r.src) + '<span class="revb" style="margin-left:4px">r' + r.rev + '</span>' +
+            (r.decided ? '<div style="margin-top:2px">' + decidedHTML(r) + '</div>' : "") +
+            actionsHTML(r, true) + '</div>';
         }).join("") + '</div>';
     }).join("") + '</div>';
   }
@@ -1184,10 +1350,11 @@
     sorted.forEach(function (r, i) {
       if (r.date !== lastDay) { lastDay = r.date; html += '<div class="fday">' + r.date + '</div>'; }
       var ICON = { "提议": "⚡", "派发门": "⏸", "汇报": "📰", "运行": "✅", "记忆": "📓", "笔记": "🗒", "常用文本": "📚", "消息": "✉" };
-      html += '<div class="fitem' + (i < 3 ? " unread" : "") + '"><span class="fav">' + (ICON[r.type] || "📄") + '</span>' +
+      html += '<div class="fitem' + (i < 3 ? " unread" : "") + (refFocus && r.turn === refFocus ? " reflit" : "") + '"><span class="fav">' + (ICON[r.type] || "📄") + '</span>' +
         '<div class="fbody"><div class="ftop"><span class="fwho">' + r.src + '</span>' + pill(r.type) +
+        relationHTML(r.turn, "turnid") +
         '<span class="ftm">' + r.time + '</span></div>' +
-        '<div class="ftxt">' + (r.sum || r.name) + '</div>' + actionsHTML(r) + '</div></div>';
+        '<div class="ftxt">' + (r.sum || r.name) + '</div>' + decidedHTML(r) + actionsHTML(r) + '</div></div>';
     });
     return html + '</div>';
   }
@@ -1269,7 +1436,7 @@
       html += list.map(function (t) {
         var cls = "vt" + (t.ok ? "" : " reserved") + (curType === t.key ? " on" : "");
         return '<button class="' + cls + '" data-vt="' + t.key + '" title="' +
-          (t.ok ? "可用" : "预留：需 " + t.need) + '">' + t.icon + ' ' + t.label +
+          (t.ok ? (t.needKey ? "可用（schema 已有字段 " + t.needKey + "）" : "可用") : "预留：需 schema 字段 " + t.needKey) + '">' + t.icon + ' ' + t.label +
           (t.ok ? '' : '<span class="tag2">预留</span>') + '</button>';
       }).join("");
     });
@@ -1291,7 +1458,7 @@
     var rs = viewRecords(currentView());
     document.getElementById("evsoloname").textContent = t.icon + " " + t.label + " 视图 · " + rs.length + " 条记录";
     var note = document.getElementById("evsolonote");
-    note.textContent = t.ok ? "" : "⚠ 预留形态：数据缺 " + t.need + "，以下为近似渲染";
+    note.textContent = t.ok ? "" : "⚠ 预留形态：schema 缺字段 " + t.needKey + "，以下为近似渲染";
     var body = document.getElementById("evsolobody");
     if (RENDERERS[curType]) {
       body.innerHTML = RENDERERS[curType](rs);
@@ -1299,7 +1466,7 @@
       body.innerHTML = '<div style="border:1px dashed var(--line);border-radius:10px;padding:22px;text-align:center;color:var(--sub)">' +
         '<div style="font-size:26px;margin-bottom:8px">' + t.icon + '</div>' +
         '<div style="font-weight:600;color:var(--ink);margin-bottom:4px">' + t.label + ' 视图 · 未实现</div>' +
-        '<div style="font-size:11.5px">前置数据：' + (t.need || "—") + '</div>' +
+        '<div style="font-size:11.5px">前置数据：' + (t.needKey ? "schema 字段 " + t.needKey : "—") + '</div>' +
         '<div style="font-size:11px;color:var(--faint);margin-top:8px">补上该字段后即可接入渲染器（见 06-视图体系 §1.5）</div></div>';
     }
   }
@@ -1307,15 +1474,19 @@
   // agent 写入一条（模拟：外部接口调同一数据层）
   var agentSeq = 0;
   var AGENT_POOL = [
-    { name: "⚡ 写入 facts", type: "提议", src: "steward", status: "pending", sum: "用户偏好 2h 看板节奏" },
-    { name: "🔔 会话 blocked", type: "派发门", src: "codex", status: "pending", sum: "权限确认等待" },
-    { name: "📓 journal 追加", type: "记忆", src: "steward", status: "done", sum: "[patrol] 无异常" }
+    { name: "⚡ 写入 facts", type: "提议", src: "steward", status: "pending", sum: "用户偏好 2h 看板节奏",
+      turn: "t-8810", tags: ["facts", "偏好"], ai: true, rev: 1 },
+    { name: "🔔 会话 blocked", type: "派发门", src: "codex", status: "pending", sum: "权限确认等待",
+      turn: "t-8811", tags: ["权限", "waiting"], ai: false, rev: 1 },
+    { name: "📓 journal 追加", type: "记忆", src: "steward", status: "done", sum: "[patrol] 无异常",
+      turn: "t-8812", tags: ["patrol"], ai: true, rev: 1 }
   ];
   var ea = document.getElementById("eagent");
   if (ea) ea.addEventListener("click", function () {
     var t = AGENT_POOL[agentSeq % AGENT_POOL.length]; agentSeq++;
     var rec = { id: "a" + agentSeq, name: t.name, type: t.type, src: t.src,
       status: t.status, time: "刚刚", sum: t.sum,
+      turn: t.turn, tags: t.tags.slice(), ai: t.ai, rev: t.rev,
       path: "工作/" + t.type + "/" + t.name.replace(/^[^\w一-龥]+/, ""),
       date: "2026-12-12" };
     RECORDS.unshift(rec);
@@ -1341,6 +1512,7 @@
       sum: m.body,
       path: "消息/" + m.from + "/" + m.turn,
       date: "2026-12-12",
+      turn: m.turn, tags: ["agent通信"], ai: false, rev: 1,
       _msg: { to: m.to, turn: m.turn }
     };
     RECORDS.unshift(rec);
@@ -1366,15 +1538,37 @@
   var er = document.getElementById("ereset");
   if (er) er.addEventListener("click", function () {
     RECORDS = JSON.parse(JSON.stringify(RECORDS0));
-    RECORDS.forEach(function (r) {   // 重新派生 path/date（深拷贝丢了派生字段）
-      var folder = r.type === "笔记" ? "笔记" : r.type === "记忆" ? "记忆/" + (r.src || "未知") :
-                   r.type === "消息" ? "消息/" + (r.src || "未知") : "工作/" + r.type;
-      r.path = folder + "/" + r.name.replace(/^[^\w一-龥]+/, "");
-      r.date = "2026-12-" + String(9 + (RECORDS.indexOf(r) % 4)).padStart(2, "0");
-    });
+    ensureDerived(RECORDS);   // 兴安兜底：任何字段缺失都补默认值
+    SCHEMA = JSON.parse(JSON.stringify(SCHEMA0));
     VIEWS = JSON.parse(JSON.stringify(VIEWS0));
-    curView = "v-all"; curType = "table"; agentSeq = 0; msgSeq = 0; flashId = null;
+    curView = "v-all"; curType = "table"; agentSeq = 0; msgSeq = 0;
+    flashId = null; refFocus = null; clearNotice();
+    renderSchema();   // schema 还原后重算视图可用性（虚线/实线跟随）
     renderViewChips(); renderTypeChips(); renderAll();
+  });
+
+  // 模拟并发写：随机把一条 pending 记录的 rev +1，且不刷新视图 →
+  // 当前渲染的按钮还带着旧 rev，点下去就会撞上「记录已变更」的 baseRev 检测
+  var ebump = document.getElementById("ebump");
+  if (ebump) ebump.addEventListener("click", function () {
+    var pool = RECORDS.filter(function (r) { return r.status === "pending"; });
+    if (!pool.length) { notify("没有待批记录可模拟并发写（先重置）", "info"); return; }
+    var rec = pool[Math.floor(Math.random() * pool.length)];
+    var from = (typeof rec.rev === "number" ? rec.rev : 1);
+    rec.rev = from + 1;
+    // 故意不 renderAll：视图停在旧 rev 上，点它的动作才会触发冲突
+    notify("模拟并发写：" + rec.id + " rev " + from + " → " + rec.rev +
+      "（视图未刷新，现在去点它的动作试试）", "info");
+  });
+  // 加字段演示「schema 即契约」：start 进 schema → timeline 前置满足 → 虚线变实线
+  var efadd = document.getElementById("efadd");
+  if (efadd) efadd.addEventListener("click", function () {
+    if (SCHEMA.fields.some(function (f) { return f.key === "start"; })) {
+      notify("start 已在 schema 里：时间线保持实线", "info"); return;
+    }
+    SCHEMA.fields.push({ key: "start", label: "开始", type: "date", scope: "r" });
+    renderSchema(); renderTypeChips(); renderAll();
+    notify("schema 加字段 start → 时间线视图前置满足，由虚线变实线（且表格自动多一列）", "info");
   });
   renderSchema(); renderViewChips(); renderTypeChips(); renderAll();
 

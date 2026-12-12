@@ -23,6 +23,14 @@
    "sha": "9c15d493b7",
    "file": "v003.html",
    "note": "P0 收口：默认单视图 + [hidden] 压过 flex + renderSolo 判 __par（probe 全部通过，25 项断言）"
+  },
+  {
+   "n": 4,
+   "time": "2026-12-12T16:40:14.650Z",
+   "bytes": 115606,
+   "sha": "4f1b89c5bf",
+   "file": "v004.html",
+   "note": "R2-A schema 即契约：字段 6→12（person/relation/multiselect + turn/tags/path/date 入 schema）/ VIEW_TYPES.ok 从 schema 派生（calendar 转可用，预留 6→5）/ 记录 rev + 冲突检测 / 动作幂等（sum 不再被污染）/ scope 三态徽章（probe 26/26）"
   }
  ]
 }
