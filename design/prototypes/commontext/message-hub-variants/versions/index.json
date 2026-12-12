@@ -119,6 +119,30 @@
    "sha": "ba05755215",
    "file": "v015.html",
    "note": "R5-B4 ★信任预算面：每脸预算条(今日自动批 used/max,耗尽变红+「+3」加额按钮——hub 默认问题从批不批变预算要不要加) + 判断质量信号(你批过它 x/y) + 🔓演示按钮同一条 runAction 路径写 decided={by:agent:x,via:trust_budget}(审计链) + 耗尽拒绝自动批降回只能提议 + 点脸=只看该agent待办(修红点死胡同)+×取消 + 人(我)无预算；probe 62→74"
+  },
+  {
+   "n": 16,
+   "time": "2026-12-12T19:53:37.962Z",
+   "bytes": 195575,
+   "sha": "c2ba1b212b",
+   "file": "v016.html",
+   "note": "R6-B1 决断卡诚实性+a11y硬伤：Space不再静默跳过(留给原生按钮) + 决断卡role=dialog/aria-modal/焦点收进卡内 + rev冲突留在原卡不推进(按钮带渲染rev+失败刷新) + 跳过标记(进度显示'跳过N')+←回上一条 + 全跳过不说完成(warn回执+不落庆祝态) + eacthint aria-live/gatebar role=alert/prefers-reduced-motion/dkeys对比度/键盘发现性提示/脸墙视图j/k提示/卡内gate降级为文字；probe 74→84"
+  },
+  {
+   "n": 17,
+   "time": "2026-12-12T19:59:13.312Z",
+   "bytes": 197468,
+   "sha": "babd643cde",
+   "file": "v017.html",
+   "note": "R6-B2 提议即 Patch：r1/r2 带 _patch 结构化字段 + 浮层带 patch 字段变只读 before→after(row 替代编辑器,修「待批却给可编辑控件」语义打架) + 决断卡迷你 diff 行 + 复用 --err/--ok/--ok-15 CSS 变量；probe 84→89"
+  },
+  {
+   "n": 18,
+   "time": "2026-12-12T20:03:37.255Z",
+   "bytes": 199821,
+   "sha": "79521b2f20",
+   "file": "v018.html",
+   "note": "R6-B3 决断仪式(变率奖励最小可信版)+回执/庆祝诚实：DECIDE_LOG localStorage 只存规模+耗时(同规模差≤1才比快慢,不做天数streak——断签对ADHD是惩罚) + 摘要留在待批视图note不只闪4.5s + 同意回执带后果(会照做)/已读不邀功(已看过) + 庆祝三态分流(放行/回掉/看过,markread不算live) + 「你几乎没拒过它(x/y)」从不拒不是满分；probe 89→95"
   }
  ]
 }

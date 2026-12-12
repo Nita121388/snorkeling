@@ -449,3 +449,65 @@ R2 三个实施 worker 全部 30 分钟超时，但**分块落盘纪律三次都
 - 回到 B2：`node snap.mjs --restore 13`
 - 回到 B1：`node snap.mjs --restore 12`
 - 回到 R4：`node snap.mjs --restore 11`
+
+---
+
+## R6 · a11y/游戏化/可视化三新角色审查 + 决断卡诚实性 + 提议即 Patch + 决断仪式（2026-12-13）
+
+**状态**：v016 → v018 · probe **95/95** 全绿 · 手机视口实测（390×844）：决断卡 diff 行与触控按钮正常
+
+**邀请角色（并行三子代理，只读，原文见 `~/.pi/agent/sessions/--E--code-snorkeling--/subagent-artifacts/5ee10974*/2dad2899*/4da8d36d*_reviewer_output.md`）**
+
+| 角色 | 立场 | 核心贡献 |
+|---|---|---|
+| 无障碍与认知负荷专家 | a11y / ADHD 执行成本 | Space=静默跳过 + 决断卡零 aria/焦点穿透 + 批量条零播报 + reduced-motion |
+| 游戏化·习惯养成设计师 | 行为塑造（非积分） | 全跳过虚报完成 + decideAct 无视失败 + 变率奖励削弱版 + 反面清单 |
+| 信息可视化设计师 | diff / 视觉编码 | 提议即 Patch 的字段级 before→after 落法 + 预算加额确认感 + 进度时间感 |
+
+### 三方共识 P0（全部本轮修复）
+
+| # | 问题 | 提出者 | 判据 |
+|---|---|---|---|
+| P0 | 决断卡内 Space = 静默跳过；焦点留在触发按钮上（标准 Space 激活=跳过） | a11y P0-1 | [13] Space 后进度不变、卡仍在 |
+| P0 | 决断卡零 role/aria，Tab 穿透到被遮罩背景 | a11y P0-2 | [13] role=dialog + aria-modal + activeElement=卡 |
+| P0 | 全部「先跳过」仍报「决断完成」并落庆祝态 | 游戏化 P0-1 / 可视化 P1 | [13] 全跳过 → warn「都跳过了」+ 不落庆祝 |
+| P0 | decideAct 无视 runAction 失败仍推进（冲突/幂等被静默消费） | 游戏化 P0-2 | [13] rev 冲突 → 留在原卡 + 卡片刷新到新 rev |
+
+### 分三块实施
+
+**B1（v016）决断卡诚实性 + a11y 硬伤**
+- Space 不再当跳过（留给原生按钮激活）；Enter 对 BUTTON/A 让位原生
+- `#edecide` 加 `role=dialog aria-modal=true tabindex=-1`；`renderDecide` 重建后 `card.focus()`（焦点收进卡内，Tab 不再穿透）
+- rev 冲突防御：决断卡动作按钮带渲染时 `data-rev`，失败时刷新卡片不推进——决断流第一次真正吃到 R2-A 的乐观锁
+- 诚实进度：「N / M · 跳过 k」，← 回上一条；全跳过 → warn 回执 + 不落庆祝（pending 列表还挂着被跳过项，天然不会假庆祝）
+- a11y 快修：`#eacthint` role=status/aria-live、gatebar role=alert、prefers-reduced-motion（脉冲/浮动降级）、dkeys 对比度、hint 条常显「⌨ j/k 键盘 · ? 小抄」、脸墙视图下 j/k 给出提示、卡内 gate 横幅降级为纯文字（不再在单卡里塞第二个决策）
+
+**B2（v017）提议即 Patch**
+- r1/r2 记录带 `_patch:{字段:{from,to}}`（agent 提议 = 字段级 diff，而不是自由文本摘要）
+- 详情浮层：带 patch 的字段渲染**只读 before→after**（旧值划线 var(--err)、新值 var(--ok)+ok-15 底），修「待批却给可编辑控件」的语义打架；无 patch 字段照旧编辑
+- 决断卡：摘要下加迷你 diff 行——批之前就能看到「改哪个字段、从什么变成什么」
+
+**B3（v018）决断仪式（变率奖励，最小可信版）+ 回执/庆祝诚实**
+- `DECIDE_LOG` 存 localStorage（cap 7）：只记「本轮规模 + 耗时」，**同规模（差 ≤1）才谈快慢**，否则只报规模与耗时；明令**不做天数 streak**（断签对 ADHD 是惩罚，游戏化师反面清单第一条）
+- 摘要留在待批视图 note 里（不只闪 4.5s 通知）；第二轮起出现「上一轮 X 秒 / 快了 N% / 和上一轮差不多」
+- 回执诚实：同意 →「✓ 同意了 · {src} 会照做」；已读 →「✓ 已看过」（读不邀功）
+- 庆祝三态：放行类（approve/edit/goto）才「已继续跑」；纯拒绝 →「都回掉了」；纯已读 →「都看过了」——markread 不再冒充 live
+- ratio：「从不拒」不是满分——样本 ≥3 且 0 拒 →「你几乎没拒过它（x/y）」
+
+### probe 89 → 95（语义变化说明）
+
+[13]-[15] 共 6 项新断言锁定：Space 不跳过 / dialog+焦点 / 冲突留卡+刷新 / 跳过标记+←回退 / 全跳过诚实 / diff 只读 / 决断卡 diff / 回执与庆祝诚实。既有 89 项零改动。
+
+### R6 未落（转 R7 候选）
+
+- **批后回访（regret check）**：被拒提议 24h 后 agent 自己解决 → 脸墙浮「上次你拒绝的它自己搞定了」；需 `decided.date` + 重提计数（游戏化师给的最小实现 ~30 行）
+- **拒绝理由即数据**：拒绝时一行理由进 `decided.note`，喂给 agent 绕开已说过的理由（游戏化 ★1）
+- **预算校准仪式**：每周逐条回看 via=trust_budget 的自动批，有误则扣预算（信任预算的「校准」面）
+- **Ctrl+K 命令面板**（键盘 ★1）、**锁屏通知即审批/长按脸批量批/语音批复**（R3/R4 遗留）、**视图带 audience/actions/rev**（信任 P2-1）、**数据档 goto 语义拆分**（信任 P2-2）
+- 决断卡进度时间预算双色条、浮层属性行 7 格审计方块串（可视化 ★1/★2）
+
+### 回滚版本号
+
+- 回到 B2：`node snap.mjs --restore 17`
+- 回到 B1：`node snap.mjs --restore 16`
+- 回到 R5：`node snap.mjs --restore 15`

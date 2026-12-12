@@ -57,6 +57,11 @@
   /* ── 完成时刻：庆祝态 ── */
   .empty.celebrate .eic { font-size: 30px; }
   .empty.celebrate .etitle { color: #1F9D84; }
+  /* 前庭敏感用户：关掉脉冲缩放（信号保留颜色变化） */
+  @media (prefers-reduced-motion: reduce) {
+    .pulse { animation: none !important; }
+    .face { transition: none !important; }
+  }
 
   #estartdecide { background: var(--accent); border-color: var(--accent); color: #fff !important; font-weight: 600; }
   #estartdecide:hover { filter: brightness(1.06); }
@@ -81,9 +86,18 @@
     font-size: 13px; padding: 9px 18px; border-radius: 9px; cursor: pointer; }
   .decide .dacts button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
   .decide .dacts button:hover { filter: brightness(.97); }
-  .decide .dkeys { margin-top: 12px; font-size: 10.5px; color: var(--faint); }
+  .decide .dkeys { margin-top: 12px; font-size: 11.5px; color: var(--sub); }
   .decide .dgate { margin-top: 12px; font-size: 11px; color: #7A4E00; background: #FFF8E6; border: 1px solid #F0D79A; border-radius: 7px; padding: 6px 9px; display: flex; gap: 8px; align-items: center; }
   .decide .dgate button { margin-left: auto; border: 0; background: #B9820E; color: #fff; border-radius: 5px; padding: 3px 9px; font-size: 10.5px; cursor: pointer; }
+
+  /* ── 提议即 Patch：字段级 before→after（只读，与「待批」语义一致） ── */
+  .dold { color: var(--err); text-decoration: line-through; text-decoration-color: rgba(194,65,59,.5); }
+  .dnew { color: var(--ok); background: var(--ok-15); border-radius: 4px; padding: 0 4px; }
+  .darr { color: var(--faint); margin: 0 3px; }
+  .epeek .pkdiff .dlab, .decide .ddiff .dlab { color: var(--accent); font-size: 10.5px; margin-right: 5px; }
+  .epeek .pkdiff { line-height: 1.8; }
+  .decide .ddiff { margin-top: 8px; background: #FBFAF7; border: 1px solid var(--line2); border-radius: 8px; padding: 8px 10px; }
+  .decide .ddiff .drow { font-size: 12px; line-height: 1.8; }
 
   /* ── 键盘流：j/k 游标 + ? 小抄 ── */
   .krow { outline: 2px solid var(--accent); outline-offset: -2px; }
@@ -817,7 +831,7 @@
           <button id="emsg">✉ agent→agent 发消息</button>
           <button id="ereset">重置</button>
         </div>
-        <div class="gatebar" id="egatebar"></div>
+        <div class="gatebar" id="egatebar" role="alert"></div>
         <div class="enotice" id="enotice"></div>
         <div class="simpseg" id="esimpseg">
           <button data-sv="pending" class="on">要你批</button>
@@ -842,10 +856,11 @@
           <select id="evrender"><option value="table">表格</option><option value="board">看板</option><option value="list">列表</option></select>
           <button id="evsave">保存</button><button class="cancel" id="evcancel">取消</button>
         </div>
-        <div class="acthint" id="eacthint">
+        <div class="acthint" id="eacthint" role="status" aria-live="polite">
           <span class="hintdef" id="ehintdefault">
             <span class="tech">⚡ 待批 <b id="epending">0</b> 条 · 动作由「类型+状态」决定，在表格行尾 / 看板卡底 / 时间流条目上都能直接批</span>
             <span class="simp">有 <b id="ependings">0</b> 件事等你定，每件下面都有按钮，点一下就好</span>
+            <span style="font-size:10.5px;color:var(--faint);white-space:nowrap">⌨ j/k 键盘 · ? 小抄</span>
             <button class="go" id="egotable"><span class="tech">切到表格看全部操作</span><span class="simp">看全部</span></button>
             <button class="go" id="estartdecide" title="一次只看一条，过完为止">▶ 开始决断</button>
           </span>
@@ -887,7 +902,7 @@
   <div><b>x</b>选中（批量）</div>
   <div><b>Esc</b>关闭浮层</div>
 </div>
-<div class="decide" id="edecide" hidden><div class="dcard" id="edecidecard"></div></div>
+<div class="decide" id="edecide" hidden role="dialog" aria-modal="true" aria-label="决断时刻" tabindex="-1"><div class="dcard" id="edecidecard" tabindex="-1"></div></div>
 
 <footer>原型：design/prototypes/commontext/message-hub-variants/ · 假数据 · 设计文档：方案/随人走的Agent/04-数据驱动界面架构.md</footer>
 
@@ -1212,9 +1227,11 @@
 
   var RECORDS = [
     { id: "r1", name: "⚡ 写入 lessons",        type: "提议",   src: "steward",  status: "pending", time: "09:03", sum: "GOMEMLIMIT 要在 spawn 前设",
-      rev: 7, turn: "t-8781", tags: ["阈值", "基础设施"], ai: true },
+      rev: 7, turn: "t-8781", tags: ["阈值", "基础设施"], ai: true,
+      _patch: { sum: { from: "GOMEMLIMIT 在 spawn 后设置", to: "GOMEMLIMIT 要在 spawn 前设" } } },
     { id: "r2", name: "⚡ CHARTER 修订",        type: "提议",   src: "copilot",  status: "pending", time: "07:31", sum: "晨报 07:30 → 07:00",
-      rev: 4, turn: "t-8770", tags: ["charter"], ai: false },
+      rev: 4, turn: "t-8770", tags: ["charter"], ai: false,
+      _patch: { sum: { from: "晨报 07:30 发送", to: "晨报 07:00 发送" } } },
     { id: "r3", name: "⏸ 派发门 · 目录信任",    type: "派发门", src: "pi 巡检",  status: "pending", time: "22:41", sum: "waiting_user，文本已存队列",
       rev: 2, turn: "t-8792", tags: ["权限", "waiting"], ai: false },
     { id: "r4", name: "✅ 收尾 catchup",        type: "运行",   src: "定时任务", status: "done",    time: "08:00", sum: "commit a91a02a · push ok",
@@ -1331,10 +1348,10 @@
     switch (d.act) {
       case "goto":     return "✓ 已放行 · " + src + " 继续跑了";
       case "dismiss":  return "✕ 没放行 · " + src + " 会停在这里";
-      case "approve":  return "✓ 已同意";
+      case "approve":  return d.via === "trust_budget" ? "✓ " + src + " 自动同意了（额度内）" : "✓ 同意了 · " + src + " 会照做";
       case "reject":   return "✕ 已拒绝";
       case "edit":     return "✎ 改完后同意了";
-      case "markread": return "✓ 已读";
+      case "markread": return "✓ 已看过";
     }
     return "";
   }
@@ -2052,18 +2069,29 @@
   }
   function celebrateHTML() {
     var ds = doneToday();
-    // 诚实性：只有「放行/同意」类裁定才说「已继续跑」；拒绝/不放行不奖励
-    var live = ds.filter(function (r) { return r.decided.act !== "reject" && r.decided.act !== "dismiss"; });
-    var closed = ds.length - live.length;
+    // 诚实性：只有「放行/同意」类裁定才说「已继续跑」；已读不是功绩，拒绝不奖励
+    var live = ds.filter(function (r) {
+      var a = r.decided.act;
+      return a === "approve" || a === "edit" || a === "goto";
+    });
+    var rejected = ds.filter(function (r) { return r.decided.act === "reject" || r.decided.act === "dismiss"; }).length;
     var who = {};
     live.forEach(function (r) { if (r.src) who[r.src] = 1; });
     var names = Object.keys(who).slice(0, 3).join(" / ");
-    var sub = live.length
-      ? "刚才定了 " + ds.length + " 条" + (names ? "，" + esc(names) + " 已继续跑" : "")
-      : "刚才回了 " + ds.length + " 条，它们知道你没同意";
-    if (live.length && closed) sub += "（" + closed + " 条没放行）";
-    return '<div class="empty celebrate"><div class="eic">' + (live.length ? "🎉" : "✋") + '</div>' +
-      '<div class="etitle">' + (live.length ? "都处理完了" : "都回掉了") + '</div>' +
+    var title, ic, sub;
+    if (live.length) {
+      title = "都处理完了"; ic = "🎉";
+      sub = "刚才定了 " + live.length + " 条" + (names ? "，" + esc(names) + " 已继续跑" : "") +
+        (rejected ? "（" + rejected + " 条没放行）" : "");
+    } else if (rejected) {
+      title = "都回掉了"; ic = "✋";
+      sub = "刚才回了 " + rejected + " 条，它们知道你没同意";
+    } else {
+      title = "都看过了"; ic = "✓";
+      sub = "没有需要你动手的";
+    }
+    return '<div class="empty celebrate"><div class="eic">' + ic + '</div>' +
+      '<div class="etitle">' + title + '</div>' +
       '<div class="esub">' + sub + '</div>' +
       '<button class="ebtn" id="egofaces">看看谁在干活</button></div>';
   }
@@ -2479,6 +2507,22 @@
     if (f.type === "bool") return '<label style="font-size:11.5px;color:var(--sub)"><input type="checkbox" data-pk="' + f.key + '"' + (v ? " checked" : "") + '> 是</label>';
     return '<input data-pk="' + f.key + '" value="' + esc(v == null ? "" : v) + '">';
   }
+  /* 字段级 diff：有 _patch 的字段渲染只读 before→after（待批语义：不给你改，只给你看） */
+  function patchHTML(f, r) {
+    var p = r._patch && r._patch[f.key];
+    if (!p) return null;
+    return '<span class="dold">' + esc(p.from) + '</span><span class="darr">→</span><span class="dnew">' + esc(p.to) + '</span>' +
+      '<span style="font-size:9.5px;color:var(--faint);margin-left:6px">提案</span>';
+  }
+  function diffSummaryHTML(rec) {
+    var p = rec._patch || {}, keys = Object.keys(p);
+    if (!keys.length) return "";
+    return '<div class="ddiff">' + keys.slice(0, 3).map(function (k) {
+      return '<div class="drow"><span class="dlab">' + fieldLabel(k) + '</span>' +
+        '<span class="dold">' + esc(p[k].from) + '</span><span class="darr">→</span>' +
+        '<span class="dnew">' + esc(p[k].to) + '</span></div>';
+    }).join("") + '</div>';
+  }
   function openPeek(id) {
     var r = RECORDS.filter(function (x) { return x.id === id; })[0];
     var box = document.getElementById("epeek"), ov = document.getElementById("epeekov");
@@ -2495,8 +2539,9 @@
       '<div class="pkmeta">' + pill(r.type) + stDot(r.status) + decidedHTML(r) +
         '<span style="font-size:10px;color:var(--faint);margin-left:auto">rev ' + (r.rev || 1) + '</span></div>' +
       '<div class="pkbody">' + fields.map(function (f) {
+        var ph = patchHTML(f, r);
         return '<div class="pkrow"><span class="pkk" title="' + f.key + ' · ' + f.type + ' · scope ' + f.scope + '">' +
-          f.label + '</span><span class="pkv">' + fieldEditor(f, r) + '</span></div>';
+          f.label + '</span><span class="pkv">' + (ph ? '<div class="pkdiff">' + ph + '</div>' : fieldEditor(f, r)) + '</span></div>';
       }).join("") + '</div>' +
       '<div class="pkacts">' + (actionsHTML(r) || '<span style="font-size:11px;color:var(--faint)">这条没有待办动作</span>') + '</div>' +
       '<div class="pkhist"><h6>变更历史</h6>' +
@@ -2587,6 +2632,10 @@
     var mine = recs.filter(function (r) { return r.decided && r.decided.by === "人"; });
     if (!mine.length) return "";
     var yes = mine.filter(function (r) { return r.decided.act !== "reject" && r.decided.act !== "dismiss"; }).length;
+    // 「从不拒」不是满分：样本足够时改说「几乎没拒过它」——它没被你真正考验过
+    if (mine.length >= 3 && yes / mine.length >= 0.95) {
+      return '<div class="fratio">你几乎没拒过它（' + yes + '/' + mine.length + '）</div>';
+    }
     return '<div class="fratio">你批过它 ' + yes + '/' + mine.length + '</div>';
   }
   var simpleView = "pending";
@@ -2624,7 +2673,9 @@
       note.innerHTML = "只看 " + esc(faceFilterSrc) +
         ' <button id="eclearsrc" style="border:1px solid var(--line);background:#fff;border-radius:5px;padding:0 6px;font-size:10px;cursor:pointer">× 取消</button>';
     } else {
-      note.textContent = t.ok ? "" : "⚠ 预留形态：schema 缺字段 " + t.needKey + "，以下为近似渲染";
+      note.textContent = (MODE === "simple" && simpleView === "pending" && lastDecideSummary)
+        ? lastDecideSummary
+        : (t.ok ? "" : "⚠ 预留形态：schema 缺字段 " + t.needKey + "，以下为近似渲染");
     }
     var body = document.getElementById("evsolobody");
     if (!rs.length) {
@@ -2794,7 +2845,19 @@
     notify("schema 加字段 start → 时间线视图前置满足，由虚线变实线（且表格自动多一列）", "info");
   });
   /* ═══ 决断时刻：全屏单卡，一次一条，键盘节奏（开始决断 → 逐条过 → 终局即庆祝态）═══ */
-  var decideQueue = [], decideIdx = 0;
+  var decideQueue = [], decideIdx = 0, decideStartAt = 0;
+  var lastDecideSummary = "";     // 上一轮决断的摘要（留在待批视图的 note 里，不只闪 4.5s）
+  // 决断仪式日志：只存「本轮规模 + 耗时」，做同规模对比（不做天数 streak——断签对 ADHD 是惩罚）
+  var DECIDE_LOG_KEY = "msghub.decideLog";
+  function readDecideLog() {
+    try { var a = JSON.parse(localStorage.getItem(DECIDE_LOG_KEY) || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; }
+  }
+  function writeDecideLog(entry) {
+    try {
+      var a = readDecideLog(); a.push(entry); if (a.length > 7) a = a.slice(-7);
+      localStorage.setItem(DECIDE_LOG_KEY, JSON.stringify(a));
+    } catch (e) {}
+  }
   function decideOpen() { var el = document.getElementById("edecide"); return !!(el && !el.hidden); }
   // 队列只收非阻塞提议：派发门保持 gatebar 破闸，不混进决断流
   function decideCandidates() {
@@ -2803,6 +2866,7 @@
   function startDecide() {
     decideQueue = decideCandidates().map(function (r) { return r.id; });
     decideIdx = 0;
+    decideStartAt = Date.now();
     if (!decideQueue.length) { notify("现在没有要决断的（卡住的那些在终端等你）", "info"); return; }
     var el = document.getElementById("edecide");
     if (el) el.hidden = false;
@@ -2824,40 +2888,78 @@
     var acts = actionsFor(rec);
     var gates = RECORDS.filter(function (r) { return r.type === "派发门" && r.status === "pending"; });
     var prog = Math.min(decideIdx + 1, decideQueue.length);
+    // 诚实进度：跳过不是处理——位置推进但标记出来
+    var skippedSoFar = 0;
+    for (var si = 0; si < decideIdx; si++) {
+      var sr = RECORDS.filter(function (x) { return x.id === decideQueue[si]; })[0];
+      if (sr && sr.status === "pending") skippedSoFar++;
+    }
     card.innerHTML =
-      '<div class="dtop"><span class="dprog">' + prog + ' / ' + decideQueue.length + '</span>' +
+      '<div class="dtop"><span class="dprog">' + prog + " / " + decideQueue.length +
+        (skippedSoFar ? " · 跳过 <b>" + skippedSoFar + "</b>" : "") + '</span>' +
         '<span class="dbar"><i style="width:' + Math.round(prog / decideQueue.length * 100) + '%"></i></span>' +
         '<button class="dclose" id="edecidex" title="退出（Esc）">×</button></div>' +
       '<div class="dwho"><i style="background:' + personColor(rec.src || "未知") + '"></i>' + esc(rec.src || "未知") + pill(rec.type) +
         '<span style="margin-left:auto;font-size:10px;color:var(--faint)">' + esc(rec.time || "") + '</span></div>' +
       '<div class="dname">' + esc(humanName(rec)) + '</div>' +
       '<div class="dsum">' + esc(humanSum(rec) || "（没有摘要，看完整记录）") + '</div>' +
+      diffSummaryHTML(rec) +
       '<div class="ddetail"><button data-dpeek="' + rec.id + '">看完整记录</button></div>' +
-      (gates.length ? '<div class="dgate"><span>⏸</span><span>另有 ' + gates.length + ' 条卡住的在等你说句话</span><button data-dgate="' + gates[0].id + '">去处理</button></div>' : "") +
+      (gates.length ? '<div class="dgate"><span>⏸</span><span>另有 ' + gates.length + ' 条卡住的在等你说句话（决断完去 gatebar 处理）</span></div>' : "") +
       '<div class="dacts">' + acts.map(function (a) {
-        return '<button class="' + (a.primary ? "primary" : "") + '" data-dact="' + a.key + '">' + actLabel(a) + '</button>';
+        return '<button class="' + (a.primary ? "primary" : "") + '" data-dact="' + a.key + '" data-rev="' + (rec.rev || 1) + '">' + actLabel(a) + '</button>';
       }).join("") + '<button data-dskip="1">先跳过</button></div>' +
-      '<div class="dkeys">Enter / 1 第一个动作 · n 拒绝 · → 跳过 · Esc 退出</div>';
+      '<div class="dkeys">Enter / 1 第一个动作 · n 拒绝 · → 跳过 · ← 回上一条 · Esc 退出</div>';
+    // 重建后焦点收进卡内（否则 Tab 穿透到被遮罩的背景页）
+    try { card.focus(); } catch (err) {}
   }
   function finishDecide(reachedEnd) {
     var el = document.getElementById("edecide");
     if (el) el.hidden = true;
-    decideQueue = []; decideIdx = 0;
-    if (reachedEnd && MODE === "simple") {
-      simpleView = "pending";   // 终局即庆祝态：空列表 = 刚才定完了
+    // 诚实终局：acted = 本轮真正落库的（不再 pending），skipped = 跳过的；全跳过不算完成
+    var acted = 0, skipped = 0;
+    decideQueue.forEach(function (id) {
+      var r = RECORDS.filter(function (x) { return x.id === id; })[0];
+      if (!r) return;
+      if (r.status === "pending") skipped++; else acted++;
+    });
+    var elapsed = decideStartAt ? Math.max(1, Math.round((Date.now() - decideStartAt) / 1000)) : 0;
+    var summary = "";
+    if (acted > 0 && elapsed) {
+      var log = readDecideLog(), prev = log.length ? log[log.length - 1] : null;
+      summary = "这轮定了 " + acted + " 条 · " + elapsed + " 秒";
+      // 变率奖励：只做同规模比较（上轮规模差 ≤1 才谈快慢），不然比的是苹果和梨
+      if (prev && typeof prev.sec === "number" && Math.abs(prev.n - acted) <= 1) {
+        var dSec = prev.sec - elapsed;
+        if (dSec >= 2) summary += "（上一轮 " + prev.sec + " 秒，快了 " + Math.round(dSec / prev.sec * 100) + "%）";
+        else if (dSec <= -2) summary += "（上一轮 " + prev.sec + " 秒，慢了 " + Math.round(-dSec / prev.sec * 100) + "%）";
+        else summary += "（和上一轮差不多）";
+      }
+      writeDecideLog({ n: acted, sec: elapsed, at: Date.now() });
+      lastDecideSummary = summary;
+    }
+    decideQueue = []; decideIdx = 0; decideStartAt = 0;
+    if (reachedEnd) {
+      if (acted === 0 && skipped > 0) notify("这 " + skipped + " 条都跳过了——它们还在等你", "warn");
+      else if (acted) notify(summary, "info");
+    } else if (acted) {
+      notify("中途退出：已定 " + acted + " 条" + (skipped ? " · " + skipped + " 条没过" : ""), "info");
+    }
+    if (MODE === "simple") {
+      simpleView = "pending";   // 终局即庆祝态：空列表 = 刚才定完了（跳过的还挂着，不会假庆祝）
       var sg = document.getElementById("esimpseg");
       if (sg) sg.querySelectorAll("button").forEach(function (x) { x.classList.toggle("on", x.dataset.sv === "pending"); });
-      notify("决断完成：这一轮过完了", "info");
     }
     renderAll();
   }
-  function decideAct(key) {
+  function decideAct(key, baseRev) {
     var rec = currentDecide(); if (!rec) return;
     if (!actionsFor(rec).some(function (a) { return a.key === key; })) {
       notify("这条没有「" + (ACT_LABEL[key] || key) + "」", "info");
       return;
     }
-    runAction(rec.id, key, rec.rev);   // 同一条路径：rev 冲突 / 幂等 / 审计链都在
+    var wrote = runAction(rec.id, key, baseRev === undefined ? rec.rev : baseRev);   // 同一条路径：rev 冲突 / 幂等 / 审计链都在
+    if (!wrote) { renderDecide(); return; }   // 冲突/幂等：卡片刷新带新 rev，留在原卡重看，不推进
     decideIdx++;
     renderDecide();
   }
@@ -2865,7 +2967,7 @@
     if (e.target.closest && e.target.closest("#estartdecide")) { startDecide(); return; }
     if (!decideOpen()) return;
     var c = e.target.closest && e.target.closest("[data-dact]");
-    if (c) { decideAct(c.dataset.dact); return; }
+    if (c) { decideAct(c.dataset.dact, c.dataset.rev); return; }
     var sk = e.target.closest && e.target.closest("[data-dskip]");
     if (sk) { decideIdx++; renderDecide(); return; }
     var g = e.target.closest && e.target.closest("[data-dgate]");
@@ -2875,6 +2977,8 @@
     if (e.target.id === "edecidex" || e.target.id === "edecide") finishDecide(false);
   });
   function decideKey(e) {
+    var t = e.target || {};
+    if (e.key === "Enter" && /^(BUTTON|A)$/.test(t.tagName || "")) return;   // 原生激活优先（Space 同理由原生处理，不再当跳过）
     if (e.key === "Escape") { finishDecide(false); e.preventDefault(); return; }
     if (e.key === "Enter" || e.key === "1") {
       var rec = currentDecide(); if (!rec) return;
@@ -2883,7 +2987,8 @@
       e.preventDefault(); return;
     }
     if (e.key === "n" || e.key === "2") { decideAct("reject"); e.preventDefault(); return; }
-    if (e.key === "ArrowRight" || e.key === " ") { decideIdx++; renderDecide(); e.preventDefault(); return; }
+    if (e.key === "ArrowRight") { decideIdx++; renderDecide(); e.preventDefault(); return; }
+    if (e.key === "ArrowLeft") { decideIdx = Math.max(0, decideIdx - 1); renderDecide(); e.preventDefault(); return; }
   }
 
   /* ═══ 键盘流：j/k 游标 · Enter 详情 · y/n 批/拒 · x 选中 · ? 小抄 ═══ */
@@ -2903,7 +3008,8 @@
     hit.classList.add("krow");
   }
   function moveKbd(delta) {
-    var els = kbdTargets(); if (!els.length) return;
+    var els = kbdTargets();
+    if (!els.length) { notify("这个视图没有键盘游标（j/k 在表格/列表/看板/时间流里用）", "info"); return; }
     var idx = 0;
     for (var i = 0; i < els.length; i++) if (els[i].dataset.peek === kbdRowId) { idx = i; break; }
     idx = Math.max(0, Math.min(els.length - 1, idx + delta));

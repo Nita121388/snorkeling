@@ -226,6 +226,87 @@ ok("耗尽的脸出「+3」按钮", (await n(".face .fb-add")) >= 1, await n(".f
 await p.click('[data-budget-add="copilot"]'); await p.waitForTimeout(200);
 ok("+3 = 预算上限 10→13", (await p.evaluate(() => TRUST.copilot.max)) === 13, await p.evaluate(() => TRUST.copilot.max));
 
+console.log("\n[13] R6-B1：决断卡诚实性 + a11y 硬伤");
+await p.click("#emode-data"); await p.waitForTimeout(120);
+await p.click("#ereset"); await p.waitForTimeout(200);
+await p.click("#emode-simple"); await p.waitForTimeout(150);
+await p.click('#esimpseg button[data-sv="pending"]'); await p.waitForTimeout(150);
+await p.click("#estartdecide"); await p.waitForTimeout(250);
+ok("决断卡是 dialog 且焦点收进卡内", (await p.getAttribute("#edecide", "role")) === "dialog" &&
+  (await p.evaluate(() => document.activeElement && document.activeElement.id)) === "edecidecard");
+const prog1 = (await p.textContent("#edecidecard .dprog")).trim();
+await p.keyboard.press(" "); await p.waitForTimeout(150);
+ok("Space 不再静默跳过（留给原生按钮激活）", (await p.textContent("#edecidecard .dprog")).trim() === prog1 && await p.isVisible("#edecide"), prog1);
+// rev 冲突：卡片按钮带旧 rev，并发写后点击 → 留在原卡不假装处理
+await p.evaluate(() => { var r = currentDecide(); r.rev = (r.rev || 1) + 1; });   // 模拟并发写且不刷新卡片
+await p.click('#edecidecard [data-dact]'); await p.waitForTimeout(300);
+ok("rev 冲突：留在原卡不推进", await p.isVisible("#edecide") &&
+  (await p.textContent("#edecidecard .dprog")).trim() === prog1);
+ok("冲突提示可见", (await p.textContent("#enotice")).includes("记录已变更"));
+ok("冲突后卡片刷新到新 rev", (await p.evaluate(() => Number(document.querySelector('#edecidecard [data-dact]').dataset.rev))) ===
+  (await p.evaluate(() => currentDecide().rev)));
+await p.keyboard.press("Escape"); await p.waitForTimeout(200);
+await p.click("#estartdecide"); await p.waitForTimeout(250);
+await p.keyboard.press("ArrowRight"); await p.waitForTimeout(150);
+ok("→ 跳过会标记（不是消失）", (await p.textContent("#edecidecard .dprog")).includes("跳过"));
+await p.keyboard.press("ArrowLeft"); await p.waitForTimeout(150);
+ok("← 回到上一条", !(await p.textContent("#edecidecard .dprog")).includes("跳过 1"));
+await p.keyboard.press("ArrowRight"); await p.waitForTimeout(150);
+await p.keyboard.press("ArrowRight"); await p.waitForTimeout(300);
+ok("全跳过：诚实回执不说完成", (await p.textContent("#enotice")).includes("都跳过了"), (await p.textContent("#enotice")).slice(0, 40));
+ok("全跳过：不出现庆祝态", !(await p.textContent("#evsolobody")).includes("都处理完了"));
+
+console.log("\n[14] R6-B2：提议即 Patch（字段级 diff）");
+await p.click("#emode-data"); await p.waitForTimeout(120);
+await p.click("#ereset"); await p.waitForTimeout(200);
+await p.click('.vt[data-vt="table"]'); await p.waitForTimeout(120);
+await p.click('#evsolobody tr[data-peek="r1"]'); await p.waitForTimeout(300);
+ok("浮层：待批提议的字段变只读 diff（不再是编辑器）", (await n("#epeek .pkdiff")) >= 1 &&
+  (await n("#epeek [data-pk=\"sum\"]")) === 0, `${await n("#epeek .pkdiff")} diff / ${await n("#epeek [data-pk=\"sum\"]")} editor`);
+ok("旧值划线 + 新值高亮", (await p.textContent("#epeek .pkdiff .dold")).includes("spawn 后") &&
+  (await p.textContent("#epeek .pkdiff .dnew")).includes("spawn 前设"));
+await p.keyboard.press("Escape"); await p.waitForTimeout(200);
+await p.click('#evsolobody tr[data-peek="r4"]'); await p.waitForTimeout(300);
+ok("无 patch 记录照旧给编辑器", (await n("#epeek .pkdiff")) === 0 && (await n("#epeek [data-pk]")) >= 6, `${await n("#epeek .pkdiff")} diff / ${await n("#epeek [data-pk]")} editor`);
+await p.keyboard.press("Escape"); await p.waitForTimeout(200);
+await p.click("#emode-simple"); await p.waitForTimeout(150);
+await p.click("#estartdecide"); await p.waitForTimeout(250);
+ok("决断卡带迷你 diff", (await n("#edecidecard .ddiff .drow")) >= 1, await n("#edecidecard .ddiff .drow"));
+ok("决断卡 diff 有旧值与新值", (await p.textContent("#edecidecard .ddiff")).includes("→"));
+await p.keyboard.press("Escape"); await p.waitForTimeout(200);
+
+console.log("\n[15] R6-B3：决断仪式（变率奖励）+ 回执/庆祝诚实");
+await p.click("#emode-data"); await p.waitForTimeout(120);
+await p.click("#ereset"); await p.waitForTimeout(200);
+// 回执诚实：同意说后果，已读不邀功
+await p.click('.vt[data-vt="table"]'); await p.waitForTimeout(120);
+await p.click('#evsolobody tr[data-peek="r1"] [data-act="approve"]'); await p.waitForTimeout(250);
+ok("同意回执带后果", (await p.textContent("#evsolobody")).includes("会照做"));
+// 决断仪式：两轮同规模，第二轮出现「上一轮」对比
+await p.click("#emode-simple"); await p.waitForTimeout(150);
+await p.click("#estartdecide"); await p.waitForTimeout(250);
+await p.keyboard.press("Enter"); await p.waitForTimeout(250);
+await p.keyboard.press("n"); await p.waitForTimeout(400);
+ok("决断后留下本轮摘要（不闪退）", (await p.textContent("#evsolonote")).includes("这轮定了"), (await p.textContent("#evsolonote")).slice(0, 40));
+ok("摘要带耗时秒数", /\d+ 秒/.test(await p.textContent("#evsolonote")));
+await p.click("#emode-data"); await p.waitForTimeout(120);
+await p.click("#ereset"); await p.waitForTimeout(200);
+await p.click("#emode-simple"); await p.waitForTimeout(150);
+await p.click("#estartdecide"); await p.waitForTimeout(250);
+await p.keyboard.press("Enter"); await p.waitForTimeout(250);
+await p.keyboard.press("n"); await p.waitForTimeout(400);
+ok("同规模对比出现「上一轮」", (await p.textContent("#evsolonote")).includes("上一轮"), (await p.textContent("#evsolonote")).slice(0, 50));
+// 判断质量：从不拒不是满分
+await p.evaluate(() => {
+  ["r1", "r6", "r7"].forEach(id => {
+    const r = RECORDS.find(x => x.id === id);
+    if (r && !r.decided) r.decided = { by: "人", at: "10:00", act: "approve" };
+  });
+  renderAll();
+});
+await p.click('#esimpseg button[data-sv="faces"]'); await p.waitForTimeout(200);
+ok("从不拒 → 「你几乎没拒过它」", (await p.textContent(".faces")).includes("你几乎没拒过它"));
+
 console.log(`\n${fails.length ? "❌ 失败 " + fails.length + " 项" : "✅ 全部通过"}`);
 if (fails.length) { fails.forEach((f) => console.log("   - " + f)); await b.close(); process.exit(1); }
 await b.close();
