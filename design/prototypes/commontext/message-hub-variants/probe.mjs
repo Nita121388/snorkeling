@@ -63,6 +63,21 @@ await p.click('#evsolobody [data-act="approve"]'); await p.waitForTimeout(250);
 const after = await num("#epending");
 ok("同意后待批 -1", after === before - 1, `${before} → ${after}`);
 
+console.log("\n[5.5] R2-C2：详情浮层 + 一张脸墙");
+await p.click('.vt[data-vt="table"]'); await p.waitForTimeout(120);
+await p.click('#evsolobody tbody tr:has([data-act])'); await p.waitForTimeout(300);
+ok("点行打开浮层", await p.isVisible("#epeek.on"));
+ok("浮层有属性行", (await n("#epeek .pkrow")) >= 8, await n("#epeek .pkrow"));
+ok("浮层有动作", (await n("#epeek [data-act]")) > 0, await n("#epeek [data-act]"));
+await p.keyboard.press("Escape"); await p.waitForTimeout(250);
+ok("Esc 关闭浮层", !(await p.isVisible("#epeek.on")));
+await p.click("#emode-simple"); await p.waitForTimeout(200);
+await p.click('#esimpseg button[data-sv="faces"]'); await p.waitForTimeout(200);
+ok("脸墙渲染", (await n(".face")) >= 4, await n(".face"));
+const faceTxt = (await p.textContent(".face")).replace(/\s+/g, " ").slice(0, 50);
+ok("脸显示 agent 与状态", /正在干活|等你|做完了/.test(faceTxt), faceTxt);
+await p.click("#emode-data"); await p.waitForTimeout(200);
+
 console.log("\n[6] 三投影并排（显式开关）");
 await p.click("#evpar"); await p.waitForTimeout(150);
 ok("并排可见", await p.isVisible("#eviews"));

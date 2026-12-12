@@ -14,6 +14,58 @@
     --err: #C2413B; --r: 10px;
   }
   * { box-sizing: border-box; margin: 0; }
+  /* ── 详情浮层（点记录 → 右滑 380px）── */
+  .epeek-ov { position: fixed; inset: 0; background: rgba(23,32,42,.18); z-index: 60; opacity: 0; pointer-events: none; transition: opacity .16s ease; }
+  .epeek-ov.on { opacity: 1; pointer-events: auto; }
+  .epeek { position: fixed; top: 0; right: 0; bottom: 0; width: 380px; max-width: 92vw; background: #fff;
+    border-left: 1px solid var(--line); box-shadow: -12px 0 32px rgba(23,32,42,.10); z-index: 61;
+    transform: translateX(102%); transition: transform .2s cubic-bezier(.22,.8,.3,1); display: flex; flex-direction: column; }
+  .epeek.on { transform: none; }
+  .epeek .pkhead { padding: 14px 16px 10px; border-bottom: 1px solid var(--line2); display: flex; gap: 8px; align-items: flex-start; }
+  .epeek .pkname { flex: 1; font-size: 15px; font-weight: 600; color: var(--ink); border: 0; outline: 0;
+    background: transparent; font-family: inherit; padding: 2px 4px; border-radius: 5px; width: 100%; }
+  .epeek .pkname:hover { background: #F5F7F9; }
+  .epeek .pkname:focus { background: #fff; box-shadow: inset 0 0 0 1.5px var(--accent); }
+  .epeek .pkx { border: 0; background: transparent; color: var(--faint); font-size: 17px; cursor: pointer; line-height: 1; padding: 2px 4px; border-radius: 5px; }
+  .epeek .pkx:hover { background: #F0F2F5; color: var(--ink); }
+  .epeek .pkmeta { padding: 8px 16px 0; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .epeek .pkbody { flex: 1; overflow-y: auto; padding: 10px 16px 16px; }
+  .epeek .pkrow { display: grid; grid-template-columns: 62px 1fr; gap: 8px; align-items: start; padding: 7px 0; border-bottom: 1px dashed var(--line2); }
+  .epeek .pkrow:last-child { border-bottom: 0; }
+  .epeek .pkk { font-size: 10.5px; color: var(--faint); padding-top: 3px; display: flex; align-items: center; gap: 4px; }
+  .epeek .pkv { font-size: 12px; color: var(--ink); min-width: 0; overflow-wrap: anywhere; }
+  .epeek .pkv input, .epeek .pkv select, .epeek .pkv textarea { width: 100%; font-family: inherit; font-size: 12px; color: var(--ink);
+    border: 1px solid transparent; background: transparent; border-radius: 5px; padding: 2px 4px; outline: 0; }
+  .epeek .pkv input:hover, .epeek .pkv select:hover, .epeek .pkv textarea:hover { border-color: var(--line); }
+  .epeek .pkv input:focus, .epeek .pkv select:focus, .epeek .pkv textarea:focus { border-color: var(--accent); background: #fff; }
+  .epeek .pkacts { padding: 10px 16px; border-top: 1px solid var(--line2); display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .epeek .pkhist { padding: 0 16px 14px; }
+  .epeek .pkhist h6 { font-size: 10px; letter-spacing: .06em; color: var(--faint); text-transform: uppercase; margin: 8px 0 6px; }
+  .epeek .pkev { font-size: 11px; color: var(--sub); display: flex; gap: 6px; padding: 3px 0; }
+  .epeek .pkev i { width: 5px; height: 5px; border-radius: 50%; background: var(--line); margin-top: 6px; flex: none; }
+  [data-peek] { cursor: pointer; }
+
+  /* ── 简单档三分段（要你批 / 谁在干活 / 全部）── */
+  .simpseg { display: none; gap: 2px; padding: 8px 0 2px; }
+  body.simple .simpseg { display: flex; }
+  .simpseg button { border: 0; background: transparent; color: var(--sub); font-family: inherit; font-size: 12px;
+    padding: 5px 11px; border-radius: 7px; cursor: pointer; }
+  .simpseg button:hover { background: #F2F4F7; color: var(--ink); }
+  .simpseg button.on { background: #fff; color: var(--ink); font-weight: 600; box-shadow: 0 1px 3px rgba(23,32,42,.12), 0 0 0 1px var(--line2); }
+
+  /* ── 一张脸墙（groupBy src 的看板变体）── */
+  .faces { display: grid; grid-template-columns: repeat(auto-fill, minmax(216px, 1fr)); gap: 10px; padding: 4px 0; }
+  .face { border: 1px solid var(--line2); border-radius: 11px; padding: 11px 12px; background: #fff; cursor: pointer;
+    transition: box-shadow .14s ease, transform .14s ease; }
+  .face:hover { box-shadow: 0 4px 14px rgba(23,32,42,.09); transform: translateY(-1px); }
+  .face .fhead { display: flex; align-items: center; gap: 6px; }
+  .face .fhead i { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+  .face .fhead b { font-size: 12.5px; color: var(--ink); font-weight: 600; flex: 1; }
+  .face .fdot { background: #C2413B; color: #fff; font-size: 9.5px; border-radius: 8px; padding: 0 5px; line-height: 15px; font-weight: 600; }
+  .face .fnow { font-size: 11.5px; color: var(--sub); margin-top: 7px; line-height: 1.45; min-height: 32px; }
+  .face .fstat { display: flex; align-items: center; gap: 5px; font-size: 10.5px; color: var(--faint); margin-top: 6px; }
+  .face .fstat i { width: 6px; height: 6px; border-radius: 50%; }
+
   [hidden] { display: none !important; }
   body { background: var(--bg); color: var(--ink);
     font: 13px/1.6 "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; padding: 0 0 60px; }
@@ -678,6 +730,11 @@
           <button id="ereset">重置</button>
         </div>
         <div class="enotice" id="enotice"></div>
+        <div class="simpseg" id="esimpseg">
+          <button data-sv="pending" class="on">要你批</button>
+          <button data-sv="faces">谁在干活</button>
+          <button data-sv="all">全部记录</button>
+        </div>
         <div class="viewbar">
           <span class="vlabel">VIEWS</span>
           <span id="evchips"></span>
@@ -729,6 +786,9 @@
 </section>
 
 </main>
+
+<div class="epeek-ov" id="epeekov"></div>
+<aside class="epeek" id="epeek" aria-hidden="true"></aside>
 
 <footer>原型：design/prototypes/commontext/message-hub-variants/ · 假数据 · 设计文档：方案/随人走的Agent/04-数据驱动界面架构.md</footer>
 
@@ -1247,7 +1307,7 @@
     el.innerHTML = '<div class="ecols">' + cols.map(function (c) {
       var rs = base.filter(function (r) { return r.status === c[0]; });
       return '<div class="ecol"><h6>' + c[1] + ' ' + rs.length + '</h6>' + rs.map(function (r) {
-        return '<div class="ekcard' + (r.id === flashId ? " newflash" : "") + (refFocus && r.turn === refFocus ? " reflit" : "") + '">' + pill(r.type) +
+        return '<div class="ekcard' + (r.id === flashId ? " newflash" : "") + (refFocus && r.turn === refFocus ? " reflit" : "") + '" data-peek="' + r.id + '">' + pill(r.type) +
           '<div class="nm" style="margin-top:2px">' + humanName(r) + '</div>' +
           '<div class="hsum" style="margin-top:2px;font-size:11px;color:var(--sub)">' + humanSum(r) + '</div>' +
           personHTML(r.src) + '<span class="revb" style="margin-left:4px">r' + r.rev + '</span>' +
@@ -1750,6 +1810,25 @@
     refFocus = (refFocus === c.dataset.ref) ? null : c.dataset.ref;
     renderAll();
   });
+  // 详情浮层：点记录本体（非按钮/输入/引用）→ 右滑面板；点遮罩关
+  document.addEventListener("click", function (e) {
+    if (e.target.closest && e.target.closest("[data-act],button,input,select,textarea,a,[data-ref],[data-thm],[data-open]")) return;
+    var pk = e.target.closest && e.target.closest("[data-peek]");
+    if (pk) { e.stopPropagation(); openPeek(pk.dataset.peek); return; }
+    if (e.target.id === "epeekov") closePeek();
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") closePeek();
+  });
+  // 简单档三分段：要你批 / 谁在干活 / 全部
+  var sseg = document.getElementById("esimpseg");
+  if (sseg) sseg.querySelectorAll("button").forEach(function (b) {
+    b.addEventListener("click", function () {
+      simpleView = b.dataset.sv;
+      sseg.querySelectorAll("button").forEach(function (x) { x.classList.toggle("on", x === b); });
+      renderAll();
+    });
+  });
 
   // 分组折叠态："viewId|字段|组值" → true（同一视图同一组记忆状态）
   var collapsedGroups = {};
@@ -1828,7 +1907,7 @@
         '<span class="thmore" data-thm="' + f.key + '" title="排序 / 隐藏 / 分组 / 筛选">⋯</span></th>';
     }).join("") + '<th>操作</th></tr>';
     function rowHTML(r) {
-      return '<tr' + rowClass(r) + '><td class="cbt"><input type="checkbox" data-sel="' + r.id + '"' +
+      return '<tr' + rowClass(r) + ' data-peek="' + r.id + '"><td class="cbt"><input type="checkbox" data-sel="' + r.id + '"' +
         (selectedIds[r.id] ? " checked" : "") + '></td>' + cols.map(function (f) {
         return '<td data-k="' + f.key + '"' + (f.type === "number" ? ' class="num"' : "") + '>' + cellHTML(f, r) + '</td>';
       }).join("") + '<td class="acts-cell">' + (actionsHTML(r) || '<span style="color:#C4CBD2;font-size:10px">—</span>') + '</td></tr>';
@@ -1976,7 +2055,7 @@
   document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeThMenu(); });
   function renderAsList(rs) {
     return rs.map(function (r) {
-      return '<div class="erow"' + (refFocus && r.turn === refFocus ? ' style="box-shadow:inset 0 0 0 2px var(--accent)"' : "") + '>' + pill(r.type) + '<span class="nm">' + humanName(r) + '</span>' +
+      return '<div class="erow" data-peek="' + r.id + '"' + (refFocus && r.turn === refFocus ? ' style="box-shadow:inset 0 0 0 2px var(--accent)"' : "") + '>' + pill(r.type) + '<span class="nm">' + humanName(r) + '</span>' +
         personHTML(r.src) + relationHTML(r.turn, "turnid") + stDot(r.status) +
         actionsHTML(r) + '</div>';
     }).join("");
@@ -1987,7 +2066,7 @@
       var g = rs.filter(function (r) { return r.status === c[0]; });
       return '<div class="ecol"><h6>' + c[1] + '<span class="cnt">' + g.length + '</span></h6>' +
         g.map(function (r) {
-          return '<div class="ekcard' + (refFocus && r.turn === refFocus ? " reflit" : "") + '">' + pill(r.type) +
+          return '<div class="ekcard' + (refFocus && r.turn === refFocus ? " reflit" : "") + '" data-peek="' + r.id + '">' + pill(r.type) +
             '<div class="nm" style="margin-top:2px">' + humanName(r) + '</div>' +
             '<div class="hsum" style="margin-top:2px;font-size:11px;color:var(--sub)">' + humanSum(r) + '</div>' +
             personHTML(r.src) + '<span class="revb" style="margin-left:4px">r' + r.rev + '</span>' +
@@ -2065,7 +2144,7 @@
     sorted.forEach(function (r, i) {
       if (r.date !== lastDay) { lastDay = r.date; html += '<div class="fday">' + r.date + '</div>'; }
       var ICON = { "提议": "⚡", "派发门": "⏸", "汇报": "📰", "运行": "✅", "记忆": "📓", "笔记": "🗒", "常用文本": "📚", "消息": "✉" };
-      html += '<div class="fitem' + (i < 3 ? " unread" : "") + (refFocus && r.turn === refFocus ? " reflit" : "") + '"><span class="fav">' + (ICON[r.type] || "📄") + '</span>' +
+      html += '<div class="fitem' + (i < 3 ? " unread" : "") + (refFocus && r.turn === refFocus ? " reflit" : "") + '" data-peek="' + r.id + '"><span class="fav">' + (ICON[r.type] || "📄") + '</span>' +
         '<div class="fbody"><div class="ftop"><span class="fwho">' + r.src + '</span>' + pill(r.type) +
         relationHTML(r.turn, "turnid") +
         '<span class="ftm">' + r.time + '</span></div>' +
@@ -2163,6 +2242,102 @@
       });
     });
   }
+  /* ═══ 详情浮层：点记录 → 右滑 380px（属性按 schema 类型给控件）═══ */
+  var peekId = null;
+  function fieldEditor(f, r) {
+    var v = r[f.key];
+    if (f.type === "select") {
+      var opts = f.options || [];
+      return '<select data-pk="' + f.key + '">' + opts.map(function (o) {
+        return '<option value="' + o + '"' + (v === o ? " selected" : "") + '>' + (STATUS_LABEL[o] || o) + '</option>';
+      }).join("") + '</select>';
+    }
+    if (f.type === "person") return personHTML(v) || '<span style="color:#C4CBD2">—</span>';
+    if (f.type === "relation") return relationHTML(v, "turnid") || '<span style="color:#C4CBD2">—</span>';
+    if (f.type === "multiselect") {
+      return (v || []).length ? v.map(function (t) { return '<span class="tchip">' + esc(t) + '</span>'; }).join("") : '<span style="color:#C4CBD2">—</span>';
+    }
+    if (f.type === "date") return '<input type="date" data-pk="' + f.key + '" value="' + (v || "") + '">';
+    if (f.type === "number") return '<input type="number" data-pk="' + f.key + '" value="' + (v == null ? "" : v) + '">';
+    if (f.type === "bool") return '<label style="font-size:11.5px;color:var(--sub)"><input type="checkbox" data-pk="' + f.key + '"' + (v ? " checked" : "") + '> 是</label>';
+    return '<input data-pk="' + f.key + '" value="' + esc(v == null ? "" : v) + '">';
+  }
+  function openPeek(id) {
+    var r = RECORDS.filter(function (x) { return x.id === id; })[0];
+    var box = document.getElementById("epeek"), ov = document.getElementById("epeekov");
+    if (!r || !box) return;
+    peekId = id;
+    var hid = (currentView() && currentView().hidden) || [];
+    var fields = SCHEMA.fields.filter(function (f) { return f.key !== "name" && hid.indexOf(f.key) < 0; });
+    box.innerHTML =
+      '<div class="pkhead"><input class="pkname" id="pkname" value="' + esc(r.name) + '">' +
+        '<button class="pkx" id="pkclose" title="关闭（Esc）">×</button></div>' +
+      '<div class="pkmeta">' + pill(r.type) + stDot(r.status) +
+        '<span style="font-size:10px;color:var(--faint);margin-left:auto">rev ' + (r.rev || 1) + '</span></div>' +
+      '<div class="pkbody">' + fields.map(function (f) {
+        return '<div class="pkrow"><span class="pkk" title="' + f.key + ' · ' + f.type + ' · scope ' + f.scope + '">' +
+          f.label + '</span><span class="pkv">' + fieldEditor(f, r) + '</span></div>';
+      }).join("") + '</div>' +
+      '<div class="pkacts">' + (actionsHTML(r) || '<span style="font-size:11px;color:var(--faint)">这条没有待办动作</span>') + '</div>' +
+      '<div class="pkhist"><h6>变更历史</h6>' +
+        '<div class="pkev"><i></i>创建 · ' + esc(r.src || "—") + ' · ' + esc(r.time || "") + '</div>' +
+        (r.decided ? '<div class="pkev"><i style="background:#1F9D84"></i>' + esc(r.decided.by || "人") + ' ' + esc(r.decided.act || "") + ' · ' + esc(r.decided.at || "") + '</div>' : "") +
+        '<div class="pkev"><i></i>rev ' + (r.rev || 1) + '</div></div>';
+    box.classList.add("on"); box.setAttribute("aria-hidden", "false");
+    if (ov) ov.classList.add("on");
+    var nm = document.getElementById("pkname");
+    if (nm) nm.addEventListener("change", function () {
+      var rec = RECORDS.filter(function (x) { return x.id === peekId; })[0];
+      if (rec) { rec.name = nm.value; rec.rev = (rec.rev || 1) + 1; renderAll(); }
+    });
+    Array.prototype.forEach.call(box.querySelectorAll("[data-pk]"), function (el) {
+      el.addEventListener("change", function () {
+        var rec = RECORDS.filter(function (x) { return x.id === peekId; })[0];
+        if (!rec) return;
+        var k = el.getAttribute("data-pk");
+        rec[k] = el.type === "checkbox" ? el.checked : el.value;
+        rec.rev = (rec.rev || 1) + 1;
+        renderAll();
+      });
+    });
+    var x = document.getElementById("pkclose");
+    if (x) x.addEventListener("click", closePeek);
+  }
+  function closePeek() {
+    var box = document.getElementById("epeek"), ov = document.getElementById("epeekov");
+    if (box) { box.classList.remove("on"); box.setAttribute("aria-hidden", "true"); }
+    if (ov) ov.classList.remove("on");
+    peekId = null;
+  }
+  /* 一张脸墙：groupBy = src 的看板变体（每个 agent 一张脸） */
+  function renderFaces(rs) {
+    var groups = {}, order = [];
+    rs.forEach(function (r) {
+      var k = r.src || "未知";
+      if (!groups[k]) { groups[k] = []; order.push(k); }
+      groups[k].push(r);
+    });
+    if (!order.length) return emptyHTML();
+    return '<div class="faces">' + order.map(function (src) {
+      var recs = groups[src];
+      var pend = recs.filter(function (r) { return r.status === "pending"; }).length;
+      var doing = recs.filter(function (r) { return r.status === "doing"; }).length;
+      var cur = recs.filter(function (r) { return r.status === "doing"; })[0] || recs[0];
+      var col = pend ? "#C2413B" : doing ? "#C9861C" : "#1F9D84";
+      var txt = pend ? "有 " + pend + " 件事等你点头" : doing ? "正在干活" : "都做完了";
+      return '<div class="face" data-face="' + esc(src) + '">' +
+        '<div class="fhead"><i style="background:' + personColor(src) + '"></i><b>' + esc(src) + '</b>' +
+          (pend ? '<span class="fdot">' + pend + '</span>' : '') + '</div>' +
+        '<div class="fnow">' + (cur ? esc(humanName(cur)) : "—") + '</div>' +
+        '<div class="fstat"><i style="background:' + col + '"></i>' + txt + '</div></div>';
+    }).join("") + '</div>';
+  }
+  var simpleView = "pending";
+  function simpleRecords() {
+    if (simpleView === "pending") return RECORDS.filter(function (r) { return r.status === "pending"; });
+    return RECORDS;
+  }
+
   function renderSolo() {
     var solo = document.getElementById("evsolo"), views = document.getElementById("eviews");
     if (!solo) return;
@@ -2170,9 +2345,17 @@
     solo.hidden = false; views.hidden = true;
     var t = VIEW_TYPES.filter(function (x) { return x.key === curType; })[0];
     if (!t) { solo.hidden = true; views.hidden = false; return; }
-    var rs = viewRecords(currentView());
+    // 简单档：三分段各取数据（要你批 = 只看 pending / 谁在干活 = 按 src 的脸墙 / 全部 = 当前视图）
+    var rs = (MODE === "simple") ? simpleRecords() : viewRecords(currentView());
+    if (MODE === "simple" && simpleView === "faces") {
+      var g = {}; rs.forEach(function (r) { g[r.src || "?"] = 1; });
+      document.getElementById("evsoloname").textContent = "👤 谁在干活 · " + Object.keys(g).length + " 个 agent";
+      document.getElementById("evsolonote").textContent = "";
+      document.getElementById("evsolobody").innerHTML = renderFaces(rs);
+      return;
+    }
     document.getElementById("evsoloname").textContent = MODE === "simple"
-      ? t.icon + " " + t.label + " · " + rs.length + " 条"
+      ? (simpleView === "pending" ? "要你动手的 " : "") + rs.length + " 条"
       : t.icon + " " + t.label + " 视图 · " + rs.length + " 条记录";
     var note = document.getElementById("evsolonote");
     note.textContent = t.ok ? "" : "⚠ 预留形态：schema 缺字段 " + t.needKey + "，以下为近似渲染";
