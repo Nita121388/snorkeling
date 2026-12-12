@@ -1,0 +1,15 @@
+# G2 red proof — N-1119-scheduled-task-agent (2026-12-12 采)
+
+## 基线：功能提交 a3466b225 的父提交 a3466b225^ 上，被测面根本不存在
+
+$ git show a3466b225^:cmd/wsh/cmd/wshcmd-scheduledtask.go
+fatal: path 'cmd/wsh/cmd/wshcmd-scheduledtask.go' exists on disk, but not in 'a3466b225^'
+
+$ git show a3466b225^:pkg/scheduler/catchup.go
+fatal: path 'pkg/scheduler/catchup.go' exists on disk, but not in 'a3466b225^'
+
+$ git show a3466b225^:pkg/scheduler/catchup_test.go
+fatal: path 'pkg/scheduler/catchup_test.go' exists on disk, but not in 'a3466b225^'
+
+## 结论：父提交下 `wsh scheduledtask` 子命令与 catch-up 均不存在 → 判据 2/5/6（list --json / 第 11 个 E_QUOTA / catch-up 补跑）在这一版必然红。
+## 实现提交 a3466b225 后：go build ./... 0 错；go test ./pkg/scheduler/... ./cmd/wsh/cmd/... ./pkg/agentmcp/... 三包 ok（6.4s/6.8s/3.9s，2026-12-12 实测）。

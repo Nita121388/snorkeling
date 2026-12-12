@@ -36,3 +36,4 @@ nita 拍板：第 4 条走 C 档（启动补跑），mode 二分默认 headless�
 ## 记录
 
 - 门状态：G6 方案 = 任务 prd.md；G2 器具 = 上面六条。引擎在 Windows 侧，凭据待代录。
+- 2026-12-12（交卷复核）：功能早已落地于 `a3466b225`（CLI 三模式 headless/block/send + 默认 dry-run + `--yes` 落库 + agent 配额 10 报 E_QUOTA 于 `pkg/wshrpc/wshserver/scheduledtask.go:315`；`pkg/scheduler/catchup.go` 启动补跑写 `missed-run`；`agent launch --headless`；MCP 三工具 `snorkeling_scheduledtask_list/create/run`）。判据实测：`go build ./...` 0 错、三包测试全 ok。G2 红证：`loop/red/N-1119-scheduled-task-agent-g2.txt`（父提交上 CLI/catch-up 文件不存在）。剩余：G5 合规门待签（引擎为 g2 登记后自动指向 g5）；真机目检留 nita（建 headless 任务跑一次看日志、第 11 个 agent 任务应报 E_QUOTA）。

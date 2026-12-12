@@ -4,5 +4,9 @@
     "by": "nita",
     "verdict": "confirmed",
     "prdHash": "493527dc1bde"
+  },
+  "g2": {
+    "redProof": "loop/red/N-1119-scheduled-task-agent-g2.txt",
+    "at": "2026-12-12T13:21:07Z"
   }
 }
