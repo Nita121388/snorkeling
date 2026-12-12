@@ -7,6 +7,22 @@
    "sha": "fbaf55ca03",
    "file": "v001.html",
    "note": "基线：收敛为单一数据驱动方案（E），五层能力 + Action 原语，probe 20 项全绿"
+  },
+  {
+   "n": 2,
+   "time": "2026-12-12T15:46:17.196Z",
+   "bytes": 103224,
+   "sha": "ce22f594e3",
+   "file": "v002.html",
+   "note": "P0 修复：看板列从 schema 派生（edit 不再丢）/ 树形 path 兜底 / agent 写入补 path / 删遗留 keydown / reset 全还原 / VIEWS.render 生效（默认单视图）"
+  },
+  {
+   "n": 3,
+   "time": "2026-12-12T15:49:50.323Z",
+   "bytes": 103455,
+   "sha": "9c15d493b7",
+   "file": "v003.html",
+   "note": "P0 收口：默认单视图 + [hidden] 压过 flex + renderSolo 判 __par（probe 全部通过，25 项断言）"
   }
  ]
 }

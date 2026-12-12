@@ -34,6 +34,7 @@
   .tabs button:hover:not(.on) { color: var(--ink); border-color: var(--faint); }
   .kbd-hint { float: right; color: var(--faint); font-size: 11px; margin-top: 4px; }
 
+  [hidden] { display: none !important; }   /* 必须压过 .eviews{display:flex} */
   .variant { display: none; animation: rise .22s ease; }
   .variant.on { display: block; }
   @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; } }
@@ -581,10 +582,7 @@
     buttons.forEach(function (b) { b.classList.toggle('on', b.dataset.v === v); });
   }
   buttons.forEach(function (b) { b.addEventListener('click', function () { show(b.dataset.v); }); });
-  document.addEventListener('keydown', function (e) {
-    var map = { '1': 'A', '2': 'B', '3': 'C', '4': 'D', '5': 'E' };
-    if (map[e.key] && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) show(map[e.key]);
-  });
+  // 1-5 切方案已废弃（只剩 E）；键盘留给视图导航（见下方）
 
   /* ── A：左栏 → 五个面板切换 ── */
   var va = document.querySelector('#vA .winbody');
@@ -847,7 +845,14 @@
     // ── 变更视图 ──
     { key: "history",  label: "历史", icon: "🕓", cat: "变更", ok: false, need: "版本/审计字段" }
   ];
-  var curType = null;      // null = 三投影并排
+  // 状态列从 schema 的 status options 派生（不硬编码 → 加状态自动长列）
+  function statusCols() {
+    var f = SCHEMA.fields.filter(function (x) { return x.key === "status"; })[0];
+    var opts = (f && f.options) ? f.options : ["pending", "doing", "done", "read"];
+    return opts.map(function (o) { return [o, STATUS_LABEL[o] || o]; });
+  }
+
+  var curType = "table";   // 当前形态；"__par" = 三投影并排
 
   var RECORDS = [
     { id: "r1", name: "⚡ 写入 lessons",        type: "提议",   src: "steward",  status: "pending", time: "09:03", sum: "GOMEMLIMIT 要在 spawn 前设" },
@@ -908,7 +913,7 @@
   // 投影 ③：看板（按 status 分列，列头由 schema 的 status options 生成）
   function renderBoard() {
     var el = document.getElementById("eboard"); if (!el) return;
-    var cols = [["pending", "待批"], ["doing", "进行中"], ["done", "完成"], ["read", "已读"]];
+    var cols = statusCols();
     var base = viewRecords(currentView());
     el.innerHTML = '<div class="ecols">' + cols.map(function (c) {
       var rs = base.filter(function (r) { return r.status === c[0]; });
@@ -920,6 +925,10 @@
     }).join("") + '</div>';
   }
   function renderAll() {
+    // curType === null → 三投影并排；否则单视图（默认跟随当前视图的 render）
+    var solo = (curType !== "__par");
+    var par = document.getElementById("eviews"); if (par) par.hidden = solo;
+    var sv = document.getElementById("evsolo"); if (sv) sv.hidden = !solo;
     renderList(); renderTable(); renderBoard(); renderSolo();
     var pend = document.getElementById("epending");
     if (pend) pend.textContent = RECORDS.filter(function (r) { return r.status === "pending"; }).length;
@@ -951,12 +960,14 @@
     }).join("");
   }
   // ═══ 自定义视图：View = 查询 + 形态 ═══
+  var VIEWS0 = null;   // 原始快照（重置用）
   var VIEWS = [
     { id: "v-all",  name: "全部记录", type: "all", status: "all", render: "table" },
     { id: "v-todo", name: "我的待办", type: "all", status: "pending", render: "board" },
     { id: "v-note", name: "笔记库",   type: "笔记", status: "all", render: "list" },
     { id: "v-prop", name: "待批提议", type: "提议", status: "pending", render: "table" }
   ];
+  VIEWS0 = JSON.parse(JSON.stringify(VIEWS));
   var curView = "v-all";
   function viewRecords(v) {
     return RECORDS.filter(function (r) {
@@ -1094,7 +1105,7 @@
     }).join("");
   }
   function renderAsBoard(rs) {
-    var cols = [["pending", "待批"], ["doing", "进行中"], ["done", "完成"], ["read", "已读"]];
+    var cols = statusCols();
     return '<div class="ecols">' + cols.map(function (c) {
       var g = rs.filter(function (r) { return r.status === c[0]; });
       return '<div class="ecol"><h6>' + c[1] + '<span class="cnt">' + g.length + '</span></h6>' +
@@ -1108,7 +1119,7 @@
     // 由 path 派生层级
     var map = {}, order = [];
     rs.forEach(function (r) {
-      var parts = r.path.split("/");
+      var parts = (r.path || "未归类/" + r.name).split("/");
       // 最后一段是文件名 → 只把前面当目录
       for (var i = 1; i < parts.length; i++) {
         var p = parts.slice(0, i).join("/");
@@ -1265,7 +1276,7 @@
     box.innerHTML = html;
     box.querySelectorAll(".vt").forEach(function (b) {
       b.addEventListener("click", function () {
-        curType = (curType === b.dataset.vt) ? null : b.dataset.vt;
+        curType = b.dataset.vt;
         renderTypeChips(); renderAll();
       });
     });
@@ -1273,9 +1284,10 @@
   function renderSolo() {
     var solo = document.getElementById("evsolo"), views = document.getElementById("eviews");
     if (!solo) return;
-    if (!curType) { solo.hidden = true; views.hidden = false; return; }
+    if (!curType || curType === "__par") { solo.hidden = true; views.hidden = false; return; }
     solo.hidden = false; views.hidden = true;
     var t = VIEW_TYPES.filter(function (x) { return x.key === curType; })[0];
+    if (!t) { solo.hidden = true; views.hidden = false; return; }
     var rs = viewRecords(currentView());
     document.getElementById("evsoloname").textContent = t.icon + " " + t.label + " 视图 · " + rs.length + " 条记录";
     var note = document.getElementById("evsolonote");
@@ -1303,7 +1315,9 @@
   if (ea) ea.addEventListener("click", function () {
     var t = AGENT_POOL[agentSeq % AGENT_POOL.length]; agentSeq++;
     var rec = { id: "a" + agentSeq, name: t.name, type: t.type, src: t.src,
-      status: t.status, time: "刚刚", sum: t.sum };
+      status: t.status, time: "刚刚", sum: t.sum,
+      path: "工作/" + t.type + "/" + t.name.replace(/^[^\w一-龥]+/, ""),
+      date: "2026-12-12" };
     RECORDS.unshift(rec);
     flashId = rec.id;
     renderAll();
@@ -1325,6 +1339,8 @@
       type: "消息", src: m.from,
       status: "pending", time: "刚刚",
       sum: m.body,
+      path: "消息/" + m.from + "/" + m.turn,
+      date: "2026-12-12",
       _msg: { to: m.to, turn: m.turn }
     };
     RECORDS.unshift(rec);
@@ -1344,11 +1360,21 @@
   });
   var evpar = document.getElementById("evpar");
   if (evpar) evpar.addEventListener("click", function () {
-    curType = null; renderTypeChips(); renderAll();
+    curType = (curType === "__par") ? (currentView().render || "table") : "__par";
+    renderTypeChips(); renderAll();
   });
   var er = document.getElementById("ereset");
   if (er) er.addEventListener("click", function () {
-    RECORDS = JSON.parse(JSON.stringify(RECORDS0)); agentSeq = 0; flashId = null; renderAll();
+    RECORDS = JSON.parse(JSON.stringify(RECORDS0));
+    RECORDS.forEach(function (r) {   // 重新派生 path/date（深拷贝丢了派生字段）
+      var folder = r.type === "笔记" ? "笔记" : r.type === "记忆" ? "记忆/" + (r.src || "未知") :
+                   r.type === "消息" ? "消息/" + (r.src || "未知") : "工作/" + r.type;
+      r.path = folder + "/" + r.name.replace(/^[^\w一-龥]+/, "");
+      r.date = "2026-12-" + String(9 + (RECORDS.indexOf(r) % 4)).padStart(2, "0");
+    });
+    VIEWS = JSON.parse(JSON.stringify(VIEWS0));
+    curView = "v-all"; curType = "table"; agentSeq = 0; msgSeq = 0; flashId = null;
+    renderViewChips(); renderTypeChips(); renderAll();
   });
   renderSchema(); renderViewChips(); renderTypeChips(); renderAll();
 
