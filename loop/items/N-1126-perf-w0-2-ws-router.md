@@ -36,3 +36,4 @@ _（待补）_
 
 _（待补）_
 - 2026-12-12（交卷复核）：prove 绿——`go test -race ./pkg/web ./pkg/wshutil` ok（11.6s / 5.0s）。实现 commit 7049212b1。注意：首次 prove 报 ETIMEDOUT 是 -race 首次编译超时（直跑 31s），热缓存后 prove 通过。
+- （状态说明）本包实际已于 2026-12-08 由 nita accept + release（台账有 release 事件）。2026-12-12 补跑判据写入 verify/commit 后派生状态回退为 green（引擎不认 green→released 直接跳转，需重新 accept+release）。代码无需再动，随下一次发版重新计入 released。
