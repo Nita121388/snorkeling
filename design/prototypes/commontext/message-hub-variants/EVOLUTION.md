@@ -511,3 +511,81 @@ R2 三个实施 worker 全部 30 分钟超时，但**分块落盘纪律三次都
 - 回到 B2：`node snap.mjs --restore 17`
 - 回到 B1：`node snap.mjs --restore 16`
 - 回到 R5：`node snap.mjs --restore 15`
+
+---
+
+## R7 · 三新角色审查（2026-12-13）
+
+**角色（并行三子代理，只读，原文见 `~/.pi/agent/sessions/--E--code-snorkeling--/subagent-artifacts/372cd432*_ 与 415f6f7f*_ 与 bd68f8d2*_reviewer_output.md`）**
+
+| 角色 | 立场 | 核心贡献 |
+|---|---|---|
+| 对话式 Agent 行为设计师 | 重提议礼仪 / 拒绝理由消费 / 回访 | decided 单槽覆盖是地基裂缝 + 提议指纹防马甲重提 + 理由输入只挂重提时刻 |
+| 搜索与信息检索设计师 | Ctrl+K / fuzzy / 统一入口 | 修饰键守卫在 INPUT 守卫之后（Ctrl+K 今天必被吞）+ 三类实体收编 + 简单档人话子集 |
+| 量化自我分析师 | 行为数据 / 校准 / 诚实红线 | at 只有 HH:MM 无日期（周回看硬缺口）+ 双色条是消耗监控语义 + 周仪式只挂 finishDecide 尾巴 |
+
+### 三方共同发现（两条硬裂缝，全链依赖）
+
+1. **`decided` 是单槽覆盖不是链**（Agent P0）：`rec.decided = {...}` 整体赋值（1967）——重提后再批，前一次拒绝被抹掉；重提计数、周回看、regret check 全拿不到历史。修法：`decides[]` 数组 + `decided` 永远指向最新（所有现有读者零改动）+ `ts` 毫秒 + `d` ISO 日期（量化 P0：`nowHM()` 只返回 HH:MM，没有日期，24h 根本算不出）。
+2. **预算消费零审计**（量化 P1）：`TRUST` 只有 `{max, used}` 快照，谁在哪条上吃的额度、`+3` 加了几次全无记录；自动批没有回看裁定字段（`review: ok|bad`）。
+
+### 共识 P1 排序（本轮实施）
+
+| # | 项 | 提出者 | 落点 |
+|---|---|---|---|
+| P1 | 裁定链 decides[] + ts/d + 拒绝理由 note（默认免填：首拒/批量/代批/派发门 dismiss 全免；候选理由 chip 只在重提/决断卡出现，点选或跳过都是一步） | Agent+量化 | B1 |
+| P1 | 提议指纹（src + _patch 内容键）+ supersedes 链 + 重提计数——防「换马甲重提」 | Agent | B2 |
+| P1 | 批后回访：拒绝后 agent 自己解决 → 脸墙浮「上次你拒绝的它自己搞定了」；纯查询零定时器；演示用显式按钮 + `_resolvedFrom` 关联（沿用 ebump「模拟并发写」的诚实纪律，禁 setTimeout 伪造时间） | Agent+量化 | B2 |
+| P1 | Ctrl+K palette：三类实体（记录/视图/动作绑游标）+ 守卫接线（修饰键守卫前 2 行）+ fz() 手写模糊匹配 + 简单档「🔍 找一件事」人话子集 + 空查询首项=开始决断（★空查询即队列） | 检索 | B3 |
+| P2 | 预算校准仪式：`review` 裁定字段 + 周回看复用决断卡渲染 + 只挂 finishDecide 尾巴（人不开决断时刻就永不出现=不 nagging 的结构性保证）；「扣预算」改重定价语义 | 量化 | B4 |
+
+### 实施（主 agent 亲自写，分四块独立 snap + 手机端收尾修复）
+
+**B1（v019）裁定链 + 拒绝理由即数据**
+- `runAction` 里 `decided` 从单槽改 `decides[]` 链（`decided` 永远指向最新一条，所有现有读者零改动），每条裁定带 `ts` 毫秒 + `d` ISO 日期（量化 P0：周回看硬缺口）+ 可选 `note`
+- 拒因候选 chip：`rejectReasons(src)` = 该 agent 历史拒绝理由去重 top3；浮层 `.pkacts` 尾与决断卡 `dacts` 下都渲染；点选 = 同一条 `runAction` 路径带 note 拒绝，决断卡 `data-dnote` 透传进 `decideAct`
+- 首拒零负担红线保住：无历史拒因 → 不出 chip，`n` 键仍是无理由一键拒（probe 锁定）
+- `TRUST[src].log`：自动批记 `{id,d,at}`，`+3` 加额记 `{kind:add,n:3}`——预算变更不再只改数字无凭据
+- 浮层变更历史 map 全部 decides（「第 1 次 / 第 2 次」），dchip 标注重复裁定次数，tooltip 显示拒因
+
+**B2（v020）提议指纹 + 批后回访**
+- `propFingerprint(rec)` = `src + _patch 键+to 值`（无 _patch 用剥前缀名字）；`linkReproposal` 在 agent 写入时查同指纹被拒池 → 新记录带 `supersedes`（链回旧拒绝）+ `reprop` 计数（取 max，链式累加）
+- AGENT_POOL 加第 4 条「再提写入 lessons」：与 r1 同 src 同 _patch 但名字变了——演示「换马甲重提也会被认出」
+- 表格行名后「第N次」徽标；脸墙 `repropOf`：「🔁 把「X」提了 N 次——在等你说清楚为什么」
+- `#eresolve` 演示按钮：注入 `_resolvedFrom` 链回被拒记录的「✅ 自解」记录（status=done 不冒充待办，sum 写明演示数据）——拒绝变成可校准的决策而非终点；脸墙 `regretOf` badge「🤝 上次你拒绝的它自己搞定了，看一眼」，点开自解记录 + 阅后即焚（`_regretSeen`）
+- 浮层变更历史开头两条链路：「接上次被拒的 X——没再麻烦你」/「第 N 次提：接 r1 的旧拒绝，上次理由「阈值别动」」
+
+**B3（v021）Ctrl+K 命令面板**
+- 守卫接线在主 keydown 最顶（INPUT 守卫与修饰键守卫之前）——Ctrl+K 在任何地方都能唤出/关闭；面板 input 自管 ↑↓/Enter/Esc，焦点收进搜索框（关闭 blur + 还原，不重跳 R5 的坑）
+- `fz()` 手写模糊：子串优先（越靠前分越高）→ 退化子序列（缺字=0 分不瞎排）；匹配串 = label + sub×0.7 + kw×0.5，取 12 条
+- 三类实体：记录（openPeek）/ 视图（切 curView，仅数据档）/ 动作（绑游标记录 kbdRowId || 首条 pending，走同一 runAction）；全局命令只留 开始决断 / 切档 / 重置
+- ★空查询即队列：不搜的时候首项永远是「▶ 开始决断（N）」——Ctrl+K → Enter 两键进决断；简单档词条收窄（搜「视图」零结果，不出现 schema/重置）+ acthint 常驻入口「🔍 找一件事」
+
+**B4（v022）预算校准仪式**
+- `decided.review: ok|bad` 落在每条自动批上；入口只挂在庆祝态尾巴（「回看它替你定的（N）」按钮，有未回看的自动批才出现）——人不开决断时刻它就永远不出现，结构性不 nagging
+- 回看卡 `#ereview` 复用决断卡全屏单卡骨架 + 键盘（Enter 值 / 2 不值 / → 跳 / Esc 退）；重定价语义：标「不值」→ 该 agent `max-1`（下限 1）+ `TRUST.log` 记 `{kind:repricing}`，回执「额度 10 → 9（可改：去「谁在干活」点 +3）」——不是惩罚，是教会系统你的价格
+
+**收尾（v023）**：手机端 acthint 三按钮挤竖排 → 换行修复（390×844 实测回归）
+
+### 判据
+
+- `node probe.mjs` **140/140 全绿**（95 → 140，+45；[16] 裁定链/拒因 + [17] 指纹/回访 + [18] 面板 + [19] 回看，每块独立跑全量后再 snap）
+- 手机视口 390×844：palette 居中可触、脸墙回访 badge、acthint 换行修复后三按钮均在；无 pageerror
+- 桌面截图目测：拒因 chip + 「第 2 次提」链回旧拒绝 / 脸墙回访+重提双行 / 面板空查询首项=决断 / 回看卡与庆祝态入口
+- 与基线 v018 同视口行高一致（71.39px）——操作列竖排按钮是既有形态，非本轮回归
+
+### R7 未落（转 R8 候选）
+
+- 拒绝即训练数据闭环后半段（Agent ★）：回访发现自解 → 自动起草「X 被拒因 R 后以方案 Y 自解」记忆记录 + 该指纹提议升入免批白名单
+- 锁屏通知即审批（0 步进 App）+ 长按脸批量批 + Web Speech 语音批复（R3/R4 遗留）
+- 视图带 audience/actions/rev（view-as-contract，信任 P2-1）；数据档「跳去终端」语义拆分（信任 P2-2）
+- 决断卡进度时间预算双色条改「已回看驱动」语义（量化师建议：总量封顶已回看数，未回看不渲染格子）
+- palette 拼音首字母映射表（检索师草案：只给类型名/视图名 ~15 词手写映射）
+
+### 回滚版本号
+
+- 回到 B4 前：`node snap.mjs --restore 22`
+- 回到 B3 前：`node snap.mjs --restore 21`
+- 回到 B2 前：`node snap.mjs --restore 20`
+- 回到 B1 前：`node snap.mjs --restore 19`
+- 回到 R6：`node snap.mjs --restore 18`
