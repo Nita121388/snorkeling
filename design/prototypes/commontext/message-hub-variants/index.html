@@ -58,6 +58,45 @@
   .empty.celebrate .eic { font-size: 30px; }
   .empty.celebrate .etitle { color: #1F9D84; }
 
+  #estartdecide { background: var(--accent); border-color: var(--accent); color: #fff !important; font-weight: 600; }
+  #estartdecide:hover { filter: brightness(1.06); }
+  /* ── 决断时刻：全屏单卡（一次一条，键盘节奏） ── */
+  .decide { position: fixed; inset: 0; z-index: 70; background: rgba(20,28,38,.55); display: flex; align-items: center; justify-content: center; padding: 18px; }
+  .decide .dcard { background: #fff; border-radius: 16px; width: min(560px, 100%); max-height: 88vh; overflow: auto;
+    padding: 18px 20px 16px; box-shadow: 0 24px 70px rgba(15,22,30,.35); }
+  .decide .dtop { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--faint); }
+  .decide .dprog { letter-spacing: .04em; font-weight: 600; color: var(--sub); }
+  .decide .dbar { flex: 1; height: 4px; border-radius: 2px; background: var(--line2); overflow: hidden; }
+  .decide .dbar i { display: block; height: 100%; background: var(--accent); border-radius: 2px; transition: width .2s ease; }
+  .decide .dclose { border: 0; background: transparent; color: var(--faint); font-size: 18px; cursor: pointer; padding: 2px 6px; border-radius: 6px; }
+  .decide .dclose:hover { background: #F0F2F5; color: var(--ink); }
+  .decide .dwho { display: flex; align-items: center; gap: 6px; margin-top: 16px; font-size: 12px; color: var(--sub); }
+  .decide .dwho i { width: 9px; height: 9px; border-radius: 50%; }
+  .decide .dname { font-size: 18px; font-weight: 650; color: var(--ink); margin-top: 8px; line-height: 1.35; }
+  .decide .dsum { font-size: 13px; color: var(--sub); margin-top: 8px; line-height: 1.55; background: #F7F9FA; border-radius: 9px; padding: 10px 12px; }
+  .decide .ddetail { margin-top: 10px; }
+  .decide .ddetail button { border: 1px solid var(--line); background: #fff; color: var(--sub); border-radius: 6px; padding: 3px 10px; font-size: 11px; cursor: pointer; }
+  .decide .dacts { display: flex; gap: 8px; margin-top: 18px; flex-wrap: wrap; }
+  .decide .dacts button { border: 1px solid var(--line); background: #fff; color: var(--ink); font-family: inherit;
+    font-size: 13px; padding: 9px 18px; border-radius: 9px; cursor: pointer; }
+  .decide .dacts button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  .decide .dacts button:hover { filter: brightness(.97); }
+  .decide .dkeys { margin-top: 12px; font-size: 10.5px; color: var(--faint); }
+  .decide .dgate { margin-top: 12px; font-size: 11px; color: #7A4E00; background: #FFF8E6; border: 1px solid #F0D79A; border-radius: 7px; padding: 6px 9px; display: flex; gap: 8px; align-items: center; }
+  .decide .dgate button { margin-left: auto; border: 0; background: #B9820E; color: #fff; border-radius: 5px; padding: 3px 9px; font-size: 10.5px; cursor: pointer; }
+
+  /* ── 键盘流：j/k 游标 + ? 小抄 ── */
+  .krow { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .krow td { background: #F0F8F6; }
+  .erow.krow, .ekcard.krow, .fitem.krow { background: #F0F8F6; }
+  #ekbdhelp { position: fixed; right: 16px; bottom: 64px; z-index: 55; background: #fff; border: 1px solid var(--line);
+    border-radius: 10px; box-shadow: 0 10px 30px rgba(31,35,40,.16); padding: 10px 14px; font-size: 11.5px; color: var(--sub); }
+  #ekbdhelp b { display: inline-block; min-width: 46px; color: var(--ink); font-weight: 600; }
+  #ekbdhelp h6 { font-size: 10px; color: var(--faint); letter-spacing: .06em; text-transform: uppercase; margin-bottom: 5px; }
+  /* 操作列常驻右缘（13 列超宽时键盘/触控不用横滚找按钮） */
+  .dbtbl th:last-child, .dbtbl td.acts-cell { position: sticky; right: 0; background: #fff; z-index: 2;
+    box-shadow: -6px 0 8px -6px rgba(31,35,40,.12); }
+
   /* ══ 移动适配（≤720px）：全出血 + 触控目标 44px + hover 依赖降级 ══ */
   @media (max-width: 720px) {
     main { padding: 0; }
@@ -102,6 +141,17 @@
   .face .fnow { font-size: 11.5px; color: var(--sub); margin-top: 7px; line-height: 1.45; min-height: 32px; }
   .face .fstat { display: flex; align-items: center; gap: 5px; font-size: 10.5px; color: var(--faint); margin-top: 6px; }
   .face .fstat i { width: 6px; height: 6px; border-radius: 50%; }
+  /* ── 信任预算条：每张脸「今日自动批 used/max」，用完变「预算要不要加」── */
+  .face .fbudget { display: flex; align-items: center; gap: 5px; margin-top: 9px; padding-top: 8px; border-top: 1px dashed var(--line2);
+    font-size: 10px; color: var(--faint); }
+  .face .fbudget .fb-bar { flex: 1; height: 4px; border-radius: 2px; background: var(--line2); overflow: hidden; }
+  .face .fbudget .fb-bar i { display: block; height: 100%; border-radius: 2px; }
+  .face .fbudget .fb-t { color: var(--ink); font-variant-numeric: tabular-nums; font-weight: 600; }
+  .face .fbudget .fb-add { border: 1px solid var(--line); background: #fff; color: var(--accent); font-size: 10px;
+    border-radius: 5px; padding: 0 6px; line-height: 16px; cursor: pointer; }
+  .face .fbudget .fb-add:hover { background: var(--accent-15); }
+  .face .fratio { font-size: 10px; color: var(--faint); margin-top: 4px; }
+  .face.on { outline: 2px solid var(--accent); outline-offset: -2px; }
 
   [hidden] { display: none !important; }
   body { background: var(--bg); color: var(--ink);
@@ -763,6 +813,7 @@
           <span id="eviewnote" style="font-size:11px;color:#5B6B8C"></span>
           <span class="grow"></span>
           <button id="eagent">▶ agent 写入一条</button>
+          <button id="etrust" title="模拟 agent 用今日信任预算自动同意一条待批提议（耗尽则降回只能提议）">🔓 用信任预算自动批</button>
           <button id="emsg">✉ agent→agent 发消息</button>
           <button id="ereset">重置</button>
         </div>
@@ -796,10 +847,11 @@
             <span class="tech">⚡ 待批 <b id="epending">0</b> 条 · 动作由「类型+状态」决定，在表格行尾 / 看板卡底 / 时间流条目上都能直接批</span>
             <span class="simp">有 <b id="ependings">0</b> 件事等你定，每件下面都有按钮，点一下就好</span>
             <button class="go" id="egotable"><span class="tech">切到表格看全部操作</span><span class="simp">看全部</span></button>
+            <button class="go" id="estartdecide" title="一次只看一条，过完为止">▶ 开始决断</button>
           </span>
           <span class="hintsel" id="ehintsel" hidden>
             已选 <b id="eseln">0</b> 条
-            <button data-bulk="approve">同意</button>
+            <button id="ebulkapprove" data-bulk="approve">同意</button>
             <button data-bulk="reject">拒绝</button>
             <button data-bulk="markread">标为已读</button>
             <button data-bulk="clear">取消选择</button>
@@ -827,6 +879,15 @@
 
 <div class="epeek-ov" id="epeekov"></div>
 <aside class="epeek" id="epeek" aria-hidden="true"></aside>
+<div id="ekbdhelp" hidden>
+  <h6>键盘小抄（? 收起）</h6>
+  <div><b>j / k</b>下一条 / 上一条</div>
+  <div><b>Enter</b>看详情</div>
+  <div><b>y / n</b>同意 / 拒绝</div>
+  <div><b>x</b>选中（批量）</div>
+  <div><b>Esc</b>关闭浮层</div>
+</div>
+<div class="decide" id="edecide" hidden><div class="dcard" id="edecidecard"></div></div>
 
 <footer>原型：design/prototypes/commontext/message-hub-variants/ · 假数据 · 设计文档：方案/随人走的Agent/04-数据驱动界面架构.md</footer>
 
@@ -1131,7 +1192,6 @@
 
   var curType = (window.matchMedia && window.matchMedia("(max-width:720px)").matches) ? "feed" : "table";   // 手机默认卡片流，动作零横滚可达
   var lastPendN = null;    // 上一次待批数（判断是否要脉冲）
-  var lastPendN = null;    // 上一次待批数（判断是否要脉冲）
 
   // ── 视角开关：简单（默认）/ 数据 ──
   // 关键：不改渲染代码，只切 <body class="simple"> 让 CSS 决定显隐；renderAll 一套跑两档。
@@ -1285,7 +1345,7 @@
   function decidedHTML(r) {
     if (!r || !r.decided) return "";
     var d = r.decided, ic = d.act === "reject" ? "✕" : d.act === "edit" ? "✎" : "✓";
-    return '<span class="dchip" title="裁定：' + (ACT_LABEL[d.act] || d.act) + ' · ' + d.by + ' · ' + d.at + '">' +
+    return '<span class="dchip" title="裁定：' + (ACT_LABEL[d.act] || d.act) + ' · ' + d.by + ' · ' + d.at + (d.via ? ' · via=' + d.via : '') + '">' +
       ic + " " + (ACT_LABEL[d.act] || d.act) + " · " + d.by + " " + d.at + '</span>';
   }
   // 单元格 = f(字段类型, 值)：加字段类型不改表格代码
@@ -1367,14 +1427,22 @@
     renderList(); renderTable(); renderBoard(); renderSolo();
     if (scrollMemo && memoEl) { memoEl.scrollLeft = scrollMemo.l; memoEl.scrollTop = scrollMemo.t; }
     renderSelBar();
+    paintKbd();   // 键盘游标跟随重绘（j/k 的可见位置）
     var pendN = RECORDS.filter(function (r) { return r.status === "pending"; }).length;
     var pend = document.getElementById("epending");
     if (pend) pend.textContent = pendN;
     var pend2 = document.getElementById("ependings");
     if (pend2) pend2.textContent = pendN;
-    document.title = (pendN ? "（" + pendN + "）" : "") + "消息中枢 · 数据驱动";
-    // 到达信号 L0.5：数字变化 → 脉冲（安静但可察觉）
-    if (typeof lastPendN === "number" && lastPendN !== pendN) {
+    // 决断时刻入口：只有非阻塞提议数 > 0 时出现（派发门走 gatebar 破闸，不进决断流）
+    var sd = document.getElementById("estartdecide");
+    if (sd) {
+      var candN = decideCandidates().length;
+      sd.hidden = candN === 0;
+      sd.textContent = "▶ 开始决断（" + candN + "）";
+    }
+    document.title = (pendN ? "（" + pendN + "）" : "") + (MODE === "simple" ? "今天要你动手的事" : "消息中枢 · 数据驱动");
+    // 到达信号 L0.5：数字变化 → 脉冲（只在上升沿：新的等你的事出现，而不是你刚批完的下降沿）
+    if (typeof lastPendN === "number" && lastPendN !== pendN && pendN > lastPendN) {
       ["ependings", "epending"].forEach(function (id) {
         var el = document.getElementById(id);
         if (!el) return;
@@ -1601,7 +1669,9 @@
   }
   function openEditor(mode, id) {
     if (mode === "new") {
-      draft = { id: "v-" + Date.now(), name: "", filters: [], sorts: [], groupBy: "", render: "table", hidden: [] };
+      // 新视图默认藏低优列：13 列在 1440px 下必裁，数据档默认只给决策必需列（可随时在表尾点回）
+      draft = { id: "v-" + Date.now(), name: "", filters: [], sorts: [], groupBy: "", render: "table",
+                hidden: ["turn", "rev", "ai", "path"] };
       editing = { mode: "new" };
     } else {
       editing = { mode: "edit", id: id };
@@ -1793,23 +1863,29 @@
 
 
   // ═══ Action 原语：动作由 type + status 决定，写在数据里 ═══
+  // effect = 这条动作落库后写什么（状态转移长在数据里，不硬编码在 runAction）；无 effect = 非决定性动作
   var ACTIONS = {
     "提议": [
-      { key: "approve", label: "同意", primary: true, when: ["pending"] },
-      { key: "reject",  label: "拒绝", when: ["pending"] },
-      { key: "edit",    label: "改后批", when: ["pending"] }
+      { key: "approve", label: "同意", primary: true, when: ["pending"], effect: { status: "done" } },
+      { key: "reject",  label: "拒绝", when: ["pending"], effect: { status: "read" } },
+      { key: "edit",    label: "改后批", when: ["pending"], effect: { status: "done" } }
     ],
     "派发门": [
-      { key: "goto",    label: "跳去终端", primary: true, when: ["pending"] },
-      { key: "dismiss", label: "已处理", when: ["pending"] }
+      { key: "goto",    label: "跳去终端", primary: true, when: ["pending"], effect: { status: "done" } },
+      { key: "dismiss", label: "已处理", when: ["pending"], effect: { status: "done" } }
     ],
-    "汇报": [{ key: "markread", label: "标为已读", when: ["pending", "doing"] }],
+    "汇报": [{ key: "markread", label: "标为已读", when: ["pending", "doing"], effect: { status: "read" } }],
     "笔记": [{ key: "open", label: "打开", primary: true }],
     "记忆": [{ key: "open", label: "查看", primary: true }],
     "消息": [{ key: "reply", label: "回复", primary: true, when: ["pending", "done"] }],
     "运行": [{ key: "open", label: "看日志", primary: true }],
     "常用文本": [{ key: "open", label: "使用", primary: true }]
   };
+  function actionDef(type, key) {
+    var list = ACTIONS[type] || [];
+    for (var i = 0; i < list.length; i++) if (list[i].key === key) return list[i];
+    return null;
+  }
   function actionsFor(rec) {
     var list = ACTIONS[rec.type] || [];
     return list.filter(function (a) { return !a.when || a.when.indexOf(rec.status) >= 0; });
@@ -1843,28 +1919,43 @@
   }
   // 执行动作：改数据 → 全视图更新（视图不各自持有状态）
   // baseRev：按钮渲染时捕获的 rev；与记录当前 rev 不一致 → 拒绝写入，提示重看后重试
-  var DECISION_ACTS = ["approve", "reject", "edit", "dismiss", "markread", "goto"];
-  function runAction(recId, actKey, baseRev) {
+  // 决定性动作 = 所有带 effect 的动作（从 ACTIONS 派生，不再平行维护第二张清单）
+  var DECISION_ACTS = (function () {
+    var out = [];
+    Object.keys(ACTIONS).forEach(function (t) {
+      ACTIONS[t].forEach(function (a) { if (a.effect && out.indexOf(a.key) < 0) out.push(a.key); });
+    });
+    return out;
+  })();
+  // 执行动作：改数据 → 全视图更新；返回 true = 真正落库，false = 幂等跳过/冲突/非决定性动作
+  // baseRev：按钮渲染时捕获的 rev；与记录当前 rev 不一致 → 拒绝写入，提示重看后重试
+  // opts：{ by, via } —— 谁在批（人 / agent:xxx）与依据（trust_budget 等），写进 decided 审计链
+  function runAction(recId, actKey, baseRev, opts) {
+    opts = opts || {};
     var rec = RECORDS.filter(function (r) { return r.id === recId; })[0];
-    if (!rec) return;
+    if (!rec) return false;
     if (baseRev !== undefined && baseRev !== null && baseRev !== "" && Number(baseRev) !== rec.rev) {
       notify("记录已变更（rev " + Number(baseRev) + " → " + rec.rev + "），重看后重试", "warn");
       renderAll();   // 刷新到最新版本，按钮带回新 rev
-      return;
+      return false;
     }
-    if (DECISION_ACTS.indexOf(actKey) >= 0) {
+    var def = actionDef(rec.type, actKey);
+    if (def && def.effect) {
       if (rec.decided && rec.decided.act === actKey) {
         notify("「" + (ACT_LABEL[actKey] || actKey) + "」已执行过（幂等跳过，rev 不变）", "info");
-        return;
+        return false;
       }
-      // 裁定写入独立字段 decided，sum 保持原样（重放不叠加）
-      rec.status = actKey === "reject" ? "read" : "done";
-      rec.decided = { by: "人", at: nowHM(), act: actKey };
+      // 裁定写入独立字段 decided，sum 保持原样（重放不叠加）；状态转移读 effect 声明
+      rec.status = def.effect.status || rec.status;
+      rec.decided = { by: opts.by || "人", at: nowHM(), act: actKey };
+      if (opts.via) rec.decided.via = opts.via;
       rec.rev = (typeof rec.rev === "number" ? rec.rev : 1) + 1;
     }
     flashId = rec.id;
     renderAll();
+    if (peekId === rec.id) openPeek(peekId);   // 浮层里批完立即重建，状态/rev 不停在旧值
     setTimeout(function () { flashId = null; }, 900);
+    return !!(def && def.effect);
   }
   // 事件委托：任何视图里的动作按钮都走同一条路
   document.addEventListener("click", function (e) {
@@ -1885,7 +1976,7 @@
   document.addEventListener("click", function (e) {
     if (e.target.closest && e.target.closest("[data-act],button,input,select,textarea,a,[data-ref],[data-thm],[data-open]")) return;
     var pk = e.target.closest && e.target.closest("[data-peek]");
-    if (pk) { e.stopPropagation(); openPeek(pk.dataset.peek); return; }
+    if (pk) { e.stopPropagation(); kbdRowId = pk.dataset.peek; openPeek(pk.dataset.peek); return; }
     if (e.target.id === "epeekov") closePeek();
   });
   document.addEventListener("keydown", function (e) {
@@ -1940,18 +2031,40 @@
     if (sel) sel.hidden = n === 0;
     var cnt = document.getElementById("eseln");
     if (cnt) cnt.textContent = n;
+    // E 批量条分级：混选里含待批派发门 → 首个批量按钮变「先看 N 条权限门」，不让权限门被「同意」静默跳过
+    var gateSel = Object.keys(selectedIds).map(function (id) {
+      return RECORDS.filter(function (r) { return r.id === id; })[0];
+    }).filter(function (r) { return r && r.type === "派发门" && r.status === "pending"; });
+    var ap = document.getElementById("ebulkapprove");
+    if (ap) {
+      if (gateSel.length) {
+        ap.textContent = (MODE === "simple" ? "先看 " : "先看 ") + gateSel.length + (MODE === "simple" ? " 条卡住的" : " 条权限门");
+        ap.dataset.bulk = "gate";
+      } else {
+        ap.textContent = "同意";
+        ap.dataset.bulk = "approve";
+      }
+    }
   }
   // 空状态：表格 / 看板 / 时间流等任何形态都走同一块
   function doneToday() {
     return RECORDS.filter(function (r) { return r.decided; });
   }
   function celebrateHTML() {
-    var ds = doneToday(), who = {};
-    ds.forEach(function (r) { if (r.src) who[r.src] = 1; });
+    var ds = doneToday();
+    // 诚实性：只有「放行/同意」类裁定才说「已继续跑」；拒绝/不放行不奖励
+    var live = ds.filter(function (r) { return r.decided.act !== "reject" && r.decided.act !== "dismiss"; });
+    var closed = ds.length - live.length;
+    var who = {};
+    live.forEach(function (r) { if (r.src) who[r.src] = 1; });
     var names = Object.keys(who).slice(0, 3).join(" / ");
-    return '<div class="empty celebrate"><div class="eic">🎉</div>' +
-      '<div class="etitle">都处理完了</div>' +
-      '<div class="esub">刚才定了 ' + ds.length + ' 条' + (names ? '，' + esc(names) + ' 已继续跑' : '') + '</div>' +
+    var sub = live.length
+      ? "刚才定了 " + ds.length + " 条" + (names ? "，" + esc(names) + " 已继续跑" : "")
+      : "刚才回了 " + ds.length + " 条，它们知道你没同意";
+    if (live.length && closed) sub += "（" + closed + " 条没放行）";
+    return '<div class="empty celebrate"><div class="eic">' + (live.length ? "🎉" : "✋") + '</div>' +
+      '<div class="etitle">' + (live.length ? "都处理完了" : "都回掉了") + '</div>' +
+      '<div class="esub">' + sub + '</div>' +
       '<button class="ebtn" id="egofaces">看看谁在干活</button></div>';
   }
   function emptyHTML() {
@@ -1968,21 +2081,31 @@
       '<div class="esub">' + sub + '</div>' +
       '<button class="ebtn" id="eclrfilt">' + btn + '</button></div>';
   }
-  // 批量动作：循环调 runAction（同一个函数、同一套 rev 冲突 + 幂等）
+  // 批量动作：循环调 runAction（同一个函数、同一套 rev 冲突 + 幂等）；计数只算真正落库的写入
   function bulkAction(act) {
     var ids = Object.keys(selectedIds);
     if (!ids.length) return;
+    // 权限门要逐条看：不批量放行，先打开第一条（E 分级按钮的落点）
+    if (act === "gate") {
+      var gates = ids.map(function (id) {
+        return RECORDS.filter(function (r) { return r.id === id; })[0];
+      }).filter(function (r) { return r && r.type === "派发门" && r.status === "pending"; });
+      if (gates.length) {
+        openPeek(gates[0].id);
+        if (gates.length > 1) notify("权限门要逐条看：这是第 1 条，还有 " + (gates.length - 1) + " 条", "info");
+      }
+      return;
+    }
     var done = 0, skipped = 0;
     ids.forEach(function (id) {
       var rec = RECORDS.filter(function (r) { return r.id === id; })[0];
       if (!rec) return;
       if (!actionsFor(rec).some(function (a) { return a.key === act; })) { skipped++; return; }
-      runAction(rec.id, act, rec.rev);
-      done++;
+      if (runAction(rec.id, act, rec.rev)) done++; else skipped++;   // 幂等跳过/冲突也是 skipped
     });
     selectedIds = {}; lastSelIndex = -1;
     notify("批量「" + (ACT_LABEL[act] || act) + "」：" + done + " 条已执行" +
-      (skipped ? "，" + skipped + " 条不适用已跳过" : ""), "info");
+      (skipped ? "，" + skipped + " 条不适用或已处理，已跳过" : ""), done ? "info" : "warn");
     renderAll();
   }
   // ═══ 表头 = 视图配置入口：th 点击三态排序 / hover ⋯ 菜单（排序·隐藏·分组·筛选） ═══
@@ -2337,6 +2460,7 @@
   }
   /* ═══ 详情浮层：点记录 → 右滑 380px（属性按 schema 类型给控件）═══ */
   var peekId = null;
+  var peekFocusReturn = null;   // 关闭浮层时把焦点还给触发的元素（键盘流不断链）
   function fieldEditor(f, r) {
     var v = r[f.key];
     if (f.type === "select") {
@@ -2359,13 +2483,16 @@
     var r = RECORDS.filter(function (x) { return x.id === id; })[0];
     var box = document.getElementById("epeek"), ov = document.getElementById("epeekov");
     if (!r || !box) return;
+    var fresh = peekId !== id;   // 重复打开同一条 = 批完重建，不算新开（不重新捈焦点）
+    if (fresh) peekFocusReturn = document.activeElement;
     peekId = id;
     var hid = (currentView() && currentView().hidden) || [];
-    var fields = SCHEMA.fields.filter(function (f) { return f.key !== "name" && hid.indexOf(f.key) < 0; });
+    // scope=p 的字段（status / rev）不进浮层编辑器：人不能绕过裁定链直接把 pending 改成 done
+    var fields = SCHEMA.fields.filter(function (f) { return f.key !== "name" && hid.indexOf(f.key) < 0 && f.scope !== "p"; });
     box.innerHTML =
       '<div class="pkhead"><input class="pkname" id="pkname" value="' + esc(r.name) + '">' +
         '<button class="pkx" id="pkclose" title="关闭（Esc）">×</button></div>' +
-      '<div class="pkmeta">' + pill(r.type) + stDot(r.status) +
+      '<div class="pkmeta">' + pill(r.type) + stDot(r.status) + decidedHTML(r) +
         '<span style="font-size:10px;color:var(--faint);margin-left:auto">rev ' + (r.rev || 1) + '</span></div>' +
       '<div class="pkbody">' + fields.map(function (f) {
         return '<div class="pkrow"><span class="pkk" title="' + f.key + ' · ' + f.type + ' · scope ' + f.scope + '">' +
@@ -2395,12 +2522,19 @@
     });
     var x = document.getElementById("pkclose");
     if (x) x.addEventListener("click", closePeek);
+    if (fresh && nm) nm.focus();   // 打开即聚焦名称框（Tab 用户从浮层内部开始，不是从页面顶部绕一圈）
   }
   function closePeek() {
     var box = document.getElementById("epeek"), ov = document.getElementById("epeekov");
     if (box) { box.classList.remove("on"); box.setAttribute("aria-hidden", "true"); }
     if (ov) ov.classList.remove("on");
     peekId = null;
+    // 浮层关了但焦点可能还停在浮层内的 input 上（body 不可聚焦）：先 blur，再还原给触发元素
+    if (box && document.activeElement && box.contains(document.activeElement) && document.activeElement.blur) {
+      document.activeElement.blur();
+    }
+    if (peekFocusReturn && document.contains(peekFocusReturn) && peekFocusReturn.focus) { try { peekFocusReturn.focus(); } catch (err) {} }
+    peekFocusReturn = null;
   }
   /* 一张脸墙：groupBy = src 的看板变体（每个 agent 一张脸） */
   function renderFaces(rs) {
@@ -2429,16 +2563,40 @@
       var oldest = recs.filter(function (r) { return r.status === "pending"; })[0];
       var txt = pend ? "有 " + pend + " 件事等你点头" + (oldest && oldest.time ? " · 最早 " + esc(oldest.time) : "")
                      : doing ? "正在干活" : "都做完了";
-      return '<div class="face" data-face="' + esc(src) + '">' +
+      return '<div class="face' + (faceFilterSrc === src ? " on" : "") + '" data-face="' + esc(src) + '">' +
         '<div class="fhead"><i style="background:' + personColor(src) + '"></i><b>' + esc(src) + '</b>' +
           (pend ? '<span class="fdot">' + pend + '</span>' : '') + '</div>' +
         '<div class="fnow">' + (cur ? esc(humanName(cur)) : "—") + '</div>' +
-        '<div class="fstat"><i style="background:' + col + '"></i>' + txt + '</div></div>';
+        '<div class="fstat"><i style="background:' + col + '"></i>' + txt + '</div>' +
+        budgetHTML(src) +
+        ratioHTML(recs) + '</div>';
     }).join("") + '</div>';
   }
+  // 信任预算条：每张脸「今日自动批 used/max」；用完变红 + 出「+3」（默认问题从「批不批」变「预算要不要加」）
+  function budgetHTML(src) {
+    if (src === "我") return "";   // 人不需要「自动批额度」——预算是给 agent 的委托授权
+    var b = budgetOf(src), left = Math.max(0, b.max - b.used);
+    return '<div class="fbudget"><span>今日自动批</span><span class="fb-t">' + b.used + '/' + b.max + '</span>' +
+      '<span class="fb-bar"><i style="width:' + (b.max ? Math.round(b.used / b.max * 100) : 0) + '%;background:' +
+        (left ? '#1F9D84' : '#C2413B') + '"></i></span>' +
+      (left === 0 ? '<button class="fb-add" data-budget-add="' + esc(src) + '" title="额度用完了——要不要加？">+3</button>' : '') +
+      '</div>';
+  }
+  // 判断质量信号：你对它的裁定分布（你批过它 7/8）——预算加不加的依据
+  function ratioHTML(recs) {
+    var mine = recs.filter(function (r) { return r.decided && r.decided.by === "人"; });
+    if (!mine.length) return "";
+    var yes = mine.filter(function (r) { return r.decided.act !== "reject" && r.decided.act !== "dismiss"; }).length;
+    return '<div class="fratio">你批过它 ' + yes + '/' + mine.length + '</div>';
+  }
   var simpleView = "pending";
+  var faceFilterSrc = null;   // 点脸 = 只看这个 agent 的待办（再点取消）；修「红点死胡同」
   function simpleRecords() {
-    if (simpleView === "pending") return RECORDS.filter(function (r) { return r.status === "pending"; });
+    if (simpleView === "pending") {
+      var rs = RECORDS.filter(function (r) { return r.status === "pending"; });
+      if (faceFilterSrc) rs = rs.filter(function (r) { return r.src === faceFilterSrc; });
+      return rs;
+    }
     return RECORDS;
   }
 
@@ -2462,7 +2620,12 @@
       ? (simpleView === "pending" ? "要你动手的 " : "") + rs.length + " 条"
       : t.icon + " " + t.label + " 视图 · " + rs.length + " 条记录";
     var note = document.getElementById("evsolonote");
-    note.textContent = t.ok ? "" : "⚠ 预留形态：schema 缺字段 " + t.needKey + "，以下为近似渲染";
+    if (MODE === "simple" && simpleView === "pending" && faceFilterSrc) {
+      note.innerHTML = "只看 " + esc(faceFilterSrc) +
+        ' <button id="eclearsrc" style="border:1px solid var(--line);background:#fff;border-radius:5px;padding:0 6px;font-size:10px;cursor:pointer">× 取消</button>';
+    } else {
+      note.textContent = t.ok ? "" : "⚠ 预留形态：schema 缺字段 " + t.needKey + "，以下为近似渲染";
+    }
     var body = document.getElementById("evsolobody");
     if (!rs.length) {
       // 筛出 0 条：任何形态都走同一块空状态（图标 + 文案 + 清除筛选）
@@ -2533,6 +2696,56 @@
     setTimeout(function () { flashId = null; }, 1600);
   });
 
+  /* ═══ 信任预算：每个 agent 每天可不经你点头自动落实几条（耗尽降回 p：只能提议）═══ */
+  var TRUST0 = {
+    "steward": { max: 10, used: 3 }, "copilot": { max: 10, used: 6 },
+    "pi 巡检": { max: 3, used: 1 }, "codex": { max: 5, used: 5 },
+    "定时任务": { max: 10, used: 0 }, "我": { max: 0, used: 0 }
+  };
+  var TRUST = JSON.parse(JSON.stringify(TRUST0));
+  function budgetOf(src) {
+    if (!TRUST[src]) TRUST[src] = { max: 10, used: 0 };
+    return TRUST[src];
+  }
+  // agent 用信任预算自动批：同一条 runAction 路径，只换 by/via（审计链写清谁代批、凭什么）
+  var etrust = document.getElementById("etrust");
+  if (etrust) etrust.addEventListener("click", function () {
+    var rec = RECORDS.filter(function (r) { return r.status === "pending" && r.type !== "派发门"; })[0];
+    if (!rec) { notify("没有待批提议可消化", "info"); return; }
+    var b = budgetOf(rec.src || "未知");
+    if (b.used >= b.max) {
+      notify("「" + (rec.src || "它") + "」今天的额度用完了（" + b.used + "/" + b.max +
+        "）——要不要加？（去「谁在干活」点 +3）", "warn");
+      return;
+    }
+    b.used++;
+    runAction(rec.id, "approve", rec.rev, { by: "agent:" + (rec.src || "未知"), via: "trust_budget" });
+    notify("「" + (rec.src || "它") + "」用今日额度自动同意了 1 条（剩 " + (b.max - b.used) + " 条）" +
+      (b.used >= b.max ? " · 额度用完了，之后只能提议" : ""), "info");
+    renderAll();
+  });
+  // 预算加额：脸卡上的 +3
+  document.addEventListener("click", function (e) {
+    var add = e.target.closest && e.target.closest("[data-budget-add]");
+    if (!add) return;
+    var b = budgetOf(add.dataset.budgetAdd);
+    b.max += 3;
+    notify("给「" + add.dataset.budgetAdd + "」加了 3 条额度（今日 " + b.used + "/" + b.max + "）", "info");
+    renderAll();
+  });
+  // 点脸 = 只看这个 agent 的待办（红点死胡同的出口）；再点取消
+  document.addEventListener("click", function (e) {
+    if (e.target.id === "eclearsrc") { faceFilterSrc = null; renderAll(); return; }
+    if (e.target.closest && e.target.closest("[data-budget-add]")) return;
+    var f = e.target.closest && e.target.closest(".face[data-face]");
+    if (!f) return;
+    faceFilterSrc = (faceFilterSrc === f.dataset.face) ? null : f.dataset.face;
+    simpleView = "pending";
+    var sg = document.getElementById("esimpseg");
+    if (sg) sg.querySelectorAll("button").forEach(function (x) { x.classList.toggle("on", x.dataset.sv === "pending"); });
+    renderAll();
+  });
+
   var egotable = document.getElementById("egotable");
   if (egotable) egotable.addEventListener("click", function () {
     curType = "table"; renderTypeChips(); renderAll();
@@ -2551,6 +2764,8 @@
     curView = "v-all"; curType = "table"; agentSeq = 0; msgSeq = 0;
     flashId = null; refFocus = null; clearNotice();
     selectedIds = {}; lastSelIndex = -1; closeEditor();
+    TRUST = JSON.parse(JSON.stringify(TRUST0));
+    faceFilterSrc = null; kbdRowId = null;
     renderSchema();   // schema 还原后重算视图可用性（虚线/实线跟随）
     renderViewChips(); renderTypeChips(); renderAll();
   });
@@ -2578,6 +2793,163 @@
     renderSchema(); renderTypeChips(); renderAll();
     notify("schema 加字段 start → 时间线视图前置满足，由虚线变实线（且表格自动多一列）", "info");
   });
+  /* ═══ 决断时刻：全屏单卡，一次一条，键盘节奏（开始决断 → 逐条过 → 终局即庆祝态）═══ */
+  var decideQueue = [], decideIdx = 0;
+  function decideOpen() { var el = document.getElementById("edecide"); return !!(el && !el.hidden); }
+  // 队列只收非阻塞提议：派发门保持 gatebar 破闸，不混进决断流
+  function decideCandidates() {
+    return RECORDS.filter(function (r) { return r.status === "pending" && r.type !== "派发门"; });
+  }
+  function startDecide() {
+    decideQueue = decideCandidates().map(function (r) { return r.id; });
+    decideIdx = 0;
+    if (!decideQueue.length) { notify("现在没有要决断的（卡住的那些在终端等你）", "info"); return; }
+    var el = document.getElementById("edecide");
+    if (el) el.hidden = false;
+    renderDecide();
+  }
+  function currentDecide() {
+    while (decideIdx < decideQueue.length) {
+      var r = RECORDS.filter(function (x) { return x.id === decideQueue[decideIdx]; })[0];
+      if (r && r.status === "pending") return r;
+      decideIdx++;
+    }
+    return null;
+  }
+  function renderDecide() {
+    var card = document.getElementById("edecidecard");
+    if (!card) return;
+    var rec = currentDecide();
+    if (!rec) { finishDecide(true); return; }
+    var acts = actionsFor(rec);
+    var gates = RECORDS.filter(function (r) { return r.type === "派发门" && r.status === "pending"; });
+    var prog = Math.min(decideIdx + 1, decideQueue.length);
+    card.innerHTML =
+      '<div class="dtop"><span class="dprog">' + prog + ' / ' + decideQueue.length + '</span>' +
+        '<span class="dbar"><i style="width:' + Math.round(prog / decideQueue.length * 100) + '%"></i></span>' +
+        '<button class="dclose" id="edecidex" title="退出（Esc）">×</button></div>' +
+      '<div class="dwho"><i style="background:' + personColor(rec.src || "未知") + '"></i>' + esc(rec.src || "未知") + pill(rec.type) +
+        '<span style="margin-left:auto;font-size:10px;color:var(--faint)">' + esc(rec.time || "") + '</span></div>' +
+      '<div class="dname">' + esc(humanName(rec)) + '</div>' +
+      '<div class="dsum">' + esc(humanSum(rec) || "（没有摘要，看完整记录）") + '</div>' +
+      '<div class="ddetail"><button data-dpeek="' + rec.id + '">看完整记录</button></div>' +
+      (gates.length ? '<div class="dgate"><span>⏸</span><span>另有 ' + gates.length + ' 条卡住的在等你说句话</span><button data-dgate="' + gates[0].id + '">去处理</button></div>' : "") +
+      '<div class="dacts">' + acts.map(function (a) {
+        return '<button class="' + (a.primary ? "primary" : "") + '" data-dact="' + a.key + '">' + actLabel(a) + '</button>';
+      }).join("") + '<button data-dskip="1">先跳过</button></div>' +
+      '<div class="dkeys">Enter / 1 第一个动作 · n 拒绝 · → 跳过 · Esc 退出</div>';
+  }
+  function finishDecide(reachedEnd) {
+    var el = document.getElementById("edecide");
+    if (el) el.hidden = true;
+    decideQueue = []; decideIdx = 0;
+    if (reachedEnd && MODE === "simple") {
+      simpleView = "pending";   // 终局即庆祝态：空列表 = 刚才定完了
+      var sg = document.getElementById("esimpseg");
+      if (sg) sg.querySelectorAll("button").forEach(function (x) { x.classList.toggle("on", x.dataset.sv === "pending"); });
+      notify("决断完成：这一轮过完了", "info");
+    }
+    renderAll();
+  }
+  function decideAct(key) {
+    var rec = currentDecide(); if (!rec) return;
+    if (!actionsFor(rec).some(function (a) { return a.key === key; })) {
+      notify("这条没有「" + (ACT_LABEL[key] || key) + "」", "info");
+      return;
+    }
+    runAction(rec.id, key, rec.rev);   // 同一条路径：rev 冲突 / 幂等 / 审计链都在
+    decideIdx++;
+    renderDecide();
+  }
+  document.addEventListener("click", function (e) {
+    if (e.target.closest && e.target.closest("#estartdecide")) { startDecide(); return; }
+    if (!decideOpen()) return;
+    var c = e.target.closest && e.target.closest("[data-dact]");
+    if (c) { decideAct(c.dataset.dact); return; }
+    var sk = e.target.closest && e.target.closest("[data-dskip]");
+    if (sk) { decideIdx++; renderDecide(); return; }
+    var g = e.target.closest && e.target.closest("[data-dgate]");
+    if (g) { var gid = g.dataset.dgate; finishDecide(false); openPeek(gid); return; }
+    var pk = e.target.closest && e.target.closest("[data-dpeek]");
+    if (pk) { finishDecide(false); openPeek(pk.dataset.dpeek); return; }
+    if (e.target.id === "edecidex" || e.target.id === "edecide") finishDecide(false);
+  });
+  function decideKey(e) {
+    if (e.key === "Escape") { finishDecide(false); e.preventDefault(); return; }
+    if (e.key === "Enter" || e.key === "1") {
+      var rec = currentDecide(); if (!rec) return;
+      var first = actionsFor(rec).filter(function (a) { return a.effect; })[0] || actionsFor(rec)[0];
+      if (first) decideAct(first.key);
+      e.preventDefault(); return;
+    }
+    if (e.key === "n" || e.key === "2") { decideAct("reject"); e.preventDefault(); return; }
+    if (e.key === "ArrowRight" || e.key === " ") { decideIdx++; renderDecide(); e.preventDefault(); return; }
+  }
+
+  /* ═══ 键盘流：j/k 游标 · Enter 详情 · y/n 批/拒 · x 选中 · ? 小抄 ═══ */
+  // 游标是「看得见的键盘位置」，不是选中：点行后 Enter 看详情，y/n 直接裁定（Gmail 流）
+  var kbdRowId = null;
+  function kbdTargets() {
+    return Array.prototype.slice.call(document.querySelectorAll("#evsolobody [data-peek], #eviews [data-peek]"));
+  }
+  function paintKbd() {
+    var els = kbdTargets();
+    els.forEach(function (el) { el.classList.remove("krow"); });
+    if (!els.length) return;
+    var hit = null;
+    for (var i = 0; i < els.length; i++) if (els[i].dataset.peek === kbdRowId) { hit = els[i]; break; }
+    if (!hit) hit = els[0];
+    kbdRowId = hit.dataset.peek;
+    hit.classList.add("krow");
+  }
+  function moveKbd(delta) {
+    var els = kbdTargets(); if (!els.length) return;
+    var idx = 0;
+    for (var i = 0; i < els.length; i++) if (els[i].dataset.peek === kbdRowId) { idx = i; break; }
+    idx = Math.max(0, Math.min(els.length - 1, idx + delta));
+    kbdRowId = els[idx].dataset.peek;
+    paintKbd();
+    try { els[idx].scrollIntoView({ block: "nearest" }); } catch (err) {}
+  }
+  function kbdAct(key) {
+    var rec = RECORDS.filter(function (r) { return r.id === kbdRowId; })[0];
+    if (!rec) return;
+    if (!actionsFor(rec).some(function (a) { return a.key === key; })) {
+      notify("「" + (ACT_LABEL[key] || key) + "」不适用于这条（" + typeLabel(rec.type) + "）", "info");
+      return;
+    }
+    runAction(rec.id, key, rec.rev);
+  }
+  function toggleKbdHelp() {
+    var h = document.getElementById("ekbdhelp");
+    if (h) h.hidden = !h.hidden;
+  }
+  document.addEventListener("keydown", function (e) {
+    var t = e.target || {};
+    // 输入控件里打字不拦截；Enter 让给原生按钮/链接激活
+    if (/^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName || "") || t.isContentEditable) return;
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (peekId) return;   // 浮层打开时让位（浮层内 Esc / Tab 自己管）
+    if (decideOpen()) { decideKey(e); return; }   // 决断时刻接管键盘
+    switch (e.key) {
+      case "?": toggleKbdHelp(); e.preventDefault(); return;
+      case "j": case "ArrowDown": moveKbd(1); e.preventDefault(); return;
+      case "k": case "ArrowUp": moveKbd(-1); e.preventDefault(); return;
+      case "Enter":
+        if (/^(BUTTON|A)$/.test(t.tagName || "")) return;   // 原生激活优先
+        if (kbdRowId) { openPeek(kbdRowId); e.preventDefault(); }
+        return;
+      case "x":
+        if (kbdRowId) {
+          if (selectedIds[kbdRowId]) delete selectedIds[kbdRowId]; else selectedIds[kbdRowId] = true;
+          renderAll();
+        }
+        e.preventDefault(); return;
+      case "y": kbdAct("approve"); e.preventDefault(); return;
+      case "n": kbdAct("reject"); e.preventDefault(); return;
+    }
+  });
+
   renderSchema(); renderViewChips(); renderTypeChips(); renderAll();
 
 

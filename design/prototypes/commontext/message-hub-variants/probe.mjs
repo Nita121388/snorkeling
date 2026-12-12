@@ -100,6 +100,132 @@ await p.click("#ereset"); await p.waitForTimeout(200);
 ok("重置还原记录", (await num("#ecount")) === 8, await num("#ecount"));
 ok("重置还原视图", (await n("#evchips .vchip")) === 4, await n("#evchips .vchip"));
 
+console.log("\n[9] R5-B1：批量分级 + 计数诚实 + 庆祝诚实 + 浮层收口");
+// E 分级：混选含待批派发门 → 首个批量按钮变「先看 N 条权限门」
+await p.click('.vt[data-vt="table"]'); await p.waitForTimeout(120);
+await p.click('[data-sel="r1"]'); await p.click('[data-sel="r3"]'); await p.waitForTimeout(100);
+const apBtn = p.locator("#ebulkapprove");
+ok("混选含派发门 → 按钮变「先看 1 条权限门」", (await apBtn.textContent()).includes("先看 1 条"), await apBtn.textContent());
+ok("按钮 data-bulk 切到 gate", (await p.getAttribute("#ebulkapprove", "data-bulk")) === "gate");
+await p.click("#ebulkapprove"); await p.waitForTimeout(250);
+ok("点 gate 按钮直接打开权限门详情", await p.isVisible("#epeek.on") && (await p.inputValue("#pkname")).includes("派发门"));
+await p.keyboard.press("Escape"); await p.waitForTimeout(200);
+// 批量计数诚实：幂等跳过也算 skipped，不再虚报 done
+await p.click('[data-sel="r3"]');  // 取消门，只留两条提议
+await p.click('[data-sel="r2"]'); await p.waitForTimeout(100);
+await p.click("#ebulkapprove"); await p.waitForTimeout(250);
+ok("首次批量同意：2 条已执行", (await p.textContent("#enotice")).includes("2 条已执行"), (await p.textContent("#enotice")).slice(0, 40));
+await p.click('[data-sel="r1"]'); await p.click('[data-sel="r2"]'); await p.waitForTimeout(100);
+await p.click("#ebulkapprove"); await p.waitForTimeout(250);
+ok("重复批量：0 条已执行（不再虚报）", (await p.textContent("#enotice")).includes("0 条已执行"), (await p.textContent("#enotice")).slice(0, 40));
+// 庆祝诚实：全拒绝不说「已继续跑」
+await p.evaluate(() => {
+  RECORDS.forEach(r => {
+    if (r.decided) { r.decided.act = "reject"; r.status = "read"; }   // 把已同意的也改成拒绝，构造全拒绝场景
+    else if (r.status === "pending") { r.status = "read"; r.decided = { by: "人", at: "00:00", act: "reject" }; }
+  });
+  renderAll();
+});
+await p.click("#emode-simple"); await p.waitForTimeout(150);
+await p.click('#esimpseg button[data-sv="pending"]'); await p.waitForTimeout(150);   // [5.5] 把分段留在了 faces，切回要你批
+const celebTxt = (await p.textContent("#evsolobody")).replace(/\s+/g, " ");
+ok("全拒绝 → 「都回掉了」而非「已继续跑」", celebTxt.includes("都回掉了") && !celebTxt.includes("已继续跑"), celebTxt.slice(0, 50));
+ok("简单档 title 说人话", (await p.evaluate(() => document.title)).includes("今天要你动手的事"));
+await p.click("#emode-data"); await p.waitForTimeout(150);
+// 浮层收口：scope=p 字段退出编辑器 + 批完立即重建
+await p.click("#ereset"); await p.waitForTimeout(200);
+await p.click('.vt[data-vt="table"]'); await p.waitForTimeout(120);
+await p.click('#evsolobody tbody tr:has([data-act])'); await p.waitForTimeout(300);
+ok("浮层不再暴露 status/rev 编辑器", (await n("#epeek [data-pk=\"status\"]")) === 0 && (await n("#epeek [data-pk=\"rev\"]")) === 0);
+const revBefore = await p.evaluate(() => Number(document.querySelector("#epeek .pkmeta").textContent.match(/rev (\d+)/)[1]));
+await p.click('#epeek [data-act="approve"]'); await p.waitForTimeout(300);
+ok("浮层内批完：浮层仍在且显示新裁定", await p.isVisible("#epeek.on") && (await p.textContent("#epeek")).includes("同意 · 人"));
+const revAfter = await p.evaluate(() => Number(document.querySelector("#epeek .pkmeta").textContent.match(/rev (\d+)/)[1]));
+ok("浮层内 rev 即时更新", revAfter === revBefore + 1, `${revBefore} → ${revAfter}`);
+await p.keyboard.press("Escape"); await p.waitForTimeout(200);
+
+console.log("\n[10] R5-B2：键盘流（j/k · Enter · y/n · x · ?）");
+await p.click("#ereset"); await p.waitForTimeout(200);
+await p.click('.vt[data-vt="table"]'); await p.waitForTimeout(150);
+await p.evaluate(() => document.activeElement && document.activeElement.blur());
+ok("游标默认在第一行（可见键盘位置）", await p.isVisible("#evsolobody .krow"));
+const kid1 = await p.getAttribute("#evsolobody .krow", "data-peek");
+await p.keyboard.press("j"); await p.waitForTimeout(100);
+const kid2 = await p.getAttribute("#evsolobody .krow", "data-peek");
+ok("j 下移游标", kid1 !== kid2, `${kid1} → ${kid2}`);
+await p.keyboard.press("k"); await p.waitForTimeout(100);
+ok("k 上移回游标", (await p.getAttribute("#evsolobody .krow", "data-peek")) === kid1);
+await p.keyboard.press("Enter"); await p.waitForTimeout(250);
+ok("Enter 打开游标行详情", await p.isVisible("#epeek.on"));
+await p.keyboard.press("Escape"); await p.waitForTimeout(200);
+await p.keyboard.press("x"); await p.waitForTimeout(150);
+ok("x 选中游标行（批量条出现）", await p.isVisible("#eacthint.selecting"));
+await p.keyboard.press("x"); await p.waitForTimeout(150);
+ok("再按 x 取消选中", !(await p.isVisible("#eacthint.selecting")));
+const pendK = await num("#epending");
+await p.keyboard.press("y"); await p.waitForTimeout(250);
+ok("y 直接同意 → 待批 -1", (await num("#epending")) === pendK - 1, `${pendK} → ${await num("#epending")}`);
+await p.keyboard.press("?"); await p.waitForTimeout(120);
+ok("? 打开键盘小抄", await p.isVisible("#ekbdhelp"));
+await p.keyboard.press("?"); await p.waitForTimeout(120);
+ok("? 再按收起小抄", !(await p.isVisible("#ekbdhelp")));
+
+console.log("\n[11] R5-B3：决断时刻（全屏单卡）");
+await p.click("#ereset"); await p.waitForTimeout(200);
+await p.click("#emode-simple"); await p.waitForTimeout(150);
+await p.click('#esimpseg button[data-sv="pending"]'); await p.waitForTimeout(150);
+ok("入口可见且排除派发门", (await p.textContent("#estartdecide")).includes("（2）"), await p.textContent("#estartdecide"));
+await p.click("#estartdecide"); await p.waitForTimeout(250);
+ok("决断覆盖层打开", await p.isVisible("#edecide"));
+ok("单卡有进度条", /\d+ \/ \d+/.test(await p.textContent("#edecidecard .dprog")), await p.textContent("#edecidecard .dprog"));
+ok("一次只呈现一条（dname 唯一）", (await n("#edecidecard .dname")) === 1);
+ok("派发门不进卡流但提示在等", (await p.textContent("#edecidecard .dgate")).includes("1 条卡住的"));
+const pendBeforeD = await num("#ependings");
+await p.keyboard.press("Escape"); await p.waitForTimeout(200);
+ok("Esc 退出且不动数据", !(await p.isVisible("#edecide")) && (await num("#ependings")) === pendBeforeD);
+await p.click("#estartdecide"); await p.waitForTimeout(200);
+await p.keyboard.press("Enter"); await p.waitForTimeout(250);
+ok("Enter 批第一条 → 待批 -1", (await num("#ependings")) === pendBeforeD - 1, `${pendBeforeD} → ${await num("#ependings")}`);
+await p.keyboard.press("n"); await p.waitForTimeout(250);
+ok("n 拒最后一条 → 过完自动退出", !(await p.isVisible("#edecide")) && (await num("#ependings")) === pendBeforeD - 2);
+ok("无可决断时入口隐藏", !(await p.isVisible("#estartdecide")));
+
+console.log("\n[12] R5-B4：信任预算面");
+await p.click("#emode-data"); await p.waitForTimeout(150);   // [11] 收尾在简单档，而演示按钮在数据档
+await p.click("#ereset"); await p.waitForTimeout(200);
+await p.click("#emode-simple"); await p.waitForTimeout(150);
+await p.click('#esimpseg button[data-sv="faces"]'); await p.waitForTimeout(150);
+ok("每个 agent 脸都有预算条（人没有）", (await n(".face .fbudget")) === (await n(".face")) - 1, `${await n(".face .fbudget")}/${await n(".face")}`);
+const faceTxt2 = (await p.textContent(".faces")).replace(/\s+/g, " ");
+ok("预算文案 = 今日自动批 used/max", /今日自动批\s*\d+\/\d+/.test(faceTxt2), faceTxt2.slice(0, 40));
+await p.evaluate(() => { const r = RECORDS.find(x => x.id === "r1"); r.status = "done"; r.decided = { by: "人", at: "09:10", act: "approve" }; renderAll(); });
+ok("判断质量信号（你批过它 1/1）", (await p.textContent(".faces")).includes("你批过它 1/1"));
+await p.click('.face[data-face="steward"]'); await p.waitForTimeout(180);
+ok("点脸 → 只看该 agent 的待办", (await p.textContent("#evsolonote")).includes("只看 steward"));
+const filTxt = (await p.textContent("#evsolobody")).replace(/\s+/g, " ");
+ok("过滤后不含其他 agent", filTxt.includes("steward") && !filTxt.includes("copilot"), filTxt.slice(0, 40));
+await p.click("#eclearsrc"); await p.waitForTimeout(150);
+ok("× 取消脸部过滤", !(await p.textContent("#evsolonote")).includes("只看"));
+await p.click("#emode-data"); await p.waitForTimeout(150);
+await p.click("#ereset"); await p.waitForTimeout(200);
+await p.click("#etrust"); await p.waitForTimeout(300);
+const tb = await p.evaluate(() => {
+  const r = RECORDS.filter(x => x.decided && x.decided.via === "trust_budget")[0];
+  return r ? { by: r.decided.by, via: r.decided.via, act: r.decided.act, used: TRUST["steward"].used } : null;
+});
+ok("预算自动批：审计写 agent:steward + via=trust_budget", !!tb && tb.by === "agent:steward" && tb.via === "trust_budget" && tb.act === "approve", JSON.stringify(tb));
+ok("预算 used 自增 3→4", !!tb && tb.used === 4, tb && tb.used);
+ok("回执说明剩余额度", (await p.textContent("#enotice")).includes("剩 6 条"), (await p.textContent("#enotice")).slice(0, 40));
+await p.evaluate(() => { Object.keys(TRUST).forEach(k => { TRUST[k].used = TRUST[k].max; }); renderAll(); });
+const pendX = await num("#epending");
+await p.click("#etrust"); await p.waitForTimeout(250);
+ok("额度耗尽 → 不再自动批（降回只能提议）", (await num("#epending")) === pendX && (await p.textContent("#enotice")).includes("额度用完"));
+await p.click("#emode-simple"); await p.waitForTimeout(150);
+await p.click('#esimpseg button[data-sv="faces"]'); await p.waitForTimeout(150);
+ok("耗尽的脸出「+3」按钮", (await n(".face .fb-add")) >= 1, await n(".face .fb-add"));
+await p.click('[data-budget-add="copilot"]'); await p.waitForTimeout(200);
+ok("+3 = 预算上限 10→13", (await p.evaluate(() => TRUST.copilot.max)) === 13, await p.evaluate(() => TRUST.copilot.max));
+
 console.log(`\n${fails.length ? "❌ 失败 " + fails.length + " 项" : "✅ 全部通过"}`);
 if (fails.length) { fails.forEach((f) => console.log("   - " + f)); await b.close(); process.exit(1); }
 await b.close();
