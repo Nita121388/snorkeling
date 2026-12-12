@@ -292,3 +292,85 @@ R2 三个实施 worker 全部 30 分钟超时，但**分块落盘纪律三次都
 
 - 回到 R2-C1：`node snap.mjs --restore 9`
 - 回到 R2-B：`node snap.mjs --restore 7`
+
+---
+
+## R3 · 三位新角色审查（2026-12-13）
+
+**角色**：移动端与多设备体验设计师 / Agent API 契约设计师 / 注意力与通知设计师（只读并行，全文 45+41+29 行带行号证据，原文存 `subagent-artifacts/`）
+
+### 三方共识 P1（R4 实施队列）
+
+| # | 问题 | 提出者 | 修法 | 量 |
+|---|---|---|---|---|
+| B | **新提议静默到达**：agent 写入只 unshift+renderAll，数字变了无脉冲，页面后台零信号 | 注意力 | title「（N）」角标 + #ependings 脉冲 + 派发门常驻横幅 | ~20 行 |
+| A | **完成时刻是负反馈**：批完 3 条看到「这里现在是空的…换个条件再试」——报错语义 | 注意力 | 空状态前判断「今天有 decided」→ 庆祝态 🎉 + 「看看谁在干活」 | ~15 行 |
+| C | **简单档残留配置面**：.viewbar（4 个视图 chip + 新建视图）没进隐藏列表 | 注意力 | 2 行 CSS | 2 行 |
+| M1 | **手机零适配**：全文无一处 @media；操作列在 13 列最右 = 手机上藏起来；按钮 19px < 44pt | 移动 | 断点 720px + 手机默认换 feed 渲染器 + 触控 44px + hover:none 下 .thmore 常显 | ~40 行 |
+| M2 | **批一条滚回复零**：runAction→renderAll 重建 innerHTML，scrollLeft 归零，批 3 条横滚 3 次 | 移动 | 记录/还原 scrollLeft/Top | 3 行 |
+| M3 | **死代码**：dragstart/drop 绑在已删的 #vC | 移动 | 删 | — |
+| D | **脸墙无排序**：50 张脸找红点 = 扫视游戏；待批无年龄信号 | 注意力 | 按 pending desc 排序 + 「等了 N 分钟」 | ~10 行 |
+| E | **批量条无差别放行**：混选 37 条含权限门也一个「同意」过 | 注意力 | 混选含派发门时按钮变「先看 N 条权限门」跳详情 | ~10 行 |
+
+### Agent API 契约师的关键结构建议（记为议题，未实施）
+
+- **ACTIONS 落后端**：稳定 ASCII `key`（不用中文显示名当 API 键——改名即断契约）+ `applies{type,status}` 引 schema key + `effect{set,write}` 机器可执行 + `precondition{expectedRev}` 对齐 PatchOperation.ExpectedHash + `wake{targets,event}` 唤醒提议方
+- **actor 维度缺失**：scope 三态是字段级常量，缺记录级 `{owner, editors[]}`；代理授权 = 信任预算 `{delegatee, budget{maxAutoApprove, expiresIn}, onBehalfOf}`，自动批写 `decided={by:"agent:steward", via:"trust_budget"}`，预算耗尽降回 p
+- **★ 提议即 PatchOperation**：审批 = ApplyPatch({Yes:true})，DryRun 的 Changes 免费获得字段级 diff
+- **★ 订阅即视图**：VIEWS filters 编译为 sessionwatch 事件过滤器，agent 订阅「src=我 且 decided 出现」获推送唤醒；视图变更本身也是一条记录进中枢
+
+### ★ 突破性设想归档（三方各 2 条）
+
+1. **锁屏通知即审批（0 步进 App）**：push 通知自带同意/拒绝 action，点一下即回写（移动）
+2. **长按脸墙 = 按人批量批 + 语音批复**（Web Speech API，通勤拎包场景）（移动）
+3. **审批仪式 / 决断时刻**：非阻塞提议进队列，每天固定 2-3 个决断时刻单卡逐条过，只有派发门能破闸（注意力）
+4. **信任预算面**：每张脸带预算条（今日自动批 7/10），hub 的默认问题从「批不批」变「预算要不要加」——×10 场景唯一不崩的信息形状（注意力，与 R1 设想合流）
+
+---
+
+## R4 · 注意力信号 + 移动适配（2026-12-13）
+
+**状态**：v011 · probe 35/35 全绿 · 手机视口实测（390×844 触屏）：feed 渲染器、动作按钮 39×44px、gatebar 可见、title「（3）」角标
+
+**实施**：主 agent（R3 三方共识 8 项 P1 中的 7 项 + M3 死代码）
+
+### B · 到达信号（三级，只给「卡住了等你」打扰）
+
+| 级 | 实现 | 实测 |
+|---|---|---|
+| L0 | title 角标「（N）消息中枢」——页面不在前台也看得见 | ✓ |
+| L0.5 | 待批数字变化 → 脉冲一次（scale 1.35 + 红色，0.5s）——安静但可察觉 | ✓ |
+| L1 | **派发门常驻横幅**：「pi 巡检 卡住了，在等你说句话：它在终端里停住了 [去看看]」——不自动消失，点开才走 | ✓ |
+
+普通提议永不打扰、只排队；打扰的分级由类型决定（派发门=阻塞，提议=排队）。
+
+### A · 完成时刻：庆祝态
+
+批完 3 条 → 不再是「这里现在是空的…换个条件再试」（报错语义），而是 **「🎉 都处理完了 · 刚才定了 3 条，pi 巡检 已继续跑」+ [看看谁在干活]**（切脸墙）。判据：`simpleView==="pending" && doneToday().length` → celebrateHTML。
+
+### C · 简单档藏 viewbar/vform（2 行 CSS）
+
+视图 chip 和「＋新建视图」是配置面，不是动作面——R2-C1 漏了，本轮补上。
+
+### M · 移动适配（6 项）
+
+1. **断点 ≤720px**：全出血、window 无圆角、main 零 padding
+2. **手机默认渲染器换 feed**（一行）：卡片流动作零横滚可达，替代 13 列表格最右的操作列
+3. **触控目标 44px**：动作按钮 8px padding/13px 字、checkbox 20px、simpseg 10px padding——实测按钮 39×44 ✓
+4. **hover:none 降级**：`.thmore` 常显（否则表头菜单在触屏上不存在）
+5. **滚动复位**：renderAll 记录/还原 scrollLeft/scrollTop——批一条不再把横滚三屏打回原点
+6. **删 #vC 死拖拽代码** -1148B（A-D 删除时遗留）
+
+### D · 脸墙排序 + 等待年龄
+
+50 张脸不用扫视：`pending desc → doing desc` 排序，红点脸永远在最前面；每脸显示「最早 09:03」年龄信号。
+
+### 未落（转 R5 候选）
+
+- E 批量条分级（混选含派发门时变「先看 N 条权限门」）
+- Agent API 师全部建议（视图 audience/rev/actions、ACTIONS 后端结构、actor 维度、信任预算面）
+- ★ 锁屏通知即审批 / 长按脸批量批 / 决断时刻 / 信任预算面
+
+### 回滚版本号
+
+- 回到 R2-C2：`node snap.mjs --restore 10`

@@ -45,6 +45,43 @@
   .epeek .pkev i { width: 5px; height: 5px; border-radius: 50%; background: var(--line); margin-top: 6px; flex: none; }
   [data-peek] { cursor: pointer; }
 
+  /* ── 到达信号 L0.5：待批数字变化时脉冲一次（安静但可察觉）── */
+  @keyframes pendpulse { 0% { transform: scale(1); } 35% { transform: scale(1.35); color: #C2413B; } 100% { transform: scale(1); } }
+  .pulse { animation: pendpulse .5s ease; display: inline-block; }
+  /* ── 到达信号 L1：派发门常驻横幅（只给「卡住了等你」打扰，普通提议只排队）── */
+  .gatebar { display: none; align-items: center; gap: 8px; font-size: 12px; color: #7A4E00;
+    background: #FFF8E6; border: 1px solid #F0D79A; border-radius: 8px; padding: 7px 11px; margin: 0 0 8px; }
+  .gatebar.on { display: flex; }
+  .gatebar .gbtn { margin-left: auto; border: 0; background: #B9820E; color: #fff; font-family: inherit;
+    font-size: 11.5px; padding: 4px 10px; border-radius: 6px; cursor: pointer; white-space: nowrap; }
+  /* ── 完成时刻：庆祝态 ── */
+  .empty.celebrate .eic { font-size: 30px; }
+  .empty.celebrate .etitle { color: #1F9D84; }
+
+  /* ══ 移动适配（≤720px）：全出血 + 触控目标 44px + hover 依赖降级 ══ */
+  @media (max-width: 720px) {
+    main { padding: 0; }
+    .stage { overflow: visible; padding: 0; }
+    #vE .window { width: 100%; min-height: auto; max-height: none; border-radius: 0; border: 0; }
+    .emain { padding: 10px 12px !important; }
+    .eschema { display: none; }          /* 数据档在手机上也先让位给内容 */
+    .acts2 button { padding: 8px 14px; font-size: 13px; min-height: 44px; }
+    td.cbt input[type="checkbox"] { width: 20px; height: 20px; }
+    .pkx { padding: 8px !important; font-size: 20px !important; }
+    .simpseg button { padding: 10px 16px; min-height: 44px; }
+    .winbar { padding: 8px 12px; flex-wrap: wrap; gap: 6px; }
+    .winbar .seg button { padding: 6px 12px; min-height: 36px; }
+    .epeek { width: 100%; }               /* 详情浮层变全屏右滑页 */
+    .eproof { flex-wrap: wrap; }
+    .fitem { padding: 12px 10px; }
+  }
+  /* 触屏无 hover：表头 ⋯ 菜单常显可点（否则隐藏列/分组入口在手机上消失） */
+  @media (hover: none) {
+    .thmore { opacity: 1 !important; pointer-events: auto !important; }
+  }
+  .empty.celebrate .eic { font-size: 30px; }
+  .empty.celebrate .etitle { color: #1F9D84; }
+
   /* ── 简单档三分段（要你批 / 谁在干活 / 全部）── */
   .simpseg { display: none; gap: 2px; padding: 8px 0 2px; }
   body.simple .simpseg { display: flex; }
@@ -119,7 +156,7 @@
   .winbar .seg button:hover:not(.on) { color: var(--ink); }
   /* 简单档：技术面收掉（DOM 仍在文档里，probe 与回归照旧可寻址） */
   body.simple .eschema, body.simple .vtypebar, body.simple .eproof,
-  body.simple .wtag, body.simple .viewbar .vlabel, body.simple .vchip .vt { display: none; }
+  body.simple .wtag, body.simple .viewbar, body.simple .vform { display: none; }
   /* 技术词全藏：schema 内部名（回合/版本/路径/AI 生成）、字段类型字形、引用 chip、裁定 chip */
   body.simple table.etbl th .ty,
   body.simple table.etbl th[data-key="turn"], body.simple table.etbl td[data-k="turn"],
@@ -729,6 +766,7 @@
           <button id="emsg">✉ agent→agent 发消息</button>
           <button id="ereset">重置</button>
         </div>
+        <div class="gatebar" id="egatebar"></div>
         <div class="enotice" id="enotice"></div>
         <div class="simpseg" id="esimpseg">
           <button data-sv="pending" class="on">要你批</button>
@@ -1091,7 +1129,9 @@
     return opts.map(function (o) { return [o, STATUS_LABEL[o] || o]; });
   }
 
-  var curType = "table";   // 当前形态；"__par" = 三投影并排
+  var curType = (window.matchMedia && window.matchMedia("(max-width:720px)").matches) ? "feed" : "table";   // 手机默认卡片流，动作零横滚可达
+  var lastPendN = null;    // 上一次待批数（判断是否要脉冲）
+  var lastPendN = null;    // 上一次待批数（判断是否要脉冲）
 
   // ── 视角开关：简单（默认）/ 数据 ──
   // 关键：不改渲染代码，只切 <body class="simple"> 让 CSS 决定显隐；renderAll 一套跑两档。
@@ -1316,18 +1356,49 @@
       }).join("") + '</div>';
     }).join("") + '</div>';
   }
+  var scrollMemo = null;   // renderAll 期间保留滚动位置（批一条不该把用户横滚三屏打回原点）
   function renderAll() {
     // curType === null → 三投影并排；否则单视图（默认跟随当前视图的 render）
     var solo = (curType !== "__par");
     var par = document.getElementById("eviews"); if (par) par.hidden = solo;
     var sv = document.getElementById("evsolo"); if (sv) sv.hidden = !solo;
+    var memoEl = document.querySelector("#evsolobody, #eviews");
+    if (memoEl) scrollMemo = { l: memoEl.scrollLeft, t: memoEl.scrollTop };
     renderList(); renderTable(); renderBoard(); renderSolo();
+    if (scrollMemo && memoEl) { memoEl.scrollLeft = scrollMemo.l; memoEl.scrollTop = scrollMemo.t; }
     renderSelBar();
     var pendN = RECORDS.filter(function (r) { return r.status === "pending"; }).length;
     var pend = document.getElementById("epending");
     if (pend) pend.textContent = pendN;
     var pend2 = document.getElementById("ependings");
     if (pend2) pend2.textContent = pendN;
+    document.title = (pendN ? "（" + pendN + "）" : "") + "消息中枢 · 数据驱动";
+    // 到达信号 L0.5：数字变化 → 脉冲（安静但可察觉）
+    if (typeof lastPendN === "number" && lastPendN !== pendN) {
+      ["ependings", "epending"].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (!el) return;
+        el.classList.remove("pulse");
+        void el.offsetWidth;
+        el.classList.add("pulse");
+        setTimeout(function () { el.classList.remove("pulse"); }, 600);
+      });
+    }
+    lastPendN = pendN;
+    // 到达信号 L1：派发门常驻横幅
+    var gb = document.getElementById("egatebar");
+    if (gb) {
+      var gates = RECORDS.filter(function (r) { return r.type === "派发门" && r.status === "pending"; });
+      if (gates.length && MODE === "simple") {
+        var g0 = gates[0];
+        gb.innerHTML = '<span>⏸</span><span><b>' + esc(g0.src || "一个 agent") + '</b> 卡住了，在等你说句话：' +
+          esc(deJargon(g0.sum || g0.name)) + (gates.length > 1 ? '（还有 ' + (gates.length - 1) + ' 条）' : '') + '</span>' +
+          '<button class="gbtn" data-peek="' + g0.id + '">去看看</button>';
+        gb.classList.add("on");
+      } else {
+        gb.classList.remove("on");
+      }
+    }
     // winbar 标题跟档位走：简单档说人话（动态 N），数据档留原名
     var wt = document.getElementById("wtitle");
     if (wt) wt.textContent = MODE === "simple" ? "今天要你动手的事（" + pendN + "）" : "消息中枢";
@@ -1821,6 +1892,14 @@
     if (e.key === "Escape") closePeek();
   });
   // 简单档三分段：要你批 / 谁在干活 / 全部
+  // 庆祝态：「看看谁在干活」→ 切脸墙
+  document.addEventListener("click", function (e) {
+    if (e.target.id !== "egofaces") return;
+    simpleView = "faces";
+    var sg = document.getElementById("esimpseg");
+    if (sg) sg.querySelectorAll("button").forEach(function (x) { x.classList.toggle("on", x.dataset.sv === "faces"); });
+    renderAll();
+  });
   var sseg = document.getElementById("esimpseg");
   if (sseg) sseg.querySelectorAll("button").forEach(function (b) {
     b.addEventListener("click", function () {
@@ -1863,8 +1942,22 @@
     if (cnt) cnt.textContent = n;
   }
   // 空状态：表格 / 看板 / 时间流等任何形态都走同一块
+  function doneToday() {
+    return RECORDS.filter(function (r) { return r.decided; });
+  }
+  function celebrateHTML() {
+    var ds = doneToday(), who = {};
+    ds.forEach(function (r) { if (r.src) who[r.src] = 1; });
+    var names = Object.keys(who).slice(0, 3).join(" / ");
+    return '<div class="empty celebrate"><div class="eic">🎉</div>' +
+      '<div class="etitle">都处理完了</div>' +
+      '<div class="esub">刚才定了 ' + ds.length + ' 条' + (names ? '，' + esc(names) + ' 已继续跑' : '') + '</div>' +
+      '<button class="ebtn" id="egofaces">看看谁在干活</button></div>';
+  }
   function emptyHTML() {
     var v = currentView();
+    // 完成时刻：简单档「要你批」清空 + 今天裁定过 → 正反馈，不是「你筛空了」
+    if (MODE === "simple" && simpleView === "pending" && doneToday().length) return celebrateHTML();
     var title = MODE === "simple" ? "这里现在是空的" : "没有符合条件的记录";
     var sub = MODE === "simple"
       ? "换个条件再试，或者把筛选清空"
@@ -2318,13 +2411,24 @@
       groups[k].push(r);
     });
     if (!order.length) return emptyHTML();
+    // 排序：有事等我的 > 正在干活 > 都做完了（50 张脸时不用扫视）
+    order.sort(function (a, b) {
+      var pa = groups[a].filter(function (r) { return r.status === "pending"; }).length;
+      var pb = groups[b].filter(function (r) { return r.status === "pending"; }).length;
+      if (pa !== pb) return pb - pa;
+      var da = groups[a].filter(function (r) { return r.status === "doing"; }).length;
+      var db = groups[b].filter(function (r) { return r.status === "doing"; }).length;
+      return db - da;
+    });
     return '<div class="faces">' + order.map(function (src) {
       var recs = groups[src];
       var pend = recs.filter(function (r) { return r.status === "pending"; }).length;
       var doing = recs.filter(function (r) { return r.status === "doing"; }).length;
       var cur = recs.filter(function (r) { return r.status === "doing"; })[0] || recs[0];
       var col = pend ? "#C2413B" : doing ? "#C9861C" : "#1F9D84";
-      var txt = pend ? "有 " + pend + " 件事等你点头" : doing ? "正在干活" : "都做完了";
+      var oldest = recs.filter(function (r) { return r.status === "pending"; })[0];
+      var txt = pend ? "有 " + pend + " 件事等你点头" + (oldest && oldest.time ? " · 最早 " + esc(oldest.time) : "")
+                     : doing ? "正在干活" : "都做完了";
       return '<div class="face" data-face="' + esc(src) + '">' +
         '<div class="fhead"><i style="background:' + personColor(src) + '"></i><b>' + esc(src) + '</b>' +
           (pend ? '<span class="fdot">' + pend + '</span>' : '') + '</div>' +
@@ -2741,28 +2845,6 @@
     np.addEventListener("change", function () { noteState.per = parseInt(np.value); noteState.page = 1; renderNoteViews(); });
     renderNoteViews();
   })();
-
-  /* ── C：看板拖拽 ── */
-  document.querySelectorAll('#vC .kcard').forEach(function (card) {
-    card.addEventListener('dragstart', function () { card.classList.add('dragging'); });
-    card.addEventListener('dragend', function () { card.classList.remove('dragging'); });
-  });
-  document.querySelectorAll('#vC .col').forEach(function (col) {
-    col.addEventListener('dragover', function (e) { e.preventDefault(); col.classList.add('dragover'); });
-    col.addEventListener('dragleave', function () { col.classList.remove('dragover'); });
-    col.addEventListener('drop', function (e) {
-      e.preventDefault(); col.classList.remove('dragover');
-      var dragging = document.querySelector('.kcard.dragging');
-      if (dragging && dragging.closest('.col') !== col) {
-        col.appendChild(dragging);
-        if (col.dataset.col === 'done') {
-          dragging.querySelectorAll('.acts button').forEach(function (x) { x.style.display = 'none'; });
-          var top = dragging.querySelector('.top');
-          if (top) top.insertAdjacentHTML('beforeend', '<span style="color:var(--ok);font-size:10.5px">✓</span>');
-        }
-      }
-    });
-  });
 
   /* ── D：三 Tab ── */
   var dTabs = document.querySelectorAll('#vD .ttab'), dPanes = document.querySelectorAll('#vD .dbody');
