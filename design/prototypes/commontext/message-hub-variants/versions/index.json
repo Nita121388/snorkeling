@@ -239,6 +239,38 @@
    "sha": "2c1c3c6760",
    "file": "v030.html",
    "note": "R9-B4 view-as-contract(vrev+bumpView/audience/actions白名单)+★锁屏只递话不落笔(pending_confirm+APP时钟缝+惰性过期offer_expired进链+认证两步confirmOf)"
+  },
+  {
+   "n": 31,
+   "time": "2026-12-12T22:56:37.678Z",
+   "bytes": 259409,
+   "sha": "818959d69d",
+   "file": "v031.html",
+   "note": "R10-B1 审计链可见性(徽标+抽屉+断点分节)+系统链事件中文出口+裁定序号只数裁定动作"
+  },
+  {
+   "n": 32,
+   "time": "2026-12-12T23:25:25.392Z",
+   "bytes": 263020,
+   "sha": "1fed33e09c",
+   "file": "v032.html",
+   "note": "R10-B2 账本ts走APP时钟缝+at由ts派生+拨快进链(clock_skew)+今日预算log推导日界+doneToday看d+语音TTL+settleOffers先链后状态+键鼠语音palette同rev基准"
+  },
+  {
+   "n": 33,
+   "time": "2026-12-12T23:42:14.081Z",
+   "bytes": 266749,
+   "sha": "1dc463ab58",
+   "file": "v033.html",
+   "note": "R10-B3 视图即记录:commitView独立入链(view_changed/view_deleted墓碑+双水位+理由)+白名单下沉runAction(viewId)+锁屏提议内容固化+批量denied单独说+保存校验白名单拼错"
+  },
+  {
+   "n": 34,
+   "time": "2026-12-12T23:57:56.020Z",
+   "bytes": 269616,
+   "sha": "30b5951b1c",
+   "file": "v034.html",
+   "note": "R10-B4 链外写演示(canonical字段+深拷贝快照还原+演示期写闸+断点三态不吓人)+浮层历史链回呈现(认证自提议#N/回看指认#N/同批)+tb.review死代码删除+reset清折叠组态"
   }
  ]
 }

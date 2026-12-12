@@ -62,6 +62,38 @@
     font-size: 11.5px; padding: 4px 10px; border-radius: 6px; cursor: pointer; white-space: nowrap; }
   .offerbar .gbtn:not(:first-of-type) { margin-left: 0; }
   .offerbar .gbtn:last-of-type { margin-left: 0; }
+  /* ── R10-B1：审计链徽标 + 抽屉（链在保护你，但它默认不出声）── */
+  .ledgerbadge { border: 1px solid var(--line); background: #fff; border-radius: 999px; font-family: inherit;
+    font-size: 10.5px; color: var(--sub); padding: 2px 9px; cursor: pointer; white-space: nowrap; }
+  .ledgerbadge b { font-variant-numeric: tabular-nums; }
+  .ledgerbadge.ok { color: #1F7A64; border-color: #BFE3D6; background: #F2FBF7; }
+  .ledgerbadge.warn { color: #98690A; border-color: #F0D79A; background: #FFF8E6; }
+  .eledger-ov { position: fixed; inset: 0; background: rgba(23,32,42,.18); z-index: 70; opacity: 0; pointer-events: none; transition: opacity .16s ease; }
+  .eledger-ov.on { opacity: 1; pointer-events: auto; }
+  .eledger { position: fixed; top: 0; right: 0; bottom: 0; width: 460px; max-width: 94vw; background: #FBFCFD;
+    box-shadow: -18px 0 50px rgba(15,23,32,.16); z-index: 71; display: flex; flex-direction: column;
+    transform: translateX(102%); transition: transform .2s cubic-bezier(.4,0,.2,1); }
+  .eledger.on { transform: none; }
+  .eledger .lhead { display: flex; align-items: center; gap: 8px; padding: 11px 14px; border-bottom: 1px solid var(--line2); }
+  .eledger .lhead h5 { font-size: 12.5px; margin: 0; font-weight: 650; }
+  .eledger .lstate { font-size: 10.5px; color: var(--faint); }
+  .eledger .lx { margin-left: auto; border: 0; background: transparent; color: var(--faint); font-size: 17px; cursor: pointer; line-height: 1; padding: 2px 4px; border-radius: 5px; }
+  .eledger .lx:hover { background: #F0F2F5; color: var(--ink); }
+  .eledger .lbody { flex: 1; overflow-y: auto; padding: 10px 12px 24px; }
+  .eledger .lsec { font-size: 10px; letter-spacing: .05em; color: var(--faint); margin: 14px 0 6px; display: flex; align-items: center; gap: 8px; }
+  .eledger .lsec::after { content: ""; flex: 1; border-top: 1px dashed var(--line); }
+  .eledger .lrow { font-size: 11px; color: var(--sub); padding: 4px 6px; border-radius: 6px; display: grid; grid-template-columns: 30px 1fr; gap: 7px; }
+  .eledger .lrow:hover { background: #F3F6FA; }
+  .eledger .lrow.sys .lmain b { color: var(--sub); font-weight: 550; }
+  .eledger .lrow.broken { background: #FFF8E6; box-shadow: inset 0 0 0 1px #F0D79A; }
+  .eledger .lrow.hl { background: #EFF6FF; box-shadow: inset 0 0 0 1px #BFD9F5; }
+  .eledger .lseq { font-variant-numeric: tabular-nums; color: var(--faint); font-size: 10px; padding-top: 2px; }
+  .eledger .lmain b { color: var(--ink); font-weight: 600; }
+  .eledger .lmeta { color: var(--faint); font-size: 10.5px; }
+  .eledger .lnote { color: var(--sub); }
+  .eledger .ltag { display: inline-block; font-size: 9.5px; padding: 0 5px; border-radius: 4px; background: #EEF2F7; color: #5B6B8C; }
+  .eledger .lwarn { font-size: 11px; color: #7A4E00; background: #FFF8E6; border: 1px solid #F0D79A; border-radius: 7px; padding: 6px 9px; margin-bottom: 8px; line-height: 1.5; }
+  .eledger .lfoot { font-size: 10px; color: var(--faint); padding: 8px 14px; border-top: 1px solid var(--line2); font-variant-numeric: tabular-nums; }
   /* ── 完成时刻：庆祝态 ── */
   .empty.celebrate .eic { font-size: 30px; }
   .empty.celebrate .etitle { color: #1F9D84; }
@@ -858,6 +890,7 @@
   <div class="stage"><div class="window">
     <div class="winbar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><b id="wtitle">今天要你动手的事（0）</b>
       <span class="wtag">界面 = f(数据, schema) · 动作 = f(类型, 状态)</span>
+      <button class="ledgerbadge ok" id="eledgerbtn" title="审计链：每次落库都进一条，事后改不动（点开看）">⛓ 链 <b>0</b></button>
       <span class="seg" id="emodeseg">
         <button id="emode-simple" data-mode="simple" class="on" title="只看要你动手的事">简单</button>
         <button id="emode-data" data-mode="data" title="看 schema / 视图类型 / 投影这些技术面">数据</button>
@@ -888,6 +921,7 @@
           <button id="emsg">✉ agent→agent 发消息</button>
           <button id="elockscreen" title="演示：锁屏上点「同意」只生成一条会过期的待认证提议——进 App 过认证才落笔（口袋误触/他人持机不产生裁定）">📱 锁屏同意（演示）</button>
           <button id="efast" title="演示：把时钟拨快 5 分钟，看锁屏提议过期（目标记录零改动）">⏩ 过了 5 分钟</button>
+          <button id="etamper" title="演示：对链上最新条目做一次链外改写——看哈希校验能不能抓到它（改前存快照，随时还原）">🧪 链外写</button>
           <button id="ereset">重置</button>
         </div>
         <div class="gatebar" id="egatebar" role="alert"></div>
@@ -955,6 +989,12 @@
 
 <div class="epeek-ov" id="epeekov"></div>
 <aside class="epeek" id="epeek" aria-hidden="true"></aside>
+<div class="eledger-ov" id="eledgerov"></div>
+<aside class="eledger" id="eledger" aria-hidden="true" role="dialog" aria-label="审计链">
+  <div class="lhead"><h5>⛓ 审计链</h5><span class="lstate" id="eledgerstate"></span><button class="lx" id="eledgerx" aria-label="关闭">×</button></div>
+  <div class="lbody" id="eledgerbody"></div>
+  <div class="lfoot" id="eledgerfoot"></div>
+</aside>
 <div id="ekbdhelp" hidden>
   <h6>键盘小抄（? 收起）</h6>
   <div><b>j / k</b>下一条 / 上一条</div>
@@ -1399,7 +1439,20 @@
   function boolHTML(v) {
     return v ? '<span style="color:var(--ok)" title="是">✓</span>' : '<span class="tdim" title="否">—</span>';
   }
-  var ACT_LABEL = { approve: "同意", reject: "拒绝", edit: "改后批", dismiss: "已处理", markread: "已读", goto: "跳终端", authorize: "放行", seen: "已看过", open: "打开", reply: "回复" };
+  // 显示词统一出口：裁定动作 + 系统链事件都在这一张表（浮层历史与审计抽屉共用，禁裸英文 act 上屏）
+  var ACT_LABEL = { approve: "同意", reject: "拒绝", edit: "改后批", dismiss: "已处理", markread: "已读", goto: "跳终端",
+    authorize: "放行", seen: "已看过", open: "打开", reply: "回复", msg_ack: "回执送达",
+    created: "创建", resolved_externally: "它自己搞定了", regret_seen: "人看过回访",
+    review_ok: "回看·批得对", review_bad: "回看·批错了",
+    offer: "锁屏提议", offer_expired: "锁屏提议过期", offer_consumed: "锁屏提议兑现",
+    offer_dismissed: "锁屏提议取消", offer_void: "锁屏提议作废", reset: "重置（新一轮）", genesis: "创世锚",
+    clock_skew: "时钟拨快", view_changed: "改视图", view_deleted: "删视图", view_created: "建视图" };
+  var VIA_LABEL = { click: "手点", reason_chip: "选了拒因", batch: "批量", keyboard: "键盘", palette: "命令面板",
+    decide: "决断卡", voice: "语音", trust_budget: "信任额度", msg_ack: "回执任务", agent_write: "agent 写入",
+    agent_resolve: "agent 自救", regret_badge: "回访标记", pending_confirm: "锁屏提议认证", lockscreen: "锁屏",
+    ttl: "过期清算", stale: "原记录已变", efast: "时钟演示", reset: "重置", view_edit: "视图编辑" };
+  function actText(a) { return ACT_LABEL[a] || a || ""; }
+  function viaText(v) { return VIA_LABEL[v] || v || ""; }
   // 简单档动作文案：同一套 ACTIONS，只换显示词（键 / 事件 / 逻辑零改动）
   var ACT_SIMPLE_LABEL = { authorize: "允许", seen: "不允许" };   // 语义拆分：允许=授权继续（done）/ 不允许=看过但不授权（read）
   function actLabel(a) { return (MODE === "simple" && ACT_SIMPLE_LABEL[a.key]) || a.label; }
@@ -1626,6 +1679,8 @@
       }
     }
     renderOfferBar();   // ★锁屏待认证提议条（会过期；目标记录零改动）
+    renderVoiceBar();   // R10-B2：语音确认条 TTL 惰性收敛（只说人话，不造时间）
+    renderLedger();     // R10-B1：链徽标跟随（断点态变琥珀；抽屉开着时同步刷新）
     // winbar 标题跟档位走：简单档说人话（动态 N），数据档留原名
     var wt = document.getElementById("wtitle");
     if (wt) wt.textContent = MODE === "simple" ? "今天要你动手的事（" + pendN + "）" : "消息中枢";
@@ -1694,7 +1749,21 @@
     return v;
   }
   // 视图变更的唯一计数口：任何筛选/排序/分组/渲染/白名单/受众改动都应先调它（否则散点必漏）
-  function bumpView(v) { if (!v) return; v.vrev = (typeof v.vrev === "number" ? v.vrev : 1) + 1; }
+  // R10-B3：视图变更本身也是记录（Schema★/契约★「视图即订阅」的落地前置）——
+  // 不走记录分支：视图对象不进 decides/decided（订阅师 P1：commit 会把视图变成伪记录）；
+  // 双水位：vrev 只管定义（fromRev→toRev），记录进出靠链 seq（订阅师：vrev 语义混装的拆解）
+  function commitView(view, act, note, opts) {
+    opts = opts || {};
+    if (!view) return null;
+    return pushEntry({ recId: "view:" + view.id, act: act, by: opts.by || "人", via: opts.via || "view_edit",
+      note: note, viewId: view.id, fromRev: opts.fromRev, toRev: opts.toRev, ts: opts.ts });
+  }
+  function bumpView(v, why) {
+    if (!v) return;
+    var from = (typeof v.vrev === "number" ? v.vrev : 1);
+    v.vrev = from + 1;
+    commitView(v, "view_changed", why || "视图定义变更", { fromRev: from, toRev: v.vrev });
+  }
   function fieldDef(key) {
     return SCHEMA.fields.filter(function (f) { return f.key === key; })[0] || null;
   }
@@ -1766,7 +1835,10 @@
     box.querySelectorAll(".vchip").forEach(function (c) {
       c.addEventListener("click", function (e) {
         if (e.target.dataset.del) {
-          VIEWS = VIEWS.filter(function (x) { return x.id !== e.target.dataset.del; });
+      var doomed = VIEWS.filter(function (x) { return x.id === e.target.dataset.del; })[0];
+      // R10-B3：删除也是链条目（墓碑）——订阅 {viewId, atRev} 的 agent 看到即知镜头没了，不是静默冻结（订阅师 P1）
+      if (doomed) commitView(doomed, "view_deleted", "删除视图：「" + doomed.name + "」", { fromRev: doomed.vrev, toRev: doomed.vrev });
+      VIEWS = VIEWS.filter(function (x) { return x.id !== e.target.dataset.del; });
           if (curView === e.target.dataset.del) { curView = "v-all"; closeEditor(); }
           renderViewChips(); renderAll(); return;
         }
@@ -1898,7 +1970,7 @@
     box.innerHTML = chips || '<span class="cempty">无筛选条件 · 全部记录</span>';
     document.getElementById("evsave").textContent = editing.mode === "new" ? "保存" : "完成";
 
-    var after = function () { bumpView(editTarget()); renderViewForm(); if (editing && editing.mode === "edit") renderAll(); };
+    var after = function () { bumpView(editTarget(), "编辑器改条件"); renderViewForm(); if (editing && editing.mode === "edit") renderAll(); };
     box.querySelectorAll("select[data-ckey]").forEach(function (el) {
       el.addEventListener("change", function () {
         var f = editTarget().filters[+el.dataset.ckey]; if (!f) return;
@@ -1979,7 +2051,7 @@
   var evrenderSel = document.getElementById("evrender");
   if (evrenderSel) evrenderSel.addEventListener("change", function () {
     var t = editTarget(); if (!t) return;
-    bumpView(t);
+    bumpView(t, "切换渲染形态");
     t.render = evrenderSel.value;
     if (editing && editing.mode === "edit") { renderViewChips(); if (curType !== "__par") curType = evrenderSel.value; renderTypeChips(); renderAll(); }
   });
@@ -1987,7 +2059,7 @@
   if (evtypeSel) evtypeSel.addEventListener("change", function () {
     var t = editTarget(); if (!t) return;
     normalizeView(t);
-    bumpView(t);
+    bumpView(t, "按类型筛选");
     t.filters = t.filters.filter(function (f) { return !(f.key === "type" && f.op === "is"); });
     if (evtypeSel.value !== "all") t.filters.unshift({ key: "type", op: "is", val: evtypeSel.value });
     renderViewForm();
@@ -2011,7 +2083,7 @@
     btn.addEventListener("click", function () {
       var t = editTarget(); if (!t) return;
       normalizeView(t);
-      bumpView(t);
+      bumpView(t, "快速加条件");
       pair[1](t);
       renderViewForm();
       if (editing && editing.mode === "edit") renderAll();
@@ -2025,7 +2097,14 @@
     if (!name) { nameEl.focus(); return; }
     t.name = name;
     t.render = document.getElementById("evrender").value;
-    bumpView(t);
+    // R10-B3：白名单拼错不静默（订阅师 P1）——未知 key 提示并剔除，避免「有意只读」与「拼错变只读」不可区分
+    if (Array.isArray(t.actions) && t.actions.length) {
+      var knownAct = {};
+      Object.keys(ACTIONS).forEach(function (kk) { ACTIONS[kk].forEach(function (a) { knownAct[a.key] = 1; }); });
+      var badAct = t.actions.filter(function (k) { return !knownAct[k]; });
+      if (badAct.length) { notify("动作白名单里有不认识的：「" + badAct.join("、") + "」——已剔除", "warn"); t.actions = t.actions.filter(function (k) { return knownAct[k]; }); }
+    }
+    bumpView(t, "保存视图");
     if (editing.mode === "new") {
       normalizeView(t);
       VIEWS.push(t); curView = t.id;
@@ -2095,8 +2174,8 @@
     if (el) el.className = "enotice";
     clearTimeout(noticeTimer);
   }
-  function nowHM() {
-    var d = new Date();
+  function nowHM(ts) {
+    var d = ts ? new Date(ts) : new Date();
     return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
   }
   // ISO 日期（YYYY-MM-DD）：decided.d ——裁定链要能算「过了几天」，只有 HH:MM 不够
@@ -2117,6 +2196,8 @@
   /* ═══ 全局单链账本（R9-B2）：所有落库写入走 commit() 进链 ═══
      prevHash 链回上一条；rec.decides[] 是投影（同一对象引用，现有读者零改动），LEDGER 是审计真相。
      hash 用同步 cyrb128——非密码学，只演示链结构可校验（有意者可重算；生产应换 SHA-256）。 */
+  // 时钟缝（R10-B2 提前到链之前）：账本 ts 也走 APP.now()——拨快 5 分钟后链上能看到 TTL 证据，不再与虚拟时间脱节
+  var APP = { skew: 0, now: function () { return Date.now() + this.skew; } };
   var LEDGER = [];
   var CHAIN_GENESIS = "GENESIS:v026";
   function hash128(str) {
@@ -2141,14 +2222,16 @@
   function canonEntry(e) {
     return JSON.stringify([e.seq, e.recId || "", e.act || "", e.by || "", e.via || "", e.ts || 0,
       e.note || "", e.confidence == null ? "" : e.confidence, e.batchId || "",
-      e.targetSeq == null ? "" : e.targetSeq, e.confirmOf == null ? "" : e.confirmOf, e.snapshotHash || "", e.prevChainHead || ""]);
+      e.targetSeq == null ? "" : e.targetSeq, e.confirmOf == null ? "" : e.confirmOf, e.snapshotHash || "", e.prevChainHead || "",
+      e.viewId || "", e.fromRev == null ? "" : e.fromRev, e.toRev == null ? "" : e.toRev]);
   }
   function pushEntry(payload) {
     var e = { seq: LEDGER.length, prevHash: ledgerHead() };
-    ["recId", "act", "by", "via", "ts", "note", "confidence", "batchId", "targetSeq", "confirmOf", "snapshotHash", "prevChainHead"].forEach(function (k) {
+    ["recId", "act", "by", "via", "ts", "note", "confidence", "batchId", "targetSeq", "confirmOf", "snapshotHash", "prevChainHead", "viewId", "fromRev", "toRev"].forEach(function (k) {
       if (payload[k] !== undefined) e[k] = payload[k];
     });
-    e.at = nowHM(); if (e.ts) e.d = isoDay(e.ts);
+    if (e.ts === undefined) e.ts = APP.now();   // 链上时间单一时钟源：走 APP.now()（#efast 拨快后链上可见 TTL 证据）；at/d 是 ts 的派生不是第二源
+    e.at = nowHM(e.ts); e.d = isoDay(e.ts);
     e.hash = hash128(e.prevHash + "|" + canonEntry(e));
     LEDGER.push(e);
     return e;
@@ -2157,8 +2240,9 @@
   // 读者友好：e 同时推进 rec.decides（投影）；setDecided:false 时不改 rec.decided（回看/创建/系统条目）
   function commit(rec, act, opts) {
     opts = opts || {};
+    if (tamperState) { notify("链外写演示还没还原——先还原再继续写", "warn"); return null; }   // 演示期写闸
     var e = pushEntry({ recId: rec.id, act: act, by: opts.by || "人", via: opts.via,
-      ts: opts.ts || Date.now(), note: opts.note, confidence: opts.confidence, batchId: opts.batchId,
+      ts: opts.ts || APP.now(), note: opts.note, confidence: opts.confidence, batchId: opts.batchId,
       targetSeq: opts.targetSeq, confirmOf: opts.confirmOf, snapshotHash: opts.snapshotHash, prevChainHead: opts.prevChainHead });
     rec.decides = Array.isArray(rec.decides) ? rec.decides : [];
     rec.decides.push(e);
@@ -2176,12 +2260,111 @@
   }
   // 创世：种子记录带着终态却无任何 decides（r7 done/rev 12 凭空 11 次变更）——
   // 整体快照哈希进链，避免全部存量状态在链外（账本师：条目 0 必须锚住种子）
-  pushEntry({ recId: "__genesis", act: "genesis", by: "system", ts: Date.now(), snapshotHash: hash128(JSON.stringify(RECORDS0)) });
+  pushEntry({ recId: "__genesis", act: "genesis", by: "system", ts: APP.now(), snapshotHash: hash128(JSON.stringify(RECORDS0)) });
+  /* ═══ R10-B1：审计链可见性 —— 链在保护你，但它默认不出声（徽标收起态；点开才占屏）═══
+     可视化师 P1：LEDGER/verifyLedger 原先零 UI 出口，用户只能「相信」而不能「看见」。
+     断点三态：绿（正常，零打扰）/ 琥珀（第 N 条被链外改过·前后折叠只亮单点）/ 演示徽标（B4）。禁「错误/损坏」措辞。 */
+  var ledgerOpen = false;
+  /* ═══ R10-B4：链外写演示（混沌★ / 可视化师 P1）——不是「系统坏了」，是「校验抓到了改」
+     要点：改的必须是 canonical 字段（rev 不在 canonEntry 里，改它永远抓不到——可视化师实锤）；
+     还原 = 从深拷贝快照整体恢复（禁「改回原值」式还原）；演示期间写闸暂停，杜绝演示态污染真实链。 ═══ */
+  var tamperState = null;   // { entry, snapshot, seq }
+  function startTamperDemo() {
+    if (tamperState) { notify("演示已开着——先点「从快照还原」再试", "warn"); return; }
+    if (!LEDGER.length) return;
+    var e = LEDGER[LEDGER.length - 1];
+    tamperState = { entry: e, snapshot: JSON.parse(JSON.stringify(e)), seq: e.seq };
+    e.note = (e.note ? e.note + " " : "") + "（链外被改过）";   // 改 canonical 字段：note 进哈希，verifyLedger 必抓
+    notify("🧪 对第 " + e.seq + " 条做了一次链外改写——点链徽标看断点，演示期间其他写入已暂停", "warn");
+    renderAll();
+    openLedger(e.seq);
+  }
+  function restoreTamperDemo() {
+    if (!tamperState) return;
+    var e = tamperState.entry, snap = tamperState.snapshot, seq = tamperState.seq;
+    Object.keys(e).forEach(function (k) { delete e[k]; });   // 整体恢复快照（不是把值改回去）
+    Object.keys(snap).forEach(function (k) { e[k] = snap[k]; });
+    tamperState = null;
+    notify("已从快照还原第 " + seq + " 条——链自校验恢复", "info");
+    renderAll();
+  }
+  function ledgerRecText(id) { return id === "__genesis" ? "种子快照" : id === "__reset" ? "断点" : (String(id || "").indexOf("view:") === 0 ? "视图 " + String(id).slice(5) : String(id || "")); }
+  function ledgerRowHTML(e, brokenSeq) {
+    var isDec = DECISION_ACTS.indexOf(e.act) >= 0;
+    var meta = [];
+    if (e.d) meta.push(esc(e.d));
+    if (e.at) meta.push(esc(e.at));
+    if (e.via) meta.push("· " + esc(viaText(e.via)));
+    var tags = [];
+    if (e.batchId) tags.push('<span class="ltag">同批</span>');
+    if (e.confirmOf != null) tags.push('<span class="ltag">↩ 认证自提议 #' + e.confirmOf + '</span>');
+    if (e.targetSeq != null) tags.push('<span class="ltag">↩ 指认 #' + e.targetSeq + '</span>');
+    if (e.snapshotHash) tags.push('<span class="ltag">种子快照</span>');
+    return '<div class="lrow' + (isDec ? "" : " sys") + (e.seq === brokenSeq ? " broken" : "") + '" data-seq="' + e.seq + '">' +
+      '<span class="lseq">#' + e.seq + '</span><div class="lmain"><b>' + esc(actText(e.act)) + '</b> · ' + esc(e.by || "—") +
+      (meta.length ? ' <span class="lmeta">' + meta.join(" ") + '</span>' : "") +
+      (e.note ? ' <span class="lnote">「' + esc(e.note) + '」</span>' : "") +
+      (tags.length ? " " + tags.join(" ") : "") +
+      ' <span class="lmeta">· ' + esc(ledgerRecText(e.recId)) + '</span></div></div>';
+  }
+  function renderLedger() {
+    var badge = document.getElementById("eledgerbtn");
+    var v = verifyLedger();
+    if (badge) {
+      badge.className = "ledgerbadge " + (v.ok ? "ok" : "warn");
+      badge.innerHTML = "⛓ 链 " + (v.ok ? "✓" : "⚠") + " <b>" + (v.ok ? v.n : v.at) + "</b>";
+      badge.title = v.ok
+        ? "审计链 " + v.n + " 条，自校验通过——每次落库都进一条，事后改不动（点开看）"
+        : "第 " + v.at + " 条与链对不上（被链外改过）。点开看是哪条";
+    }
+    var body = document.getElementById("eledgerbody");
+    if (!body || !ledgerOpen) return;
+    // 按 reset 断点分节：旧/新两轮同名 recId 不能当同一条记录的历史
+    var secs = [], cur = [];
+    LEDGER.forEach(function (e) {
+      if (e.act === "reset") { secs.push({ resetAt: e.seq, list: cur }); cur = []; return; }
+      cur.push(e);
+    });
+    secs.push({ resetAt: null, list: cur });
+    var html = "";
+    if (!v.ok) html += '<div class="lwarn">第 ' + v.at + ' 条和链对不上（' + esc(v.why || "") + '）——不是系统坏了：这条被链外改过，链本身完好。' +
+      (tamperState ? ' <b>演示中</b>（改前有快照）<button class="gbtn" id="erestoretamper" style="margin-left:6px">从快照还原</button>' : "") +
+      '</div>';
+    for (var i = secs.length - 1; i >= 0; i--) {
+      var s = secs[i];
+      if (i < secs.length - 1) html += '<div class="lsec">旧链封存 · ' + s.list.length + ' 条（重置于 #' + s.resetAt + '）</div>';
+      html += s.list.slice().reverse().map(function (e) { return ledgerRowHTML(e, v.ok ? -1 : v.at); }).join("");
+    }
+    body.innerHTML = html;
+    var st = document.getElementById("eledgerstate");
+    if (st) st.textContent = v.ok ? ("当前 " + v.n + " 条 · 全链自校验通过") : ("断点 #" + v.at);
+    var foot = document.getElementById("eledgerfoot");
+    if (foot) foot.textContent = "链首 " + (v.ok ? String(v.head).slice(0, 16) : "—") + "… · 同步 cyrb128（非密码学，生产换 SHA-256）";
+  }
+  function openLedger(hlSeq) {
+    var box = document.getElementById("eledger"), ov = document.getElementById("eledgerov");
+    if (!box) return;
+    ledgerOpen = true;
+    box.classList.add("on"); box.setAttribute("aria-hidden", "false");
+    if (ov) ov.classList.add("on");
+    renderLedger();
+    if (hlSeq != null) {
+      var row = box.querySelector('.lrow[data-seq="' + hlSeq + '"]');
+      if (row) { row.classList.add("hl"); if (row.scrollIntoView) row.scrollIntoView({ block: "center" }); }
+    }
+  }
+  function closeLedger() {
+    var box = document.getElementById("eledger"), ov = document.getElementById("eledgerov");
+    if (box) { box.classList.remove("on"); box.setAttribute("aria-hidden", "true"); }
+    if (ov) ov.classList.remove("on");
+    ledgerOpen = false;
+  }
   // 执行动作：改数据 → 全视图更新；返回 true = 真正落库，false = 幂等跳过/冲突/非决定性动作
   // baseRev：按钮渲染时捕获的 rev；与记录当前 rev 不一致 → 拒绝写入，提示重看后重试
   // opts：{ by, via } —— 谁在批（人 / agent:xxx）与依据（trust_budget 等），写进 decided 审计链
   function runAction(recId, actKey, baseRev, opts) {
     opts = opts || {};
+    if (tamperState) { notify("链外写演示还没还原——先还原再继续", "warn"); return false; }   // 演示期写闸
     var rec = RECORDS.filter(function (r) { return r.id === recId; })[0];
     if (!rec) return false;
     if (baseRev !== undefined && baseRev !== null && baseRev !== "" && Number(baseRev) !== rec.rev) {
@@ -2190,6 +2373,18 @@
       return false;
     }
     var def = actionDef(rec.type, actKey);
+    // R10-B3：视图白名单下沉到写闸（订阅师 P1）——传了 viewId 就是「经这个视图发起」，
+    // 白名单不再只是按钮过滤；机器通道（回执/预算/锁屏认证）不传 viewId，不受视图契约约束
+    if (opts.viewId) {
+      var vv = VIEWS.filter(function (x) { return x.id === opts.viewId; })[0];
+      if (vv) {
+        normalizeView(vv);
+        if (vv.actions.length && vv.actions.indexOf(actKey) < 0) {
+          notify("视图「" + vv.name + "」不允许「" + (ACT_LABEL[actKey] || actKey) + "」——换个视图，或把这条加进白名单", "warn");
+          return false;
+        }
+      }
+    }
     if (def && def.effect) {
       if (rec.decided && rec.decided.act === actKey) {
         notify("「" + (ACT_LABEL[actKey] || actKey) + "」已执行过（幂等跳过，rev 不变）", "info");
@@ -2217,7 +2412,7 @@
     var b = e.target.closest && e.target.closest("[data-act]");
     if (!b) return;
     e.stopPropagation();
-    runAction(b.dataset.rec, b.dataset.act, b.dataset.rev, { via: "click" });
+    runAction(b.dataset.rec, b.dataset.act, b.dataset.rev, { via: "click", viewId: currentView().id });
   });
   // 引用 chip：点击高亮同回合记录，再点取消
   document.addEventListener("click", function (e) {
@@ -2245,7 +2440,7 @@
     var rec = RECORDS.filter(function (r) { return r.id === c.dataset.reasonRec; })[0];
     if (!rec) return;
     if (Number(c.dataset.rev) !== rec.rev) { notify("记录已变更（rev " + Number(c.dataset.rev) + " → " + rec.rev + "），重看后重试", "warn"); renderAll(); return; }
-    runAction(rec.id, "reject", rec.rev, { note: c.dataset.reason || undefined, via: "reason_chip" });
+    runAction(rec.id, "reject", rec.rev, { note: c.dataset.reason || undefined, via: "reason_chip", viewId: currentView().id });
   });
   // 简单档三分段：要你批 / 谁在干活 / 全部
   // 庆祝态：「看看谁在干活」→ 切脸墙
@@ -2313,7 +2508,8 @@
   }
   // 空状态：表格 / 看板 / 时间流等任何形态都走同一块
   function doneToday() {
-    return RECORDS.filter(function (r) { return r.decided; });
+    // R10-B2：只看今天的裁定（时间师 P1）——种子记录的终态不算「刚才定了 N 条」
+    return RECORDS.filter(function (r) { return r.decided && r.decided.d === isoDay(); });
   }
   function celebrateHTML() {
     var ds = doneToday();
@@ -2375,15 +2571,20 @@
       }
       return;
     }
-    var done = 0, skipped = 0;
+    var done = 0, skipped = 0, denied = 0;
     ids.forEach(function (id) {
       var rec = RECORDS.filter(function (r) { return r.id === id; })[0];
       if (!rec) return;
-      if (!actionsFor(rec).some(function (a) { return a.key === act; })) { skipped++; return; }
+      if (!actionsFor(rec).some(function (a) { return a.key === act; })) {
+        // R10-B3：「本视图不允许」与「不适用/已处理」分开说（订阅师 P2）——沉默换不来知情
+        if ((ACTIONS[rec.type] || []).some(function (a) { return a.key === act; })) denied++; else skipped++;
+        return;
+      }
       if (runAction(rec.id, act, rec.rev, { via: "batch", batchId: batchId })) done++; else skipped++;   // 幂等跳过/冲突也是 skipped
     });
     selectedIds = {}; lastSelIndex = -1;
     notify("批量「" + (ACT_LABEL[act] || act) + "」：" + done + " 条已执行" +
+      (denied ? "，" + denied + " 条本视图不允许" : "") +
       (skipped ? "，" + skipped + " 条不适用或已处理，已跳过" : ""), done ? "info" : "warn");
     renderAll();
   }
@@ -2441,7 +2642,7 @@
     if (!s) v.sorts = [{ key: key, dir: "asc" }];
     else if (s.dir === "asc") v.sorts = [{ key: key, dir: "desc" }];
     else v.sorts = v.sorts.filter(function (x) { return x.key !== key; });
-    bumpView(v);
+    bumpView(v, "表头排序");
     renderAll();
   }
   // ── 表头属性菜单（popover）：排序 / 隐藏 / 分组 ──
@@ -2483,7 +2684,7 @@
       closeThMenu();
       openEditor("edit", v.id);
       var t = editTarget();
-      bumpView(t);
+      bumpView(t, "表头菜单加筛选");
       t.filters.push({ key: key, op: "is", val: defaultVal(key) });
       renderViewForm(); renderAll();
       return;
@@ -2496,7 +2697,7 @@
       if (v.hidden.indexOf(key) < 0) v.hidden.push(key);
       notify("已隐藏属性「" + fieldLabel(key) + "」（表尾可点回）", "info");
     }
-    bumpView(v);
+    bumpView(v, "隐藏列");
     closeThMenu(); renderAll();
   }
   // 表头 / 分组行 / 隐藏字段还原条 / 属性菜单 / 批量选择（事件委托，重渲染后仍生效）
@@ -2542,7 +2743,7 @@
     if (un) {
       var v0 = currentView();
       v0.hidden = v0.hidden.filter(function (k) { return k !== un.dataset.unhide; });
-      bumpView(v0);
+      bumpView(v0, "还原隐藏列");
       renderAll(); return;
     }
     var act = e.target.closest && e.target.closest("#ethpop [data-thact]");
@@ -2551,7 +2752,7 @@
     if (th) { cycleSort(th.dataset.key); return; }
     closeThMenu();
   });
-  document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeThMenu(); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") { closeThMenu(); closeLedger(); } });
   function renderAsList(rs) {
     return rs.map(function (r) {
       return '<div class="erow" data-peek="' + r.id + '"' + (refFocus && r.turn === refFocus ? ' style="box-shadow:inset 0 0 0 2px var(--accent)"' : "") + '>' + pill(r.type) + '<span class="nm">' + humanName(r) + '</span>' +
@@ -2808,12 +3009,25 @@
           return '<div class="pkev"><i style="background:#C9861C"></i>第 ' + (r.reprop || 2) + ' 次提：接「' + esc(o ? o.id : r.supersedes) + '」' + note + '</div>';
         })() : "") +
         '<div class="pkev"><i></i>创建 · ' + esc(r.src || "—") + ' · ' + esc(r.time || "") + '</div>' +
-        (r.decides && r.decides.length ? r.decides : (r.decided ? [r.decided] : [])).map(function (d, di, arr) {
-          return '<div class="pkev"><i style="background:' + (d.act === "reject" ? "#C2413B" : "#1F9D84") + '"></i>' +
-            (arr.length > 1 ? "第 " + (di + 1) + " 次 · " : "") + esc(d.by || "人") + " " + (ACT_LABEL[d.act] || d.act || "") +
-            " · " + esc((d.d ? d.d + " " : "") + (d.at || "")) + (d.via ? " · via=" + esc(d.via) : "") +
-            (d.note ? " · 「" + esc(d.note) + "」" : "") + '</div>';
-        }).join("") +
+        (function () {   // R10-B1：裁定序号只数「裁定动作」（系统链事件不占编号——首批不再显示「第 2 次」）
+          var hist = (r.decides && r.decides.length ? r.decides : (r.decided ? [r.decided] : []));
+          var decTotal = hist.filter(function (x) { return DECISION_ACTS.indexOf(x.act) >= 0; }).length;
+          var decN = 0;
+          return hist.map(function (d) {
+            var isDec = DECISION_ACTS.indexOf(d.act) >= 0;
+            if (isDec) decN++;
+            return '<div class="pkev"><i style="background:' + (d.act === "reject" ? "#C2413B" : isDec ? "#1F9D84" : "#B9C2CF") + '"></i>' +
+              (isDec
+                ? (decTotal > 1 ? "第 " + decN + " 次 · " : "")
+                : '<span style="font-size:9.5px;color:var(--faint);border:1px solid var(--line);border-radius:4px;padding:0 4px">链事件</span> ') +
+              esc(d.by || "人") + " " + esc(actText(d.act)) +
+              " · " + esc((d.d ? d.d + " " : "") + (d.at || "")) + (d.via ? " · " + esc(viaText(d.via)) : "") +
+              (d.confirmOf != null ? ' · <span style="color:#2F7FBF">↩ 认证自锁屏提议 #' + d.confirmOf + "</span>" : "") +
+              (d.targetSeq != null ? ' · <span style="color:#8A6FBF">↩ 回看指认 #' + d.targetSeq + "</span>" : "") +
+              (d.batchId ? ' · <span style="color:#5B6B8C">同批</span>' : "") +
+              (d.note ? " · 「" + esc(d.note) + "」" : "") + '</div>';
+          }).join("");
+        })() +
         '<div class="pkev"><i></i>rev ' + (r.rev || 1) + '</div></div>';
     box.classList.add("on"); box.setAttribute("aria-hidden", "false");
     if (ov) ov.classList.add("on");
@@ -3078,15 +3292,23 @@
   });
 
   /* ═══ 信任预算：每个 agent 每天可不经你点头自动落实几条（耗尽降回 p：只能提议）═══ */
-  var TRUST0 = {
-    "steward": { max: 10, used: 3 }, "copilot": { max: 10, used: 6 },
-    "pi 巡检": { max: 3, used: 1 }, "codex": { max: 5, used: 5 },
-    "定时任务": { max: 10, used: 0 }, "我": { max: 0, used: 0 }
-  };
+  var TRUST0 = (function () {   // R10-B2：used 改从 log 推导（今日预算不再是终身计数）——种子消费以 seed 标记的数据诚实记录呈现
+    var d = isoDay();
+    function seed(n) { var a = []; for (var i = 0; i < n; i++) a.push({ d: d, seed: true }); return a; }
+    return {
+      "steward": { max: 10, used: 3, log: seed(3) }, "copilot": { max: 10, used: 6, log: seed(6) },
+      "pi 巡检": { max: 3, used: 1, log: seed(1) }, "codex": { max: 5, used: 5, log: seed(5) },
+      "定时任务": { max: 10, used: 0, log: [] }, "我": { max: 0, used: 0, log: [] }
+    };
+  })();
   var TRUST = JSON.parse(JSON.stringify(TRUST0));
+  function usedToday(b) {   // 真相在 log：只数今天的消费条（无 kind 的才是消费；add/repricing 是额度调整）——跨天自动回零
+    return (b.log || []).filter(function (l) { return !l.kind && l.d === isoDay(); }).length;
+  }
   function budgetOf(src) {
     // 懒授予默认 max:10 = 授权的创建没有授权记录（账本师 P1）——新 agent 默认 0 额度，加额必须走 +3（留痕）
     if (!TRUST[src]) TRUST[src] = { max: 0, used: 0, log: [] };
+    TRUST[src].used = usedToday(TRUST[src]);   // used 降为缓存：日界由 log 推导（时间师 P1）
     return TRUST[src];
   }
   // agent 用信任预算自动批：同一条 runAction 路径，只换 by/via（审计链写清谁代批、凭什么）
@@ -3103,8 +3325,8 @@
     var wrote = runAction(rec.id, "approve", rec.rev, { by: "agent:" + (rec.src || "未知"), via: "trust_budget" });
     if (!wrote) { notify("这条它批不了（没有「同意」这个动作或记录已变）——额度没扣", "info"); return; }
     // 扣费只在落库成功后：先扣后写会在失败时账目与链条目失去一一对应（账本师 P1）
-    b.used++;
-    b.log = b.log || []; b.log.push({ id: rec.id, d: isoDay(), at: Date.now() });   // 预算消费审计：谁吃了哪条、哪天
+    b.log = b.log || []; b.log.push({ id: rec.id, d: isoDay(), at: APP.now() });   // 预算消费凭据（审计日志）；used 由 log 推导
+    b.used = usedToday(b);
     notify("「" + (rec.src || "它") + "」用今日额度自动同意了 1 条（剩 " + (b.max - b.used) + " 条）" +
       (b.used >= b.max ? " · 额度用完了，之后只能提议" : ""), "info");
     renderAll();
@@ -3145,14 +3367,14 @@
   var er = document.getElementById("ereset");
   if (er) er.addEventListener("click", function () {
     // 重置 = 新链但旧链保留：先落一条 reset 断点条目（账本师：用重置掉链子会留下证据）
-    pushEntry({ recId: "__reset", act: "reset", by: "人", ts: Date.now(), prevChainHead: ledgerHead() });
+    pushEntry({ recId: "__reset", act: "reset", by: "人", ts: APP.now(), prevChainHead: ledgerHead() });
     RECORDS = JSON.parse(JSON.stringify(RECORDS0));
     ensureDerived(RECORDS);   // 兴安兜底：任何字段缺失都补默认值
     SCHEMA = JSON.parse(JSON.stringify(SCHEMA0));
     VIEWS = JSON.parse(JSON.stringify(VIEWS0));
     curView = "v-all"; curType = "table"; agentSeq = 0;   // msgSeq 不归零：同 id 复用会让旧回执定时器误杀新记录（混沌师坏案例②）
     flashId = null; refFocus = null; clearNotice();
-    selectedIds = {}; lastSelIndex = -1; closeEditor();
+    selectedIds = {}; lastSelIndex = -1; closeEditor(); collapsedGroups = {};   // R10-B4：折叠组态一并清（一致性师转 R9 待办）
     TRUST = JSON.parse(JSON.stringify(TRUST0));
     faceFilterSrc = null; kbdRowId = null;
     var dec = document.getElementById("edecide"); if (dec) dec.hidden = true;
@@ -3160,7 +3382,8 @@
     var rvel = document.getElementById("ereview"); if (rvel) rvel.hidden = true;
     reviewQueue = []; reviewIdx = 0;
     voicePending = null; renderVoiceBar();
-    APP.skew = 0; offerConfirm = null;   // 锁屏时钟归零（R9-B4）
+    APP.skew = 0; offerConfirm = null;   // 锁屏时钟归零（R9-B4）——归零也是时钟事件，进链留证据
+    pushEntry({ recId: "__clock", act: "clock_skew", by: "system", via: "reset", note: "重置：虚拟时钟归零（新一轮从真实时间开始）" });
     var ob = document.getElementById("eofferbar"); if (ob) { ob.classList.remove("on"); ob.innerHTML = ""; }
     renderSchema();   // schema 还原后重算视图可用性（虚线/实线跟随）
     renderViewChips(); renderTypeChips(); renderAll();
@@ -3168,6 +3391,17 @@
 
   // 模拟并发写：随机把一条 pending 记录的 rev +1，且不刷新视图 →
   // 当前渲染的按钮还带着旧 rev，点下去就会撞上「记录已变更」的 baseRev 检测
+  var elb = document.getElementById("eledgerbtn");
+  if (elb) elb.addEventListener("click", function () { if (ledgerOpen) closeLedger(); else openLedger(); });
+  var elx = document.getElementById("eledgerx");
+  if (elx) elx.addEventListener("click", closeLedger);
+  var elov = document.getElementById("eledgerov");
+  if (elov) elov.addEventListener("click", closeLedger);
+  var etamp = document.getElementById("etamper");
+  if (etamp) etamp.addEventListener("click", startTamperDemo);
+  document.addEventListener("click", function (e) {
+    if (e.target && e.target.id === "erestoretamper") { restoreTamperDemo(); e.stopPropagation(); }
+  });
   var ebump = document.getElementById("ebump");
   if (ebump) ebump.addEventListener("click", function () {
     var pool = RECORDS.filter(function (r) { return r.status === "pending"; });
@@ -3190,7 +3424,7 @@
     notify("schema 加字段 start → 时间线视图前置满足，由虚线变实线（且表格自动多一列）", "info");
   });
   /* ═══ 决断时刻：全屏单卡，一次一条，键盘节奏（开始决断 → 逐条过 → 终局即庆祝态）═══ */
-  var decideQueue = [], decideIdx = 0, decideStartAt = 0;
+  var decideQueue = [], decideIdx = 0, decideStartAt = 0, decideRev = 1;   // decideRev = 渲染时捕获的 rev（键盘与鼠标同基准）
   var lastDecideSummary = "";     // 上一轮决断的摘要（留在待批视图的 note 里，不只闪 4.5s）
   // 决断仪式日志：只存「本轮规模 + 耗时」，做同规模对比（不做天数 streak——断签对 ADHD 是惩罚）
   var DECIDE_LOG_KEY = "msghub.decideLog";
@@ -3230,6 +3464,7 @@
     if (!card) return;
     var rec = currentDecide();
     if (!rec) { finishDecide(true); return; }
+    decideRev = (typeof rec.rev === "number" ? rec.rev : 1);   // 键鼠同基准：键盘分支传「看见的那个 rev」
     var acts = actionsFor(rec);
     var gates = RECORDS.filter(function (r) { return r.type === "gate" && r.status === "pending"; });
     var prog = Math.min(decideIdx + 1, decideQueue.length);
@@ -3310,7 +3545,7 @@
       notify("这条没有「" + (ACT_LABEL[key] || key) + "」", "info");
       return;
     }
-    var wrote = runAction(rec.id, key, baseRev === undefined ? rec.rev : baseRev, { via: "decide", note: note || undefined });   // 同一条路径：rev 冲突 / 幂等 / 审计链都在
+    var wrote = runAction(rec.id, key, baseRev === undefined ? rec.rev : baseRev, { via: "decide", note: note || undefined, viewId: currentView().id });   // 同一条路径：rev 冲突 / 幂等 / 审计链都在
     if (!wrote) { renderDecide(); return; }   // 冲突/幂等：卡片刷新带新 rev，留在原卡重看，不推进
     decideIdx++;
     renderDecide();
@@ -3335,7 +3570,7 @@
     if (e.key === "Enter" || e.key === "1") {
       var rec = currentDecide(); if (!rec) return;
       var first = actionsFor(rec).filter(function (a) { return a.effect; })[0] || actionsFor(rec)[0];
-      if (first) decideAct(first.key);
+      if (first) decideAct(first.key, decideRev);
       e.preventDefault(); return;
     }
     if (e.key === "n" || e.key === "2") { decideAct("reject"); e.preventDefault(); return; }
@@ -3408,8 +3643,7 @@
     // 回看裁定也进 decides 链（谁回看的、何时、指认哪条）——审计链=裁定链+回看链，不破例；
     // 走单一提交闸（R9-B2），targetSeq 链回被指认的 trust_budget/voice 条目
     commit(rec, "review_" + verdict, { by: "人", targetSeq: tb ? tb.seq : undefined, setDecided: false });
-    if (tb) { tb.review = verdict; if (verdict === "bad") tb.reviewAt = isoDay(); }   // 兼容缓存；真相是上面的 review 链条目
-    if (tb && verdict === "bad") badTargets.push({ rec: rec, entry: tb });
+    if (tb && verdict === "bad") badTargets.push({ rec: rec, entry: tb });   // R10-B4：tb.review/tb.reviewAt 死代码已删（可视化师 P2）——真相只在 review 链条目 + reviewedSeq/firstUnreviewed 推导
     rec.rev = (typeof rec.rev === "number" ? rec.rev : 1) + 1;
     reviewIdx++;
     renderReview();
@@ -3459,6 +3693,12 @@
   function renderVoiceBar() {
     var el = document.getElementById("evoicebar"); if (!el) return;
     if (!voicePending) { el.classList.remove("on"); el.innerHTML = ""; return; }
+    // R10-B2：识别意图会过期（时间师 P2）——不确认不作数，超时作废且明说没落笔
+    if (voicePending.at && APP.now() - voicePending.at > VOICE_TTL) {
+      voicePending = null; el.classList.remove("on"); el.innerHTML = "";
+      notify("语音确认超时没回应——没落笔，要批再说一次", "info");
+      return;
+    }
     var rec = RECORDS.filter(function (r) { return r.id === voicePending.recId; })[0];
     if (!rec) { voicePending = null; el.classList.remove("on"); return; }
     var a = actionDef(rec.type, voicePending.act);
@@ -3476,16 +3716,16 @@
     if (!rec) { notify("先选一条记录（点行或 j/k）——语音批不能盲批", "warn"); return; }
     var a = actionsFor(rec)[0];
     if (!a) { notify("这条没有可批的动作", "info"); return; }
-    voicePending = { recId: rec.id, act: a.key };
+    voicePending = { recId: rec.id, act: a.key, at: APP.now(), rev: seenRev(rec) };
     renderVoiceBar();
   });
   document.addEventListener("click", function (e) {
     var ok = e.target.closest && e.target.closest("[data-voice-ok]");
     if (ok && voicePending) {
       var rec = RECORDS.filter(function (r) { return r.id === voicePending.recId; })[0];
-      var act = voicePending.act;
+      var act = voicePending.act, vrev = voicePending.rev;
       voicePending = null;
-      if (rec) runAction(rec.id, act, rec.rev, { via: "voice", confidence: 0.78 });
+      if (rec) runAction(rec.id, act, vrev, { via: "voice", confidence: 0.78 });
       renderVoiceBar();
       return;
     }
@@ -3504,8 +3744,8 @@
 
   /* ═══ ★锁屏只递话不落笔（R9-B4）：锁屏「同意」= 会过期的待认证提议（复用 p-scope 语义）
      口袋误触/他人持机只制造一条会过期的提议，不是一次裁定；进 App 过认证才落笔。 ═══ */
-  var APP = { skew: 0, now: function () { return Date.now() + this.skew; } };   // 时钟缝：演示/测试可拨快（禁 setTimeout 伪造时间）
   var OFFER_TTL = 5 * 60 * 1000;
+  var VOICE_TTL = 60 * 1000;   // 语音确认条 60 秒不回应即作废（不落笔；禁凭默认沉默成裁定）
   var offerSeq = 0, offerConfirm = null;
   function pendingOffers() {
     return RECORDS.filter(function (r) { return r._offer && r.status === "pending"; });
@@ -3516,11 +3756,10 @@
     var changed = false;
     pendingOffers().forEach(function (r) {
       if (!offerExpired(r)) return;
-      r.status = "read";
-      if (!(r.decides || []).some(function (d) { return d.act === "offer_expired"; })) {
-        commit(r, "offer_expired", { by: "system", via: "ttl", setDecided: false });
-        changed = true;
-      }
+      // 顺序：先落链证据，再改状态（时钟师 P2）——commit 若抛错不会留下「状态已变而链无据」
+      var logged = (r.decides || []).some(function (d) { return d.act === "offer_expired"; });
+      if (!logged) { commit(r, "offer_expired", { by: "system", via: "ttl", setDecided: false }); changed = true; }
+      if (r.status !== "read") r.status = "read";
     });
     return changed;
   }
@@ -3565,7 +3804,9 @@
     var tgt = kbdRowId ? RECORDS.filter(function (r) { return r.id === kbdRowId && !r._offer; })[0] : null;
     if (!tgt) tgt = RECORDS.filter(function (r) { return r.status === "pending" && r.type === "proposal" && !r._offer; })[0];
     if (!tgt) { notify("没有可放行的待批提议", "info"); return; }
-    var actKey = (actionsFor(tgt)[0] || {}).key || "approve";
+    // R10-B3：提议内容固化在创建时（订阅师 P1）——不再取 actionsFor(tgt)[0]（会随人此刻打开的视图白名单漂移），
+    // 锁屏提议语义固定为「同意」：读全量 ACTIONS 里第一个有副作用的动作，与视图无关
+    var actKey = ((ACTIONS[tgt.type] || []).filter(function (a) { return a.effect; })[0] || {}).key || "approve";
     var nm = String(tgt.name || tgt.id).replace(/^[^\w一-龥]+/, "").slice(0, 18);
     var rec = { id: "pc" + (++offerSeq) + "-" + Date.now(), name: "📱 锁屏提议 · " + (ACT_LABEL[actKey] || actKey) + "「" + nm + "」",
       type: "proposal", src: "锁屏", status: "pending", time: "刚刚", date: isoDay(),
@@ -3581,9 +3822,11 @@
   var efast = document.getElementById("efast");
   if (efast) efast.addEventListener("click", function () {
     APP.skew += OFFER_TTL + 1000;
+    // 时钟事件溯源（时钟师★）：拨快本身进链——「时间被谁拨过」是可审计事实，不是隐式全局副作用
+    pushEntry({ recId: "__clock", act: "clock_skew", by: "人", via: "efast", note: "+" + Math.round((OFFER_TTL + 1000) / 60000) + " 分钟（演示时间流逝，不是伪造数据）" });
     var changed = settleOffers();
-    renderAll();
     notify(changed ? "时钟拨快 5 分钟：锁屏提议已过期（目标记录零改动）" : "时钟拨快 5 分钟", "info");
+    renderAll();   // 重绘放在 notify 之后：语音条超时这类「更要紧」的提示可以覆盖它
   });
   document.addEventListener("click", function (e) {
     var c = e.target.closest && e.target.closest("[data-offer-confirm]");
@@ -3603,6 +3846,14 @@
   /* ═══ 键盘流：j/k 游标 · Enter 详情 · y/n 批/拒 · x 选中 · ? 小抄 ═══ */
   // 游标是「看得见的键盘位置」，不是选中：点行后 Enter 看详情，y/n 直接裁定（Gmail 流）
   var kbdRowId = null;
+  // R10-B2：乐观锁基准取「用户看见的 rev」（DOM 按钮上的 data-rev），不是调用时刻的 rec.rev——
+  // 键盘/语音/palette 与鼠标同规（混沌师 P2：六处键鼠语义分叉的收口）；无可见按钮的视图退回当前 rev（本视图没渲染过旧版本）
+  function seenRev(rec) {
+    if (!rec) return undefined;
+    var sel = '[data-rec="' + rec.id + '"][data-rev]';
+    var el = document.querySelector("#evsolobody " + sel) || document.querySelector("#eviews " + sel);
+    return el ? Number(el.dataset.rev) : rec.rev;
+  }
   function kbdTargets() {
     var all = Array.prototype.slice.call(document.querySelectorAll("#evsolobody [data-peek], #eviews [data-peek]"));
     // 只认可见行：隐藏的三投影片（#eviews 在单视图下 hidden）仍在 DOM 里，不能参与游标
@@ -3635,7 +3886,7 @@
       notify("「" + (ACT_LABEL[key] || key) + "」不适用于这条（" + typeLabel(rec.type) + "）", "info");
       return;
     }
-    runAction(rec.id, key, rec.rev, { via: "keyboard" });
+    runAction(rec.id, key, seenRev(rec), { via: "keyboard", viewId: currentView().id });
   }
   function toggleKbdHelp() {
     var h = document.getElementById("ekbdhelp");
@@ -3691,6 +3942,7 @@
     var out = [], target = null;
     // 动作只绑游标记录（j/k 或点行选中）——无游标不出动作项，兑现「不盲批」；不再回退到首条 pending（语音/锁屏入口会放大这条静默误批路径）
     if (kbdRowId) target = RECORDS.filter(function (r) { return r.id === kbdRowId; })[0];
+    var targetRev = target ? seenRev(target) : undefined;   // R10-B2：面板打开/重建时捕获「看见的 rev」
     // 1) 记录：人话层跟档位走（简单档 humanName，数据档原名）
     RECORDS.forEach(function (r) {
       out.push({ kind: "记录", label: MODE === "simple" ? humanName(r) : String(r.name || ""),
@@ -3701,7 +3953,7 @@
     // 2) 动作：永远绑游标记录（无目标时不出动作项，不盲批——与 y/n 失败提示同一诚实口径）
     if (target) actionsFor(target).forEach(function (a) {
       out.push({ kind: "动作", label: actLabel(a), sub: MODE === "simple" ? humanName(target) : String(target.name || ""), kw: a.key,
-        run: function () { closePalette(); runAction(target.id, a.key, target.rev, { via: "palette" }); } });
+        run: function () { closePalette(); runAction(target.id, a.key, targetRev, { via: "palette", viewId: currentView().id }); } });
     });
     // 3) 视图（数据档）与全局命令；简单档词条收窄：不出现视图/schema/重置这些技术面
     if (MODE === "data") VIEWS.forEach(function (v) {

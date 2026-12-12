@@ -759,3 +759,94 @@ R2 三个实施 worker 全部 30 分钟超时，但**分块落盘纪律三次都
 - 回到 B2 前：`node snap.mjs --restore 27`
 - 回到 B1 前：`node snap.mjs --restore 26`
 - 回到 R8：`node snap.mjs --restore 26`
+
+## R10 · 三新角色审查（2026-12-13）
+
+**角色（并行三子代理，只读，原文见 `~/.pi/agent/sessions/--E--code-snorkeling--/subagent-artifacts/b20668c9*(时钟) 与 879ffaaf*(可视化) 与 dc5de780*(订阅分发)_reviewer_output.md`）**
+
+| 角色 | 立场 | 核心贡献 |
+|---|---|---|
+| 分布式系统时钟与时间语义架构师 | 时钟/TTL/事件排序 | skew 单调+过期 latch 已正确；但**账本 ts 不过 APP.now 时钟缝**（#efast 拨 5 分钟后 offer_expired 条目与 offer 条目同一分钟，链上 TTL 零证据）+ **「今日」预算无日界**（b.used 终身计数，log 里明明有 d:isoDay）+ 键鼠 rev 分叉实证六处传调用时刻 rev |
+| 可观测性与审计可视化设计师 | 链呈现/信任界面 | **LEDGER 全文件零 UI 出口**（用户感知不到链在保护他）+ 浮层历史「第 N 次」把 created/offer/review 系统条目计入编号 + ACT_LABEL/via 裸英文码 + ebump 反用前置警告：**rev 不进 canonEntry，篡改 rev 永远抓不到——演示必须改 canonical 字段+快照还原** |
+| 发布订阅与消息分发架构师 | 订阅契约/投递语义 | 「bumpView 已就绪只差接 commit()」**不成立**：commit 强依赖记录对象，需独立 `commitView`；vrev 语义混装（纯呈现变更 +1、结果集变化 0 次）需 defRev/headSeq 双水位；**白名单是纯呈现层过滤，runAction 不校验**——直调路径（回执/预算/认证落笔）全无视，且锁屏默认动作取 actionsFor[0] 随视图漂移 |
+
+### 三方共同裂缝（R10 实施队列）
+
+| # | 问题 | 提出者 | 落点 |
+|---|---|---|---|
+| P1 | **链零 UI 出口**：LEDGER/verifyLedger 只有 probe 消费；徽标「链 ✓ N 条」+ 审计抽屉（epoch 分节/链回呈现/batchId 组），断点三态不误读（绿/琥珀+单点聚焦/演示徽标，禁「错误/损坏」措辞） | 可视化 1 | B1 |
+| P1 | **浮层历史说错话**：「第 N 次」按 decides 全量下标计数——#eagent 创建的记录首批即「第 2 次」；编号只数 DECISION_ACTS∩effect，系统条目灰色「链事件」 | 可视化 2 | B1 |
+| P1 | **ACT_LABEL 缺系统 act / via 裸码**：review_ok/created/offer 系/offer_expired/resolved_externally/regret_seen 全裸英文；via=pending_confirm 同样裸码——补全映射，浮层与抽屉共用同一显示出口 | 可视化 3 | B1 |
+| P1 | **账本 ts 不过时钟缝**：pushEntry/commit 用 Date.now() 墙钟 + e.at=nowHM() 墙钟双源，而 offer TTL 用 APP.now()——拨快 5 分钟链上零证据；修法：ts 默认 APP.now()，at 由 ts 派生 | 时钟 1 | B2 |
+| P1 | **「今日」预算无日界**：b.used 只增不清零跨天失真；used 改从 log（已存 d:isoDay）推导，doneToday 只看今天 | 时钟 2 | B2 |
+| P1 | **视图变更进链的契约形状**：独立 `commitView(view, act)` 直调 pushEntry（recId="view:"+id），条目带 viewId/fromRev/toRev + headSeq 双水位（vrev 只管定义、记录进出靠链 seq）；视图删除出墓碑条目（现 VIEWS.filter 是唯一完全绕过契约的写路径） | 订阅 1 | B3 |
+| P1 | **白名单下沉 runAction**：现为纯呈现层过滤，直调路径（回执 3071/预算 3104/认证落笔 3562）全无视；锁屏默认动作取 actionsFor(tgt)[0]（3568）、决断 Enter 取第一个 effect 动作（3337）——白名单一改提议内容跟着漂移；修法：动作在创建时固化 + runAction 校验 | 订阅 4 | B3 |
+| P1 | **ebump 反用前置**：rev 不在 canonEntry——篡改 rev 永远抓不到；演示必须改 canonical 字段（act/note/by）+ 深拷贝快照还原（禁「改回原值」）+ 演示期横幅禁其余写入 | 可视化 4 | B4 |
+| P2 | settleOffers 先改 status 后查链（顺序对调）/ voicePending 无 TTL / offerConfirm 无 60s 时效 / 键盘语音预算 palette 六处传调用时刻 rev / offerbar 剩余分钟无在场刷新 / tb.review 死代码 / reset 后 ts 回拨（skew=0）语义 / 「剩 N 分钟」只 render 算 | 时钟+可视化 | B2/B4 |
+| P2 | 回执 runAction false 静默丢弃无 attempts/失败态 / 非决定性动作（reply/open）零审计 / 派发目标与订阅无关 / 批量 denied 并入 skipped | 订阅 | 转 R11 |
+
+### 三方★设想归档（转 R11 候选）
+
+1. **拨快进链·时钟事件溯源**（时钟★）：#efast 改为 commit(null,"clock_skew",{delta}) 进链，每条目 ts（真实）+vts（虚拟）——链重放可重建任意时刻虚拟时钟，未来任何 TTL 免费获得可测试时钟缝
+2. **统一 TTL 谓词层**（时钟★）：offer/voicePending/offerConfirm 收敛 withTTL(kind,ms) + renderAll 开头单一 settleStale()——TTL 完备性由结构保证
+3. **「为什么信它」入口**（可视化★）：决断卡/回看卡角上「看账」按钮跳抽屉高亮本记录链条目——信任证据进决断时刻
+4. **订阅即投影**（订阅★）：session={viewId,atRev,headSeq} + getViewDelta() 一次返回定义变化+进出记录；删视图=墓碑→session 惰性失效（复用 offer_expired 套路）
+5. **denied_by_view 解释层**（订阅★）：被白名单挡掉的动作出可查询的「为什么这里没这个按钮」记录——与「拒因即数据」同构
+
+### R10 实施（2026-12-13）
+
+主 agent 亲自写，分四块独立 probe + snap（v031-v034）。审查节见上。
+
+### B2（v032）时钟与账本时间诚实
+
+- **账本 ts 走 APP.now() 时钟缝**（时钟师 P1）：`APP` 定义提前到 LEDGER 之前；`pushEntry` 缺省 ts = `APP.now()`；`commit` 的 ts 同步；**`at` 由 ts 派生**（`nowHM(ts)` 支持传参）——消掉「at 走墙钟 / d 由 ts」的双源漂移。判据：链上每条 `e.at === nowHM(e.ts) && e.d === isoDay(e.ts)`
+- **拨快进链（时钟师★）**：`#efast` 追加 `act:"clock_skew"` 条目（by=人 / via=efast / note 说明是演示不是伪造数据）；`reset` 把 skew 归零也是时钟事件，进链留证据——**「时间被谁拨过」成为可审计事实**。判据：#efast 后 `offer_expired.ts − offer.ts ≥ 5 分钟`（v031 之前两者同分钟，TTL 零证据）
+- **今日预算日界**（时钟师 P1）：`TRUST0` 改为持有 seed 日志（数据诚实的种子消费）；`used` 降为缓存，由 `usedToday(b)` 从 `log` 推导（`d === isoDay()`；add/repricing 是额度调整不算消费）——跨天自动回零。`doneToday()` 同样只看 `decided.d === isoDay()`
+- **语音确认条 TTL**（时钟师 P2）：`voicePending.at = APP.now()`，`renderVoiceBar` 惰性判定 >60s 作废并明说「没落笔，要批再说一次」；`renderVoiceBar()` 接进 `renderAll`（不再只在点击时算）
+- **settleOffers 顺序**（时钟师 P2）：先 commit 落链再改 status——commit 若抛错不出现「状态已变而链无据」
+- **键鼠/语音/palette 同 rev 基准**（混沌师 P2 六处分叉收口）：新增 `seenRev(rec)` 读 DOM 按钮上的 `data-rev`（用户看见的版本）；`kbdAct`/`voice`/`palette`（面板重建时捕获）/决断卡（`renderDecide` 缓存 `decideRev`，Enter 分支传它）全部改用它。判据：并发写后按 y / 按 Enter → 都撞「记录已变更」，不落笔
+- **probe 断言改造（说明理由）**：[12]「过滤后不含其他 agent」原先是靠庆祝文案里恰含 "steward" 通过的（注入 r1=done 后 steward 无待批 → 空态）；`doneToday` 日界修复后空态变诚实，断言暴露为测巧合 → 注入目标改 r7（r1 保持待批，过滤视图真有内容）；[12] 额度耗尽注入由「裸改 used=max」改为「按 b.log 播种今天的消费」（used 已从 log 推导，裸改 used 不再是诚实手段）；[24] reset 断点断言 +2（reset + clock_skew 两条）
+- probe [29] 10 项
+
+### B3（v033）视图即记录 + 白名单下沉
+
+- **`commitView(view, act, note, opts)` 独立入链**（订阅师 P1：commit 强依赖记录对象，视图传进去会凭空长出 decides/decided 变伪记录）：`recId:"view:"+id`，canonEntry 扩展 `viewId/fromRev/toRev` 三字段（in-memory 链每次载入重建，扩展安全）；**双水位**：vrev 只管定义（fromRev→toRev），记录进出靠链 seq——订阅 `{viewId, atRev}` 的 agent 拿链 seq 对账「视图里多了/少了哪几条」
+- **bumpView 全部接线进链**：10 处调用点全部带人话理由（表头排序/保存视图/切换渲染形态/按类型筛选/快速加条件/表头菜单加筛选/隐藏列/还原隐藏列/编辑器改条件）——视图定义变更成为可审计事实；「视图即订阅」（R8 契约师★）的落地前置就位
+- **视图删除 = 墓碑条目**：`view_deleted` 进链（原 `VIEWS.filter` 是唯一完全绕过视图契约的写路径）；订阅者看到即知镜头没了，不是静默冻结
+- **白名单下沉 `runAction`**（订阅师 P1）：`opts.viewId` = 经该视图发起——白名单不再只是按钮过滤；click/reason_chip/bulk/decide/keyboard/palette 六个用户通道传 viewId，机器通道（回执/预算/锁屏认证）不传不受视图契约约束。决断卡 Enter 取可见按钮第一个（与卡面一致，无语义分叉，EVOLUTION 记录此裁定）
+- **锁屏提议内容固化**（订阅师：提议内容随视图漂移）：`actionsFor(tgt)[0]` 改为读全量 `ACTIONS[tgt.type]` 第一个有副作用的动作——白名单一改提议不再跟着人此刻打开的视图变
+- **批量 denied 单独计数**（订阅师 P2）：「N 条本视图不允许」与「不适用或已处理」分开说；**保存视图校验白名单拼错**：未知 key 提示并剔除，静默变只读与「有意只读」可区分（type-qualified key 的跨类型歧义记为已知限制，见 R11 候选）
+- probe [30] 9 项（含抽屉视图条目说人话回归）
+
+### B4（v034）链外写演示 + 呈现收口
+
+- **★链外写演示**（混沌★/可视化师 P1）：`#etamper` → 深拷贝改前快照 → 改**canonical 字段**（note 进哈希；可视化师实锤 rev 不在 canonEntry，改它永远抓不到）→ 徽标变琥珀「⛓ 链 ⚠ N」+ 抽屉自动打开、断点行单点高亮、前后条目正常展示；顶部横幅明说**「不是系统坏了：这条被链外改过，链本身完好」**（禁「错误/损坏」措辞，ADHD 不误读）
+- **演示期写闸**：`commit`/`runAction` 在演示态拒绝写入并提示「先还原」——演示不污染真实链；`[从快照还原]` 在断点横幅里，**整体恢复快照对象**（不是「把值改回去」的伪装），还原后自校验恢复、写闸解除
+- **浮层历史链回呈现**（可视化师 P2）：`↩ 认证自锁屏提议 #N`（confirmOf）/`↩ 回看指认 #N`（targetSeq）/`同批`（batchId）——链回关系在记录详情里可读，不用翻抽屉
+- **tb.review / tb.reviewAt 死代码删除**（可视化师 P2）：真相只留 review 链条目 + targetSeq 推导；`probe [15]` 两处断言同步改为「review_ok/bad 条目 targetSeq 指认 + 无链外字段」
+- **reset 清 collapsedGroups**（一致性师转 R9 待办）
+- probe [31] 6 项
+
+### R10 判据
+
+- `node probe.mjs` **247/247 全绿**（211 → 247，+36：[28]×10 + [29]×10 + [30]×9 + [31]×6 + [12]/[15]/[24] 语义改造 1 项净增）；`node --check` 抽出的 script 每次 edit 后通过
+- 截图目测：链徽标（绿/琥珀）+ 抽屉（epoch 分节/断点单点高亮/还原按钮/链回标签）；浮层历史链回；手机 390×844 触屏断点横幅换行可触、还原按钮可达；无 pageerror
+- 每次 commit 后 `verifyLedger()` 在 [24][28][30][31] 断言——篡改与还原都如实反映
+
+### R10 未落（转 R11 候选）
+
+- 投递语义（订阅师 P1）：回执 runAction false 静默丢弃无 attempts/失败态、`_msg.delivery` 状态机、dedupeKey 扫 LEDGER 去重；非决定性动作（reply/open）零审计条目
+- audience 仍是死键（订阅师 P1）：无写面/无消费者/无身份校验——「仅自己」的自己在派发路径不存在；★订阅即投影 `session={viewId,atRev,headSeq}` + `getViewDelta()` 未实现
+- 白名单 type-qualified key（`proposal:approve`）跨类型歧义：`open` 在 note/memory/run/sheet 同键异义——目前只做保存时拼错校验，语义层面未拆
+- 派发目标与订阅无关（预算自动批取全库第一条 pending，不受 audience/视图约束）
+- 决断卡进度双色条改「已回看驱动」语义（量化师 R7，仍未动）
+- offerConfirm 无 60s 时效 / offerbar 剩余分钟只在 render 时算（在场信号驱动刷新未做）
+- ★「为什么信它」入口（决断卡/回看卡角上「看账」按钮跳抽屉高亮本记录）、★denied_by_view 解释层、★统一 TTL 谓词层（withTTL + settleStale）
+
+### 回滚版本号
+
+- 回到 B4 前：`node snap.mjs --restore 33`
+- 回到 B3 前：`node snap.mjs --restore 32`
+- 回到 B2 前：`node snap.mjs --restore 31`
+- 回到 B1 前：`node snap.mjs --restore 30`
+- 回到 R9：`node snap.mjs --restore 30`

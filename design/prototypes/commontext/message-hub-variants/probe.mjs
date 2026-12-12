@@ -201,12 +201,12 @@ await p.click('#esimpseg button[data-sv="faces"]'); await p.waitForTimeout(150);
 ok("每个 agent 脸都有预算条（人没有）", (await n(".face .fbudget")) === (await n(".face")) - 1, `${await n(".face .fbudget")}/${await n(".face")}`);
 const faceTxt2 = (await p.textContent(".faces")).replace(/\s+/g, " ");
 ok("预算文案 = 今日自动批 used/max", /今日自动批\s*\d+\/\d+/.test(faceTxt2), faceTxt2.slice(0, 40));
-await p.evaluate(() => { const r = RECORDS.find(x => x.id === "r1"); r.status = "done"; r.decided = { by: "人", at: "09:10", act: "approve" }; renderAll(); });
+await p.evaluate(() => { const r = RECORDS.find(x => x.id === "r7"); r.status = "done"; r.decided = { by: "人", at: "09:10", act: "approve", d: isoDay() }; renderAll(); });   // R10-B2：注入 r7（非待批）——r1 保持待批，点脸过滤才有内容可看（v031 的「通过」是庆祝文案巧合）
 ok("判断质量信号（你批过它 1/1）", (await p.textContent(".faces")).includes("你批过它 1/1"));
 await p.click('.face[data-face="steward"]'); await p.waitForTimeout(180);
 ok("点脸 → 只看该 agent 的待办", (await p.textContent("#evsolonote")).includes("只看 steward"));
 const filTxt = (await p.textContent("#evsolobody")).replace(/\s+/g, " ");
-ok("过滤后不含其他 agent", filTxt.includes("steward") && !filTxt.includes("copilot"), filTxt.slice(0, 40));
+ok("过滤后含该 agent 且不含其他 agent", filTxt.includes("steward") && !filTxt.includes("copilot"), filTxt.slice(0, 40));
 await p.click("#eclearsrc"); await p.waitForTimeout(150);
 ok("× 取消脸部过滤", !(await p.textContent("#evsolonote")).includes("只看"));
 await p.click("#emode-data"); await p.waitForTimeout(150);
@@ -219,7 +219,7 @@ const tb = await p.evaluate(() => {
 ok("预算自动批：审计写 agent:steward + via=trust_budget", !!tb && tb.by === "agent:steward" && tb.via === "trust_budget" && tb.act === "approve", JSON.stringify(tb));
 ok("预算 used 自增 3→4", !!tb && tb.used === 4, tb && tb.used);
 ok("回执说明剩余额度", (await p.textContent("#enotice")).includes("剩 6 条"), (await p.textContent("#enotice")).slice(0, 40));
-await p.evaluate(() => { Object.keys(TRUST).forEach(k => { TRUST[k].used = TRUST[k].max; }); renderAll(); });
+await p.evaluate(() => { const d = isoDay(); Object.keys(TRUST).forEach(k => { const b = TRUST[k]; b.log = b.log || []; while (b.log.filter(l => !l.kind && l.d === d).length < b.max) b.log.push({ d: d, at: Date.now() }); }); renderAll(); });   // R10-B2：额度耗尽改为数据诚实的 log 播种（used 已从 log 推导，裸改 used 无效）
 const pendX = await num("#epending");
 await p.click("#etrust"); await p.waitForTimeout(250);
 ok("额度耗尽 → 不再自动批（降回只能提议）", (await num("#epending")) === pendX && (await p.textContent("#enotice")).includes("额度用完"));
@@ -484,9 +484,11 @@ ok("回看卡打开（全屏单卡，复用决断卡骨架）", await p.isVisibl
 ok("回看卡显示自动批记录", (await p.textContent("#ereviewcard")).includes("lessons"));
 await p.keyboard.press("Enter"); await p.waitForTimeout(300);   // Enter = 这条值
 ok("标「值」后回看结束", !(await p.isVisible("#ereview")));
-ok("标「值」→ 回看落进 trust_budget 条目，额度不动", await p.evaluate(() => {
+ok("标「值」→ 回看落进链（review_ok 指认 trust_budget 条目，额度不动）", await p.evaluate(() => {
   const r = RECORDS.find(x => x.id === "r1");
-  return r.decides.some(d => d.via === "trust_budget" && d.review === "ok") && TRUST.steward.max === 10;
+  const tb = r.decides.find(d => d.via === "trust_budget");
+  const rv = r.decides.filter(d => d.act === "review_ok");
+  return !!tb && rv.some(d => d.targetSeq === tb.seq) && rv.every(d => d.review === undefined) && TRUST.steward.max === 10;   // R10-B4：tb.review 死代码已删，真相只在 review 链条目
 }));
 ok("回看完 → 庆祝态不再出现回看入口", !(await p.textContent("#evsolobody")).includes("回看它替你定的"));
 // 标「不值」→ 重定价（额度 -1，log 留痕）
@@ -505,10 +507,11 @@ const reprice = await p.evaluate(() => ({
   logged: (TRUST.steward.log || []).some(x => x.kind === "repricing"),
   review: RECORDS.find(x => x.id === "r1").decides.some(d => d.via === "trust_budget" && d.review === "bad"),
   inChain: RECORDS.find(x => x.id === "r1").decides.some(d => d.act === "review_bad"),
+  targetSeq: (function () { const r = RECORDS.find(x => x.id === "r1"); const tb = r.decides.find(d => d.via === "trust_budget"); const rv = r.decides.filter(d => d.act === "review_bad"); return rv.some(d => d.targetSeq === tb.seq); })(),
 }));
 ok("标「不值」→ 额度重定价 10→9（教会系统你的价格，不是惩罚）", reprice.max === 9, JSON.stringify(reprice));
 ok("重定价进 TRUST.log 审计", reprice.logged === true);
-ok("回看裁定落进 decides 链（审计不破例）", reprice.inChain === true && reprice.review === true);
+ok("回看裁定落进 decides 链（targetSeq 指认，不靠链外字段）", reprice.inChain === true && reprice.targetSeq === true && reprice.review === false);
 
 console.log("\n[20] R8-B1：写侧收口 + 盲批删除 + 通道审计 + 指纹计数诚实");
 await p.click("#emode-data"); await p.waitForTimeout(120);
@@ -762,8 +765,8 @@ ok("自解后整链仍自校验通过", res.verify.ok === true);
 // ⑥ reset 不清链：追加 reset 断点，旧链仍可校验
 const ledBefore = await p.evaluate(() => LEDGER.length);
 await p.click("#ereset"); await p.waitForTimeout(200);
-const rst = await p.evaluate(() => ({ n: LEDGER.length, last: LEDGER[LEDGER.length - 1].act, verify: verifyLedger() }));
-ok("reset 追加断点条目不抹旧链", rst.n === ledBefore + 1 && rst.last === "reset", JSON.stringify({ before: ledBefore, after: rst.n, last: rst.last }));
+const rst = await p.evaluate(() => ({ n: LEDGER.length, last: LEDGER[LEDGER.length - 1].act, tail: LEDGER.slice(-3).map(e => e.act), verify: verifyLedger() }));
+ok("reset 追加断点条目不抹旧链（+断点 +时钟归零两条）", rst.n === ledBefore + 2 && rst.last === "clock_skew" && rst.tail[rst.tail.length - 2] === "reset", JSON.stringify({ before: ledBefore, after: rst.n, tail: rst.tail }));
 ok("reset 后旧链仍自校验（重置掩盖裁定会留断链证据）", rst.verify.ok === true);
 // ⑦ 篡改检测：改一条链目 → 自校验抓到；还原后恢复
 const tamper = await p.evaluate(() => {
@@ -912,6 +915,186 @@ const of3 = await p.evaluate(() => {
 ok("过期 → 记 offer_expired 链条目", of3.expired === true && of3.offerStatus === "read", JSON.stringify({ exp: of3.expired, st: of3.offerStatus }));
 ok("过期不落笔（目标记录仍零改动）", of3.targetStatus === "pending" && of3.targetDecided === false, of3.targetStatus);
 ok("过期后条消失 · 链自校验通过", !(await p.isVisible("#eofferbar.on")) && of3.verify.ok === true);
+
+console.log("\n[28] R10-B1：审计链可见性 + 呈现层说真话");
+// ① 徽标：绿 + 数字 = 当前链长度（winbar 常驻，简单档也可见）
+const lb = await p.evaluate(() => {
+  const b = document.getElementById("eledgerbtn");
+  return { cls: b.className, text: b.textContent.replace(/\s+/g, " ").trim(), n: LEDGER.length, ok: verifyLedger().ok };
+});
+ok("链徽标绿且条数 == 链长度", lb.cls.includes("ok") && lb.text.includes(String(lb.n)) && lb.ok === true, JSON.stringify(lb));
+// ② 点开 → 抽屉行数 == 链条数（含 genesis/reset/offer 系全部系统条目）
+await p.click("#eledgerbtn"); await p.waitForTimeout(200);
+ok("抽屉打开且行数 == 链长 − reset 断点（断点渲染成分节标题）", (await p.isVisible("#eledger.on")) &&
+  (await n("#eledgerbody .lrow")) === lb.n - (await p.evaluate(() => LEDGER.filter(e => e.act === "reset").length)),
+  await n("#eledgerbody .lrow"));
+ok("抽屉标题明说自校验通过", (await p.textContent("#eledgerstate")).includes("自校验通过"));
+// ③ reset 断点分节（[27] 已 reset 过一次，旧链封存不与新链混排）
+ok("reset 断点分节（旧链封存）", (await p.textContent("#eledgerbody")).includes("旧链封存"));
+// ④ 系统链接目说中文（禁裸英文 act / via 上屏）
+const ledTxt = await p.textContent("#eledgerbody");
+ok("系统链事件中文（创世锚/锁屏提议过期 →）", /创世锚/.test(ledTxt) && /锁屏提议过期/.test(ledTxt) && !/review_ok|offer_expired|offer_consumed|agent_write|via=/.test(ledTxt), ledTxt.slice(0, 80));
+ok("via 走中文出口（锁屏/过期清算）", /锁屏/.test(ledTxt) || /过期清算/.test(ledTxt));
+// ⑤ Esc 关闭
+await p.keyboard.press("Escape"); await p.waitForTimeout(200);
+ok("Esc 关闭抽屉", !(await p.isVisible("#eledger.on")));
+// ⑥ 浮层历史：裁定序号不数系统条目（#eagent 创建的记录首批原会显示「第 2 次」）
+await p.click("#eagent"); await p.waitForTimeout(300);
+const newId = await p.evaluate(() => RECORDS[0].id);
+await p.evaluate((id) => { const b = document.querySelector('#evsolobody [data-rec="' + id + '"][data-act="approve"]'); if (b) b.click(); }, newId);
+await p.waitForTimeout(250);
+await p.evaluate((id) => openPeek(id), newId); await p.waitForTimeout(250);
+const pkHist = (await p.textContent("#epeek .pkhist")).replace(/\s+/g, " ");
+ok("系统条目灰色「链事件」不占编号", pkHist.includes("链事件") && /创建/.test(pkHist) && !pkHist.includes("第 2 次"), pkHist.slice(0, 120));
+ok("裁定条目说人话（agent 写入/同意/手点）", /agent 写入/.test(pkHist) && /同意/.test(pkHist) && !/created|agent_write|via=/.test(pkHist));
+await p.keyboard.press("Escape"); await p.waitForTimeout(200);
+// ⑦ 徽标数字随链增长（+2：created + approve）
+const lb2 = await p.evaluate(() => ({ n: LEDGER.length, t: document.getElementById("eledgerbtn").textContent }));
+ok("徽标数字随链增长", lb2.n === lb.n + 2 && lb2.t.includes(String(lb2.n)), JSON.stringify(lb2));
+
+console.log("\n[29] R10-B2：时钟与账本时间诚实");
+// ① 账本 at/d 都从 ts 派生（单一时钟源，无第二源漂移）
+ok("链上 at/d 均由 ts 派生", await p.evaluate(() => LEDGER.every(e => e.at === nowHM(e.ts) && e.d === isoDay(e.ts))));
+// ② 拨快进链：clock_skew 成为可审计事实
+const skew0 = await p.evaluate(() => ({ n: LEDGER.length, head: LEDGER[LEDGER.length - 1].ts }));
+await p.evaluate(() => { kbdRowId = "r1"; paintKbd(); });
+await p.click("#elockscreen"); await p.waitForTimeout(250);
+const offerTs = await p.evaluate(() => { const off = RECORDS.find(r => r._offer); const e = (off.decides || []).filter(d => d.act === "offer")[0]; return { ts: e && e.ts, n: LEDGER.length }; });
+await p.click("#efast"); await p.waitForTimeout(250);
+const skew1 = await p.evaluate(() => {
+  const off = RECORDS.find(r => r._offer);
+  const ex = (off.decides || []).filter(d => d.act === "offer_expired")[0];
+  const ck = LEDGER.filter(e => e.act === "clock_skew");
+  return { expTs: ex && ex.ts, ck: ck[ck.length - 1] && { act: ck[ck.length - 1].act, via: ck[ck.length - 1].via, note: ck[ck.length - 1].note }, verify: verifyLedger().ok };
+});
+ok("拨快进链（clock_skew + via=efast + 人说人话）", !!skew1.ck && skew1.ck.via === "efast" && /分钟/.test(String(skew1.ck.note || "")) && skew1.verify === true, JSON.stringify(skew1.ck));
+ok("链上能看到 5 分钟 TTL 证据（过期条 ts − 提议 ts ≥ 5 分钟）", !!offerTs.ts && !!skew1.expTs && (skew1.expTs - offerTs.ts) >= 5 * 60 * 1000, JSON.stringify({ offer: offerTs.ts, exp: skew1.expTs }));
+// ③ 语音确认条 60 秒不回应 → 作废，不落笔
+await p.evaluate(() => { kbdRowId = "r1"; paintKbd(); });
+await p.click("#evoice"); await p.waitForTimeout(200);
+const vbOn = await p.isVisible("#evoicebar.on");
+await p.click("#efast"); await p.waitForTimeout(250);
+const vbOff = await p.evaluate(() => ({ on: document.getElementById("evoicebar").classList.contains("on"), pend: RECORDS.find(r => r.id === "r1").status, txt: document.getElementById("enotice").textContent }));
+ok("语音条会在 → 拨快后作废（不落笔）", vbOn === true && vbOff.on === false && vbOff.pend === "pending", JSON.stringify({ vbOn, on: vbOff.on, pend: vbOff.pend }));
+ok("超时说人话（没落笔，要批再说一次）", /超时/.test(vbOff.txt) && /没落笔/.test(vbOff.txt), vbOff.txt.slice(0, 40));
+// ④ 今日预算日界：把日志改成昨天 → used 回零（不是终身计数）
+const bud0 = await p.evaluate(() => { const b = budgetOf("steward"); b.log.forEach(l => { l.d = "2000-01-01"; }); return { used: budgetOf("steward").used, max: budgetOf("steward").max }; });
+ok("跨天 → 今日已用自动回零", bud0.used === 0 && bud0.max > 0, JSON.stringify(bud0));
+// ⑤ doneToday 只看今天：「旧 d / 无 d」的裁定不算「刚才定了」
+const dt = await p.evaluate(() => {
+  const r = RECORDS.find(x => x.id === "r2"); r.decided = { by: "人", act: "approve", at: "09:10", d: "2000-01-01" };
+  const hit = doneToday().some(x => x.id === "r2"); r.decided = null; return hit;
+});
+ok("旧日期的裁定不进「今天干完了」（doneToday 看 d）", dt === false, String(dt));
+// ⑥ 键盘与鼠标同基准：并发写后按 y → 撞 rev 冲突，不落笔
+await p.click(".vt[data-vt=table]").catch(() => {});
+await p.evaluate(() => { kbdRowId = "r1"; paintKbd(); if (document.activeElement) document.activeElement.blur(); RECORDS.find(x => x.id === "r1").rev += 1; });
+await p.keyboard.press("y"); await p.waitForTimeout(250);
+const kconf = await p.evaluate(() => ({ st: RECORDS.find(r => r.id === "r1").status, txt: document.getElementById("enotice").textContent }));
+ok("键盘批用「看见的 rev」→ 并发写后撞冲突（不落笔）", kconf.st === "pending" && /记录已变更/.test(kconf.txt), JSON.stringify({ st: kconf.st, txt: kconf.txt.slice(0, 30) }));
+// ⑦ 决断卡键盘分支同基准
+await p.click("#estartdecide"); await p.waitForTimeout(250);
+const d0id = await p.evaluate(() => { const r = currentDecide(); r.rev += 1; return r.id; });   // 模拟并发写且不刷新卡片
+await p.keyboard.press("Enter"); await p.waitForTimeout(300);
+const dconf = await p.evaluate((id) => ({ open: !document.getElementById("edecide").hidden, st: RECORDS.find(r => r.id === id).status, txt: document.getElementById("enotice").textContent }), d0id);
+ok("决断卡 Enter 撞冲突 → 留卡重看（不假装处理）", dconf.open === true && dconf.st === "pending" && /记录已变更/.test(dconf.txt), JSON.stringify({ open: dconf.open, st: dconf.st }));
+await p.keyboard.press("Escape"); await p.waitForTimeout(200);
+// ⑧ reset 时钟归零也进链
+await p.click("#ereset"); await p.waitForTimeout(250);
+const ck2 = await p.evaluate(() => { const ck = LEDGER.filter(e => e.act === "clock_skew"); const l = ck[ck.length - 1]; return { via: l && l.via, note: l && l.note, ok: verifyLedger().ok }; });
+ok("重置归零也作为时钟事件进链", ck2.via === "reset" && /归零/.test(String(ck2.note || "")) && ck2.ok === true, JSON.stringify(ck2));
+
+console.log("\n[30] R10-B3：视图即记录（commitView + 白名单下沉 + 删除墓碑）");
+await p.click("#emode-data"); await p.waitForTimeout(120);
+await p.click("#ereset"); await p.waitForTimeout(200);
+await p.click('.vt[data-vt="table"]'); await p.waitForTimeout(120);
+// ① 视图变更进链：th 排序 → view_changed 条目带双水位 + 人话理由
+const vw0 = await p.evaluate(() => ({ vrev: VIEWS.find(x => x.id === "v-all").vrev, n: LEDGER.length }));
+await p.click('#evsolobody th[data-key="name"]', { position: { x: 10, y: 8 } }); await p.waitForTimeout(250);
+const vw1 = await p.evaluate(() => {
+  const v = VIEWS.find(x => x.id === "v-all");
+  const e = LEDGER.filter(x => x.act === "view_changed").pop();
+  return { vrev: v.vrev, viewId: e && e.viewId, fromRev: e && e.fromRev, toRev: e && e.toRev, note: e && e.note, ok: verifyLedger().ok, n: LEDGER.length, recN: RECORDS.length };
+});
+ok("视图变更进链（view_changed + fromRev→toRev + 理由）", vw1.vrev === vw0.vrev + 1 && vw1.viewId === "v-all" && vw1.fromRev === vw0.vrev && vw1.toRev === vw1.vrev && vw1.note === "表头排序", JSON.stringify(vw1));
+ok("视图条目不产生伪记录（链 +1、记录数不变、链自校验）", vw1.n === vw0.n + 1 && vw1.recN === 8 && vw1.ok === true, JSON.stringify({ n: vw1.n, recN: vw1.recN }));
+// ② 批量把「本视图不允许」单独说：白名单 [approve] 下批量 reject → denied 计数不并入 skipped
+await p.evaluate(() => { const v = VIEWS.find(x => x.id === "v-prop"); v.actions = ["approve"]; curView = "v-prop"; renderViewChips(); renderAll(); selectedIds = { r1: 1, r2: 1 }; renderAll(); });
+await p.click('[data-bulk="reject"]'); await p.waitForTimeout(250);
+const bk = await p.evaluate(() => ({ txt: document.getElementById("enotice").textContent, r1: RECORDS.find(r => r.id === "r1").status }));
+ok("批量 denied 单独计数（本视图不允许 × 2，不落笔）", /本视图不允许/.test(bk.txt) && /2 条/.test(bk.txt) && bk.r1 === "pending", bk.txt.slice(0, 60));
+// ③ 白名单下沉 runAction：带 viewId 的调用被写闸拦，机器通道不受视图契约约束
+const rg = await p.evaluate(() => ({ wrote: runAction("r1", "reject", RECORDS.find(r => r.id === "r1").rev, { via: "click", viewId: "v-prop" }), txt: document.getElementById("enotice").textContent, st: RECORDS.find(r => r.id === "r1").status }));
+ok("runAction viewId 白名单拦截（拒绝在白名单 [approve] 外 → false + 人话提示）", rg.wrote === false && /不允许/.test(rg.txt) && rg.st === "pending", rg.txt.slice(0, 40));
+const mc = await p.evaluate(() => ({ wrote: runAction("r1", "approve", RECORDS.find(r => r.id === "r1").rev, { by: "agent:steward", via: "trust_budget" }), st: RECORDS.find(r => r.id === "r1").status }));
+ok("机器通道（不传 viewId）不受白名单约束", mc.wrote === true && mc.st === "done", JSON.stringify(mc));
+// ④ 锁屏提议内容固化：白名单 [reject] 下提议仍是「同意」，不随视图漂移
+await p.evaluate(() => { VIEWS.find(x => x.id === "v-prop").actions = ["reject"]; curView = "v-prop"; renderViewChips(); renderAll(); kbdRowId = "r2"; paintKbd(); });
+await p.click("#elockscreen"); await p.waitForTimeout(250);
+const lk = await p.evaluate(() => { const off = RECORDS.find(r => r._offer); return { act: off && off._offer.act, nm: off && off.name }; });
+ok("锁屏提议内容不随视图漂移（固定「同意」）", lk.act === "approve" && /同意/.test(String(lk.nm)), JSON.stringify(lk));
+// ⑤ 保存视图：白名单拼错不静默变只读
+await p.evaluate(() => { VIEWS.find(x => x.id === "v-prop").actions = ["approve", "badkey"]; openEditor("edit", "v-prop"); });
+await p.click("#evsave"); await p.waitForTimeout(250);
+const sv = await p.evaluate(() => ({ acts: VIEWS.find(x => x.id === "v-prop").actions, txt: document.getElementById("enotice").textContent }));
+ok("保存时白名单拼错被剔除并提示", sv.acts.join() === "approve" && /不认识的/.test(sv.txt), JSON.stringify(sv));
+// ⑥ 删除视图 = 墓碑条目（订阅 {viewId,atRev} 的 agent 看到即知镜头没了）
+await p.click("#evnew"); await p.waitForTimeout(150);
+await p.fill("#evname", "墓碑测试");
+await p.click("#evsave"); await p.waitForTimeout(250);
+const nvN = await p.evaluate(() => VIEWS.length);
+await p.click(".vchip[data-vid] .x"); await p.waitForTimeout(250);
+const tomb = await p.evaluate(() => {
+  const e = LEDGER.filter(x => x.act === "view_deleted").pop();
+  return { entry: !!e, note: e && e.note, n: VIEWS.length, ok: verifyLedger().ok };
+});
+ok("删除视图 → 墓碑条目 + 视图减少 + 链自校验", tomb.entry && /删除视图/.test(String(tomb.note)) && tomb.n === nvN - 1 && tomb.ok === true, JSON.stringify({ n: tomb.n, note: tomb.note }));
+// ⑦ 抽屉里视图条目不裸英文（与 B1 同一显示出口）
+await p.evaluate(() => openLedger()); await p.waitForTimeout(150);
+const ldraw = await p.textContent("#eledgerbody");
+ok("抽屉视图条目说人话（改视图/删视图，无 view_ 裸码）", /改视图/.test(ldraw) && /删视图/.test(ldraw) && !/view_changed|view_deleted/.test(ldraw), ldraw.slice(0, 60));
+await p.keyboard.press("Escape"); await p.waitForTimeout(150);
+// ⑧ 收尾归位
+await p.evaluate(() => { const v = VIEWS.find(x => x.id === "v-prop"); v.actions = []; curView = "v-all"; renderViewChips(); renderAll(); });
+
+console.log("\n[31] R10-B4：链外写演示 + 链回呈现 + 死代码清理");
+await p.click("#emode-data"); await p.waitForTimeout(120);
+await p.click("#ereset"); await p.waitForTimeout(200);
+// ① 演示链外写：改 canonical 字段 → verifyLedger 抓到，徽标变琥珀，抽屉带还原按钮
+await p.click("#etamper"); await p.waitForTimeout(300);
+const tp1 = await p.evaluate(() => ({
+  ok: verifyLedger().ok, at: verifyLedger().at, badge: document.getElementById("eledgerbtn").className,
+  drawer: document.getElementById("eledger").classList.contains("on"),
+  warn: document.getElementById("eledgerbody").querySelector(".lwarn") ? document.getElementById("eledgerbody").querySelector(".lwarn").textContent : "",
+}));
+ok("链外改写被抓到（第 N 条与链对不上）", tp1.ok === false && tp1.badge.includes("warn"), JSON.stringify({ at: tp1.at, badge: tp1.badge }));
+ok("抽屉自动打开：断点说明不吓人 + 带从快照还原", tp1.drawer === true && /不是系统坏了/.test(tp1.warn) && /从快照还原/.test(tp1.warn), tp1.warn.slice(0, 50));
+// ② 演示期写闸：其他写入暂停，还原后恢复
+const tpw = await p.evaluate(() => ({
+  wrote: runAction("r2", "approve", RECORDS.find(r => r.id === "r2").rev, { via: "click" }),
+  st: RECORDS.find(r => r.id === "r2").status, txt: document.getElementById("enotice").textContent,
+}));
+ok("演示期间其他写入暂停（runAction 拒 + 人话提示）", tpw.wrote === false && tpw.st === "pending" && /还没还原/.test(tpw.txt), tpw.txt.slice(0, 40));
+await p.click("#erestoretamper"); await p.waitForTimeout(300);
+const tp2 = await p.evaluate(() => ({ ok: verifyLedger().ok, badge: document.getElementById("eledgerbtn").className, tamper: tamperState === null, note: LEDGER[LEDGER.length - 1].note }));
+ok("从快照还原 → 链自校验恢复（不是改回原值的伪装）", tp2.ok === true && tp2.tamper === true && tp2.badge.includes("ok") && !/链外被改过/.test(String(tp2.note)), JSON.stringify(tp2));
+await p.keyboard.press("Escape"); await p.waitForTimeout(150);
+// ③ 还原后写入闸恢复
+const tp3 = await p.evaluate(() => ({ wrote: runAction("r2", "approve", RECORDS.find(r => r.id === "r2").rev, { via: "click" }), st: RECORDS.find(r => r.id === "r2").status }));
+ok("还原后写闸恢复（可正常落笔）", tp3.wrote === true && tp3.st === "done", JSON.stringify(tp3));
+// ④ 浮层历史链回呈现：锁屏认证 → decided 带确认来源 #N
+await p.evaluate(() => { kbdRowId = "r1"; paintKbd(); });
+await p.click("#elockscreen"); await p.waitForTimeout(250);
+await p.click("[data-offer-confirm]"); await p.waitForTimeout(150);
+await p.click("[data-offer-ok]"); await p.waitForTimeout(300);
+await p.evaluate(() => openPeek("r1")); await p.waitForTimeout(250);
+const pkTxt = (await p.textContent("#epeek .pkhist")).replace(/\s+/g, " ");
+ok("浮层历史显示链回（↩ 认证自锁屏提议 #N）", /认证自锁屏提议 #\d+/.test(pkTxt), pkTxt.slice(0, 100));
+await p.keyboard.press("Escape"); await p.waitForTimeout(150);
+// ⑤ reset 清折叠组态
+await p.evaluate(() => { collapsedGroups = { "g0": true, "g1": true }; });
+await p.click("#ereset"); await p.waitForTimeout(250);
+ok("reset 清空折叠组态（不留上轮残留）", await p.evaluate(() => Object.keys(collapsedGroups).length === 0));
 
 console.log(`\n${fails.length ? "❌ 失败 " + fails.length + " 项" : "✅ 全部通过"}`);
 if (fails.length) { fails.forEach((f) => console.log("   - " + f)); await b.close(); process.exit(1); }
