@@ -30,7 +30,7 @@ feature: tab-system
 
 - [ ] `npx vitest run frontend/app/element/info-card/info-card-pos.test.ts` → `10 passed`
 - [ ] `npx vitest run frontend/app/element/info-card/` → `61 passed`
-- [ ] `npx vitest run frontend/app/tab/` → `160 passed`
+- [ ] `npx vitest run frontend/app/tab/` → `165 passed`（2026-12-12 重基线：原 160，后续包追加用例后实测 165，18 文件全绿）
 
 判据核心：`isFullyInside(pos, card, viewport)` 对全部夹具恒真（靠右 Tab / 靠下目标 / right 贴右墙 / 窄窗口 / 卡片比视口还宽）。
 校准三例：`legacyCardPos`（历史无钳位公式）在同一夹具上必须 `isFullyInside = false`，否则判据是瞎的。
@@ -45,3 +45,4 @@ feature: tab-system
 - nita 实测 macOS 0.0.131：agent block 头部悬停卡仍被截断。
 - 根因：blockframe-header.tsx:1044 未接 computeCardPos（4 个面已修，此面漏）。
 - 范围扩展：白名单加 blockframe-header.tsx；判据见 .trellis/tasks/11-06-tab-hover-clip/prd.md 复发报告一节。
+- 2026-12-12（交卷复核）：5 个面全部已接 `computeCardPos`（第 5 面 agent block header 由 `3955216fe` 补上）。实测：info-card-pos **10 passed** · element/info-card **61 passed** · frontend/app/tab **165 passed**（原期望 160，已重基线）。真机目检留 nita：靠右/靠下 Tab 与 agent block header 的悬停卡完整落在窗口内。

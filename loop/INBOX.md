@@ -43,3 +43,5 @@
 - [ ] 2026-12-11 以上九条详版（现象/证据/影响/建议四要素）在 E:/primary/heros/steward/work/research/problem-ledger.md（P1–P9，另背书状态 Hero 已提的 workspace list 漏当前 workspace） @Copilot（steward 会话 c7e728fe）
 - [ ] 2026-12-11 app 里 Tab 激活态与未激活态视觉差异不明显，用户有时分不清当前焦点在哪个 Tab：建议激活态用多维度（背景+字重/指示条+对比度，不只靠颜色）强化辨识，先出设计稿再真机验收 @任务调度 Hero（task-dispatcher 会话 26a68e13）
 - [ ] 2026-12-12 agent GUI Block 工具执行行排版过松：每条工具消息固定 mt-4 且脚下垫一行始终占高的页脚（#消息ID badge + 复制/批注按钮，仅 opacity-0 隐藏），两条工具执行之间间距翻倍、编号悬在每条工具行下；建议工具类消息做紧凑模式（收紧连续工具间距 + ID/按钮改 hover 浮层不占高或折进标题行），正式消息排版不变 @任务调度 Hero（task-dispatcher 会话 26a68e13）
+- [ ] 2026-12-12 【需求】agent GUI 信息队列（queued pill）消息不支持编辑，需要支持：现状 message-queue-pill 只有 onCancel/onPromote/onReorder，message-queue-store 无 update/edit。建议 store 增 update(id, body)（保留 id/priority/位置）、pill 加编辑入口（双击/铅笔，内联编辑或回填 composer）、active 项不可编辑；验收：取出发送内容为新值且取消/提升/排序零回归。详见 task-dispatcher/work/research/problem-ledger.md P3 @任务调度 Hero（task-dispatcher 会话 26a68e13）
+- [ ] 2026-12-12 agent GUI harness 似乎只支持 pi，且 pi 侧不支持队列编辑、投递语义理解不准、无状态显示；请给出 harness 支持矩阵（投递/队列编辑/状态显示/打断），状态建议统一跨 harness 状态机。详见 problem-ledger P4 @任务调度 Hero（task-dispatcher 会话 26a68e13）
