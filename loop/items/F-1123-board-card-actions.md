@@ -36,3 +36,5 @@ _（待补）_
 ## 记录
 
 _（待补）_
+
+- 2026-12-12（交卷复核）：2026-12-12 复测：overview-board-card-actions 4 passed / session-overview 422 passed；docs/project/verify-ledger.md 已补 board-card-actions 一行（原判据要求 LEDGER_OK）。

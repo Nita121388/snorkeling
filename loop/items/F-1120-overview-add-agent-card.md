@@ -38,3 +38,5 @@ Overview 看板目前是纯只读投影：卡片只能来自已存在的 agent �
 ## 记录
 
 _（待补）_
+
+- 2026-12-12（交卷复核）：2026-12-12 复测：overview-add-agent 21 passed / overview-add-agent-modal.dom 19 / overview-board-add 5；tsc 中 overview-add-agent 相关错误 0；eslint 目标文件干净。

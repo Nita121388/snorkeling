@@ -42,3 +42,5 @@ feature: commontext-tags
 - 红证（G2）：旧 model → 2 failed（normalize + 浮层候选 '#legacy'）；旧 modal → 摘要数量 + 源码断言。
   新源 194 passed（15 files，+3 例）。
 - 真机台：补 tags-summary-shows-names 断言；启动器故障依旧，台账 skipped。
+
+- 2026-12-12（交卷复核）：同上：commontext 套件被同一既有红污染（compose-modal 源文本断言），本包暂不交卷。

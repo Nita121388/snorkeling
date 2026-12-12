@@ -37,3 +37,5 @@ feature: commontext-tags
   旧 join 纯文本废弃）；空态 `0` 占位；容器允许收缩 + flex-wrap，标签多时换行不挤其他摘要项。
 - 红证（G2）：旧源（join 文本）跑新断言 → 2 failed（摘要内无 chip button：expected null not to
   be null + 源码断言）；新源 194 passed（15 files）。
+
+- 2026-12-12（交卷复核）：同上：commontext 套件被同一既有红污染（compose-modal 源文本断言），本包暂不交卷。

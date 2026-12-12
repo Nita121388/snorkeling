@@ -43,3 +43,5 @@ feature: overview-board
   AFTER `62.6×16.5` px（高度差 0.1px）。
 - 门：g2 红证、g5 合规已登记；g1/g3/g4/g7 等 nita 看原型签字（未跑真机，nita 自验）。
 - 未提交：`session-overview.scss` 同文件混有 11-09-overview-card-metrics 的未提交 hunk，避免一锅端。
+
+- 2026-12-12（交卷复核）：2026-12-12 复测：session-overview 422 passed；`padding: 1px 8px` 命中 1；`board-chip-polish` 在 design/prototypes/__INDEX__.md 命中 1。

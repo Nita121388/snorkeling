@@ -40,3 +40,5 @@ Editor 文本只在关弹窗时快照进模块级内存 `composeDraft`，同进�
   + 源码断言）→ 新源 190 passed（15 files，新增 1 文件 +9 例）。
 - 真机台阻塞：Electron 启动器故障依旧（launcher exit=201，与 2026-11-13 同病，与本次改动无关）。
   行为断言由 jsdom 台兜住；真机台已补 editor-draft-persisted/cleared 断言，启动器修复后补跑（台账已记 skipped）。
+
+- 2026-12-12（交卷复核）：同上：判据要求 frontend/app/commontext 全绿；实测 15 文件 14 绿 1 红（commontext-compose-modal.test.ts 源文本断言被排版打破），与本包无关。nita 2026-12-12 决定先跳过该红，本包暂不交卷。

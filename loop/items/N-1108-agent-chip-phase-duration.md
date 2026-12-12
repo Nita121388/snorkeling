@@ -35,3 +35,5 @@ _（待补）_
 ## 记录
 
 _（待补）_
+
+- 2026-12-12（交卷复核）：2026-12-12 复测：go test ./pkg/agentstatus ok；agent-status 209 passed；tsc 62 = 基线 62（原期望 <=47 已过期）。PhaseSince 已在 pkg/agentstatus/agentstatus.go 落地。

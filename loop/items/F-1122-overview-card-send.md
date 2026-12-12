@@ -38,3 +38,5 @@ _（待补）_
 ## 记录
 
 _（待补）_
+
+- 2026-12-12（交卷复核）：2026-12-12 复测：overview-card-send 24 passed / session-overview 422 passed / i18n PARITY_OK。真机台 scripts/verify overview-ux 15/15 按 2026-12-11 纪律 deferred（本机不起实例）。

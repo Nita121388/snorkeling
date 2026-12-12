@@ -41,3 +41,5 @@ feature: commontext-editor
   electron:dev exit 4/255、initPromise 120s 超时、CDP ECONNREFUSED）。行为断言由 jsdom 台兜住，
   真机像素证据待启动器修复后补跑（台账已记 skipped）。
 - 坑已回写 `docs/project/ui-verify-playbook.md` §坑 6（jsdom 兜底路径 + globalStore/Provider 等三个前置坑）。
+
+- 2026-12-12（交卷复核）：判据要求 commontext-compose-modal.test.ts 全绿；实测 21 passed 中 1 条红，红因是脆弱源文本断言（`searchCommitTimerRef.current = window.setTimeout(...)` 被格式化拆行），自 commit 7e5f83606 起一直红、与本包功能无关。nita 2026-12-12 决定先跳过该红，本包暂不交卷。

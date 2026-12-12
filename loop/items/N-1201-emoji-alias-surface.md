@@ -47,3 +47,4 @@ emoji 搜索词（右键设置 emoji 含义）现在只活在渲染进程 localS
   本包新测试通过写 meta 文件使 stamp 变化，模拟「新进程打开老库」来绕开快路径，属预期行为。
 - 未做（属 Phase B/C）：agent create `--emoji`/MCP 参数/New Agent 弹窗；CommonText 列表行 emoji。
 
+- 2026-12-12（交卷复核）：2026-12-12 复测：go test ./pkg/aisessions -run EmojiAlias ok；go test ./pkg/agentmcp ok；markdown-transform 267 passed（含 emoji-aliases / emoji / alias-golden）。

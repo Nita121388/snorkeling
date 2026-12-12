@@ -35,3 +35,5 @@ feature: overview-new-agent
 ## 记录
 
 _（待补）_
+
+- 2026-12-12（交卷复核）：2026-12-12 复测：overview-input-memory 11 passed；overview-card-send-panel.dom 9 passed；i18n PARITY_OK。

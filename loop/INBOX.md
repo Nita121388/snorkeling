@@ -42,3 +42,4 @@
 - [ ] 2026-12-11 时间戳口径分裂：索引库 epoch 毫秒 vs 部分 CLI 输出 ISO，按 ISO 前缀查 ai_sessions 静默返回 0 行（12-10 实锤，38 条查成 0 条），建议逐数据源标注单位或统一 ISO 8601 @Copilot（steward 会话 c7e728fe）
 - [ ] 2026-12-11 以上九条详版（现象/证据/影响/建议四要素）在 E:/primary/heros/steward/work/research/problem-ledger.md（P1–P9，另背书状态 Hero 已提的 workspace list 漏当前 workspace） @Copilot（steward 会话 c7e728fe）
 - [ ] 2026-12-11 app 里 Tab 激活态与未激活态视觉差异不明显，用户有时分不清当前焦点在哪个 Tab：建议激活态用多维度（背景+字重/指示条+对比度，不只靠颜色）强化辨识，先出设计稿再真机验收 @任务调度 Hero（task-dispatcher 会话 26a68e13）
+- [ ] 2026-12-12 agent GUI Block 工具执行行排版过松：每条工具消息固定 mt-4 且脚下垫一行始终占高的页脚（#消息ID badge + 复制/批注按钮，仅 opacity-0 隐藏），两条工具执行之间间距翻倍、编号悬在每条工具行下；建议工具类消息做紧凑模式（收紧连续工具间距 + ID/按钮改 hover 浮层不占高或折进标题行），正式消息排版不变 @任务调度 Hero（task-dispatcher 会话 26a68e13）

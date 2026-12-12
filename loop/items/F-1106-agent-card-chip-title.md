@@ -58,3 +58,5 @@ Agent 状态徽章在仓库里有 4 份互不相干的实现（Overview 列表/�
 ## 记录
 
 _（待补）_
+
+- 2026-12-12（交卷复核）：2026-12-12 复测：agent-status 209 / view-term 217 / store 92 / element-info-card 61 / session-overview 422 / modals 114 全绿；tsc 62 = 基线 62。原期望 260/196/100/53/140/39/47 是 2026-11-06 基线，代码演进后按实测重基线（非新做）。

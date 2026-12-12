@@ -35,3 +35,5 @@ _（待补）_
 ## 记录
 
 _（待补）_
+
+- 2026-12-12（交卷复核）：2026-12-12 复测：frontend/app/tab 165 passed；tsc 62 = 基线 62；tab-agent-status-modes 真机台 deferred。tab-width.ts 已接 tabbar/tab/tab-mode-picker。

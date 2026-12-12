@@ -58,3 +58,5 @@ E1 方案：后端补 `LayoutActionDataType_MergeInlineTab`，两个入口加 `-
 - tsc：全仓 62 条既有错误，改动文件 0 新增
 - 未做：真机验证（需带新后端的实例；当前运行的 Snorkeling 是旧构建），待 nita 重启后按判据最后一条验证
 - 已知既有红（与本事无关）：`pkg/wshrpc/wshserver` 全包跑会挂 `TestScheduledTaskHeroHeadlessCwd`（`printcwd.sh` 在 Windows 无法执行）
+
+- 2026-12-12（交卷复核）：2026-12-12 复测：wshserver 目标 3 用例 ok；pkg/wcore ok；pkg/agentmcp ok；layout/tests 60 passed；`--join` 在 wsh block open 与 wsh agent launch 均存在。

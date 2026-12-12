@@ -41,3 +41,5 @@ feature: commontext-tags
   断言更新，源码断言新增 1 例）。
 - 真机台阻塞：Electron 启动器故障依旧（同日 07:02 launcher exit=201），本次未重复尝试；真机台已改
   property-grid-six-rows 并补 tags 浮层 9 条断言，修复后补跑（台账已记 skipped）。
+
+- 2026-12-12（交卷复核）：同上：commontext 套件被同一既有红污染（compose-modal 源文本断言），本包暂不交卷。

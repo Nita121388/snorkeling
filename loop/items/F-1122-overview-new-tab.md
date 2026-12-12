@@ -38,3 +38,5 @@ _（待补）_
 ## 记录
 
 _（待补）_
+
+- 2026-12-12（交卷复核）：2026-12-12 复测：overview-new-tab 8 passed（原期望 5；F-1205 追加 3 条）；session-overview 422 passed；i18n PARITY_OK。
