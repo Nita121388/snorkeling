@@ -9,7 +9,7 @@ origin: internal
 source: "状态 Hero（hero-feaa3f86 会话 26e6342d）2026-12-11 实测：wsh 0.14.6-beta.0.snorkeling.0.0.150 订阅全会话 state 后，唯一状态跳变是订阅者自己的 working→idle，--list 显示 delivered=1"
 task: 12-11-sessionwatch-self-wake-guard
 order: 95
-touch: [pkg/sessionwatch/source.go, pkg/sessionwatch/deliver.go, pkg/sessionwatch/types.go, pkg/sessionwatch/sessionwatch_test.go, cmd/wsh/cmd/wshcmd-session.go, pkg/agentguide/agentguide.go, pkg/agentskill/content/snorkeling-control/reference/commands.md]
+touch: [pkg/sessionwatch/source.go, pkg/sessionwatch/deliver.go, pkg/sessionwatch/types.go, pkg/sessionwatch/sessionwatch_test.go, cmd/wsh/cmd/wshcmd-session.go, pkg/wshrpc/wshrpctypes.go, pkg/agentguide/agentguide.go, .trellis/spec/snorkeling-docs/backend/sessionwatch-contract.md, pkg/agentskill/content/snorkeling-control/reference/commands.md]
 rollback: "纯 Go 事件过滤 + 可选 CLI 开关；无持久化、无数据迁移、RPC 签名不变。单 commit revert 即回到当前（含自身投递）行为，不影响已发布 0.0.150 的其它能力。"
 budget: {minutes: 90, retries: 2}
 releaseCandidate: false

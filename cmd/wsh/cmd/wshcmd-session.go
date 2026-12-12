@@ -40,15 +40,16 @@ var (
 	sessionWaitUntil     string
 	sessionWaitTimeoutMs int
 
-	sessionWatchEvents    string
-	sessionWatchSessions  []string
-	sessionWatchLease     string
-	sessionWatchNotify    string
-	sessionWatchOwner     string
-	sessionWatchList      bool
-	sessionWatchCancel     string
-	sessionWatchCancelAll bool
-	sessionWatchRenew     string
+	sessionWatchEvents      string
+	sessionWatchSessions    []string
+	sessionWatchLease       string
+	sessionWatchNotify      string
+	sessionWatchOwner       string
+	sessionWatchIncludeSelf bool
+	sessionWatchList        bool
+	sessionWatchCancel      string
+	sessionWatchCancelAll   bool
+	sessionWatchRenew       string
 
 	sessionAnnotateAnchor       string
 	sessionAnnotateKind         string
@@ -286,6 +287,7 @@ func init() {
 	sessionWatchCmd.Flags().StringSliceVar(&sessionWatchSessions, "session", nil, "session key / id / block id selector (repeatable; empty = all sessions)")
 	sessionWatchCmd.Flags().StringVar(&sessionWatchLease, "lease", "30m", "lease duration (range 1m..7d); successful deliveries renew it")
 	sessionWatchCmd.Flags().StringVar(&sessionWatchNotify, "notify", "", "block to wake (defaults to the owner; 'this' = the calling block)")
+	sessionWatchCmd.Flags().BoolVar(&sessionWatchIncludeSelf, "include-self", false, "also deliver events produced by the notify block itself (default: skipped, prevents a patrol agent from waking itself)")
 	sessionWatchCmd.Flags().StringVar(&sessionWatchOwner, "owner", "", "owner block for --cancel-all (defaults to 'this')")
 	sessionWatchCmd.Flags().BoolVar(&sessionWatchList, "list", false, "list active watches with delivery stats")
 	sessionWatchCmd.Flags().StringVar(&sessionWatchCancel, "cancel", "", "cancel one watch (idempotent)")
@@ -872,6 +874,7 @@ func sessionWatchRun(cmd *cobra.Command, args []string) (rtnErr error) {
 		SessionIds:    sessionWatchSessions,
 		OwnerBlockId:  owner,
 		NotifyBlockId: sessionBlockArg(sessionWatchNotify),
+		IncludeSelf:   sessionWatchIncludeSelf,
 		LeaseMs:       leaseMs,
 	}, rpcOpts)
 	if err != nil {

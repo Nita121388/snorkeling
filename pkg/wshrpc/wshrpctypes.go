@@ -961,7 +961,7 @@ type SessionWaitResult struct {
 // within the app lifetime (consumer-side dedupe key); at-least-once delivery
 // means consumers must tolerate repeats, never gaps without a gap event.
 type SessionWatchEvent struct {
-	EventId int64 `json:"eventid"`
+	EventId int64  `json:"eventid"`
 	Kind    string `json:"kind"` // state | block-closed | session-created | gap
 	// SessionKey / SessionId / BlockId identify the observed session. Any of
 	// the three may match a watch's --session selector.
@@ -990,6 +990,10 @@ type SessionWatchRequest struct {
 	OwnerBlockId string `json:"ownerblockid,omitempty"`
 	// NotifyBlockId is where wake-ups go (defaults to the owner).
 	NotifyBlockId string `json:"notifyblockid,omitempty"`
+	// IncludeSelf delivers events produced by the notify block itself. Default
+	// false: a patrol agent that subscribes to "all state" must not be woken by
+	// its own working->idle edge (self-sustaining wake loop, N-1211).
+	IncludeSelf bool `json:"includeself,omitempty"`
 	// LeaseMs bounds the idle lifetime (default 30m, clamped to [1m, 7d]); a
 	// successful delivery implicitly renews one default cycle.
 	LeaseMs int `json:"leasems,omitempty"`
@@ -1017,14 +1021,14 @@ type SessionWatchStats struct {
 
 // SessionWatchInfo is one --list row.
 type SessionWatchInfo struct {
-	WatchId         string              `json:"watchid"`
-	OwnerBlockId    string              `json:"ownerblockid"`
-	NotifyBlockId   string              `json:"notifyblockid"`
-	Events          []string            `json:"events"`
-	State           string              `json:"state"`
-	LeaseDeadlineMs int64               `json:"leasedeadlinems"`
-	LeaseRemainMs   int64               `json:"leaseremainms"`
-	Stats           SessionWatchStats   `json:"stats"`
+	WatchId         string            `json:"watchid"`
+	OwnerBlockId    string            `json:"ownerblockid"`
+	NotifyBlockId   string            `json:"notifyblockid"`
+	Events          []string          `json:"events"`
+	State           string            `json:"state"`
+	LeaseDeadlineMs int64             `json:"leasedeadlinems"`
+	LeaseRemainMs   int64             `json:"leaseremainms"`
+	Stats           SessionWatchStats `json:"stats"`
 }
 
 // SessionWatchListRequest lists watches (all when OwnerBlockId is empty).

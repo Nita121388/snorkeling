@@ -173,11 +173,12 @@ func Commands() []Command {
 			Notes:   []string{"A bare rootdir reports initialized=false; it is a valid state, not an error."},
 		},
 		{
-			Cmd:   "session watch",
-			Scope: "launch",
+			Cmd:     "session watch",
+			Scope:   "launch",
 			Summary: "Subscribe to session events; wake-ups are injected into your block as one message per batch.",
-			Flags: []string{"--events state,block-closed,session-created", "--session <key|id|this>", "--lease 30m", "--list", "--cancel <id>", "--renew <id>", "--json"},
+			Flags:   []string{"--events state,block-closed,session-created", "--session <key|id|this>", "--lease 30m", "--include-self", "--list", "--cancel <id>", "--renew <id>", "--json"},
 			Notes: []string{
+				"Default skips events produced by your own notify block: subscribing to all state must not be woken by your own working→idle edge (that loop would only be braked by the 5/min limiter). Pass --include-self when you really want your own edges.",
 				"Wake-up lines are machine-parseable: [sessionwatch wid=<id> eid=<n>] state <session> from→to provider=<p> \"title\". Dedupe by eid: delivery is at-least-once.",
 				"Events carry sessionKey/sessionId/blockId/provider/title only — no note bodies, no terminal content; payloads are redacted.",
 				"State events are the same canonical merge `session live` uses and are debounced per session (5s, latest edge wins); →blocked/error/rate-limited edges skip the debounce.",

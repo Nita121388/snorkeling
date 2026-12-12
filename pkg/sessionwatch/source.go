@@ -177,6 +177,11 @@ func (r *Registry) dispatchEvent(ev *wshrpc.SessionWatchEvent, extra func(*Watch
 		if !w.matchesSession(ev) {
 			continue
 		}
+		// Self-wake guard: a patrol agent subscribing to "all state" must not be
+		// woken by its own transitions (N-1211). --include-self opts back in.
+		if w.isSelfEvent(ev) {
+			continue
+		}
 		if extra != nil && !extra(w) {
 			continue
 		}

@@ -41,11 +41,19 @@ session watch 补上事件驱动订阅，但唤醒通道、生命周期、背压
     kind 必须拒绝（E_USAGE），CLI 不得透传未登记名。
 13. **agentscope 登记与命令同 commit**：`sessionwatch`=Launch（唤醒等价 agentsend），
     list/cancel/renew=Observe；漏登记 = 运行时 E_FORBIDDEN（TestAgentSurfaceRegistrationComplete 锁死）。
+14. **默认跳过订阅者自身事件**（N-1211，2026-12-11）：`dispatchEvent` 分发时若
+    `!includeSelf && ev.BlockId == w.notify` 则不投递该事件（只丢这一条，**不终止 watch**）。
+    巡检 agent 订阅"全会话 state"时，自己的 `working→idle` 若被投递回来就是自维持闭环——
+    唯一旧刹车是 5/min owner 限速，拦不住。`--include-self` / `IncludeSelf` 显式恢复原行为，
+    且**必须进 `watchIdempotencyKey`**：否则先订默认再订 `--include-self` 会命中旧 watch、开关静默失效。
+    自身块关闭不受影响：`handleBlockCloseEvent` 的 owner 回收分支先跑，watch 直接终止。
 
 ## 判据（prove 形态）
 
 - `go test ./pkg/sessionwatch/ -count=1` → ok（8 用例含：eid 唤醒、幂等订阅/取消、block 关闭回收、
   假时钟租约过期、40 会话洪峰 debounce+限速 dropped=0、blocked 直发、owner-dead 回收）
+- `go test ./pkg/sessionwatch/ -run SelfWake -count=1` → ok（3 用例：默认跳过自身事件且 other-block
+  仍投递 / `--include-self` 恢复自身投递 / 两种口径是两个不同 watchId）
 - `go test ./pkg/wshrpc/wshserver/ -run SessionWatch -count=1` → ok
 - `grep -c SessionWatch pkg/wshrpc/wshclient/wshclient.go` → **12**（4 命令 × 注释/func/泛型返回行；
   建包时误估 8，2026-12-10 实测修正）

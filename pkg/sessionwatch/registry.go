@@ -172,10 +172,13 @@ func normalizeSessions(sessionIds []string) []string {
 
 // watchIdempotencyKey is hash(owner + notify + normalized filter set): the
 // patrol pattern re-subscribes every cycle and must get the same watch back.
-func watchIdempotencyKey(owner, notify string, events, sessions []string) string {
+// includeSelf participates in the key so "default (skip self)" and
+// "--include-self" are two distinct watches (opting back in must not silently
+// return the filtering watch, and vice versa).
+func watchIdempotencyKey(owner, notify string, events, sessions []string, includeSelf bool) string {
 	h := sha256.New()
-	fmt.Fprintf(h, "owner=%s\x00notify=%s\x00events=%s\x00sessions=%s",
-		owner, notify, strings.Join(events, ","), strings.Join(sessions, ","))
+	fmt.Fprintf(h, "owner=%s\x00notify=%s\x00events=%s\x00sessions=%s\x00self=%t",
+		owner, notify, strings.Join(events, ","), strings.Join(sessions, ","), includeSelf)
 	return hex.EncodeToString(h.Sum(nil))[:16]
 }
 
@@ -226,7 +229,7 @@ func (r *Registry) Subscribe(req wshrpc.SessionWatchRequest) (*wshrpc.SessionWat
 	if leaseMs > MaxLeaseMs {
 		leaseMs = MaxLeaseMs
 	}
-	key := watchIdempotencyKey(owner, notify, events, sessions)
+	key := watchIdempotencyKey(owner, notify, events, sessions, req.IncludeSelf)
 
 	r.mu.Lock()
 	if existing := r.findByIdemKey(key); existing != nil {
@@ -255,13 +258,13 @@ func (r *Registry) Subscribe(req wshrpc.SessionWatchRequest) (*wshrpc.SessionWat
 		return nil, fmt.Errorf("E_LIMIT: registry already holds the maximum %d watches", MaxWatchesGlobal)
 	}
 	now := NowFn()
-	w := newWatch(r, generateWatchId(key, now), owner, notify, events, sessions, leaseMs, now)
+	w := newWatch(r, generateWatchId(key, now), owner, notify, events, sessions, req.IncludeSelf, leaseMs, now)
 	r.watches[w.id] = w
 	r.mu.Unlock()
 
 	w.start()
-	log.Printf("[sessionwatch] subscribe %s owner=%s notify=%s events=%s sessions=%d lease=%dms",
-		w.id, owner, notify, strings.Join(events, ","), len(sessions), leaseMs)
+	log.Printf("[sessionwatch] subscribe %s owner=%s notify=%s events=%s sessions=%d lease=%dms includeSelf=%t",
+		w.id, owner, notify, strings.Join(events, ","), len(sessions), leaseMs, req.IncludeSelf)
 
 	return &wshrpc.SessionWatchResult{
 		WatchId:         w.id,

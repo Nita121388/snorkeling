@@ -33,6 +33,9 @@ type Watch struct {
 	notify   string
 	events   map[string]bool
 	sessions map[string]bool // empty = all sessions
+	// includeSelf delivers events produced by the notify block itself.
+	// Immutable after construction (part of the idempotency key).
+	includeSelf bool
 
 	mu               sync.Mutex
 	state            string
@@ -49,7 +52,7 @@ type Watch struct {
 	workerDone       chan struct{}
 }
 
-func newWatch(r *Registry, id, owner, notify string, events, sessions []string, leaseMs int, now int64) *Watch {
+func newWatch(r *Registry, id, owner, notify string, events, sessions []string, includeSelf bool, leaseMs int, now int64) *Watch {
 	evSet := make(map[string]bool, len(events))
 	for _, e := range events {
 		evSet[e] = true
@@ -61,9 +64,10 @@ func newWatch(r *Registry, id, owner, notify string, events, sessions []string, 
 	return &Watch{
 		registry:        r,
 		id:              id,
-		idemKey:         watchIdempotencyKey(owner, notify, events, sessions),
+		idemKey:         watchIdempotencyKey(owner, notify, events, sessions, includeSelf),
 		owner:           owner,
 		notify:          notify,
+		includeSelf:     includeSelf,
 		events:          evSet,
 		sessions:        sessSet,
 		state:           WatchStateActive,
@@ -95,6 +99,22 @@ func (w *Watch) matchesSession(ev *wshrpc.SessionWatchEvent) bool {
 		return true
 	}
 	return false
+}
+
+// isSelfEvent reports whether the event was produced by this watch's own
+// notify block, i.e. the subscriber woke itself up. A patrol agent subscribes
+// to "all state" and its own working->idle edge would otherwise re-wake it
+// forever (the only current brake is the 5/min owner limiter). Default is to
+// skip such events; --include-self opts back in (N-1211).
+//
+// includeSelf and notify are immutable after construction, so no watch lock is
+// needed (and taking it here would nest registry.mu -> watch.mu deeper than
+// necessary during fan-out).
+func (w *Watch) isSelfEvent(ev *wshrpc.SessionWatchEvent) bool {
+	if w.includeSelf || w.notify == "" || ev.BlockId == "" {
+		return false
+	}
+	return ev.BlockId == w.notify
 }
 
 func (w *Watch) getLeaseDeadline() int64 {

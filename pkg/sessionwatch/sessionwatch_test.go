@@ -379,3 +379,120 @@ func TestSubscribeValidation(t *testing.T) {
 		t.Fatal("unknown event kind must be rejected")
 	}
 }
+
+// N-1211: a patrol watch subscribing to "all state" must not be woken by its
+// own working->idle edge. Default is to skip self events, but other blocks
+// still wake it (the guard must not degenerate into a blanket mute).
+func TestSelfWakeGuardSkipsOwnEvents(t *testing.T) {
+	notifier := &fakeNotifier{}
+	r, _ := newTestRegistry(t, notifier)
+
+	res, err := r.Subscribe(wshrpc.SessionWatchRequest{
+		OwnerBlockId:  "block-a",
+		NotifyBlockId: "block-a",
+		Events:        []string{WatchEventState},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Self working->idle: the exact loop reported by the status Hero.
+	pushStatus(r, "block-a", "sess-a", "pi", agentstatus.StateWorking, "")
+	pushStatus(r, "block-a", "sess-a", "pi", agentstatus.StateIdle, agentstatus.StateWorking)
+	time.Sleep(250 * time.Millisecond)
+	if got := notifier.count(); got != 0 {
+		t.Fatalf("self event woke the subscriber %d time(s): %q", got, notifier.all())
+	}
+	info := findWatchInfo(t, r, res.WatchId)
+	if info.Stats.Delivered != 0 {
+		t.Fatalf("Delivered=%d after a self-only edge, want 0", info.Stats.Delivered)
+	}
+	if info.Stats.Dropped != 0 {
+		t.Fatalf("self event must be filtered, not dropped (Dropped=%d)", info.Stats.Dropped)
+	}
+
+	// Another block's transition still delivers: the guard is self-scoped.
+	pushStatus(r, "block-b", "sess-b", "pi", agentstatus.StateWorking, "")
+	pushStatus(r, "block-b", "sess-b", "pi", agentstatus.StateIdle, agentstatus.StateWorking)
+	waitUntil(t, func() bool { return notifier.count() > 0 }, 2*time.Second, "other-block delivery")
+	if !strings.Contains(notifier.all(), "sess-b") {
+		t.Fatalf("delivery lost the other block's identity: %q", notifier.all())
+	}
+}
+
+// --include-self restores the pre-fix behaviour (self events delivered).
+func TestSelfWakeIncludeSelfDelivers(t *testing.T) {
+	notifier := &fakeNotifier{}
+	r, _ := newTestRegistry(t, notifier)
+
+	res, err := r.Subscribe(wshrpc.SessionWatchRequest{
+		OwnerBlockId:  "block-a",
+		NotifyBlockId: "block-a",
+		IncludeSelf:   true,
+		Events:        []string{WatchEventState},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pushStatus(r, "block-a", "sess-a", "pi", agentstatus.StateWorking, "")
+	pushStatus(r, "block-a", "sess-a", "pi", agentstatus.StateIdle, agentstatus.StateWorking)
+	waitUntil(t, func() bool { return notifier.count() > 0 }, 2*time.Second, "include-self delivery")
+	if !strings.Contains(notifier.all(), "state sess-a working→idle") {
+		t.Fatalf("include-self must deliver the self edge: %q", notifier.all())
+	}
+	info := findWatchInfo(t, r, res.WatchId)
+	if info.Stats.Delivered == 0 {
+		t.Fatal("include-self watch reported Delivered=0 after delivery")
+	}
+}
+
+// The opt-in flag participates in the idempotency key: same owner + same
+// filters with/without --include-self are two distinct watches, otherwise
+// opting in would silently return the filtering watch.
+func TestSelfWakeIncludeSelfDistinctWatchId(t *testing.T) {
+	notifier := &fakeNotifier{}
+	r, _ := newTestRegistry(t, notifier)
+
+	base := wshrpc.SessionWatchRequest{
+		OwnerBlockId:  "block-a",
+		NotifyBlockId: "block-a",
+		Events:        []string{WatchEventState},
+	}
+	skip, err := r.Subscribe(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	base.IncludeSelf = true
+	incl, err := r.Subscribe(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if skip.WatchId == incl.WatchId {
+		t.Fatalf("include-self reused watch %q; the flag must change the idempotency key", incl.WatchId)
+	}
+	if !incl.Created {
+		t.Fatal("include-self subscribe must create a new watch")
+	}
+	if got := len(r.List("").Watches); got != 2 {
+		t.Fatalf("registry holds %d watches, want 2 (default + include-self)", got)
+	}
+	// Re-subscribing the same opt-in is still idempotent.
+	again, err := r.Subscribe(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again.WatchId != incl.WatchId || again.Created {
+		t.Fatalf("include-self re-subscribe must be idempotent (got %q created=%v)", again.WatchId, again.Created)
+	}
+}
+
+// findWatchInfo returns the active watch info from --list.
+func findWatchInfo(t *testing.T, r *Registry, watchId string) wshrpc.SessionWatchInfo {
+	t.Helper()
+	for _, info := range r.List("").Watches {
+		if info.WatchId == watchId {
+			return info
+		}
+	}
+	t.Fatalf("watch %q not found in --list", watchId)
+	return wshrpc.SessionWatchInfo{}
+}
