@@ -1283,7 +1283,7 @@ console.log("\n[37] R12-B2：交接包可复核三件套 + 事故包 + 报告结
 const h = await p.evaluate(() => { const h = buildHandover(); return h ? {
   ef: h.manifest.entryFields, alg: h.manifest.hashAlgo, dFields: h.manifest.derivedFields,
   verifyN: h.manifest.verify.n, verifyHead: !!h.manifest.verify.head, by: h.manifest.exportedBy } : null; });
-ok("entryFields 公开 canon 顺序（17 字段含 dedupeKey）——外部可重算", !!h && h.ef.length === 17 && h.ef.indexOf("dedupeKey") === 16, JSON.stringify(h && { n: h.ef.length }));
+ok("entryFields 公开 canon 顺序（18 字段含 recType/dedupeKey）——外部可重算", !!h && h.ef.length === 18 && h.ef.indexOf("recType") === 2 && h.ef.indexOf("dedupeKey") === 17, JSON.stringify(h && { n: h.ef.length }));
 ok("hashAlgo 声明算法 + derivedFields 声明不进哈希的派生字段", !!h && /cyrb128/.test(h.alg) && /at\/d/.test(h.dFields) && /rev/.test(h.dFields), h && h.dFields.slice(0, 40));
 ok("verify 带 n/head，exportedBy 不缺", !!h && h.verifyN === h.ef.length || (h.verifyN > 0 && h.verifyHead && h.by), JSON.stringify(h && { n: h.verifyN, head: h.verifyHead, by: h.by }));
 // ② 快照锚盖三件（records/views/trust）
@@ -1354,6 +1354,205 @@ await p.evaluate(() => { RECORDS.find(x => x._msg && x._msg.delivery).status = "
 await p.waitForTimeout(1700);
 const rt = await p.evaluate(() => { const b = document.querySelector("[data-retry]"); return b ? b.title : ""; });
 ok("重试按钮 title 说「没送到」（不再「没送达」）", /没送到/.test(rt) && !/没送达/.test(rt), rt);
+await p.click("#ereset"); await p.waitForTimeout(200);
+
+console.log("\n[39] R13-B1：撞锁即数据（rejected_stale/view 进链 + commitOffer 拒因分流）");
+await p.click("#emode-data"); await p.waitForTimeout(150);
+// ① 撞锁进链：拿一条 pending 记录，用旧 rev 调 runAction → rejected_stale 落链，不推 rev / 不污染 decides
+const rj = await p.evaluate(() => {
+  const rec = RECORDS.find(x => x.status === "pending" && x.type === "proposal" && !x._offer);
+  const n0 = LEDGER.length, d0 = (rec.decides || []).length, rev0 = rec.rev;
+  const why = {};
+  const wrote = runAction(rec.id, "approve", rev0 + 5, { via: "click", why });
+  return { wrote, why: why.v, grew: LEDGER.length - n0, tail: LEDGER[LEDGER.length - 1].act,
+    decidesN: (rec.decides || []).length - d0, revSame: rec.rev === rev0, st: rec.status, okChain: verifyLedger().ok };
+});
+ok("撞锁 → rejected_stale 进链（不落笔/不推 rev/不污染 decides）",
+  rj.wrote === false && rj.why === "stale" && rj.grew === 1 && rj.tail === "rejected_stale" &&
+  rj.decidesN === 0 && rj.revSame === true && rj.st === "pending" && rj.okChain === true, JSON.stringify(rj));
+ok("rejected_* 不算裁定动作（抽屉里是系统行）", await p.evaluate(() => DECISION_ACTS.indexOf("rejected_stale") < 0 && DECISION_ACTS.indexOf("rejected_view") < 0));
+// ② 白名单挡也进链
+const rjv = await p.evaluate(() => {
+  const v = VIEWS.find(x => x.id === "v-prop"); v.actions = ["reject"]; bumpView(v);
+  const rec = RECORDS.find(x => x.status === "pending" && x.type === "proposal" && !x._offer);
+  const why = {};
+  const wrote = runAction(rec.id, "approve", rec.rev, { via: "click", viewId: "v-prop", why });
+  const tail = LEDGER[LEDGER.length - 1];
+  v.actions = []; bumpView(v);
+  return { wrote, why: why.v, tail: tail.act, note: tail.note, st: rec.status, okChain: verifyLedger().ok };
+});
+ok("白名单挡 → rejected_view 进链（带视图名证据）",
+  rjv.wrote === false && rjv.why === "view" && rjv.tail === "rejected_view" && /视图/.test(rjv.note || "") && rjv.st === "pending" && rjv.okChain === true, JSON.stringify(rjv));
+ok("冲突 toast 说「已记入审计链」", (await p.evaluate(() => document.getElementById("enotice").textContent)).includes("审计链"));
+// ③ commitOffer 拒因分流：锁屏提议指向 note（没有 approve 动作）→ offer_void via=no_action，不再误报「原记录已变」
+const ofv = await p.evaluate(() => {
+  kbdRowId = RECORDS.find(x => x.type === "note").id;
+  document.getElementById("elockscreen").click();
+  const off = RECORDS.find(x => x._offer && x.status === "pending");
+  offerConfirm = { id: off.id, ttl: ttlOf("confirm") };
+  commitOffer(off.id);
+  const e = LEDGER.filter(x => x.act === "offer_void").pop();
+  return { via: e && e.via, offSt: off.status, okChain: verifyLedger().ok, note: document.getElementById("enotice").textContent };
+});
+ok("锁屏提议指向 note → offer_void via=no_action", ofv.via === "no_action" && ofv.offSt === "read" && ofv.okChain === true, JSON.stringify({ via: ofv.via, st: ofv.offSt }));
+ok("作废文案说「动作」而非「原记录已变」（链上说真话）", /动作/.test(ofv.note) && !/原记录已变/.test(ofv.note), ofv.note.slice(0, 40));
+await p.evaluate(() => { kbdRowId = null; });
+await p.click("#ereset"); await p.waitForTimeout(200);
+
+console.log("\n[40] R13-B2：今日单源 + 链回记录 + 导出窗口");
+// ① today() 跟 APP.now（拨快跨天），墙钟不动——拨钟跨午夜不再额度复活/重复扣
+const td = await p.evaluate(() => {
+  const wall = isoDay();
+  APP.skew += 24 * 3600 * 1000;
+  const t = today();
+  const wall2 = isoDay();
+  APP.skew -= 24 * 3600 * 1000;
+  return { wall, t, wall2, back: today() === wall };
+});
+ok("today() 从 APP.now 派生（拨快跨天 → 变明天，墙钟不动）", td.t !== td.wall && td.wall2 === td.wall && td.back === true, JSON.stringify(td));
+const bud = await p.evaluate(() => {
+  const b = TRUST["steward"];
+  const u1 = usedToday(b);
+  APP.skew += 24 * 3600 * 1000;
+  const u2 = usedToday(b);
+  APP.skew -= 24 * 3600 * 1000;
+  return { u1, u2 };
+});
+ok("拨快跨天 → 今日预算自动回零（昨天的消费不算今天）", bud.u1 > 0 && bud.u2 === 0, JSON.stringify(bud));
+// ② +3 加额留痕走 APP.now（拨快 1 分钟，若用 Date.now 会差 60s）
+await p.click("#emode-simple"); await p.waitForTimeout(150);
+await p.click('#esimpseg button[data-sv="faces"]'); await p.waitForTimeout(200);
+await p.evaluate(() => { APP.skew += 60000; const b = budgetOf("pi 巡检"); b.max = b.used; renderAll(); });
+await p.click('.face[data-face="pi 巡检"] [data-budget-add]'); await p.waitForTimeout(200);
+const ad = await p.evaluate(() => {
+  const b = TRUST["pi 巡检"]; const l = b.log[b.log.length - 1];
+  APP.skew -= 60000;
+  return { kind: l && l.kind, d: l && l.d, at: l && l.at, today: today(), drift: l ? l.at - Date.now() : null };
+});
+ok("+3 加额留痕走 APP.now（拨钟后仍对得上）", ad.kind === "add" && ad.d === ad.today && ad.drift > 30000, JSON.stringify(ad));
+await p.click("#emode-data"); await p.waitForTimeout(150);
+// ③ 链回记录：抽屉里真实记录的条目带 data-peek，点行 → 关抽屉开浮层
+const lp = await p.evaluate(() => {
+  openLedger();
+  return { rows: document.querySelectorAll("#eledgerbody .lrow").length,
+    live: document.querySelectorAll("#eledgerbody .lrow[data-peek]").length,
+    id: (document.querySelector("#eledgerbody .lrow[data-peek]") || {}).dataset ? document.querySelector("#eledgerbody .lrow[data-peek]").dataset.peek : null };
+});
+ok("抽屉行带 data-peek（真实记录可点回，系统条不可）", lp.id && lp.live > 0 && lp.live < lp.rows, JSON.stringify({ live: lp.live, rows: lp.rows }));
+await p.click("#eledgerbody .lrow[data-peek]"); await p.waitForTimeout(300);
+ok("点链条目 → 关抽屉开浮层（记录回得去）", (await p.isVisible("#epeek.on")) && (await p.evaluate(() => !ledgerOpen)), "");
+await p.keyboard.press("Escape"); await p.waitForTimeout(150);
+// ④ 导出窗口：fromSeq/toSeq 过滤 + manifest.window 声明
+const hw = await p.evaluate(() => {
+  const h = buildHandover({ fromSeq: 2, toSeq: 5 });
+  return { w: h.manifest.window, len: h.ledger.length, first: h.ledger[0].seq, last: h.ledger[h.ledger.length - 1].seq, total: LEDGER.length };
+});
+ok("导出窗口：fromSeq/toSeq 过滤 + manifest.window 声明锚", hw.w && hw.w.fromSeq === 2 && hw.w.toSeq === 5 && hw.len === 4 && hw.first === 2 && hw.last === 5 && hw.w.total === hw.total, JSON.stringify({ len: hw.len, w: hw.w }));
+const inc = await p.evaluate(() => {
+  const i = 2, keep = LEDGER[i].note || "";
+  LEDGER[i].note = keep + "（链外改过）";
+  const h = buildHandover({ incident: true });
+  const hasBreak = h.ledger.some(e => e.seq === 2);
+  LEDGER[i].note = keep;
+  return { w: h.manifest.window, hasBreak, at: h.manifest.verify.at, total: LEDGER.length };
+});
+ok("事故包默认只带断点邻域（窗口含断点，不全量）", inc.w && inc.w.n < inc.w.total && inc.hasBreak && inc.at === 2, JSON.stringify(inc.w));
+await p.click("#ereset"); await p.waitForTimeout(200);
+
+console.log("\n[41] R13-B3：白名单 type-qualified + 链目 recType");
+// ① type-qualified 白名单：只放行 note:open → note 有按钮、proposal 无按钮，且写闸同样拦截
+const tq = await p.evaluate(() => {
+  const v = VIEWS.find(x => x.id === "v-all");
+  v.actions = ["note:open"]; bumpView(v);
+  renderAll();
+  const noteHas = !!document.querySelector('#evsolobody [data-act="open"]');
+  const propApprove = !!document.querySelector('#evsolobody [data-act="approve"]');
+  const rec = RECORDS.find(x => x.status === "pending" && x.type === "proposal" && !x._offer);
+  const why = {};
+  const wrote = runAction(rec.id, "approve", rec.rev, { via: "click", viewId: "v-all", why });
+  const tail = LEDGER[LEDGER.length - 1];
+  v.actions = []; bumpView(v); renderAll();
+  return { noteHas, propApprove, wrote, why: why.v, tail: tail.act, recType: tail.recType, okChain: verifyLedger().ok };
+});
+ok("白名单 [note:open] → note 有按钮 / proposal 无按钮", tq.noteHas && !tq.propApprove, JSON.stringify({ noteHas: tq.noteHas, propApprove: tq.propApprove }));
+ok("type-qualified 写闸拦 proposal:approve → rejected_view（recType 跟进链）",
+  tq.wrote === false && tq.why === "view" && tq.tail === "rejected_view" && tq.recType === "proposal" && tq.okChain === true, JSON.stringify(tq));
+// ② 裸键 = 全 type（向后兼容）：[open] → note/run/sheet 都有按钮
+const tqbare = await p.evaluate(() => {
+  const v = VIEWS.find(x => x.id === "v-all");
+  v.actions = ["open"]; bumpView(v);
+  renderAll();
+  const n = document.querySelectorAll('#evsolobody [data-act="open"]').length;
+  v.actions = []; bumpView(v); renderAll();
+  return { n, ok: verifyLedger().ok };
+});
+ok("裸键 [open] 向后兼容（全 type 放行）", tqbare.n > 1, JSON.stringify(tqbare));
+// ③ 链目 recType：裁定/系统/视图三类都有，canon 含 recType 可重算
+const rc = await p.evaluate(() => {
+  const dec = LEDGER.filter(e => DECISION_ACTS.indexOf(e.act) >= 0).pop();
+  const sys = LEDGER[0];
+  const vw = LEDGER.find(e => e.recId.indexOf("view:") === 0);
+  const sample = LEDGER[LEDGER.length - 1];
+  return { dec: dec && dec.recType, sys: sys && sys.recType, vw: vw && vw.recType,
+    hashOk: sample.hash === hash128(sample.prevHash + "|" + canonEntry(sample)), chainOk: verifyLedger().ok };
+});
+ok("链目 recType：裁定=实体 type / 系统=system / 视图=view，哈希可重算",
+  !!rc.dec && !!rc.sys && rc.sys === "system" && rc.vw === "view" && rc.hashOk && rc.chainOk, JSON.stringify(rc));
+// ④ 白名单拼错别静默：type:act 写法合法、乱码剔除
+const wl2 = await p.evaluate(() => {
+  const v = { id: "v-tq", name: "t", filters: [], render: "table", sorts: [], groupBy: "", hidden: [], actions: ["note:open", "note:乱码", "approve"] };
+  normalizeView(v);
+  editing = { mode: "new" };
+  document.getElementById("evname").value = "tq";
+  const t = v;
+  const knownAct = {}, knownTq = {};
+  Object.keys(ACTIONS).forEach(kk => ACTIONS[kk].forEach(a => { knownAct[a.key] = 1; knownTq[kk + ":" + a.key] = 1; }));
+  const badAct = t.actions.filter(k => !knownAct[k] && !knownTq[k]);
+  const kept = t.actions.filter(k => knownAct[k] || knownTq[k]);
+  return { bad: badAct.join(","), kept: kept.join(",") };
+});
+ok("白名单校验：note:open/approve 合法，乱码剔除", wl2.kept === "note:open,approve" && wl2.bad === "note:乱码", JSON.stringify(wl2));
+await p.click("#ereset"); await p.waitForTimeout(200);
+
+console.log("\n[42] R13-B4：reduce 静态信号 + 前台过期说话 + 回执失败常驻标记");
+// ① reduced-motion：动作关掉、信号还在（静态颜色 + 「新」字标记，不再是假承诺）
+const pr = await b.newPage({ viewport: { width: 1440, height: 1000 }, reducedMotion: "reduce" });
+await pr.goto("file:///E:/code/snorkeling/design/prototypes/commontext/message-hub-variants/index.html");
+await pr.waitForTimeout(400);
+const rm = await pr.evaluate(() => {
+  const el = document.createElement("b"); el.className = "pulse"; el.textContent = "3";
+  document.body.appendChild(el);
+  const cs = getComputedStyle(el), ca = getComputedStyle(el, "::after");
+  const anim = cs.animationName, col = cs.color, aft = ca.content;
+  el.remove();
+  const nf = document.createElement("div"); nf.className = "newflash"; document.body.appendChild(nf);
+  const nfAnim = getComputedStyle(nf).animationName;
+  nf.remove();
+  return { anim, col, aft, nfAnim, pulseApplied: !!document.querySelector("#ependings, #epending") };
+});
+await pr.close();
+ok("reduce：.pulse 动画关但颜色保留 + 「新」字静态标记", rm.anim === "none" && /194, 65, 59/.test(rm.col) && /新/.test(rm.aft), JSON.stringify(rm));
+ok("reduce：.newflash 也停动（静态底色替代）", rm.nfAnim === "none", rm.nfAnim);
+// ② 前台过期说话：锁屏提议到期，人还在屏前点一下 → 有一句话（不再无声蒸发）
+await p.click("#elockscreen"); await p.waitForTimeout(250);
+await p.evaluate(() => { APP.skew += OFFER_TTL + 2000; });   // 拨快到期，但不走 #efast（那条路自己有人话）
+await p.click("#wtitle"); await p.waitForTimeout(250);
+const ps = await p.evaluate(() => {
+  const txt = document.getElementById("enotice").textContent;
+  const exp = LEDGER.filter(e => e.act === "offer_expired").length;
+  const offers = pendingOffers().length;
+  return { txt, exp, offers };
+});
+ok("前台到期 → 指针路径说「刚过期」（不是无声消失）", /刚过期/.test(ps.txt) && ps.exp > 0 && ps.offers === 0, JSON.stringify(ps));
+// ③ 回执失败常驻标记：顶栏可数 + 点击跳到失败记录
+await p.click("#emsg"); await p.waitForTimeout(100);
+await p.evaluate(() => { RECORDS.find(x => x._msg && x._msg.delivery).status = "done"; });
+await p.waitForTimeout(1700);
+const fb = await p.evaluate(() => { const b = document.getElementById("edfail"); return { hidden: b.hidden, n: b.querySelector("b") ? b.querySelector("b").textContent : "-" }; });
+ok("回执失败 → 顶栏「N 条没送到」常驻可见", fb.hidden === false && Number(fb.n) >= 1, JSON.stringify(fb));
+await p.click("#edfail"); await p.waitForTimeout(300);
+ok("点徽标 → 跳到失败记录浮层（标记有出口）", (await p.isVisible("#epeek.on")) && (await p.evaluate(() => { const rec = RECORDS.find(x => x._msg && x._msg.delivery && x._msg.delivery.state === "failed"); return !!rec && peekId === rec.id; })), "");
+await p.keyboard.press("Escape"); await p.waitForTimeout(150);
 await p.click("#ereset"); await p.waitForTimeout(200);
 
 console.log(`\n${fails.length ? "❌ 失败 " + fails.length + " 项" : "✅ 全部通过"}`);

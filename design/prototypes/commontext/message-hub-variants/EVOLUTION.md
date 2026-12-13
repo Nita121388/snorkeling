@@ -1029,3 +1029,86 @@ R2 三个实施 worker 全部 30 分钟超时，但**分块落盘纪律三次都
 - 回到 B2 前：`node snap.mjs --restore 38`
 - 回到 B1 前：`node snap.mjs --restore 38`
 - 回到 R11：`node snap.mjs --restore 38`
+
+## R13 · 三新角色审查（2026-12-13）
+
+**角色（并行三子代理，只读，原文见 `~/.pi/agent/sessions/--E--code-snorkeling--/subagent-artifacts/36d202d9*(并发) 与 3bb9189a*(生命周期) 与 a20f66ac*(感知)_reviewer_output.md`）**
+
+| 角色 | 立场 | 核心贡献 |
+|---|---|---|
+| 多 Agent 协作与竞争调解架构师 | 竞争写入/身份/白名单 | **被拒写入零链痕**（L2514-2532 rev 撞锁与白名单挡只 toast，败者意图整体蒸发，外部对账只见成功写入）；**commitOffer 一律归因 stale 是链上说假话**（L4002：note 类记录点锁屏→actKey 回退 approve→actionDef null→runAction false→链上写「原记录已变」，而记录没变）；**白名单与链目 act 不带 type**（open 同时是 note 打开/memory 查看/run 看日志/sheet 使用，白名单 `["open"]` 四种语义一起放行；canonEntry 无 type，记录删/reset 后条目语义不可复原）；**agent 身份是自由文本**（by/src/TRUST 全按字符串主键，无 deviceId/epoch，同名共享预算、改名额度断裂）；**预算自动批取全库第一条 pending**（不受视图/audience 约束，人没看过的记录也能花掉人委托的额度） |
+| 数据生命周期与归档治理师 | 保留/老化/对账 | **记录级无墓碑**（视图有 view_deleted，记录侧无对应 act；记录内容只被 genesis/handover 时点哈希，「沉掉一条」链上不留痕，无法区分按策略老化与被人删）；**引用与义务一沉就断**（_resolvedFrom/_supersedes/回看队列/幂等查重全扫 RECORDS，沉掉后浮层退化成裸 id，**未回看的自动批记录蒸发=免罚**——这是「不该老化」清单的实证）；**「今日」三个时钟源**（L3528 d 走墙钟+at 走 APP.now；L3540/L3873 加额重定价用原始 Date.now；L2659 拿墙钟今天比链上 decision.d——拨钟跨午夜后预算记在昨天而裁定记在今天，usedToday 漏算=额度复活）；**导出只有全量**（事故包与 90 天正常包同体积，e.d 现成、seq 单调，缺的只是一个 filter）；**「归档」纯文案**（统计卡自称「含已读归档」，抽屉行 L2433 无 data-peek、链条目点不回记录） |
+| 声音与触觉反馈设计师 | 感知通道/无障碍 | **reduced-motion 是假承诺**（L49 pendpulse 的颜色变化在关键帧内部，L102 `animation:none` 把它一起抹掉；注释写「信号保留颜色变化」而代码没保留；.newflash/.fitem.new/.variant/.aispin 全在 reduce 块外仍在动）；**前台静默蒸发没修完**（L4062 指针路径丢弃 settleStale 返回值——人就在屏前，锁屏提议/语音确认到期条子无声消失一句话没有；R11-B3 只覆盖了切后台那一路）；**回执失败零感知**（唯一「漏了就出事」的事件：链上有据、屏上只有行内按钮，没滚到那行就永不重试，无全局「N 条没送到」常驻标记）；**notify 单槽无分级**（一个元素后写覆盖前写 4.5s，60 个调用点；「额度耗尽」与「审计报告已导出」同 info，加声音只能挂在同一槽上→演示按钮和真事故同频叮咚）；**声音/触觉基础设施为零**（无 AudioContext/vibrate/静音开关；iOS 无 vibrate，触觉只能当增强不能当唯一通道） |
+
+### 三方共识裂缝（R13 实施队列）
+
+| # | 问题 | 提出者 | 落点 |
+|---|---|---|---|
+| P1 | **commitOffer 拒因分流**：按 why（stale/no_action/idempotent/status_mismatch）落 offer_void，不再一律「原记录已变」——链上唯一的主动写假话路径 | 并发 2 | B1 |
+| P1 | **撞锁即数据**：runAction 拒因码（opts.why）+ rejected_stale/rejected_view 进链（不推 rev/不污染 decides，offer_void 同构）+ 冲突 toast 说「已记入审计链」 | 并发 1 | B1 |
+| P1 | **isoDay 单源化**：today()=isoDay(APP.now())，加额/重定价/链上日期比较全部走它——决定预算、回看、报告按日聚合三处结论可信 | 生命周期 1 | B2 |
+| P1 | **链回记录**：ledgerRowHTML 加 data-peek（真实记录才加）→ 点链条目跳回记录，老化方案的前置出口 | 生命周期 2 | B2 |
+| P1 | **导出加窗口**：buildHandover({fromSeq,toSeq,day})，事故包默认只带断点窗口；manifest 记 window | 生命周期 3 | B2 |
+| P1 | **白名单 type-qualified**（`proposal:approve`，裸键=全 type 向后兼容）+ 链目 recType 字段（canonEntry/pushEntry/HANDOVER_ENTRY_FIELDS 同步一次迁移） | 并发 3 | B3 |
+| P1 | **reduced-motion 静态信号**：reduce 下保留颜色+「新」字标记而非 animation:none 一并抹掉；newflash/fitem.new/variant/aispin 纳入 reduce 块 | 感知 1 | B4 |
+| P1 | **指针路径过期说话**：settleStale 返回值提取 reportStale() 共用（backToScreen 与 pointerdown 两路一致） | 感知 2 | B4 |
+| P1 | **回执失败常驻标记**：顶部横幅「N 条回执没送到 · 去看看」点击跳到失败记录 | 感知 3 | B4 |
+
+### 三方★设想归档（转 R14 候选）
+
+1. **agent 身份进链**（并发★）：`by` 规范化 `agent@device:epoch`，budget 键同步，改名=新 epoch+rename 链目；「订阅即投影」的前置
+2. **记录级墓碑 + retention class**（生命周期★）：record_archived 带 canonStr 摘要；canonEntry 增 cls（auth 永久/sys 按日 rollup/msg 窗口）——审计证据不可沉、心跳噪声可 rollup
+3. **预算从链推导**（生命周期★）：usedToday 不再读 b.log，按 `e.d===today && act==="approve" && via==="trust_budget"` 从链算，加额也进链（与 R12 顺延的「预算全进链」合并）
+4. **SIGNAL_KINDS 声明式分层表**（感知★）：tier(silent/ambient/alert)+每小时上限+冷却+通道，勿扰只降 tier 不删事件；WebAudio 合成「同事件同音」默认静音音库（首次手势解锁，主音量≤0.15）+ vibrate([30]) 单次短脉冲，不支持时回落静态视觉
+5. **预算自动批的约束**（并发★）：先落 type-qualified 与 audience 消费者，否则「按视图/受众约束额度」形同虚设——本轮只归档不落
+
+### R13 实施（2026-12-13）
+
+主 agent 亲自写，分块独立 probe + snap（B1 v042 / B2 v043 / B4 v044）。审查节见上。
+
+#### B1（v042）撞锁即数据 + commitOffer 拒因分流
+
+- **拒因码**（并发师 P1）：runAction 新增 `opts.why` 收集器 + `deny(code)` ——每条 return false 都带拒因（tamper/not_found/dedupe/stale/view/idempotent/status_mismatch/no_action）；尾部 `return !!def` 改为显式 `if (!def) return deny("no_action")`
+- **rejected_* 进链**（并发师 P1）：新增 `logRejected()`——冲突类拒绝（stale/view）落 rejected_stale/rejected_view 链目，形状同 offer_void：pushEntry 直写、不推 rev、不进 decides（未遂写入不算裁定历史）；冲突 toast 加「已记入审计链」；ACT_LABEL/VIA_LABEL 补词（撞锁被拒/视图白名单拦截/动作不存在/状态不匹配/已执行过/目标记录已不在）
+- **commitOffer 拒因分流**（并发师 P1）：修「链上说假话」——原 `!wrote` 一律 offer_void via=stale「原记录已变」；实锤反例：kbdRowId 停在 note 上点锁屏 → actKey 回退 approve → actionDef null → 链上写「原记录已变」而记录没变。现按 why 分流（stale/idempotent/status_mismatch/view/tamper/no_action 六路），文案逐路说真话；`!tgt` 分支 via ttl→target_gone（目标已不在≠过期）
+- probe [39] 6 项（含：decides 不被污染 / DECISION_ACTS 不含 rejected_* / note→no_action 不再误报 stale）
+
+#### B2（v043）今日单源 + 链回记录 + 导出窗口
+
+- **今日单源**（生命周期师 P1）：新增 `today() = isoDay(APP.now())`；八个无参 isoDay() 调用点全部收口（回看义务比较/回访记录/TRUST0 种子/usedToday/预算消费 log/+3 加额/回看重定价/锁屏提议 date）；加额与重定价的 at 从 Date.now() 改 APP.now()——拨钟跨午夜后预算不再额度复活/重复扣
+- **链回记录**（生命周期师 P1）：ledgerRowHTML 对真实记录加 data-peek + .lpeek 样式（view:/__ 系统条不点）；全局 data-peek 处理器加 `if (ledgerOpen) closeLedger()` ——点链条目→关抽屉开浮层，「从链捞回记录」的出口先立起来
+- **导出窗口**（生命周期师 P1）：buildHandover 新增 fromSeq/toSeq/day 参数 + manifest.window{fromSeq,toSeq,n,total,note}（首条 prevHash 指向窗口外时说清锚）；事故包默认只带断点邻域 [at-10, at+2]——不再 99% 无关旧链淹没证据；全量导出不变（probe [37] 零改动）
+- probe [40] 7 项（含：拨快跨天 today 变明天墙钟不动 / 预算自动回零 / +3 留痕走 APP.now / 窗口过滤 + manifest 声明）
+
+#### B3（并入 v044）白名单 type-qualified + 链目 recType
+
+- **type-qualified 白名单**（并发师 P1）：`note:open` 只放行这一类；裸键向后兼容（全 type）。改动面：actionsFor/runAction 白名单匹配 + vsave 校验器（knownTq）+ 拒因 rejected_view 带 recType
+- **链目 recType**（并发师 P1）：canonEntry/pushEntry/commit/commitView/logRejected/genesis/reset/clock/handover 全部补 recType（实体 type / view / system）；**哈希语义一次性迁移**（17→18 字段）——probe [37] entryFields 断言同步 18（含 recType===2 / dedupeKey===17），理由：这是声明过的字段序迁移而非回归，同步后外部工具仍可重算；抽屉行加类型 chip（typeLabel）
+- probe [41] 5 项
+
+#### B4（v044）感知层三修
+
+- **reduce 静态信号**（感知师 P1）：修假承诺——pendpulse 的颜色在关键帧内部，原 `animation:none` 把注释承诺的「保留颜色」一并抹掉；现 reduce 下 .pulse 静态红字 + `::after` 「新」标记，.newflash/.fitem.new/.variant/.aispin 全部纳入 reduce 块（静态底色替代）
+- **前台过期说话**（感知师 P1）：settleStale 返回值提取 `reportStale(st)` 共用；pointerdown 路径不再丢弃返回值——人就在屏前时锁屏提议/语音确认到期也说「刚过期：…」（R11-B3 只盖了切后台那一路）
+- **回执失败常驻标记**（感知师 P1）：顶栏新增 `#edfail` 徽标「📬 N 条没送到」（renderAll 里与待批数同步更新，0 隐藏）；点击跳到第一条失败记录浮层——链上有据、屏上无形是「漏了就出事却零感知」的唯一缺口
+- probe [42] 5 项（含 reduce 二页 emulation 断言）；手机 390×844 抽测：徽标可见、无横向溢出
+
+#### R13 判据
+
+- `node probe.mjs` **323/323 全绿**（300 → 323，+23：[39]×6 + [40]×7 + [41]×5 + [42]×5；[37] entryFields 17→18 同步——哈希语义迁移）
+- `node --check` 每块通过；四块各自独立 probe + snap 后再进入下一块
+- 截图目测：链抽屉 rejected_stale 系统行 + 类型 chip、链→记录回跳浮层、顶栏失败徽标（桌面 1440 + 手机 390×844）；无 pageerror
+
+#### R13 未落（转 R14 候选）
+
+- agent 身份进链（agent@device:epoch）——「订阅即投影」的前置；预算自动批的视图/受众约束（需先有 audience 消费者，否则形同虚设）
+- 记录级墓碑 record_archived + retention class 分级 + 预算从链推导（与 R12 顺延的「预算全进链」合并）
+- SIGNAL_KINDS 声明式感知分层表 + WebAudio 默认静音音库 + vibrate 单次短脉冲（感知师★详细方案已归档）
+- 简单档模板补全（run/report 等 5/8 类型）+ peek 裸 rev 简单档可见；报告「审计意见」段；术语表入库（R11/R12 顺延）
+
+#### 回滚版本号
+
+- 回到 B4 前：`node snap.mjs --restore 43`
+- 回到 B3 前：`node snap.mjs --restore 43`
+- 回到 B2 前：`node snap.mjs --restore 42`
+- 回到 B1 前：`node snap.mjs --restore 41`
