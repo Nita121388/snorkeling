@@ -271,6 +271,38 @@
    "sha": "30b5951b1c",
    "file": "v034.html",
    "note": "R10-B4 链外写演示(canonical字段+深拷贝快照还原+演示期写闸+断点三态不吓人)+浮层历史链回呈现(认证自提议#N/回看指认#N/同批)+tb.review死代码删除+reset清折叠组态"
+  },
+  {
+   "n": 35,
+   "time": "2026-12-13T00:23:33.991Z",
+   "bytes": 271807,
+   "sha": "3a46b56326",
+   "file": "v035.html",
+   "note": "R11-B1 浮层编辑进链+乐观锁 / bulk 带 viewId / _offer.targetRev / msg date 诚实"
+  },
+  {
+   "n": 36,
+   "time": "2026-12-13T00:40:15.578Z",
+   "bytes": 275476,
+   "sha": "76fe9a7231",
+   "file": "v036.html",
+   "note": "R11-B2 投递状态机(queued/inflight/acked/failed)+delivery_failed进链+机器通道silent+重试入口+dedupeKey去重+open/reply留痕"
+  },
+  {
+   "n": 37,
+   "time": "2026-12-13T01:00:29.396Z",
+   "bytes": 279180,
+   "sha": "22b8beb049",
+   "file": "v037.html",
+   "note": "R11-B3 统一TTL谓词层(ttlOf/settleStale)+回屏对账(visibilitychange/focus)+在场pointerdown刷新+简单档锁屏出口(offerbar跨档+去认证按钮)+认证确认60s+APP.now单调基"
+  },
+  {
+   "n": 38,
+   "time": "2026-12-13T01:13:19.370Z",
+   "bytes": 284379,
+   "sha": "bcf7e9977b",
+   "file": "v038.html",
+   "note": "R11-B4 导出/接管面:导出门禁(tamper/断链拒绝)+canonStr canonical序列化+交接包(manifest/ledger/state+handover锚当前快照)+人话审计报告Markdown+抽屉双导出入口"
   }
  ]
 }

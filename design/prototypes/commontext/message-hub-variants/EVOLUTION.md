@@ -850,3 +850,102 @@ R2 三个实施 worker 全部 30 分钟超时，但**分块落盘纪律三次都
 - 回到 B2 前：`node snap.mjs --restore 31`
 - 回到 B1 前：`node snap.mjs --restore 30`
 - 回到 R9：`node snap.mjs --restore 30`
+
+## R11 · 三新角色审查（2026-12-13）
+
+**角色（并行三子代理，只读，原文见 `~/.pi/agent/sessions/--E--code-snorkeling--/subagent-artifacts/fe58a7f7*(弱网) 与 c0673dc2*(多设备并发) 与 ae729ef0*(导出接管)_reviewer_output.md`）**
+
+| 角色 | 立场 | 核心贡献 |
+|---|---|---|
+| 移动端离线与弱网体验架构师 | 离线/弱网/通知延迟 | 先纠事实：offer TTL 是 5 分钟不是 60；**投递无状态机**（`_msg` 只存 {to,turn}，msg_ack 失败即蒸发、零链痕、msg 永不过期）；**TTL 收敛纯交互驱动**（全文无 visibilitychange/focus，切后台回来不点鼠标 offerbar 仍显旧「剩 N 分钟」）；**简单档锁屏提议死胡同**（renderOfferBar 在 MODE!=="data" 隐藏、actionsFor(_offer) 恒空 → 默认档卡无按钮无认证入口，5 分钟静默蒸发）；APP.now 走墙钟无单调基（回拨可复活过期提议） |
+| 多设备并发与冲突调解架构师 | 两台设备同时决断 | **浮层编辑是链外写 + 无乐观锁**（L3036-3051 rec.name=…; rec.rev++ 不走 commit 却推 rev——与 R9「单一提交闸」声明直接矛盾，A 改名后 B 撞锁翻链找证据链上空无一物）；**bulkAction 不传 viewId**（L2583 与 R10-B3「六通道含 bulk」自述矛盾）；**_offer 不存 targetRev**（提议时看见的版本从未被验证）；预算检查-后-写入非原子双花、**+3 加额不进链**、isoDay() 不传 ts 走墙钟与账本 ts 双源；订阅 cursor 需 epoch/deviceId 否则 A 的 seq 42 与 B 的 seq 42 毫无关系 |
+| 交接与接管面设计师 | 导出/换工具/交接包 | **导出口为零**（无 blob/download 命中，刷新即蒸发）；**接管只能重建决定史不能重建记录内容**（浮层编辑零链条目是最大接管缺口——与并发师 P1 同源）；创世锚只锚种子 RECORDS0 对接管时刻零价值（需 handover 锚）；genesis 用 JSON.stringify 违反自身 canonical 纪律（换引擎/加字段重算假阳性断链）；TRUST.log 的 seed:true 是演示痕迹，导出必须区分 seed 与真实消费；导出必须先 verifyLedger 门禁（否则把链外改写演示态当正常数据带出） |
+
+### 三方共识裂缝（R11 实施队列）
+
+| # | 问题 | 提出者 | 落点 |
+|---|---|---|---|
+| P1 | **浮层编辑链外写 + 无乐观锁**：改名/data-pk 字段改 rec 并 rev++ 却不进链——「冲突有、证据无」；修法：打开浮层捕获 rev 基准，change 撞锁重载浮层，写入走 commit("edited", setDecided:false) | 并发+导出 | B1 |
+| P1 | **bulkAction 不传 viewId**：批量条目无法回答「这批经哪个视图授权」——与 R10-B3 声明对齐补齐 | 并发 | B1 |
+| P1 | **_offer 缺 targetRev**：两步认证从没验证过「提议时看见的版本」——存 targetRev，commitOffer 撞锁才作废 | 并发 | B1 |
+| P1 | **msg date 硬编码** "2026-12-12"（time 是「刚刚」date 却固定）——改 isoDay() | 弱网 | B1 |
+| P1 | **投递无状态机**：`_msg.delivery = {state: queued→inflight→acked/failed, attempts, lastErrAt}`；msg_ack 失败写 delivery_failed 链条目（复用 offer_expired 套路：只动消息自身）；机器通道失败不冒充人话 notify；runAction 支持 opts.dedupeKey 扫 LEDGER 去重（断线重连重投幂等）；reply/open 非决定性动作零审计补上 | 弱网+订阅+并发 | B2 |
+| P1 | **TTL 收敛纯交互驱动**：visibilitychange/focus 驱动 settleStale + renderAll；统一 withTTL 谓词层（时钟师★）+ offerConfirm 60s 时效；回屏第一句对账「离开期间 N 条过期 / M 条回执失败」 | 弱网+时钟★ | B3 |
+| P1 | **简单档锁屏提议死胡同**：offerbar 不分档渲染（或简单档 _offer 卡给「去认证」出口）——消默认档静默蒸发 | 弱网 | B3 |
+| P2 | **APP.now 墙钟无单调基**：底座换 performance.now()（Date.now 只作显示基准），防回拨复活过期提议 | 弱网 | B3 |
+| P1 | **导出口为零**：导出门禁（tamperState 未还原拒绝 + verifyLedger 结论进包）+ 交接包（manifest/ledger/state + seed 区分 + handover 锚当前快照 + genesis canonical 化）+ 审计报告 Markdown 下载（首屏 3 行摘要，断点/clock_skew 徽标化） | 导出 | B4 |
+| P2 | 撞锁即数据（冲突提示可点「看账」+被拒尝试进链）/ 预算消费加额进链 / isoDay 统一走 APP.now / 订阅 cursor epoch+deviceId / 订阅即投影 getViewDelta / 白名单 type-qualified key | 并发+订阅 | 转 R12 |
+
+### 三方★设想归档（转 R12 候选）
+
+1. **订阅即投影完整形**（订阅★+并发）：session={viewId, atRev, headSeq, epoch, deviceId} + getViewDelta()——seq 必须锚全局身份（hash 游标）才可对账
+2. **撞锁即数据**（并发★）：A 设备被拒的意图进链（复用 offer_void 形状）+ 冲突 toast 带可点「看账」
+3. **预算全进链**（并发）：消费/加额都走 LEDGER——授权可对账、检查原子化
+
+### R11 实施（2026-12-13）
+
+主 agent 亲自写，分四块独立 probe + snap（v035-v038）。审查节见上。
+
+### B1（v035）修「声明 vs 实现」矛盾 + 小真 bug
+
+- **浮层编辑收口进链**（并发师 P1）：此前 `rec.name = …; rec.rev++` 是唯一既链外写又推 rev 的路径（与 R9「单一提交闸」声明直接矛盾）。现在：打开浮层捕获 `peekEditRev`；change 时先比 rev（不匹配 → 提示「被改过」并刷新浮层，**不落笔**）；匹配才写 `commit("edited", setDecided:false, note:"改名"/"改字段 X")` + rev++。链目在历史里显示为灰色「链事件 人 改了内容 · 浮层编辑」，不冒充裁定
+- **bulk 带 viewId**（并发师）→ 落地时发现更深一层：**commit 根本不透传 opts.viewId**，白名单校验了但账本里所有通道都没有 viewId——修 `commit`/`runAction` 透传（「查了证件没登记」补成登记）
+- **_offer 固化 targetRev**（并发师）：认证的是「提议时看见的那个版本」——提交时用 `_offer.targetRev` 而非 `tgt.rev`（中间被改 → offer_void stale，目标不落笔）
+- **msg date 硬编码** `"2026-12-12"` → `isoDay(APP.now())`（弱网师 P2；time 说「刚刚」date 却钉死，按日期分桶对账必错）
+- probe [32] 6 项
+
+### B2（v036）投递语义
+
+- **`_msg.delivery` 状态机**（弱网师 P1 / 订阅师 P1）：`{state: queued→inflight→acked/failed, attempts, key, lastErr, lastErrAt}` 长在消息自己身上；抽出 `deliverAck(rec)` 共享给首次投递与重试
+- **失败不蒸发**：runAction 失败时写 `delivery_failed` 链条目（`setDecided:false`，只动消息自身——复用 offer_expired 套路）+ 人话拒因（「对方已处理过这条」/「记录在投递途中被改过」）
+- **机器通道静默**：runAction 新增 `opts.silent`（`say` 替代 `notify`）——回执失败不再弹「重看后重试」这种冒充人话的 toast；失败结果写在 delivery 状态与链上
+- **重试出口**：失败态消息出「↻ 重试投递」按钮（actionsHTML 内），点重试走同一 deliverAck；简单档人话加「回执没送到 · 试过 N 次」
+- **dedupeKey 去重**（订阅师 P1）：runAction 新增 `opts.dedupeKey`（进 pushEntry + canonEntry），重复投递扫链幂等跳过——断线重连风暴不重复落链、不重复推 rev
+- **reply/open 留痕**（订阅师 P2）：非决定性动作也进链（`setDecided:false`、不推 rev）；`runAction` 返回值从 `!!(def && def.effect)` 改为 `!!def`——open/reply 被接受就是 true（此前误报 false，调用方只能靠猜）
+- probe [33] 8 项
+
+### B3（v037）统一 TTL 谓词层 + 在场驱动 + 简单档锁屏出口
+
+- **统一 TTL 谓词层**（时钟师★）：`TTL_KINDS = {offer, voice, confirm}` + `ttlOf(kind)` + `ttlExpired(t)` + **单一 `settleStale()`** 收敛（替代分散的 settleOffers 惰性判定）；锁屏提议/语音确认/认证确认全走同一套谓词，过期语义只从一个口出缝（结构上难以漏）。`settleOffers()` 保留为兼容壳
+- **认证确认 60s 时效**（时钟师 P2）：`offerConfirm` 从字符串改为 `{id, ttl(confirm)}`——点了「认证并落笔」60 秒不确认就回到待认证态，不盲落笔
+- **在场驱动**（弱网师 P1）：`visibilitychange` + `window.focus` → `backToScreen()`：先收敛再重绘，**回屏第一句对账**「你离开期间：N 条锁屏提议过期（没落笔）…」；`pointerdown` 在场刷新只重画两条横条（不动表格——renderAll 会打断输入框焦点），横条自身交互与浮层豁免
+- **简单档锁屏出口**（弱网师 P1）：`renderOfferBar` 不再按档隐藏（offerbar 双向渲染）；`actionsHTML` 给 `_offer` 卡加「📱 去认证」按钮；`humanSum` 给 `_offer` 专用人话（「还没生效，点『去认证』、确认是你本人，才真落笔」）——默认档不再是 5 分钟静默蒸发的死胡同
+- **APP.now 单调基**（弱网师 P1）：底座从 `Date.now()` 改为 `t0 + performance.now() - p0`（Date.now 只做载入锚）——墙钟回拨不能让已过期提议复活
+- 语音超时通知从 settleStale 移到 renderAll（避免被上游提示覆盖；efast 按 voice > offers > 拨快优先级汇报）
+- probe [34] 9 项
+
+### B4（v038）导出/接管面
+
+- **canonStr canonical 序列化**（导出师 P1）：键序确定的递归序列化；**创世锚改用它**（原 genesis 用 `JSON.stringify(RECORDS0)` 违反自身 canonical 纪律——换引擎/加字段会产生假阳性断链）
+- **导出门禁**：`tamperState` 未还原拒绝；`verifyLedger().ok === false` 拒绝（不带病出门，人话说明）
+- **交接包 `buildHandover()`**：`manifest`（版本/导出时刻/链条数/handoverSeq/snapshotHash/verify 结论/skew/**hash 语义声明**「cyrb128 非密码学，只用于自校验与断裂定位」/**seed 区分**「log 里 seed:true 是演示种子不是真实额度」）+ `ledger`（原始条目深拷贝）+ `state`（RECORDS/VIEWS/TRUST 深拷贝）；导出时 `pushEntry({act:"handover", snapshotHash: hash128(canonStr(RECORDS))})` 锚当前快照（导出本身可审计）
+- **人话审计报告 `buildReport()`**（Markdown）：首屏三行摘要（链条数/校验结论、拨钟/导出/锁屏提议计数、hash 声明）+ 逐条明细表；act/via 全部走 actText/viaText（新增 delivery_failed/handover/export 人话映射——delivery_failed 此前会裸奔）
+- **抽屉双出口**：`📦 导出交接包` / `📄 审计报告`（真实 Blob 下载；手机可触）
+- probe [35] 8 项
+
+### R11 判据
+
+- `node probe.mjs` **280/280 全绿**（247 → 280，+33：[32]×6 + [33]×8 + [34]×9 + [35]×8 + B2 拆除旧断言1 项净增）；`node --check` 抽出的 script 每块通过
+- 截图目测：浮层历史「链事件 人 改了内容」、消息失败态「↻ 重试投递」、简单档 offerbar + 卡片「📱 去认证」、抽屉底部双导出按钮；真实下载验证（manifest 11 字段 / ledger / records 8 / 报告 10 行）
+- 手机 390×844 触屏：失败重试按钮可触、简单档待认证条可触、「去认证」可点；无 pageerror
+- 每次 commit 后 `verifyLedger()` 在 [32][33][34][35] 断言（含 B4 导出后再校验）
+
+### R11 未落（转 R12 候选）
+
+- **撞锁即数据**（并发★）：被拒的写入尝试（rev 冲突/白名单挡）只弹 toast，不进链——「冲突有、证据无」；修法：复用 offer_void 形状记 `rejected_stale` 链目 + 冲突 toast 带可点「看账」
+- **预算全进链**（并发）：消费可反推但 `+3 加额` 不进链（`b.max += 3` 只写本地 log）；检查-后-写入非原子（原型单线程无真并发，语义层可先补链）
+- **订阅即投影**（订阅★）：`session={viewId, atRev, headSeq, epoch, deviceId}` + `getViewDelta()`；seq 必须锚全局身份（hash 游标）——A 的 seq 42 与 B 的 seq 42 当前毫无关系
+- **白名单 type-qualified key**（`proposal:approve`）跨类型歧义（open 在 note/memory/run/sheet 同键异义）
+- **派发目标带订阅上下文**（预算自动批取全库第一条 pending，不受 audience/视图约束）
+- **audience 仍是死键**：无写面/无消费者——订阅即投影的落地前置
+- 决断卡进度双色条改「已回看驱动」语义（量化师 R7，第五次候选）
+- ★「看账」入口（决断卡/回看卡角上跳抽屉高亮本记录链条目——openLedger(hlSeq) 已就绪，撞锁提示也可复用）；★denied_by_view 解释层
+- isoDay 统一走 APP.now（预算日界与账本 ts 双源——弱时区下跨午夜双花）
+
+### 回滚版本号
+
+- 回到 B4 前：`node snap.mjs --restore 37`
+- 回到 B3 前：`node snap.mjs --restore 36`
+- 回到 B2 前：`node snap.mjs --restore 35`
+- 回到 B1 前：`node snap.mjs --restore 34`
+- 回到 R10：`node snap.mjs --restore 34`

@@ -1096,6 +1096,154 @@ await p.evaluate(() => { collapsedGroups = { "g0": true, "g1": true }; });
 await p.click("#ereset"); await p.waitForTimeout(250);
 ok("reset 清空折叠组态（不留上轮残留）", await p.evaluate(() => Object.keys(collapsedGroups).length === 0));
 
+console.log("\n[32] R11-B1：浮层编辑进链+乐观锁 / bulk 带 viewId / _offer.targetRev / msg date");
+await p.click("#emode-data"); await p.waitForTimeout(120);
+await p.click("#ereset"); await p.waitForTimeout(200);
+await p.click('.vt[data-vt="table"]'); await p.waitForTimeout(120);
+// ① msg 记录 date 跟今天（不再硬编码 2026-12-12）
+await p.click("#emsg"); await p.waitForTimeout(200);
+const mg = await p.evaluate(() => { const r = RECORDS.find(x => x._msg); return { date: r && r.date, today: isoDay(APP.now()), st: r && r.status }; });
+ok("msg 记录 date 是今天（isoDay(APP.now())）", mg.date === mg.today, JSON.stringify(mg));
+// ② 浮层改名进链（此前是唯一链外写却推 rev 的路径）
+const e0 = await p.evaluate(() => ({ n: LEDGER.length, rev: RECORDS.find(r => r.id === "r3").rev, name: RECORDS.find(r => r.id === "r3").name }));
+await p.click('#evsolobody tr[data-peek="r3"]'); await p.waitForTimeout(250);
+await p.evaluate(() => { const el = document.getElementById("pkname"); el.value = "改过的名字"; el.dispatchEvent(new Event("change")); });
+await p.waitForTimeout(200);
+const e1 = await p.evaluate(() => { const r = RECORDS.find(x => x.id === "r3"); const e = LEDGER.filter(x => x.act === "edited").pop(); return { n: LEDGER.length, rev: r.rev, name: r.name, via: e && e.via, note: e && e.note, ok: verifyLedger().ok }; });
+ok("浮层改名进链（edited · 浮层编辑 / 改名 / rev+1 / 链自校验）", e1.n === e0.n + 1 && e1.name === "改过的名字" && e1.rev === e0.rev + 1 && e1.via === "peek_edit" && e1.note === "改名" && e1.ok, JSON.stringify(e1));
+// ③ 编辑乐观锁：有人在你看着时改过 → 不落笔、浮层刷新
+const e2 = await p.evaluate(() => { RECORDS.find(x => x.id === "r3").rev += 5; const el = document.getElementById("pkname"); el.value = "抢写"; el.dispatchEvent(new Event("change")); return { name: RECORDS.find(x => x.id === "r3").name, txt: document.getElementById("enotice").textContent }; });
+await p.waitForTimeout(200);
+ok("浮层编辑撞锁（被改过 → 不落笔 + 人话提示）", e2.name !== "抢写" && /被改过/.test(e2.txt), e2.txt.slice(0, 50));
+await p.keyboard.press("Escape"); await p.waitForTimeout(150);
+// ④ 批量条目带 viewId（与 R10-B3「六通道含 bulk」对齐）——链跨 reset 累积，只看本次新增的 batch 条目
+await p.evaluate(() => { VIEWS.find(x => x.id === "v-prop").actions = ["approve"]; curView = "v-prop"; renderViewChips(); selectedIds = { r1: 1, r2: 1 }; renderAll(); });
+const bn0 = await p.evaluate(() => LEDGER.length);
+await p.click('[data-bulk="approve"]'); await p.waitForTimeout(250);
+const bv = await p.evaluate((n0) => { const es = LEDGER.slice(n0).filter(x => x.via === "batch"); return { n: es.length, vids: Array.from(new Set(es.map(x => x.viewId))) }; }, bn0);
+ok("批量裁定条目带 viewId（这批经哪个视图授权可对账）", bv.n >= 2 && bv.vids.length === 1 && bv.vids[0] === "v-prop", JSON.stringify(bv));
+// ⑤ _offer.targetRev：提议后目标被人改过 → 认证作废，不盲落笔（用 r3 派发门，仍 pending）
+await p.evaluate(() => { const v = VIEWS.find(x => x.id === "v-prop"); v.actions = []; curView = "v-all"; renderViewChips(); renderAll(); kbdRowId = "r3"; paintKbd(); });
+await p.click("#elockscreen"); await p.waitForTimeout(250);
+const ov0 = await p.evaluate(() => { const r3 = RECORDS.find(x => x.id === "r3"); const off = RECORDS.find(x => x._offer); return { tr: off && off._offer.targetRev, rev: r3.rev, st: r3.status, act: off && off._offer.act }; });
+ok("_offer 固化 targetRev（提议时看见的版本）", ov0.tr === ov0.rev && ov0.st === "pending" && ov0.act === "authorize", JSON.stringify(ov0));
+await p.evaluate(() => { RECORDS.find(x => x.id === "r3").rev += 1; });   // 模拟另一台设备改过（rev 推进）
+await p.click("[data-offer-confirm]"); await p.waitForTimeout(150);
+await p.click("[data-offer-ok]"); await p.waitForTimeout(300);
+const ov1 = await p.evaluate(() => { const r3 = RECORDS.find(x => x.id === "r3"); const off = RECORDS.find(x => x._offer); const e = LEDGER.filter(x => x.act === "offer_void").pop(); return { st: r3.status, offSt: off && off.status, voided: !!e && e.via === "stale" }; });
+ok("提议后目标被改 → 认证作废（offer_void stale，目标不落笔）", ov1.st === "pending" && ov1.offSt === "read" && ov1.voided, JSON.stringify(ov1));
+await p.click("#ereset"); await p.waitForTimeout(200);
+
+console.log("\n[33] R11-B2：投递状态机（delivery_failed 进链 / 机器通道静默 / 重试 / dedupeKey / reply 留痕）");
+// ① 正常投递：queued→inflight→acked（attempts 1）
+await p.click("#emode-data"); await p.waitForTimeout(120);
+await p.click("#ereset"); await p.waitForTimeout(200);
+await p.click('.vt[data-vt="table"]'); await p.waitForTimeout(120);
+await p.click("#emsg"); await p.waitForTimeout(1700);
+const dlv1 = await p.evaluate(() => { const r = RECORDS.find(x => x._msg && x._msg.delivery); const d = r && r._msg.delivery; return { st: d && d.state, att: d && d.attempts, rec: r && r.status }; });
+ok("正常投递：queued→inflight→acked（attempts 1，记录落链 done）", dlv1.st === "acked" && dlv1.att === 1 && dlv1.rec === "done", JSON.stringify(dlv1));
+// ② 失败不蒸发：投递前把记录处理掉 → delivery_failed 进链 + 状态机 failed + 机器通道不弹人话
+await p.click("#ereset"); await p.waitForTimeout(200);
+await p.click("#emsg"); await p.waitForTimeout(100);
+await p.evaluate(() => { RECORDS.find(x => x._msg && x._msg.delivery).status = "done"; });   // 模拟：对方已在别处处理过这条
+await p.waitForTimeout(1700);
+const dlv2 = await p.evaluate(() => { const r = RECORDS.find(x => x._msg && x._msg.delivery); const d = r._msg.delivery; const e = LEDGER.filter(x => x.act === "delivery_failed").pop(); return { st: d.state, att: d.attempts, err: d.lastErr, ch: !!e && e.via === "msg_ack", note: e && e.note, notice: document.getElementById("enotice").textContent }; });
+ok("投递失败进链（delivery_failed · via msg_ack · 人话拒因）", dlv2.st === "failed" && dlv2.att === 1 && dlv2.err === "对方已处理过这条" && dlv2.ch && dlv2.note === "对方已处理过这条", JSON.stringify(dlv2));
+ok("机器通道不冒充人话（无「不能/重看后重试」人话 toast）", !/不能|重看后重试/.test(dlv2.notice), dlv2.notice.slice(0, 40));
+// ③ 失败态出「重试投递」按钮 + 简单档说人话（并排三投影 + solo 都会出，只要求至少一个）
+const rtN = await p.evaluate(() => document.querySelectorAll("[data-retry]").length);
+ok("失败态出现「重试投递」按钮（queued/inflight 不出）", rtN >= 1, String(rtN));
+await p.click("#emode-simple"); await p.waitForTimeout(150);
+await p.click('#esimpseg button[data-sv="all"]'); await p.waitForTimeout(200);
+ok("简单档人话：回执没送到 + 次数 + 重试入口提示", (await p.textContent("body")).includes("回执没送到"), "");
+await p.click("#emode-data"); await p.waitForTimeout(150);
+// ④ 重试：同一 dedupeKey——已落链的回执不重复记；这条是永久失败（对方已处理）→ attempts 递增、仍 failed
+await p.evaluate(() => document.querySelector("[data-retry]").click()); await p.waitForTimeout(1200);
+const dlv3 = await p.evaluate(() => { const r = RECORDS.find(x => x._msg && x._msg.delivery); return { st: r._msg.delivery.state, att: r._msg.delivery.attempts, ackN: LEDGER.filter(x => x.act === "msg_ack" && x.recId === r.id).length }; });
+ok("重试投递：attempts 递增，不重复落链（msg_ack 条数不变）", dlv3.st === "failed" && dlv3.att === 2 && dlv3.ackN === 0, JSON.stringify(dlv3));
+// ⑤ dedupeKey 去重 + reply/open 留痕（非决定性动作零审计的补上）
+const op1 = await p.evaluate(() => { const r4 = RECORDS.find(x => x.id === "r4"); const wrote = runAction("r4", "open", r4.rev, { via: "click", viewId: "v-all", dedupeKey: "open-t1" }); return { wrote, rev: r4.rev, n: LEDGER.filter(x => x.recId === "r4" && x.act === "open" && x.dedupeKey === "open-t1").length }; });
+ok("open（无 effect）也返回 true + 留链一条 + 不推 rev", op1.wrote === true && op1.n === 1 && op1.rev === 9, JSON.stringify(op1));
+const op2 = await p.evaluate(() => { const r4 = RECORDS.find(x => x.id === "r4"); const wrote = runAction("r4", "open", r4.rev, { via: "click", viewId: "v-all", dedupeKey: "open-t1" }); return { wrote, n: LEDGER.filter(x => x.recId === "r4" && x.act === "open" && x.dedupeKey === "open-t1").length, notice: document.getElementById("enotice").textContent }; });
+ok("同一 dedupeKey 重复投递 → 跳过不重复落链（人话提示）", op2.wrote === false && op2.n === 1 && /已经落过链/.test(op2.notice), JSON.stringify(op2));
+ok("open 留痕不改 decided（非决定性动作不冒充裁定）", await p.evaluate(() => { const r4 = RECORDS.find(x => x.id === "r4"); return !(r4.decided && r4.decided.act === "open") && r4.rev === 9; }));
+await p.click("#ereset"); await p.waitForTimeout(200);
+
+console.log("\n[34] R11-B3：TTL 谓词层 + 在场驱动 + 简单档锁屏出口 + 认证确认时效 + 单调时钟");
+await p.click("#emode-data"); await p.waitForTimeout(120);
+await p.click("#ereset"); await p.waitForTimeout(200);
+// ① 谓词层结构：所有会过期的东西登记同一套 ttl（kind + expiresAt），不再各自手算
+await p.evaluate(() => { kbdRowId = "r1"; paintKbd(); });
+await p.click("#elockscreen"); await p.waitForTimeout(250);
+const tt1 = await p.evaluate(() => { const off = RECORDS.find(x => x._offer); return { hasFn: typeof ttlOf === "function" && typeof ttlExpired === "function", kind: off && off._offer.ttl && off._offer.ttl.kind, hasExp: !!(off && off._offer.ttl && off._offer.ttl.expiresAt) }; });
+ok("TTL 谓词层：ttlOf/ttlExpired + 锁屏提议带 ttl{kind:offer}", tt1.hasFn && tt1.kind === "offer" && tt1.hasExp, JSON.stringify(tt1));
+// ② 认证确认态也有寿命：60s 内不点「是我，落笔」→ 回到非确认态，不盲落笔
+await p.click("[data-offer-confirm]"); await p.waitForTimeout(200);
+const cf1 = await p.evaluate(() => ({ set: offerConfirm !== null && offerConfirm.id !== undefined && offerConfirm.ttl.kind === "confirm", bar: document.getElementById("eofferbar").textContent.includes("确认是你本人") }));
+ok("点认证 → 确认态 {id, ttl(confirm)} + 复述条出现", cf1.set && cf1.bar, JSON.stringify(cf1));
+await p.evaluate(() => { APP.skew += 61 * 1000; renderAll(); }); await p.waitForTimeout(200);
+const cf2 = await p.evaluate(() => ({ gone: offerConfirm === null, bar: !document.getElementById("eofferbar").textContent.includes("确认是你本人") }));
+ok("确认态 60s 超时收敛（回到待认证条，不盲落笔）", cf2.gone && cf2.bar, JSON.stringify(cf2));
+// ③ 回屏对账：切后台期间过期 → 回屏第一句明说离开期间发生了什么
+await p.evaluate(() => { APP.skew += 5 * 60 * 1000 + 2000; });
+await p.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+await p.waitForTimeout(250);
+const bs = await p.evaluate(() => ({ txt: document.getElementById("enotice").textContent, pend: RECORDS.filter(x => x._offer && x.status === "pending").length }));
+ok("回屏对账：离开期间 N 条锁屏提议过期（没落笔）", /离开期间/.test(bs.txt) && /1 条锁屏提议过期/.test(bs.txt) && /没落笔/.test(bs.txt), bs.txt.slice(0, 50));
+ok("过期已收敛（待认证提议清零）", bs.pend === 0, String(bs.pend));
+// ④ 简单档锁屏提议出口：offerbar 不分档 + 卡片上有「去认证」
+await p.evaluate(() => { APP.skew = 0; renderAll(); });
+await p.click("#elockscreen"); await p.waitForTimeout(250);
+await p.click("#emode-simple"); await p.waitForTimeout(200);
+const so = await p.evaluate(() => ({ barOn: document.getElementById("eofferbar").classList.contains("on"), card: !!document.querySelector('[data-offer-confirm]') }));
+ok("简单档 offerbar 不再隐藏（待认证条在场）", so.barOn, JSON.stringify(so));
+ok("简单档 _offer 卡有「去认证」按钮（不是死胡同）", so.card, JSON.stringify(so));
+await p.click("#emode-data"); await p.waitForTimeout(150);
+// ⑤ 单调时钟：底座是 performance.now（墙钟回拨不生效），两次调用单调
+const mono = await p.evaluate(() => { const a = APP.now(); const b = APP.now(); return { mono: b >= a, usesPerf: /performance/.test(String(APP.now)), anchored: Math.abs(APP.now() - (APP.t0 + (performance.now() - APP.p0))) < 50 }; });
+ok("APP.now 单调基（performance 底座 + 载入锚）", mono.mono && mono.usesPerf && mono.anchored, JSON.stringify(mono));
+// ⑥ 语音确认条 ttl 走谓词层（voice kind）
+await p.click("#ereset"); await p.waitForTimeout(200);
+await p.evaluate(() => { kbdRowId = "r1"; paintKbd(); });
+await p.click("#evoice"); await p.waitForTimeout(200);
+const vk = await p.evaluate(() => voicePending && voicePending.ttl.kind);
+ok("语音确认条 ttl{kind:voice}（同一谓词层）", vk === "voice", String(vk));
+await p.click("#ereset"); await p.waitForTimeout(200);
+
+console.log("\n[35] R11-B4：导出/接管面（genesis canonical / 导出门禁 / 交接包 / 审计报告）");
+await p.click("#emode-data"); await p.waitForTimeout(120);
+await p.click("#ereset"); await p.waitForTimeout(200);
+// ① 创世锚改 canonical 序列化（换引擎/加字段不产生假阳性断链）
+const gs = await p.evaluate(() => ({ canon: hash128(canonStr(RECORDS0)) === LEDGER[0].snapshotHash, act: LEDGER[0].act }));
+ok("创世锚用 canonical 序列化（键序确定）", gs.canon === true && gs.act === "genesis", JSON.stringify(gs));
+// ② 导出门禁：链外写演示未还原 → 拒绝导出（不带病出门）
+await p.evaluate(() => startTamperDemo()); await p.waitForTimeout(150);
+const gate1 = await p.evaluate(() => ({ h: buildHandover(), txt: document.getElementById("enotice").textContent }));
+ok("导出门禁：演示态拒绝导出 + 人话说明", gate1.h === null && /还原后才能导出/.test(gate1.txt), gate1.txt.slice(0, 40));
+await p.evaluate(() => restoreTamperDemo()); await p.waitForTimeout(200);
+// ③ 交接包：manifest（校验结论/hash 语义/种子区分）+ ledger（含 handover 锚）+ state
+const h1 = await p.evaluate(() => { const h = buildHandover(); return h ? {
+  v: h.manifest.verify.ok, hs: h.manifest.handoverSeq, last: h.ledger[h.ledger.length - 1].act,
+  snap: !!h.ledger[h.ledger.length - 1].snapshotHash, recN: h.state.records.length, realRecN: RECORDS.length,
+  note: /cyrb128/.test(h.manifest.hashNote), seed: (h.state.trust["steward"].log || []).filter(l => l.seed).length,
+  viewN: h.state.views.length, chainOk: verifyLedger().ok } : null; });
+ok("交接包 manifest（校验通过 + 快照锚 + hash 语义声明）", !!h1 && h1.v === true && h1.snap === true && h1.note === true, JSON.stringify(h1 && { v: h1.v, snap: h1.snap }));
+ok("交接包 ledger 末条是 handover 锚（导出本身可审计）", h1 && h1.last === "handover", JSON.stringify(h1 && { last: h1.last, hs: h1.hs }));
+ok("交接包 state 自包含（记录/视图/额度 + 种子标记可区分）", h1 && h1.recN === h1.realRecN && h1.viewN >= 4 && h1.seed === 3, JSON.stringify(h1 && { recN: h1.recN, viewN: h1.viewN, seed: h1.seed }));
+// ④ 导出后链仍自校验，再导出 → handover 可计数
+const h2 = await p.evaluate(() => { const n0 = LEDGER.filter(e => e.act === "handover").length; const h = buildHandover(); return { n0, n1: LEDGER.filter(e => e.act === "handover").length, ok: verifyLedger().ok }; });
+ok("再导出：handover 可计数 + 链仍自校验", h2.n1 === h2.n0 + 1 && h2.ok === true, JSON.stringify(h2));
+// ⑤ 审计报告：首屏摘要 + 明细人话化（无裸 act/via 码）
+const rep = await p.evaluate(() => buildReport());
+ok("审计报告有人话摘要（链条数/自校验/拨钟/导出/hash 声明）", /# 消息中枢 · 审计报告/.test(rep) && /全链自校验通过/.test(rep) && /拨钟 \d+ 次/.test(rep) && /cyrb128/.test(rep), rep.slice(0, 60).replace(/\n/g, " / "));
+ok("审计报告明细不裸码（时钟拨快/导出交接包/锁屏提议过期）", /时钟拨快|导出交接包|锁屏提议过期/.test(rep) && !/clock_skew|offer_expired|view_changed|delivery_failed/.test(rep), "裸码检查 " + !/clock_skew|offer_expired|view_changed|delivery_failed/.test(rep));
+// ⑥ 抽屉里的导出口可见
+await p.evaluate(() => openLedger()); await p.waitForTimeout(200);
+const bN = await p.evaluate(() => ({ h: !!document.getElementById("eexphandover"), r: !!document.getElementById("eexpreport") }));
+ok("链抽屉底部有导出交接包/审计报告两个入口", bN.h && bN.r, JSON.stringify(bN));
+await p.keyboard.press("Escape"); await p.waitForTimeout(150);
+await p.click("#ereset"); await p.waitForTimeout(200);
+
 console.log(`\n${fails.length ? "❌ 失败 " + fails.length + " 项" : "✅ 全部通过"}`);
 if (fails.length) { fails.forEach((f) => console.log("   - " + f)); await b.close(); process.exit(1); }
 await b.close();
