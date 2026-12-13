@@ -18,7 +18,10 @@ type ProviderDescriptor struct {
 type ProviderFactory func() Provider
 
 var providerFactories = map[string]ProviderFactory{
-	SourcePi: NewPiAdapter,
+	SourcePi:          NewPiAdapter,
+	SourceClaude:      NewClaudeAdapter,
+	SourceCodex:       NewCodexAdapter,
+	SourceAntigravity: NewAntigravityAdapter,
 }
 
 // ProviderForSource resolves a GUI-chat source from the central registry.

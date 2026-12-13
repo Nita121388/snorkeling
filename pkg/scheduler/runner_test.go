@@ -303,3 +303,63 @@ func TestValidateSendTargetSpec(t *testing.T) {
 		})
 	}
 }
+
+// ---------------------------------------------------------------------------
+// headless agentrun hook (F-1213 Pack 4)
+// ---------------------------------------------------------------------------
+
+// TestRunTaskHeadlessHookPrecedence: when RunHeadlessAgent returns a result,
+// RunTask must use it verbatim and never fall through to RunHeadlessOnce.
+func TestRunTaskHeadlessHookPrecedence(t *testing.T) {
+	hooked := &RunResult{TaskId: "hook-task", Status: RunStatusSuccess, Output: "from agentrun"}
+	var gotTask *wconfig.ScheduledTaskType
+	r := &DefaultTaskRunner{
+		RunHeadlessAgent: func(task *wconfig.ScheduledTaskType) *RunResult {
+			gotTask = task
+			return hooked
+		},
+	}
+	res := r.RunTask(&wconfig.ScheduledTaskType{
+		Id: "hook-task", Mode: "headless", AgentProfile: "pi", Prompt: "do it",
+	})
+	if res != hooked {
+		t.Fatalf("RunTask must use the hook result verbatim, got %+v", res)
+	}
+	if gotTask == nil || gotTask.Id != "hook-task" {
+		t.Fatalf("hook must receive the resolved task, got %+v", gotTask)
+	}
+}
+
+// TestRunTaskHeadlessHookFallback: a nil hook result falls back to the legacy
+// one-shot path (here: an unknown profile has no command, so the one-shot
+// exec fails fast and deterministically without spawning anything).
+func TestRunTaskHeadlessHookFallback(t *testing.T) {
+	called := false
+	r := &DefaultTaskRunner{
+		RunHeadlessAgent: func(task *wconfig.ScheduledTaskType) *RunResult {
+			called = true
+			return nil // unsupported harness -> fall back
+		},
+	}
+	res := r.RunTask(&wconfig.ScheduledTaskType{
+		Id: "fallback-task", Mode: "", AgentProfile: "nonexistent-profile-xyz", Prompt: "x",
+	})
+	if !called {
+		t.Fatal("the hook must be consulted before the one-shot path")
+	}
+	if res == nil || res.Status != RunStatusError || res.Error == "" {
+		t.Fatalf("fallback must run RunHeadlessOnce and surface its failure, got %+v", res)
+	}
+}
+
+// TestRunTaskNilHookKeepsLegacyPath: without the hook, headless runs keep the
+// exact pre-hook behavior.
+func TestRunTaskNilHookKeepsLegacyPath(t *testing.T) {
+	r := &DefaultTaskRunner{}
+	res := r.RunTask(&wconfig.ScheduledTaskType{
+		Id: "legacy-task", Mode: "headless", AgentProfile: "nonexistent-profile-xyz", Prompt: "x",
+	})
+	if res == nil || res.Status != RunStatusError {
+		t.Fatalf("nil hook must keep the legacy one-shot path, got %+v", res)
+	}
+}

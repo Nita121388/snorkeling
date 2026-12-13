@@ -110,6 +110,12 @@ type DefaultTaskRunner struct {
 	// returns the resolved target block id for the run record. nil means send
 	// mode is unavailable (scheduler started without wshserver).
 	SendToBlock func(task *wconfig.ScheduledTaskType) (string, error)
+	// RunHeadlessAgent is the optional headless-orchestration hook (F-1213
+	// Pack 4): when set and it returns a non-nil result, headless runs go
+	// through pkg/agentrun (live state, interruptible, JSONL log) instead of
+	// the one-shot RunHeadlessOnce. Returning nil falls back to
+	// RunHeadlessOnce (unsupported harness / no registry entry).
+	RunHeadlessAgent func(task *wconfig.ScheduledTaskType) *RunResult
 	// inFlightMu guards inFlight, the per-task send-mode overlap guard: the
 	// timer fire and the manual `scheduledtask run` both end up in RunTask, so
 	// a single map here covers both entry points.
@@ -149,6 +155,14 @@ func (r *DefaultTaskRunner) RunTask(task *wconfig.ScheduledTaskType) *RunResult 
 
 	switch strings.ToLower(strings.TrimSpace(task.Mode)) {
 	case "", "headless":
+		// Headless orchestration hook first: a non-nil result means the task
+		// ran through pkg/agentrun; nil falls back to the one-shot exec.
+		if r.RunHeadlessAgent != nil {
+			if hooked := r.RunHeadlessAgent(task); hooked != nil {
+				res = hooked
+				break
+			}
+		}
 		res = RunHeadlessOnce(task, task.Id)
 	case "block":
 		res = r.runBlock(task)

@@ -10,6 +10,15 @@ import "context"
 // session ids).
 const SourcePi = "pi"
 
+// SourceClaude / SourceCodex / SourceAntigravity are the multi-harness
+// (F-1213 Pack 4/4b) source identifiers. They must keep matching
+// aisessions.SessionSummary.Source values.
+const (
+	SourceClaude      = "claude"
+	SourceCodex       = "codex"
+	SourceAntigravity = "antigravity"
+)
+
 // Provider is the "对话层" abstraction shared by all agents. It only knows how
 // to *start* a machine-readable session for one source; the returned Session
 // carries prompt/abort/stream/close. No session files are written here (the

@@ -1,0 +1,17 @@
+{
+  "g1": {
+    "at": "2026-12-13T09:39:46Z",
+    "by": "nita",
+    "verdict": "confirmed",
+    "prdHash": "39a6d2119324"
+  },
+  "g2": {
+    "redProof": "loop/red/F-1213-agentrun-multi-harness.txt",
+    "at": "2026-12-13T09:39:48Z"
+  },
+  "g5": {
+    "ok": true,
+    "executedAt": "2026-12-13T09:39:49Z",
+    "by": "antigravity"
+  }
+}

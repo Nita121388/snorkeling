@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/wavetermdev/waveterm/pkg/agentcatalog"
+	"github.com/wavetermdev/waveterm/pkg/agentrun"
+	"github.com/wavetermdev/waveterm/pkg/aisessions/chat"
 	"github.com/wavetermdev/waveterm/pkg/blockcontroller"
 	"github.com/wavetermdev/waveterm/pkg/scheduler"
 	"github.com/wavetermdev/waveterm/pkg/waveobj"
@@ -54,6 +56,11 @@ func InitScheduledTasks() {
 	// resolver never creates a block, so high-frequency (5m) polling tasks do
 	// not mint a new block every fire.
 	schedRunner.SendToBlock = sendToBlockForTask
+	// Headless runs go through pkg/agentrun when the task's harness is a
+	// registered chat provider (pi/claude/codex/antigravity): live state,
+	// interruptible, JSONL log. Unsupported harnesses return nil and fall
+	// back to the one-shot RunHeadlessOnce below.
+	schedRunner.RunHeadlessAgent = runHeadlessAgentForTask
 	// Keep the headless model mapping identical to the launch path: pi refuses
 	// bare ids that resolve under several authenticated providers, and the one
 	// provider/id expansion lives in canonicalizeModelArg (agentlaunch.go).
@@ -426,4 +433,84 @@ func (ws *WshServer) ScheduledTaskHistoryCommand(ctx context.Context, taskId str
 		return nil, nil
 	}
 	return schedStore.GetRuns(taskId, 50), nil
+}
+
+// scheduledHeadlessAgentTimeout bounds an agentrun-backed scheduled run (the
+// same 30m budget RunHeadlessOnce applies to its one-shot exec).
+const scheduledHeadlessAgentTimeout = 30 * time.Minute
+
+// defaultAgentProfileName resolves the catalog's default profile (used when a
+// task leaves AgentProfile empty).
+func defaultAgentProfileName() string {
+	for _, p := range agentcatalog.List() {
+		if p.Default {
+			return p.Name
+		}
+	}
+	return "pi"
+}
+
+// runHeadlessAgentForTask executes a scheduled task's prompt through
+// pkg/agentrun when its harness is a registered chat provider. It returns nil
+// whenever the legacy one-shot path should run instead (custom AgentCmd, no
+// prompt, or a harness with no chat adapter such as gemini), so behavior for
+// everything else is exactly the pre-hook RunHeadlessOnce.
+func runHeadlessAgentForTask(task *wconfig.ScheduledTaskType) *scheduler.RunResult {
+	if task == nil {
+		return nil
+	}
+	if task.AgentCmd != nil && strings.TrimSpace(*task.AgentCmd) != "" {
+		return nil // custom command: the one-shot exec path owns it
+	}
+	if strings.TrimSpace(task.Prompt) == "" {
+		return nil
+	}
+	profileName := strings.TrimSpace(task.AgentProfile)
+	if profileName == "" {
+		profileName = defaultAgentProfileName()
+	}
+	if _, err := chat.ProviderForSource(profileName); err != nil {
+		return nil // no chat harness for this profile (gemini, custom...): fall back
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), scheduledHeadlessAgentTimeout)
+	defer cancel()
+	mgr := agentrun.DefaultManager()
+	snap, err := mgr.Start(ctx, agentrun.StartRequest{
+		Source:      profileName,
+		ProjectPath: strings.TrimSpace(task.Workdir),
+		Model:       strings.TrimSpace(task.Model),
+		Prompt:      task.Prompt,
+	})
+	if err != nil {
+		return &scheduler.RunResult{
+			TaskId:   task.Id,
+			Status:   scheduler.RunStatusError,
+			Error:    err.Error(),
+			ExitCode: -1,
+		}
+	}
+	final, waitErr := mgr.Wait(ctx, snap.RunID)
+	_, _ = mgr.Close(snap.RunID)
+
+	res := &scheduler.RunResult{
+		TaskId:     task.Id,
+		Output:     final.LastAssistantText,
+		OutputPath: final.LogPath,
+	}
+	if waitErr != nil {
+		res.Status = scheduler.RunStatusTimeout
+		res.Error = waitErr.Error()
+		res.ExitCode = -1
+		return res
+	}
+	if final.Error != "" || final.State == agentrun.StateError {
+		res.Status = scheduler.RunStatusError
+		res.Error = final.Error
+		res.ExitCode = -1
+		return res
+	}
+	res.Status = scheduler.RunStatusSuccess
+	res.ExitCode = 0
+	return res
 }

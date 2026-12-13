@@ -1,0 +1,6 @@
+=== 红证 Pack 4 ===
+# github.com/wavetermdev/waveterm/pkg/aisessions/chat [github.com/wavetermdev/waveterm/pkg/aisessions/chat.test]
+pkg\aisessions\chat\redproof_pack4_tmp_test.go:4:6: undefined: SourceClaude
+pkg\aisessions\chat\redproof_pack4_tmp_test.go:5:6: undefined: SourceCodex
+FAIL	github.com/wavetermdev/waveterm/pkg/aisessions/chat [build failed]
+FAIL
