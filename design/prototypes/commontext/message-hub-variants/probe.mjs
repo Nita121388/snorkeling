@@ -1422,16 +1422,18 @@ ok("拨快跨天 → 今日预算自动回零（昨天的消费不算今天）",
 // ② +3 加额留痕走 APP.now（拨快 1 分钟，若用 Date.now 会差 60s）
 await p.click("#emode-simple"); await p.waitForTimeout(150);
 await p.click('#esimpseg button[data-sv="faces"]'); await p.waitForTimeout(200);
-await p.evaluate(() => { APP.skew += 60000; const b = budgetOf("pi 巡检"); b.max = b.used; renderAll(); });
-await p.click('.face[data-face="pi 巡检"] [data-budget-add]'); await p.waitForTimeout(200);
+await p.evaluate(() => { APP.skew += 60000; const b = budgetOf("pi"); b.max = b.used; renderAll(); });   // R14-B2：TRUST 键是不可变 id（pi 巡检 → pi），显示名只做显示
+await p.click('.face[data-face="pi"] [data-budget-add]'); await p.waitForTimeout(200);
 const ad = await p.evaluate(() => {
-  const b = TRUST["pi 巡检"]; const l = b.log[b.log.length - 1];
+  const b = TRUST["pi"]; const l = b.log[b.log.length - 1];   // R14-B2：键迁移同步（身份 id 层）
   APP.skew -= 60000;
   return { kind: l && l.kind, d: l && l.d, at: l && l.at, today: today(), drift: l ? l.at - Date.now() : null };
 });
 ok("+3 加额留痕走 APP.now（拨钟后仍对得上）", ad.kind === "add" && ad.d === ad.today && ad.drift > 30000, JSON.stringify(ad));
 await p.click("#emode-data"); await p.waitForTimeout(150);
 // ③ 链回记录：抽屉里真实记录的条目带 data-peek，点行 → 关抽屉开浮层
+// R14-B3 同步：按「世」判断——只有当前轮里还活着的记录才可点回（旧链封存区同 id 是新一世，不再假装点得回）
+await p.evaluate(() => { runAction("r1", "approve", RECORDS.find(x => x.id === "r1").rev, { via: "click" }); });
 const lp = await p.evaluate(() => {
   openLedger();
   return { rows: document.querySelectorAll("#eledgerbody .lrow").length,
@@ -1553,6 +1555,229 @@ ok("回执失败 → 顶栏「N 条没送到」常驻可见", fb.hidden === fals
 await p.click("#edfail"); await p.waitForTimeout(300);
 ok("点徽标 → 跳到失败记录浮层（标记有出口）", (await p.isVisible("#epeek.on")) && (await p.evaluate(() => { const rec = RECORDS.find(x => x._msg && x._msg.delivery && x._msg.delivery.state === "failed"); return !!rec && peekId === rec.id; })), "");
 await p.keyboard.press("Escape"); await p.waitForTimeout(150);
+await p.click("#ereset"); await p.waitForTimeout(200);
+
+console.log("\n[43] R14-B1：败者视角闭环（必败提议主动作废 + 僵尸卡 + offerbar 成组 + 链上指认胜者）");
+await p.click("#emode-data"); await p.waitForTimeout(150);
+await p.click("#ereset"); await p.waitForTimeout(200);   // 干净起点：r1/r2 待批提议
+// ① 目标对竞争有感知：锁屏提议创建后，目标记录浮层亮「N 条提议对着这条」
+await p.click("#elockscreen"); await p.waitForTimeout(250);
+await p.evaluate(() => openPeek("r1")); await p.waitForTimeout(150);
+ok("浮层竞争徽标：待认证提议指着 r1 → 「1 条提议对着这条」",
+  /1 条提议对着这条/.test(await p.textContent("#epeek")), "");
+await p.keyboard.press("Escape"); await p.waitForTimeout(100);
+// ② 必败提议主动作废：r1 被另一面批准（rev+1）→ offer 不再等 TTL/人来点，renderAll 即 offer_void via=stale，targetSeq 指认胜者
+const pv = await p.evaluate(() => {
+  const off = RECORDS.find(x => x._offer && x.status === "pending");
+  const wrote = runAction("r1", "approve", RECORDS.find(x => x.id === "r1").rev, { via: "click" });
+  const e = LEDGER.filter(x => x.act === "offer_void").pop();
+  return { wrote, offSt: off.status, via: e && e.via, tseq: e && e.targetSeq, note: e && e.note,
+    winnerSeq: RECORDS.find(x => x.id === "r1").decided.seq, okChain: verifyLedger().ok };
+});
+ok("必败提议主动作废（offer_void via=stale + targetSeq 指认胜者，链因不由路径竞速决定）",
+  pv.wrote === true && pv.offSt === "read" && pv.via === "stale" && pv.tseq === pv.winnerSeq && /败给 #/.test(pv.note || "") && pv.okChain === true, JSON.stringify(pv));
+// ③ 僵尸卡收口：作废的锁屏提议在简单档说「已作废 + 为什么」，不再永远「点去认证」
+await p.click("#emode-simple"); await p.waitForTimeout(200);
+await p.click('#esimpseg button[data-sv="all"]'); await p.waitForTimeout(200);
+const ztxt = await p.evaluate(() => document.getElementById("evsolobody").textContent);
+ok("作废提议卡不是僵尸卡（说已作废与败因，指引不再错误）",
+  /锁屏提议已作废（没落笔）/.test(ztxt) && /被别人先批了/.test(ztxt) && !/点「去认证」/.test(ztxt), "");
+await p.click("#emode-data"); await p.waitForTimeout(150);
+// ④ offerbar 同目标成组：两条待认证提议指向同一目标 → 竞争可见（不再是「还有 N 条」盲批）
+await p.click("#ereset"); await p.waitForTimeout(200);
+await p.click("#elockscreen"); await p.waitForTimeout(200);   // 第一条：目标 r1
+await p.evaluate(() => {   // 第二条：同样指向 r1（重复锁屏处理器的目标）
+  const tgt = RECORDS.find(x => x.id === "r1");
+  const rec = { id: "pcT2", name: "📱 锁屏提议 · 同意「r1 第二条」", type: "proposal", src: "锁屏", status: "pending", time: "刚刚", date: today(),
+    sum: "同目标竞争提议（probe 构造）", rev: 1, tags: ["锁屏"], ai: false,
+    _offer: { targetId: "r1", act: "approve", targetRev: tgt.rev || 1, ttl: ttlOf("offer") } };
+  RECORDS.unshift(rec);
+  commit(rec, "offer", { by: "lockscreen", via: "lockscreen", setDecided: false, note: "r1:approve" });
+  renderAll();
+});
+await p.waitForTimeout(200);
+const ob = await p.evaluate(() => document.getElementById("eofferbar").textContent);
+ok("同目标两条提议 → offerbar 竞争可见（「同目标还有 1 条待认证」）",
+  /同目标还有 1 条待认证/.test(ob), ob.slice(0, 50));
+// ⑤ rejected_stale 指认胜者：胜者先落链，败者再撞锁 → 链目 targetSeq 指向获胜条目，note 说「败给 #N」
+const rs = await p.evaluate(() => {
+  const r1 = RECORDS.find(x => x.id === "r1");
+  runAction("r1", "approve", r1.rev, { via: "click" });   // 两条提议同时注定作废 + r1 得胜者条目
+  const why = {};
+  const wrote = runAction("r1", "reject", r1.rev + 5, { via: "click", why });
+  const e = LEDGER.filter(x => x.act === "rejected_stale").pop();
+  return { wrote, why: why.v, tseq: e && e.targetSeq, note: e && e.note,
+    winner: RECORDS.find(x => x.id === "r1").decided.seq, okChain: verifyLedger().ok };
+});
+ok("撞锁链目指认胜者（targetSeq + note 败给 #N）",
+  rs.wrote === false && rs.why === "stale" && rs.tseq === rs.winner && /败给 #/.test(rs.note || "") && rs.okChain === true, JSON.stringify(rs));
+// ⑥ 拒因 chip 撞锁同口径：合成旧 rev chip 点击 → rejected_stale via=reason_chip（R13 漏网路径补链）
+await p.click("#ereset"); await p.waitForTimeout(200);
+const rchp = await p.evaluate(() => {
+  const rec = RECORDS.find(x => x.status === "pending" && x.type === "proposal");
+  const n0 = LEDGER.length;
+  const btn = document.createElement("button");
+  btn.dataset.reasonRec = rec.id; btn.dataset.reason = "暂时不用"; btn.dataset.rev = String(rec.rev - 1);
+  document.body.appendChild(btn); btn.click(); btn.remove();
+  const e = LEDGER[LEDGER.length - 1];
+  return { grew: LEDGER.length - n0, act: e && e.act, via: e && e.via, st: rec.status,
+    notice: document.getElementById("enotice").textContent };
+});
+ok("拒因 chip 撞锁也进链（via=reason_chip，与普通按钮同口径）",
+  rchp.grew === 1 && rchp.act === "rejected_stale" && rchp.via === "reason_chip" && rchp.st === "pending" && /已记入审计链/.test(rchp.notice), JSON.stringify({ via: rchp.via, st: rchp.st }));
+// ⑦ 预算自动批用拒因码：提议一条没有「approve」动作的 note → 说人话 no_action，额度没扣
+const bd = await p.evaluate(() => {
+  const rec = { id: "nbtest", name: "📓 测试 note（无同意动作）", type: "note", src: "steward", status: "pending", time: "刚刚", date: today(), sum: "x", rev: 1 };
+  RECORDS.unshift(rec);
+  commit(rec, "created", { by: "agent:steward", via: "agent_write", setDecided: false });
+  const b = budgetOf("steward");
+  const logBefore = (b.log || []).length;
+  document.getElementById("etrust").click();
+  return { t: document.getElementById("enotice").textContent, st: rec.status,
+    logBefore, logAfter: (b.log || []).length, okChain: verifyLedger().ok };
+});
+ok("预算自动批败了也说得出为什么（no_action 人话 + 额度没扣）",
+  /没有「同意」这个动作/.test(bd.t) && /额度没扣/.test(bd.t) && bd.st === "pending" && bd.logAfter === bd.logBefore && bd.okChain === true, JSON.stringify({ t: bd.t.slice(0, 30), st: bd.st }));
+await p.click("#ereset"); await p.waitForTimeout(200);
+
+console.log("\n[44] R14-B2：身份 id 层（AGENTS 注册表 + by 规范化 + 预算/指纹按 id + 改名连续）");
+await p.click("#emode-data"); await p.waitForTimeout(150);
+// ① by 规范化为 agent:<id>；「未知」桶拆分：未署名各自建档、各自 0 额度
+const idb = await p.evaluate(() => {
+  const rec = { id: "nb-a", name: "⚡ 提案A", type: "proposal", src: "steward", status: "pending", time: "刚刚", date: today(), sum: "x", rev: 1 };
+  RECORDS.unshift(rec); commit(rec, "created", { by: "agent:" + ensureAgent("steward"), via: "agent_write", setDecided: false });
+  const rec2 = { id: "nb-b", name: "⚡ 未署名提案", type: "proposal", src: undefined, status: "pending", time: "刚刚", date: today(), sum: "y", rev: 1 };
+  RECORDS.unshift(rec2); commit(rec2, "created", { by: "agent:" + ensureAgent(rec2.src), via: "agent_write", setDecided: false });
+  const rec3 = { id: "nb-c", name: "⚡ 未署名提案2", type: "proposal", src: undefined, status: "pending", time: "刚刚", date: today(), sum: "z", rev: 1 };
+  RECORDS.unshift(rec3); commit(rec3, "created", { by: "agent:" + ensureAgent(rec3.src), via: "agent_write", setDecided: false });
+  const last3 = LEDGER.slice(-3).map(e => e.by);
+  return { last3, anonBudgets: [budgetOf("anon1").max, budgetOf("anon2").max],
+    pi: [!!TRUST["pi"], TRUST["pi 巡检"] === undefined, agentName("pi")], okChain: verifyLedger().ok };
+});
+ok("by 规范化 agent:<id>；未署名各自建档（不再互蹭额度，各自 0 额度）",
+  idb.last3[0] === "agent:steward" && idb.last3[1] !== idb.last3[2] && /^agent:anon/.test(idb.last3[1]) &&
+  idb.anonBudgets[0] === 0 && idb.anonBudgets[1] === 0 && idb.okChain === true, JSON.stringify(idb.last3));
+ok("TRUST 键是不可变 id（pi）而非显示名（agentName 翻译显示）",
+  idb.pi[0] === true && idb.pi[1] === true && idb.pi[2] === "pi 巡检", JSON.stringify(idb.pi));
+// ② 改名 = 新 epoch + rename 链目：预算键连续、链目 fromRev/toRev 装 epoch、哈希零迁移（[37] 不动）
+const rn = await p.evaluate(() => {
+  const b0 = budgetOf("steward");
+  const max0 = b0.max, used0 = b0.used;
+  const ok1 = renameAgent("steward", "steward v2");
+  const b1 = budgetOf("steward");
+  const e = LEDGER.filter(x => x.act === "agent_rename").pop();
+  const out = { ok1, name: agentName("steward"), epoch: AGENTS.steward.epoch, maxSame: b1.max === max0, usedSame: b1.used === used0,
+    entry: { recId: e && e.recId, fromRev: e && e.fromRev, toRev: e && e.toRev, note: e && e.note },
+    label: byLabel("agent:steward"), okChain: verifyLedger().ok };
+  renameAgent("steward", "steward");   // 改回，不污染后续断言
+  return out;
+});
+ok("改名 = 新 epoch + rename 链目（额度/预算键跨改名连续，epoch 走 fromRev/toRev）",
+  rn.ok1 === true && rn.name === "steward v2" && rn.epoch === 2 && rn.maxSame && rn.usedSame &&
+  rn.entry.recId === "agent:steward" && rn.entry.fromRev === 1 && rn.entry.toRev === 2 && /steward v2/.test(rn.entry.note) && rn.okChain === true,
+  JSON.stringify(rn.entry));
+ok("byLabel 显示当前名 + epoch（链上存 id，哈希零迁移）", /steward v2 · e2/.test(rn.label), rn.label);
+// ③ 指纹按 id：改名后同指纹重提仍被认出（proposal-bomb 防御不被改名击穿）
+const fp = await p.evaluate(() => {
+  renameAgent("steward", "steward v3");
+  const a = { id: "fp-a", name: "⚡ 指纹测试", type: "proposal", src: "steward", status: "pending", rev: 1 };
+  const b = { id: "fp-b", name: "⚡ 指纹测试", type: "proposal", src: "steward v3", status: "pending", rev: 1 };   // 新显示名，同一 id
+  const out = { fa: propFingerprint(a), fb: propFingerprint(b), same: propFingerprint(a) === propFingerprint(b) };
+  renameAgent("steward", "steward");
+  return out;
+});
+ok("指纹按 id：改名后同指纹仍命中（换马甲检测不被改名击穿）",
+  fp.same === true && fp.fa.indexOf("steward") === 0, JSON.stringify(fp));
+// ④ 重置：身份目录回种子（演示改名不污染下一轮）
+await p.click("#ereset"); await p.waitForTimeout(200);
+const rtb = await p.evaluate(() => ({ name: agentName("steward"), epoch: AGENTS.steward.epoch, piMax: TRUST["pi"] ? TRUST["pi"].max : -1 }));
+ok("重置：AGENTS 回种子（名字/epoch/额度都归位）", rtb.name === "steward" && rtb.epoch === 1 && rtb.piMax === 3, JSON.stringify(rtb));
+
+console.log("\n[45] R14-B3：沉没去哪看（旧链封存按世灰化 + 已沉标记 + 重置说话 + 引用断裂人话 + 沉没 id 不静默）");
+await p.click("#emode-data"); await p.waitForTimeout(150);
+await p.evaluate(() => {   // 当前轮先做两条裁定，再重置 → 旧链封存区有两条已沉记录条目
+  runAction("r1", "approve", RECORDS.find(x => x.id === "r1").rev, { via: "click" });
+  runAction("r2", "approve", RECORDS.find(x => x.id === "r2").rev, { via: "click" });
+});
+await p.waitForTimeout(150);
+await p.click("#ereset"); await p.waitForTimeout(250);
+const sun = await p.evaluate(() => {
+  openLedger();
+  const sunk = document.querySelectorAll("#eledgerbody .lrow.sunk");
+  const sunkPeek = document.querySelectorAll("#eledgerbody .lrow.sunk[data-peek]").length;
+  const sec = Array.from(document.querySelectorAll("#eledgerbody .lsec")).map(x => x.textContent).join(" | ");
+  closeLedger();
+  return { sunk: sunk.length, sunkPeek, sec,
+    notice: document.getElementById("enotice").textContent, okChain: verifyLedger().ok };
+});
+ok("重置说话：上一轮 N 条沉了，证据在旧链封存区", /沉了/.test(sun.notice) && /旧链封存/.test(sun.notice), sun.notice.slice(0, 40));
+ok("旧链封存区：上一轮条目灰化「已沉」、不再假装点得回（无 data-peek，分节标题说清）",
+  sun.sunk >= 2 && sun.sunkPeek === 0 && /这些记录已沉/.test(sun.sec) && sun.okChain === true, JSON.stringify({ sunk: sun.sunk, peek: sun.sunkPeek }));
+// ① 当前轮的活记录仍可点回（世判断不误伤）
+await p.evaluate(() => { runAction("r1", "approve", RECORDS.find(x => x.id === "r1").rev, { via: "click" }); openLedger(); });
+await p.waitForTimeout(200);
+const cur = await p.evaluate(() => {
+  const live = document.querySelector("#eledgerbody .lrow[data-peek]");
+  const n = document.querySelectorAll("#eledgerbody .lrow[data-peek]").length;
+  closeLedger();
+  return { n, id: live && live.dataset.peek };
+});
+ok("当前轮活记录照常可点回（世判断不误伤）", cur.n >= 1 && cur.id === "r1", JSON.stringify(cur));
+// ② 点开已沉没的记录 id：说人话不静默（ADHD 用户不会以为没点上）
+const gp = await p.evaluate(() => { openPeek("__gone"); return document.getElementById("enotice").textContent; });
+ok("点开已沉 id → 人话提示（不再静默 no-op）", /沉没/.test(gp), gp.slice(0, 30));
+// ③ 引用断裂降级人话（不是裸 id）
+const ref = await p.evaluate(() => {
+  const rec = { id: "ref-t", name: "🧪 引用测试", type: "proposal", src: "steward", status: "pending", time: "刚刚", date: today(), sum: "x", rev: 1, _resolvedFrom: "gone-x", supersedes: "gone-y" };
+  RECORDS.unshift(rec); openPeek(rec.id);
+  const t = document.getElementById("epeek").textContent;
+  closePeek(); RECORDS = RECORDS.filter(x => x !== rec); renderAll();
+  return t;
+});
+ok("引用断裂人话降级（去审计链找，不是裸 id）", /已沉没/.test(ref) && /去审计链找/.test(ref) && !/gone-x/.test(ref), "");
+// ④ 统计卡「归档」空头支票撤回（文案说真话）
+await p.click('.vt[data-vt="stat"]'); await p.waitForTimeout(200);
+const stc = await p.evaluate(() => document.getElementById("evsolobody").textContent);
+ok("统计卡不再自称「归档」（没有归档机制就不许诺归档）", !/归档/.test(stc), "");
+await p.click('.vt[data-vt="table"]'); await p.waitForTimeout(120);
+await p.click("#ereset"); await p.waitForTimeout(200);
+
+console.log("\n[46] R14-B4：笔记回来了（打开真的打开 + 正文进数据层 + 抽屉改居中模态）");
+await p.click("#emode-data"); await p.waitForTimeout(150);
+await p.click("#ereset"); await p.waitForTimeout(200);
+// ① 「打开」真的打开：点 note 的 open 按钮 → 居中模态可见 + 正文可读 + 链上记 open
+await p.click('[data-rec="r8"][data-act="open"]'); await p.waitForTimeout(300);
+const no = await p.evaluate(() => {
+  const pk = document.getElementById("epeek");
+  const r = pk.getBoundingClientRect();
+  const centered = Math.abs((r.left + r.width / 2) - (window.innerWidth / 2)) < 6;
+  const ta = pk.querySelector('textarea[data-pk="body"]');
+  const e = LEDGER.filter(x => x.act === "open").pop();
+  return { open: pk.classList.contains("on"), centered, w: Math.round(r.width),
+    hasBody: !!(ta && String(ta.value).length > 50), byRec: e && e.recId };
+});
+ok("「打开」真的打开（居中模态 + 正文可读 + 链上记 open）",
+  no.open === true && no.centered === true && no.w <= 600 && no.hasBody === true && no.byRec === "r8", JSON.stringify({ open: no.open, centered: no.centered, hasBody: no.hasBody }));
+// ② 正文编辑进链（走既有浮层编辑链路：data-pk change → edited + rev++，乐观锁同路径）
+const be = await p.evaluate(() => {
+  const rec = RECORDS.find(x => x.id === "r8");
+  const rev0 = rec.rev, n0 = LEDGER.length;
+  openPeek("r8");
+  const ta = document.querySelector('#epeek textarea[data-pk="body"]');
+  ta.value += "\n（补一行：正文编辑测试）";
+  ta.dispatchEvent(new Event("change", { bubbles: true }));
+  const e = LEDGER[LEDGER.length - 1];
+  return { grew: LEDGER.length - n0, act: e && e.act, note: e && e.note, revBump: rec.rev - rev0, okChain: verifyLedger().ok };
+});
+ok("正文编辑进链（edited + rev++，不绕审计）",
+  be.grew === 1 && be.act === "edited" && /body/.test(be.note || "") && be.revBump === 1 && be.okChain === true, JSON.stringify(be));
+await p.keyboard.press("Escape"); await p.waitForTimeout(150);
+// ③ 简单档笔记显示正文首行（不再是字数占位）
+await p.click("#emode-simple"); await p.waitForTimeout(200);
+await p.click('#esimpseg button[data-sv="all"]'); await p.waitForTimeout(200);
+const ns = await p.evaluate(() => document.getElementById("evsolobody").textContent);
+ok("简单档笔记显示正文首行（不再是 643 字占位）", /接班蓝图/.test(ns) && !/643 字/.test(ns), "");
+await p.click("#emode-data"); await p.waitForTimeout(150);
 await p.click("#ereset"); await p.waitForTimeout(200);
 
 console.log(`\n${fails.length ? "❌ 失败 " + fails.length + " 项" : "✅ 全部通过"}`);

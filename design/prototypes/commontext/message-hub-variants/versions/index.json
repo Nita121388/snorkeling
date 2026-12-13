@@ -351,6 +351,38 @@
    "sha": "9191ca036c",
    "file": "v044.html",
    "note": "R13-B4 reduce 静态信号 + 前台过期说话 + 回执失败常驻标记（probe [42] 5 项，323/323）"
+  },
+  {
+   "n": 45,
+   "time": "2026-12-13T05:46:24.073Z",
+   "bytes": 302192,
+   "sha": "042e61d68c",
+   "file": "v045.html",
+   "note": "R14-B1 败者视角闭环：僵尸卡收口+必败提议主动作废(offer_void via=stale)+offerbar同目标成组+浮层竞争徽标+rejected_stale/offer_void targetSeq指认胜者+拒因chip撞锁进链+预算自动批拒因码（probe [43] 7项，330/330）"
+  },
+  {
+   "n": 46,
+   "time": "2026-12-13T06:53:31.708Z",
+   "bytes": 305862,
+   "sha": "4d4ac4d230",
+   "file": "v046.html",
+   "note": "R14-B2 身份id层：AGENTS注册表(id不可变/名字易变)+by规范化agent:<id>+TRUST/脸墙/指纹/回看按id join(显示agentName)+未知桶拆分(未署名各自建档)+rename链目(epoch走fromRev/toRev,零哈希迁移)+历史名别名（probe [44] 5项，335/335）"
+  },
+  {
+   "n": 47,
+   "time": "2026-12-13T08:22:27.032Z",
+   "bytes": 307286,
+   "sha": "6c880ed6ea",
+   "file": "v047.html",
+   "note": "R14-B3 沉没去哪看：ledgerRowHTML按世判断(旧链封存同id是新一世,不再假装点得回)+已沉灰化chip+分节标题说清证据仍在+重置说话引路+openPeek沉没id人话+引用断裂人话降级+统计卡撤回归档空头支票（probe [45] 6项，341/341；[40]③随世语义同步）"
+  },
+  {
+   "n": 48,
+   "time": "2026-12-13T10:02:11.951Z",
+   "bytes": 309047,
+   "sha": "916e75c4dc",
+   "file": "v048.html",
+   "note": "R14-B4 笔记回来了（用户现场反馈）：抽屉380px右滑改居中模态560px+笔记正文body进数据层(longtext)+「打开」真的打开(open链上照记)+正文编辑走浮层乐观锁进链+简单档笔记显示正文首行+简单档表格隐藏技术列（probe [46] 3项，344/344）"
   }
  ]
 }

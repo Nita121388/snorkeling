@@ -1112,3 +1112,96 @@ R2 三个实施 worker 全部 30 分钟超时，但**分块落盘纪律三次都
 - 回到 B3 前：`node snap.mjs --restore 43`
 - 回到 B2 前：`node snap.mjs --restore 42`
 - 回到 B1 前：`node snap.mjs --restore 41`
+
+## R14 · 三新角色审查（2026-12-13）
+
+**角色（并行三子代理，只读，原文见 `E:/code/snorkeling/tmp/r14-collab-review.md` / `r14-identity-review.md` / `r14-memory-review.md`）**
+
+| 角色 | 立场 | 核心贡献 |
+|---|---|---|
+| 实时协作冲突 UX 设计师 | 竞争提议的败者呈现 | **败者的提议卡是僵尸卡**（L1489-1490 simpleSum 只看 `_offer` 存在与否，作废后从不删除，卡上永远写「点『去认证』」；offer 创建/作废全走 setDecided:false，receiptText L1508-1521 没有 offer_void/offer_expired 分支）；**offerbar 单槽队列无仲裁**（L4039 `offers[0]`，其余压成「（还有 N 条）」不见身份不见目标，先到先得冒充仲裁）；**注定失败的提议仍在倒计时**（目标 rev 被别的面推进后不复检，直到人点认证才撞锁；若 TTL 先到链上写 offer_expired via=ttl——真实故事是「输了竞争」，链因由路径竞速决定）；**链上答不出「谁败给谁」**（rejected_stale note 只有「rev X→Y」，败者 offer id 从不进链；targetSeq/confirmOf 字段和「↩ 指认 #N」渲染都在却没用上）；**浮层对竞争零感知**（L3226-3233 不显示「此刻有 N 条待认证提议对着这条」）；**拒因 chip 撞锁绕过链**（L2645 手工比 rev 只 notify 不走 logRejected，同页按钮却记链）；**预算自动批不用拒因码**（L3587-3588「或」吞掉 deny code） |
+| 分布式系统身份与命名服务架构师 | 名字≠身份、epoch、键迁移 | **身份=名字全系统一个字符串**（TRUST/budgetOf L3570-3574、脸墙分组 L3293-3299、faceFilterSrc、rejectReasons L1541、propFingerprint L1561-1565、badBySrc L3928、audience L1863 全按自由文本 src join：同名互蹭预算/互并指纹，改名额度蒸发回访断裂）；**「换马甲重提」检测恰好被改名击穿**（指纹含 src，AGENT_POOL 注释自称「不被名字变化骗过」却对改名零防御=合法化 proposal-bomb）；**「未知」是垃圾身份桶**（L3581/L3443 缺 src 全合并进同一预算与链上身份）；**canonEntry 迁移代价已评估：不需要第 19 字段**——by/recId/recType 已是 canonical 自由字符串槽，身份生命周期可用现有字段落链（agent_rename 用 fromRev/toRev 装 epoch，recId="agent:\<id\>"），[37] 断言零改动 |
+| 数字记忆与遗忘体验设计师 | 沉没/墓碑/找回 | **「归档」是空头支票**（L3066 统计卡「含已读归档」，全代码无归档机制，统计卡纯展示不可点）；**重置沉没零墓碑旧链整片裸 id**（reset 后 `live=false` 行无 data-peek L2476-2478，ledgerRecText 直出 "r3"/"x5"，「旧链封存」区人无法回答「沉了什么」）；**沉没发生时人不知情**（reset 处理器整段无 notify）；**引用断裂降级成裸 id**（L3207-3214 `o ? humanName(o) : id 直出`、L3339 regretOf 扫不到则回访免罚蒸发——「删除不是消失，是被挪到人看不见的地方」且不说挪到哪）；**openPeek 对不存在 id 静默 no-op**（L3185-3187，ADHD 用户会以为没点上反复点）；**简单档「全部记录」无衰减**（L3366-3372 沉的活的同屏竞赛） |
+
+### 三方共识裂缝（R14 实施队列）
+
+| # | 问题 | 提出者 | 落点 |
+|---|---|---|---|
+| P1 | **败者视角闭环**：僵尸卡收口（receiptText/simpleSum 按 offer_void/offer_expired 分支，死卡说「已作废 · 为什么」）+ 必败提议主动作废（settleStale 复检 targetRev≠tgt.rev → offer_void via=stale，链因不再由路径竞速决定）+ offerbar 同目标成组（「同目标还有 N 条」）+ 浮层「N 条提议对着这条」徽标 | 冲突 1-3/5 | B1 |
+| P1 | **链上指认胜者**：rejected_stale/offer_void 带 targetSeq（指向获胜条目）+ note「败给 #N」；拒因 chip 撞锁补 logRejected（口径与普通按钮一致）；预算自动批用拒因码说人话 | 冲突 4/7/8 | B1 |
+| P1 | **身份 id 层（零哈希迁移）**：AGENTS[id]={name,epoch} 注册表 + by 统一 `agent:<id>` + TRUST/脸墙/指纹/回看统计全部换 id join，显示层 agentName(id)；「未知」桶拆分（缺 src 生成新 id，max:0 懒授予天然成立）；改名=rename 链目（fromRev/toRev 装 epoch）——「订阅即投影」与预算自动批约束的前置 | 身份 1-3 | B2 |
+| P1 | **沉没去哪看**：抽屉 `!live` 行加「已沉」灰化 + tooltip「已随 #N 断点沉没，链上证据仍在」+ ledgerRecText 带记录名；reset 时 notify 引路（「上一轮 N 条沉了，证据在旧链封存区」）；引用断裂人话降级（「那条已沉没，去审计链找」）+ openPeek 沉没 id 说人话；统计卡「归档」文案兑现 | 遗忘 1-5 | B3 |
+| P2 | record_archived 记录级墓碑（recName+canonStr 摘要进链）+ retention class 分级——本原型还没有「单条沉没」机制，先立出口再立墓碑 | 遗忘 1/身份 0 | R15 |
+| P2 | audience/订阅键换 id（订阅即投影第一天不带病）；预算从链推导（usedToday 从链算+加额进链） | 身份 4/设想 | R15 |
+
+### 三方★设想归档（转 R15 候选）
+
+1. **链即身份目录**（身份★）：不建独立状态——agent 注册/改名/epoch 全是 recType:"agent" 链条目，resolveAgent(id, seq) 按链回放时点解析「该条目发生时的名字」；manifest 导出附链派生 agentDirectory，外部可重算
+2. **擂台卡（仲裁浮层）**（冲突★）：同记录多条意图撞车时浮层顶部并排亮出双方「谁、想干什么、基于哪版」，用户裁定胜者、败者自动落 offer_void——把「先到先得」升级成显式仲裁
+3. **败者通知书**（冲突★）：offer_void 落链同时给发起方生成一条 msg 记录（复用 _resolvedFrom 双向链模式），带拒因码+新版 rev+一键重提——拒绝变成对话循环
+4. **简单档衰减视图**（遗忘★）：「全部记录」沉的活的同屏竞赛——done/read 超过 N 条时折叠成「看完了 N 条」，违反「沉掉的不打扰活着的」
+
+### R14 实施（2026-12-13）
+
+主 agent 亲自写，分块独立 probe + snap（B1 v045 / B2 v046 / B3 v047 / B4 v048）。**B4 由用户现场反馈触发**（「笔记功能被弱化到几乎无法使用」+「不喜欢侧边抽屉」），不是子代理提出——用户反馈优先于队列。
+
+#### B1（v045）败者视角闭环（冲突师 P1×3 + P2）
+
+- **僵尸卡收口**：humanSum 按 `_offer && status==="pending"` 分支；作废的锁屏提议卡说「已作废（没落笔）——原记录被别人先批了」（offer 创建/作废全走 setDecided:false，decided 查不到，从 decides 捞 offer_void/offer_expired）
+- **必败提议主动作废**（冲突师 P2）：settleStale 复检 `targetRev !== tgt.rev`（或目标已不在）→ 直接 `offer_void via=stale · targetSeq=胜者条目`——链因不再由「TTL 先到还是人先点」竞速决定；reportStale 新增 voided 计数（回屏/指针路径说「N 条锁屏提议作废（原记录被先改）」）
+- **offerbar 同目标成组**（冲突师 P3）：`同目标还有 N 条待认证` + `另有 N 条别的提议`——竞争可见，不再「（还有 N 条）」盲批；浮层 pkmeta 加竞争徽标「📱 N 条提议对着这条」（目标是竞争裁判台，人批它时知道在裁决）
+- **链上指认胜者**（冲突师 P4）：logRejected 第 5 参 targetSeq；rejected_stale 的 note 追加「败给 #N」；commitOffer 的 offer_void（stale 路）同样带 targetSeq。字段与「↩ 指认 #N」渲染都在（R13 已备），只差传参
+- **拒因 chip 撞锁补链**（冲突师 P7）：data-reason-rec 处理器手工比 rev 的路径改走 logRejected（via=reason_chip）——与普通按钮同口径
+- **预算自动批拒因码**（冲突师 P8）：why 收集器接进 etrust，按 stale/idempotent/status_mismatch/no_action 说人话（agent 败了学得到为什么）
+- probe [43] 7 项
+
+#### B2（v046）身份 id 层（身份师 P1×2 + P3，零哈希迁移）
+
+- **AGENTS 注册表**：`AGENTS[id]={name,epoch,born}` 种子 6 个（steward/copilot/pi/codex/scheduler/me），`ensureAgent(src)` 懒注册（首次写入即建档，id 稳定）；`agentName(id)` 显示层翻译；`byLabel(b)` 链/历史显示「agent:名字 · e<epoch>」
+- **by 规范化** `agent:<id>`：eagent 写入 / agent 自救（created + resolved_externally）/ 回执（msg_ack）/ 预算自动批全部换 id——链上 by 是机器可判定类型
+- **TRUST 键换 id**：`{"pi":...}` 而非 `"pi 巡检"`；budgetOf 参数语义改为 id；脸墙按 id 分组（data-face=id）、+3 传 id、`id==="me"` 判人不显示预算条（显示名换不掉身份）
+- **「未知」桶拆分**：缺 src 的写入 `anon1/anon2...` 各自建档、各自 0 额度——匿名者不再互蹭
+- **propFingerprint 按 id**：改名不再击穿「换马甲重提」检测（指纹 = id + patch 内容；无 src 记录用 `rec:<id>` 保持确定性）
+- **renameAgent(id,name)**：改名 = 新 epoch + `agent_rename` 链目（recId=`agent:<id>`、recType=agent、fromRev/toRev 装 epoch）——**canonEntry 零迁移**（[37] 18 字段断言不动）；**旧名保留为别名**（历史记录的 src 仍解析到同一 id——改名不把记录劈成两个身份，真正防冒名要 device 维度，留 R15）
+- probe [44] 5 项；probe [40] ② 键迁移同步（pi 巡检 → pi，理由：TRUST 键语义从显示名改为 id，这是本次声明的数据模型变更，断言同步而非放宽）
+
+#### B3（v047）沉没去哪看（遗忘师 P1×4）
+
+- **ledgerRowHTML 按「世」判断**（遗忘师 P2 + R13-B2 修正）：新增 inCurrent 参数；旧链封存区的条目一律 `.sunk` 灰化 + 「已沉」chip + tooltip「已随上一轮封存」——**同 id 跨重置是新一世，不再假装点得回**（R13 的 live 判断在重置后会把旧 r1 当成新 r1）；只有当前轮里还活着的记录才 data-peek
+- **分节标题说清**：`旧链封存 · N 条（重置于 #M）——这些记录已沉，证据仍在链上`
+- **重置说话**（遗忘师 P3）：reset 时 notify「已重置——上一轮的 N 条记录沉了，证据封存在审计链「旧链封存」区」——沉没发生那一刻说话，之后归静
+- **openPeek 沉没 id 人话**（遗忘师 P6）：找不到记录时 toast「这条记录已经沉没了……去审计链找」，不再静默 no-op（ADHD 用户会以为没点上）
+- **引用断裂人话降级**（遗忘师 P4）：`_resolvedFrom`/`supersedes` 指向记录不在时显示「已沉没的那条 · 去审计链找」，不再裸出 gone-id
+- **统计卡撤回归档空头支票**（遗忘师 P1）：「含已读归档」→「含看过的」（没有归档机制就不许诺归档；record_archived 墓碑留 R15）
+- probe [45] 6 项；probe [40] ③ 按世语义同步（当前轮先落一条真实记录条目再断言 data-peek，理由：可点回判定从「id 存在」改为「当前这一世里存在」，这是 B3 声明的语义变更）
+
+#### B4（v048）笔记回来了（用户现场反馈）
+
+- **抽屉 → 居中模态**：`.epeek` 从右滑 380px 面板（`top:0 right:0 bottom:0 translateX(102%)`）改为居中 560px/86vh 圆角模态（`top:50% left:50% translate(-50%,-50%)`）——只改 CSS，probe 断言的可见性语义不变；手机 390 下自动 359px 宽（max-width 92vw）、无横向溢出
+- **笔记正文进数据层**：SCHEMA 新增 `body`（type=longtext，scope=w，13 字段）；r8 接班蓝图写真正文（定调/待办/自我说明）；fieldEditor 增 longtext → textarea（样式沿用 .pkv textarea）
+- **「打开」真的打开**：data-act 处理器对 `open` 动作补 `openPeek(recId)`——open 是无 effect 动作，链上照记「谁看过什么」（R11 语义），界面同时给出内容本体（note/memory/run/sheet 四类受益）
+- **正文编辑进链**：走既有浮层编辑链路（data-pk change → 乐观锁比对 → `edited` 进链 + rev++），不绕审计
+- **简单档收口**：笔记卡摘要显示正文首行（TYPE_SIMPLE_SUM.note，不再「643 字」占位）；简单档表格隐藏技术列（turn/rev/ai/path/body）——表头从 13 列减到 8 列（名称/类型/来源/状态/时间/日期/标签/摘要/操作）
+- probe [46] 3 项
+
+#### R14 判据
+
+- `node probe.mjs` **344/344 全绿**（323 → 344，+21：[43]×7 + [44]×5 + [45]×6 + [46]×3）；三处既有断言随声明语义同步（[40]② 键迁移、[40]③ 按世判断、[37] 零改动）
+- 四块各自独立 probe + snap；`node --check` 每块通过
+- 截图目测：offerbar 竞争/浮层徽标/僵尸卡收口（B1）、脸墙改名+rename 链目（B2）、旧链封存已沉灰化（B3）、居中模态笔记+手机 390（B4）；全程 0 pageerror、0 横向溢出
+- 复盘坑：edit 的 oldText 含大量引号/中文时多次对不上（原子失败），拆小锚点或换唯一子串通过；probe 新变量名又撞（rc/rt）
+
+#### R14 未落（转 R15 候选）
+
+- record_archived 记录级墓碑（recName+canonStr 摘要进链）+ retention class 分级——原型仍无「单条沉没」机制，B3 先立了出口
+- 身份 device 维度（agent@device:epoch）+ 链即身份目录（resolveAgent(id,seq) 时点解析旧名）+ audience/订阅键换 id
+- 预算从链推导（usedToday 从链算+加额进链）；预算自动批的视图/受众约束
+- 擂台卡（仲裁浮层：双方并排+裁定胜者）+ 败者通知书（offer_void 同时给发起方生成 msg）；简单档衰减视图（沉的活的不同屏）
+- 笔记侧：正文 markdown 渲染/只读阅读态（当前 textarea 即阅读态）、笔记库视图（v-note）验证、标签/回溯接 方案A 的静态能力
+
+#### 回滚版本号
+
+- 回到 B4 前（笔记未回来）：`node snap.mjs --restore 47`
+- 回到 B3 前：`node snap.mjs --restore 46`
+- 回到 B2 前：`node snap.mjs --restore 45`
+- 回到 B1 前：`node snap.mjs --restore 44`
