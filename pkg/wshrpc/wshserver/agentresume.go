@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/wavetermdev/waveterm/pkg/agentcontrol"
+	"github.com/wavetermdev/waveterm/pkg/agentrun"
 	"github.com/wavetermdev/waveterm/pkg/aisessions"
 	"github.com/wavetermdev/waveterm/pkg/waveobj"
 	"github.com/wavetermdev/waveterm/pkg/wshrpc"
@@ -53,6 +54,15 @@ func (ws *WshServer) AgentResumeCommand(ctx context.Context, data wshrpc.AgentRe
 	}
 	meta := agentcontrol.BuildResumeBlockMeta(*restoreCtx, data.Cwd)
 
+	// Anti-double-writer guard: a live headless run owns the same agent session
+	// file. Two agent processes appending to one native JSONL corrupt it, so
+	// the TUI takeover closes the headless run first. Recorded as a warning so
+	// the caller sees the takeover explicitly.
+	var resumeWarnings []string
+	if runId, closed := releaseHeadlessRunForSession(restoreCtx.Source, restoreCtx.SessionId); closed {
+		resumeWarnings = append(resumeWarnings, "closed-headless-run:"+runId)
+	}
+
 	tabId, err := resolveTabTarget(ctx, data.Tab, data.WorkspaceId)
 	if err != nil {
 		return nil, err
@@ -74,7 +84,7 @@ func (ws *WshServer) AgentResumeCommand(ctx context.Context, data wshrpc.AgentRe
 		Source:      restoreCtx.Source,
 		ProjectPath: restoreCtx.ProjectPath,
 		SyncState:   BlockSyncStateDbOnly,
-		Warnings:    nil,
+		Warnings:    resumeWarnings,
 	}
 
 	// A send needs the block to exist on the frontend first; without a layout
@@ -109,4 +119,20 @@ func (ws *WshServer) AgentResumeCommand(ctx context.Context, data wshrpc.AgentRe
 		}
 	}
 	return rtn, nil
+}
+
+// releaseHeadlessRunForSession closes a live headless agentrun run that owns
+// the same (source, sessionId) pair, returning its run id. The resume flow
+// calls this before creating a TUI block: one session file must have exactly
+// one writer.
+func releaseHeadlessRunForSession(source, sessionId string) (string, bool) {
+	if strings.TrimSpace(source) == "" || strings.TrimSpace(sessionId) == "" {
+		return "", false
+	}
+	run, ok := agentRunManager().FindBySession(source, sessionId)
+	if !ok || run.State == agentrun.StateClosed {
+		return "", false
+	}
+	_, _ = agentRunManager().Close(run.RunID)
+	return run.RunID, true
 }

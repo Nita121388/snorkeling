@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/wavetermdev/waveterm/pkg/agentrun"
 	"github.com/wavetermdev/waveterm/pkg/agentstatus"
 	"github.com/wavetermdev/waveterm/pkg/aisessions"
 	"github.com/wavetermdev/waveterm/pkg/aiusechat/uctypes"
@@ -50,6 +51,7 @@ var WaveEventDataTypes = map[string]reflect.Type{
 	wps.Event_AISessionsGenerationStatus: reflect.TypeOf(aisessions.GenerationStatusEvent{}),
 	wps.Event_AISessionsSessionsChanged:  reflect.TypeOf(aisessions.SessionsChangedEvent{}),
 	wps.Event_AISessionsAnnotationAssist: reflect.TypeOf(aisessions.AnnotationAssistEvent{}),
+	wps.Event_AgentRun:                   reflect.TypeOf(agentrun.RunSnapshot{}),
 }
 
 func getWaveEventDataTSType(eventName string, tsTypesMap map[reflect.Type]string) string {

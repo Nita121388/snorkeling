@@ -1,0 +1,17 @@
+{
+  "g1": {
+    "at": "2026-12-13T09:39:42Z",
+    "by": "nita",
+    "verdict": "confirmed",
+    "prdHash": "51c5b29a420a"
+  },
+  "g2": {
+    "redProof": "loop/red/F-1213-agentrun-cli-rpc-watch.txt",
+    "at": "2026-12-13T09:39:44Z"
+  },
+  "g5": {
+    "ok": true,
+    "executedAt": "2026-12-13T09:39:45Z",
+    "by": "antigravity"
+  }
+}

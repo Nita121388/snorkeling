@@ -1015,6 +1015,129 @@ declare global {
         send?: AgentSendResult;
     };
 
+    // wshrpc.AgentRunAbortRequest
+    type AgentRunAbortRequest = {
+        runId: string;
+    };
+
+    // wshrpc.AgentRunCloseRequest
+    type AgentRunCloseRequest = {
+        runId: string;
+    };
+
+    // wshrpc.AgentRunGetRequest
+    type AgentRunGetRequest = {
+        runId: string;
+    };
+
+    // wshrpc.AgentRunListRequest
+    type AgentRunListRequest = {
+        source?: string;
+        state?: string;
+        all?: boolean;
+        limit?: number;
+    };
+
+    // wshrpc.AgentRunLogEvent
+    type AgentRunLogEvent = {
+        seq?: number;
+        type: string;
+        turnId?: string;
+        text?: string;
+        role?: string;
+        usage?: AgentRunUsage;
+        toolName?: string;
+        toolCallId?: string;
+        toolStatus?: string;
+        detail?: string;
+        error?: string;
+        notice?: string;
+        persisted?: boolean;
+        askUserId?: string;
+    };
+
+    // wshrpc.AgentRunLogsRequest
+    type AgentRunLogsRequest = {
+        runId: string;
+        sinceSeq?: number;
+        limit?: number;
+    };
+
+    // wshrpc.AgentRunLogsResult
+    type AgentRunLogsResult = {
+        version: number;
+        runId: string;
+        events: AgentRunLogEvent[];
+        dropped?: boolean;
+    };
+
+    // wshrpc.AgentRunSendRequest
+    type AgentRunSendRequest = {
+        runId: string;
+        text?: string;
+        text64?: string;
+        streamingBehavior?: string;
+        timeoutMs?: number;
+        wait?: boolean;
+    };
+
+    // wshrpc.AgentRunSnapshot
+    type AgentRunSnapshot = {
+        runId: string;
+        source: string;
+        sessionId?: string;
+        sessionFile?: string;
+        projectPath?: string;
+        provider?: string;
+        model?: string;
+        heroId?: string;
+        requester?: string;
+        title?: string;
+        state: string;
+        prevState?: string;
+        phase?: string;
+        toolName?: string;
+        turnCount: number;
+        lastSeq?: number;
+        lastAssistantText?: string;
+        error?: string;
+        stderrTail?: string;
+        logPath?: string;
+        usage?: AgentRunUsage;
+        createdAt: number;
+        updatedAt: number;
+        startedAt?: number;
+        endedAt?: number;
+    };
+
+    // wshrpc.AgentRunStartRequest
+    type AgentRunStartRequest = {
+        profile?: string;
+        model?: string;
+        cwd?: string;
+        sessionId?: string;
+        prompt?: string;
+        prompt64?: string;
+        title?: string;
+        heroId?: string;
+        requester?: string;
+        sessionDir?: string;
+        timeoutMs?: number;
+        noExtensions?: boolean;
+        wait?: boolean;
+    };
+
+    // wshrpc.AgentRunUsage
+    type AgentRunUsage = {
+        it?: number;
+        ot?: number;
+        cr?: number;
+        cw?: number;
+        cost?: number;
+        cwmax?: number;
+        cwused?: number;
+    };
+
     // wshrpc.AgentSendRequest
     type AgentSendRequest = {
         blockid?: string;
@@ -1546,6 +1669,17 @@ declare global {
         manifest?: AppManifest;
         secretbindings?: {[key: string]: string};
         secretbindingscomplete: boolean;
+    };
+
+    // chat.ChatUsage
+    type ChatUsage = {
+        it?: number;
+        ot?: number;
+        cr?: number;
+        cw?: number;
+        cost?: number;
+        cwmax?: number;
+        cwused?: number;
     };
 
     // syncclient.Check
@@ -3574,6 +3708,35 @@ declare global {
         route?: string;
     };
 
+    // agentrun.RunSnapshot
+    type RunSnapshot = {
+        runId: string;
+        source: string;
+        sessionId?: string;
+        sessionFile?: string;
+        projectPath?: string;
+        provider?: string;
+        model?: string;
+        heroId?: string;
+        requester?: string;
+        title?: string;
+        state: string;
+        prevState?: string;
+        phase?: string;
+        toolName?: string;
+        turnCount: number;
+        lastSeq?: number;
+        lastAssistantText?: string;
+        error?: string;
+        stderrTail?: string;
+        logPath?: string;
+        usage?: ChatUsage;
+        createdAt: number;
+        updatedAt: number;
+        startedAt?: number;
+        endedAt?: number;
+    };
+
     // waveobj.RuntimeOpts
     type RuntimeOpts = {
         termsize?: TermSize;
@@ -3972,6 +4135,7 @@ declare global {
         chat: SessionLiveChat;
         card: SessionLiveCard;
         warnings?: string[];
+        runid?: string;
     };
 
     // wshrpc.SessionLiveRequest
@@ -4275,6 +4439,7 @@ declare global {
         sessionids?: string[];
         ownerblockid?: string;
         notifyblockid?: string;
+        includeself?: boolean;
         leasems?: number;
     };
 

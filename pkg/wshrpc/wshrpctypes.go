@@ -166,6 +166,15 @@ type WshRpcInterface interface {
 	// AgentResumeCommand recreates an agent block for an existing session
 	// (F-1121-agent-resume): resolve -> restore context -> meta -> block (+send).
 	AgentResumeCommand(ctx context.Context, data AgentResumeRequest) (*AgentResumeResult, error)
+	// headless agentrun orchestration (F-1213 Pack 3): background runs with a
+	// unified state machine, JSONL logs and Event_AgentRun state pushes.
+	AgentRunStartCommand(ctx context.Context, data AgentRunStartRequest) (*AgentRunSnapshot, error)
+	AgentRunListCommand(ctx context.Context, data AgentRunListRequest) ([]AgentRunSnapshot, error)
+	AgentRunGetCommand(ctx context.Context, data AgentRunGetRequest) (*AgentRunSnapshot, error)
+	AgentRunLogsCommand(ctx context.Context, data AgentRunLogsRequest) (*AgentRunLogsResult, error)
+	AgentRunSendCommand(ctx context.Context, data AgentRunSendRequest) (*AgentRunSnapshot, error)
+	AgentRunAbortCommand(ctx context.Context, data AgentRunAbortRequest) (*AgentRunSnapshot, error)
+	AgentRunCloseCommand(ctx context.Context, data AgentRunCloseRequest) (*AgentRunSnapshot, error)
 	// SessionMarkCommand stars/unstars a session (view state, design D5).
 	SessionMarkCommand(ctx context.Context, data SessionMarkRequest) (*SessionMarkResult, error)
 	// agent dispatch queue (server-held delivery state; consumed by desktop UI,
@@ -779,6 +788,9 @@ type SessionLiveRecord struct {
 	Chat        *SessionLiveChat  `json:"chat"`
 	Card        *SessionLiveCard  `json:"card"`
 	Warnings    []string          `json:"warnings,omitempty"`
+	// RunId is set when this session is owned by a headless agentrun run
+	// (Pack 3); empty for plain GUI chats.
+	RunId string `json:"runid,omitempty"`
 }
 
 type SessionLiveResult struct {
@@ -1947,6 +1959,139 @@ type SessionMarkResult struct {
 	ProjectPath string `json:"projectpath,omitempty"`
 	Marked      bool   `json:"marked"`
 	UpdatedAt   int64  `json:"updatedat,omitempty"`
+}
+
+// ---------------------------------------------------------------------------
+// headless agentrun surface (F-1213 Pack 3)
+//
+// The RPC layer carries flat DTOs instead of pkg/agentrun types: the generated
+// wshclient.go keeps a fixed import set, so command signatures may only use
+// types declared here. The wire shapes mirror agentrun.RunSnapshot /
+// chat.ChatEvent field for field.
+// ---------------------------------------------------------------------------
+
+// AgentRunUsage mirrors chat.ChatUsage (same JSON keys as the SSE stream).
+type AgentRunUsage struct {
+	InputTokens       int     `json:"it,omitempty"`
+	OutputTokens      int     `json:"ot,omitempty"`
+	CacheReadTokens   int     `json:"cr,omitempty"`
+	CacheWriteTokens  int     `json:"cw,omitempty"`
+	TotalCostUsd      float64 `json:"cost,omitempty"`
+	ContextWindowMax  int     `json:"cwmax,omitempty"`
+	ContextWindowUsed int     `json:"cwused,omitempty"`
+}
+
+// AgentRunLogEvent mirrors chat.ChatEvent (same JSON keys as the SSE stream).
+type AgentRunLogEvent struct {
+	Seq        uint64         `json:"seq,omitempty"`
+	Type       string         `json:"type"`
+	TurnId     string         `json:"turnId,omitempty"`
+	Text       string         `json:"text,omitempty"`
+	Role       string         `json:"role,omitempty"`
+	Usage      *AgentRunUsage `json:"usage,omitempty"`
+	ToolName   string         `json:"toolName,omitempty"`
+	ToolCallId string         `json:"toolCallId,omitempty"`
+	ToolStatus string         `json:"toolStatus,omitempty"`
+	Detail     string         `json:"detail,omitempty"`
+	Error      string         `json:"error,omitempty"`
+	Notice     string         `json:"notice,omitempty"`
+	Persisted  bool           `json:"persisted,omitempty"`
+	AskUserId  string         `json:"askUserId,omitempty"`
+}
+
+// AgentRunSnapshot is the wire view of one headless run (agentrun.RunSnapshot).
+type AgentRunSnapshot struct {
+	RunId             string         `json:"runId"`
+	Source            string         `json:"source"`
+	SessionId         string         `json:"sessionId,omitempty"`
+	SessionFile       string         `json:"sessionFile,omitempty"`
+	ProjectPath       string         `json:"projectPath,omitempty"`
+	Provider          string         `json:"provider,omitempty"`
+	Model             string         `json:"model,omitempty"`
+	HeroId            string         `json:"heroId,omitempty"`
+	Requester         string         `json:"requester,omitempty"`
+	Title             string         `json:"title,omitempty"`
+	State             string         `json:"state"`
+	PrevState         string         `json:"prevState,omitempty"`
+	Phase             string         `json:"phase,omitempty"`
+	ToolName          string         `json:"toolName,omitempty"`
+	TurnCount         int            `json:"turnCount"`
+	LastSeq           uint64         `json:"lastSeq,omitempty"`
+	LastAssistantText string         `json:"lastAssistantText,omitempty"`
+	Error             string         `json:"error,omitempty"`
+	StderrTail        string         `json:"stderrTail,omitempty"`
+	LogPath           string         `json:"logPath,omitempty"`
+	Usage             *AgentRunUsage `json:"usage,omitempty"`
+	CreatedAt         int64          `json:"createdAt"`
+	UpdatedAt         int64          `json:"updatedAt"`
+	StartedAt         int64          `json:"startedAt,omitempty"`
+	EndedAt           int64          `json:"endedAt,omitempty"`
+}
+
+// AgentRunStartRequest starts one headless run. Profile is required and must
+// exist in the agent catalog (E_USAGE otherwise); Prompt64 is base64 and wins
+// over Prompt.
+type AgentRunStartRequest struct {
+	Profile      string `json:"profile,omitempty"`
+	Model        string `json:"model,omitempty"`
+	Cwd          string `json:"cwd,omitempty"`
+	SessionId    string `json:"sessionId,omitempty"`
+	Prompt       string `json:"prompt,omitempty"`
+	Prompt64     string `json:"prompt64,omitempty"`
+	Title        string `json:"title,omitempty"`
+	HeroId       string `json:"heroId,omitempty"`
+	Requester    string `json:"requester,omitempty"`
+	SessionDir   string `json:"sessionDir,omitempty"`
+	TimeoutMs    int64  `json:"timeoutMs,omitempty"`
+	NoExtensions bool   `json:"noExtensions,omitempty"`
+	// Wait blocks until the run leaves its active states (idle/aborted/
+	// error/closed) and returns that final snapshot.
+	Wait bool `json:"wait,omitempty"`
+}
+
+// AgentRunListRequest filters the run list (newest first).
+type AgentRunListRequest struct {
+	Source string `json:"source,omitempty"`
+	State  string `json:"state,omitempty"`
+	// All includes StateClosed runs (default filters them out).
+	All   bool `json:"all,omitempty"`
+	Limit int  `json:"limit,omitempty"`
+}
+
+type AgentRunGetRequest struct {
+	RunId string `json:"runId"`
+}
+
+type AgentRunLogsRequest struct {
+	RunId    string `json:"runId"`
+	SinceSeq uint64 `json:"sinceSeq,omitempty"`
+	Limit    int    `json:"limit,omitempty"`
+}
+
+type AgentRunLogsResult struct {
+	Version int                `json:"version"`
+	RunId   string             `json:"runId"`
+	Events  []AgentRunLogEvent `json:"events"`
+	// Dropped reports that earlier events were evicted (ring overflow or a
+	// pruned log file); the event list is then the best available tail.
+	Dropped bool `json:"dropped,omitempty"`
+}
+
+type AgentRunSendRequest struct {
+	RunId             string `json:"runId"`
+	Text              string `json:"text,omitempty"`
+	Text64            string `json:"text64,omitempty"`
+	StreamingBehavior string `json:"streamingBehavior,omitempty"` // "" | "steer" | "followUp"
+	TimeoutMs         int64  `json:"timeoutMs,omitempty"`
+	Wait              bool   `json:"wait,omitempty"`
+}
+
+type AgentRunAbortRequest struct {
+	RunId string `json:"runId"`
+}
+
+type AgentRunCloseRequest struct {
+	RunId string `json:"runId"`
 }
 
 // AgentDispatchListRequest lists dispatch records (newest first).

@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/wavetermdev/waveterm/pkg/agentrun"
 	"github.com/wavetermdev/waveterm/pkg/agentstatus"
 	"github.com/wavetermdev/waveterm/pkg/wps"
 	"github.com/wavetermdev/waveterm/pkg/wshrpc"
@@ -495,4 +496,107 @@ func findWatchInfo(t *testing.T, r *Registry, watchId string) wshrpc.SessionWatc
 	}
 	t.Fatalf("watch %q not found in --list", watchId)
 	return wshrpc.SessionWatchInfo{}
+}
+
+// ---------------------------------------------------------------------------
+// headless agentrun events (F-1213 Pack 3)
+// ---------------------------------------------------------------------------
+
+func pushRunEvent(r *Registry, runId, sessionId, source string, state agentrun.RunState, asPointer bool) {
+	snap := agentrun.RunSnapshot{
+		RunID:     runId,
+		SessionID: sessionId,
+		Source:    source,
+		State:     state,
+	}
+	var data any = snap
+	if asPointer {
+		data = &snap
+	}
+	r.handleAgentRunEvent(&wps.WaveEvent{Event: wps.Event_AgentRun, Data: data})
+}
+
+// A headless run's first report seeds the baseline; working -> idle then
+// wakes state subscribers with the run pseudo block id.
+func TestAgentRunEventWakesOnStateTransition(t *testing.T) {
+	notifier := &fakeNotifier{}
+	r, clock := newTestRegistry(t, notifier)
+
+	_, err := r.Subscribe(wshrpc.SessionWatchRequest{
+		OwnerBlockId:  "block-a",
+		NotifyBlockId: "block-a",
+		Events:        []string{WatchEventState},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// First report only seeds the baseline (run birth is not a transition).
+	pushRunEvent(r, "r-1", "sess-run-1", "pi", agentrun.StateSending, false)
+	if notifier.count() != 0 {
+		t.Fatal("first run report must not fire a transition")
+	}
+	// queued -> sending stay "working": no edge.
+	pushRunEvent(r, "r-1", "sess-run-1", "pi", agentrun.StateStreaming, true)
+	if notifier.count() != 0 {
+		t.Fatal("working->working must not fire a transition")
+	}
+	// streaming -> idle is the edge that matters.
+	pushRunEvent(r, "r-1", "sess-run-1", "pi", agentrun.StateIdle, false)
+	clock.advance(60)
+
+	waitUntil(t, func() bool { return notifier.count() > 0 }, 2*time.Second, "run transition delivery")
+	msg := notifier.all()
+	if !strings.Contains(msg, "state sess-run-1 working→idle provider=pi") {
+		t.Fatalf("message missing run transition text: %q", msg)
+	}
+}
+
+// error runs map to the error state so watch consumers can distinguish
+// failure from completion.
+func TestAgentRunEventErrorState(t *testing.T) {
+	notifier := &fakeNotifier{}
+	r, clock := newTestRegistry(t, notifier)
+
+	_, err := r.Subscribe(wshrpc.SessionWatchRequest{
+		OwnerBlockId:  "block-b",
+		NotifyBlockId: "block-b",
+		Events:        []string{WatchEventState},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pushRunEvent(r, "r-2", "sess-run-2", "claude", agentrun.StateStreaming, false)
+	pushRunEvent(r, "r-2", "sess-run-2", "claude", agentrun.StateError, true)
+	clock.advance(60)
+
+	waitUntil(t, func() bool { return notifier.count() > 0 }, 2*time.Second, "error transition delivery")
+	msg := notifier.all()
+	if !strings.Contains(msg, "state sess-run-2 working→error provider=claude") {
+		t.Fatalf("message missing error transition text: %q", msg)
+	}
+}
+
+// A closed run drops its baseline; a later rerun starts a fresh baseline
+// instead of diffing against a stale state.
+func TestAgentRunEventClosedClearsBaseline(t *testing.T) {
+	r := NewRegistry()
+	r.mu.Lock()
+	if len(r.lastState) != 0 {
+		t.Fatal("precondition: fresh registry")
+	}
+	r.mu.Unlock()
+	pushRunEvent(r, "r-3", "s3", "pi", agentrun.StateStreaming, false)
+	r.mu.Lock()
+	_, seen := r.lastState["run:r-3"]
+	r.mu.Unlock()
+	if !seen {
+		t.Fatal("run baseline must be tracked")
+	}
+	pushRunEvent(r, "r-3", "s3", "pi", agentrun.StateClosed, false)
+	r.mu.Lock()
+	_, seen = r.lastState["run:r-3"]
+	r.mu.Unlock()
+	if seen {
+		t.Fatal("closed run must drop its baseline")
+	}
 }

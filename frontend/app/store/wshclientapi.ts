@@ -114,6 +114,48 @@ export class RpcApiType {
         return client.wshRpcCall("agentresume", data, opts);
     }
 
+    // command "agentrunabort" [call]
+    AgentRunAbortCommand(client: WshClient, data: AgentRunAbortRequest, opts?: RpcOpts): Promise<AgentRunSnapshot> {
+        if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "agentrunabort", data, opts);
+        return client.wshRpcCall("agentrunabort", data, opts);
+    }
+
+    // command "agentrunclose" [call]
+    AgentRunCloseCommand(client: WshClient, data: AgentRunCloseRequest, opts?: RpcOpts): Promise<AgentRunSnapshot> {
+        if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "agentrunclose", data, opts);
+        return client.wshRpcCall("agentrunclose", data, opts);
+    }
+
+    // command "agentrunget" [call]
+    AgentRunGetCommand(client: WshClient, data: AgentRunGetRequest, opts?: RpcOpts): Promise<AgentRunSnapshot> {
+        if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "agentrunget", data, opts);
+        return client.wshRpcCall("agentrunget", data, opts);
+    }
+
+    // command "agentrunlist" [call]
+    AgentRunListCommand(client: WshClient, data: AgentRunListRequest, opts?: RpcOpts): Promise<AgentRunSnapshot[]> {
+        if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "agentrunlist", data, opts);
+        return client.wshRpcCall("agentrunlist", data, opts);
+    }
+
+    // command "agentrunlogs" [call]
+    AgentRunLogsCommand(client: WshClient, data: AgentRunLogsRequest, opts?: RpcOpts): Promise<AgentRunLogsResult> {
+        if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "agentrunlogs", data, opts);
+        return client.wshRpcCall("agentrunlogs", data, opts);
+    }
+
+    // command "agentrunsend" [call]
+    AgentRunSendCommand(client: WshClient, data: AgentRunSendRequest, opts?: RpcOpts): Promise<AgentRunSnapshot> {
+        if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "agentrunsend", data, opts);
+        return client.wshRpcCall("agentrunsend", data, opts);
+    }
+
+    // command "agentrunstart" [call]
+    AgentRunStartCommand(client: WshClient, data: AgentRunStartRequest, opts?: RpcOpts): Promise<AgentRunSnapshot> {
+        if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "agentrunstart", data, opts);
+        return client.wshRpcCall("agentrunstart", data, opts);
+    }
+
     // command "agentsend" [call]
     AgentSendCommand(client: WshClient, data: AgentSendRequest, opts?: RpcOpts): Promise<AgentSendResult> {
         if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "agentsend", data, opts);

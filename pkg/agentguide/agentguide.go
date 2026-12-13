@@ -187,6 +187,38 @@ func Commands() []Command {
 			},
 		},
 		{
+			Cmd:     "agent run start",
+			Scope:   "launch",
+			Summary: "Start one headless background agent run — no TUI block, no view; the agent keeps working after your command returns.",
+			Flags:   []string{"--profile <p>", "--model <m>", "--cwd <dir>", "--session <id>", "--prompt <text>|--stdin", "--timeout <dur>", "--wait", "--json"},
+			Notes: []string{
+				"Returns immediately with runId/state/logPath. --wait blocks until the first turn leaves the active states (idle/aborted/error/closed).",
+				"Every event streams into a per-run JSONL log (~/.snorkeling/agent-runs/<runId>.jsonl) and the run shows in `session live` as a headless row.",
+				"Completion wake-ups ride `session watch --events state`: the run reports working→idle/error under pseudo block id run:<runId>.",
+				"Concurrent headless runs are capped (default 6); a run whose session stays in a project dir keeps one subprocess per session file.",
+			},
+		},
+		{
+			Cmd:     "agent run list|get|logs",
+			Scope:   "observe",
+			Summary: "Inspect headless runs: list them, read one snapshot, or tail a run's event log by sequence number.",
+			Flags:   []string{"<runId>", "--source <p>", "--state <s>", "--all", "--since-seq <n>", "--limit <n>", "--json"},
+			Notes: []string{
+				"logs answers from the live session ring first and falls back to the JSONL file after eviction or close; events carry seq for resuming.",
+				"A run stays listed (state closed) after teardown unless filtered; pass --all to include closed runs in list.",
+			},
+		},
+		{
+			Cmd:     "agent run send|abort|close",
+			Scope:   "launch",
+			Summary: "Continue or stop a headless run: send another message (steer/follow-up), abort the current turn, or close the subprocess.",
+			Flags:   []string{"<runId>", "--text <text>|--stdin", "--steer", "--follow-up", "--wait", "--json"},
+			Notes: []string{
+				"send without --steer/--follow-up while a turn is running fails with E_BUSY; abort only interrupts the current turn, close tears the whole run down.",
+				"Resuming the same session as a TUI block auto-closes the headless run first (one writer per session file).",
+			},
+		},
+		{
 			Cmd:     "block key",
 			Scope:   "launch",
 			Summary: "Press named keys in a term block (TUI menu navigation) and return the post-write redacted screen.",

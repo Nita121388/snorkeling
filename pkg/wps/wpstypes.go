@@ -40,6 +40,7 @@ const (
 	Event_AISessionsGenerationStatus = "aisessions:generationstatus" // type: aisessions.GenerationStatusEvent
 	Event_AISessionsSessionsChanged  = "aisessions:sessionschanged"  // type: aisessions.SessionsChangedEvent
 	Event_AISessionsAnnotationAssist = "aisessions:annotationassist" // type: aisessions.AnnotationAssistEvent
+	Event_AgentRun                   = "agentrun"                    // type: agentrun.RunSnapshot
 )
 
 // Event_SysInfoSubscribers is a backend-internal control event (W3-1b): the
@@ -80,6 +81,7 @@ var AllEvents []string = []string{
 	Event_AISessionsGenerationStatus,
 	Event_AISessionsSessionsChanged,
 	Event_AISessionsAnnotationAssist,
+	Event_AgentRun,
 }
 
 type WaveEvent struct {

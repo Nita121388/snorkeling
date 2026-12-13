@@ -12,8 +12,8 @@ import (
 	"github.com/wavetermdev/waveterm/pkg/blockcontroller"
 	"github.com/wavetermdev/waveterm/pkg/sessionwatch"
 	"github.com/wavetermdev/waveterm/pkg/wps"
-	"github.com/wavetermdev/waveterm/pkg/wshrpc/wshclient"
 	"github.com/wavetermdev/waveterm/pkg/wshrpc"
+	"github.com/wavetermdev/waveterm/pkg/wshrpc/wshclient"
 	"github.com/wavetermdev/waveterm/pkg/wshutil"
 )
 
@@ -43,6 +43,9 @@ func ensureSessionWatch() {
 			return st == nil || st.ShellProcStatus == blockcontroller.Status_Running
 		})
 		r.Start(context.Background(), &bareRpcEventSource{rpc: wshclient.GetBareRpcClient()})
+		// Headless run state changes ride the same broker; wire the publisher
+		// here so `session watch` consumers see them from first use.
+		ensureAgentRunEventBridge()
 	})
 }
 

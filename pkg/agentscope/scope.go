@@ -130,13 +130,23 @@ var commandScopes = map[string]string{
 	"agentsend":   Launch,
 	"agentresume": Launch,
 
+	// headless agentrun (F-1213 Pack 3): start/send/abort/close spawn or
+	// control an agent subprocess (launch); list/get/logs are read-only.
+	"agentrunstart": Launch,
+	"agentrunsend":  Launch,
+	"agentrunabort": Launch,
+	"agentrunclose": Launch,
+	"agentrunlist":  Observe,
+	"agentrunget":   Observe,
+	"agentrunlogs":  Observe,
+
 	// Session watch (N-1210 P0): subscribing with a notify target wakes a
 	// block through the same agent-send async dispatch, so it rides the
 	// launch scope; the bookkeeping commands are read-only.
-	"sessionwatch":        Launch,
-	"sessionwatchlist":    Observe,
-	"sessionwatchcancel":  Observe,
-	"sessionwatchrenew":   Observe,
+	"sessionwatch":       Launch,
+	"sessionwatchlist":   Observe,
+	"sessionwatchcancel": Observe,
+	"sessionwatchrenew":  Observe,
 
 	"sessionmark": Data,
 }

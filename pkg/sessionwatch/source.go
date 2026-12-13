@@ -7,6 +7,7 @@ import (
 	"context"
 	"log"
 
+	"github.com/wavetermdev/waveterm/pkg/agentrun"
 	"github.com/wavetermdev/waveterm/pkg/agentstatus"
 	"github.com/wavetermdev/waveterm/pkg/wps"
 	"github.com/wavetermdev/waveterm/pkg/wshrpc"
@@ -36,11 +37,73 @@ func (r *Registry) Start(ctx context.Context, src EventSource) {
 	// registration symmetric with the P1 card/stale design and to observe
 	// scan ticks in logs while debugging delivery.
 	src.On(wps.Event_AISessionsSessionsChanged, func(ev *wps.WaveEvent) {})
+	src.On(wps.Event_AgentRun, func(ev *wps.WaveEvent) {
+		r.handleAgentRunEvent(ev)
+	})
 	src.Subscribe(wps.SubscriptionRequest{Event: wps.Event_AgentStatus, AllScopes: true})
 	src.Subscribe(wps.SubscriptionRequest{Event: wps.Event_BlockClose, AllScopes: true})
+	src.Subscribe(wps.SubscriptionRequest{Event: wps.Event_AgentRun, AllScopes: true})
 	src.Subscribe(wps.SubscriptionRequest{Event: wps.Event_AISessionsSessionsChanged, AllScopes: true})
 	r.StartSweeper(ctx)
-	log.Printf("[sessionwatch] source wired (agentstatus/blockclose/sessionschanged), sweeper started")
+	log.Printf("[sessionwatch] source wired (agentstatus/blockclose/sessionschanged/agentrun), sweeper started")
+}
+
+// handleAgentRunEvent maps headless agentrun state pushes onto the watch
+// surface. Runs are tracked under the pseudo block id "run:<runId>" so watch
+// matching keeps working without a real block: queued/sending/streaming
+// normalize to working, error stays error, and the rest normalize to idle.
+// The first report only seeds the baseline (a run's birth is not a
+// transition); every later real state change fans out as WatchEventState.
+func (r *Registry) handleAgentRunEvent(ev *wps.WaveEvent) {
+	var snap agentrun.RunSnapshot
+	switch data := ev.Data.(type) {
+	case agentrun.RunSnapshot:
+		snap = data
+	case *agentrun.RunSnapshot:
+		if data == nil {
+			return
+		}
+		snap = *data
+	default:
+		return
+	}
+	if snap.RunID == "" {
+		return
+	}
+	state := headlessWatchState(snap.State)
+	key := "run:" + snap.RunID
+	r.mu.Lock()
+	last, seen := r.lastState[key]
+	r.lastState[key] = state
+	if snap.State == agentrun.StateClosed {
+		// Terminal: nothing more can arrive for this run; drop the baseline.
+		delete(r.lastState, key)
+	}
+	r.mu.Unlock()
+	if !seen || last == state {
+		return
+	}
+	r.dispatchEvent(&wshrpc.SessionWatchEvent{
+		Kind:         WatchEventState,
+		SessionId:    snap.SessionID,
+		BlockId:      key,
+		Provider:     snap.Source,
+		From:         last,
+		To:           state,
+		OccurredAtMs: NowFn(),
+	}, nil)
+}
+
+// headlessWatchState normalizes a run state to the canonical watch vocabulary.
+func headlessWatchState(s agentrun.RunState) string {
+	switch s {
+	case agentrun.StateQueued, agentrun.StateSending, agentrun.StateStreaming:
+		return agentstatus.StateWorking
+	case agentrun.StateError:
+		return agentstatus.StateError
+	default:
+		return agentstatus.StateIdle
+	}
 }
 
 // handleAgentStatusEvent derives state transitions (the same truth source

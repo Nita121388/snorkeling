@@ -43,16 +43,6 @@ Flags: `--include-idle`, `--max-rows N`, `--json`
 
 - issue.freshness == "stale" means the state is old, not that it is running now.
 
-### `wsh session watch`
-
-Subscribe to session events; each batch is injected into your block as one machine-parseable message.
-
-Flags: `--events state,block-closed,session-created`, `--session <key|id|this>`, `--notify <block|this>`, `--lease 30m`, `--include-self`, `--list`, `--cancel <id>`, `--cancel-all`, `--renew <id>`, `--json`
-
-- Default skips events produced by the notify block itself: a patrol agent subscribing to all state must not be woken by its own working→idle edge. Pass `--include-self` to opt back in.
-- Wake-up lines carry `[sessionwatch wid=<id> eid=<n>]`; dedupe by eid (at-least-once). On a gap line, reconcile with `session live`.
-- The watch is anchored to your block (closing it cancels the watch) and hidden by a lease that every delivery renews; nothing is persisted across restarts — re-subscribe with the same args and you get the same watch id.
-
 ### `wsh session get`
 
 One session: live state plus card summary and hash.
@@ -157,6 +147,15 @@ Rootdir git state: clean, branch, remote and unmerged paths.
 Flags: `--json`
 
 - A bare rootdir reports initialized=false; it is a valid state, not an error.
+
+### `wsh agent run list|get|logs`
+
+Inspect headless runs: list them, read one snapshot, or tail a run's event log by sequence number.
+
+Flags: `<runId>`, `--source <p>`, `--state <s>`, `--all`, `--since-seq <n>`, `--limit <n>`, `--json`
+
+- logs answers from the live session ring first and falls back to the JSONL file after eviction or close; events carry seq for resuming.
+- A run stays listed (state closed) after teardown unless filtered; pass --all to include closed runs in list.
 
 ### `wsh block shot`
 

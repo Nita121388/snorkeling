@@ -1,0 +1,6 @@
+=== 红证 Pack 3 ===
+# github.com/wavetermdev/waveterm/pkg/wshrpc/wshserver [github.com/wavetermdev/waveterm/pkg/wshrpc/wshserver.test]
+pkg\wshrpc\wshserver\redproof_pack3_tmp_test.go:8:10: undefined: wps.Event_AgentRun
+pkg\wshrpc\wshserver\redproof_pack3_tmp_test.go:9:17: undefined: wshrpc.AgentRunStartRequest
+FAIL	github.com/wavetermdev/waveterm/pkg/wshrpc/wshserver [build failed]
+FAIL

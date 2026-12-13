@@ -117,6 +117,48 @@ func AgentResumeCommand(w *wshutil.WshRpc, data wshrpc.AgentResumeRequest, opts 
 	return resp, err
 }
 
+// command "agentrunabort", wshserver.AgentRunAbortCommand
+func AgentRunAbortCommand(w *wshutil.WshRpc, data wshrpc.AgentRunAbortRequest, opts *wshrpc.RpcOpts) (*wshrpc.AgentRunSnapshot, error) {
+	resp, err := sendRpcRequestCallHelper[*wshrpc.AgentRunSnapshot](w, "agentrunabort", data, opts)
+	return resp, err
+}
+
+// command "agentrunclose", wshserver.AgentRunCloseCommand
+func AgentRunCloseCommand(w *wshutil.WshRpc, data wshrpc.AgentRunCloseRequest, opts *wshrpc.RpcOpts) (*wshrpc.AgentRunSnapshot, error) {
+	resp, err := sendRpcRequestCallHelper[*wshrpc.AgentRunSnapshot](w, "agentrunclose", data, opts)
+	return resp, err
+}
+
+// command "agentrunget", wshserver.AgentRunGetCommand
+func AgentRunGetCommand(w *wshutil.WshRpc, data wshrpc.AgentRunGetRequest, opts *wshrpc.RpcOpts) (*wshrpc.AgentRunSnapshot, error) {
+	resp, err := sendRpcRequestCallHelper[*wshrpc.AgentRunSnapshot](w, "agentrunget", data, opts)
+	return resp, err
+}
+
+// command "agentrunlist", wshserver.AgentRunListCommand
+func AgentRunListCommand(w *wshutil.WshRpc, data wshrpc.AgentRunListRequest, opts *wshrpc.RpcOpts) ([]wshrpc.AgentRunSnapshot, error) {
+	resp, err := sendRpcRequestCallHelper[[]wshrpc.AgentRunSnapshot](w, "agentrunlist", data, opts)
+	return resp, err
+}
+
+// command "agentrunlogs", wshserver.AgentRunLogsCommand
+func AgentRunLogsCommand(w *wshutil.WshRpc, data wshrpc.AgentRunLogsRequest, opts *wshrpc.RpcOpts) (*wshrpc.AgentRunLogsResult, error) {
+	resp, err := sendRpcRequestCallHelper[*wshrpc.AgentRunLogsResult](w, "agentrunlogs", data, opts)
+	return resp, err
+}
+
+// command "agentrunsend", wshserver.AgentRunSendCommand
+func AgentRunSendCommand(w *wshutil.WshRpc, data wshrpc.AgentRunSendRequest, opts *wshrpc.RpcOpts) (*wshrpc.AgentRunSnapshot, error) {
+	resp, err := sendRpcRequestCallHelper[*wshrpc.AgentRunSnapshot](w, "agentrunsend", data, opts)
+	return resp, err
+}
+
+// command "agentrunstart", wshserver.AgentRunStartCommand
+func AgentRunStartCommand(w *wshutil.WshRpc, data wshrpc.AgentRunStartRequest, opts *wshrpc.RpcOpts) (*wshrpc.AgentRunSnapshot, error) {
+	resp, err := sendRpcRequestCallHelper[*wshrpc.AgentRunSnapshot](w, "agentrunstart", data, opts)
+	return resp, err
+}
+
 // command "agentsend", wshserver.AgentSendCommand
 func AgentSendCommand(w *wshutil.WshRpc, data wshrpc.AgentSendRequest, opts *wshrpc.RpcOpts) (*wshrpc.AgentSendResult, error) {
 	resp, err := sendRpcRequestCallHelper[*wshrpc.AgentSendResult](w, "agentsend", data, opts)

@@ -1,0 +1,158 @@
+// Copyright 2026, Command Line Inc.
+// SPDX-License-Identifier: Apache-2.0
+
+package cmd
+
+import (
+	"encoding/base64"
+	"strings"
+	"testing"
+	"time"
+)
+
+// TestAgentRunCmdRegistered guards the wiring: `agent run` and all seven
+// subcommands must exist on agentCmd (a missing AddCommand means "wsh agent
+// run <sub>" fails as unknown).
+func TestAgentRunCmdRegistered(t *testing.T) {
+	wantSubs := []string{"start", "list", "get", "logs", "send", "abort", "close"}
+	var runCmd *string
+	for _, sub := range agentCmd.Commands() {
+		if sub.Name() == "run" {
+			name := sub.Name()
+			runCmd = &name
+			got := map[string]bool{}
+			for _, s := range sub.Commands() {
+				got[s.Name()] = true
+			}
+			for _, w := range wantSubs {
+				if !got[w] {
+					t.Fatalf("agent run is missing subcommand %q", w)
+				}
+			}
+			break
+		}
+	}
+	if runCmd == nil {
+		t.Fatal("agentCmd is missing subcommand \"run\": `wsh agent run` would be unknown")
+	}
+}
+
+// TestAgentRunStartFlagMapping pins the flag -> DTO mapping for start:
+// profile passthrough, timeout conversion, prompt transport (base64) and the
+// server-side usage error when no prompt was given.
+func TestAgentRunStartFlagMapping(t *testing.T) {
+	restore := func() {
+		agentRunProfile = ""
+		agentRunModel = ""
+		agentRunCwd = ""
+		agentRunSession = ""
+		agentRunPrompt = ""
+		agentRunStdin = false
+		agentRunTimeout = 0
+		agentRunWait = false
+	}
+	restore()
+	defer restore()
+
+	agentRunProfile = "pi"
+	agentRunModel = "kimi-k3"
+	agentRunCwd = "/tmp/proj"
+	agentRunSession = "sess-1"
+	agentRunPrompt = "first\nsecond line"
+	agentRunTimeout = 90 * time.Second
+	agentRunWait = true
+
+	req, err := buildAgentRunStartRequest()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if req.Profile != "pi" || req.Model != "kimi-k3" || req.Cwd != "/tmp/proj" || req.SessionId != "sess-1" {
+		t.Fatalf("scalar flags not mapped: %+v", req)
+	}
+	if req.TimeoutMs != 90000 {
+		t.Fatalf("timeout conversion: got %d ms, want 90000", req.TimeoutMs)
+	}
+	if !req.Wait {
+		t.Fatal("wait flag not mapped")
+	}
+	decoded, err := base64.StdEncoding.DecodeString(req.Prompt64)
+	if err != nil || string(decoded) != "first\nsecond line" {
+		t.Fatalf("prompt must ride as base64 (got %q, err %v)", string(decoded), err)
+	}
+	if req.Prompt != "" {
+		t.Fatal("plain Prompt must stay empty when Prompt64 carries the payload")
+	}
+	if req.Title != "first" {
+		t.Fatalf("title must be the first prompt line, got %q", req.Title)
+	}
+}
+
+// TestAgentRunSendFlagMapping pins steer/follow-up exclusivity, the behavior
+// string mapping and the text transport.
+func TestAgentRunSendFlagMapping(t *testing.T) {
+	restore := func() {
+		agentRunText = ""
+		agentRunStdin = false
+		agentRunSteer = false
+		agentRunFollowUp = false
+		agentRunTimeout = 0
+		agentRunWait = false
+	}
+	restore()
+	defer restore()
+
+	agentRunText = "hello there"
+	req, err := buildAgentRunSendRequest(" r-123 ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if req.RunId != "r-123" {
+		t.Fatalf("runId must be trimmed, got %q", req.RunId)
+	}
+	if req.StreamingBehavior != "" {
+		t.Fatalf("no behavior flags must map to empty behavior, got %q", req.StreamingBehavior)
+	}
+	decoded, _ := base64.StdEncoding.DecodeString(req.Text64)
+	if string(decoded) != "hello there" {
+		t.Fatalf("text must ride as base64, got %q", string(decoded))
+	}
+
+	agentRunSteer = true
+	req, err = buildAgentRunSendRequest("r-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if req.StreamingBehavior != "steer" {
+		t.Fatalf("--steer must map to steer, got %q", req.StreamingBehavior)
+	}
+
+	agentRunSteer = false
+	agentRunFollowUp = true
+	req, err = buildAgentRunSendRequest("r-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if req.StreamingBehavior != "followUp" {
+		t.Fatalf("--follow-up must map to followUp, got %q", req.StreamingBehavior)
+	}
+
+	agentRunSteer = true
+	_, err = buildAgentRunSendRequest("r-1")
+	if err == nil || !strings.Contains(err.Error(), "E_USAGE") {
+		t.Fatalf("steer + follow-up must be E_USAGE, got %v", err)
+	}
+}
+
+// TestAgentRunRpcTimeout pins the --wait budget rule: quick calls get a small
+// budget, wait calls get turn timeout + slack with a 1h floor.
+func TestAgentRunRpcTimeout(t *testing.T) {
+	if got := agentRunRpcTimeoutMs(false, 0); got != 30000 {
+		t.Fatalf("non-wait budget: got %d, want 30000", got)
+	}
+	if got := agentRunRpcTimeoutMs(true, 0); got < agentRunWaitFloorMs {
+		t.Fatalf("wait budget must floor at %d, got %d", agentRunWaitFloorMs, got)
+	}
+	if got := agentRunRpcTimeoutMs(true, 2*60*60*1000); got < 2*60*60*1000 {
+		t.Fatalf("wait budget must cover the turn timeout, got %d", got)
+	}
+}
