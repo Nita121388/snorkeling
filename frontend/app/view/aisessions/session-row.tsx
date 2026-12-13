@@ -17,7 +17,7 @@ import { GenActionButton } from "./gen-action-button";
 import { NoteAIButton, NoteAISuggestionBar, useNoteAIGenerate } from "./note-ai-controls";
 import type { OpenLevel } from "./open-sessions";
 import { NoteAutoSaveDelayMs, shouldAutoSaveNote } from "./session-note-autosave";
-import { SessionRunBadge } from "./session-run-badge";
+import { SessionRunBadge, useSessionAgentRun } from "./session-run-badge";
 import { SessionTagChips } from "./session-tag-chips";
 import {
     extractSessionTagsFromNote,
@@ -354,9 +354,13 @@ export function SessionRow({
     const snippetKind = classifySnippet(session.snippet);
     // 行级运行态合流：块内优先（可跳转），外部声明式 provider 运行态兜底（不可跳转）。
     const rowRunning = mergeRowRunning(runningState ?? null, session.runState);
+    // 后台无头运行态（F-1213 Pack 5，wps agentrun 事件流）：优先级最高的运行标记。
+    const agentRun = useSessionAgentRun(session.id);
+    const agentRunActive =
+        agentRun != null && ["queued", "sending", "streaming"].includes(agentRun.state);
     // 右侧运行徽章是否会有内容：没内容就不留空 span（否则 row-meta 末尾多一个
     // 零宽元素，`ml-auto` 也没有意义，还会让 DOM 断言误以为"徽章已渲染"）。
-    const hasRunBadge = runningState != null || chatRunning;
+    const hasRunBadge = runningState != null || chatRunning || agentRun != null;
 
     const tooltip = useMemo(
         () =>
@@ -529,11 +533,14 @@ export function SessionRow({
                     !selected &&
                     "bg-accent/5 before:absolute before:left-0 before:top-0 before:bottom-0 before:w-0.5 before:bg-accent/50",
                 selected &&
-                    "bg-accent/10 before:absolute before:left-0 before:top-0 before:bottom-0 before:w-0.5 before:bg-accent"
+                    "bg-accent/10 before:absolute before:left-0 before:top-0 before:bottom-0 before:w-0.5 before:bg-accent",
+                // 后台无头运行中的会话行高亮（区别于普通已结束会话）。
+                agentRunActive && !selected && !inSelection && "bg-accent/5"
             )}
             title={tooltip}
             data-session-key={session.key}
             data-attached={attachKind || undefined}
+            data-headless-running={agentRunActive || undefined}
             onClick={(event) => {
                 if (isRowActionTarget(event)) return;
                 onSelect(event);
@@ -809,6 +816,7 @@ export function SessionRow({
                                 <SessionRunBadge
                                     runningState={runningState}
                                     chatRunning={chatRunning}
+                                    run={agentRun}
                                     onJumpToBlock={onJumpToBlock}
                                 />
                             </span>

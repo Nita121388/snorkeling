@@ -726,5 +726,15 @@
         "estimated": "≈",
         "totalWork": "总时长 {{total}} · 有效工作 {{work}} · 等人 {{idle}}",
         "totalWorkShort": "{{total}} · 工作 {{work}} · 等 {{idle}}"
+    },
+    "run": {
+        "bannerTitle": "后台运行中 · 关闭页面不中断",
+        "stop": "停止",
+        "tool": "工具：{{name}}",
+        "thinking": "思考中",
+        "replying": "回复中",
+        "running": "运行中",
+        "background": "后台保活",
+        "error": "出错"
     }
 }

@@ -135,6 +135,7 @@ import { describeToolGroupKind } from "./tool-describe";
 import { ToolGroup } from "./tool-group";
 import { type ChatEvent, type ChatRequestBody, useChatStreams } from "./use-chat-stream";
 import { liveTurnToTimelineItems, useLiveTurns } from "./use-live-turn";
+import { buildHeadlessRunBadgeView, useSessionAgentRun } from "./session-run-badge";
 
 /**
  * Transient pane shown while the "new chat" placeholder is selected. The
@@ -179,6 +180,27 @@ const NewChatLiveTurnKey = "__new-chat-live-turn__";
  * 不在 use-live-turn 里导出是为了不扩那个模块的公开面（本包白名单外）。
  */
 const PageFilterLiveSeqFloor = 10_000_000;
+
+/**
+ * 构造后台无头运行会话的 follow 挂载请求体（F-1213 Pack 5，纯函数，DOM 测试锁定）。
+ * follow = 只读挂载：后端绝不 spawn 新子进程，断开也绝不 Abort 会话。
+ */
+export function buildFollowBody(
+    summary: { id?: string; source?: string } | null | undefined,
+    sinceSeq?: number
+): ChatRequestBody | null {
+    const sessionId = (summary?.id ?? "").trim();
+    const source = (summary?.source ?? "").trim();
+    if (sessionId === "" || source === "") return null;
+    const body: ChatRequestBody = { source, sessionId, follow: true };
+    if (sinceSeq != null && sinceSeq > 0) body.sinceSeq = sinceSeq;
+    return body;
+}
+
+/** 后台无头 run 是否值得挂载 follow（active 产出或 idle 后台保活）。 */
+export function headlessRunFollowable(state: string | undefined | null): boolean {
+    return state === "queued" || state === "sending" || state === "streaming" || state === "idle";
+}
 
 function sourceDotClass(source: string): string {
     return getChatSource(source).dotClass ?? "bg-secondary";
@@ -977,6 +999,9 @@ export function SessionDetailPane({
         send: sendChatStream,
         abort: abortChatStream,
         move: moveChatStream,
+        follow: followChatStream,
+        stopFollow: stopFollowChatStream,
+        isFollowing: isFollowingChatStream,
     } = useChatStreams();
     // ref 指向最新值，供异步交接逻辑读取，避免使用陈旧闭包中的 detail / liveTurns。
     const liveTurnsRef = useRef(liveTurns);
@@ -984,6 +1009,51 @@ export function SessionDetailPane({
     const detailRef = useRef<SessionDetail | null>(detail);
     detailRef.current = detail;
     const chatEndpoint = `${getWebServerEndpoint()}/api/aisessions-chat`;
+    // 后台无头运行（F-1213 Pack 5）：打开正在后台跑的会话 → 自动 follow 挂载
+    // （回放缓冲 + 实时流）。切换/关闭只断 SSE，绝不 Abort 后台任务。
+    const headlessRun = useSessionAgentRun(summary?.id);
+    const headlessFollowBody = useMemo(
+        () => buildFollowBody(summary, 0),
+        [summary?.id, summary?.source]
+    );
+    const followedRunRef = useRef("");
+    // handleChatEvent 在该处尚未声明（同一组件内先用的 TDZ）：经 ref 注入。
+    const handleChatEventRef = useRef<(evt: ChatEvent, key: string) => void>(() => {});
+    useEffect(() => {
+        const sessionId = summary?.id ?? "";
+        if (sessionId === "" || headlessRun == null) return;
+        if (!headlessRunFollowable(headlessRun.state)) {
+            // 终态：不再挂载；已挂的 follow 流由服务端随会话关闭自然结束。
+            return;
+        }
+        if (isFollowingChatStream(sessionId)) return;
+        if (followedRunRef.current === headlessRun.runId) return;
+        followedRunRef.current = headlessRun.runId;
+        if (headlessFollowBody == null) return;
+        // 无头轮次的用户消息由回放的 message_start 事件补上；这里只起壳。
+        startLiveTurn(sessionId, "", 0);
+        followChatStream(sessionId, chatEndpoint, headlessFollowBody, (evt, key) =>
+            handleChatEventRef.current(evt, key)
+        );
+    }, [summary?.id, headlessRun, headlessFollowBody, chatEndpoint, followChatStream, isFollowingChatStream, startLiveTurn]);
+    // 切换会话：只断开旧会话的 follow SSE（fetch 级），不打断后台任务。
+    const prevHeadlessSessionRef = useRef("");
+    useEffect(() => {
+        const sessionId = summary?.id ?? "";
+        if (prevHeadlessSessionRef.current === "" || prevHeadlessSessionRef.current === sessionId) {
+            prevHeadlessSessionRef.current = sessionId;
+            return;
+        }
+        stopFollowChatStream(prevHeadlessSessionRef.current);
+        prevHeadlessSessionRef.current = sessionId;
+    }, [summary?.id, stopFollowChatStream]);
+    const handleHeadlessStop = useCallback(() => {
+        if (headlessRun == null) return;
+        void RpcApi.AgentRunAbortCommand(TabRpcClient, { runId: headlessRun.runId }).catch((err: Error) =>
+            console.error("agent run abort failed", err)
+        );
+    }, [headlessRun]);
+    const headlessBadge = buildHeadlessRunBadgeView(headlessRun, Date.now());
     // New Chat 世代镜像与每条流的发送世代：区分并丢弃上一轮 New Chat 的迟到事件
     const epochRef = useRef(newChatEpoch);
     epochRef.current = newChatEpoch;
@@ -1219,6 +1289,8 @@ export function SessionDetailPane({
             setTurnError,
         ]
     );
+
+    handleChatEventRef.current = handleChatEvent;
 
     const handleChatSend = useCallback(
         (body: ChatRequestBody) => {
@@ -2544,6 +2616,34 @@ export function SessionDetailPane({
                                     work: formatDuration(turnDurationSummary.workMs),
                                     idle: formatDuration(turnDurationSummary.idleMs),
                                 })}
+                            </span>
+                        ) : null}
+                        {headlessRun != null && headlessBadge != null ? (
+                            <span
+                                className="inline-flex h-[22px] shrink-0 items-center gap-1.5 rounded-full border border-accent/40 bg-accent/10 px-2 text-[11px] text-accent"
+                                title={i18n.t("aisessions:run.bannerTitle")}
+                                aria-label={i18n.t("aisessions:run.bannerTitle")}
+                                data-headless-run={headlessRun.state}
+                            >
+                                <i
+                                    className={cn(
+                                        "fa-sharp fa-solid text-[10px]",
+                                        headlessBadge.classSuffix === "is-streaming"
+                                            ? "fa-spinner fa-spin-pulse"
+                                            : "fa-moon"
+                                    )}
+                                />
+                                {i18n.t("aisessions:run.bannerTitle")}
+                                <button
+                                    type="button"
+                                    className="ml-0.5 inline-flex cursor-pointer items-center gap-1 rounded border border-accent/40 bg-transparent px-1.5 text-[10px] text-accent transition-colors hover:bg-accent/20"
+                                    title={i18n.t("aisessions:run.stop")}
+                                    aria-label={i18n.t("aisessions:run.stop")}
+                                    onClick={handleHeadlessStop}
+                                >
+                                    <i className="fa-sharp fa-solid fa-stop text-[8px]" />
+                                    {i18n.t("aisessions:run.stop")}
+                                </button>
                             </span>
                         ) : null}
                         {openBlockCount > 1 ? (

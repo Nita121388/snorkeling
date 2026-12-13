@@ -1,5 +1,22 @@
 # HANDOFF — 接手必读（2026-12-13 更新）
 
+## 2026-12-13：无头后台 Agent 机制 **全部 6 包（Pack 1/2/3/4/4b/5）落地完成并提交**
+
+> 总设计：`design/plans/agent-headless-runtime-2026-12-13.md`（后台静默 / GUI 对话 / TUI 终端三形态并存、自由切换）。
+
+- **Pack 3 `F-1213-agentrun-cli-rpc-watch`**（prove 5/5 全绿）：
+  - `wps.Event_AgentRun` + `tsgenevent.go`；7 个 `AgentRun*` RPC + `wshserver/agentrun.go`（`ensureAgentRunEventBridge`）+ `wsh agent run` 全套 CLI（`start/list/get/logs/send/abort/close`）；`agentscope` / `agentguide` / `generate` 刷新。
+  - `sessionwatch` 订阅 `Event_AgentRun` 映射状态迁移唤醒订阅者（零轮询）。
+  - `agentresume.go` 切 TUI 前自动 `Close` 同 `sessionId` 活无头进程并记 `closed-headless-run:<id>` 告警，防双写 JSONL。
+- **Pack 4 `F-1213-agentrun-multi-harness`**（prove 3/3 全绿）：
+  - 新增 `claudeAdapter`（`claude -p --output-format stream-json --input-format stream-json --verbose`）与 `codexAdapter`（`codex exec --json` / `resume --json`），同包透明管道桥接（零改 `session.go`）。
+  - `pkg/scheduler/runner.go` + `wshserver/scheduledtask.go`：定时任务支持注入 `RunHeadlessAgent` 优先走 `agentrun`（不支持的 profile 自动回落 `RunHeadlessOnce`）。
+- **Pack 4b `F-1213-agentrun-antigravity-adapter`**（prove 2/2 全绿）：
+  - 新增 `antigravityAdapter`（仅调官方 `agy --print --input-format stream-json --output-format stream-json` 公开参数，绝不抽 Token、不调私有接口，受并发护栏保护）。
+- **Pack 5 `F-1213-agentrun-ui-attach`**（prove 2/2 全绿，tsc `62 = 基线 62`）：
+  - `use-chat-stream.ts` 新增 `follow` / `sinceSeq` / `detachOnDisconnect`；`session-run-badge.tsx` & `session-row.tsx` 高亮无头运行态；`session-detail.tsx` 点开即 `follow` 回放+实时流（关页保活不 Abort、显式停止调 `AgentRunAbort`、直接续聊/切 TUI）；i18n en/zh 补齐；离线 DOM 单测全绿。
+- **G7 真机复核（留 nita）**：`wsh agent run start --profile pi --prompt ...` → `list/get/logs` → AI Sessions 点开查看不中断 → 显式 `abort` / `resume` 切 TUI 自动释放无头进程。
+
 ## 2026-12-13：`F-1213-agentrun-core` 已提交（无头 Agent 编排 Pack 2，prove 3/3 全绿）
 
 > 总设计：`design/plans/agent-headless-runtime-2026-12-13.md`（本包 = Pack 2）。

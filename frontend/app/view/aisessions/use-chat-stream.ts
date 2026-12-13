@@ -26,6 +26,8 @@ export type ChatEvent = {
     // command_result frames
     command?: string;
     data?: any;
+    // Per-session sequence number (headless follow resume cursor).
+    seq?: number;
 };
 
 /** One inline image attachment (base64). */
@@ -94,6 +96,13 @@ export type ChatRequestBody = {
     images?: ChatImage[];
     streamingBehavior?: "steer" | "followUp";
     command?: { name: string; args?: Record<string, unknown> };
+    // Read-only mount on an already-live session (headless follow, Pack 5):
+    // replay buffered events after sinceSeq, then stream live. The backend
+    // never spawns a subprocess and never aborts on disconnect.
+    follow?: boolean;
+    sinceSeq?: number;
+    // Keep the turn running when this SSE client disconnects (headless sends).
+    detachOnDisconnect?: boolean;
 };
 
 export async function runChatStream(
@@ -167,7 +176,11 @@ type UseChatStreamOptions = {
 
 export function useChatStream({ endpoint, onEvent }: UseChatStreamOptions) {
     const [status, setStatus] = useState<ChatStreamStatus>("idle");
+    const [lastSeq, setLastSeq] = useState(0);
     const abortRef = useRef<AbortController | null>(null);
+    const followRef = useRef<AbortController | null>(null);
+    const lastSeqRef = useRef(0);
+    lastSeqRef.current = lastSeq;
 
     const abort = useCallback(() => {
         abortRef.current?.abort();
@@ -231,12 +244,73 @@ export function useChatStream({ endpoint, onEvent }: UseChatStreamOptions) {
         [endpoint]
     );
 
-    return { status, send, steer, abort } as const;
+    /**
+     * Read-only mount on an already-live session (headless follow): replay
+     * buffered events after the last seen seq, then stream live. Cancelling
+     * (stopFollow / unmount) only aborts the fetch - the backend never
+     * aborts the session for a follow client.
+     */
+    const follow = useCallback(
+        (body: ChatRequestBody) => {
+            followRef.current?.abort();
+            const ac = new AbortController();
+            followRef.current = ac;
+            setStatus("streaming");
+            void runChatStream(
+                endpoint,
+                { ...body, follow: true, sinceSeq: body.sinceSeq ?? lastSeqRef.current },
+                {
+                    onEvent: (evt) => {
+                        if (evt.seq != null && evt.seq > lastSeqRef.current) {
+                            lastSeqRef.current = evt.seq;
+                            setLastSeq(evt.seq);
+                        }
+                        if (evt.type === "session_not_live") {
+                            setStatus("idle");
+                        }
+                        onEvent?.(evt);
+                    },
+                    onDone: () => setStatus("idle"),
+                },
+                ac.signal
+            )
+                .catch((err: Error) => {
+                    if (err.name === "AbortError") {
+                        setStatus("idle");
+                    } else {
+                        setStatus("error");
+                        onEvent?.({ type: "turn_failed", error: err.message });
+                    }
+                })
+                .finally(() => {
+                    if (followRef.current === ac) followRef.current = null;
+                });
+        },
+        [endpoint, onEvent]
+    );
+
+    /** Cancel the follow stream (fetch only - never aborts the session). */
+    const stopFollow = useCallback(() => {
+        followRef.current?.abort();
+        followRef.current = null;
+        setStatus("idle");
+    }, []);
+
+    // Unmount: drop the follow connection too; neither path aborts the turn.
+    useEffect(() => {
+        return () => {
+            followRef.current?.abort();
+        };
+    }, []);
+
+    return { status, lastSeq, send, steer, follow, stopFollow, abort } as const;
 }
 
 export function useChatStreams() {
     const [statuses, setStatuses] = useState<Record<string, ChatStreamStatus>>({});
     const controllersRef = useRef(new Map<string, AbortController>());
+    const followControllersRef = useRef(new Map<string, AbortController>());
+    const followSeqRef = useRef(new Map<string, number>());
     const aliasesRef = useRef(new Map<string, string>());
 
     const resolveKey = useCallback((key: string) => aliasesRef.current.get(key) ?? key, []);
@@ -286,6 +360,10 @@ export function useChatStreams() {
         (key: string, endpoint: string, body: ChatRequestBody, onEvent?: (evt: ChatEvent, key: string) => void) => {
             const resolvedKey = resolveKey(key);
             abort(resolvedKey);
+            // A follow mount and a fresh prompt would double-render the same
+            // events: the prompt path takes over, drop the follow fetch first.
+            followControllersRef.current.get(resolvedKey)?.abort();
+            followControllersRef.current.delete(resolvedKey);
             const controller = new AbortController();
             let terminalEvent: "turn_end" | "turn_failed" | null = null;
             // 收到首个非终态 SSE 事件后进入 streaming（working）态；此前保持 sending。
@@ -345,11 +423,80 @@ export function useChatStreams() {
         );
     }, []);
 
+    /**
+     * Read-only follow mount per session key (headless attach, Pack 5):
+     * replay + live stream, seq-based resume, fetch-only teardown. Sending a
+     * prompt through send() drops the follow connection first so the two
+     * streams never double-render the same events.
+     */
+    const follow = useCallback(
+        (key: string, endpoint: string, body: ChatRequestBody, onEvent?: (evt: ChatEvent, key: string) => void) => {
+            const resolvedKey = resolveKey(key);
+            followControllersRef.current.get(resolvedKey)?.abort();
+            const controller = new AbortController();
+            followControllersRef.current.set(resolvedKey, controller);
+            const sinceSeq = body.sinceSeq ?? followSeqRef.current.get(resolvedKey) ?? 0;
+            setStatus(resolvedKey, "streaming");
+            void runChatStream(
+                endpoint,
+                { ...body, follow: true, sinceSeq },
+                {
+                    onEvent: (evt) => {
+                        if (evt.seq != null) {
+                            const prev = followSeqRef.current.get(resolvedKey) ?? 0;
+                            if (evt.seq > prev) followSeqRef.current.set(resolvedKey, evt.seq);
+                        }
+                        if (evt.type === "session_not_live") {
+                            followControllersRef.current.delete(resolvedKey);
+                            setStatus(resolvedKey, "idle");
+                        }
+                        onEvent?.(evt, resolvedKey);
+                    },
+                    onDone: () => {
+                        if (followControllersRef.current.get(resolvedKey) === controller) {
+                            followControllersRef.current.delete(resolvedKey);
+                            setStatus(resolvedKey, "idle");
+                        }
+                    },
+                },
+                controller.signal
+            ).catch((err: Error) => {
+                if (err.name === "AbortError") return;
+                if (followControllersRef.current.get(resolvedKey) !== controller) return;
+                followControllersRef.current.delete(resolvedKey);
+                setStatus(resolvedKey, "idle");
+                onEvent?.({ type: "turn_failed", error: err.message }, resolvedKey);
+                console.error("chat follow error", err);
+            });
+        },
+        [resolveKey, setStatus]
+    );
+
+    /** Cancel one follow stream (fetch only - never aborts the session). */
+    const stopFollow = useCallback(
+        (key: string) => {
+            const resolvedKey = resolveKey(key);
+            const controller = followControllersRef.current.get(resolvedKey);
+            if (controller == null) return;
+            followControllersRef.current.delete(resolvedKey);
+            controller.abort();
+            setStatus(resolvedKey, "idle");
+        },
+        [resolveKey, setStatus]
+    );
+
+    /** True while a follow mount is streaming for the key. */
+    const isFollowing = useCallback(
+        (key: string): boolean => followControllersRef.current.has(resolveKey(key)),
+        [resolveKey]
+    );
+
     useEffect(() => {
         return () => {
             for (const controller of controllersRef.current.values()) controller.abort();
+            for (const controller of followControllersRef.current.values()) controller.abort();
         };
     }, []);
 
-    return { statuses, send, steer, abort, move } as const;
+    return { statuses, send, steer, follow, stopFollow, isFollowing, abort, move } as const;
 }

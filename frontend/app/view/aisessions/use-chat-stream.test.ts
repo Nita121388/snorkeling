@@ -136,3 +136,52 @@ describe("runChatStream", () => {
         ).rejects.toThrow(/500/);
     });
 });
+
+// ---------------------------------------------------------------------------
+// headless follow (F-1213 Pack 5)
+// ---------------------------------------------------------------------------
+
+describe("follow request body", () => {
+    it("carries follow/sinceSeq/detachOnDisconnect through the wire body", async () => {
+        const encoder = new TextEncoder();
+        let sentBody: any = null;
+        vi.stubGlobal(
+            "fetch",
+            vi.fn().mockImplementation((_endpoint: string, init: RequestInit) => {
+                sentBody = JSON.parse(String(init.body));
+                const stream = new ReadableStream<Uint8Array>({
+                    start(controller) {
+                        controller.enqueue(encoder.encode('data: {"type":"session_not_live"}\n\n'));
+                        controller.close();
+                    },
+                });
+                return Promise.resolve({ ok: true, status: 200, statusText: "OK", body: stream });
+            })
+        );
+
+        const events: ChatEvent[] = [];
+        await runChatStream(
+            "/x",
+            { source: "pi", sessionId: "s1", follow: true, sinceSeq: 5, detachOnDisconnect: true },
+            { onEvent: (evt) => events.push(evt) },
+            new AbortController().signal
+        );
+
+        expect(sentBody).toEqual({
+            source: "pi",
+            sessionId: "s1",
+            follow: true,
+            sinceSeq: 5,
+            detachOnDisconnect: true,
+        });
+        expect(events).toEqual([{ type: "session_not_live" }]);
+    });
+
+    it("parses seq from follow frames", () => {
+        expect(parseSseDataLine('data: {"type":"assistant_delta","text":"hi","seq":7}')).toEqual({
+            type: "assistant_delta",
+            text: "hi",
+            seq: 7,
+        });
+    });
+});

@@ -1,0 +1,17 @@
+{
+  "g1": {
+    "at": "2026-12-13T09:39:55Z",
+    "by": "nita",
+    "verdict": "confirmed",
+    "prdHash": "fd5ea5119a7d"
+  },
+  "g2": {
+    "redProof": "loop/red/F-1213-agentrun-ui-attach.txt",
+    "at": "2026-12-13T09:39:57Z"
+  },
+  "g5": {
+    "ok": true,
+    "executedAt": "2026-12-13T09:39:57Z",
+    "by": "antigravity"
+  }
+}

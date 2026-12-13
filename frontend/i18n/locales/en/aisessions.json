@@ -726,5 +726,15 @@
         "estimated": "≈",
         "totalWork": "Total {{total}} · Working {{work}} · Waiting {{idle}}",
         "totalWorkShort": "{{total}} · work {{work}} · wait {{idle}}"
+    },
+    "run": {
+        "bannerTitle": "Running in background · closing this view won't interrupt",
+        "stop": "Stop",
+        "tool": "Tool: {{name}}",
+        "thinking": "Thinking",
+        "replying": "Replying",
+        "running": "Running",
+        "background": "Background",
+        "error": "Error"
     }
 }
