@@ -7,15 +7,16 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"runtime/debug"
 
+	"encoding/json"
 	"github.com/spf13/cobra"
 	"github.com/wavetermdev/waveterm/pkg/util/shellutil"
 	"github.com/wavetermdev/waveterm/pkg/waveobj"
 	"github.com/wavetermdev/waveterm/pkg/wshrpc"
 	"github.com/wavetermdev/waveterm/pkg/wshrpc/wshclient"
 	"github.com/wavetermdev/waveterm/pkg/wshutil"
-	"encoding/json"
 	"strings"
 )
 
@@ -82,6 +83,74 @@ func OutputHelpMessage(cmd *cobra.Command) {
 	cmd.SetOutput(WrappedStderr)
 	cmd.Help()
 	WriteStderr("\n")
+}
+
+// AgentTokenFile is the on-disk shape of an external-agent token. The token
+// itself is a secret: the file must be 0600 and is never printed.
+//
+// It lives here (not in wshcmd-auth.go) because the read path below is part of
+// the minimal wsh, including the wshremote build that drops `wsh auth`.
+type AgentTokenFile struct {
+	Version   int      `json:"version"`
+	Name      string   `json:"name"`
+	Token     string   `json:"token"`
+	Socket    string   `json:"socket,omitempty"`
+	Scopes    []string `json:"scopes,omitempty"`
+	ExpiresAt int64    `json:"expiresat,omitempty"`
+	CreatedAt int64    `json:"createdat,omitempty"`
+}
+
+func defaultAgentTokenPath() string {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(home, ".config", "snorkeling", "agent-token.json")
+}
+
+// formatChangeValue renders a before/after change value compactly. It is
+// shared by `wsh data apply` (stripped in wshremote builds) and `wsh agent
+// card` (kept everywhere).
+func formatChangeValue(value any) string {
+	switch typed := value.(type) {
+	case string:
+		return quoteCompact(typed)
+	case []string:
+		return "[" + strings.Join(typed, ", ") + "]"
+	default:
+		data, err := json.Marshal(typed)
+		if err != nil {
+			return fmt.Sprintf("%v", typed)
+		}
+		return string(data)
+	}
+}
+
+func quoteCompact(value string) string {
+	value = strings.ReplaceAll(value, "\n", "\\n")
+	runes := []rune(value)
+	if len(runes) > 80 {
+		value = string(runes[:77]) + "..."
+	}
+	return fmt.Sprintf("%q", value)
+}
+
+// rpcWaitTimeout sizes an RPC deadline above a server-side wait window.
+// It is shared by `wsh mcp serve` (stripped in wshremote builds) and the
+// block/tab wait commands (kept everywhere).
+func rpcWaitTimeout(waitMs int) int64 {
+	const baseTimeoutMs = 90000
+	if waitMs > 300000 {
+		waitMs = 300000
+	}
+	timeoutMs := int64(waitMs) + 15000
+	if timeoutMs < baseTimeoutMs {
+		timeoutMs = baseTimeoutMs
+	}
+	if timeoutMs > 320000 {
+		timeoutMs = 320000
+	}
+	return timeoutMs
 }
 
 // agentTokenFilePath implements the token source chain (design §10.5.4):

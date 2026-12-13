@@ -13,9 +13,7 @@ import (
 	"github.com/wavetermdev/waveterm/pkg/util/shellutil"
 	"github.com/wavetermdev/waveterm/pkg/util/utilfn"
 	"github.com/wavetermdev/waveterm/pkg/wavejwt"
-	"github.com/wavetermdev/waveterm/pkg/waveobj"
 	"github.com/wavetermdev/waveterm/pkg/wshrpc"
-	"github.com/wavetermdev/waveterm/pkg/wstore"
 )
 
 type WshRouterControlImpl struct {
@@ -233,7 +231,7 @@ func (impl *WshRouterControlImpl) AuthenticateJobManagerVerifyCommand(ctx contex
 		return fmt.Errorf("no jobauthtoken in authenticatejobmanager message")
 	}
 
-	job, err := wstore.DBMustGet[*waveobj.Job](ctx, data.JobId)
+	job, err := lookupJobForRouterAuth(ctx, data.JobId)
 	if err != nil {
 		log.Printf("wshrouter authenticate-jobmanager-verify error jobid=%q: failed to get job: %v", data.JobId, err)
 		return fmt.Errorf("failed to get job: %w", err)
@@ -266,7 +264,7 @@ func (impl *WshRouterControlImpl) AuthenticateJobManagerCommand(ctx context.Cont
 	}
 
 	if impl.Router.IsRootRouter() {
-		job, err := wstore.DBMustGet[*waveobj.Job](ctx, data.JobId)
+		job, err := lookupJobForRouterAuth(ctx, data.JobId)
 		if err != nil {
 			log.Printf("wshrouter authenticate-jobmanager error linkid=%d jobid=%q: failed to get job: %v", linkId, data.JobId, err)
 			return fmt.Errorf("failed to get job: %w", err)

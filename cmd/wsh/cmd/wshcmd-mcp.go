@@ -1,3 +1,5 @@
+//go:build !wshremote
+
 // Copyright 2026, Command Line Inc.
 // SPDX-License-Identifier: Apache-2.0
 
@@ -225,21 +227,8 @@ func (b rpcBackend) AgentSend(ctx context.Context, req wshrpc.AgentSendRequest) 
 	return wshclient.AgentSendCommand(RpcClient, req, b.opts())
 }
 
-// rpcWaitTimeout sizes an RPC deadline above a server-side wait window.
-func rpcWaitTimeout(waitMs int) int64 {
-	const baseTimeoutMs = 90000
-	if waitMs > 300000 {
-		waitMs = 300000
-	}
-	timeoutMs := int64(waitMs) + 15000
-	if timeoutMs < baseTimeoutMs {
-		timeoutMs = baseTimeoutMs
-	}
-	if timeoutMs > 320000 {
-		timeoutMs = 320000
-	}
-	return timeoutMs
-}
+// rpcWaitTimeout lives in wshcmd-root.go (shared with the block/tab wait
+// commands, which are part of the minimal wsh).
 
 func (b rpcBackend) AgentResume(ctx context.Context, req wshrpc.AgentResumeRequest) (*wshrpc.AgentResumeResult, error) {
 	// Resume with a send rides on the same long delivery windows as agent send

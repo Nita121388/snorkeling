@@ -353,6 +353,36 @@ func GetLocalWshBinaryPath(version string, goos string, goarch string) (string, 
 	return filepath.Join(wavebase.GetWaveAppBinPath(), baseName), nil
 }
 
+// GetRemoteWshBinaryPath resolves the binary to upload to a remote host:
+// the slim wsh-remote-<version>-<os>.<arch> when it has been built for this
+// platform, falling back to the full local wsh binary otherwise (dev
+// environments and older packages that never built wsh-remote).
+//
+// The fallback keeps upload behavior 100% compatible with the pre-wsh-remote
+// world; the local shell startup path deliberately keeps using
+// GetLocalWshBinaryPath (the full binary) regardless.
+func GetRemoteWshBinaryPath(version string, goos string, goarch string) (string, error) {
+	ext := ""
+	if goarch == "amd64" {
+		goarch = "x64"
+	}
+	if goarch == "aarch64" {
+		goarch = "arm64"
+	}
+	if goos == "windows" {
+		ext = ".exe"
+	}
+	if !wavebase.SupportedWshBinaries[fmt.Sprintf("%s-%s", goos, goarch)] {
+		return "", fmt.Errorf("unsupported wsh platform: %s-%s", goos, goarch)
+	}
+	baseName := fmt.Sprintf("wsh-remote-%s-%s.%s%s", version, goos, goarch, ext)
+	remotePath := filepath.Join(wavebase.GetWaveAppBinPath(), baseName)
+	if info, err := os.Stat(remotePath); err == nil && !info.IsDir() {
+		return remotePath, nil
+	}
+	return GetLocalWshBinaryPath(version, goos, goarch)
+}
+
 // absWshBinDir must be an absolute, expanded path (no ~ or $HOME, etc.)
 // it will be hard-quoted appropriately for the shell
 func InitRcFiles(waveHome string, absWshBinDir string) error {

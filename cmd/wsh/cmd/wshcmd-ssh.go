@@ -7,7 +7,7 @@ import (
 	"fmt"
 
 	"github.com/spf13/cobra"
-	"github.com/wavetermdev/waveterm/pkg/remote"
+	"github.com/wavetermdev/waveterm/pkg/remote/connparse"
 	"github.com/wavetermdev/waveterm/pkg/waveobj"
 	"github.com/wavetermdev/waveterm/pkg/wconfig"
 	"github.com/wavetermdev/waveterm/pkg/wshrpc"
@@ -113,7 +113,7 @@ func applySSHOverrides(sshArg string, login string, port string) (string, error)
 	if login == "" && port == "" {
 		return sshArg, nil
 	}
-	opts, err := remote.ParseOpts(sshArg)
+	opts, err := connparse.ParseSSHOpts(sshArg)
 	if err != nil {
 		return "", err
 	}

@@ -1,0 +1,14 @@
+﻿# G2 Red Proof: N-1212-wsh-remote-slim (2026-12-12)
+
+## 1. Current cmd/wsh dependency bloat (no wshremote build tag)
+TOTAL_DEPS=409
+HEAVY_REMOTE_UNNEEDED_DEPS=15
+System.Object[]
+
+## 2. Current dist/bin wsh sizes
+linux.x64=18809016 bytes
+windows.x64.exe=19268608 bytes
+
+## 3. Target after wshremote build tag
+- wshremote deps drop modernc.org/sqlite, pkg/aisessions, pkg/agentmcp, pkg/scheduler, pkg/wstore, pkg/sftp, crypto/ssh
+- dist/bin/wsh-remote-<ver>-<os>.<arch> built with -tags wshremote, preferred by GetRemoteWshBinaryPath with safe fallback to GetLocalWshBinaryPath

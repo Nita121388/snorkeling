@@ -23,6 +23,45 @@ const (
 var windowsDriveRegex = regexp.MustCompile(`^[a-zA-Z]:`)
 var wslConnRegex = regexp.MustCompile(`^wsl://[^/]+`)
 
+// userHostRe is the same user@host[:port] pattern used by pkg/remote.ParseOpts.
+// It is duplicated here so that lightweight consumers (the wsh CLI, and the
+// wshremote slim build) can validate connection names without importing
+// pkg/remote (which drags in the whole SSH/SFTP stack).
+var userHostRe = regexp.MustCompile(`^([a-zA-Z0-9][a-zA-Z0-9._@\\-]*@)?([a-zA-Z0-9][a-zA-Z0-9.-]*)(?::([0-9]+))?$`)
+
+// SSHOpts mirrors pkg/remote.SSHOpts (sshclient.go) field-for-field.
+type SSHOpts struct {
+	SSHHost string `json:"sshhost"`
+	SSHUser string `json:"sshuser"`
+	SSHPort string `json:"sshport,omitempty"`
+}
+
+func (opts SSHOpts) String() string {
+	stringRepr := ""
+	if opts.SSHUser != "" {
+		stringRepr = opts.SSHUser + "@"
+	}
+	stringRepr = stringRepr + opts.SSHHost
+	if opts.SSHPort != "22" && opts.SSHPort != "" {
+		stringRepr = stringRepr + ":" + opts.SSHPort
+	}
+	return stringRepr
+}
+
+// ParseSSHOpts parses a user@host[:port] connection name. It uses the exact
+// same regex and semantics as pkg/remote.ParseOpts; the two must stay in sync
+// (see connparse_test.go for the contract).
+func ParseSSHOpts(input string) (*SSHOpts, error) {
+	m := userHostRe.FindStringSubmatch(input)
+	if m == nil {
+		return nil, fmt.Errorf("invalid format of user@host argument")
+	}
+	remoteUser, remoteHost, remotePort := m[1], m[2], m[3]
+	remoteUser = strings.Trim(remoteUser, "@")
+
+	return &SSHOpts{SSHHost: remoteHost, SSHUser: remoteUser, SSHPort: remotePort}, nil
+}
+
 type Connection struct {
 	Scheme string
 	Host   string

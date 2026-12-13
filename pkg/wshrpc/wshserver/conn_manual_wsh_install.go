@@ -42,7 +42,7 @@ func (ws *WshServer) ConnPrepareManualWshInstallCommand(ctx context.Context, dat
 	if err != nil {
 		return wshrpc.CommandManualWshInstallData{}, fmt.Errorf("error detecting client platform: %w", err)
 	}
-	localWshPath, err := shellutil.GetLocalWshBinaryPath(wavebase.WaveVersion, clientOs, clientArch)
+	localWshPath, err := shellutil.GetRemoteWshBinaryPath(wavebase.WaveVersion, clientOs, clientArch)
 	if err != nil {
 		return wshrpc.CommandManualWshInstallData{}, err
 	}

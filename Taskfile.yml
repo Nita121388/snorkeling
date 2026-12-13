@@ -313,6 +313,7 @@ tasks:
               platforms: [windows]
               ignore_error: true
             - task: build:wsh:parallel
+            - task: build:wsh:remote:parallel
         deps:
             - go:mod:tidy
             - generate
@@ -363,6 +364,52 @@ tasks:
                 - GOARCH
                 - VERSION
         cmd: (CGO_ENABLED=0 GOOS={{.GOOS}} GOARCH={{.GOARCH}} go build -ldflags="-s -w -X main.BuildTime=$({{.DATE}} +'%Y%m%d%H%M') -X main.WaveVersion={{.VERSION}}" -o dist/bin/wsh-{{.VERSION}}-{{.GOOS}}.{{.NORMALIZEDARCH}}{{.EXT}} cmd/wsh/main-wsh.go)
+        internal: true
+
+    # Slim remote wsh (build tag: wshremote). Drops the heavyweight local-only
+    # commands so the binary uploaded to remote hosts stays small; falls back to
+    # the full wsh on the remote side when wsh-remote-* is absent
+    # (shellutil.GetRemoteWshBinaryPath).
+    build:wsh:remote:parallel:
+        deps:
+            - task: build:wsh:remote:internal
+              vars:
+                  GOOS: darwin
+                  GOARCH: arm64
+            - task: build:wsh:remote:internal
+              vars:
+                  GOOS: darwin
+                  GOARCH: amd64
+            - task: build:wsh:remote:internal
+              vars:
+                  GOOS: linux
+                  GOARCH: arm64
+            - task: build:wsh:remote:internal
+              vars:
+                  GOOS: linux
+                  GOARCH: amd64
+            - task: build:wsh:remote:internal
+              vars:
+                  GOOS: windows
+                  GOARCH: amd64
+            - task: build:wsh:remote:internal
+              vars:
+                  GOOS: windows
+                  GOARCH: arm64
+        internal: true
+
+    build:wsh:remote:internal:
+        vars:
+            EXT:
+                sh: echo {{if eq .GOOS "windows"}}.exe{{end}}
+            NORMALIZEDARCH:
+                sh: echo {{if eq .GOARCH "amd64"}}x64{{else}}{{.GOARCH}}{{end}}
+        requires:
+            vars:
+                - GOOS
+                - GOARCH
+                - VERSION
+        cmd: (CGO_ENABLED=0 GOOS={{.GOOS}} GOARCH={{.GOARCH}} go build -tags wshremote -ldflags="-s -w -X main.BuildTime=$({{.DATE}} +'%Y%m%d%H%M') -X main.WaveVersion={{.VERSION}}" -o dist/bin/wsh-remote-{{.VERSION}}-{{.GOOS}}.{{.NORMALIZEDARCH}}{{.EXT}} cmd/wsh/main-wsh.go)
         internal: true
 
     build:tsunamiscaffold:

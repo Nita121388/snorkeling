@@ -1,3 +1,5 @@
+//go:build !wshremote
+
 // Copyright 2026, Command Line Inc.
 // SPDX-License-Identifier: Apache-2.0
 
@@ -7,41 +9,28 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 
 	"github.com/spf13/cobra"
+	"github.com/wavetermdev/waveterm/pkg/agentaccess"
 	"github.com/wavetermdev/waveterm/pkg/wshrpc"
 	"github.com/wavetermdev/waveterm/pkg/wshrpc/wshclient"
-	"time"
 	"text/tabwriter"
-	"github.com/wavetermdev/waveterm/pkg/agentaccess"
+	"time"
 )
-
-// AgentTokenFile is the on-disk shape of an external-agent token. The token
-// itself is a secret: the file must be 0600 and is never printed.
-type AgentTokenFile struct {
-	Version   int      `json:"version"`
-	Name      string   `json:"name"`
-	Token     string   `json:"token"`
-	Socket    string   `json:"socket,omitempty"`
-	Scopes    []string `json:"scopes,omitempty"`
-	ExpiresAt int64    `json:"expiresat,omitempty"`
-	CreatedAt int64    `json:"createdat,omitempty"`
-}
 
 var (
 	authShowRevoked bool
 	authRevokeName  string
 	authRevokeJti   string
 	authRevokeAll   bool
-	authName     string
-	authScopes   []string
-	authTTL      string
-	authOut      string
-	authTimeout  int64
-	authJSON     bool
+	authName        string
+	authScopes      []string
+	authTTL         string
+	authOut         string
+	authTimeout     int64
+	authJSON        bool
 )
 
 var authCmd = &cobra.Command{
@@ -59,8 +48,8 @@ Run it from inside a Snorkeling block: the app signs the token and embeds the
 socket name from your own session, so it can only point back at this app.
 
 The token is written 0600. Default scope is observe; data writes need --scope data.`,
-	Args: cobra.NoArgs,
-	RunE: authGrantRun,
+	Args:    cobra.NoArgs,
+	RunE:    authGrantRun,
 	PreRunE: preRunSetupRpcClient,
 }
 
@@ -82,13 +71,9 @@ func init() {
 	rootCmd.AddCommand(authCmd)
 }
 
-func defaultAgentTokenPath() string {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return ""
-	}
-	return filepath.Join(home, ".config", "snorkeling", "agent-token.json")
-}
+// AgentTokenFile and defaultAgentTokenPath live in wshcmd-root.go: the
+// read side of the token-file convention is part of the minimal wsh (the
+// wshremote build drops this file, but --token-file must keep working).
 
 // parseTTL accepts both a Go duration ("30m", "8h") and plain seconds ("1800").
 //

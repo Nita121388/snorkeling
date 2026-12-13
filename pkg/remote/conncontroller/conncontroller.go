@@ -1328,7 +1328,7 @@ func (conn *SSHConn) installWshWithPlatform(ctx context.Context, osArchStr strin
 		conn.Infof(ctx, "remote gzip support (probed): %v\n", gzipSupported)
 	}
 	conn.updateWshInstallState(WshInstallStatus_FindingBinary, fmt.Sprintf("Finding local wsh binary for %s/%s", clientOs, clientArch), "", true)
-	if _, err := shellutil.GetLocalWshBinaryPath(wavebase.WaveVersion, clientOs, clientArch); err != nil {
+	if _, err := shellutil.GetRemoteWshBinaryPath(wavebase.WaveVersion, clientOs, clientArch); err != nil {
 		conn.updateWshInstallState(WshInstallStatus_Failed, diagnoseWshInstallError(err), NoWshCode_InstallError, true)
 		return err
 	}

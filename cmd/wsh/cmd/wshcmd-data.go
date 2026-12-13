@@ -1,3 +1,5 @@
+//go:build !wshremote
+
 // Copyright 2026, Command Line Inc.
 // SPDX-License-Identifier: Apache-2.0
 
@@ -338,29 +340,8 @@ func formatPruneSummary(report agentdata.PruneReport) string {
 	return builder.String()
 }
 
-func formatChangeValue(value any) string {
-	switch typed := value.(type) {
-	case string:
-		return quoteCompact(typed)
-	case []string:
-		return "[" + strings.Join(typed, ", ") + "]"
-	default:
-		data, err := json.Marshal(typed)
-		if err != nil {
-			return fmt.Sprintf("%v", typed)
-		}
-		return string(data)
-	}
-}
-
-func quoteCompact(value string) string {
-	value = strings.ReplaceAll(value, "\n", "\\n")
-	runes := []rune(value)
-	if len(runes) > 80 {
-		value = string(runes[:77]) + "..."
-	}
-	return fmt.Sprintf("%q", value)
-}
+// formatChangeValue and quoteCompact live in wshcmd-root.go (shared with
+// `wsh agent card`, which is part of the minimal wsh).
 
 func formatUnixMillis(value int64) string {
 	if value <= 0 {

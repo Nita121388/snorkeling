@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"github.com/spf13/cobra"
-	"github.com/wavetermdev/waveterm/pkg/remote"
+	"github.com/wavetermdev/waveterm/pkg/remote/connparse"
 	"github.com/wavetermdev/waveterm/pkg/wshrpc"
 	"github.com/wavetermdev/waveterm/pkg/wshrpc/wshclient"
 )
@@ -78,7 +78,7 @@ func init() {
 
 func validateConnectionName(name string) error {
 	if !strings.HasPrefix(name, "wsl://") {
-		_, err := remote.ParseOpts(name)
+		_, err := connparse.ParseSSHOpts(name)
 		if err != nil {
 			return fmt.Errorf("cannot parse connection name: %w", err)
 		}

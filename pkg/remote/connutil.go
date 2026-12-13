@@ -190,7 +190,7 @@ func UploadTimeoutFor(size int64) time.Duration {
 // callers fall back to UploadMinTimeout, matching the size<=0 branch of
 // UploadTimeoutFor.
 func GetLocalWshBinarySize(version string, goos string, goarch string) int64 {
-	path, err := shellutil.GetLocalWshBinaryPath(version, goos, goarch)
+	path, err := shellutil.GetRemoteWshBinaryPath(version, goos, goarch)
 	if err != nil {
 		return 0
 	}
@@ -1341,7 +1341,7 @@ func CpWshToRemoteWithProgressOpts(ctx context.Context, client *ssh.Client, clie
 	if ok {
 		blocklogger.Debugf(ctx, "[conndebug] CpWshToRemote, timeout: %v\n", time.Until(deadline))
 	}
-	wshLocalPath, err := shellutil.GetLocalWshBinaryPath(wavebase.WaveVersion, clientOs, clientArch)
+	wshLocalPath, err := shellutil.GetRemoteWshBinaryPath(wavebase.WaveVersion, clientOs, clientArch)
 	if err != nil {
 		return err
 	}

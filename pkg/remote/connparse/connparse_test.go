@@ -3,6 +3,7 @@ package connparse_test
 import (
 	"testing"
 
+	"github.com/wavetermdev/waveterm/pkg/remote"
 	"github.com/wavetermdev/waveterm/pkg/remote/connparse"
 )
 
@@ -510,4 +511,96 @@ func TestParseURI_S3BucketOnly(t *testing.T) {
 	testUri("profile:s3://bucket", "", "bucket")
 	t.Log("Testing with trailing slash")
 	testUri("profile:s3://bucket/", "/", "bucket/")
+}
+
+// TestParseSSHOpts pins the user@host[:port] contract shared with
+// pkg/remote.ParseOpts: the wsh CLI uses this to validate connection names
+// without importing pkg/remote (SSH/SFTP).
+func TestParseSSHOpts(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name     string
+		input    string
+		host     string
+		user     string
+		port     string
+		wantErr  bool
+		stringRe string
+	}{
+		{name: "bare host", input: "example.com", host: "example.com", stringRe: "example.com"},
+		{name: "user@host", input: "root@example.com", host: "example.com", user: "root", stringRe: "root@example.com"},
+		{name: "user@host:port", input: "root@example.com:2222", host: "example.com", user: "root", port: "2222", stringRe: "root@example.com:2222"},
+		{name: "host:port", input: "example.com:2222", host: "example.com", port: "2222", stringRe: "example.com:2222"},
+		{name: "domain user", input: "DOMAIN\\user@example.com", host: "example.com", user: "DOMAIN\\user", stringRe: "DOMAIN\\user@example.com"},
+		{name: "ip host", input: "user@192.168.0.1", host: "192.168.0.1", user: "user", stringRe: "user@192.168.0.1"},
+		{name: "port 22 is omitted by String", input: "user@example.com:22", host: "example.com", user: "user", port: "22", stringRe: "user@example.com"},
+		{name: "empty input is invalid", input: "", wantErr: true},
+		{name: "spaces are invalid", input: "bad host", wantErr: true},
+		{name: "leading dash host is invalid", input: "-host", wantErr: true},
+		{name: "empty host is invalid", input: "user@", wantErr: true},
+		{name: "non numeric port is invalid", input: "user@host:port", wantErr: true},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			opts, err := connparse.ParseSSHOpts(tc.input)
+			if tc.wantErr {
+				if err == nil {
+					t.Fatalf("ParseSSHOpts(%q) expected error, got %+v", tc.input, opts)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("ParseSSHOpts(%q) unexpected error: %v", tc.input, err)
+			}
+			if opts.SSHHost != tc.host {
+				t.Fatalf("ParseSSHOpts(%q) host = %q, want %q", tc.input, opts.SSHHost, tc.host)
+			}
+			if opts.SSHUser != tc.user {
+				t.Fatalf("ParseSSHOpts(%q) user = %q, want %q", tc.input, opts.SSHUser, tc.user)
+			}
+			if opts.SSHPort != tc.port {
+				t.Fatalf("ParseSSHOpts(%q) port = %q, want %q", tc.input, opts.SSHPort, tc.port)
+			}
+			if got := opts.String(); got != tc.stringRe {
+				t.Fatalf("SSHOpts.String() = %q, want %q", got, tc.stringRe)
+			}
+		})
+	}
+}
+
+// TestParseSSHOptsMatchesRemoteParseOpts guards the sync requirement: for
+// every valid input the two parsers must agree. It lives in connparse's
+// external test package on purpose — importing pkg/remote here is the
+// canary that would break if connparse ever starts depending on it.
+func TestParseSSHOptsMatchesRemoteParseOpts(t *testing.T) {
+	t.Parallel()
+
+	validInputs := []string{
+		"example.com",
+		"root@example.com",
+		"root@example.com:2222",
+		"example.com:2222",
+		"DOMAIN\\user@example.com",
+		"user@192.168.0.1",
+		"user@example.com:22",
+	}
+	for _, input := range validInputs {
+		got, err := connparse.ParseSSHOpts(input)
+		if err != nil {
+			t.Fatalf("connparse.ParseSSHOpts(%q): %v", input, err)
+		}
+		want, err := remote.ParseOpts(input)
+		if err != nil {
+			t.Fatalf("remote.ParseOpts(%q): %v", input, err)
+		}
+		if got.SSHHost != want.SSHHost || got.SSHUser != want.SSHUser || got.SSHPort != want.SSHPort {
+			t.Fatalf("parsers disagree on %q: connparse=%+v remote=%+v", input, got, want)
+		}
+		if got.String() != want.String() {
+			t.Fatalf("String() disagrees on %q: connparse=%q remote=%q", input, got.String(), want.String())
+		}
+	}
 }
