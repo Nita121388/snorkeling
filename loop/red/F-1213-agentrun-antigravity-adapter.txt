@@ -1,0 +1,5 @@
+=== 红证 Pack 4b ===
+# github.com/wavetermdev/waveterm/pkg/aisessions/chat [github.com/wavetermdev/waveterm/pkg/aisessions/chat.test]
+pkg\aisessions\chat\redproof_pack4b_tmp_test.go:4:6: undefined: SourceAntigravity
+FAIL	github.com/wavetermdev/waveterm/pkg/aisessions/chat [build failed]
+FAIL
