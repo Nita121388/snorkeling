@@ -1,0 +1,11 @@
+=== 红证 C1: go test ./pkg/agentrun/ -count=1 ===
+# ./pkg/agentrun
+stat E:\code\snorkeling\pkg\agentrun: directory not found
+FAIL	./pkg/agentrun [setup failed]
+FAIL
+
+=== 红证 C2: go test ./pkg/agentcontrol/ -run TestHeadlessRun_RedProof -count=1 ===
+# github.com/wavetermdev/waveterm/pkg/agentcontrol [github.com/wavetermdev/waveterm/pkg/agentcontrol.test]
+pkg\agentcontrol\redproof_pack2_tmp_test.go:4:6: undefined: issueFromHeadlessRun
+FAIL	github.com/wavetermdev/waveterm/pkg/agentcontrol [build failed]
+FAIL

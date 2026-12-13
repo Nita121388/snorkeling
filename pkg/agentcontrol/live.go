@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/wavetermdev/waveterm/pkg/agentdata"
+	"github.com/wavetermdev/waveterm/pkg/agentrun"
 	"github.com/wavetermdev/waveterm/pkg/agentstatus"
 	"github.com/wavetermdev/waveterm/pkg/aisessions"
 	"github.com/wavetermdev/waveterm/pkg/aisessions/chat"
@@ -91,16 +92,44 @@ func BuildLiveSessions(ctx context.Context, req wshrpc.SessionLiveRequest) (*wsh
 	}
 	fillChatState(ctx, records)
 
-	// Remaining chat entries have no block (closed block / not yet materialized).
+	// Remaining chat entries have no block (closed block / not yet
+	// materialized). Runs owned by agentrun surface as View "headless" with a
+	// normalized issue state; plain GUI chats stay orphan-chat warnings.
+	headlessRuns := agentrun.DefaultManager().List(agentrun.ListFilter{ActiveOnly: true})
+	headlessByKey := make(map[string]agentrun.RunSnapshot, len(headlessRuns))
+	for _, run := range headlessRuns {
+		headlessByKey[chatKey(run.Source, run.SessionID)] = run
+	}
 	for _, info := range chatByKey {
+		key := chatKey(info.Source, info.SessionID)
 		rec := wshrpc.SessionLiveRecord{
 			Provider:  info.Source,
 			SessionId: info.SessionID,
 			View:      "chat",
 			Chat:      liveChatFromInfo(info),
-			Warnings:  []string{"orphan-chat"},
+		}
+		if run, ok := headlessByKey[key]; ok {
+			delete(headlessByKey, key)
+			rec.View = "headless"
+			rec.ProjectPath = run.ProjectPath
+			rec.Title = run.Title
+			rec.Issue = issueFromHeadlessRun(run)
+		} else {
+			rec.Warnings = []string{"orphan-chat"}
 		}
 		records = append(records, rec)
+	}
+	// Headless runs whose chat session has no chat-manager entry yet (queued or
+	// still booting) still need a row so they are observable from day one.
+	for _, run := range headlessByKey {
+		records = append(records, wshrpc.SessionLiveRecord{
+			Provider:    run.Source,
+			SessionId:   run.SessionID,
+			View:        "headless",
+			ProjectPath: run.ProjectPath,
+			Title:       run.Title,
+			Issue:       issueFromHeadlessRun(run),
+		})
 	}
 
 	fillSummaries(ctx, records)
@@ -207,6 +236,45 @@ func issueFromStatus(status *agentstatus.AgentStatus, now int64) *wshrpc.Session
 
 func chatKey(source, sessionId string) string {
 	return strings.TrimSpace(source) + "\x00" + strings.TrimSpace(sessionId)
+}
+
+// issueFromHeadlessRun normalizes an agentrun snapshot into the control
+// surface's issue shape: working for queued/sending/streaming, error for
+// error, idle otherwise; phase and tool name pass through; the error text is
+// redacted before it leaves the process.
+func issueFromHeadlessRun(run agentrun.RunSnapshot) *wshrpc.SessionLiveIssue {
+	var state string
+	switch run.State {
+	case agentrun.StateQueued, agentrun.StateSending, agentrun.StateStreaming:
+		state = agentstatus.StateWorking
+	case agentrun.StateError:
+		state = agentstatus.StateError
+	case agentrun.StateIdle, agentrun.StateAborted, agentrun.StateClosed:
+		state = agentstatus.StateIdle
+	default:
+		state = agentstatus.StateIdle
+	}
+	var phase string
+	switch run.Phase {
+	case agentrun.PhaseTool:
+		phase = agentstatus.PhaseTool
+	case agentrun.PhaseThinking:
+		phase = agentstatus.PhaseThinking
+	default:
+		phase = agentstatus.PhaseNone
+	}
+	return &wshrpc.SessionLiveIssue{
+		State:       state,
+		PrevState:   string(run.PrevState),
+		Phase:       phase,
+		ToolName:    run.ToolName,
+		Message:     RedactString(run.Error),
+		Source:      "headless",
+		Confidence:  "high",
+		Freshness:   freshnessFresh,
+		ActiveSince: run.StartedAt,
+		UpdatedAt:   run.UpdatedAt,
+	}
 }
 
 func liveChatFromInfo(info chat.LiveChatInfo) *wshrpc.SessionLiveChat {
@@ -341,7 +409,14 @@ func dedupeRecords(records []wshrpc.SessionLiveRecord) []wshrpc.SessionLiveRecor
 	for idx, rec := range records {
 		key := rec.SessionKey
 		if key == "" {
-			key = "block:" + rec.BlockId
+			if rec.BlockId != "" {
+				key = "block:" + rec.BlockId
+			} else {
+				// Headless rows have neither a block nor (yet) a resolved session
+				// key; keep them distinct per provider+sessionId instead of
+				// collapsing every such row into one shared "block:" bucket.
+				key = "headless:" + rec.Provider + ":" + rec.SessionId
+			}
 		}
 		if prevIdx, ok := best[key]; ok {
 			if recordActivity(rec) > recordActivity(records[prevIdx]) {

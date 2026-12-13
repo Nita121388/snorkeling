@@ -1,5 +1,14 @@
 # HANDOFF — 接手必读（2026-12-13 更新）
 
+## 2026-12-13：`F-1213-agentrun-core` 已提交（无头 Agent 编排 Pack 2，prove 3/3 全绿）
+
+> 总设计：`design/plans/agent-headless-runtime-2026-12-13.md`（本包 = Pack 2）。
+
+- **落地**：
+  - 新包 `pkg/agentrun/`（`types.go` / `logwriter.go` / `manager.go` / `agentrun_test.go`）：统一状态机（`queued`/`sending`/`streaming`/`idle`/`aborted`/`error`/`closed` + `CanTransition`）、资源护栏（并发上限 `DefaultMaxConcurrentRuns=6` → `E_CONCURRENCY_LIMIT`、单轮超时 `30m` → `E_TIMEOUT`、`AbortGrace=5s` 强杀兜底、单轮助手文本 `64KiB` 上限）、JSONL 日志落盘（`~/.snorkeling/agent-runs/<runId>.jsonl` + `ReadLogEvents`）、`Start`/`Send(steer|followUp)`/`Get`/`List`/`FindBySession`/`Logs`/`Abort`/`Close`/`Wait`/`SetOnStateChange`，自动登记 `aisessions.RegisterLiveSession`。
+  - `pkg/agentcontrol/live.go` + `live_test.go`：`BuildLiveSessions` 合并 `agentrun.DefaultManager().List(ActiveOnly: true)`，受管无头会话升级为 `View: "headless"` + `issueFromHeadlessRun`（含密钥脱敏），不再报 `orphan-chat`；未受管 GUI chat 保持原行为；修复无 BlockId/SessionKey 多条 headless run 的 `dedupeRecords` 撞键问题。
+- **判据 prove 3/3 全绿**：`pkg/agentrun`（4.6s）/ `pkg/agentcontrol` 子集（5.0s）/ `go vet` 全绿；GitNexus `detect-changes`：`low`（5 符号，0 影响流程）。
+
 ## 2026-12-13：`F-1213-chat-headless-foundation` 已提交（无头 Agent 底座 Pack 1，prove 4/4 全绿）
 
 > 总设计：`design/plans/agent-headless-runtime-2026-12-13.md`（D1–D5 已确认；5 包路线，本包 = Pack 1）。

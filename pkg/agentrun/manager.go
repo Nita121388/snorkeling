@@ -1,0 +1,868 @@
+// Copyright 2026, Command Line Inc.
+// SPDX-License-Identifier: Apache-2.0
+
+package agentrun
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/wavetermdev/waveterm/pkg/aisessions"
+	"github.com/wavetermdev/waveterm/pkg/aisessions/chat"
+	"github.com/wavetermdev/waveterm/pkg/wavebase"
+)
+
+// Sentinel error codes surfaced through the wsh RPC layer (Pack 3) and the
+// CLI. Wrap with %w so callers can errors.Is.
+var (
+	ErrUsage            = errors.New("E_USAGE")
+	ErrConcurrencyLimit = errors.New("E_CONCURRENCY_LIMIT")
+	ErrNotFound         = errors.New("E_NOT_FOUND")
+	ErrBusy             = errors.New("E_BUSY")
+	ErrInvalidState     = errors.New("E_INVALID_STATE")
+)
+
+// agentRun is the manager-side record of one headless run. All fields are
+// guarded by Manager.mu unless noted (session, logWriter, unsub and
+// turnTimeout are immutable after Start/Send setup).
+type agentRun struct {
+	RunID  string
+	Source string
+	// SessionID is the agent's own session id ("" until get_state resolves
+	// it for fresh sessions).
+	SessionID string
+	// mgrKey is the chat.Manager registry key ("source/id"), updated when a
+	// transient key is promoted to the real session id.
+	mgrKey      string
+	SessionFile string
+	ProjectPath string
+	Provider    string
+	Model       string
+	HeroID      string
+	Requester   string
+	Title       string
+
+	State     RunState
+	PrevState RunState
+	Phase     RunPhase
+	ToolName  string
+	TurnCount int
+
+	LastSeq           uint64
+	LastAssistantText string
+	Error             string
+	StderrTail        string
+	LogPath           string
+	Usage             *chat.ChatUsage
+
+	CreatedAt int64
+	UpdatedAt int64
+	StartedAt int64
+	EndedAt   int64
+
+	// session / unsub / logWriter are set during Start before events can
+	// arrive; read without Manager.mu afterwards.
+	session   *chat.Session
+	unsub     func()
+	logWriter *runLogWriter
+
+	timeoutTimer *time.Timer
+	turnTimeout  time.Duration
+	waiters      []chan struct{}
+}
+
+// Manager owns the headless runs. All public methods are safe for concurrent
+// use.
+type Manager struct {
+	cfg ManagerConfig
+
+	mu            sync.Mutex
+	runs          map[string]*agentRun
+	order         []string // runIds in creation order (eviction scans front first)
+	onStateChange func(RunSnapshot)
+}
+
+var (
+	defaultMgrOnce sync.Once
+	defaultMgrInst *Manager
+)
+
+// DefaultManager returns the process-wide headless run manager.
+func DefaultManager() *Manager {
+	defaultMgrOnce.Do(func() {
+		defaultMgrInst = NewManager(ManagerConfig{})
+	})
+	return defaultMgrInst
+}
+
+// NewManager builds a Manager, resolving zero-value config fields to
+// production defaults.
+func NewManager(cfg ManagerConfig) *Manager {
+	if cfg.ChatManager == nil {
+		cfg.ChatManager = chat.DefaultManager()
+	}
+	if cfg.ProviderResolver == nil {
+		cfg.ProviderResolver = chat.ProviderForSource
+	}
+	if cfg.RegisterLiveFn == nil {
+		cfg.RegisterLiveFn = aisessions.RegisterLiveSession
+	}
+	if cfg.LogDir == "" {
+		cfg.LogDir = defaultLogDir()
+	}
+	if cfg.MaxConcurrent <= 0 {
+		cfg.MaxConcurrent = DefaultMaxConcurrentRuns
+	}
+	if cfg.DefaultTimeout <= 0 {
+		cfg.DefaultTimeout = DefaultTurnTimeout
+	}
+	if cfg.AbortGrace <= 0 {
+		cfg.AbortGrace = DefaultAbortGrace
+	}
+	return &Manager{
+		cfg:           cfg,
+		runs:          map[string]*agentRun{},
+		onStateChange: cfg.OnStateChange,
+	}
+}
+
+// SetOnStateChange replaces the state-change observer (tests and Pack 3
+// wiring). The callback fires only after Manager.mu is released.
+func (m *Manager) SetOnStateChange(fn func(RunSnapshot)) {
+	m.mu.Lock()
+	m.onStateChange = fn
+	m.mu.Unlock()
+}
+
+func (m *Manager) now() time.Time {
+	if m.cfg.NowFn == nil {
+		return time.Now()
+	}
+	return m.cfg.NowFn()
+}
+
+// runTitle derives the live-registry title: explicit override, else the first
+// non-empty prompt line, whitespace-normalized, bounded to 60 chars.
+func runTitle(req StartRequest) string {
+	if t := strings.TrimSpace(req.Title); t != "" {
+		return t
+	}
+	for _, line := range strings.Split(req.Prompt, "\n") {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" {
+			continue
+		}
+		normalized := strings.Join(strings.Fields(trimmed), " ")
+		if len(normalized) > 60 {
+			normalized = normalized[:60]
+		}
+		return normalized
+	}
+	return ""
+}
+
+// newRunId returns "r-" + 8 random bytes as hex.
+func newRunId() string {
+	var b [8]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		// crypto/rand failure is practically unrecoverable here; degrade to a
+		// time-based id rather than failing the whole run.
+		return fmt.Sprintf("r-%x", time.Now().UnixNano())
+	}
+	return "r-" + hex.EncodeToString(b[:])
+}
+
+// Start starts a new headless run: it resolves (or spawns) the underlying
+// chat session, registers it in the AI Sessions live registry, opens the JSONL
+// run log, attaches the event consumer BEFORE dispatching the prompt (so the
+// first turn's events cannot be missed), and returns immediately with the
+// initial snapshot — the turn itself streams in the background.
+func (m *Manager) Start(ctx context.Context, req StartRequest) (RunSnapshot, error) {
+	if strings.TrimSpace(req.Source) == "" {
+		return RunSnapshot{}, fmt.Errorf("%w: source is required", ErrUsage)
+	}
+	if strings.TrimSpace(req.Prompt) == "" {
+		return RunSnapshot{}, fmt.Errorf("%w: prompt is required", ErrUsage)
+	}
+
+	m.mu.Lock()
+	active := 0
+	for _, r := range m.runs {
+		if r.State != StateClosed {
+			active++
+		}
+	}
+	if active >= m.cfg.MaxConcurrent {
+		m.mu.Unlock()
+		return RunSnapshot{}, fmt.Errorf("%w: max concurrent headless runs (%d) reached", ErrConcurrencyLimit, m.cfg.MaxConcurrent)
+	}
+	m.mu.Unlock()
+
+	projectPath := wavebase.ExpandHomeDirSafe(req.ProjectPath)
+	sessionDir := wavebase.ExpandHomeDirSafe(req.SessionDir)
+
+	provider, err := m.cfg.ProviderResolver(req.Source)
+	if err != nil {
+		return RunSnapshot{}, err
+	}
+	opts := chat.StartOptions{
+		SessionID:    req.SessionID,
+		ProjectPath:  projectPath,
+		Provider:     req.Provider,
+		Model:        req.Model,
+		SessionDir:   sessionDir,
+		NoExtensions: req.NoExtensions,
+	}
+	session, _, sessionKey, err := m.cfg.ChatManager.Ensure(ctx, provider, opts)
+	if err != nil {
+		return RunSnapshot{}, err
+	}
+
+	// Best-effort state snapshot (1500ms): resolve the real session id and
+	// session file so the run is discoverable and re-attachable immediately.
+	sessionID := req.SessionID
+	sessionFile := ""
+	stateCtx, cancelState := context.WithTimeout(context.Background(), 1500*time.Millisecond)
+	if st, stErr := session.GetState(stateCtx); stErr == nil && st != nil {
+		if st.SessionID != "" {
+			sessionID = st.SessionID
+		}
+		sessionFile = st.SessionFile
+	}
+	cancelState()
+	if req.SessionID == "" && sessionID != "" {
+		// Fresh session: pi assigned its real id; promote the transient key so
+		// later requests (SSE follow, resume) find the live subprocess.
+		m.cfg.ChatManager.PromoteSession(provider.Source(), sessionKey, sessionID, session)
+		sessionKey = provider.Source() + "/" + sessionID
+	}
+	if sessionID != "" {
+		nowMS := m.now().UnixMilli()
+		summary := aisessions.SessionSummary{
+			Source:      provider.Source(),
+			ID:          sessionID,
+			Title:       runTitle(req),
+			TitleSource: "live",
+			ProjectPath: projectPath,
+			CreatedAt:   nowMS,
+			UpdatedAt:   nowMS,
+			FilePath:    sessionFile,
+		}
+		summary.Key = aisessions.StableKey(summary.Source, summary.ID, summary.FilePath)
+		m.cfg.RegisterLiveFn(summary)
+	}
+
+	runId := newRunId()
+	writer, err := newRunLogWriter(m.cfg.LogDir, runId)
+	if err != nil {
+		return RunSnapshot{}, err
+	}
+	nowMS := m.now().UnixMilli()
+	run := &agentRun{
+		RunID:       runId,
+		Source:      provider.Source(),
+		SessionID:   sessionID,
+		mgrKey:      sessionKey,
+		SessionFile: sessionFile,
+		ProjectPath: projectPath,
+		Provider:    req.Provider,
+		Model:       req.Model,
+		HeroID:      req.HeroID,
+		Requester:   req.Requester,
+		Title:       runTitle(req),
+		State:       StateQueued,
+		CreatedAt:   nowMS,
+		UpdatedAt:   nowMS,
+		turnTimeout: m.cfg.DefaultTimeout,
+		session:     session,
+		logWriter:   writer,
+		LogPath:     writer.Path(),
+	}
+	if req.Timeout > 0 {
+		run.turnTimeout = req.Timeout
+	}
+
+	m.mu.Lock()
+	m.runs[runId] = run
+	m.order = append(m.order, runId)
+	m.evictLocked()
+	m.mu.Unlock()
+
+	// Attach before the first prompt: the atomic replay + live handoff means
+	// no first-turn event can slip between subscription and dispatch.
+	replayed, _, unsub := session.Attach(0, func(evt chat.ChatEvent) {
+		m.handleEvent(run, evt)
+	})
+	m.mu.Lock()
+	run.unsub = unsub
+	run.StartedAt = m.now().UnixMilli()
+	run.UpdatedAt = run.StartedAt
+	m.startTurnTimerLocked(run)
+	snap, changed := m.transitionLocked(run, StateSending)
+	cb := m.onStateChange
+	m.mu.Unlock()
+	if changed && cb != nil {
+		cb(snap)
+	}
+
+	// A resumed session may have buffered history from earlier turns (Attach
+	// replays it); process it through the same consumer so the JSONL log and
+	// the state machine start from a consistent point before the new prompt.
+	// Fresh sessions replay nothing.
+	for _, evt := range replayed {
+		m.handleEvent(run, evt)
+	}
+
+	if err := session.PromptWithOptions(ctx, chat.PromptOptions{Message: req.Prompt}); err != nil {
+		m.mu.Lock()
+		m.stopTurnTimerLocked(run)
+		run.unsub = nil
+		run.Error = fmt.Sprintf("prompt rejected: %v", err)
+		run.EndedAt = m.now().UnixMilli()
+		run.UpdatedAt = run.EndedAt
+		snap, changed := m.transitionLocked(run, StateError)
+		m.wakeWaitersLocked(run)
+		cb := m.onStateChange
+		m.mu.Unlock()
+		unsub()
+		_ = writer.Close()
+		if changed && cb != nil {
+			cb(snap)
+		}
+		return snap, fmt.Errorf("prompt rejected: %w", err)
+	}
+
+	m.mu.Lock()
+	fresh := run.snapshotLocked()
+	m.mu.Unlock()
+	return fresh, nil
+}
+
+// handleEvent consumes one mapped chat event for a run: it appends to the
+// JSONL log, updates the snapshot fields, drives the state machine, and wakes
+// Wait callers on turn boundaries. It runs on the session's event goroutine.
+func (m *Manager) handleEvent(run *agentRun, evt chat.ChatEvent) {
+	if w := run.logWriter; w != nil {
+		_ = w.Append(evt)
+	}
+	m.mu.Lock()
+	run.LastSeq = evt.Seq
+	run.UpdatedAt = m.now().UnixMilli()
+	var snap RunSnapshot
+	var changed bool
+	switch evt.Type {
+	case chat.ThreadStart, chat.TurnStart:
+		if evt.Type == chat.TurnStart {
+			run.TurnCount++
+			run.LastAssistantText = ""
+		}
+		run.Phase = PhaseThinking
+		snap, changed = m.transitionLocked(run, StateStreaming)
+	case chat.ThinkingDelta:
+		run.Phase = PhaseThinking
+		snap, changed = m.transitionLocked(run, StateStreaming)
+	case chat.ToolCallStart, chat.ToolCallUpdate:
+		run.Phase = PhaseTool
+		run.ToolName = evt.ToolName
+		snap, changed = m.transitionLocked(run, StateStreaming)
+	case chat.ToolCallEnd:
+		run.Phase = PhaseThinking
+		run.ToolName = ""
+		snap, changed = m.transitionLocked(run, StateStreaming)
+	case chat.AssistantDelta:
+		run.Phase = PhaseReply
+		run.LastAssistantText += evt.Text
+		if len(run.LastAssistantText) > MaxAssistantTextBytes {
+			run.LastAssistantText = run.LastAssistantText[len(run.LastAssistantText)-MaxAssistantTextBytes:]
+		}
+		snap, changed = m.transitionLocked(run, StateStreaming)
+	case chat.Usage:
+		if evt.Usage != nil {
+			u := *evt.Usage
+			run.Usage = &u
+		}
+	case chat.TurnEnd:
+		if evt.Usage != nil {
+			u := *evt.Usage
+			run.Usage = &u
+		}
+		m.stopTurnTimerLocked(run)
+		run.Phase = PhaseNone
+		run.ToolName = ""
+		run.EndedAt = run.UpdatedAt
+		if run.State != StateAborted && run.State != StateClosed {
+			snap, changed = m.transitionLocked(run, StateIdle)
+		}
+		m.wakeWaitersLocked(run)
+	case chat.TurnFailed:
+		m.stopTurnTimerLocked(run)
+		run.Phase = PhaseNone
+		run.ToolName = ""
+		run.EndedAt = run.UpdatedAt
+		if run.Error == "" {
+			run.Error = evt.Error
+		} else {
+			run.Error = run.Error + "; " + evt.Error
+		}
+		if sess := run.session; sess != nil {
+			run.StderrTail = sess.StderrTail()
+		}
+		if run.State != StateAborted && run.State != StateClosed {
+			snap, changed = m.transitionLocked(run, StateError)
+		}
+		m.wakeWaitersLocked(run)
+	}
+	cb := m.onStateChange
+	m.mu.Unlock()
+	if changed && cb != nil {
+		cb(snap)
+	}
+}
+
+// handleTimeout is the per-turn timer callback: record the timeout error and
+// ask the agent to stop. State settles when the agent's turn events arrive.
+func (m *Manager) handleTimeout(runId string) {
+	m.mu.Lock()
+	run := m.runs[runId]
+	if run == nil || run.State == StateClosed {
+		m.mu.Unlock()
+		return
+	}
+	run.Error = fmt.Sprintf("E_TIMEOUT: turn timed out after %s", run.turnTimeout)
+	run.UpdatedAt = m.now().UnixMilli()
+	sess := run.session
+	m.mu.Unlock()
+	if sess != nil {
+		_ = sess.Abort(context.Background())
+	}
+}
+
+// Send delivers another user message into an existing run. While a turn is
+// running, only steer/followUp are accepted (E_BUSY otherwise). From
+// idle/aborted/error it starts a fresh turn.
+func (m *Manager) Send(ctx context.Context, req SendRequest) (RunSnapshot, error) {
+	if strings.TrimSpace(req.Message) == "" {
+		return RunSnapshot{}, fmt.Errorf("%w: message is required", ErrUsage)
+	}
+	m.mu.Lock()
+	run := m.runs[req.RunID]
+	if run == nil {
+		m.mu.Unlock()
+		return RunSnapshot{}, fmt.Errorf("%w: run %q", ErrNotFound, req.RunID)
+	}
+	snap := run.snapshotLocked()
+	if run.State == StateClosed {
+		m.mu.Unlock()
+		return snap, fmt.Errorf("%w: run %q is closed", ErrInvalidState, req.RunID)
+	}
+	sess := run.session
+	if sess == nil || sess.State() == chat.StateClosed {
+		m.mu.Unlock()
+		return snap, fmt.Errorf("%w: underlying chat session is closed", ErrInvalidState)
+	}
+	switch run.State {
+	case StateSending, StateStreaming:
+		if req.StreamingBehavior == "" {
+			m.mu.Unlock()
+			return snap, fmt.Errorf("%w: a turn is already running; pass streamingBehavior steer/followUp to queue this message", ErrBusy)
+		}
+		m.mu.Unlock()
+		// steer/followUp: the running turn keeps its state and its timer.
+		if err := sess.PromptWithOptions(ctx, chat.PromptOptions{
+			Message:           req.Message,
+			StreamingBehavior: req.StreamingBehavior,
+		}); err != nil {
+			return snap, err
+		}
+		if fresh, ok := m.Get(req.RunID); ok {
+			return fresh, nil
+		}
+		return snap, nil
+	case StateIdle, StateAborted, StateError:
+		run.LastAssistantText = ""
+		run.Error = ""
+		if req.Timeout > 0 {
+			run.turnTimeout = req.Timeout
+		}
+		m.startTurnTimerLocked(run)
+		snap, changed := m.transitionLocked(run, StateSending)
+		cb := m.onStateChange
+		m.mu.Unlock()
+		if changed && cb != nil {
+			cb(snap)
+		}
+		if err := sess.PromptWithOptions(ctx, chat.PromptOptions{Message: req.Message}); err != nil {
+			m.mu.Lock()
+			m.stopTurnTimerLocked(run)
+			run.Error = fmt.Sprintf("prompt rejected: %v", err)
+			run.EndedAt = m.now().UnixMilli()
+			run.UpdatedAt = run.EndedAt
+			errSnap, changed := m.transitionLocked(run, StateError)
+			m.wakeWaitersLocked(run)
+			cb := m.onStateChange
+			m.mu.Unlock()
+			if changed && cb != nil {
+				cb(errSnap)
+			}
+			return errSnap, fmt.Errorf("prompt rejected: %w", err)
+		}
+		return m.getSnapshot(req.RunID), nil
+	default: // StateQueued: Start is still dispatching the first prompt.
+		m.mu.Unlock()
+		return snap, fmt.Errorf("%w: run is still starting", ErrBusy)
+	}
+}
+
+// Get returns the current snapshot of a run.
+func (m *Manager) Get(runId string) (RunSnapshot, bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	run, ok := m.runs[runId]
+	if !ok {
+		return RunSnapshot{}, false
+	}
+	return run.snapshotLocked(), true
+}
+
+// getSnapshot returns the snapshot of a run or the zero snapshot when
+// absent (internal convenience for paths that already validated existence).
+func (m *Manager) getSnapshot(runId string) RunSnapshot {
+	snap, _ := m.Get(runId)
+	return snap
+}
+
+// List returns snapshots newest first, filtered.
+func (m *Manager) List(filter ListFilter) []RunSnapshot {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	rtn := make([]RunSnapshot, 0, len(m.runs))
+	for i := len(m.order) - 1; i >= 0; i-- {
+		run := m.runs[m.order[i]]
+		if run == nil {
+			continue
+		}
+		if filter.Source != "" && run.Source != filter.Source {
+			continue
+		}
+		if filter.State != "" && run.State != filter.State {
+			continue
+		}
+		if filter.ActiveOnly && run.State == StateClosed {
+			continue
+		}
+		if filter.Limit > 0 && len(rtn) >= filter.Limit {
+			break
+		}
+		rtn = append(rtn, run.snapshotLocked())
+	}
+	return rtn
+}
+
+// FindBySession returns the newest run for an agent source+session id.
+func (m *Manager) FindBySession(source, sessionId string) (RunSnapshot, bool) {
+	if sessionId == "" {
+		return RunSnapshot{}, false
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for i := len(m.order) - 1; i >= 0; i-- {
+		run := m.runs[m.order[i]]
+		if run == nil {
+			continue
+		}
+		if run.Source == source && run.SessionID == sessionId {
+			return run.snapshotLocked(), true
+		}
+	}
+	return RunSnapshot{}, false
+}
+
+// Logs returns a run's events after sinceSeq. A live session answers from its
+// in-memory ring; if the ring overflowed (dropped) or the session is gone,
+// the on-disk JSONL log fills in (with dropped=true when data was lost).
+func (m *Manager) Logs(runId string, sinceSeq uint64, limit int) ([]chat.ChatEvent, bool, error) {
+	m.mu.Lock()
+	run := m.runs[runId]
+	if run == nil {
+		m.mu.Unlock()
+		return nil, false, fmt.Errorf("%w: run %q", ErrNotFound, runId)
+	}
+	sess := run.session
+	logPath := run.LogPath
+	m.mu.Unlock()
+
+	if sess != nil && sess.State() != chat.StateClosed {
+		replayed, dropped, _ := sess.Attach(sinceSeq, nil)
+		if !dropped {
+			return limitEvents(replayed, sinceSeq, limit), false, nil
+		}
+		if logPath != "" {
+			events, err := ReadLogEvents(logPath, sinceSeq, limit)
+			return events, true, err
+		}
+		return limitEvents(replayed, sinceSeq, limit), true, nil
+	}
+	events, err := ReadLogEvents(logPath, sinceSeq, limit)
+	return events, false, err
+}
+
+// limitEvents applies the ReadLogEvents limit rule to an in-memory slice.
+func limitEvents(events []chat.ChatEvent, sinceSeq uint64, limit int) []chat.ChatEvent {
+	if limit <= 0 || len(events) <= limit {
+		return events
+	}
+	if sinceSeq > 0 {
+		return events[:limit]
+	}
+	return events[len(events)-limit:]
+}
+
+// Abort interrupts a run's in-flight turn. It flips the run to aborted
+// immediately, asks the agent to stop, and schedules a grace watcher that
+// force-closes the run if the underlying session is still running after
+// AbortGrace (so an unresponsive agent can never leak a subprocess).
+func (m *Manager) Abort(ctx context.Context, runId string) (RunSnapshot, error) {
+	m.mu.Lock()
+	run := m.runs[runId]
+	if run == nil {
+		m.mu.Unlock()
+		return RunSnapshot{}, fmt.Errorf("%w: run %q", ErrNotFound, runId)
+	}
+	if run.State == StateClosed {
+		snap := run.snapshotLocked()
+		m.mu.Unlock()
+		return snap, nil
+	}
+	m.stopTurnTimerLocked(run)
+	sess := run.session
+	wasActive := isActiveRunState(run.State)
+	var snap RunSnapshot
+	var changed bool
+	if wasActive {
+		run.EndedAt = m.now().UnixMilli()
+		run.UpdatedAt = run.EndedAt
+		snap, changed = m.transitionLocked(run, StateAborted)
+		m.wakeWaitersLocked(run)
+	} else {
+		snap = run.snapshotLocked()
+	}
+	cb := m.onStateChange
+	m.mu.Unlock()
+	if changed && cb != nil {
+		cb(snap)
+	}
+
+	go m.abortGraceWatch(runId)
+	if sess != nil {
+		_ = sess.Abort(ctx)
+	}
+	return snap, nil
+}
+
+// abortGraceWatch force-closes a run whose session is still running after the
+// abort grace period.
+func (m *Manager) abortGraceWatch(runId string) {
+	timer := time.NewTimer(m.cfg.AbortGrace)
+	defer timer.Stop()
+	<-timer.C
+	m.mu.Lock()
+	run := m.runs[runId]
+	var sess *chat.Session
+	if run != nil {
+		sess = run.session
+	}
+	m.mu.Unlock()
+	if sess != nil && sess.State() == chat.StateRunning {
+		_, _ = m.Close(runId)
+	}
+}
+
+// Close tears a run down: stops the turn timer, unsubscribes from events,
+// closes the JSONL log, closes the underlying chat session (manager registry
+// + direct session close), and flips the run to closed. Idempotent.
+func (m *Manager) Close(runId string) (RunSnapshot, error) {
+	m.mu.Lock()
+	run := m.runs[runId]
+	if run == nil {
+		m.mu.Unlock()
+		return RunSnapshot{}, fmt.Errorf("%w: run %q", ErrNotFound, runId)
+	}
+	if run.State == StateClosed {
+		snap := run.snapshotLocked()
+		m.mu.Unlock()
+		return snap, nil
+	}
+	m.stopTurnTimerLocked(run)
+	unsub := run.unsub
+	run.unsub = nil
+	writer := run.logWriter
+	sess := run.session
+	mgrKey := run.mgrKey
+	if run.EndedAt == 0 {
+		run.EndedAt = m.now().UnixMilli()
+	}
+	run.UpdatedAt = run.EndedAt
+	snap, changed := m.transitionLocked(run, StateClosed)
+	m.wakeWaitersLocked(run)
+	cb := m.onStateChange
+	m.mu.Unlock()
+
+	if changed && cb != nil {
+		cb(snap)
+	}
+	if unsub != nil {
+		unsub()
+	}
+	if writer != nil {
+		_ = writer.Close()
+	}
+	if mgrKey != "" {
+		if source, id, ok := strings.Cut(mgrKey, "/"); ok {
+			m.cfg.ChatManager.Close(source, id)
+		}
+	}
+	if sess != nil {
+		_ = sess.Close()
+	}
+	return snap, nil
+}
+
+// Wait blocks until the run leaves the active states (queued/sending/
+// streaming) — i.e. the current turn ended (idle/aborted/error/closed) — or
+// ctx is cancelled.
+func (m *Manager) Wait(ctx context.Context, runId string) (RunSnapshot, error) {
+	for {
+		m.mu.Lock()
+		run, ok := m.runs[runId]
+		if !ok {
+			m.mu.Unlock()
+			return RunSnapshot{}, fmt.Errorf("%w: run %q", ErrNotFound, runId)
+		}
+		if !isActiveRunState(run.State) {
+			snap := run.snapshotLocked()
+			m.mu.Unlock()
+			return snap, nil
+		}
+		ch := make(chan struct{})
+		run.waiters = append(run.waiters, ch)
+		m.mu.Unlock()
+
+		select {
+		case <-ch:
+		case <-ctx.Done():
+			m.mu.Lock()
+			if r := m.runs[runId]; r != nil {
+				for i, w := range r.waiters {
+					if w == ch {
+						r.waiters = append(r.waiters[:i], r.waiters[i+1:]...)
+						break
+					}
+				}
+			}
+			var snap RunSnapshot
+			if r := m.runs[runId]; r != nil {
+				snap = r.snapshotLocked()
+			}
+			m.mu.Unlock()
+			return snap, ctx.Err()
+		}
+	}
+}
+
+// transitionLocked applies a state machine edge and returns the snapshot iff
+// the state actually changed. Callers must hold m.mu.
+func (m *Manager) transitionLocked(run *agentRun, to RunState) (RunSnapshot, bool) {
+	if run.State == to || !CanTransition(run.State, to) {
+		return RunSnapshot{}, false
+	}
+	run.PrevState = run.State
+	run.State = to
+	run.UpdatedAt = m.now().UnixMilli()
+	return run.snapshotLocked(), true
+}
+
+func (m *Manager) wakeWaitersLocked(run *agentRun) {
+	for _, ch := range run.waiters {
+		close(ch)
+	}
+	run.waiters = nil
+}
+
+func (m *Manager) stopTurnTimerLocked(run *agentRun) {
+	if run.timeoutTimer != nil {
+		run.timeoutTimer.Stop()
+		run.timeoutTimer = nil
+	}
+}
+
+func (m *Manager) startTurnTimerLocked(run *agentRun) {
+	m.stopTurnTimerLocked(run)
+	run.timeoutTimer = time.AfterFunc(run.turnTimeout, func() {
+		m.handleTimeout(run.RunID)
+	})
+}
+
+// evictLocked drops the oldest closed runs once the record count exceeds
+// DefaultMaxRecords. Active runs are never evicted.
+func (m *Manager) evictLocked() {
+	for len(m.order) > DefaultMaxRecords {
+		evicted := false
+		for i, runId := range m.order {
+			if r := m.runs[runId]; r != nil && r.State == StateClosed {
+				delete(m.runs, runId)
+				m.order = append(m.order[:i], m.order[i+1:]...)
+				evicted = true
+				break
+			}
+		}
+		if !evicted {
+			break
+		}
+	}
+}
+
+func isActiveRunState(s RunState) bool {
+	return s == StateQueued || s == StateSending || s == StateStreaming
+}
+
+// snapshotLocked builds the read-only view of a run. Callers must hold m.mu.
+func (r *agentRun) snapshotLocked() RunSnapshot {
+	var usage *chat.ChatUsage
+	if r.Usage != nil {
+		u := *r.Usage
+		usage = &u
+	}
+	return RunSnapshot{
+		RunID:             r.RunID,
+		Source:            r.Source,
+		SessionID:         r.SessionID,
+		SessionFile:       r.SessionFile,
+		ProjectPath:       r.ProjectPath,
+		Provider:          r.Provider,
+		Model:             r.Model,
+		HeroID:            r.HeroID,
+		Requester:         r.Requester,
+		Title:             r.Title,
+		State:             r.State,
+		PrevState:         r.PrevState,
+		Phase:             r.Phase,
+		ToolName:          r.ToolName,
+		TurnCount:         r.TurnCount,
+		LastSeq:           r.LastSeq,
+		LastAssistantText: r.LastAssistantText,
+		Error:             r.Error,
+		StderrTail:        r.StderrTail,
+		LogPath:           r.LogPath,
+		Usage:             usage,
+		CreatedAt:         r.CreatedAt,
+		UpdatedAt:         r.UpdatedAt,
+		StartedAt:         r.StartedAt,
+		EndedAt:           r.EndedAt,
+	}
+}
