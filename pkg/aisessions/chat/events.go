@@ -78,6 +78,9 @@ type ChatEvent struct {
 	// ask_user permission request
 	AskUserID   string         `json:"askUserId,omitempty"`
 	AskUserBody map[string]any `json:"askUserBody,omitempty"`
+	// Per-session sequence number assigned by Session.publish (starts at 1).
+	// Lets SSE followers resume exactly where they left off (Attach/sinceSeq).
+	Seq uint64 `json:"seq,omitempty"`
 }
 
 // Capabilities advertises what the adapter can do. The GUI hides unsupported

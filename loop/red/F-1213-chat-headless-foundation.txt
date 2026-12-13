@@ -1,0 +1,15 @@
+=== 红证 C1: go test ./pkg/aisessions/chat/ -run TestHeadlessFoundation_RedProof -count=1 ===
+# github.com/wavetermdev/waveterm/pkg/aisessions/chat [github.com/wavetermdev/waveterm/pkg/aisessions/chat.test]
+pkg\aisessions\chat\redproof_tmp_test.go:24:10: evt.Seq undefined (type ChatEvent has no field or method Seq)
+pkg\aisessions\chat\redproof_tmp_test.go:26:14: s.Attach undefined (type *Session has no field or method Attach)
+pkg\aisessions\chat\redproof_tmp_test.go:27:8: s.StderrTail undefined (type *Session has no field or method StderrTail)
+FAIL	github.com/wavetermdev/waveterm/pkg/aisessions/chat [build failed]
+FAIL
+
+=== 红证 C2: go test ./pkg/service/aisessionsservice/ -run TestChatStreamHandler_RedProof -count=1 ===
+# github.com/wavetermdev/waveterm/pkg/service/aisessionsservice [github.com/wavetermdev/waveterm/pkg/service/aisessionsservice.test]
+pkg\service\aisessionsservice\redproof_tmp_test.go:7:10: req.Follow undefined (type AISessionsChatRequest has no field or method Follow)
+pkg\service\aisessionsservice\redproof_tmp_test.go:8:10: req.SinceSeq undefined (type AISessionsChatRequest has no field or method SinceSeq)
+pkg\service\aisessionsservice\redproof_tmp_test.go:9:10: req.DetachOnDisconnect undefined (type AISessionsChatRequest has no field or method DetachOnDisconnect)
+FAIL	github.com/wavetermdev/waveterm/pkg/service/aisessionsservice [build failed]
+FAIL

@@ -1,4 +1,15 @@
-# HANDOFF — 接手必读（2026-12-12 更新）
+# HANDOFF — 接手必读（2026-12-13 更新）
+
+## 2026-12-13：`F-1213-chat-headless-foundation` 已提交（无头 Agent 底座 Pack 1，prove 4/4 全绿）
+
+> 总设计：`design/plans/agent-headless-runtime-2026-12-13.md`（D1–D5 已确认；5 包路线，本包 = Pack 1）。
+
+- **落地**：
+  - `pkg/aisessions/chat/manager.go`：`NewManagerWithIdle` + 可注入时钟 `nowFn`；`sweepOnce()` 跳过 `StateRunning`/`StateStarting`（防静默长工具被误杀），仅回收 `StateClosed` 或超时的 `StateIdle` 并清理对应 alias。
+  - `pkg/aisessions/chat/{events.go,session.go}`：`ChatEvent.Seq` 单调序列号；有界事件环形缓冲（`DefaultEventBufferCap=512`）+ `Attach(sinceSeq, cb)` 同锁原子「回放 + 订阅」（零丢零重 + 溢出 `dropped` 标记）；`NewSession` 自动挂 `StderrPipe` 有界尾部捕获（`DefaultStderrCap=16KiB`、`StderrTail()`），进程异常退出附带 stderr 尾部进 `TurnFailed.Error`；新增 `NewSessionWithIO` 供无子进程单测/传输层复用。
+  - `pkg/service/aisessionsservice/chatsse.go`：`AISessionsChatRequest` 新增向后兼容可选字段 `follow` / `sinceSeq` / `detachOnDisconnect`；`follow=true` 仅挂载已存活会话（绝不 spawn、断连绝不 Abort）；`detachOnDisconnect=true` 断连保留轮次继续跑；默认 `false` 保持原 GUI 断开即 Abort 行为零回归。
+- **判据 prove 4/4 全绿**：`TestHeadlessFoundation`（2.1s）/ `pkg/aisessions/chat` 全包含真实 pi 集成（43.9s）/ `TestChatStreamHandler_`（12.7s）/ `go vet` 全绿；GitNexus `detect-changes`（medium，4 条 `AISessionsChatStreamHandler` 流）。
+- **G7 待 nita**：Pack 1 为纯后端底座，待 Pack 2 (`pkg/agentrun`) + Pack 3 (`wsh agent run` CLI/RPC + `sessionwatch`) 合体后统一做端到端真机验收。
 
 ## 2026-12-12：`N-1211-sessionwatch-self-wake-guard` 已提交（commit `c320070ab`，判据 3/3 全绿）
 

@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"strings"
 	"sync"
 	"time"
 )
@@ -23,6 +24,19 @@ const (
 	StateRunning  SessionState = "running" // a turn is in flight
 	StateClosed   SessionState = "closed"
 )
+
+// DefaultEventBufferCap bounds the per-session event replay ring: the last
+// DefaultEventBufferCap published ChatEvents stay available for SSE followers
+// reconnecting with a sinceSeq cursor.
+const DefaultEventBufferCap = 512
+
+// DefaultStderrCap bounds how many bytes of agent-subprocess stderr the
+// session keeps in its tail buffer (the "last words" of a crashed agent).
+const DefaultStderrCap = 16 * 1024
+
+// stderrTailInErrorLimit bounds how much of the stderr tail is embedded in a
+// TurnFailed error message (the full bounded tail stays in StderrTail()).
+const stderrTailInErrorLimit = 1024
 
 // SessionStateInfo is the subset of the agent get_state payload the GUI shows.
 type SessionStateInfo struct {
@@ -57,6 +71,20 @@ type Session struct {
 	mu     sync.Mutex
 	subs   []*eventSub
 	closed bool
+
+	// Event replay ring (guarded by mu): seq-numbered bounded buffer of the
+	// most recent published events plus the next sequence number. New
+	// subscribers use Attach(sinceSeq) for an atomic replay + live handoff.
+	nextSeq     uint64
+	eventBufCap int
+	eventBuf    []ChatEvent
+
+	// Bounded stderr tail (guarded by stderrMu): the last DefaultStderrCap
+	// bytes the agent subprocess wrote to stderr. Kept independent of mu so
+	// the drain goroutine never contends with event publishing.
+	stderrMu   sync.Mutex
+	stderrTail []byte
+
 	turnMu sync.Mutex // serializes prompt submission per session
 	active bool       // a turn is currently running
 
@@ -90,16 +118,28 @@ func NewSession(source string, opts StartOptions, cmd *exec.Cmd) (*Session, erro
 	if err != nil {
 		return nil, err
 	}
+	// Capture stderr when the caller hasn't wired it: a crashing agent's
+	// last words are the only diagnostic a headless run will ever get.
+	var stderrPipe io.ReadCloser
+	if cmd.Stderr == nil {
+		if p, pipeErr := cmd.StderrPipe(); pipeErr == nil {
+			stderrPipe = p
+		}
+	}
 	if err := cmd.Start(); err != nil {
 		return nil, fmt.Errorf("spawn %s: %w", source, err)
 	}
 	s := &Session{
-		source:   source,
-		opts:     opts,
-		state:    StateStarting,
-		lastUsed: time.Now(),
-		cmd:      cmd,
-		stdin:    stdin,
+		source:      source,
+		opts:        opts,
+		state:       StateStarting,
+		lastUsed:    time.Now(),
+		cmd:         cmd,
+		stdin:       stdin,
+		eventBufCap: DefaultEventBufferCap,
+	}
+	if stderrPipe != nil {
+		go s.drainStderr(stderrPipe)
 	}
 	// One mapper instance per session so turn/usage state survives across events.
 	pm := &piMapper{session: s}
@@ -114,6 +154,33 @@ func NewSession(source string, opts StartOptions, cmd *exec.Cmd) (*Session, erro
 	})
 	s.setState(StateIdle)
 	return s, nil
+}
+
+// NewSessionWithIO builds a Session around an in-process JSONL-RPC transport
+// (arbitrary io streams) instead of a spawned subprocess. Tests and future
+// headless transports use it to drive the full session/publish/Attach
+// pipeline without an exec.Cmd; there is no stderr capture and no process
+// kill on Close (the caller owns the streams' lifecycle).
+func NewSessionWithIO(source string, opts StartOptions, stdin io.WriteCloser, stdout io.Reader) *Session {
+	s := &Session{
+		source:      source,
+		opts:        opts,
+		state:       StateIdle,
+		lastUsed:    time.Now(),
+		stdin:       stdin,
+		eventBufCap: DefaultEventBufferCap,
+	}
+	pm := &piMapper{session: s}
+	s.mapper = pm.mapEvent
+	s.rpc = NewJsonlRpcProcess(stdin, stdout, func(err error) {
+		s.handleProcessExit(err)
+	})
+	s.rpc.OnEvent(func(evt RpcEvent) {
+		if cevt := s.mapEvent(evt); cevt != nil {
+			s.publish(*cevt)
+		}
+	})
+	return s
 }
 
 // Source returns the agent source ("pi", ...).
@@ -148,29 +215,130 @@ func (s *Session) LastUsed() time.Time {
 // OnEvent subscribes to mapped ChatEvents. Returns an unsubscribe function.
 func (s *Session) OnEvent(cb func(ChatEvent)) func() {
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	sub := &eventSub{cb: cb}
 	s.subs = append(s.subs, sub)
-	return func() {
-		s.mu.Lock()
-		defer s.mu.Unlock()
-		for i := range s.subs {
-			if s.subs[i] == sub {
-				s.subs = append(s.subs[:i], s.subs[i+1:]...)
-				break
-			}
+	s.mu.Unlock()
+	return func() { s.unsubscribe(sub) }
+}
+
+func (s *Session) unsubscribe(sub *eventSub) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i := range s.subs {
+		if s.subs[i] == sub {
+			s.subs = append(s.subs[:i], s.subs[i+1:]...)
+			return
 		}
 	}
 }
 
 func (s *Session) publish(evt ChatEvent) {
 	s.mu.Lock()
+	s.nextSeq++
+	evt.Seq = s.nextSeq
+	capN := s.eventBufCap
+	if capN <= 0 {
+		capN = DefaultEventBufferCap
+	}
+	s.eventBuf = append(s.eventBuf, evt)
+	if n := len(s.eventBuf); n > capN {
+		// Keep the most recent capN events; compact to the front of the
+		// backing array so long-lived sessions don't grow memory unboundedly.
+		keep := copy(s.eventBuf, s.eventBuf[n-capN:])
+		s.eventBuf = s.eventBuf[:keep]
+	}
+	s.lastUsed = time.Now()
 	subs := make([]*eventSub, len(s.subs))
 	copy(subs, s.subs)
-	s.lastUsed = time.Now()
 	s.mu.Unlock()
 	for _, sub := range subs {
 		sub.cb(evt)
+	}
+}
+
+// Attach atomically combines a replay of buffered events with a live
+// subscription: in one s.mu critical section it snapshots every buffered
+// event with Seq > sinceSeq, determines whether older events were already
+// evicted from the ring (dropped), and registers cb. The guarantee is that
+// replayed + live never miss and never duplicate an event: every event
+// published after Attach returns is delivered via cb, and everything up to
+// then with Seq > sinceSeq is in replayed. cb == nil yields a replay-only
+// call with a no-op unsubscribe.
+func (s *Session) Attach(sinceSeq uint64, cb func(ChatEvent)) (replayed []ChatEvent, dropped bool, unsub func()) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if sinceSeq > 0 {
+		if len(s.eventBuf) == 0 {
+			// Nothing buffered: if events existed after sinceSeq they were lost.
+			dropped = s.nextSeq > sinceSeq
+		} else if s.eventBuf[0].Seq > sinceSeq+1 {
+			// The ring no longer holds the event right after sinceSeq.
+			dropped = true
+		}
+	}
+	for i := range s.eventBuf {
+		if s.eventBuf[i].Seq > sinceSeq {
+			replayed = append(replayed, s.eventBuf[i])
+		}
+	}
+	if cb == nil {
+		return replayed, dropped, func() {}
+	}
+	sub := &eventSub{cb: cb}
+	s.subs = append(s.subs, sub)
+	return replayed, dropped, func() { s.unsubscribe(sub) }
+}
+
+// LastSeq returns the sequence number of the most recent published event (0
+// if none yet).
+func (s *Session) LastSeq() uint64 {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.nextSeq
+}
+
+// EventBufferCap returns the effective event ring capacity.
+func (s *Session) EventBufferCap() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.eventBufCap <= 0 {
+		return DefaultEventBufferCap
+	}
+	return s.eventBufCap
+}
+
+// StderrTail returns the captured stderr tail of the agent subprocess
+// (bounded to DefaultStderrCap bytes; empty when nothing was captured).
+func (s *Session) StderrTail() string {
+	s.stderrMu.Lock()
+	defer s.stderrMu.Unlock()
+	return string(s.stderrTail)
+}
+
+// drainStderr continuously reads the process stderr pipe into the bounded
+// tail buffer until EOF. Runs on its own goroutine from NewSession.
+func (s *Session) drainStderr(r io.Reader) {
+	buf := make([]byte, 4096)
+	for {
+		n, err := r.Read(buf)
+		if n > 0 {
+			s.appendStderrTail(buf[:n])
+		}
+		if err != nil {
+			return
+		}
+	}
+}
+
+// appendStderrTail adds p to the bounded tail buffer, keeping at most
+// DefaultStderrCap bytes of the most recent output.
+func (s *Session) appendStderrTail(p []byte) {
+	s.stderrMu.Lock()
+	defer s.stderrMu.Unlock()
+	s.stderrTail = append(s.stderrTail, p...)
+	if excess := len(s.stderrTail) - DefaultStderrCap; excess > 0 {
+		n := copy(s.stderrTail, s.stderrTail[excess:])
+		s.stderrTail = s.stderrTail[:n]
 	}
 }
 
@@ -403,6 +571,12 @@ func (s *Session) handleProcessExit(err error) {
 		msg := "agent process exited"
 		if err != nil {
 			msg = fmt.Sprintf("agent process exited: %v", err)
+		}
+		if tail := strings.TrimSpace(s.StderrTail()); tail != "" {
+			if len(tail) > stderrTailInErrorLimit {
+				tail = tail[len(tail)-stderrTailInErrorLimit:]
+			}
+			msg = fmt.Sprintf("%s (stderr: %s)", msg, tail)
 		}
 		s.publish(ChatEvent{Type: TurnFailed, Error: msg})
 	}

@@ -32,6 +32,9 @@ type Manager struct {
 	aliases  map[string]string
 	idle     time.Duration
 	started  bool
+	// nowFn allows tests to inject a deterministic clock for the sweeper.
+	// nil means time.Now.
+	nowFn func() time.Time
 }
 
 // defaultManager is the app-wide GUI chat registry. The service layer started
@@ -45,10 +48,19 @@ func DefaultManager() *Manager { return defaultManager }
 
 // NewManager builds a Manager with the default idle timeout.
 func NewManager() *Manager {
+	return NewManagerWithIdle(DefaultIdleTimeout)
+}
+
+// NewManagerWithIdle builds a Manager with a custom idle timeout (tests /
+// tuning). idle <= 0 falls back to DefaultIdleTimeout.
+func NewManagerWithIdle(idle time.Duration) *Manager {
+	if idle <= 0 {
+		idle = DefaultIdleTimeout
+	}
 	return &Manager{
 		sessions: map[string]*Session{},
 		aliases:  map[string]string{},
-		idle:     DefaultIdleTimeout,
+		idle:     idle,
 	}
 }
 
@@ -235,14 +247,46 @@ func (m *Manager) sweepLoop() {
 	}
 }
 
+// now returns the manager clock (injectable via nowFn for deterministic tests).
+func (m *Manager) now() time.Time {
+	if m.nowFn == nil {
+		return time.Now()
+	}
+	return m.nowFn()
+}
+
+// sweepOnce reclaims dead sessions immediately and idle sessions past the
+// idle timeout. Sessions with a turn in flight (StateRunning) or still
+// booting (StateStarting) are never reaped, no matter how stale their
+// LastUsed is — killing a running agent subprocess would orphan real work.
 func (m *Manager) sweepOnce() {
-	now := time.Now()
+	now := m.now()
 	m.mu.Lock()
 	var toClose []*Session
 	for key, s := range m.sessions {
-		if s.State() == StateClosed || now.Sub(s.LastUsed()) > m.idle {
-			toClose = append(toClose, s)
+		if s == nil {
 			delete(m.sessions, key)
+			continue
+		}
+		switch s.State() {
+		case StateClosed:
+			// Already dead: drop the registry entry immediately.
+		case StateRunning, StateStarting:
+			// Never reap an in-flight/booting session.
+			continue
+		default:
+			// StateIdle: reclaim only past the idle timeout.
+			if now.Sub(s.LastUsed()) <= m.idle {
+				continue
+			}
+		}
+		toClose = append(toClose, s)
+		delete(m.sessions, key)
+		// Clean aliases that pointed at the removed key.
+		for alias, target := range m.aliases {
+			if target == key {
+				delete(m.aliases, alias)
+			}
 		}
 	}
 	m.mu.Unlock()

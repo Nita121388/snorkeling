@@ -1,0 +1,17 @@
+{
+  "g2": {
+    "redProof": "loop/red/F-1213-chat-headless-foundation.txt",
+    "at": "2026-12-13T07:15:06Z"
+  },
+  "g5": {
+    "ok": true,
+    "executedAt": "2026-12-13T07:15:07Z",
+    "by": "antigravity"
+  },
+  "g1": {
+    "at": "2026-12-13T07:20:24Z",
+    "by": "nita",
+    "verdict": "confirmed",
+    "prdHash": "0d744fdf7cf8"
+  }
+}

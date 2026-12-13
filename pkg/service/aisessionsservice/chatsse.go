@@ -85,6 +85,12 @@ type AISessionsChatRequest struct {
 	StreamingBehavior string       `json:"streamingBehavior,omitempty"` // steer/followUp when a turn is running
 	NoExtensions      bool         `json:"noExtensions,omitempty"`      // suppress agent extensions
 	Command           *ChatCommand `json:"command,omitempty"`           // control call (no prompt)
+	// Follow switches the endpoint to read-only "attach to an already-live
+	// session" mode: replay buffered events since SinceSeq, then stream live
+	// events. It never spawns a subprocess and never aborts on disconnect.
+	Follow             bool   `json:"follow,omitempty"`
+	SinceSeq           uint64 `json:"sinceSeq,omitempty"`
+	DetachOnDisconnect bool   `json:"detachOnDisconnect,omitempty"` // keep the turn running when the SSE client disconnects
 }
 
 type aiSessionsChatSourcesResponse struct {
@@ -128,6 +134,14 @@ func AISessionsChatStreamHandler(w http.ResponseWriter, r *http.Request) {
 	sseHandler := sse.MakeSSEHandlerCh(w, r.Context())
 	defer sseHandler.Close()
 	if err := sseHandler.SetupSSE(); err != nil {
+		return
+	}
+
+	// Follow mode: read-only mount on an existing live session. No spawn,
+	// no prompt, no abort on disconnect — the session keeps running for its
+	// current (possibly headless) owner.
+	if req.Follow {
+		handleChatFollowStream(sseHandler, r, req)
 		return
 	}
 
@@ -244,8 +258,87 @@ func AISessionsChatStreamHandler(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	case <-r.Context().Done():
-		// Client vanished mid-turn; stop the agent so it doesn't keep working.
-		_ = session.Abort(r.Context())
+		// Client vanished mid-turn. Default: stop the agent so it doesn't
+		// keep working for a view nobody is watching. Detach mode (headless
+		// callers) leaves the turn running instead.
+		if !req.DetachOnDisconnect {
+			_ = session.Abort(r.Context())
+		}
+	}
+}
+
+// writeChatSessionNotLive emits the terminal frame telling a follow-mode
+// client the requested session is not available for live attachment.
+func writeChatSessionNotLive(sseHandler *sse.SSEHandlerCh, req AISessionsChatRequest) {
+	_ = sseHandler.WriteJsonData(map[string]any{
+		"type":      "session_not_live",
+		"source":    req.Source,
+		"sessionId": req.SessionID,
+	})
+}
+
+// chatFollowEventChSize bounds the queue between the Attach callback and the
+// SSE writer goroutine. The callback must never write SSE directly: publish
+// invokes it on the rpc reader loop, and blocking there would stall event
+// delivery for every subscriber.
+const chatFollowEventChSize = 256
+
+// chatFollowClosePoll is how often the follow loop checks whether the session
+// died quietly (process exit without a closing event).
+const chatFollowClosePoll = 500 * time.Millisecond
+
+// handleChatFollowStream implements req.Follow: look up an existing live
+// session, replay buffered events after req.SinceSeq, then forward live
+// events until the client disconnects or the session closes. Never spawns a
+// subprocess and never calls session.Abort.
+func handleChatFollowStream(sseHandler *sse.SSEHandlerCh, r *http.Request, req AISessionsChatRequest) {
+	if req.SessionID == "" {
+		writeChatSessionNotLive(sseHandler, req)
+		return
+	}
+	session := chatManager.Get(req.Source, req.SessionID)
+	if session == nil || session.State() == chat.StateClosed {
+		writeChatSessionNotLive(sseHandler, req)
+		return
+	}
+	// Best-effort state snapshot (bounded so a wedged agent can't stall the
+	// stream from opening).
+	stateCtx, cancelState := context.WithTimeout(context.Background(), 1500*time.Millisecond)
+	if st, err := session.GetState(stateCtx); err == nil {
+		_ = sseHandler.WriteJsonData(map[string]any{"type": "session_state", "state": st})
+	}
+	cancelState()
+
+	evCh := make(chan chat.ChatEvent, chatFollowEventChSize)
+	done := make(chan struct{})
+	replayed, dropped, unsub := session.Attach(req.SinceSeq, func(evt chat.ChatEvent) {
+		select {
+		case evCh <- evt:
+		case <-done:
+		}
+	})
+	defer close(done)
+	defer unsub()
+	if dropped {
+		_ = sseHandler.WriteJsonData(chat.ChatEvent{Type: chat.SystemNotice, Notice: "earlier events truncated"})
+	}
+	for i := range replayed {
+		_ = sseHandler.WriteJsonData(replayed[i])
+	}
+	closeTicker := time.NewTicker(chatFollowClosePoll)
+	defer closeTicker.Stop()
+	for {
+		select {
+		case evt := <-evCh:
+			_ = sseHandler.WriteJsonData(evt)
+		case <-r.Context().Done():
+			// Client went away: drop the stream, keep the session alive.
+			return
+		case <-closeTicker.C:
+			if session.State() == chat.StateClosed {
+				return
+			}
+		}
 	}
 }
 
