@@ -1244,6 +1244,118 @@ ok("链抽屉底部有导出交接包/审计报告两个入口", bN.h && bN.r, J
 await p.keyboard.press("Escape"); await p.waitForTimeout(150);
 await p.click("#ereset"); await p.waitForTimeout(200);
 
+console.log("\n[36] R12-B1：渲染门控 + 链校验增量化 + flash 自动清除");
+// ① solo 模式下隐藏投影不重渲染（性能师 P1）：注入记录 → #etable 不变；切回 par 才出现
+await p.evaluate(() => { curType = "table"; renderAll(); });
+const g1 = await p.evaluate(() => {
+  const n0 = document.querySelectorAll("#etable tr").length;
+  RECORDS.push({ id: "zz9", name: "门控测试", type: "note", src: "steward", status: "pending", time: "12:00", date: "2026-12-13", rev: 1, tags: [], ai: false });
+  renderAll();
+  return { n0, n1: document.querySelectorAll("#etable tr").length, list: document.querySelector("#elist").textContent.includes("门控测试") };
+});
+ok("solo 下隐藏投影不重渲染（#etable 行数不变、#elist 不出新记录）", g1.n1 === g1.n0 && g1.list === false, JSON.stringify(g1));
+const g2 = await p.evaluate(() => { curType = "__par"; renderAll(); return document.querySelector("#etable").textContent.includes("门控测试"); });
+ok("切回并排才补渲染（新记录出现）", g2 === true, String(g2));
+await p.evaluate(() => { RECORDS.splice(RECORDS.findIndex(x => x.id === "zz9"), 1); curType = "table"; renderAll(); });
+// ② 链校验增量化：全量抓早期链外改；增量跳过已信任段；强制全验（openLedger 同款）抓到；还原后恢复
+const chk = await p.evaluate(() => {
+  const i = 1, snap = JSON.stringify(LEDGER[i]);
+  LEDGER[i].note = "链外改";
+  const full = verifyLedger();
+  const inc = chainCheck();          // 信任点已越过 i：增量不重复扫（渲染期只验新条目）
+  chainTrust.n = 0;                   // openLedger 同款：人要看了，重置信任点
+  const forced = chainCheck();
+  const o = JSON.parse(snap); Object.keys(LEDGER[i]).forEach(k => delete LEDGER[i][k]); Object.keys(o).forEach(k => LEDGER[i][k] = o[k]);
+  return { fullOk: full.ok, fullAt: full.at, incOk: inc.ok, forcedOk: forced.ok, backOk: verifyLedger().ok };
+});
+ok("全量校验抓早期链外改；增量跳过已信任段；重置信任点后抓到；还原恢复", chk.fullOk === false && chk.fullAt === 1 && chk.incOk === true && chk.forcedOk === false && chk.backOk === true, JSON.stringify(chk));
+// ③ flash 过期自动清除（性能师 P2：此前 .newflash 残留到下一次点击）
+await p.evaluate(() => { document.activeElement && document.activeElement.blur && document.activeElement.blur(); });
+await p.click("#eagent"); await p.waitForTimeout(1700);
+ok("flash 过期自动清除（不残留 .newflash）", await p.evaluate(() => document.querySelectorAll(".newflash").length === 0));
+// ④ 基线性能门（性能师判据 a/b）：8 条种子 renderAll < 30ms，投影容器 < 1200 节点（只数可见投影，不算隐藏的链抽屉残留）
+const pf = await p.evaluate(() => { const t0 = performance.now(); renderAll(); const ms = Math.round((performance.now() - t0) * 100) / 100; const box = curType === "__par" ? document.getElementById("eviews") : document.getElementById("evsolobody"); return { ms, nodes: box ? box.querySelectorAll("*").length : -1 }; });
+ok("renderAll 基线 < 30ms / 投影容器 < 1200 节点（8 条种子）", pf.ms < 30 && pf.nodes > 0 && pf.nodes < 1200, JSON.stringify(pf));
+await p.click("#ereset"); await p.waitForTimeout(200);
+
+console.log("\n[37] R12-B2：交接包可复核三件套 + 事故包 + 报告结论化");
+// ① manifest 可复核：entryFields（canon 顺序）+ hashAlgo + derivedFields（不进哈希的清单）
+const h = await p.evaluate(() => { const h = buildHandover(); return h ? {
+  ef: h.manifest.entryFields, alg: h.manifest.hashAlgo, dFields: h.manifest.derivedFields,
+  verifyN: h.manifest.verify.n, verifyHead: !!h.manifest.verify.head, by: h.manifest.exportedBy } : null; });
+ok("entryFields 公开 canon 顺序（17 字段含 dedupeKey）——外部可重算", !!h && h.ef.length === 17 && h.ef.indexOf("dedupeKey") === 16, JSON.stringify(h && { n: h.ef.length }));
+ok("hashAlgo 声明算法 + derivedFields 声明不进哈希的派生字段", !!h && /cyrb128/.test(h.alg) && /at\/d/.test(h.dFields) && /rev/.test(h.dFields), h && h.dFields.slice(0, 40));
+ok("verify 带 n/head，exportedBy 不缺", !!h && h.verifyN === h.ef.length || (h.verifyN > 0 && h.verifyHead && h.by), JSON.stringify(h && { n: h.verifyN, head: h.verifyHead, by: h.by }));
+// ② 快照锚盖三件（records/views/trust）
+const snap = await p.evaluate(() => { const h = buildHandover(); return { in: h.manifest.snapshotHash, calc: hash128(canonStr({ records: RECORDS, views: VIEWS, trust: TRUST })) }; });
+ok("snapshotHash 盖 records+views+trust 三件（views/trust 不再无锚）", snap.in === snap.calc, JSON.stringify(snap).slice(0, 60));
+// ③ 断链：正常导出拦、事故包可出、报告仍可出
+const inc0 = await p.evaluate(() => {
+  const i = 2, keep = LEDGER[i].note || "";
+  LEDGER[i].note = keep + "（链外改过）";
+  const blocked = buildHandover();
+  const incident = buildHandover({ incident: true });
+  const rep = buildReport();
+  const back = (() => { LEDGER[i].note = keep; return verifyLedger().ok; })();
+  return { blocked: blocked === null, mode: incident && incident.manifest.mode, ok: incident && incident.manifest.verify.ok, at: incident && incident.manifest.verify.at,
+    repHasBreak: /与链对不上/.test(rep), back };
+});
+ok("断链：正常导出拦 + 事故包 mode=incident + verify.at 指断点 + 报告如实说 + 还原恢复", inc0.blocked && inc0.mode === "incident" && inc0.ok === false && inc0.at === 2 && inc0.repHasBreak && inc0.back === true, JSON.stringify(inc0));
+// ④ 报告结论化：待批/被改过/回执失败计数 + 按日聚合 + 系统行标记 + 交叉引用
+const rep2 = await p.evaluate(() => buildReport());
+ok("报告有结论行（待批/被改过/回执失败/提议作废计数）", /结论/.test(rep2) && /待批 \d+ 条/.test(rep2) && /被改过 \d+ 次/.test(rep2), "");
+ok("报告按日聚合（日期×裁定×系统）+ 系统行带标记 + 交叉引用链首", /## 按日聚合/.test(rep2) && /其中裁定 \| 系统事件/.test(rep2) && /· 系统/.test(rep2), "");
+ok("报告头带导出时刻 + 链首（与交接包可互钉）", /导出时刻/.test(rep2) && /链首/.test(rep2), "");
+// ⑤ 断链时抽屉按钮换标签（不静默假装正常）
+const lab = await p.evaluate(() => {
+  const i = 2, keep = LEDGER[i].note || "";
+  LEDGER[i].note = keep + "（链外改过）";
+  openLedger(); renderLedger();
+  const broken = document.getElementById("eexphandover").textContent;
+  LEDGER[i].note = keep; closeLedger(); renderAll();
+  openLedger(); renderLedger();
+  const normal = document.getElementById("eexphandover").textContent;
+  closeLedger(); renderAll();
+  return { broken, normal };
+});
+ok("断链态抽屉按钮改为「导出事故包」，还原后恢复「导出交接包」", /事故包/.test(lab.broken) && /交接包/.test(lab.normal), JSON.stringify(lab));
+await p.click("#ereset"); await p.waitForTimeout(200);
+
+console.log("\n[38] R12-B3：文案收口（派发门四名统一 / 回执同词 / read 同词 / 裸码清零）");
+await p.click("#emode-data"); await p.waitForTimeout(120);
+await p.click("#ereset"); await p.waitForTimeout(200);
+await p.click('.vt[data-vt="table"]'); await p.waitForTimeout(120);
+// ① 数据档：批量按钮说「先看 N 条派发门」（原「权限门」）；全文无「权限门」
+await p.evaluate(() => { selectedIds = { r3: 1, r1: 1 }; renderAll(); });
+const ap = await p.evaluate(() => document.getElementById("ebulkapprove").textContent);
+ok("数据档批量按钮说「先看 N 条派发门」", /先看 \d+ 条派发门/.test(ap), ap);
+const uiTxt = await p.evaluate(() => ["egatebar", "eofferbar", "evsolobody", "eviews", "elist", "epending"].map(id => { const el = document.getElementById(id); return el ? el.textContent : ""; }).join(" ") + " " + (document.getElementById("ebulkapprove") || {}).textContent);
+ok("数据档渲染区无「权限门」与「gatebar」裸码", !uiTxt.includes("权限门") && !uiTxt.includes("gatebar"), uiTxt.slice(0, 50));
+await p.evaluate(() => { selectedIds = {}; renderAll(); });
+// ② 数据档决断卡：dgate 说「N 条派发门 + 顶部横幅」（原「卡住的 + gatebar」）
+await p.evaluate(() => { kbdRowId = null; paintKbd(); });
+await p.click("#estartdecide"); await p.waitForTimeout(300);
+const dg = await p.textContent("#edecidecard .dgate");
+ok("数据档 dgate 说「派发门」+「顶部横幅」", /\d+ 条派发门/.test(dg) && /顶部横幅/.test(dg), dg);
+await p.keyboard.press("Escape"); await p.waitForTimeout(200);
+// ③ 简单档：点「允许」回执说「已允许」（与按钮同词，不再「允许→已放行」）
+await p.click("#emode-simple"); await p.waitForTimeout(150);
+await p.click('#esimpseg button[data-sv="pending"]'); await p.waitForTimeout(150);
+await p.click('[data-act="authorize"]'); await p.waitForTimeout(300);
+ok("简单档回执与按钮同词（已允许，无「已放行」）", (await p.textContent("body")).includes("已允许") && !(await p.textContent("#evsolobody")).includes("已放行"), "");
+// ④ read 同词：状态列说「已看过」
+const rl = await p.evaluate(() => STATUS_LABEL.read);
+ok("STATUS_LABEL.read = 已看过（与 gate 动作同词）", rl === "已看过", rl);
+// ⑤ 重试按钮 title 说「没送到」（与正文同词）
+await p.click("#emode-data"); await p.waitForTimeout(150);
+await p.click("#ereset"); await p.waitForTimeout(200);
+await p.click("#emsg"); await p.waitForTimeout(100);
+await p.evaluate(() => { RECORDS.find(x => x._msg && x._msg.delivery).status = "done"; });
+await p.waitForTimeout(1700);
+const rt = await p.evaluate(() => { const b = document.querySelector("[data-retry]"); return b ? b.title : ""; });
+ok("重试按钮 title 说「没送到」（不再「没送达」）", /没送到/.test(rt) && !/没送达/.test(rt), rt);
+await p.click("#ereset"); await p.waitForTimeout(200);
+
 console.log(`\n${fails.length ? "❌ 失败 " + fails.length + " 项" : "✅ 全部通过"}`);
 if (fails.length) { fails.forEach((f) => console.log("   - " + f)); await b.close(); process.exit(1); }
 await b.close();

@@ -949,3 +949,83 @@ R2 三个实施 worker 全部 30 分钟超时，但**分块落盘纪律三次都
 - 回到 B2 前：`node snap.mjs --restore 35`
 - 回到 B1 前：`node snap.mjs --restore 34`
 - 回到 R10：`node snap.mjs --restore 34`
+
+## R12 · 三新角色审查（2026-12-13）
+
+**角色（并行三子代理，只读，原文见 `~/.pi/agent/sessions/--E--code-snorkeling--/subagent-artifacts/c435ba03*(性能) 与 701eaaa3*(文案) 与 b563f531*(审计)_reviewer_output.md`）**
+
+| 角色 | 立场 | 核心贡献 |
+|---|---|---|
+| 前端性能与渲染架构师 | 渲染成本/DOM/事件 | 事件模型健康（全 document 委托、无监听泄漏）；但 **renderAll 无条件渲染全部四投影**（隐藏容器也全量 innerHTML；每条记录 30-40 节点 ×3 份，500 条 ≈ 1.5-2 万节点）+ **renderLedger 每次全链重哈希**（每次点击成本 O(链长)，500 次交互后叠加）+ **viewRecords 每轮算 4 遍**；pointerdown 对一切点击生效无早退门；flash 定时器不重绘导致 .newflash 残留。实测：8 条 renderAll 5.7ms；300 条 96ms |
+| i18n 与文案一致性设计师 | 术语/人话层 | **gate 同概念四名**（派发门/权限门/卡住了/卡住的，且 L3637 dgate 数据档也说「卡住的」）；**简单档回执与按钮不同词**（按钮「允许」→ 回执「已放行」，receiptText 没过 actLabel）；**裸码泄露人话层**（「去 gatebar 处理」DOM id 直出；「N 个 agent」简单档英文）；「审计链/账本」双名；「没送达/没送到」两写法；read 三词（已读/已看过/已看过（不授权））；简单档模板只盖 3/8 类型；语气不齐（额度用尽无行动建议/开发者语言/死三元/空态双话术）。probe 有 ~50 处文案断言需逐条同步 |
+| 内部审计与合规读者 | 交接包/报告可用性 | **可复核性是空话**：manifest 无 canonEntry 字段顺序/无 hash 实现/无「哪些字段不进哈希」清单（at/d 派生、rev 不在哈希）→ 外部无法重算任何一条；**快照锚只盖 RECORDS**（views/trust 无锚）；**断链状态零出口**（交接包拒出、报告能出但无事故包模式）；报告**有流水无结论**（缺待批/改动次数/回执失败/提议作废计数与按日聚合）；**「谁」不可定位**（by 自由文本、无 deviceId/epoch、manifest.verify 只 {ok}）；报告无 exportedAt/head 交叉引用、系统行无徽标 |
+
+### 三方共识裂缝（R12 实施队列）
+
+| # | 问题 | 提出者 | 落点 |
+|---|---|---|---|
+| P1 | **渲染门控**：按 par.hidden/solo.hidden 跳过隐藏投影（立省 3/4 渲染量，零 probe 影响） | 性能 1 | B1 |
+| P1 | **verifyLedger 增量化**：链头缓存（trust{n,head}）+ 新条目增量校验；tamperState / 抽屉打开时全量重验 | 性能 2 | B1 |
+| P1 | **viewRecords 单轮复用**：renderAll 算一次传给四投影（参数可选，外部直调不变） | 性能 3 | B1 |
+| P2 | pointerdown 早退门（无活动 TTL 直接 return）+ backToScreen 仅有过期才全量重绘 + flash 定时器重绘清除 | 性能 4/5/6 | B1 |
+| P1 | **manifest 可复核三件套**：entryFields（canon 顺序）+ hashAlgo + derivedFields（at/d 由 ts 派生、rev 不在哈希）；snapshotHash 改盖 {records,views,trust} | 审计 1/2 | B2 |
+| P1 | **事故包模式**：buildHandover({incident:true})——断链时允许导出带 verify{ok:false,at,why}（审计员要的恰是事故证据）；报告同一门禁 | 审计 3 | B2 |
+| P1 | **报告结论化**：待批 N / 被改 M 次 / 回执失败 / 提议作废计数 + 按日聚合 + 系统行徽标 + exportedAt/head/snapshotHash 交叉引用 | 审计 4/5 | B2 |
+| P1 | **gate 四名收口**（数据档统一「权限门」，dgate 按 MODE 分支）+ **receiptText 走 actLabel**（简单档「允许↔已允许」同词）+ **去 gatebar 裸码** | 文案 1/2/3 | B3 |
+| P2 | 「审计链/账本」UI 层统一、「没送到」、read→「已看过」、简单档模板补全、额度用尽加行动建议、死三元/空态双话术 | 文案 4/5/6/7/8 | B3 |
+
+### 三方★设想归档（转 R13 候选）
+
+1. **真实规模虚拟化**（性能★）：500+ 条时按视口窗口渲染（当前结构 5000 条不可用）——原型阶段先记数字，不落地
+2. **报告即结论**（审计★）：除了计数，产出「审计意见」段（没发现问题/发现 N 处需关注）
+3. **术语表入库**（文案★）：把 ACT_LABEL/VIA_LABEL/STATUS_LABEL/简单档词表收进文末术语表，新增键必同步
+
+### R12 实施（2026-12-13）
+
+主 agent 亲自写，分三块独立 probe + snap（v039-v041）。审查节见上。
+
+### B1（v039）性能三连
+
+- **渲染门控**（性能师 P1）：renderAll 按 soloMode 分支——并排才算一次 viewRecords 供三投影共用；solo 模式跳过三投影（隐藏容器不再全量 innerHTML）。renderList/renderTable/renderBoard 改为可选参数（外部直调不变）。实测：300 条 renderAll 96ms → solo 38ms / par 74ms
+- **verifyLedger 增量化**（性能师 P1）：新增 `chainCheck()`（信任点 `chainTrust.n` 之后只验新条目）供徽标渲染；对外 `verifyLedger()` 仍全量（probe/导出/演示不走捷径）；`openLedger` 重置信任点强制全验；tamperState 可疑态全量重验
+- **viewRecords 单轮复用**（性能师 P1）：三投影同一过滤+排序结果（O(4N log N) → O(N log N)）
+- **pointerdown 早退门**（性能师 P2）：无活动 TTL（无 pendingOffers 且无 voicePending）直接 return，不为每次点击付两 bar 重渲染
+- **backToScreen 条件重绘**（性能师 P2）：回屏仅有过期才 renderAll，否则只刷两横条（probe [34] 回屏对账断言不受影响——有过期才通知）
+- **flash 自动清除**（性能师 P2）：四处 `setTimeout(flashId=null)` 改为带守卫（`flashId === rec.id` 才清）+ 清除后重绘——.newflash 不再残留、快速连点不再互吞
+- probe [36] 5 项（含基线性能门：8 条 renderAll < 30ms / 投影容器 < 1200 节点）
+
+### B2（v040）交接包可复核 + 事故包 + 报告结论化
+
+- **manifest 可复核三件套**（审计师 P1）：`entryFields`（canon 顺序 17 字段，外部可重算 hash）+ `hashAlgo`（算法声明）+ `derivedFields`（at/d 由 ts 派生不进哈希、记录级字段不在条目哈希）——「有意者可重算」不再只对持有源码的人成立
+- **快照锚盖三件**（审计师 P1）：`snapshotHash = hash128(canonStr({records, views, trust}))`——views/trust 不再无锚
+- **事故包**（审计师 P1）：`buildHandover({incident:true})`——断链不再零出口：mode=incident、verify{ok:false, at, why, head, n}；抽屉按钮随断链态切换「📦 导出事故包」（点击自动走 incident 路径）；报告始终允许导出事故证据。manifest 新增 exportedBy / verify{head,n}
+- **报告结论化**（审计师 P1/5）：结论行（待批 N · 被改过 M 次 · 回执失败 · 提议作废）+ 按日聚合表（日期×裁定×系统）+ 系统行带「· 系统」标记 + 头部交叉引用（导出时刻 + 链首 head）
+- probe [37] 9 项
+
+### B3（v041）文案收口
+
+- **gate 四名统一**（文案师 P1）：数据档统一「派发门」（批量按钮/notify/决断卡 dgate）；简单档保留人话「卡住了」；dgate/无决断提示按 MODE 分支；「决断完去 gatebar 处理」→「去顶部横幅处理」（DOM id 裸码清零）；顺手清死三元（`(MODE==="simple" ? "先看 " : "先看 ")`）
+- **回执与按钮同词**（文案师 P1）：`receiptText` 按 MODE 分支——简单档 authorize/goto→「已允许」、seen/dismiss→「没允许」（与 ACT_SIMPLE_LABEL 允许/不允许同词）；数据档保持「已放行/没放行」
+- **read 三词收口**（文案师 P2）：`STATUS_LABEL.read` 「已读」→「已看过」
+- **UI 层术语统一**：「账本」→「审计链」（交接包 notify/按钮 title；「账本」只留在 manifest 术语）；「没送达」→「没送到」；脸墙空态「都做完了」→「都处理完了」；额度 tooltip 补行动建议（点 +3 可加额）
+- probe [38] 6 项；probe 同步：无（[11] 简单档「1 条卡住的」与 [21] 数据档「已放行」原本就对——MODE 分支两头兼容）
+
+### R12 判据
+
+- `node probe.mjs` **300/300 全绿**（280 → 300，+20：[36]×5 + [37]×9 + [38]×6）；`node --check` 抽出的 script 每块通过
+- 性能实测：300 条 renderAll 96ms → solo 38ms / par 74ms；chainCheck 增量 O(新条目)；8 条基线 5.7ms / 投影 316 节点
+- 截图目测：简单档「✓ 已允许」回执、数据档 dgate「1 条派发门…顶部横幅」、断链抽屉「📦 导出事故包」+ 琥珀徽标；手机 390×844 可触；无 pageerror
+
+### R12 未落（转 R13 候选）
+
+- 真实规模虚拟化（5000 条不可用——先记数字）、报告「审计意见」段（没发现问题/发现 N 处需关注）、术语表入库
+- 撞锁即数据 / 预算全进链 / 订阅即投影（session+getViewDelta+epoch+deviceId）/ 白名单 type-qualified key / audience 写面（R11 未落清单全部顺延）
+- 简单档模板只盖 3/8 类型（run/report 等英文原样出）、peek 裸 rev 简单档可见
+- flash 双击互吞已修但未断言；renderAll 60 个调用点未合批（真实规模时与虚拟化一并做）
+
+### 回滚版本号
+
+- 回到 B3 前：`node snap.mjs --restore 39`
+- 回到 B2 前：`node snap.mjs --restore 38`
+- 回到 B1 前：`node snap.mjs --restore 38`
+- 回到 R11：`node snap.mjs --restore 38`
