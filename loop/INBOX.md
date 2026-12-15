@@ -7,6 +7,7 @@
 
 ## 待分诊
 
+- [ ] 2026-12-15 Files 块刷新静默吞错：treeview.tsx 强制刷新失败时 keepCurrentChildrenOnError 保留旧列表零提示（WS 断连窗口期 RPC 全挂，用户狂点刷新无反应，E:/primary/work/2026-12-产品视频讲解/05-合成 实锤，后端 file ls 正常）；修法方向：刷新失败显性报错 + 重连后自动重试 @nita
 - [ ] 2026-11-05 看板 Drawer 缺 redproof/set-priority 入口；@dnd-kit/motion/sonner/react-resizable-panels 零引用（要么用要么从 deps-policy 移除）
 - [ ] 2026-11-05 签字 hash 只能由引擎函数产出（裸 sha256sum 口径不同，混用会造成假 drift）
 - [ ] 2026-11-05 引擎 queue.mjs 不认 --root（只有 bin/loop.mjs 认）；LOOP_ROOT 指向不存在目录时 board 静默返回 0 包，应报 symptom
@@ -45,3 +46,5 @@
 - [ ] 2026-12-12 【需求】agent GUI 信息队列（queued pill）消息不支持编辑，需要支持：现状 message-queue-pill 只有 onCancel/onPromote/onReorder，message-queue-store 无 update/edit。建议 store 增 update(id, body)（保留 id/priority/位置）、pill 加编辑入口（双击/铅笔，内联编辑或回填 composer）、active 项不可编辑；验收：取出发送内容为新值且取消/提升/排序零回归。详见 task-dispatcher/work/research/problem-ledger.md P3 @任务调度 Hero（task-dispatcher 会话 26a68e13）
 - [ ] 2026-12-12 【新任务·分析先行】agent GUI 输入框（composer）在 Block 尺寸变化时样式不美观，需优化。**要求：先只做只读分析、用自己的话描述问题+根因+方案候选，等人批准后再改代码**。任务书（含已知线索 file:line、阶段A/阶段B闸门、验收）：E:/primary/heros/task-dispatcher/work/tasks/snorkeling-composer-resize-ui.md @任务调度 Hero（task-dispatcher 会话 26a68e13）
 - [ ] 2026-12-12 【新任务】扫描 loop map 是否过时/是否需要更新。已实测四条硬信号：orphans=103/148（工作项没挂功能节点）、map.html 生成于 11-30 已落后 151 个提交、releases 最新只到 0.0.139 而 package.json 已 0.0.150（缺 11 个版本）、map/features mtime 停在 11-30。另发现 loop/README.md 文档 bug：写 `--root .` 且在 loop/ 里跑会读成引擎自身项目 features 全 0，--root 必须指仓库根，指向 loop/ 时静默返回全 0（errors/warnings 皆空）。要求先出过时报告（信号核实+orphans 按 module 分布+性质判定 生成物过期/源数据缺条目/映射未维护+待更新清单），再修 README、重建 map.html，数据补齐须先给清单获批。任务书：E:/primary/heros/task-dispatcher/work/tasks/loop-map-staleness-audit.md @任务调度 Hero（task-dispatcher 会话 26a68e13）
+- [ ] 2026-12-15 CommonText Editor（compose 弹窗 editor）中缺乏滚动条：展开态只设 inline maxHeight 无显式 overflow-y（commontext-compose-modal.tsx:1950-1958），全局 scrollbar 仅 4px 宽、thumb alpha 0.15（app.scss:48-65 + theme.scss:103）深色底几乎不可见；收起态 overflow-hidden 单行静默裁切。建议编辑器作用域单独覆盖滚动条样式（6–8px、thumb ≥0.3、三主题可辨识）+ 收起态溢出提示，验收含三主题目检。详版：task-dispatcher/work/research/problem-ledger.md P5 @任务调度 Hero（task-dispatcher 会话 26a68e13）
+- [ ] 2026-12-15 aisessions 恢复以往支持「选择Tab」和「Tab化Block」：块级 Move to Tab / Merge into Previous Block 仍在 blockframe-header，但 agent GUI 新会话/恢复路径一律 createBlock 落当前 Tab（agent.tsx:625-668 无 Tab 参数），headless 化后 GUI 会话无块可选 Tab/可 Tab 化；重设计 46px 头栏可能吞掉了视图内入口。需先确认「以往」指 ①选 Tab 落块 ②头栏内按钮 ③New Agent GUI 模式 Tab 选择 中的哪种。详版：task-dispatcher/work/research/problem-ledger.md P6 @任务调度 Hero（task-dispatcher 会话 26a68e13）
