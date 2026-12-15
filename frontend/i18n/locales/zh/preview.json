@@ -203,6 +203,9 @@
     "csvTooLarge": "CSV 文件过大，无法预览（最大 1 MB）",
     "wshNotEnabled": "该连接未启用 wsh",
     "livePreviewMarkdownOnly": "Live Preview 块仅支持 Markdown 文件。",
-    "livePreviewUnavailable": "Live Preview 不可用"
+    "livePreviewUnavailable": "Live Preview 不可用",
+    "title": "预览加载失败",
+    "copyError": "复制错误",
+    "retry": "重试"
   }
 }

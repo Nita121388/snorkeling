@@ -203,6 +203,9 @@
     "csvTooLarge": "CSV File Too Large to Preview (1 MB Max)",
     "wshNotEnabled": "wsh is not enabled for this connection",
     "livePreviewMarkdownOnly": "Live Preview Block only supports Markdown files.",
-    "livePreviewUnavailable": "Live Preview Unavailable"
+    "livePreviewUnavailable": "Live Preview Unavailable",
+    "title": "Preview Failed to Load",
+    "copyError": "Copy Error",
+    "retry": "Retry"
   }
 }

@@ -1,0 +1,12 @@
+# 红证：N4-1216-preview-load-error-card — Preview 错误页（errorStr 分支）可读可复制卡片
+
+# 改动前 HEAD 38a41c62d；命令：
+#   npx vitest run frontend/app/view/preview/preview-load-error-view.dom.test.tsx --reporter=dot
+# 期望：TDD 先行的模块缺失红 —— preview-load-error-view.tsx 尚不存在（旧实现把 errorStr
+#   直接塞进 <CenteredDiv>，没有卡片组件、没有 select-text/复制/重试，也没有 DOM 契约面）。
+
+# Error: Failed to resolve import "./preview-load-error-view" from "frontend/app/view/preview/preview-load-error-view.dom.test.tsx"
+# Test Files  1 failed (1) / Tests no tests
+# 结论：模块缺失红（旧实现无卡片组件与 DOM 契约）。模块落地后行为断言见同文件 5 条：
+#   多行正文完整渲染 + overflow-y-auto/select-text/whitespace-pre-wrap/break-words、
+#   复制写入完整原文、重试调 refresh、en/zh 词条。

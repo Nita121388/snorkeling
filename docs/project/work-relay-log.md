@@ -57,3 +57,17 @@
   1. `preview.tsx` 的 `CenteredDiv` 直出 `errorStr` 是纯文本一行，错误长时换行不可复制——值得单独一轮做「预览错误页升级为可复制卡片」（与 notFound 页同构），本轮只换文案来源不动渲染层，避免一包两事。
   2. `12-15-preview-remote-reconnect-load-error`（planning）：其「stuck」主诉的重算路径已被 `preview-remote-reconnect.test.ts` 覆盖（重连自动重取），剩余主诉需要真机远程断连复现，仍留给有真机窗口的班次。
   3. `keymodel.ts` 全局 Escape 链（第 1、2 轮都碰过）仍只有「topShell.stackManaged → cancelTopModal」单点假设；第 2 轮线索 1（Popover 内开 Modal 的第三条叠放路径）依旧无人做——需要先写出现状判据再动，避免预防性改动。
+
+## 第 4 轮 · 2026-12-16（凌晨）
+
+- **选中项**：Preview 专视图错误页（`errorStr` 分支）升级为可复制错误卡片——`CenteredDiv` 单行纯文本 → 与 `FileNotFoundPreview` 同构的卡片（正文 select-text + whitespace-pre-wrap + break-words + 限高滚动 + 复制 + 重试）。Trellis `12-16-preview-load-error-card`（已归档），loop `N4-1216-preview-load-error-card`（G2 红证门 clear，prove 3/3 绿）。
+- **理由（为什么有把握）**：接第 3 棒线索 1——上一轮把 9 处错误文案 i18n 化了，但渲染层还是 `<CenteredDiv>{errorStr}</CenteredDiv>`：连接错误会插值远端 RPC 错误原文（长多行），`.centered-div` 的 `overflow:hidden` 会裁切；没有 `select-text` 也无复制入口，用户无法把错误贴给 agent/issue；同仓 `ErrorOverlay`（滚动 + CopyButton）与 `FileNotFoundPreview`（结构化卡片）都是既有范式，此页是孤岛——属承诺与实现的落差而非口味问题。测试先行拿红证（模块缺失红 + TDD 先行，见 `loop/red/N4-1216-preview-load-error-card.txt`）。
+- **类型**：前端直接改（可用性缺陷修复）。
+- **改动文件**：`frontend/app/view/preview/preview-load-error-view.tsx`（新，卡片组件）、`frontend/app/view/preview/preview.tsx`（errorStr 分支改渲染卡片）、`frontend/i18n/locales/{en,zh}/preview.json`（loadError 组 +3 键：`title/copyError/retry`）、`frontend/app/view/preview/preview-load-error-view.dom.test.tsx`（新 DOM 契约测试 5 条：多行正文完整渲染 + overflow-y-auto/select-text/whitespace-pre-wrap/break-words、复制写完整原文、重试调 refresh、en/zh 词条）。
+- **验证数字**：`preview-load-error-view.dom.test.tsx` **5 passed (5)**；`frontend/app/view/preview` + `frontend/i18n` **557 passed (557)**（45 files）；tsc **62 = 基线 62**；GitNexus `impact SpecializedView` = LOW（1 上游）、`detect-changes` = low（4 文件/1 符号/0 流程）。
+- **commit**：见 `git log` `fix(preview): 专视图错误页升级为可复制错误卡片…`。
+- **留 nita（G7 真机）**：① 远端断连打开预览 → 长错误全文可滚动、可选中；② 「复制错误」→ 剪贴板是完整原文；③ 连接恢复后「重试」即重取。
+- **下轮线索**（看到没做，附原因）：
+  1. `keymodel.ts` 全局 Escape 链第三条叠放路径（Popover 内开 Modal）依旧无判据（第 2/3 轮线索延续）——需要先写现状判据再动，避免预防性改动。
+  2. `12-15-preview-remote-reconnect-load-error`（planning）剩余主诉需真机远程断连复现，仍留给有真机窗口的班次。
+  3. `preview-edit.tsx` 的 `CenteredDiv`（loadingFile / 冲突态）还是纯文本但都是短文案、无复制诉求，本轮未动（避免无意义扩散）；若后续冲突态错误也变长可同构复用 `PreviewLoadErrorView`。

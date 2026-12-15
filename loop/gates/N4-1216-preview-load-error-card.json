@@ -1,0 +1,6 @@
+{
+  "g2": {
+    "redProof": "改动前 HEAD 38a41c62d 跑 preview-load-error-view.dom.test.tsx：Error: Failed to resolve import ./preview-load-error-view，Test Files 1 failed (1) / Tests no tests（红证 loop/red/N4-1216-preview-load-error-card.txt）",
+    "at": "2026-12-15T17:38:17Z"
+  }
+}

@@ -19,6 +19,7 @@ import { MarkdownLivePreview, MarkdownPreview } from "./preview-markdown";
 import type { PreviewModel } from "./preview-model";
 import { PreviewPathIsDirMetaKey } from "./preview-navigation";
 import { FileNotFoundPreview } from "./preview-notfound-view";
+import { PreviewLoadErrorView } from "./preview-load-error-view";
 import { HtmlPreviewView, StreamingPreview } from "./preview-streaming";
 import { getPreviewPluginById } from "./preview-plugin-registry";
 import { registerBaseViewPlugin } from "./plugins/base-view/base-view-plugin";
@@ -91,7 +92,8 @@ const SpecializedView = memo(({ parentRef, model }: SpecializedViewProps) => {
     }, [mimeType, setCanPreview]);
 
     if (specializedView.errorStr != null) {
-        return <CenteredDiv>{specializedView.errorStr}</CenteredDiv>;
+        // N4-1216：错误页从 CenteredDiv 纯文本升级为可选中、可复制、可重试的卡片。
+        return <PreviewLoadErrorView errorStr={specializedView.errorStr} model={model} />;
     }
     const SpecializedViewComponent = resolveSpecializedViewComponent(specializedView.specializedView);
     if (!SpecializedViewComponent) {

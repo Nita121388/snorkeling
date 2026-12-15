@@ -1,5 +1,13 @@
 # HANDOFF — 接手必读（2026-12-16 更新）
 
+## 2026-12-16（凌晨）：工作接力第 4 轮 — Preview 专视图错误页升级为可复制错误卡片（`12-16-preview-load-error-card`，loop `N4-1216-preview-load-error-card`）
+
+> 「确定性工作接力循环」第 4 轮（章程 `docs/project/work-relay-loop.md`，轮次日志 `docs/project/work-relay-log.md`）。接第 3 棒线索 1：只换文案来源没动渲染层。
+
+- **改了什么**：`preview.tsx` 的 `SpecializedView` 在 `errorStr != null` 时原本只渲染 `<CenteredDiv>{errorStr}</CenteredDiv>`（居中单行，外层 `.centered-div` 带 `overflow:hidden`）——连接错误里插值的远端 RPC 错误原文是长多行文本，会被裁切且无 `select-text`、无复制入口。新增 `preview-load-error-view.tsx`（`PreviewLoadErrorView`）与 `FileNotFoundPreview` 同构：图标 + 标题 + 错误正文（`select-text whitespace-pre-wrap break-words` + `max-h-[240px] overflow-y-auto`）+ `CopyButton`（写完整 `errorStr` 原文，带已复制反馈）+ 重试按钮（`model.refresh()`）；`en/zh preview.json` 的 `loadError` 组补 `title/copyError/retry` 三键。`errorStr` 判定与分流零改动；`invalidSpecializedView` 分支与其它专视图保持原样。
+- **判据数字**：`preview-load-error-view.dom.test.tsx` **5 passed (5)**（红证 `loop/red/N4-1216-preview-load-error-card.txt`：改动前模块缺失红，TDD 先行）；`frontend/app/view/preview` + `frontend/i18n` **557 passed (557)**（45 files）；tsc **62 = 基线 62**；GitNexus `impact SpecializedView` = LOW（1 上游），`detect-changes` = low（4 文件/1 符号/0 流程）。
+- **留 nita（G7 真机）**：① 远端断连（或故意写坏 connection 的块）打开预览 → 错误卡片里长错误全文可滚动读完、可选中；② 点「复制错误」→ 剪贴板是完整错误原文；③ 连接恢复后点「重试」→ 不必换块重开即重取。
+
 ## 2026-12-16（凌晨）：工作接力第 3 轮 — Preview 专视图错误文案 i18n 化（`.trellis/tasks/12-16-preview-error-i18n`，loop `N3-1216-preview-error-i18n`）
 
 > 「确定性工作接力循环」第 3 轮（章程 `docs/project/work-relay-loop.md`，轮次日志 `docs/project/work-relay-log.md`）。按换面要求离开 Modal/Esc，选 Preview 面。
