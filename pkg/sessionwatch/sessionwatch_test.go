@@ -600,3 +600,38 @@ func TestAgentRunEventClosedClearsBaseline(t *testing.T) {
 		t.Fatal("closed run must drop its baseline")
 	}
 }
+
+// A watchdog reconciling deliveries needs to know WHICH wake-up landed and
+// WHEN (INBOX 2026-12-11 #17): stats must expose the highest delivered event
+// id and the delivery timestamp.
+func TestDeliveredStatsExposeLastEidAndTimestamp(t *testing.T) {
+	notifier := &fakeNotifier{}
+	r, clock := newTestRegistry(t, notifier)
+
+	res, err := r.Subscribe(wshrpc.SessionWatchRequest{
+		OwnerBlockId:  "block-a",
+		NotifyBlockId: "block-a",
+		Events:        []string{WatchEventState},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := NowFn()
+	pushStatus(r, "block-b", "sess-1", "pi", agentstatus.StateWorking, "")
+	pushStatus(r, "block-b", "sess-1", "pi", agentstatus.StateIdle, agentstatus.StateWorking)
+	clock.advance(60)
+	waitUntil(t, func() bool { return notifier.count() > 0 }, 2*time.Second, "notify delivery")
+
+	info := findWatchInfo(t, r, res.WatchId)
+	if info.Stats.LastEid <= 0 {
+		t.Fatalf("LastEid = %d, want > 0 after a delivery", info.Stats.LastEid)
+	}
+	if info.Stats.LastDeliveredAt < before {
+		t.Fatalf("LastDeliveredAt = %d, want >= %d", info.Stats.LastDeliveredAt, before)
+	}
+	// The delivered line carries the same eid the stats report.
+	wantEid := fmt.Sprintf("eid=%d]", info.Stats.LastEid)
+	if !strings.Contains(notifier.all(), wantEid) {
+		t.Fatalf("delivered message %q does not carry %q", notifier.all(), wantEid)
+	}
+}

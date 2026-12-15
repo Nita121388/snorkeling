@@ -116,6 +116,10 @@ export interface TreeViewProps {
     getLabelTitle?: (row: TreeViewRowInfo) => string | undefined;
     /** 可选：在行名 span 之后渲染行尾内容（如 VCS 行尾标记）。不传时行为零变化。 */
     renderRowSuffix?: (row: TreeViewRowInfo) => React.ReactNode;
+    /** 可选：强制刷新失败且旧子列表被保留时回调（Files 块刷新静默吞错修复）。
+     *  调用时机：refreshDirectory()/refreshKey 触发的加载抛错，且节点已有已加载内容被
+     *  keepCurrentChildrenOnError 保留（零视觉提示）。不传时行为零变化。 */
+    onRefreshError?: (dirId: string, error: Error) => void;
 }
 
 /** 图标后缀徽标的数据形状（文件夹索引徽标插件：folder-index） */
@@ -499,6 +503,7 @@ export const TreeView = forwardRef<TreeViewRef, TreeViewProps>((props, ref) => {
         getLabelClassName,
         getLabelTitle,
         renderRowSuffix,
+        onRefreshError,
     } = props;
     const [nodesById, setNodesById] = useState<Map<string, TreeNodeData>>(() => normalizeInitialNodes(initialNodes));
     const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set(defaultExpandedIds ?? []));
@@ -516,6 +521,10 @@ export const TreeView = forwardRef<TreeViewRef, TreeViewProps>((props, ref) => {
     // of flashing a loading frame.
     const loadingTimersRef = useRef<Map<string, number>>(new Map());
     const lastRefreshKeyRef = useRef(refreshKey);
+    // 强制刷新失败回调走 ref：避免每次父组件重渲（未 memo 的 inline 回调）都改变
+    // loadChildren 依赖链，进而重置 refreshDirectory/refreshKey effect 的订阅。
+    const onRefreshErrorRef = useRef(onRefreshError);
+    onRefreshErrorRef.current = onRefreshError;
     const rootIdsKey = rootIds.join("\u0000");
 
     // Marquee (rubber-band) selection state
@@ -855,6 +864,12 @@ export const TreeView = forwardRef<TreeViewRef, TreeViewProps>((props, ref) => {
                 );
                 updateNodesById((prev) => mergeFetchedTreeChildren(prev, id, result, maxDirEntries));
             } catch (error) {
+                if (keepCurrentChildrenOnError) {
+                    // 强制刷新失败但旧列表被保留（零提示的静默吞错）：上报给调用方，
+                    // 让 Files 块能显性报错 + 重连后自动重试（不传回调时行为零变化）。
+                    const err = error instanceof Error ? error : new Error(String(error));
+                    onRefreshErrorRef.current?.(id, err);
+                }
                 updateNodesById((prev) => {
                     const next = new Map(prev);
                     const source = next.get(id);

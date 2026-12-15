@@ -116,7 +116,10 @@
     "showingFirst": "只显示前 {{num}} 条",
     "matchSingular": "{{num}} 处匹配",
     "matchPlural": "{{num}} 处匹配",
-    "searchInPlaceholder": "在 {{root}} 内搜索名称与内容"
+    "searchInPlaceholder": "在 {{root}} 内搜索名称与内容",
+    "treeRefreshFailed": "刷新失败：{{error}}（当前显示旧列表）",
+    "treeRefreshRetry": "重试",
+    "treeRefreshDismiss": "关闭"
   },
   "markdown": {
     "sourceEditorClosed": "源码编辑器已关闭"

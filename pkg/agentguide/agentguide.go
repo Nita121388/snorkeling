@@ -184,6 +184,7 @@ func Commands() []Command {
 				"State events are the same canonical merge `session live` uses and are debounced per session (5s, latest edge wins); →blocked/error/rate-limited edges skip the debounce.",
 				"The subscription is anchored to your block: closing it cancels the watch. A lease (default 30m) recycles abandoned watches; each delivery renews it. Nothing is persisted across app restarts — re-subscribe with the same args and you get the same watch id.",
 				"On any doubt (or after a gap line), reconcile with `session live` — wake-ups are hints, not state.",
+				"--cancel <id> means no FUTURE deliveries: a wake-up already queued in flight can still arrive afterward. Treat that late line as a normal event and do not re-cancel / assume cancel failed.",
 			},
 		},
 		{
@@ -360,6 +361,7 @@ func Commands() []Command {
 			Flags:   []string{"<id>", "--section facts|lessons|journal", "--text", "--from-session <key|this>", "--agent-name", "--yes", "--json"},
 			Notes: []string{
 				"journal needs --yes; facts/lessons always land in MEMORY/inbox.md and exit 1 — --yes does not override that.",
+				"That exit 1 is BY DESIGN (a proposal was written, not an error): do not retry the same add in a loop — repeated calls create duplicate proposals.",
 				"Never write facts.md/lessons.md/CHARTER.md directly; propose through inbox.md.",
 			},
 		},

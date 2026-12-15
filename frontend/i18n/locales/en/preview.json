@@ -116,7 +116,10 @@
     "showingFirst": "Showing first {{num}}",
     "matchSingular": "{{num}} match",
     "matchPlural": "{{num}} matches",
-    "searchInPlaceholder": "Search names and contents in {{root}}"
+    "searchInPlaceholder": "Search names and contents in {{root}}",
+    "treeRefreshFailed": "Refresh failed: {{error}} (showing previous list)",
+    "treeRefreshRetry": "Retry",
+    "treeRefreshDismiss": "Dismiss"
   },
   "markdown": {
     "sourceEditorClosed": "Source editor closed"

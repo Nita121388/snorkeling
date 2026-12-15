@@ -20,7 +20,7 @@ import { fireAndForget } from "@/util/util";
 import { useAtomValue } from "jotai";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { clearEditorDraft, loadEditorDraft, saveEditorDraft } from "./commontext-editor-draft";
-import { computeEditorMaxHeight } from "./commontext-editor-size";
+import { computeEditorMaxHeight, isCollapsedEditorOverflowing } from "./commontext-editor-size";
 import { OpenCommonTextSearchEvent, type CommonTextSearchDetail } from "./commontext-events";
 // 标签属性浮层：与 md 预览属性卡 / AISessions 属性面板共用的 Wolai 风格编辑器，
 // 避免同一个标签交互在三个面各自漂移。
@@ -463,6 +463,9 @@ const CommonTextComposeModal = memo(() => {
     // 手动收起态：置位后 onFocus 不再自动展开（否则收起按钮一点就"失效"）。
     // 这是多行草稿唯一的收窄通道——失焦折叠判定见 valueHasNewline 会一直保持展开。
     const [editorManuallyCollapsed, setEditorManuallyCollapsed] = useState(false);
+    // 收起态单行溢出提示（INBOX 2026-12-15 #32）：收起态是 overflow-hidden 单行，
+    // 长文本被静默裁切毫无提示——量一下 scrollWidth > clientWidth，给右侧渐隐。
+    const [editorCollapsedOverflow, setEditorCollapsedOverflow] = useState(false);
     // 详情属性网格默认折叠成一行 icon 摘要，chevron 展开完整网格；每次打开弹窗重置。
     const [propertiesExpanded, setPropertiesExpanded] = useState(false);
     // Tags 属性行的浮层编辑态：锚定值单元格，PropertyValuePopover portal 到 body。
@@ -1251,6 +1254,20 @@ const CommonTextComposeModal = memo(() => {
         }
     };
 
+    // 收起态溢出检测：正文长/弹窗宽度变化都要重测（收起态才有意义，展开态走滚动条）。
+    useEffect(() => {
+        if (editorExpanded) {
+            setEditorCollapsedOverflow(false);
+            return;
+        }
+        const el = editorRef.current;
+        if (el == null) {
+            setEditorCollapsedOverflow(false);
+            return;
+        }
+        setEditorCollapsedOverflow(isCollapsedEditorOverflowing(el.scrollWidth, el.clientWidth));
+    }, [editorExpanded, state.editor, modalSize.w]);
+
     const setManualQuery = (manualQuery: string) => update({ manualQuery, selectedIndex: 0 });
 
     const updateEditorCaret = (target: HTMLTextAreaElement) => {
@@ -1954,7 +1971,7 @@ const CommonTextComposeModal = memo(() => {
                         className={
                             "block w-full resize-y rounded border border-border bg-[var(--form-element-bg-color)] text-[var(--form-element-text-color)] text-sm font-mono p-2 focus:outline-none focus:border-accent leading-relaxed " +
                             (editorExpanded
-                                ? "min-h-[120px]"
+                                ? "min-h-[120px] overflow-y-auto overflow-x-hidden"
                                 : "min-h-0 h-9 resize-none overflow-hidden whitespace-nowrap leading-5")
                         }
                         rows={editorExpanded ? undefined : 1}
@@ -1997,6 +2014,13 @@ const CommonTextComposeModal = memo(() => {
                         placeholder={t("commontext:compose.editorPlaceholder")}
                         spellCheck={false}
                     />
+                    {!editorExpanded && editorCollapsedOverflow && (
+                        <div
+                            data-commontext-editor-overflow=""
+                            aria-hidden="true"
+                            className="pointer-events-none absolute bottom-1 right-1 top-1 w-8 rounded-r bg-gradient-to-l from-[var(--form-element-bg-color)] to-transparent"
+                        />
+                    )}
                 </div>
 
                 {/* Action row */}

@@ -234,6 +234,12 @@ func SetupDomainSocketRpcClient(sockName string, serverImpl ServerImpl, debugNam
 		tcpErr = addrTcpErr
 	}
 	if !filepath.IsAbs(sockName) {
+		// A bare host:port means this is a TCP endpoint, not a filesystem socket
+		// path: report the TCP dial failure instead of a misleading "socket path
+		// must be absolute" (INBOX 2026-12-11 #17③).
+		if host, port, splitErr := net.SplitHostPort(sockName); splitErr == nil && host != "" && port != "" {
+			return nil, fmt.Errorf("failed to connect to tcp endpoint %s: %w", sockName, tcpErr)
+		}
 		return nil, fmt.Errorf("socket path must be absolute: %s", sockName)
 	}
 	var unixErr error

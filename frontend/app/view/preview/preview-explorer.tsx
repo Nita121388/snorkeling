@@ -185,6 +185,12 @@ function PreviewExplorer({ model, rootPath }: PreviewExplorerProps) {
         [selectedTreeNodes]
     );
     const treeRef = useRef<TreeViewRef>(null);
+    // Files 块刷新静默吞错修复（INBOX 2026-12-15 #1）：强制刷新失败时旧列表照旧保留
+    // （keepCurrentChildrenOnError 是对的），但必须显性报错；连接恢复后自动补一次重试。
+    const connStatus = useAtomValue(model.connStatus);
+    const [treeRefreshError, setTreeRefreshError] = useState<string | null>(null);
+    const pendingTreeRetryRef = useRef(false);
+    const prevConnStatusRef = useRef<string | null>(null);
     const lastRevealSeqRef = useRef<number | null>(null);
     const searchClickTimerRef = useRef<number | null>(null);
     const searchInputRef = useRef<HTMLInputElement>(null);
@@ -1052,6 +1058,30 @@ function PreviewExplorer({ model, rootPath }: PreviewExplorerProps) {
     // 索引徽标 revision 进 refreshKey：徽标表变化（含 agent 定向刷新）→ 树重取时带上新徽标
     const treeRefreshKey = `${refreshVersion}:${showHiddenFiles ? "show" : "hide"}:${folderIndex.revision}`;
 
+    const handleTreeRefreshError = useCallback((_dirId: string, error: Error) => {
+        setTreeRefreshError(error?.message || String(error));
+        pendingTreeRetryRef.current = true;
+    }, []);
+
+    // 新一轮刷新开跑：清掉旧报错与自动重试标记（失败时 onRefreshError 会重新置位，
+    // 时序上父级 effect 先于异步 fetch 的 catch，不会把新失败误清掉）。
+    useEffect(() => {
+        setTreeRefreshError(null);
+        pendingTreeRetryRef.current = false;
+    }, [treeRefreshKey]);
+
+    // 重连后自动重试一次：断连窗口期用户狂点刷新全部被吞，恢复后无需人工再点。
+    useEffect(() => {
+        const cur = connStatus?.status ?? null;
+        const prev = prevConnStatusRef.current;
+        prevConnStatusRef.current = cur;
+        if (prev != null && prev !== "connected" && cur === "connected" && pendingTreeRetryRef.current) {
+            pendingTreeRetryRef.current = false;
+            setTreeRefreshError(null);
+            model.refresh();
+        }
+    }, [connStatus, model]);
+
     const collapseTree = useCallback(() => {
         treeRef.current?.collapseAll();
     }, []);
@@ -1203,6 +1233,37 @@ function PreviewExplorer({ model, rootPath }: PreviewExplorerProps) {
                     </div>
                 )}
             </div>
+            {treeRefreshError != null && !searchActive && (
+                <div
+                    className="mx-2 mt-2 flex items-start gap-2 rounded-md border border-red-500/20 bg-red-500/5 px-2 py-1.5 text-[12px] text-red-200"
+                    role="alert"
+                >
+                    <i className="fa-sharp fa-solid fa-triangle-exclamation mt-0.5 shrink-0" />
+                    <span className="min-w-0 flex-1 break-words">
+                        {i18n.t("preview:explorer.treeRefreshFailed", { error: treeRefreshError })}
+                    </span>
+                    <button
+                        className="shrink-0 cursor-pointer rounded px-1.5 py-0.5 font-[600] uppercase tracking-wide transition-colors hover:bg-red-500/15"
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            model.refresh();
+                        }}
+                    >
+                        {t("preview:explorer.treeRefreshRetry")}
+                    </button>
+                    <button
+                        className="shrink-0 cursor-pointer rounded px-1.5 py-0.5 transition-colors hover:bg-red-500/15"
+                        aria-label={t("preview:explorer.treeRefreshDismiss")}
+                        title={t("preview:explorer.treeRefreshDismiss")}
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            setTreeRefreshError(null);
+                        }}
+                    >
+                        <i className="fa-sharp fa-solid fa-xmark" />
+                    </button>
+                </div>
+            )}
             <div className="relative flex-1 overflow-hidden p-2">
                 <div className={clsx("absolute inset-2", searchActive && "hidden")}>
                     <TreeView
@@ -1212,6 +1273,7 @@ function PreviewExplorer({ model, rootPath }: PreviewExplorerProps) {
                         initialNodes={initialNodes}
                         fetchDir={fetchDir}
                         refreshKey={treeRefreshKey}
+                        onRefreshError={handleTreeRefreshError}
                         defaultExpandedIds={defaultExpandedIds}
                         onExpandedChange={onExpandedChange}
                         selectedId={currentPath}

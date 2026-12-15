@@ -390,6 +390,13 @@ func (w *Watch) deliverReady() {
 		}
 		w.stats.Delivered += int64(len(batch))
 		w.stats.LastDeliveredAt = deliveredAt
+		// Track the highest delivered event id so a watchdog can tell which
+		// wake-up actually landed (and reconcile against a gap / at-least-once).
+		for _, ev := range batch {
+			if ev != nil && ev.EventId > w.stats.LastEid {
+				w.stats.LastEid = ev.EventId
+			}
+		}
 		w.stats.LastError = ""
 		w.consecutiveFails = 0
 		// A successful delivery proves the owner is alive and listening:

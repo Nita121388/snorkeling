@@ -39,6 +39,9 @@ description: '发布 Snorkeling (WaveTerm fork) 新版本。用于用户提到"�
 1. **当前事务 commit 干净、push 干净**: `git status --short` **必须空** —— 不允许任何 ` M`/`M `/`A `/`??` 行。如果有功能改动 staged/unstaged,**先返回上面"⚠️ 必检"小节把它 commit 成独立 commit**,再回到这里继续。bump commit 不能跟未 commit 的功能改动混在一起。
 2. **查远端最新号**: `git ls-remote --tags origin | grep -oE "snorkeling-v0\.14\.5-beta\.4-0\.0\.[0-9]+$" | grep -oE "0\.0\.[0-9]+$" | sort -t. -k2 -n | tail -5`。记下最新 `Y`。
 3. **bump 版本号**: 重复执行 `node version.cjs 1` 直到出现 `0.14.5-beta.4.snorkeling.0.0.<N>` 满足 `<N> > 远端最新号`。每次 bump `+1` prerelease 末位。
+   - **bump 后同步 package-lock.json**（INBOX 2026-11-17 #10）：`package-lock.json` 的顶层 `version` 与 `packages[""].version` 也必须等于 `package.json` 的 `version`（只 bump `.cjs` 不一定写 lock）。
+     自查：`node -e "const a=require('./package.json').version,b=require('./package-lock.json');if(a!==b.version||a!==b.packages[''].version){console.error('lock mismatch',a,b.version,b.packages[''].version);process.exit(1)}"`
+     不一致就用 `npm install --package-lock-only`（或手改两处）同步，并把 `package-lock.json` 一起放进这个 bump commit。
 4. **本地查重** 确认 bump 出的号远端没占 (Collaborator 可能在 bump 后、push 前抢发): `git ls-remote --tags origin | grep -E "0\.0\.<N>"` 应该空。
 5. **commit**: 把 `package.json` 加上修复 commit 里 (或单独的 `chore: bump package version to 0.14.5-beta.4.snorkeling.0.0.<N>`)。**注意时序**: 这个 bump commit 必须排在功能改动 commit **之后**——先有功能 commit、再有 bump commit,这样 tag 指向 bump commit 时两个 commit 都在历史里。
 6. **push**: `git push origin <current-branch>`。

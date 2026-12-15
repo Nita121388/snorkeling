@@ -220,10 +220,14 @@ default_package: snorkeling-docs
 # 2026-11-13 修正：引擎已合并到 E:/primary/projects/loop（本仓库 loop/ 只有数据），
 # 原 "../loop/bin/loop.mjs" 指向不存在的 E:/code/loop/bin/loop.mjs，钩子每个事件都 MODULE_NOT_FOUND。
 # hook-bridge 用 cwd 向上找 .git/.trellis 定位数据根，所以下面用绝对路径即可。
+# 2026-12-15 再修正：绝对路径写死 E:/ 在 macOS 上 run 不到（INBOX #7，created/started/archived
+# 事件永不产生）。钩子以 shell=True + cwd=仓库根执行（task_utils.run_task_hooks），
+# 且两台机器上引擎都是本仓库的同级目录（macOS /Users/nita/Primary/projects/loop，
+# Windows E:/primary/projects/loop），故改用相对路径 ../loop/bin/loop.mjs，平台无关。
 hooks:
   after_create:
-    - "node E:/primary/projects/loop/bin/loop.mjs hook-bridge created"
+    - "node ../loop/bin/loop.mjs hook-bridge created"
   after_start:
-    - "node E:/primary/projects/loop/bin/loop.mjs hook-bridge started"
+    - "node ../loop/bin/loop.mjs hook-bridge started"
   after_archive:
-    - "node E:/primary/projects/loop/bin/loop.mjs hook-bridge archived"
+    - "node ../loop/bin/loop.mjs hook-bridge archived"

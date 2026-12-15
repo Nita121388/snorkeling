@@ -103,6 +103,9 @@
     --scrollbar-thumb-color: rgba(255, 255, 255, 0.15);
     --scrollbar-thumb-hover-color: rgba(255, 255, 255, 0.5);
     --scrollbar-thumb-active-color: rgba(255, 255, 255, 0.6);
+    /* CommonText compose 弹窗编辑器作用域滚动条（比全局 4px/0.15 更醒目，三主题均可辨识） */
+    --commontext-editor-scrollbar-thumb: rgba(255, 255, 255, 0.34);
+    --commontext-editor-scrollbar-thumb-hover: rgba(255, 255, 255, 0.56);
 
     --tab-green: rgb(88, 193, 66);
 
@@ -302,6 +305,8 @@
     --scrollbar-thumb-color: rgba(90, 84, 74, 0.28);
     --scrollbar-thumb-hover-color: rgba(90, 84, 74, 0.52);
     --scrollbar-thumb-active-color: rgba(90, 84, 74, 0.64);
+    --commontext-editor-scrollbar-thumb: rgba(90, 84, 74, 0.42);
+    --commontext-editor-scrollbar-thumb-hover: rgba(90, 84, 74, 0.62);
 
     --tab-green: #2e7d32;
 
@@ -472,6 +477,8 @@
     --scrollbar-thumb-color: rgba(0, 0, 0, 0.18);
     --scrollbar-thumb-hover-color: rgba(0, 0, 0, 0.32);
     --scrollbar-thumb-active-color: rgba(0, 0, 0, 0.42);
+    --commontext-editor-scrollbar-thumb: rgba(0, 0, 0, 0.34);
+    --commontext-editor-scrollbar-thumb-hover: rgba(0, 0, 0, 0.52);
 
     --tab-green: #3a3a3a;
 
@@ -625,6 +632,8 @@
     --scrollbar-thumb-color: rgba(107, 91, 68, 0.24);
     --scrollbar-thumb-hover-color: rgba(107, 91, 68, 0.5);
     --scrollbar-thumb-active-color: rgba(107, 91, 68, 0.62);
+    --commontext-editor-scrollbar-thumb: rgba(107, 91, 68, 0.4);
+    --commontext-editor-scrollbar-thumb-hover: rgba(107, 91, 68, 0.58);
 
     --tab-green: #2e7d32;
 

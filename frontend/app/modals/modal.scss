@@ -231,6 +231,33 @@
         width: 14px;
         height: 14px;
     }
+
+    // Editor 作用域滚动条（INBOX 2026-12-15 #32）：全局 4px/thumb alpha 0.15 深色底几乎不可见，
+    // 长草稿一滚起来完全看不到位置。编辑器单独放大到 8px + 主题级 thumb token（≥0.3）。
+    textarea[data-commontext-composer] {
+        scrollbar-width: thin;
+        scrollbar-color: var(--commontext-editor-scrollbar-thumb) transparent;
+
+        &::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+
+        &::-webkit-scrollbar-track {
+            background-color: transparent;
+        }
+
+        &::-webkit-scrollbar-thumb {
+            background-color: var(--commontext-editor-scrollbar-thumb);
+            border-radius: 4px;
+            border: 2px solid transparent;
+            background-clip: padding-box;
+        }
+
+        &::-webkit-scrollbar-thumb:hover {
+            background-color: var(--commontext-editor-scrollbar-thumb-hover);
+        }
+    }
 }
 
 // Hero 名册弹窗同款 resize 手感（任务 12-08-hero-widget-modal）。

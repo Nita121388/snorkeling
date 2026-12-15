@@ -18,3 +18,12 @@ export function computeEditorMaxHeight(modalHeight: number, viewportHeight: numb
         )
     );
 }
+
+/**
+ * 收起态单行编辑器：正文宽度超过可视宽度时返回 true。
+ * 用于右侧渐隐提示（收起态是 overflow-hidden 单行，长文本会被静默裁掉；
+ * 不能只靠"点开才能发现还有内容"——INBOX 2026-12-15 #32）。
+ */
+export function isCollapsedEditorOverflowing(scrollWidth: number, clientWidth: number): boolean {
+    return scrollWidth > clientWidth + 1;
+}

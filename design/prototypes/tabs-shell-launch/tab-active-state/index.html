@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Tab 激活态辨识增强 — Snorkeling 原型</title>
+<style>
+/* ============================================================
+   Tokens — 镜像 frontend/app/theme.scss（四主题：dark / light / light2 / monochrome）
+   ============================================================ */
+:root, [data-theme="dark"] {
+    --mono-font: "Hack", "SF Mono", Menlo, Consolas, monospace;
+    --main-text-color: #f7f7f7;
+    --secondary-text-color: rgb(195, 200, 194);
+    --main-bg-color: rgb(34, 34, 34);
+    --panel-bg-color: rgba(31, 33, 31, 0.5);
+    --block-bg-solid-color: rgb(0, 0, 0);
+    --surface-color: rgba(255, 255, 255, 0.06);
+    --border-color: rgba(255, 255, 255, 0.16);
+    --hover-bg-color: rgba(255, 255, 255, 0.1);
+    --accent-color: rgb(88, 193, 66);
+    --accent-contrast: #08150a;
+    --tabbar-bg-color: rgba(0, 0, 0, 0.35);
+    --shadow-color: rgba(0, 0, 0, 0.5);
+}
+[data-theme="light"] {
+    --main-text-color: #3a3227;
+    --secondary-text-color: #635c52;
+    --main-bg-color: #f2eee5;
+    --panel-bg-color: rgba(250, 247, 241, 0.72);
+    --block-bg-solid-color: #fffdf8;
+    --surface-color: #fffdf8;
+    --border-color: #dcd6c9;
+    --hover-bg-color: rgba(158, 96, 197, 0.1);
+    --accent-color: #9e60c5;
+    --accent-contrast: #ffffff;
+    --tabbar-bg-color: rgba(242, 238, 229, 0.72);
+    --shadow-color: rgba(34, 30, 25, 0.28);
+}
+[data-theme="light2"] {
+    --main-text-color: #382603;
+    --secondary-text-color: #63574b;
+    --main-bg-color: #faf7f0;
+    --panel-bg-color: rgba(243, 239, 228, 0.72);
+    --block-bg-solid-color: #fffdf8;
+    --surface-color: #f0ede6;
+    --border-color: #d6d3ca;
+    --hover-bg-color: rgba(176, 101, 53, 0.1);
+    --accent-color: #c38057;
+    --accent-contrast: #ffffff;
+    --tabbar-bg-color: rgba(243, 239, 228, 0.72);
+    --shadow-color: rgba(34, 30, 25, 0.24);
+}
+[data-theme="monochrome"] {
+    --main-text-color: #1c1a16;
+    --secondary-text-color: #565148;
+    --main-bg-color: #f7f6f3;
+    --panel-bg-color: rgba(250, 249, 246, 0.72);
+    --block-bg-solid-color: #ffffff;
+    --surface-color: #f1efe8;
+    --border-color: rgba(0, 0, 0, 0.14);
+    --hover-bg-color: rgba(0, 0, 0, 0.05);
+    --accent-color: #2b2723;
+    --accent-contrast: #ffffff;
+    --tabbar-bg-color: rgba(247, 246, 243, 0.72);
+    --shadow-color: rgba(0, 0, 0, 0.18);
+}
+
+* { box-sizing: border-box; }
+body {
+    margin: 0;
+    padding: 28px 24px 60px;
+    background: var(--main-bg-color);
+    color: var(--main-text-color);
+    font: 14px/1.55 "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", sans-serif;
+}
+h1 { font-size: 20px; margin: 0 0 6px; }
+h2 { font-size: 14px; margin: 0 0 8px; }
+p.lead { margin: 0 0 18px; color: var(--secondary-text-color); font-size: 13px; }
+
+/* ---- 控制条 ---- */
+.controls {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    margin-bottom: 22px; padding: 10px 12px;
+    border: 1px solid var(--border-color); border-radius: 8px;
+    background: var(--panel-bg-color);
+}
+.controls .seg { display: inline-flex; gap: 4px; }
+.controls button {
+    font: inherit; font-size: 12px; cursor: pointer;
+    padding: 4px 10px; border-radius: 5px;
+    border: 1px solid var(--border-color);
+    background: var(--surface-color); color: var(--secondary-text-color);
+}
+.controls button[aria-pressed="true"] {
+    background: var(--accent-color); color: var(--accent-contrast); border-color: transparent; font-weight: 600;
+}
+
+/* ---- 每个方案的卡片 ---- */
+.cases { display: flex; flex-direction: column; gap: 22px; }
+.case {
+    border: 1px solid var(--border-color); border-radius: 10px; overflow: hidden;
+    background: var(--main-bg-color);
+}
+.case-head {
+    display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap;
+    padding: 10px 14px; border-bottom: 1px solid var(--border-color);
+    background: var(--panel-bg-color);
+}
+.case-head .tag {
+    font: 700 10px/1 var(--mono-font); letter-spacing: .06em;
+    padding: 3px 6px; border-radius: 4px;
+    background: var(--surface-color); color: var(--secondary-text-color);
+}
+.case-head .tag.rec { background: var(--accent-color); color: var(--accent-contrast); }
+.case-head .desc { font-size: 12px; color: var(--secondary-text-color); }
+.case-head .metrics { margin-left: auto; font: 11px var(--mono-font); color: var(--secondary-text-color); }
+
+/* ---- 真实 Tab 栏镜像（尺寸/结构对齐 tabbar.scss + tab.scss） ---- */
+.tab-bar-wrapper {
+    display: flex; flex-direction: row; align-items: end;
+    height: 36px; padding-top: 3px;
+    background: var(--tabbar-bg-color);
+    border-bottom: 1px solid var(--border-color);
+}
+.tab-bar {
+    position: relative; display: flex; flex-direction: row;
+    height: 24px; margin-bottom: 4px; padding-left: 8px;
+}
+.tab {
+    position: relative; width: 130px; height: 100%;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: bold; color: var(--secondary-text-color);
+    cursor: pointer;
+}
+.tab .tab-divider {
+    position: absolute; left: 0; width: 1px; height: 14px;
+    background: rgb(from var(--main-text-color) r g b / 0.2);
+}
+.tab .tab-inner {
+    position: relative; width: calc(100% - 6px); height: 100%;
+    display: flex; align-items: center; gap: 5px; padding: 0 6px;
+    white-space: nowrap; border-radius: 6px;
+}
+.tab .name {
+    flex: 1 1 auto; min-width: 0; font-size: 11px; font-weight: 500;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left;
+}
+.tab .close {
+    flex: 0 0 18px; width: 18px; height: 20px; display: grid; place-items: center;
+    font-size: 10px; color: var(--secondary-text-color); visibility: hidden;
+}
+.tab:hover .close { visibility: visible; }
+.tab:hover:not(.active) .tab-inner { background: rgb(from var(--main-text-color) r g b / 0.055); }
+
+/* ===== 现状（baseline）：只有 0.1 背景 + 600 字重 ===== */
+.mode-baseline .tab.active .tab-inner {
+    background: rgb(from var(--main-text-color) r g b / 0.1);
+    border-radius: 6px;
+}
+.mode-baseline .tab.active .name { color: var(--main-text-color); font-weight: 600; }
+
+/* ===== A（推荐）：实底卡片 + 顶部/底部 accent 指示条 + 600 字重 + 边框 ===== */
+.mode-a .tab.active .tab-inner {
+    background: var(--block-bg-solid-color);
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    box-shadow: 0 1px 2px var(--shadow-color);
+}
+.mode-a .tab.active .name { color: var(--main-text-color); font-weight: 700; }
+.mode-a .tab.active::after {
+    content: ""; position: absolute; left: 10px; right: 10px; bottom: 1px;
+    height: 2px; border-radius: 2px; background: var(--accent-color);
+}
+.mode-a .tab.active .close { visibility: visible; }
+
+/* ===== B：accent 淡染 + 左侧 3px 竖条 + 600 字重 ===== */
+.mode-b .tab.active .tab-inner {
+    background: rgb(from var(--accent-color) r g b / 0.16);
+    border: 1px solid rgb(from var(--accent-color) r g b / 0.4);
+    border-radius: 6px;
+}
+.mode-b .tab.active .name { color: var(--main-text-color); font-weight: 700; }
+.mode-b .tab.active::before {
+    content: ""; position: absolute; left: 1px; top: 3px; bottom: 3px;
+    width: 3px; border-radius: 2px; background: var(--accent-color);
+}
+.mode-b .tab.active .close { visibility: visible; }
+
+/* ===== C：下划线指示条 + 字重 + 提亮（不换底） ===== */
+.mode-c .tab.active .tab-inner { background: transparent; border-radius: 0; }
+.mode-c .tab.active .name { color: var(--main-text-color); font-weight: 700; }
+.mode-c .tab.active::after {
+    content: ""; position: absolute; left: 8px; right: 8px; bottom: 0;
+    height: 2px; border-radius: 2px 2px 0 0; background: var(--accent-color);
+}
+
+/* ---- 对比度躺在文字上：直接显示在案例下方的说明 ---- */
+.case-foot {
+    padding: 8px 14px; border-top: 1px solid var(--border-color);
+    font-size: 12px; color: var(--secondary-text-color);
+    display: flex; gap: 12px; flex-wrap: wrap;
+}
+.case-foot b { color: var(--main-text-color); font-weight: 600; }
+</style>
+</head>
+<body>
+<h1>Tab 激活态辨识增强</h1>
+<p class="lead">INBOX 2026-12-11（任务调度 Hero）：激活态与未激活态视觉差异不明显 → 用<strong>多维度</strong>（背景 + 字重 + 指示条 + 对比度，不只靠颜色）强化辨识。本页并排展示现状与三个候选方案，可切四套主题目检。</p>
+
+<div class="controls">
+    <span style="font-size:12px;color:var(--secondary-text-color)">主题</span>
+    <div class="seg" id="theme-seg">
+        <button data-theme="dark" aria-pressed="true">dark</button>
+        <button data-theme="light" aria-pressed="false">light</button>
+        <button data-theme="light2" aria-pressed="false">light2</button>
+        <button data-theme="monochrome" aria-pressed="false">monochrome</button>
+    </div>
+    <span style="font-size:12px;color:var(--secondary-text-color);margin-left:16px">选中当前 Tab</span>
+    <div class="seg" id="active-seg">
+        <button data-active="1" aria-pressed="true">第 1 个</button>
+        <button data-active="2" aria-pressed="false">第 2 个</button>
+        <button data-active="3" aria-pressed="false">第 3 个</button>
+        <button data-active="4" aria-pressed="false">第 4 个</button>
+    </div>
+</div>
+
+<div class="cases" id="cases"></div>
+
+<script>
+const CASES = [
+    {
+        id: "baseline",
+        tag: "现状",
+        rec: false,
+        title: "Baseline（当前实现）",
+        desc: "只有 rgb(main-text / 0.1) 背景 + 600 字重，其它全同——深浅主题下“亮一层”几乎看不出来。",
+    },
+    {
+        id: "a",
+        tag: "方案 A · 推荐",
+        rec: true,
+        title: "实底卡片 + 底部指示条",
+        desc: "实底 block-bg-solid + 1px 边框 + 轻阴影 + 700 字重 + 底部 2px accent 指示条；四个维度同时变化。",
+    },
+    {
+        id: "b",
+        tag: "方案 B",
+        rec: false,
+        title: "accent 淡染 + 左侧竖条",
+        desc: "背景染 accent 16% + 边框 + 左侧 3px 竖条 + 700 字重。激活态最“响”，但彩色底在小尺寸下较重。",
+    },
+    {
+        id: "c",
+        tag: "方案 C",
+        rec: false,
+        title: "下划线指示条 + 字重",
+        desc: "不换底，只加底部 2px accent 线 + 700 字重。最克制，接近浏览器 Tab 的熟悉语法。",
+    },
+];
+
+const TABS = ["pi · 重构会话列表", "opencode · fix scan", "hero 巡检", "commontext · 发送"];
+
+function tabHtml(index, activeIndex) {
+    const active = index === activeIndex;
+    return `
+      <div class="tab${active ? " active" : ""}" role="tab" aria-selected="${active}">
+          ${index > 0 ? '<div class="tab-divider"></div>' : ""}
+          <div class="tab-inner">
+              <div class="name">${TABS[index] ?? "Tab " + (index + 1)}</div>
+              <span class="close">✕</span>
+          </div>
+      </div>`;
+}
+
+function render(activeIndex) {
+    const root = document.getElementById("cases");
+    root.innerHTML = CASES.map(
+        (c) => `
+      <section class="case" data-case="${c.id}">
+          <div class="case-head">
+              <span class="tag${c.rec ? " rec" : ""}">${c.tag}</span>
+              <h2>${c.title}</h2>
+              <span class="desc">${c.desc}</span>
+              <span class="metrics" data-metrics>—</span>
+          </div>
+          <div class="tab-bar-wrapper mode-${c.id}">
+              <div class="tab-bar" role="tablist">
+                  ${TABS.map((_, i) => tabHtml(i, activeIndex)).join("")}
+              </div>
+          </div>
+          <div class="case-foot">
+              <span><b>激活维度</b>：${
+                  c.id === "baseline"
+                      ? "背景 0.1 + 字重 600"
+                      : c.id === "a"
+                        ? "实底 + 边框 + 阴影 + 字重 700 + 底部指示条"
+                        : c.id === "b"
+                          ? "accent 淡染 + 边框 + 左侧竖条 + 字重 700"
+                          : "下划线指示条 + 字重 700"
+              }</span>
+          </div>
+      </section>`
+    ).join("");
+    // 测出每个方案「激活 vs 未激活名字文字」的相对亮度/对比度（简单 WCAG 近似）
+    requestAnimationFrame(measureContrast);
+}
+
+function luminance(rgb) {
+    const m = rgb.match(/[\d.]+/g);
+    if (!m) return 0;
+    const [r, g, b] = m.slice(0, 3).map((v) => {
+        const c = Number(v) / 255;
+        return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+function contrast(fg, bg) {
+    const l1 = luminance(fg), l2 = luminance(bg);
+    return ((Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)).toFixed(2);
+}
+
+function measureContrast() {
+    document.querySelectorAll(".case").forEach((section) => {
+        const activeName = section.querySelector(".tab.active .name");
+        const idleName = section.querySelector(".tab:not(.active) .name");
+        const metric = section.querySelector("[data-metrics]");
+        if (!activeName || !idleName || !metric) return;
+        const styles = (el) => getComputedStyle(el);
+        metric.textContent =
+            "字重 " + styles(idleName).fontWeight + " → " + styles(activeName).fontWeight +
+            " · 激活文字对比度 " +
+            contrast(
+                styles(activeName).color,
+                styles(activeName).backgroundColor === "rgba(0, 0, 0, 0)"
+                    ? styles(section.querySelector(".tab-bar-wrapper")).backgroundColor
+                    : styles(activeName).backgroundColor
+            );
+    });
+}
+
+document.getElementById("theme-seg").addEventListener("click", (e) => {
+    const btn = e.target.closest("button");
+    if (!btn) return;
+    document.documentElement.dataset.theme = btn.dataset.theme;
+    document.querySelectorAll("#theme-seg button").forEach((b) =>
+        b.setAttribute("aria-pressed", String(b === btn))
+    );
+    requestAnimationFrame(measureContrast);
+});
+
+document.getElementById("cases").addEventListener("click", (e) => {
+    const tab = e.target.closest(".tab");
+    if (!tab) return;
+    const bar = tab.closest(".tab-bar");
+    const idx = Array.from(bar.children).indexOf(tab);
+    render(idx);
+    document.querySelectorAll("#active-seg button").forEach((b) =>
+        b.setAttribute("aria-pressed", String(Number(b.dataset.active) === idx + 1))
+    );
+});
+
+let activeIndex = 0;
+document.getElementById("active-seg").addEventListener("click", (e) => {
+    const btn = e.target.closest("button");
+    if (!btn) return;
+    activeIndex = Number(btn.dataset.active) - 1;
+    document.querySelectorAll("#active-seg button").forEach((b) =>
+        b.setAttribute("aria-pressed", String(b === btn))
+    );
+    render(activeIndex);
+});
+
+render(activeIndex);
+</script>
+</body>
+</html>

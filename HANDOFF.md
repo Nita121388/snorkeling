@@ -1,5 +1,23 @@
 # HANDOFF — 接手必读（2026-12-15 更新）
 
+## 2026-12-15（晚）：INBOX 批量分诊与修复（`.trellis/tasks/12-15-inbox-batch-1215`）
+
+> nita 离线（做饭）前指令：拉最新 → 逐条分诊 `loop/INBOX.md` → 把握 ≥50% 的直接完成、<50% 保留 → UI 改动大的先出 HTML 原型 → 完成后提交推送并发版。分诊表与保留理由见 `.trellis/tasks/12-15-inbox-batch-1215/prd.md`。
+
+- **已完成（把握 ≥50%）**：
+  - **INBOX #7** `.trellis/config.yaml` 钩子改相对路径 `../loop/bin/loop.mjs`（原写死 `E:/` 在 macOS run 不到）；**实测** `task.py create` / `start` 已落 `loop/LEDGER-2026-12.jsonl` 的 `create` / `start` 事件（之前永不产生）。
+  - **INBOX #1** Files 块刷新静默吞错：`TreeView` 新增 `onRefreshError(dirId, error)`（仅当 `keepCurrentChildrenOnError` 保留旧列表时回调）→ `preview-explorer.tsx` 渲染行内错误条（重试/关闭，i18n en+zh `treeRefreshFailed/Retry/Dismiss`）+ 连接恢复（`connStatus` 非 connected → connected）后自动重试一次。新测 `treeview-refresh-error.test.tsx`；treeview 三文件 11/11 绿。
+  - **INBOX #32** CommonText compose 编辑器滚动条：`modal.scss` `.modal.commontext-compose-modal textarea[data-commontext-composer]` 作用域 8px 滚动条 + thumb token（`theme.scss` 四主题 `--commontext-editor-scrollbar-thumb` alpha 0.34/0.42/0.34/0.40）；展开态补 `overflow-y-auto overflow-x-hidden`；收起态溢出渐隐（`isCollapsedEditorOverflowing` + `data-commontext-editor-overflow`）。新测 `commontext-editor-scrollbar.test.ts` 4/4 绿。
+  - **INBOX #17①③** `SessionWatchStats.LastEid`（deliver 时取批内最大 EventId）+ `wsh session watch --list` 输出 `lasteid=` / `lastdeliveredat=`（RFC3339 UTC）；`SetupDomainSocketRpcClient` 对 `host:port` 失败不再错报 `socket path must be absolute`（改报 `failed to connect to tcp endpoint <addr>: <err>`）。新增 go 测试 3 条（sessionwatch 1 + wshutil 2）。
+  - **INBOX #18 / #25** `pkg/agentguide` 补两条语义：`session watch --cancel` 不撤回已在途的唤醒（按普通事件处理、勿重复取消）；`hero memory add`（facts/lessons）exit 1 是设计（提案已写，勿重试避免重复提案）→ `go run cmd/generatego` 重新生成 `pkg/agentskill/content/snorkeling-control/reference/commands.md`。
+  - **INBOX #10** `.agents/skills/snorkeling-release/SKILL.md` bump 步骤加 `package-lock.json` 同步校验命令（当前 json/lock 已同为 `0.0.152`）。
+  - **INBOX #29** 已在 12-12 commit `0c8aa8ca2` 落地（store `update()` + pill 内联编辑 + 21 条测试绿）——本轮复核通过，不重做。
+  - **INBOX #28** 只出原型：`design/prototypes/tabs-shell-launch/tab-active-state/`（现状 + 方案 A/B/C 并排，四主题切换、点击 Tab 切换选中，README 标 ▲ 设计活跃）。
+  - **INBOX #30** 只读分析：`docs/project/composer-resize-ui-analysis.md`（5 类现象 / 根因 file:line / 3 备选方案；**未改运行代码**）。
+  - **INBOX #8** F-1117-overview-card-props 已于 12-08 验收 released（4/5 分，3/3 门 clear）→ 自然闭环，归档。
+- **保留（把握 <50% 或需人拍板）**：#2/#3/#4/#5（引擎/看板仓自身）、#6、#9（缺人签 G1/G2）、#11（包需人签门；tsc 基线已于 11-30 刷新为 62）、#12、#13、#14（nita 已批“不需真机”）、#15、#16、#17②④、#19、#20、#21、#22、#23、#24、#26、#27、#31、#33。
+- **验证**：见 `docs/project/verify-ledger.md` 2026-12-15 20:20 行（⏭ 真机 skipped，沿本机纪律；L1 全绿）。GitNexus `impact SetupDomainSocketRpcClient` → `HIGH`（15 调用方；只改一个错误分支，成功路径零变化）；`detect-changes --scope all` → `critical`（18 文件 21 符号，均本次 UI/文档批次）。
+
 ## 2026-12-15：`N-1215-preview-image-notfound-and-read-perf` 已落地并提交（bug / P1 / S2，4/4 判据全绿，G7 待 nita）
 
 > 设计与进度文档：`design/plans/preview-image-notfound-and-read-perf-2026-12-15.md`；协作模式：Antigravity 主控（诊断/拆包/建账/复核/提交）+ TUI Pi Worker（`deepseek/deepseek-v4.1-flash`，block `7726ab31-029b-40f8-b9dc-2931b0d9484a`）。

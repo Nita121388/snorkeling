@@ -270,6 +270,7 @@ Append hero memory: journal directly, facts/lessons as inbox proposals.
 Flags: `<id>`, `--section facts|lessons|journal`, `--text`, `--from-session <key|this>`, `--agent-name`, `--yes`, `--json`
 
 - journal needs --yes; facts/lessons always land in MEMORY/inbox.md and exit 1 — --yes does not override that.
+- That exit 1 is BY DESIGN (a proposal was written, not an error): do not retry the same add in a loop — repeated calls create duplicate proposals.
 - Never write facts.md/lessons.md/CHARTER.md directly; propose through inbox.md.
 
 ### `wsh hero journal append`

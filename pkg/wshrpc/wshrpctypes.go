@@ -1028,7 +1028,10 @@ type SessionWatchStats struct {
 	NotifyFailures  int64  `json:"notifyfailures"`
 	Throttled       bool   `json:"throttled,omitempty"`
 	LastDeliveredAt int64  `json:"lastdeliveredat,omitempty"`
-	LastError       string `json:"lasterror,omitempty"`
+	// LastEid is the highest event id delivered so far (0 = nothing delivered yet).
+	// Lets a watchdog reconcile which wake-up actually landed (INBOX 2026-12-11 #17).
+	LastEid   int64  `json:"lasteid,omitempty"`
+	LastError string `json:"lasterror,omitempty"`
 }
 
 // SessionWatchInfo is one --list row.

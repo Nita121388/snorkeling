@@ -784,6 +784,12 @@ func sessionWatchRun(cmd *cobra.Command, args []string) (rtnErr error) {
 			if w.Stats.Throttled {
 				fmt.Fprint(WrappedStdout, "\tthrottled")
 			}
+			if w.Stats.LastEid > 0 {
+				fmt.Fprintf(WrappedStdout, "\tlasteid=%d", w.Stats.LastEid)
+			}
+			if w.Stats.LastDeliveredAt > 0 {
+				fmt.Fprintf(WrappedStdout, "\tlastdeliveredat=%s", time.UnixMilli(w.Stats.LastDeliveredAt).UTC().Format(time.RFC3339))
+			}
 			if w.Stats.LastError != "" {
 				fmt.Fprintf(WrappedStdout, "\tlasterror=%s", w.Stats.LastError)
 			}
