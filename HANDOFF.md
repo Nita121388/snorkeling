@@ -1,5 +1,9 @@
 # HANDOFF — 接手必读（2026-12-16 更新）
 
+## 2026-12-16（凌晨）：工作接力第 9 轮 — Tab 栏 agent 头像去边框（`.trellis/tasks/archive/2026-12/12-10-tab-agent-avatar-no-border`，loop `N9-1216-tab-agent-avatar-no-border`）
+
+> 「确定性工作接力循环」第 9 轮（章程 `docs/project/work-relay-loop.md`，轮次日志 `docs/project/work-relay-log.md`）。落地用户 2026-12-10 原话需求「App的Tab上的头像可以不显示Border」（悬置 6 天的 planning 任务）：`tab.scss` `.tab-agent-avatar` 删 `border: 1px solid var(--border-color)`（→ `border: none`）与 4% 底色，纯 emoji/图标呈现；状态圆点描边（可读性保障）与 `+N` 溢出计数徽标（语义≠头像）显式不动。新增 compiled-SCSS 契约测试 `frontend/app/tab/tab-agent-avatar-style.test.ts`（3 条：无 border / 无底色 / 边界锁死）。prove 3/3 绿：契约 3p / `frontend/app/tab` 168p(19f) / tsc 62=62；GitNexus `impact TabBadges` HIGH(12 上游，但零 JSX/结构变化) / `detect-changes` 无符号重叠（纯样式）。红证 `loop/red/N9-1216-tab-agent-avatar-no-border.txt`（旧实现 2 红 1 绿）。commit `90caa5cc7`。G7 真机留 nita：Tab 栏 agent 头像无边框/无底色，emoji 与品牌 logo 清晰；状态圆点仍可见。
+
 ## 2026-12-16（凌晨）：工作接力第 8 轮 — Block 头部图标按钮 tooltip i18n 化（`.trellis/tasks/archive/2026-12/12-16-block-header-tooltip-i18n`，loop `N8c-1216-block-header-tooltip-i18n`）
 
 > 「确定性工作接力循环」第 8 轮（章程 `docs/project/work-relay-loop.md`，轮次日志 `docs/project/work-relay-log.md`）。`blockframe-header.tsx` 图标按钮 tooltip 9 处硬编码英文（More/Close/Split Horizontally/Vertically/Show in Tab/Add to Layout/Restore as Block/Merge into Previous Block/Close Preview/More (N hidden)）→ `block:headerMenu.*` 词条；zh 界面每个块头悬浮不再弹英文。en 词条逐字等于原字面量（en 观感零变化）；新增键 8 个（复用 showInTab/closePreview）。prove 5/5 绿：契约测试 5p / block+i18n 203p(28f) / parity diff 0 / scan exit 0 / tsc 62=62；GitNexus `showBlockContextMenu` LOW、`detect-changes` low（4 文件/10 符号/0 流程）。红证 `loop/red/N8-1216-block-header-tooltip-i18n.txt`（旧实现 4 红）。commit `1672f207f`。G7 真机留 nita：zh locale 下悬浮任意 Block 头看 More/Close/Split 等中文 tooltip；en locale 逐字不变。

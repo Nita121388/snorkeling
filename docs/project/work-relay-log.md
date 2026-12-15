@@ -134,3 +134,18 @@
   1. **`blockframe-header.tsx` 之外的英文 title 孤岛**：本轮只收了 Block 头这一个文件；`frontend/app/block/` 其它组件（block-sidebar / connectionbutton / durable-session-flyover）与 `frontend/app/tab/` 少量 `title: "..."` 英文仍存（quick grep 可见），但需要逐个确认是否用户可见（有的是 aria/debug 用途），避免一刀切——值得单独一轮先盘点再批量收。
   2. **typed-i18next `t` 插值重载不可用的根因**：`t("ns:key", { count })` 在 useTranslation 返回的 t 上报 TS2345（本轮绕开用 `i18n.t`），疑是 i18next v23 TFunction 泛型默认 ns 推断问题；修好可让带插值调用统一走 `t`，属测试/类型基建专项，本轮不动。
   3. 第 6 棒线索 1 仍未做：`initGlobalAtoms` jsdom 噪音（单跑 commontext DOM 测试刷 84 行 stderr，修法 = 共享测试器具 stub `window.api` 5–6 个方法）——纯测试基建但每轮都在污染证明输出，值得下一轮做掉。
+
+## 第 9 轮 · 2026-12-16（凌晨）
+
+- **选中项**：Tab 栏 agent 头像去掉边框与底色——用户 2026-12-10 原话「App的Tab上的头像可以不显示Border」，当时记入 Trellis `12-10-tab-agent-avatar-no-border`（planning，PRD 带好 file:line 预调研）后悬置 6 天未实施。本轮直接续用该任务落地。loop `N9-1216-tab-agent-avatar-no-border`（G2 红证门，prove 3/3 绿）。
+- **理由（为什么有把握）**：① 用户原话点名需求，不是 agent 自我口味；② Trellis 任务 PRD 已写好（现象/边界/判据齐全），只差实施；③ 纯样式改动（删两条 SCSS 声明），DOM/JSX 零变化，tabbadges 等既有 DOM 测试全部只断言类名与结构；④ 红证先行（冻结 tab.scss 后契约测试 2 红 1 绿，`loop/red/N9-1216-tab-agent-avatar-no-border.txt`）；⑤ 换面要求满足（第 9 轮从 i18n 换到 Tab 栏视觉）。
+- **类型**：前端直接改（用户可感知的视觉需求落地）。
+- **改动文件**：`frontend/app/tab/tab.scss`（`.tab-agent-avatar`：border → none、删 4% 底色；`border-radius` 保留）、`frontend/app/tab/tab-agent-avatar-style.test.ts`（新 compiled-SCSS 契约测试 3 条：无 border / 无底色 / 边界锁死——状态圆点描边 `1px solid var(--main-bg-color)` 保留、`+N` 溢出徽标 `1px solid var(--border-color)` 本包不动）。
+- **验证数字**：契约测试 **3 passed (3)**；`frontend/app/tab` **168 passed (19 files)**；tsc **62 = 基线 62**；GitNexus `detect-changes --scope all` → 3 文件无符号重叠（纯样式）；`impact TabBadges` = HIGH（12 上游，已记录；零 JSX/结构变化，仅删视觉声明）。
+- **commit**：`90caa5cc7`（fix）+ 归档/记账系列（见 `git log`）。
+- **留 nita（G7 真机）**：Tab 栏 agent 头像无边框/无底色、emoji 与品牌 logo 清晰可辨；状态圆点（working 呼吸 / is-seen 衰减）仍可见；`+N` 徽标保持原样。
+- **范围决定（产品判断，留痕）**：`.tab-agent-overflow`（+N 计数 chip）与状态圆点描边**不动**——前者语义是"计数"而非头像，后者是任意底色上的可读性保障；`tab-mode-picker.scss` 的 14px 变体继承同一声明自动受益。若 nita 看 `+N` 徽标在新视觉下也想去边，是一行改动 + 契约测试解锁一条断言的事。
+- **下轮线索**（看到没做，附原因）：
+  1. **`12-07-inlinetab-dropdown-shrink` 已修未归档（第 2 个「第 6 轮式」悬置）**：`block.scss` 的 `.inline-tab-block-dropdown-item` / `.inline-tab-block-addmenu-item` 都已带 `flex-shrink: 0` + 30px 行高（commit `c6bf1f1da` 2026-12-07 批量落地，`dbb62df02` 行高统一），但 Trellis 任务仍 planning。下一轮可低成本收口（重证 + archive + 台账），与本轮同样便宜。
+  2. **英文 `title:` 孤岛盘点**（block/tab 目录，第 8 轮线索 1）：仍是 i18n 面，优先级低于换面；若下一轮无更好候选可做（先盘点 aria/debug 用途再批量收）。
+  3. 第 6 棒线索 1 仍未做：`initGlobalAtoms` jsdom 噪音（单跑 commontext DOM 测试刷 84 行 stderr；修法 = 共享测试器具 stub `window.api` 5–6 方法）——连续第 3 轮顺延，下一轮若做请给足测试回归时间。
