@@ -2,7 +2,7 @@
 
 # QUEUE
 
-> 生成于 2026-12-11T04:30:13Z · 真相源 `loop/queue.json`（人/看板经 `bin/queue.mjs` 写）
+> 生成于 2026-12-15T15:56:16Z · 真相源 `loop/queue.json`（人/看板经 `bin/queue.mjs` 写）
 
 | 包 | 优先级 | 类型 | 门 | 门状态 | 运行 | 说明 |
 |---|---|---|---|---|---|---|
@@ -12,9 +12,9 @@
 | `N-1207-newtab-black-main-v2` | P0 | bug | 1/1 | clear | released | 新开/冷 Tab 黑屏：主进程视图生命周期（僵尸视图清理 + 离屏就绪再上屏 + 生产初始化硬超时 + 崩溃自愈） |
 | `N-1208-tab-flicker-throttling-v3` | P0 | bug | 1/1 | clear | released | 修复 146 切换/新开 Tab 偶发闪黑：去掉动态后台节流切换 + Windows 原生遮挡开关 |
 | `N-1209-remove-bg-throttling-off` | P0 | bug | 1/1 | clear | green | 彻底移除 setBackgroundThrottling(false)，修复 146/147 停留页面时整窗反复黑一下 |
-| `N-1126-perf-w0-1-mem-leaks` | P0 | bug | 1/1 | clear | released | Wave 0-1: 修 TermWrap 销毁定时器泄漏、emain Tab 缓存 LRU 比较器与离屏 setBounds 短路 |
-| `N-1126-perf-w0-2-ws-router` | P0 | bug | 1/1 | clear | released | Wave 0-2: 修 WebSocket 写 deadline 假断连、WshRpcProxy 并发关闭 panic 与 WshRouter 泄漏 |
-| `N-1126-perf-w0-3-preload-hooklog` | P0 | bug | 1/1 | clear | released | Wave 0-3: 关闭 hover 幽灵隐藏 Tab 预加载并给 agentstatus hook 日志加 5MB 轮转 |
+| `N-1126-perf-w0-1-mem-leaks` | P0 | bug | 1/1 | clear | green | Wave 0-1: 修 TermWrap 销毁定时器泄漏、emain Tab 缓存 LRU 比较器与离屏 setBounds 短路 |
+| `N-1126-perf-w0-2-ws-router` | P0 | bug | 1/1 | clear | green | Wave 0-2: 修 WebSocket 写 deadline 假断连、WshRpcProxy 并发关闭 panic 与 WshRouter 泄漏 |
+| `N-1126-perf-w0-3-preload-hooklog` | P0 | bug | 1/1 | clear | green | Wave 0-3: 关闭 hover 幽灵隐藏 Tab 预加载并给 agentstatus hook 日志加 5MB 轮转 |
 | `N-1126-perf-w1-1-sqlite-filestore` | P0 | bug | 1/1 | clear | released | Wave 1-1: 三大 SQLite 库 WAL 调优、index-v2.sqlite schema 缓存、filestore 刷盘容错与防竞争、jobcontroller/filewatcher 减锁 |
 | `N-1126-perf-w1-2-aisessions-rpc-loadall` | P0 | bug | 1/1 | clear | released | Wave 1-2: AI Sessions P0-A/B（HTTP WriteTimeout 动态对齐、GetState ctx 取消、Summary/LiveSessionState 短预算、loadAll 真实 freshness 防清零） |
 | `N-1126-perf-w2-1-lazy-heavy-views` | P0 | bug | 1/1 | clear | released | Wave 2-1: Monaco 与重型视图懒加载 + 启动去重（砍每 Tab Renderer 内存与冷切卡顿） |
@@ -22,21 +22,22 @@
 | `N-1126-perf-w2-3-render-virtualize` | P0 | bug | 1/1 | clear | released | Wave 2-3: DirectoryTable 虚拟化 + 终端热更新缩窄 + WPS 订阅合批 + 隐藏定时器休眠 |
 | `N-1127-perf-w2-1b-entry-chunk-layout` | P0 | bug | 1/1 | clear | released | Wave 2-1b: 入口 chunk 布局——monaco/shiki 脱离入口静态闭包（31.52MB → 10.62MB） |
 | `N-1130-wavesrv-respawn-fix` | P0 | bug | 1/1 | clear | released | wavesrv OOM 自动拉起链路 P0 修复：Node ws error 监听 + 端点/AuthKey/globalWS 重定向 + respawn hook 持久化 + 崩溃取证 |
+| `N-1212-wsh-remote-install-fix` | P0 | bug | 1/1 | clear | green | 修复远程 wsh 每次触发重装与升级慢（Windows gzip 脚本语法错 / PS 5.1 stderr 误杀 / POSIX 升级 gzip & 共享缓存 / 去冗余 SSH 探测 / 消 3s 盲等 / WSL & 路径补齐） |
 | `N-1109-agent-chip-conditional-hook` | P0 | bug | 1/1 | clear | released | Agent 状态 chip 条件调用 hook 导致整窗白屏（React #310） |
-| `F-1211-turn-duration-legibility-v2` | P1 | bug | 1/1 | clear | committed | 轮内时长段条不可读：同色相低透明度 + 4px 高度 → 分色 / 加高 / 段级 title |
-| `F-1210-aisessions-turn-duration-v2` | P1 | feature | 3/3 | clear | committed | AI 会话详情：轮内运行时长段 think/tool/reply/idle + 头部时长三元组 |
+| `F-1211-turn-duration-legibility-v2` | P1 | bug | 1/1 | clear | green | 轮内时长段条不可读：同色相低透明度 + 4px 高度 → 分色 / 加高 / 段级 title |
+| `F-1210-aisessions-turn-duration-v2` | P1 | feature | 3/3 | clear | green | AI 会话详情：轮内运行时长段 think/tool/reply/idle + 头部时长三元组 |
 | `N-1105-harness-redproof` | P1 | chore | 0/1 | blocked:g5 | idle | 合规（G5）：not-run |
 | `N-1106-overview-card-actions` | P1 | feature | 3/3 | clear | released | Overview 看板卡片动作：关闭 / 删除（含彻底删除）+ 内联 Tab 组不被误删 |
-| `N-1211-overview-timeline-history-v2` | P1 | feature | 3/3 | clear | committed | Overview 甘特分段失真：后端 per-block 状态环形历史 + 前端 history 接线（G2） |
+| `N-1211-overview-timeline-history-v2` | P1 | feature | 3/3 | clear | green | Overview 甘特分段失真：后端 per-block 状态环形历史 + 前端 history 接线（G2） |
 | `N-1106-overview-board-motion` | P1 | feature | 3/3 | clear | released | Overview 看板卡片跨列移动动画（FLIP + WAAPI） |
-| `F-1106-agent-card-chip-title` | P1 | feature | 3/3 | clear | queued | Agent 卡片统一：状态 chip 收口 + 运行时长 + 标题编辑 |
+| `F-1106-agent-card-chip-title` | P1 | feature | 3/3 | clear | green | Agent 卡片统一：状态 chip 收口 + 运行时长 + 标题编辑 |
 | `N-1105-cleanup-46to22` | P1 | arch | 1/4 | blocked:g2 | idle | 器具（G2）：no-red-proof |
 | `F-1106-move-block-tab-menu` | P1 | feature | 2/3 | blocked:g5 | released | 合规（G5）：not-run |
-| `N-1210-sessionwatch-core` | P1 | feature | 2/3 | blocked:g1 ⚠drift | committed | 需求（G1）：drift |
-| `N-1211-sessionwatch-self-wake-guard` | P1 | bug | 1/1 | clear | idle | session watch 自身事件回灌：订阅者块自己的状态跳变会投递给订阅者自身（巡检模式自唤醒闭环） |
+| `N-1210-sessionwatch-core` | P1 | feature | 2/3 | blocked:g1 ⚠drift | green | 需求（G1）：drift |
+| `N-1211-sessionwatch-self-wake-guard` | P1 | bug | 1/1 | clear | green | session watch 自身事件回灌：订阅者块自己的状态跳变会投递给订阅者自身（巡检模式自唤醒闭环） |
 | `N-1124-agentsend-false-fail` | P1 | bug | 1/1 | clear | released | Overview 发送已成功却显示发送失败（客户端超时预算 + 超时误映射 + 重复投递） |
 | `N-1209-perf-tabswitch-main-fastpath` | P1 | bug | 1/1 | clear | green | Tab 切换卡顿 Pack 1：主进程本地 wavesrv 直连 + 热切即时上屏 + Go SetActiveTab 去冗余 + 开启冷切队列解耦 |
-| `F-1205-newtab-visible` | P1 | fix-small | 1/1 | clear | queued | Overview 新建 Tab 立即标记「本次已打开」：不激活也在 Tab 栏与 Overview 可见 |
+| `F-1205-newtab-visible` | P1 | fix-small | 1/1 | clear | green | Overview 新建 Tab 立即标记「本次已打开」：不激活也在 Tab 栏与 Overview 可见 |
 | `N-1118-detail-scope-threading` | P1 | bug | 1/1 | clear | released | 会话详情弹窗/详情块丢失 connection 与 origin，Detail 回落本机 manager |
 | `N-1118-header-note-origin` | P1 | bug | 1/1 | clear | released | 标题缓存缺 origin 维度：外部 dump 会话的 Header 退化为 Session Details，写操作落错库 |
 | `N-1118-resolve-exact-id` | P1 | bug | 1/1 | clear | released | 会话定位的 id 前缀匹配：唯一命中时静默返回另一个会话 |
@@ -57,8 +58,12 @@
 | `N-1208-pi-error-hook-and-reply` | P1 | bug | 1/1 | clear | released | pi 运行期报错精准识别 + 持久 hook 槽 error（防洗白）+ waitForReply 终态早返回 |
 | `N-1208-pi-update-banner-false-gate` | P1 | bug | 1/1 | clear | released | agentgate: 修复 pi 更新通知横幅与无冷启动 hook 导致的误挂起及已就绪块二次扫描 |
 | `N-1209-perf-tabswitch-fe-batch-reinit` | P1 | bug | 1/1 | clear | green | Tab 切换卡顿 Pack 2：幽灵单件 GetObject 修复 + 冷切批量预热 + 热切 reinit 轻量化 + TabBar 滚动条防重 |
+| `N-1212-wsh-remote-slim` | P1 | bug | 1/1 | clear | green | 远端精简版 wsh-remote 构建瘦身（-tags wshremote 剥离 SQLite/MCP/scheduler/hero/sync/remote/wstore + GetRemoteWshBinaryPath 优先选精简包并兼容回退） |
+| `N-1215-modal-shell-escape-close` | P1 | bug | 1/1 | clear | green | Modal 壳统一 Esc 关闭：顶层弹窗仲裁（修直接渲染 <Modal> 的 Esc 失效与越级关栈弹窗） |
+| `N-1215-preview-image-notfound-and-read-perf` | P1 | bug | 1/1 | clear | green | 修复不存在图片预览静默黑屏、消除图片/流媒体冗余 FileReadCommand、补齐图片视口自适应 |
+| `N-1215-preview-remote-reconnect-load-error` | P1 | bug | 1/1 | clear | green | Fix Preview remote reconnect stuck on Load Error: undefined |
 | `F-1107-commontext-sync-meta` | P1 | feature | 0/3 | blocked:g1 | idle | 需求（G1）：unsigned |
-| `F-1109-commontext-sync-watermark` | P1 | arch | 3/4 | blocked:g6 | committed | 方案（G6）：expired |
+| `F-1109-commontext-sync-watermark` | P1 | arch | 3/4 | blocked:g6 | green | 方案（G6）：expired |
 | `F-1111-agent-property-scope` | P1 | feature | 3/3 | clear | released | Agent 卡片属性：范围三选一 + 表单美化 + 外部操作支持 |
 | `F-1112-persona-agent-create` | P1 | feature | 3/3 | clear | released | A2.5 Agent 自创建：CLI + propose 闸门 + 配额 + memory 纪律 |
 | `F-1112-persona-aisessions-r1` | P1 | feature | 3/3 | clear | released | A1.5 AISessions 集成：persona 属性 + 🎭 分组折叠 + 登场史 |
@@ -67,22 +72,25 @@
 | `F-1116-commontext-sync-ws-push` | P1 | arch | 3/4 | blocked:g6 | idle | 方案（G6）：expired |
 | `F-1116-hero-identity-inject` | P1 | arch | 3/4 | blocked:g6 | released | 方案（G6）：expired |
 | `F-1117-overview-card-props` | P1 | feature | 3/3 | clear | released | Overview agent 卡面显示 Note/Tags/自定义属性（含状态） |
-| `F-1120-overview-add-agent-card` | P1 | redesign | 3/5 | blocked:g3 | queued | 原型（G3）：unsigned |
+| `F-1120-overview-add-agent-card` | P1 | redesign | 3/5 | blocked:g3 | green | 原型（G3）：unsigned |
 | `F-1121-agent-resume` | P1 | arch | 3/4 | blocked:g6 | released | 方案（G6）：expired |
-| `F-1122-overview-card-send` | P1 | feature | 3/3 | clear | queued | Overview 列表卡展开 + composer 发送（派发/等回复/失败原地重试） |
+| `F-1122-overview-card-send` | P1 | feature | 3/3 | clear | green | Overview 列表卡展开 + composer 发送（派发/等回复/失败原地重试） |
 | `F-1122-overview-tab-grouping` | P1 | feature | 3/3 | clear | released | Overview Tab 分组 tab-first 化：组不消失 + 未打开灰行 + 批量取块骨架 |
-| `F-1123-board-card-actions` | P1 | feature | 3/3 | clear | queued | 看板卡补齐能力：恢复 agent + composer 浮层发送（复用 AgentResumeCommand / card-send） |
+| `F-1123-board-card-actions` | P1 | feature | 3/3 | clear | green | 看板卡补齐能力：恢复 agent + composer 浮层发送（复用 AgentResumeCommand / card-send） |
 | `F-1124-agent-path-links` | P1 | feature | 3/3 | clear | released | 终端/AI 面板 agent 路径链接：OSC8 激活 + 脏路径修复 + Search In Files 兜底 |
-| `F-1203-agent-card-squares` | P1 | feature | 3/3 | clear | committed | agent Block 悬浮卡显示会话方块条（复用 SessionMessageSquares + 停留门限，零额外请求） |
+| `F-1203-agent-card-squares` | P1 | feature | 3/3 | clear | green | agent Block 悬浮卡显示会话方块条（复用 SessionMessageSquares + 停留门限，零额外请求） |
 | `F-1205-overview-tab-visibility` | P1 | feature | 3/3 | clear | released | Overview Tab 组对齐 Tab 栏可见性：收进「更多」的 Tab 默认不展示 + 开关放出 + 旧「本次打开的 Tab」筛选退役 |
 | `F-1207-agent-dispatch-gate-resume` | P1 | feature | 3/3 | clear | released | Agent TUI 启动门 Pack 2：agentdispatch waiting_user 态 + 发送链路就绪门（hook 优先/禁盲敲回车/自动续投）+ SourceGate 联动 + 外置脚本执行器 + 诊断包 RPC |
 | `F-1207-agent-gate-screen-rules` | P1 | feature | 3/3 | clear | released | Agent TUI 启动门 Pack 1：pkg/agentgate（VT 屏幕快照+脱敏+具名按键表+JSON 规则热加载）+ BlockRead 后台快照兜底 |
 | `F-1207-agent-scope-mcp-surface` | P1 | feature | 3/3 | clear | released | 补齐外部 agent 控制面登记表：MCP 13 工具 + 连接期命令（scope 分配表需 nita 签 G1） |
-| `N-1105-cmd-window-flash` | P1 | bug | 1/1 | clear | committed | 打开看板闪黑窗：子进程漏 windowsHide |
+| `F-1213-agentrun-cli-rpc-watch` | P1 | feature | 3/3 | clear | green | 无头 Agent 控制面 Pack 3：wshrpc + wsh agent run CLI + agentscope + Event_AgentRun/sessionwatch 唤醒 + resume 切 TUI 防冲突 |
+| `F-1213-agentrun-core` | P1 | feature | 3/3 | clear | green | 无头 Agent 编排 Pack 2：pkg/agentrun 核心（RunManager / 统一状态机 / 并发与超时护栏 / JSONL 日志）+ live session 接线 |
+| `F-1213-chat-headless-foundation` | P1 | feature | 3/3 | clear | green | 无头 Agent 底座 Pack 1：chat sweeper 防误杀 / stderr 捕获 / 事件环与原子 Attach / SSE follow 与 detachOnDisconnect |
+| `N-1105-cmd-window-flash` | P1 | bug | 1/1 | clear | green | 打开看板闪黑窗：子进程漏 windowsHide |
 | `N-1105-night-runner` | P1 | arch | 0/4 | blocked:g1 | idle | 需求（G1）：unsigned |
-| `N-1105-tab-hover-clip` | P1 | bug | 1/1 | clear | parked | Tab 条悬停弹窗被截断（卡片贴视口边缘不做钳位） |
-| `N-1108-agent-chip-phase-duration` | P1 | bug | 1/1 | clear | queued | 状态徽章时长按当前阶段段计算（phaseSince），而非 working 总时长 |
-| `N-1114-commontext-tags-structured` | P1 | feature | 3/3 | clear | queued | CommonText 内容与标签分离（tags 结构化权威 + 读路径惰性迁移） |
+| `N-1105-tab-hover-clip` | P1 | bug | 1/1 | clear | green | Tab 条悬停弹窗被截断（卡片贴视口边缘不做钳位） |
+| `N-1108-agent-chip-phase-duration` | P1 | bug | 1/1 | clear | green | 状态徽章时长按当前阶段段计算（phaseSince），而非 working 总时长 |
+| `N-1114-commontext-tags-structured` | P1 | feature | 3/3 | clear | green | CommonText 内容与标签分离（tags 结构化权威 + 读路径惰性迁移） |
 | `N-1114-tab-drag-switch-fix` | P1 | bug | 1/1 | clear | released | Tab 栏交互修复：点击误判拖拽换位 + 切换高亮迟滞 + 广播重复入队 |
 | `N-1114-tab-restore-all-r3` | P1 | bug | 1/1 | clear | released | 重启后 Tab 栏只恢复激活一个 Tab，其余全被藏进「更多」 |
 | `N-1119-agent-card-display` | P1 | bug | 1/1 | clear | released | Agent 卡片：模型新鲜度与供应商拆分 + 标题来源短标记 |
@@ -93,7 +101,7 @@
 | `N-1130-agent-registry-toggle` | P1 | feature | 3/3 | clear | released | 统一 Agent 注册表 + 一键启停开关（隐藏创建/探测/Hook，保留 AI Sessions 扫描与筛选） |
 | `N-1130-antigravity-cli-parity` | P1 | feature | 3/3 | clear | released | Antigravity CLI (agy) 升格一等公民（启动/模型/hooks.json 状态/--conversation 恢复/Logo） |
 | `N-1130-opencode-status-model` | P1 | feature | 3/3 | clear | released | OpenCode 实时状态 Hook（Windows 路径与事件补齐）+ 模型识别（model.json + 运行态模型） |
-| `N-1207-tab-content-width` | P1 | bug | 1/1 | clear | queued | Tab 宽度按内容分档：无 Agent 内容的 Tab 不再占满档位宽 |
+| `N-1207-tab-content-width` | P1 | bug | 1/1 | clear | green | Tab 宽度按内容分档：无 Agent 内容的 Tab 不再占满档位宽 |
 | `N-1207-newtab-black-boot-v2` | P1 | bug | 1/1 | clear | released | 新开/冷 Tab 黑屏：前端初始化容错（字体去阻塞 + 可见性先于 wave-ready + BadgeAutoClearing 判空 + 后端读取超时） |
 | `N-1120-property-status-to-select` | P1 | bug | 1/1 | clear | released | 属性 status 类型彻底退役（数据迁移 status→select + 改类型浮层修复） |
 | `N-1201-term-header-init-start` | P1 | bug | 1/1 | clear | released | agent 块 header 图标 init 态退化为重启入口：点击前复核 controller 状态 + 首次拉取补 catch + 重连补拉 |
@@ -103,7 +111,7 @@
 | `F-1113-persona-relocate-r1` | P1 | feature | 3/3 | clear | released | A5.5 rootdir 设置 + relocate + journal 轮转 + 容量三项 |
 | `N-1119-prop-ui-add-option` | P1 | fix-small | 1/1 | clear | released | UI 属性新值自动追加候选（select/status/multi_select，scope 门禁） |
 | `F-1113-persona-roster-r1` | P1 | feature | 3/3 | clear | released | A4 人设名册 Block persona://（列表/详情 + 登场复用） |
-| `N-1119-scheduled-task-agent` | P1 | feature | 1/3 | blocked:g2 | committed | 器具（G2）：no-red-proof |
+| `N-1119-scheduled-task-agent` | P1 | feature | 2/3 | blocked:g5 | green | 合规（G5）：not-run |
 | `F-1113-persona-create-ui-r2` | P1 | feature | 3/3 | clear | released | A2 创建向导：两步向导 + 三入口 + 同源文件树预览 |
 | `N-1105-queue-failopen` | P2 | bug | 1/1 | clear | released | queue.json 解析失败不再静默清空（回退 last-good 快照） |
 | `N-1106-agent-tag-catalog` | P2 | feature | 3/3 | clear | released | Agent 卡片标签候选：全局清单 + 计数 |
@@ -118,39 +126,45 @@
 | `N-1127-perf-w3-1b-remote-sysinfo` | P2 | bug | 1/1 | clear | released | Wave 3-1b: 远端 sysinfo 订阅状态转发 RPC（main → connserver，砍掉远端每秒无条件采集） |
 | `N-1206-connmonitor-activity-clock` | P2 | bug | 1/1 | clear | released | 修复既有红：MakeConnMonitor 创建时不初始化活动时钟（测试契约与实现不一致） |
 | `N-1210-tab-agent-entries-subscribe-gap` | P2 | bug | 1/1 | clear | green | Tab 头像/状态轨缺员：聚合 atom 只 peek 不订阅，后 acquire 的 Agent 永远不唤醒 |
+| `N-1212-tool-row-compact` | P2 | bug | 0/1 | blocked:g2 | green | 器具（G2）：no-red-proof |
 | `F-1118-hero-header-display` | P2 | bug | 1/1 | clear | released | Hero Block Header 显示 Hero 名而非据点哈希路径 |
-| `F-1118-tab-collapse-active` | P2 | feature | 3/3 | clear | committed | Tab 收起激活 Tab：收起并切走 |
-| `F-1122-overview-new-tab` | P2 | feature | 3/3 | clear | queued | Overview 新建 Tab：工具栏 + 组尾入口 + 三选一弹窗 |
+| `F-1118-tab-collapse-active` | P2 | feature | 3/3 | clear | green | Tab 收起激活 Tab：收起并切走 |
+| `F-1122-overview-new-tab` | P2 | feature | 3/3 | clear | green | Overview 新建 Tab：工具栏 + 组尾入口 + 三选一弹窗 |
 | `F-1205-block-shot-close` | P2 | feature | 3/3 | clear | released | 外部 agent 截块图 + 关闭块：blockshot/blockclose 编排命令 + CLI/MCP 入口 + 权限登记 |
 | `F-1207-block-send-keys` | P2 | feature | 3/3 | clear | released | Agent TUI 启动门 Pack 3：BlockSendKeys 受控具名按键原语（agentcontrol + RPC + wsh block key + MCP snorkeling_block_keys + agentscope Launch + agentguide/skill） |
 | `F-1207-overview-gate-ui` | P2 | feature | 3/3 | clear | released | Agent TUI 启动门 Pack 4：Overview 前端 waiting_user 展示 + [跳去终端]/[复制诊断给 Agent]/[已处理，立即发送] + 中英 i18n |
 | `F-1207-tab-shot` | P2 | feature | 3/3 | clear | released | wsh tab shot：整 Tab 截图（外部 agent 留证） |
 | `F-1209-web-block-tab-title` | P2 | feature | 0/3 | blocked:g1 | idle | 需求（G1）：unsigned |
-| `N-1109-overview-board-chip-polish` | P2 | redesign | 3/5 | blocked:g3 | queued | 原型（G3）：unsigned |
+| `F-1213-agentrun-antigravity-adapter` | P2 | feature | 3/3 | clear | green | 无头 Agent 扩展 Pack 4b：Antigravity (agy) 官方合规无头适配器（仅调官方 agy CLI 公开参数 / 官方 SDK，绝不抽 Token） |
+| `F-1213-agentrun-multi-harness` | P2 | feature | 3/3 | clear | green | 无头 Agent 多 Harness 扩展 Pack 4：claude (stream-json) & codex (exec --json) 无头适配器 + scheduler 定时任务接入 agentrun |
+| `F-1213-agentrun-ui-attach` | P2 | feature | 3/3 | clear | green | 无头 Agent 按需 UI 查看与三态切换 Pack 5：AI Sessions 实时 follow 挂载 / 关页保活 / 显式停止与续聊 / 切 TUI 按钮 + Overview 后台卡片 |
+| `N-1109-overview-board-chip-polish` | P2 | redesign | 3/5 | blocked:g3 | green | 原型（G3）：unsigned |
 | `N-1109-overview-board-empty-status-label` | P2 | bug | 1/1 | clear | released | Overview 看板：无状态 agent 卡渲染空状态标签 |
-| `N-1113-commontext-editor-collapse` | P2 | bug | 1/1 | clear | queued | CommonText 弹窗：Editor 快捷收起 + 属性列表默认折叠 |
-| `N-1114-commontext-draft-autosave` | P2 | fix-small | 1/1 | clear | queued | CommonText Editor 文本持久草稿自动保存 |
-| `N-1114-commontext-tags-no-hash` | P2 | fix-small | 1/1 | clear | queued | CommonText 标签 chip 去 # 前缀（兼容历史数据）+ 折叠摘要展示标签名 |
-| `N-1114-commontext-tags-property` | P2 | fix-small | 1/1 | clear | queued | CommonText 详情标签移入属性区（Notion/Obsidian 式选择） |
-| `N-1114-commontext-tags-summary-chips` | P2 | fix-small | 1/1 | clear | queued | CommonText 折叠摘要标签样式与展开态统一（chip） |
+| `N-1113-commontext-editor-collapse` | P2 | bug | 1/1 | clear | green | CommonText 弹窗：Editor 快捷收起 + 属性列表默认折叠 |
+| `N-1114-commontext-draft-autosave` | P2 | fix-small | 1/1 | clear | green | CommonText Editor 文本持久草稿自动保存 |
+| `N-1114-commontext-tags-no-hash` | P2 | fix-small | 1/1 | clear | green | CommonText 标签 chip 去 # 前缀（兼容历史数据）+ 折叠摘要展示标签名 |
+| `N-1114-commontext-tags-property` | P2 | fix-small | 1/1 | clear | green | CommonText 详情标签移入属性区（Notion/Obsidian 式选择） |
+| `N-1114-commontext-tags-summary-chips` | P2 | fix-small | 1/1 | clear | green | CommonText 折叠摘要标签样式与展开态统一（chip） |
 | `N-1117-tab-collapse-to-more` | P2 | feature | 0/3 | blocked:g1 | idle | 需求（G1）：unsigned |
 | `N-1119-hero-header-dup-emoji` | P2 | fix-small | 1/1 | clear | released | Hero Block Header 去重：保留左上 emoji，胶囊 Hero 名去掉 emoji |
 | `N-1123-hero-group-emoji` | P2 | fix-small | 1/1 | clear | released | AISessions Hero 折叠组头只留 emoji（不画 fa-folder/folder-open） |
 | `N-1123-schedtask-modal` | P2 | feature | 3/3 | clear | released | 定时任务管理面弹窗化（CommonText 同款 chrome，入口改工具栏按钮，不再建块） |
-| `N-1124-agentsend-status-dispatch` | P2 | feature | 3/3 | clear | queued | Agent 卡常驻发送状态 + 异步派发回执可见（292/aaaa 事故根因） |
+| `N-1124-agentsend-status-dispatch` | P2 | feature | 3/3 | clear | green | Agent 卡常驻发送状态 + 异步派发回执可见（292/aaaa 事故根因） |
 | `N-1124-folder-index-badges-3` | P2 | feature | 3/3 | clear | released | 文件夹索引徽标（实验插件）：index.md 状态表 + badges.js 脚本源 + Agent 定向刷新 Block |
 | `N-1124-idxbadges-agent-surface` | P2 | feature | 3/3 | clear | released | 索引徽标的 agent 发现面：wsh block refresh + agent guide 能力条目 |
 | `N-1124-idxbadges-decoration-protocol` | P2 | feature | 3/3 | clear | released | 目录装饰协议 v2：词表泛化（icon/labelColor/hidden/order）+ 自定义状态注册表 + 脚本全树上下文 |
 | `N-1124-overview-agent-logo-only3` | P2 | fix-small | 1/1 | clear | released | Overview 看板 Agent 卡 provider 只显品牌 logo（无 logo 回退文字） |
-| `N-1124-overview-input-memory` | P2 | feature | 3/3 | clear | queued | Overview 输入记忆：新建弹窗记住 agent 类型 + composer 草稿持久化 + 存 CommonText icon |
-| `N-1201-emoji-alias-surface` | P2 | feature | 3/3 | clear | queued | Emoji 搜索词外部可写：aliases 后端化 + wsh emoji alias + MCP 四工具 + 前端换源迁移 |
+| `N-1124-overview-input-memory` | P2 | feature | 3/3 | clear | green | Overview 输入记忆：新建弹窗记住 agent 类型 + composer 草稿持久化 + 存 CommonText icon |
+| `N-1201-emoji-alias-surface` | P2 | feature | 3/3 | clear | green | Emoji 搜索词外部可写：aliases 后端化 + wsh emoji alias + MCP 四工具 + 前端换源迁移 |
 | `N-1208-agent-error-message-ui` | P2 | bug | 1/1 | clear | released | agent 报错原文透出：chip tooltip + Overview 报错卡片一行摘要 + reply-agent-error 映射 |
-| `N-1208-agentjoin-inline-tab` | P2 | feature | 3/3 | clear | queued | 外部 agent 建块接入内联 Tab 组（--join <blockid>） |
+| `N-1208-agentjoin-inline-tab` | P2 | feature | 3/3 | clear | green | 外部 agent 建块接入内联 Tab 组（--join <blockid>） |
 | `N-1208-hero-widget-modal` | P2 | feature | 3/3 | clear | released | Hero widget 点击改为名册弹窗（CommonText 同款 chrome） |
 | `N-1208-tab-fit-height` | P2 | bug | 1/1 | clear | released | Tab 收口：宽度按名字实测 + 药丸/图标统一 24px 高 |
+| `N-1212-harness-matrix` | P2 | arch | 0/4 | blocked:g1 | green | 需求（G1）：unsigned |
+| `N-1212-queue-msg-edit` | P2 | feature | 0/3 | blocked:g1 | green | 需求（G1）：unsigned |
 | `F-1109-agent-block-launch` | P2 | feature | 0/3 | blocked:g1 | idle | 需求（G1）：unsigned |
 | `F-1118-agent-block-send` | P2 | feature | 0/3 | blocked:g1 | idle | 需求（G1）：unsigned |
 | `N-1119-emoji-p0` | P2 | arch | 1/4 | blocked:g2 | idle | 器具（G2）：no-red-proof |
-| `N-1124-agentsend-image-paste` | P3 | feature | 3/3 | clear | queued | Overview composer 支持粘贴图片（落盘 + markdown 引用） |
+| `N-1124-agentsend-image-paste` | P3 | feature | 3/3 | clear | green | Overview composer 支持粘贴图片（落盘 + markdown 引用） |
 | `N-1207-block-shot-single-rect` | P3 | bug | 1/1 | clear | released | block shot：单块 Tab 截图回退整容器矩形的 bug 修复 |
 | `N-1208-pi-error-hook-polish` | P3 | fix-small | 1/1 | clear | released | pi 报错扩展：修复多轮 Turn 1 成功后 Turn 2 报错且缺 outcome 的漏报，以及早返回日志耗时 |
