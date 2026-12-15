@@ -2,7 +2,7 @@
 
 # QUEUE
 
-> 生成于 2026-12-15T17:42:26Z · 真相源 `loop/queue.json`（人/看板经 `bin/queue.mjs` 写）
+> 生成于 2026-12-15T18:15:10Z · 真相源 `loop/queue.json`（人/看板经 `bin/queue.mjs` 写）
 
 | 包 | 优先级 | 类型 | 门 | 门状态 | 运行 | 说明 |
 |---|---|---|---|---|---|---|
@@ -165,6 +165,7 @@
 | `N-1212-queue-msg-edit` | P2 | feature | 0/3 | blocked:g1 | green | 需求（G1）：unsigned |
 | `N3-1216-preview-error-i18n` | P2 | bug | 1/1 | clear | green | Preview 专视图错误文案 i18n 化（getSpecializedView 9 处硬编码英文 → preview:loadError.*） |
 | `N4-1216-preview-load-error-card` | P2 | bug | 1/1 | clear | green | Preview 专视图错误页升级为可复制错误卡片（CenteredDiv 纯文本 → select-text + 复制/重试） |
+| `N5-1216-commontext-openfocus-race-v2` | P2 | bug | 1/1 | clear | green | CommonText 打开自动聚焦抢焦点竞态修复（弹窗 rAF 偷焦点，兼修 compose-modal 既有红抖动） |
 | `F-1109-agent-block-launch` | P2 | feature | 0/3 | blocked:g1 | idle | 需求（G1）：unsigned |
 | `F-1118-agent-block-send` | P2 | feature | 0/3 | blocked:g1 | idle | 需求（G1）：unsigned |
 | `N-1119-emoji-p0` | P2 | arch | 1/4 | blocked:g2 | idle | 器具（G2）：no-red-proof |
