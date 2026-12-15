@@ -2,7 +2,7 @@
 
 # QUEUE
 
-> 生成于 2026-12-15T20:10:22Z · 真相源 `loop/queue.json`（人/看板经 `bin/queue.mjs` 写）
+> 生成于 2026-12-15T20:20:05Z · 真相源 `loop/queue.json`（人/看板经 `bin/queue.mjs` 写）
 
 | 包 | 优先级 | 类型 | 门 | 门状态 | 运行 | 说明 |
 |---|---|---|---|---|---|---|
@@ -164,6 +164,7 @@
 | `N-1208-tab-fit-height` | P2 | bug | 1/1 | clear | released | Tab 收口：宽度按名字实测 + 药丸/图标统一 24px 高 |
 | `N-1212-harness-matrix` | P2 | arch | 0/4 | blocked:g1 | green | 需求（G1）：unsigned |
 | `N-1212-queue-msg-edit` | P2 | feature | 0/3 | blocked:g1 | green | 需求（G1）：unsigned |
+| `N10-1216-sessiontagchips-static-span` | P2 | bug | 1/1 | clear | green | SessionTagChips 静态 chip 改 span 渲染（修 CommonText 属性折叠按钮内 button 嵌 button 的无效 DOM 与吞 click） |
 | `N3-1216-preview-error-i18n` | P2 | bug | 1/1 | clear | green | Preview 专视图错误文案 i18n 化（getSpecializedView 9 处硬编码英文 → preview:loadError.*） |
 | `N4-1216-preview-load-error-card` | P2 | bug | 1/1 | clear | green | Preview 专视图错误页升级为可复制错误卡片（CenteredDiv 纯文本 → select-text + 复制/重试） |
 | `N5-1216-commontext-openfocus-race-v2` | P2 | bug | 1/1 | clear | green | CommonText 打开自动聚焦抢焦点竞态修复（弹窗 rAF 偷焦点，兼修 compose-modal 既有红抖动） |

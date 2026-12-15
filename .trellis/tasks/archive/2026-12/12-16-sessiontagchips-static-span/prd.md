@@ -18,7 +18,7 @@
 
 ## Acceptance Criteria
 
-- [ ] 新测试 `frontend/app/view/aisessions/session-tag-chips.dom.test.tsx`：静态 → 0 个 button 且 span 带同 chip 类名；可点 → button + click 冒泡 stopPropagation；可删 → button + × + onRemove 触发。
+- [ ] 新测试 `frontend/app/view/aisessions/session-tag-chips.dom.test.tsx`（5 条）：静态 → 0 个 button 且 span 带同 chip 类名；可点 → button + click 冒泡 stopPropagation；可删 → button + × + onRemove 触发。
 - [ ] 更新 `commontext-compose-modal.dom.test.tsx` 摘要断言：chips 为 span、`properties-toggle` 内无嵌套 button。
 - [ ] `npx vitest run frontend/app/commontext` 全绿，且嵌套 button 的 React 警告从 stderr 消失（grep 计数为 0）。
 - [ ] `npx vitest run frontend/app/view/aisessions` 全绿（组件所有调用面回归）。
