@@ -592,3 +592,9 @@ emain-window 12 全绿；真机探针 6/6 PASS（弹窗开着时新建 Tab 生�
 - 接力第 14 轮完成（测试时序）：OverviewAddAgentModal 5 用例补 await flushCatalog() —— act(...) 警告 5→0、断言零改动、生产代码零改动；单文件 19 passed、session-overview 431 passed、tsc 62=62；commit 228ee2c3e + 9ed4c7a6e + 6e3478139 已 push。
 - 接力第 15 轮完成（IME 缺陷）：PropertyTagEditor Enter 缺 IME 合成守卫（中文输入法确认候选会把半成品拼音当标签提交）；加 isComposing/keyCode 229/Process 三口径早退，非合成零改动；契约 15 passed、property-editor 15、两消费面 631 passed、tsc 62=62；impact CRITICAL 已记（9 上游，守卫仅合成期早退）；commit 7396b2619 + 47249bd76 + fb915e336 已 push。G7 真机留 nita。
 - 接力第 16 轮完成（短窗口）：InlineRenameInput Enter 补 IME 三口径守卫（第 15 轮同族线索命中）；契约 4 passed（改前 2 红有红证）、消费面 572 passed、tsc 62=62、impact HIGH 已记、detect-changes low。G7 留 nita。
+
+## 接力通宵 16 轮汇总（2026-12-15 23:00 → 2026-12-16 06:30，供 nita 7 点检查）
+- 规则章程：docs/project/work-relay-loop.md；轮次明细：docs/project/work-relay-log.md + HANDOFF.md 顶部。
+- 1 Modal Esc 顶层仲裁 (e59a85837) / 2 嵌套 Modal Esc 栈序 (4c21e745e) / 3 Preview 错误文案 i18n (4b978a4aa) / 4 Preview 错误可复制卡片 (77e3e8a86) / 5 CommonText 打开聚焦竞态 (cb5efaf5d) / 6 台账收口 N-1210 重证无代码 (bea7c8389,e7805ed85) / 7 i18n 硬编码扫描闸门转绿 (5c6ccdc32) / 8 Block 头 tooltip i18n (1672f207f) / 9 Tab 栏 agent 头像去边框 (90caa5cc7) / 10 SessionTagChips 静态 chip 改 span (bf3ad0612) / 11 vitest setup window.api 桩 (c82c21bde) / 12 看板滚动条美化 (1443956e2) / 13 看板剩余两处滚动条 (a08c6dcee) / 14 OverviewAddAgentModal act 警告 5→0 (228ee2c3e) / 15 PropertyTagEditor IME Enter 守卫 (7396b2619) / 16 InlineRenameInput IME Enter 守卫 (93fb70349)。
+- 待 nita 真机 G7：见各轮 HANDOFF 段（Modal Esc 嵌套、Preview zh 文案/卡片、CommonText 聚焦、Block tooltip zh、Tab 头像、看板滚动条、Tag 编辑器 IME、文件名重命名 IME、+N 徽标是否去边框待拍板）。
+- 未做线索：overview-new-tab-modal.tsx:107 window 捕获 Enter 无 IME 守卫（疑似更严重）、queue doctor 两处数据错、两个已修未归档悬置（12-07-inlinetab-dropdown-shrink / 12-07-overview-add-agent-image-paste）、12-15-preview-remote-reconnect-load-error 需真机。
