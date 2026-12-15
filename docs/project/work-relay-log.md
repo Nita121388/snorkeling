@@ -71,3 +71,17 @@
   1. `keymodel.ts` 全局 Escape 链第三条叠放路径（Popover 内开 Modal）依旧无判据（第 2/3 轮线索延续）——需要先写现状判据再动，避免预防性改动。
   2. `12-15-preview-remote-reconnect-load-error`（planning）剩余主诉需真机远程断连复现，仍留给有真机窗口的班次。
   3. `preview-edit.tsx` 的 `CenteredDiv`（loadingFile / 冲突态）还是纯文本但都是短文案、无复制诉求，本轮未动（避免无意义扩散）；若后续冲突态错误也变长可同构复用 `PreviewLoadErrorView`。
+
+## 第 5 轮 · 2026-12-16（凌晨）
+
+- **选中项**：CommonText 弹窗打开自动聚焦抢焦点竞态修复——`state.open` 翻真后排的 rAF 回调无条件 `searchInputRef.focus()`，rAF 因主线程负载推迟时把已落进详情区/body 的焦点偷回搜索框。Trellis `12-16-commontext-openfocus-race`（已归档），loop `N5-1216-commontext-openfocus-race-v2`（G2 红证门 clear，prove 3/3 绿；首建包 `N5-1216-commontext-openfocus-race` 因判据措辞不合 prove 字面匹配 drop 重建，archive/2026-12 可查）。
+- **理由（为什么有把握）**：① `loop/INBOX.md` 2026-12-08 既有红条目点名 `commontext-compose-modal.dom.test.tsx` 焦点保护用例 macOS 必红/间歇红，需专项收口——本机实测复现（单文件 3 跑 1 红，目录跑间歇 1–2 红）；② 红证先行：冻结 rAF 队列把「真机负载高时 rAF 推迟」变成确定性时序，旧实现 2 红 1 绿（`loop/red/N5-1216-commontext-openfocus-race.txt`，git stash 冻结 modal.tsx 后实测）；③ 失败签名（activeElement = 搜索框）与全仓唯一聚焦搜索框的打开路径一一对应，根因链闭环；④ `impact CommonTextComposeModal` = LOW（1 上游调用方）。
+- **类型**：前端直接改（焦点竞态 bug 修复 + 既有红收口）。
+- **改动文件**：`frontend/app/commontext/commontext-compose-modal.tsx`（自动聚焦 rAF 加 `lastEditableRef` 守卫 + `handleOpen` 重置防残留 + 清理 cancel）、`frontend/app/commontext/commontext-compose-modal.dom.test.tsx`（新增 describe「打开自动聚焦不偷焦点 (12-16)」3 用例 + freezeRaf 测试器具）。
+- **验证数字**：`commontext-compose-modal.dom.test.tsx` **28 passed (28)**；`frontend/app/commontext` **228 passed (228)**（16 files；修后连跑 **8 次全绿**，修前间歇 1–2 红）；tsc **62 = 基线 62**；GitNexus `detect-changes` = low（3 文件/3 符号/0 流程）。
+- **commit**：`cb5efaf5d`（fix）+ 记账/归档系列（见 `git log`）。
+- **留 nita（G7 真机）**：① 打开 CommonText 后同一帧内立刻点进详情区打字，焦点不被拉回搜索框；② 正常打开仍自动聚焦搜索框；③ 关闭重开后再打开仍自动聚焦。
+- **下轮线索**（看到没做，附原因）：
+  1. 测试环境噪音：`initGlobalAtoms` 在 jsdom 无 emain 桩时吞掉 `isFullScreenAtom / zoomFactorAtom / updaterStatusAtom` 三条 stderr（「failed to initialize …Atom」每次跑都刷屏但不红）。属测试基建专项（给 commontext 测试统一 mock emain API 或在 initGlobalAtoms 静音 renderer 无桩场景），本轮只修真红不动它，避免一包两事。
+  2. `commontext-compose-modal.tsx` 里 insert 后 `requestAnimationFrame(() => searchInputRef.current?.focus())`（1385/1409 两处）没有同类守卫，但它们由真实用户操作（点 Insert/行）触发、与打开竞态不同源，暂无红证——若要动需先写现状判据，避免预防性改动。
+  3. `12-15-preview-remote-reconnect-load-error`（planning）剩余主诉仍需真机远程断连复现，留给有真机窗口的班次（连续第 4 轮顺延）。

@@ -1,5 +1,13 @@
 # HANDOFF — 接手必读（2026-12-16 更新）
 
+## 2026-12-16（凌晨）：工作接力第 5 轮 — CommonText 打开自动聚焦不再抢焦点（`.trellis/tasks/archive/2026-12/12-16-commontext-openfocus-race`，loop `N5-1216-commontext-openfocus-race-v2`）
+
+> 「确定性工作接力循环」第 5 轮（章程 `docs/project/work-relay-loop.md`，轮次日志 `docs/project/work-relay-log.md`）。按换面要求离开 Preview，选 CommonText 面；顺手收掉 loop INBOX 2026-12-08 记录的 compose-modal 既有红。
+
+- **改了什么**：`commontext-compose-modal.tsx` 打开弹窗的自动聚焦 effect（`state.open` 翻真后排 rAF 无条件 `searchInputRef.focus()`）存在焦点偷抢竞态：rAF 因主线程负载推迟时，把用户已落进详情区 textarea / 掉到 body 的焦点偷回搜索框——这正是「详情焦点保护 (11-23)」两条用例间歇红的根因（2026-12-08 INBOX 既有红条目）。修复三点：① 自动聚焦回调加 `lastEditableRef` 守卫（onFocusCapture 只对弹窗内可编辑控件记账，有值=用户已聚焦过就不抢）；② `handleOpen` 重置 `lastEditableRef`（防上次会话断连残留误判成「已聚焦」压掉自动聚焦）；③ effect 清理 `cancelAnimationFrame`。新增 3 条确定性用例：冻结 rAF 队列复现两种竞态时序（焦点在详情 textarea 上 rAF 才到期 / 点进详情又点死区掉 body 后 rAF 才到期且回收照旧）+ body 时仍自动聚焦（既有行为不变）；红证 `loop/red/N5-1216-commontext-openfocus-race.txt`（旧实现 2 红 1 绿，stash 冻结 modal.tsx 后实测）。
+- **判据数字**：`commontext-compose-modal.dom.test.tsx` **28 passed (28)**；`frontend/app/commontext` **228 passed (228)**（16 files；改前间歇 1–2 红，修后连跑 8 次全绿）；tsc **62 = 基线 62**；GitNexus `impact CommonTextComposeModal` = LOW（1 上游）、`detect-changes` = low（3 文件/3 符号/0 流程）。
+- **留 nita（G7 真机）**：① 打开 CommonText 后同一帧内立刻点进详情区再打字 → 输入落在详情区不被拉回搜索框；② 正常打开仍自动聚焦搜索框可直接打字；③ 关闭重开一次后再打开 → 仍自动聚焦（防守卫误判）。
+
 ## 2026-12-16（凌晨）：工作接力第 4 轮 — Preview 专视图错误页升级为可复制错误卡片（`12-16-preview-load-error-card`，loop `N4-1216-preview-load-error-card`）
 
 > 「确定性工作接力循环」第 4 轮（章程 `docs/project/work-relay-loop.md`，轮次日志 `docs/project/work-relay-log.md`）。接第 3 棒线索 1：只换文案来源没动渲染层。

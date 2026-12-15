@@ -1,0 +1,6 @@
+{
+  "g2": {
+    "redProof": "loop/red/N5-1216-commontext-openfocus-race.txt：旧实现（git stash 冻结 modal.tsx）跑 -t 打开自动聚焦不偷焦点 → 2 failed | 1 passed（两条竞态用例红、body 自动聚焦绿）",
+    "at": "2026-12-15T18:11:30Z"
+  }
+}
