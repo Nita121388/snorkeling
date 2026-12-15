@@ -1,0 +1,6 @@
+{
+  "g2": {
+    "redProof": "npx vitest run frontend/app/view/preview/preview-load-error-i18n.test.ts → 旧实现 zh 用例红（Connection Error: ssh handshake failed ≠ 连接错误：…），en 用例绿（旧字面量=新英文词条）；全文 loop/red/N3-1216-preview-error-i18n.txt @ ee03bc9e2",
+    "at": "2026-12-15T17:02:11Z"
+  }
+}

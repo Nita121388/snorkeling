@@ -42,3 +42,18 @@
   1. `keymodel.ts` 全局 Escape 链仍是「topShell.stackManaged → cancelTopModal」的单点假设；若未来出现「栈弹窗内嵌栈弹窗」之外的第三条叠放路径（如 Popover 内开 Modal），需要再扩一节数判据，本轮未动（避免无场景的预防性改动）。
   2. `12-15-preview-remote-reconnect-load-error` 仍 planning：需要真机复现远程断连，夜间不起 Electron，留给有真机窗口的班次。
   3. `modal.dom.test.tsx` 的 Esc 用例都在 `document` 上派发 keydown；真实焦点在弹窗内 input 时的事件路径（React 合成事件 vs 原生 document 监听）靠「preventDefault 短路」保障，值得单独一轮用聚焦场景测试刻画。
+
+
+## 第 3 轮 · 2026-12-16（凌晨）
+
+- **选中项**：Preview 专视图错误文案 i18n 化——`PreviewModel.getSpecializedView()` / `openLivePreviewBlock()` 里 9 处用户可见错误文案硬编码英文，zh 界面弹英文错误（`CenteredDiv` 直出 `errorStr`、`ErrorOverlay` 直出 `errorMsg.text`）。Trellis `12-16-preview-error-i18n`，loop `N3-1216-preview-error-i18n`（G2 红证门 clear，prove 3/3 绿）。
+- **理由（为什么有把握）**：① 换面要求——前两轮都在 Modal/Esc，本轮按提示换到 Preview 面；② 全 app 其余错误面（notFound 页 / treeview 刷新错误 / ErrorOverlay 标题）均已 i18n 化，唯独 `getSpecializedView` 的 `Load Error:` / `Connection Error:` / `File Too Large…` 9 处是英文孤岛——同一界面上相邻错误一中文一英文，属承诺与实现的不一致而非口味问题；③ 测试先行拿红证（旧实现 zh 用例红 `loop/red/N3-1216-preview-error-i18n.txt`）；④ 改动纯文案来源替换，分流逻辑零改动，`impact getSpecializedView` = LOW（1 上游调用方）。
+- **类型**：前端直接改（i18n 缺陷修复）。
+- **改动文件**：`frontend/app/view/preview/preview-model.tsx`（9 处字面量 → `i18n.t("preview:loadError.*")`，en 词条逐字等于旧字面量，契约不变）、`frontend/i18n/locales/{en,zh}/preview.json`（+`loadError` 组 9 键，en/zh 键集一致）、`frontend/app/view/preview/preview-load-error-i18n.test.ts`（新判据测试：en 7 断言逐字保契约 + zh 8 断言中文且保留错误原文）、`frontend/app/view/preview/preview-remote-reconnect.test.ts`（setup 补 `await initI18n("en")`——未初始化的 i18next 对缺失资源返回空串，这是文案走 i18n 后该测试文件必须的初始化，与仓里 commontext/element 等测试写法一致）。
+- **验证数字**：prove 3/3 绿：三测试件 **83 passed (83)**、`frontend/app/view/preview` + `frontend/i18n` **552 passed (552)**（44 files）、tsc **62 = 基线 62**；GitNexus `impact getSpecializedView` = LOW（1 调用方）；`detect-changes` 6 文件/8 符号/7 流程（high：`PreviewModel` 整类符号变更被计入，实际仅错误文案来源替换、分流逻辑零改动）。
+- **commit**：见 `git log` `fix(preview): 专视图错误文案 i18n 化…`。
+- **留 nita（G7 真机）**：zh 界面（设置 `ui:locale=zh`）下 ① 打开 >10MB 文件看「文件过大，无法预览（最大 10 MB）」② 远端断连看「连接错误：…（错误原文保留）」③ Live Preview 块指向非 md 文件看中文提示。
+- **下轮线索**（看到没做，附原因）：
+  1. `preview.tsx` 的 `CenteredDiv` 直出 `errorStr` 是纯文本一行，错误长时换行不可复制——值得单独一轮做「预览错误页升级为可复制卡片」（与 notFound 页同构），本轮只换文案来源不动渲染层，避免一包两事。
+  2. `12-15-preview-remote-reconnect-load-error`（planning）：其「stuck」主诉的重算路径已被 `preview-remote-reconnect.test.ts` 覆盖（重连自动重取），剩余主诉需要真机远程断连复现，仍留给有真机窗口的班次。
+  3. `keymodel.ts` 全局 Escape 链（第 1、2 轮都碰过）仍只有「topShell.stackManaged → cancelTopModal」单点假设；第 2 轮线索 1（Popover 内开 Modal 的第三条叠放路径）依旧无人做——需要先写出现状判据再动，避免预防性改动。

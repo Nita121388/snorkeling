@@ -1,4 +1,12 @@
-# HANDOFF — 接手必读（2026-12-15 更新）
+# HANDOFF — 接手必读（2026-12-16 更新）
+
+## 2026-12-16（凌晨）：工作接力第 3 轮 — Preview 专视图错误文案 i18n 化（`.trellis/tasks/12-16-preview-error-i18n`，loop `N3-1216-preview-error-i18n`）
+
+> 「确定性工作接力循环」第 3 轮（章程 `docs/project/work-relay-loop.md`，轮次日志 `docs/project/work-relay-log.md`）。按换面要求离开 Modal/Esc，选 Preview 面。
+
+- **改了什么**：`PreviewModel.getSpecializedView()` / `openLivePreviewBlock()` 里 9 处用户可见错误文案（`Connection Error: …` / `Load Error: …` / `File Too Large to Preview (10 MB Max)` / `Unable to determine mimetype for: …` / `Live Preview … only supports Markdown files.` 等）从硬编码英文改为 `i18n.t("preview:loadError.*")`；`en/zh preview.json` 新增 `loadError` 组（英文词条逐字等于旧字面量，契约不变；中文用全角冒号并保留错误原文占位）。zh 界面不再弹英文错误。另给 `preview-remote-reconnect.test.ts` 补 `await initI18n("en")`（文案走 i18n 后未初始化的 i18next 对缺失资源返回空串）。
+- **判据数字**：新判据测试 `preview-load-error-i18n.test.ts`（en 7 断言逐字保契约 + zh 8 断言，旧实现红证 `loop/red/N3-1216-preview-error-i18n.txt`）；三测试件 **83 passed (83)**；`frontend/app/view/preview` + `frontend/i18n` **552 passed (552)**；tsc **62 = 基线 62**；GitNexus `impact getSpecializedView` = LOW，`detect-changes` 6 文件/8 符号/7 流程（high 为整类符号变更，实际仅文案来源替换）。
+- **留 nita（G7 真机）**：zh 界面下 ① 打开 >10MB 文件看「文件过大，无法预览（最大 10 MB）」；② 远端断连看「连接错误：…（错误原文保留）」；③ Live Preview 块指向非 md 文件看中文提示。
 
 ## 2026-12-15（深夜）：工作接力第 2 轮 — Modal 嵌套弹窗 Esc 栈顺序（`.trellis/tasks/12-16-modal-nested-shell-order`，loop `N2-1216-modal-nested-shell-order`）
 

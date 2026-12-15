@@ -1,0 +1,29 @@
+# 红证：N3-1216-preview-error-i18n — Preview 专视图错误文案 i18n 化（改动前 HEAD ee03bc9e2）
+# 命令：npx vitest run frontend/app/view/preview/preview-load-error-i18n.test.ts --reporter=dot
+# 期望：zh 用例在旧实现上红（硬编码英文不透 i18n）；en 用例绿（旧字面量 = 新英文词条，契约不变）
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  frontend/app/view/preview/preview-load-error-i18n.test.ts > PreviewModel specialized-view error strings are localized > zh: error strings are Chinese with the raw error preserved
+AssertionError: expected 'Connection Error: ssh handshake failed' to be '连接错误：ssh handshake failed' // Object.is equality
+
+Expected: [32m"[7m连接错误：[27mssh handshake failed"[39m
+Received: [31m"[7mConnection Error: [27mssh handshake failed"[39m
+
+ ❯ frontend/app/view/preview/preview-load-error-i18n.test.ts:209:33
+    207|         } as ConnStatus);
+    208|         const svConn = await globalStore.get(connErr.model.specialized…
+    209|         expect(svConn.errorStr).toBe("连接错误：ssh handshake failed");
+       |                                 ^
+    210|         expect(svConn.errorStr).not.toContain("Connection Error");
+    211| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 6 passed (7)
+   Start at  00:55:07
+   Duration  2.21s (transform 396ms, setup 14ms, collect 1.12s, tests 11ms, environment 0ms, prepare 83ms)
+

@@ -3,7 +3,7 @@
 
 import { globalStore } from "@/app/store/jotaiStore";
 import { atom, type PrimitiveAtom } from "jotai";
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 
 vi.mock("./preview", () => ({
     PreviewView: vi.fn(),
@@ -34,6 +34,7 @@ vi.mock("@/app/store/global-atoms", async (importOriginal) => {
     };
 });
 
+import { initI18n } from "@/i18n/config";
 import { PreviewModel } from "./preview-model";
 
 type RemotePreviewHarness = {
@@ -99,6 +100,11 @@ function createRemotePreviewHarness(
 }
 
 describe("PreviewModel remote reconnect and load-error handling", () => {
+    beforeAll(async () => {
+        // getSpecializedView 的错误文案走 i18n.t；未初始化的 i18next 对缺失资源返回空串。
+        await initI18n("en");
+    });
+
     it("does not invoke FileInfoCommand while remote connection is not connected", async () => {
         const { model, fileInfoMock } = createRemotePreviewHarness({
             status: "error",

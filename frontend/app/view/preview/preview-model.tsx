@@ -1513,7 +1513,9 @@ export class PreviewModel implements ViewModel {
             }
             const sourceMimeType = await getFn(sourceModel.fileMimeType);
             if (!isMarkdownLike(sourceMimeType)) {
-                return { errorStr: "Live Preview Block only supports Markdown files." };
+                return {
+                    errorStr: i18n.t("preview:loadError.livePreviewMarkdownOnly"),
+                };
             }
             return { specializedView: "markdownlivepreview" };
         }
@@ -1523,13 +1525,16 @@ export class PreviewModel implements ViewModel {
             if (connStatus?.status != "connected") {
                 const errText = !isBlank(connStatus?.error) ? connStatus.error : connErr;
                 if (!isBlank(errText)) {
-                    return { errorStr: `Connection Error: ${errText}` };
+                    return { errorStr: i18n.t("preview:loadError.connectionError", { error: errText }) };
                 }
             } else if (connStatus?.wshenabled === false) {
                 return {
-                    errorStr: `Connection Error: ${
-                        connStatus.nowshreason || connStatus.wsherror || "wsh is not enabled for this connection"
-                    }`,
+                    errorStr: i18n.t("preview:loadError.connectionError", {
+                        error:
+                            connStatus.nowshreason ||
+                            connStatus.wsherror ||
+                            i18n.t("preview:loadError.wshNotEnabled"),
+                    }),
                 };
             }
         }
@@ -1542,16 +1547,16 @@ export class PreviewModel implements ViewModel {
             // 连接层错误优先；否则取最新的 errorMsgAtom 文本，但绝不能插值出
             // 字面量 "undefined"（errorMsgAtom 为 null / 无文本时给清晰兜底文案）。
             if (!isBlank(connErr)) {
-                return { errorStr: `Connection Error: ${connErr}` };
+                return { errorStr: i18n.t("preview:loadError.connectionError", { error: connErr }) };
             }
             const errText = globalStore.get(this.errorMsgAtom)?.text || genErr?.text;
             if (!isBlank(errText)) {
-                return { errorStr: `Load Error: ${errText}` };
+                return { errorStr: i18n.t("preview:loadError.loadError", { error: errText }) };
             }
-            return { errorStr: "Load Error: Unable to load file" };
+            return { errorStr: i18n.t("preview:loadError.unableToLoadFile") };
         }
         if (connErr != "") {
-            return { errorStr: `Connection Error: ${connErr}` };
+            return { errorStr: i18n.t("preview:loadError.connectionError", { error: connErr }) };
         }
         if (fileInfo?.notfound) {
             // N-1215：二进制/媒体后缀的缺失文件不能落入“新建文本文件”的 codeedit
@@ -1575,7 +1580,7 @@ export class PreviewModel implements ViewModel {
             return { specializedView: plugin.id };
         }
         if (mimeType == null) {
-            return { errorStr: `Unable to determine mimetype for: ${fileInfo.path}` };
+            return { errorStr: i18n.t("preview:loadError.unableToDetermineMimetype", { path: fileInfo.path }) };
         }
         if (isStreamingType(mimeType)) {
             return { specializedView: "streaming" };
@@ -1585,10 +1590,10 @@ export class PreviewModel implements ViewModel {
             return { specializedView: "codeedit" };
         }
         if (fileInfo.size > MaxFileSize) {
-            return { errorStr: "File Too Large to Preview (10 MB Max)" };
+            return { errorStr: i18n.t("preview:loadError.fileTooLarge") };
         }
         if (mimeType == "text/csv" && fileInfo.size > MaxCSVSize) {
-            return { errorStr: "CSV File Too Large to Preview (1 MB Max)" };
+            return { errorStr: i18n.t("preview:loadError.csvTooLarge") };
         }
         if (mimeType == "directory") {
             return { specializedView: "directory" };
@@ -2329,8 +2334,8 @@ export class PreviewModel implements ViewModel {
         const mimeType = await globalStore.get(this.fileMimeType);
         if (!fileInfo || !isMarkdownLike(mimeType)) {
             globalStore.set(this.errorMsgAtom, {
-                status: "Live Preview Unavailable",
-                text: "Live Preview Block only supports Markdown files.",
+                status: i18n.t("preview:loadError.livePreviewUnavailable"),
+                text: i18n.t("preview:loadError.livePreviewMarkdownOnly"),
             });
             return;
         }

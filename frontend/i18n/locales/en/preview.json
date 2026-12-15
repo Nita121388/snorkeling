@@ -193,5 +193,16 @@
     "moveBlockDown": "Move Markdown Block Down",
     "renumberList": "Renumber Ordered List",
     "copyContextShort": "Copy Context"
+  },
+  "loadError": {
+    "connectionError": "Connection Error: {{error}}",
+    "loadError": "Load Error: {{error}}",
+    "unableToLoadFile": "Load Error: Unable to load file",
+    "unableToDetermineMimetype": "Unable to determine mimetype for: {{path}}",
+    "fileTooLarge": "File Too Large to Preview (10 MB Max)",
+    "csvTooLarge": "CSV File Too Large to Preview (1 MB Max)",
+    "wshNotEnabled": "wsh is not enabled for this connection",
+    "livePreviewMarkdownOnly": "Live Preview Block only supports Markdown files.",
+    "livePreviewUnavailable": "Live Preview Unavailable"
   }
 }

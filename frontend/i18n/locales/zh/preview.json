@@ -193,5 +193,16 @@
     "moveBlockDown": "下移 Markdown 块",
     "renumberList": "重排有序列表编号",
     "copyContextShort": "复制上下文"
+  },
+  "loadError": {
+    "connectionError": "连接错误：{{error}}",
+    "loadError": "加载错误：{{error}}",
+    "unableToLoadFile": "加载错误：无法加载文件",
+    "unableToDetermineMimetype": "无法确定文件类型：{{path}}",
+    "fileTooLarge": "文件过大，无法预览（最大 10 MB）",
+    "csvTooLarge": "CSV 文件过大，无法预览（最大 1 MB）",
+    "wshNotEnabled": "该连接未启用 wsh",
+    "livePreviewMarkdownOnly": "Live Preview 块仅支持 Markdown 文件。",
+    "livePreviewUnavailable": "Live Preview 不可用"
   }
 }
