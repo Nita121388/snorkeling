@@ -239,3 +239,14 @@
   1. `inline-rename-input.tsx` / `select.tsx` / `overview-new-tab-modal.tsx` 等多处 Enter 处理器**尚未**逐一核 IME 守卫（本轮只修 tag-editor），可作为下一轮「同族审计」项——但需先确认每处是否真会被中文输入法命中。
   2. `12-07-inlinetab-dropdown-shrink`（`c6bf1f1da`）与 `12-07-overview-add-agent-image-paste`（`3cb859c39`）两个「已修未归档」悬置（第 11/12/13/14 轮四度记录）：遇归档窗口顺手收，勿单独开轮。
   3. `queue doctor` 两处数据错（`origin: user` 非法枚举 + `L-0004` 文件不存在）：一行数据修正轮候选。
+
+## 第 16 轮 · 2026-12-16（清晨·短窗口）
+
+- **选中项**：`InlineRenameInput`（目录表/目录树/preview-directory 文件重命名）Enter 补 IME 合成守卫——中文输入法打文件名按 Enter 确认候选时，旧实现把半成品拼音直接 commit 成新文件名并关闭编辑态。Trellis `12-16-inline-rename-ime-enter-guard`，loop `N16-1216-inline-rename-ime-enter-guard`（红证 2 failed → 全绿）。
+- **理由**：第 15 轮 tag-editor 同族审计线索命中——本组件确实缺守卫（tag-editor:145 / commontext-compose-modal:1719 / markdown-inline-edit:1744 均有，此为漏配）；nita 母语中文、文件名重命名是高频面。
+- **类型**：前端直接改（交互缺陷）。
+- **改动**：`frontend/app/element/inline-rename-input.tsx`（Enter 分支前三口径守卫：`isComposing`/`keyCode 229`/`key "Process"` 早退）+ `frontend/app/element/inline-rename-input.dom.test.tsx`（新契约 4 条，改前 2 红）。
+- **验证**：契约 **4 passed**；消费面 `frontend/app/treeview` + `frontend/app/view/preview` **572 passed (47 files)**；tsc **62 = 基线 62**；`impact InlineRenameInput` **HIGH**（9 上游，守卫仅合成期早退、消费面全绿背书）；`detect-changes` **low**（1 符号 0 流程）。真机 ⏭ skipped，G7 留 nita。
+- **commit**：见 `git log`（不发版不打 tag）。
+- **G7 真机留 nita**：中文输入法重命名文件按 Enter 只上屏候选、不提交；再按一次 Enter 才提交；Escape 取消不变。
+- **下轮线索**：① `overview-new-tab-modal.tsx:107` 的 window 级捕获 keydown Enter 亦无 isComposing 守卫（Tab 名用中文输入法时确认候选会**误创建 Tab**，疑似同族更严重的一处，但它是全局监听、修法要单独评估）；② `queue doctor` 两处数据错（origin 枚举 + L-0004 文件缺失）一行修正；③ `12-07-inlinetab-dropdown-shrink` / `12-07-overview-add-agent-image-paste` 两个已修未归档悬置。

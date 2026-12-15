@@ -65,6 +65,11 @@ export const InlineRenameInput = memo(
                 onKeyDown={(e) => {
                     e.stopPropagation();
                     if (e.key === "Enter") {
+                        // IME 合成期守卫（同 tag-editor:145 / commontext-compose-modal:1719 的既定约定）：
+                        // 输入法确认候选的 Enter 不许当"提交重命名"，留给输入法完成上屏。
+                        const native = e.nativeEvent as KeyboardEvent & { isComposing?: boolean };
+                        const isComposing = native?.isComposing || e.keyCode === 229 || (e.key as string) === "Process";
+                        if (isComposing) return;
                         e.preventDefault();
                         commit();
                     } else if (e.key === "Escape") {
