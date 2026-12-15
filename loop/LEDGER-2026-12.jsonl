@@ -807,3 +807,4 @@
 {"ts":"2026-12-15T12:20:26Z","shift":"human","id":null,"task":null,"action":"note","from":null,"to":null,"evidence":null,"commit":null,"verdict":"drop:已完成：F-1117 已 12-08 验收 released，自然闭环","session":null,"agent":null}
 {"ts":"2026-12-15T12:20:26Z","shift":"human","id":null,"task":null,"action":"note","from":null,"to":null,"evidence":null,"commit":null,"verdict":"drop:已完成：Trellis 钩子改相对路径，实测 created/started 落账","session":null,"agent":null}
 {"ts":"2026-12-15T12:20:26Z","shift":"human","id":null,"task":null,"action":"note","from":null,"to":null,"evidence":null,"commit":null,"verdict":"drop:已完成：Files 刷新失败显性报错+重连自动重试（treeview-refresh-error.test.tsx）","session":null,"agent":null}
+{"ts":"2026-12-15T12:44:34Z","shift":"hook","id":null,"task":"12-15-inbox-batch-1215","action":"archive","from":null,"to":null,"evidence":null,"commit":null,"verdict":"archived-unreleased:completed","session":"de22fd05-659c-4ac4-869e-6af5d9e61f01","agent":"deepseek-v4.1-flash"}
