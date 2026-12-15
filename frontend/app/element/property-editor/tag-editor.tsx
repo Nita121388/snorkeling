@@ -140,6 +140,12 @@ export function PropertyTagEditor({
     const handleKeyDown = useCallback(
         (e: React.KeyboardEvent<HTMLInputElement>) => {
             if (e.key === "Enter") {
+                // IME 合成期守卫（同 commontext-compose-modal:1719 / markdown-inline-edit:1744 的既定约定）：
+                // 输入法确认候选的 Enter 不许当"创建标签"，留给输入法完成上屏。
+                const native = e.nativeEvent as KeyboardEvent & { isComposing?: boolean };
+                const key = e.key as string;
+                const isComposing = native?.isComposing || e.keyCode === 229 || key === "Process";
+                if (isComposing) return;
                 e.preventDefault();
                 e.stopPropagation();
                 if (active < filtered.length) {

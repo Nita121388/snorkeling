@@ -1,0 +1,6 @@
+{
+  "g2": {
+    "redProof": "loop/red/N15-1216-tag-editor-ime-enter-guard.txt：改前单跑 tag-editor.dom.test.tsx 15 例中 2 红（isComposing=true / keyCode 229 两用例 onChange 被误调 1 次，AssertionError 原文入档）",
+    "at": "2026-12-15T22:07:44Z"
+  }
+}

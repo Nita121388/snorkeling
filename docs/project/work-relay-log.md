@@ -224,3 +224,18 @@
   1. `modal.scss:238`（CommonText composer textarea，INBOX 2026-12-15 #32）与 `element/select.scss:149` 的 `scrollbar-width: thin`（第 13 轮线索 1，二度顺延）：前者 `::-webkit-scrollbar` 8px 自绘实际被禁用（死代码）但原生 thin+主题色观感尚可，后者意图就是系统细条——是否统一自绘需先看真机观感，且 composer 是刚验收落地面，改它要先问 nita。
   2. `12-07-inlinetab-dropdown-shrink`（`c6bf1f1da` 已落地）与 `12-07-overview-add-agent-image-paste`（`3cb859c39` 已落地）两个「已修未归档」悬置：遇归档窗口顺手收，勿单独开轮（第 11/12/13 轮三度记录）。
   3. `queue doctor` 两处数据错（`N9-1216-tab-agent-avatar-no-border` 的 `origin: user` 不在合法枚举 + `L-0004` 教训规范文件不存在）：一行数据修正轮候选（第 11 轮线索 3，二度顺延）。
+
+## 第 15 轮 · 2026-12-16（凌晨/清晨）
+
+- **选中项**：Tag 属性编辑器（`PropertyTagEditor`）Enter 分支补 IME 合成守卫——中文输入法打拼音、按 Enter 确认候选时，旧实现把**半成品拼音当标签提交**并清空输入框（IME 无法上屏）。Trellis `12-16-tag-editor-ime-enter-guard`，loop `N15-1216-tag-editor-ime-enter-guard`（G2 红证门 clear，prove 4/4 绿）。
+- **理由（为什么有把握）**：① 仓内既定约定——`commontext-compose-modal.tsx:1719`、`markdown-inline-edit.tsx:1744`、`content-editable-code-editor.tsx:144` 三处同款守卫，本组件是漏配；② 用户 nita 母语中文，属性标签是高频输入面（Agent 卡片 + md 预览属性卡）；③ 红证先行：新增 4 条 DOM 用例，改前 2 红（`isComposing=true` / `keyCode 229` 两口径 `onChange` 被调 1 次），非合成 Enter 与 key=`Process` 两条本来就绿（后者因 key 不匹配 Enter 直接不进分支）。
+- **类型**：前端直接改（交互缺陷，用户可感知）。
+- **改动文件**：`frontend/app/element/property-editor/tag-editor.tsx`（Enter 分支前三行守卫：`native?.isComposing || e.keyCode === 229 || (e.key as string) === "Process"` → 直接 return，不 preventDefault/不建标签/不清 draft）、`frontend/app/element/property-editor/tag-editor.dom.test.tsx`（新 describe 4 条）。
+- **验证数字**：prove 4/4 绿——`tag-editor.dom.test.tsx` **15 passed**；`frontend/app/element/property-editor` **Tests 15 passed (15)**；`frontend/app/view/aisessions/property` + `frontend/app/view/preview`（两个消费面）**Tests 631 passed (631) / 48 files**；tsc **62 = 基线 62**；GitNexus `impact PropertyTagEditor` **CRITICAL**（9 上游、7 模块——共享属性编辑器，守卫只在 IME 合成期早退，非合成路径零改动，两消费面全绿背书）、`detect-changes --scope all` 3 文件 2 符号 0 流程 **low**。
+- **执行插曲**：首版守卫用 `e.key === "Process"`，在 `e.key === "Enter"` 分支内被 TS 窄化报 TS2367（tsc 63 > 62）→ 改 `(e.key as string) === "Process"` 后 `62 = 基线 62`。prove 首跑 2✗ 同样是判据措辞与 vitest 实际打印不符（应为 `Tests  15 passed (15)` 而非 `15 passed (1 file)`），沿用第 11/14 轮教训修正判据后全绿。
+- **commit**：见 `git log`（fix + 归档/记账系列）。
+- **G7 真机留 nita**：中文输入法在 Agent 卡片属性 / md 预览属性卡打字建标签 → 按 Enter 确认候选**只上屏拼音候选、不建标签、不清空输入**；再按一次 Enter（非合成）才建标签；Backspace 删最后 chip、↑↓ 选行、Esc 关浮层行为不变。
+- **下轮线索**（看到但没做）：
+  1. `inline-rename-input.tsx` / `select.tsx` / `overview-new-tab-modal.tsx` 等多处 Enter 处理器**尚未**逐一核 IME 守卫（本轮只修 tag-editor），可作为下一轮「同族审计」项——但需先确认每处是否真会被中文输入法命中。
+  2. `12-07-inlinetab-dropdown-shrink`（`c6bf1f1da`）与 `12-07-overview-add-agent-image-paste`（`3cb859c39`）两个「已修未归档」悬置（第 11/12/13/14 轮四度记录）：遇归档窗口顺手收，勿单独开轮。
+  3. `queue doctor` 两处数据错（`origin: user` 非法枚举 + `L-0004` 文件不存在）：一行数据修正轮候选。

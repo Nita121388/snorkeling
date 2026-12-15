@@ -261,3 +261,70 @@ describe("PropertyTagEditor — 误关闭回归：只认 Esc / 外部点击", ()
         expect(onClose).toHaveBeenCalledTimes(1);
     });
 });
+
+describe("PropertyTagEditor — 回车键 IME 合成守卫", () => {
+    afterEach(() => {
+        act(() => root.unmount());
+        container.remove();
+    });
+
+    const input = () => document.querySelector<HTMLInputElement>(".ptag-input")!;
+    /** 构造带 IME 合成痕迹的 Enter keydown（jsdom 不认 init 里的 isComposing/keyCode，手动 defineProperty） */
+    const composingEnter = (patch: { isComposing?: boolean; keyCode?: number; key?: string }) => {
+        const ev = new KeyboardEvent("keydown", { key: patch.key ?? "Enter", bubbles: true, cancelable: true });
+        if (patch.isComposing != null) Object.defineProperty(ev, "isComposing", { value: patch.isComposing });
+        if (patch.keyCode != null) Object.defineProperty(ev, "keyCode", { value: patch.keyCode });
+        return ev;
+    };
+
+    it("合成期 Enter（isComposing=true）不建标签、不清空输入、不吞默认行为", () => {
+        const onChange = vi.fn();
+        mount(<PropertyTagEditor items={[]} options={["fix"]} onChange={onChange} onClose={vi.fn()} />);
+        // 模拟拼音上屏中途：draft 已是半成品「shej」
+        const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")!.set!;
+        act(() => {
+            setter.call(input(), "shej");
+            input().dispatchEvent(new Event("input", { bubbles: true }));
+        });
+        const ev = composingEnter({ isComposing: true });
+        act(() => {
+            input().dispatchEvent(ev);
+        });
+        expect(onChange).not.toHaveBeenCalled();
+        expect(ev.defaultPrevented).toBe(false);
+        expect(input().value).toBe("shej");
+    });
+
+    it("合成期 Enter（keyCode 229，Safari/旧 Chromium 口径）同样不建标签", () => {
+        const onChange = vi.fn();
+        mount(<PropertyTagEditor items={[]} options={["fix"]} onChange={onChange} onClose={vi.fn()} />);
+        act(() => {
+            input().dispatchEvent(composingEnter({ keyCode: 229 }));
+        });
+        expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it("合成期 Enter（key=\"Process\"，IE/旧 Edge 口径）同样不建标签", () => {
+        const onChange = vi.fn();
+        mount(<PropertyTagEditor items={[]} options={["fix"]} onChange={onChange} onClose={vi.fn()} />);
+        act(() => {
+            input().dispatchEvent(composingEnter({ key: "Process" }));
+        });
+        expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it("非合成 Enter 行为不变：无精确匹配时回车仍创建新标签", () => {
+        const onChange = vi.fn();
+        mount(<PropertyTagEditor items={[]} options={["fix"]} onChange={onChange} onClose={vi.fn()} />);
+        const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")!.set!;
+        act(() => {
+            setter.call(input(), "sheji");
+            input().dispatchEvent(new Event("input", { bubbles: true }));
+        });
+        act(() => {
+            input().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+        });
+        expect(onChange).toHaveBeenCalledWith(["sheji"]);
+        expect(input().value).toBe("");
+    });
+});

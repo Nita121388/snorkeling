@@ -1,0 +1,20 @@
+# 红证：N15-1216-tag-editor-ime-enter-guard — 改动前 HEAD 00d11511d
+ ✓ frontend/app/element/property-editor/tag-editor.dom.test.tsx > PropertyTagEditor — 候选计数 > 传 optionCounts 时候选项行尾渲染计数 21ms
+ ✓ frontend/app/element/property-editor/tag-editor.dom.test.tsx > PropertyTagEditor — 候选计数 > 不传 optionCounts 时不渲染任何计数节点（md 预览属性卡回归门） 2ms
+ ✓ frontend/app/element/property-editor/tag-editor.dom.test.tsx > PropertyTagEditor — 候选计数 > 清单里没有 count 的候选项不伪造 0 3ms
+ ✓ frontend/app/element/property-editor/tag-editor.dom.test.tsx > PropertyTagEditor — 候选计数 > 计数不打断点选：点候选项仍然 toggle 并回调完整数组 5ms
+ ✓ frontend/app/element/property-editor/tag-editor.dom.test.tsx > PropertyTagEditor — 创建行不被子串命中挡住 > 精确值不存在但子串命中时，创建行仍然出现（与过滤结果共存） 3ms
+ ✓ frontend/app/element/property-editor/tag-editor.dom.test.tsx > PropertyTagEditor — 创建行不被子串命中挡住 > 点击创建行新增精确值（不是子串命中的项） 2ms
+ ✓ frontend/app/element/property-editor/tag-editor.dom.test.tsx > PropertyTagEditor — 创建行不被子串命中挡住 > 输入完整新值后直接回车 → 创建精确值（不选子串命中的第一行） 3ms
+ ✓ frontend/app/element/property-editor/tag-editor.dom.test.tsx > PropertyTagEditor — 创建行不被子串命中挡住 > 方向键主动挑选子串命中的项后回车 → 选中该行（浏览流不误创） 2ms
+ ✓ frontend/app/element/property-editor/tag-editor.dom.test.tsx > PropertyTagEditor — 误关闭回归：只认 Esc / 外部点击 > 点浮层自身空白（列表 padding / 行间隙）不关闭，且不丢输入焦点路径 1ms
+ ✓ frontend/app/element/property-editor/tag-editor.dom.test.tsx > PropertyTagEditor — 误关闭回归：只认 Esc / 外部点击 > 焦点逃逸（focusout 到 body）不再关闭浮层 1ms
+ ✓ frontend/app/element/property-editor/tag-editor.dom.test.tsx > PropertyTagEditor — 误关闭回归：只认 Esc / 外部点击 > Esc 仍然关闭（键盘退出路径保留） 1ms
+ × frontend/app/element/property-editor/tag-editor.dom.test.tsx > PropertyTagEditor — 回车键 IME 合成守卫 > 合成期 Enter（isComposing=true）不建标签、不清空输入、不吞默认行为 6ms
+ × frontend/app/element/property-editor/tag-editor.dom.test.tsx > PropertyTagEditor — 回车键 IME 合成守卫 > 合成期 Enter（keyCode 229，Safari/旧 Chromium 口径）同样不建标签 2ms
+ ✓ frontend/app/element/property-editor/tag-editor.dom.test.tsx > PropertyTagEditor — 回车键 IME 合成守卫 > 合成期 Enter（key="Process"，IE/旧 Edge 口径）同样不建标签 1ms
+ ✓ frontend/app/element/property-editor/tag-editor.dom.test.tsx > PropertyTagEditor — 回车键 IME 合成守卫 > 非合成 Enter 行为不变：无精确匹配时回车仍创建新标签 2ms
+ FAIL  frontend/app/element/property-editor/tag-editor.dom.test.tsx > PropertyTagEditor — 回车键 IME 合成守卫 > 合成期 Enter（isComposing=true）不建标签、不清空输入、不吞默认行为
+AssertionError: expected "spy" to not be called at all, but actually been called 1 times[90m
+ FAIL  frontend/app/element/property-editor/tag-editor.dom.test.tsx > PropertyTagEditor — 回车键 IME 合成守卫 > 合成期 Enter（keyCode 229，Safari/旧 Chromium 口径）同样不建标签
+AssertionError: expected "spy" to not be called at all, but actually been called 1 times[90m
