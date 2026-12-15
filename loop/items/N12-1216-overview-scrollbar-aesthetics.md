@@ -1,3 +1,4 @@
+---
 id: N12-1216-overview-scrollbar-aesthetics
 title: "看板滚动条美化：横/纵统一细轨+圆角+低对比+空闲隐藏（board 的 scrollbar-width:thin 在 Chromium≥121 禁用 4px 自绘滚条，回退原生粗长条）"
 type: bug
