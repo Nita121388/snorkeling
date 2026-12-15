@@ -209,3 +209,18 @@
   1. `modal.scss:238`（CommonText composer textarea，INBOX 2026-12-15 #32）与 `element/select.scss:149` 也声明 `scrollbar-width: thin`：前者同时配了 `scrollbar-color`（Chromium 走原生 thin + 主题色，观感尚可，但**其 `::-webkit-scrollbar` 8px 规则实际被禁用**，属「声明仍在、自定义无效」的死代码）；后者注释明确要「系统细条」。两者是否统一改自绘需先看真机观感，本轮不盲改（且 composer 是刚验收的落地面，改它要先问 nita）。
   2. `OverviewAddAgentModal` 5 条 act 警告（第 11/12 轮两次确认非真实产品级泄漏，修法 = 5 用例补 `await flushCatalog()`）——测试口径轮候选。
   3. `12-07-inlinetab-dropdown-shrink`（flex-shrink 修复已在 `c6bf1f1da` 落地）+ `12-07-overview-add-agent-image-paste`（`3cb859c39` 已落地）两个「已修未归档」悬置：遇归档窗口顺手收，勿单独开轮。
+
+## 第 14 轮 · 2026-12-16（凌晨）
+
+- **选中项**：`OverviewAddAgentModal` DOM 测试 5 条 `not wrapped in act(...)` 警告收口——5 个同步用例（结构×2 + 路径列表×3）挂载后立即断言、立即结束，挂载 effect 里的 `loadAgentCatalog()` 微任务在用例结束后才 resolve，`setCatalog` 落在 act 外。Trellis `12-16-overview-add-agent-modal-act-flush`（已归档），loop `N14-1216-overview-add-agent-modal-act-flush`（G2 红证门 clear，prove 4/4 绿）。
+- **理由（为什么有把握）**：① 线索已顺延三轮（第 11/12 轮各确认一次、修法已写明 = 5 用例补 `await flushCatalog()`），第 12 轮还专门排查过组件本体无真实产品级异步泄漏（paste/unmount 有 cleanup、catalog 有 `cancelled` 守卫）——纯测试时序口径问题；② 红证可精确计数：改动前单跑该文件 verbose 归属警告恰 5 条；③ 文件内已有现成 `flushCatalog()` helper（其它 async 用例都在用），修法是把同一约定补齐到漏掉的 5 个用例。
+- **类型**：测试时序口径直改（测试基建真实改善；断言零改动、生产代码零改动）。
+- **改动文件**：`frontend/app/session-overview/overview-add-agent-modal.dom.test.tsx`（5 用例 `async` + `await flushCatalog()`）。
+- **验证数字**：prove 4/4 绿——act 警告 `grep -c` **5 → 0**（红证 `loop/red/N14-1216-overview-add-agent-modal-act-flush.txt`）；单文件 **19 passed**；`frontend/app/session-overview` **431 passed (431)**；tsc **62 = 基线 62**；GitNexus `detect-changes` 2 文件 0 索引符号重叠（纯测试 + 红证 txt）。真机 ⏭ skipped（纯测试时序，无用户可见行为）。
+- **执行过程**：初版判据期望 `431 passed (40 files)` 而 vitest dot 实际打印 `Tests 431 passed (431)` → prove 首跑 1✗；按第 11 轮教训（写判据先看成功路径打印什么）改判据措辞重跑 4/4 绿。loop 建包时 `budget` 需 JSON 对象（`{"minutes":20}`）而非字符串。g2 红证登记走 `queue gate --id X --gate g2 --red-proof "..."`（`ledger add --action gate` 不带 `cred` 属 A4 前旧事件、重建不了门凭据）。
+- **commit**：`228ee2c3e`（test 修复）+ 归档/记账系列（见 `git log`）。
+- **留 nita**：无真机项（纯测试时序）。
+- **下轮线索**（看到但没做，附原因）：
+  1. `modal.scss:238`（CommonText composer textarea，INBOX 2026-12-15 #32）与 `element/select.scss:149` 的 `scrollbar-width: thin`（第 13 轮线索 1，二度顺延）：前者 `::-webkit-scrollbar` 8px 自绘实际被禁用（死代码）但原生 thin+主题色观感尚可，后者意图就是系统细条——是否统一自绘需先看真机观感，且 composer 是刚验收落地面，改它要先问 nita。
+  2. `12-07-inlinetab-dropdown-shrink`（`c6bf1f1da` 已落地）与 `12-07-overview-add-agent-image-paste`（`3cb859c39` 已落地）两个「已修未归档」悬置：遇归档窗口顺手收，勿单独开轮（第 11/12/13 轮三度记录）。
+  3. `queue doctor` 两处数据错（`N9-1216-tab-agent-avatar-no-border` 的 `origin: user` 不在合法枚举 + `L-0004` 教训规范文件不存在）：一行数据修正轮候选（第 11 轮线索 3，二度顺延）。

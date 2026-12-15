@@ -2,7 +2,7 @@
 
 # 工作项索引
 
-> 生成于 2026-12-15T21:30:13Z · 真相源 `loop/items/*.md`（人写）+ `loop/gates.json`（机器写）
+> 生成于 2026-12-15T21:51:32Z · 真相源 `loop/items/*.md`（人写）+ `loop/gates.json`（机器写）
 
 ## P0（18）
 
@@ -119,7 +119,7 @@
 - [ ] `N-1119-scheduled-task-agent` — 定时任务 agent 化：CLI/MCP 创建 + headless/建块双模式 + 启动补跑 · feature · self · 合规（G5）待办
 - [x] `F-1113-persona-create-ui-r2` — A2 创建向导：两步向导 + 三入口 + 同源文件树预览 · feature · self · 门已清
 
-## P2（61）
+## P2（62）
 
 - [x] `N-1105-queue-failopen` — queue.json 解析失败不再静默清空（回退 last-good 快照） · bug · internal · 门已清
 - [x] `N-1106-agent-tag-catalog` — Agent 卡片标签候选：全局清单 + 计数 · feature · self · 门已清
@@ -174,6 +174,7 @@
 - [ ] `N10-1216-sessiontagchips-static-span` — SessionTagChips 静态 chip 改 span 渲染（修 CommonText 属性折叠按钮内 button 嵌 button 的无效 DOM 与吞 click） · bug · self · 门已清
 - [ ] `N11b-1216-vitest-setup-api-stub` — vitest 全局 setup 装最小 window.api 桩：消除 DOM 测试 initGlobalAtoms 90+ 行 stderr 噪音 · fix-small · self · 门已清
 - [ ] `N12-1216-overview-scrollbar-aesthetics` — 看板滚动条美化：横/纵统一细轨+圆角+低对比+空闲隐藏（board 的 scrollbar-width:thin 在 Chromium≥121 禁用 4px 自绘滚条，回退原生粗长条） · bug · user · 门已清
+- [ ] `N14-1216-overview-add-agent-modal-act-flush` — OverviewAddAgentModal 测试 5 条 act 警告收口（挂载期目录微任务 flush，第 11/12/13 轮顺延线索） · bug · internal · 门已清
 - [ ] `N3-1216-preview-error-i18n` — Preview 专视图错误文案 i18n 化（getSpecializedView 9 处硬编码英文 → preview:loadError.*） · bug · self · 门已清
 - [ ] `N4-1216-preview-load-error-card` — Preview 专视图错误页升级为可复制错误卡片（CenteredDiv 纯文本 → select-text + 复制/重试） · bug · self · 门已清
 - [ ] `N5-1216-commontext-openfocus-race-v2` — CommonText 打开自动聚焦抢焦点竞态修复（弹窗 rAF 偷焦点，兼修 compose-modal 既有红抖动） · bug · self · 门已清
