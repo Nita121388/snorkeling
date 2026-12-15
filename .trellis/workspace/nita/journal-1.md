@@ -569,3 +569,4 @@ emain-window 12 全绿；真机探针 6/6 PASS（弹窗开着时新建 Tab 生�
 - 发现渠道不限于前端代码审查：可写测试/补测试、跑真机测试/验证脚本、跑性能测试测量来发现问题。
 - 模型偏好：子 agent 优先 `cc-switch-open-code-go/deepseek-v4.1-flash`（已在 ~/.pi/agent/models.json 的 cc-switch-open-code-go 补登记 deepseek-v4.1-flash，备份 models.json.bak-add-v41flash）；回退 deepseek/deepseek-v4.1-flash。
 - 章程已入库：`docs/project/work-relay-loop.md`（commit 3215e0443）；轮次记录写 `docs/project/work-relay-log.md` + HANDOFF.md 顶部。第 1 棒子 agent 后台运行中（run 9d71d14b）。
+- 2026-12-15 用户离线（明早 7 点检查），要求「不要喊我」→ set_calling_preference=silence。主会话继续夜间接力编排；明早 7 点前整理一份轮次汇总供检查。
