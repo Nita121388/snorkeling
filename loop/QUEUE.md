@@ -2,7 +2,7 @@
 
 # QUEUE
 
-> 生成于 2026-12-15T20:55:32Z · 真相源 `loop/queue.json`（人/看板经 `bin/queue.mjs` 写）
+> 生成于 2026-12-15T21:30:13Z · 真相源 `loop/queue.json`（人/看板经 `bin/queue.mjs` 写）
 
 | 包 | 优先级 | 类型 | 门 | 门状态 | 运行 | 说明 |
 |---|---|---|---|---|---|---|
@@ -129,6 +129,7 @@
 | `N-1206-connmonitor-activity-clock` | P2 | bug | 1/1 | clear | released | 修复既有红：MakeConnMonitor 创建时不初始化活动时钟（测试契约与实现不一致） |
 | `N-1210-tab-agent-entries-subscribe-gap` | P2 | bug | 1/1 | clear | green | Tab 头像/状态轨缺员：聚合 atom 只 peek 不订阅，后 acquire 的 Agent 永远不唤醒 |
 | `N-1212-tool-row-compact` | P2 | bug | 0/1 | blocked:g2 | green | 器具（G2）：no-red-proof |
+| `N13-1216-overview-scrollbar-remaining-sites` | P2 | bug | 1/1 | clear | green | Overview 剩余两处滚动条收口：甘特 timeline 与定时任务条去 scrollbar-width 接统一自绘 |
 | `F-1118-hero-header-display` | P2 | bug | 1/1 | clear | released | Hero Block Header 显示 Hero 名而非据点哈希路径 |
 | `F-1118-tab-collapse-active` | P2 | feature | 3/3 | clear | green | Tab 收起激活 Tab：收起并切走 |
 | `F-1122-overview-new-tab` | P2 | feature | 3/3 | clear | green | Overview 新建 Tab：工具栏 + 组尾入口 + 三选一弹窗 |
@@ -166,6 +167,7 @@
 | `N-1212-queue-msg-edit` | P2 | feature | 0/3 | blocked:g1 | green | 需求（G1）：unsigned |
 | `N10-1216-sessiontagchips-static-span` | P2 | bug | 1/1 | clear | green | SessionTagChips 静态 chip 改 span 渲染（修 CommonText 属性折叠按钮内 button 嵌 button 的无效 DOM 与吞 click） |
 | `N11b-1216-vitest-setup-api-stub` | P2 | fix-small | 1/1 | clear | green | vitest 全局 setup 装最小 window.api 桩：消除 DOM 测试 initGlobalAtoms 90+ 行 stderr 噪音 |
+| `N12-1216-overview-scrollbar-aesthetics` | P2 | bug | 1/1 | clear | green | 看板滚动条美化：横/纵统一细轨+圆角+低对比+空闲隐藏（board 的 scrollbar-width:thin 在 Chromium≥121 禁用 4px 自绘滚条，回退原生粗长条） |
 | `N3-1216-preview-error-i18n` | P2 | bug | 1/1 | clear | green | Preview 专视图错误文案 i18n 化（getSpecializedView 9 处硬编码英文 → preview:loadError.*） |
 | `N4-1216-preview-load-error-card` | P2 | bug | 1/1 | clear | green | Preview 专视图错误页升级为可复制错误卡片（CenteredDiv 纯文本 → select-text + 复制/重试） |
 | `N5-1216-commontext-openfocus-race-v2` | P2 | bug | 1/1 | clear | green | CommonText 打开自动聚焦抢焦点竞态修复（弹窗 rAF 偷焦点，兼修 compose-modal 既有红抖动） |

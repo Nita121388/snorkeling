@@ -2,7 +2,7 @@
 
 # 工作项索引
 
-> 生成于 2026-12-15T20:55:32Z · 真相源 `loop/items/*.md`（人写）+ `loop/gates.json`（机器写）
+> 生成于 2026-12-15T21:30:13Z · 真相源 `loop/items/*.md`（人写）+ `loop/gates.json`（机器写）
 
 ## P0（18）
 
@@ -119,7 +119,7 @@
 - [ ] `N-1119-scheduled-task-agent` — 定时任务 agent 化：CLI/MCP 创建 + headless/建块双模式 + 启动补跑 · feature · self · 合规（G5）待办
 - [x] `F-1113-persona-create-ui-r2` — A2 创建向导：两步向导 + 三入口 + 同源文件树预览 · feature · self · 门已清
 
-## P2（59）
+## P2（61）
 
 - [x] `N-1105-queue-failopen` — queue.json 解析失败不再静默清空（回退 last-good 快照） · bug · internal · 门已清
 - [x] `N-1106-agent-tag-catalog` — Agent 卡片标签候选：全局清单 + 计数 · feature · self · 门已清
@@ -135,6 +135,7 @@
 - [x] `N-1206-connmonitor-activity-clock` — 修复既有红：MakeConnMonitor 创建时不初始化活动时钟（测试契约与实现不一致） · bug · self · 门已清
 - [ ] `N-1210-tab-agent-entries-subscribe-gap` — Tab 头像/状态轨缺员：聚合 atom 只 peek 不订阅，后 acquire 的 Agent 永远不唤醒 · bug · internal · 门已清
 - [ ] `N-1212-tool-row-compact` — 2026-12-12 agent GUI Block 工具执行行排版过松：每条工具消息固定 mt-4 且脚下垫一行始终占高的页脚（#消息ID badge + 复制/批注按钮，仅 opacity-0 隐藏），两条工具执行之间间距翻倍、编号悬在每条工具行下；建议工具类消息做紧凑模式（收紧连续工具间距 + ID/按钮改 hover 浮层不占高或折进标题行），正式消息排版不变 @任务调度 Hero（task-dispatcher 会话 26a68e13） · bug · self · 器具（G2）待办
+- [ ] `N13-1216-overview-scrollbar-remaining-sites` — Overview 剩余两处滚动条收口：甘特 timeline 与定时任务条去 scrollbar-width 接统一自绘 · bug · self · 门已清
 - [x] `F-1118-hero-header-display` — Hero Block Header 显示 Hero 名而非据点哈希路径 · bug · self · 门已清
 - [ ] `F-1118-tab-collapse-active` — Tab 收起激活 Tab：收起并切走 · feature · internal · 门已清
 - [ ] `F-1122-overview-new-tab` — Overview 新建 Tab：工具栏 + 组尾入口 + 三选一弹窗 · feature · self · 门已清
@@ -172,6 +173,7 @@
 - [ ] `N-1212-queue-msg-edit` — 2026-12-12 agent GUI harness 似乎只支持 pi，且 pi 侧不支持队列编辑、投递语义理解不准、无状态显示；请给出 harness 支持矩阵（投递/队列编辑/状态显示/打断），状态建议统一跨 harness 状态机。详见 problem-ledger P4 @任务调度 Hero（task-dispatcher 会话 26a68e13） · feature · self · 需求（G1）待办
 - [ ] `N10-1216-sessiontagchips-static-span` — SessionTagChips 静态 chip 改 span 渲染（修 CommonText 属性折叠按钮内 button 嵌 button 的无效 DOM 与吞 click） · bug · self · 门已清
 - [ ] `N11b-1216-vitest-setup-api-stub` — vitest 全局 setup 装最小 window.api 桩：消除 DOM 测试 initGlobalAtoms 90+ 行 stderr 噪音 · fix-small · self · 门已清
+- [ ] `N12-1216-overview-scrollbar-aesthetics` — 看板滚动条美化：横/纵统一细轨+圆角+低对比+空闲隐藏（board 的 scrollbar-width:thin 在 Chromium≥121 禁用 4px 自绘滚条，回退原生粗长条） · bug · user · 门已清
 - [ ] `N3-1216-preview-error-i18n` — Preview 专视图错误文案 i18n 化（getSpecializedView 9 处硬编码英文 → preview:loadError.*） · bug · self · 门已清
 - [ ] `N4-1216-preview-load-error-card` — Preview 专视图错误页升级为可复制错误卡片（CenteredDiv 纯文本 → select-text + 复制/重试） · bug · self · 门已清
 - [ ] `N5-1216-commontext-openfocus-race-v2` — CommonText 打开自动聚焦抢焦点竞态修复（弹窗 rAF 偷焦点，兼修 compose-modal 既有红抖动） · bug · self · 门已清

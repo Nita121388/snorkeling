@@ -195,3 +195,17 @@
   1. `.session-overview-timeline`（session-overview.scss:2388）与 `.session-overview-scheduled-tasks-strip`（:3592）同样带 `scrollbar-width: thin`，同根因（Chromium≥121 禁自绘）——若同样观感粗长，可复用本轮模式收口，注意白名单。
   2. `OverviewAddAgentModal` DOM 测试仍有 5 条 act(...) 警告（`overview-add-agent-modal.dom.test.tsx`）：挂载期 `loadAgentCatalog()` 微任务在同步用例外 resolve → `setCatalog` 落在 act 外；查过组件本体无真实产品级异步泄漏（paste/unmount 路径有 cleanup），属测试口径问题，修法 = 5 个用例补 `await flushCatalog()`。
   3. `12-07-inlinetab-dropdown-shrink` 的 `flex-shrink: 0` 修复已在 `c6bf1f1da` 落地（两处菜单 CSS 均带注释），Trellis 任务仍 planning——下次遇到收口窗口可顺手归档（不要单独开收口轮）。
+
+## 第 13 轮 · 2026-12-16（凌晨）
+
+- **选中项**：Overview 剩余两处滚动条收口——`.session-overview-timeline`（甘特横滚）与 `.session-overview-scheduled-tasks-strip`（定时任务横条）去 `scrollbar-width: thin`，并入第 12 轮既有统一自绘块。Trellis `12-16-overview-scrollbar-remaining-sites`（已归档），loop `N13-1216-overview-scrollbar-remaining-sites`（G2 红证门 clear，prove 3/3 绿）。
+- **理由（为什么有把握）**：① 用户 2026-12-10 原话需求，第 12 轮已实证同修法在同文件 board 生效（426 passed），本轮只是把它补完到同视图剩余两处——不是新口味；② 根因可机判（Chromium≥121 `scrollbar-width` 禁自绘），契约测试可先红后绿；③ 纯样式改动、board/body 规则零触碰，第 12 轮契约测试作为回归护栏；④ 换面要求：第 13 轮从「台账收口/测试基建」回到用户可感知的视觉面。
+- **类型**：前端直接改（样式，用户可感知）。
+- **改动文件**：`frontend/app/session-overview/session-overview.scss`（两处删 `scrollbar-width: thin`；统一自绘块选择器 +2）、`frontend/app/session-overview/overview-scrollbar-remaining-sites.test.ts`（新 compiled-SCSS 契约 5 条）。
+- **验证数字**：prove 3/3 绿——新契约 **5 passed**（改前 3 红 2 绿有红证 `loop/red/N13-1216-overview-scrollbar-remaining-sites.txt`）；`frontend/app/session-overview` **431 passed (40 files)**；`overview-scrollbar-style.test.ts`（第 12 轮契约）4 passed 不回归；tsc **62 = 基线 62**；GitNexus `detect-changes --scope all` 2 文件 0 符号重叠（纯 SCSS+测试）。
+- **commit**：`a08c6dcee`（已 push，不发版不打 tag）。
+- **G7 真机留 nita**：① 甘特 timeline 横向宽度不足时（面板 < 560px），空闲不见滚条、鼠标进入显形为 6px 细圆角低对比条；② 定时任务横条多于可视宽度时同上；③ hover 滚条变亮、拖拽可辨识；④ 甘特 bar 定位/刻度与定时任务卡样式不变。
+- **下轮线索**（看到但没做，附原因）：
+  1. `modal.scss:238`（CommonText composer textarea，INBOX 2026-12-15 #32）与 `element/select.scss:149` 也声明 `scrollbar-width: thin`：前者同时配了 `scrollbar-color`（Chromium 走原生 thin + 主题色，观感尚可，但**其 `::-webkit-scrollbar` 8px 规则实际被禁用**，属「声明仍在、自定义无效」的死代码）；后者注释明确要「系统细条」。两者是否统一改自绘需先看真机观感，本轮不盲改（且 composer 是刚验收的落地面，改它要先问 nita）。
+  2. `OverviewAddAgentModal` 5 条 act 警告（第 11/12 轮两次确认非真实产品级泄漏，修法 = 5 用例补 `await flushCatalog()`）——测试口径轮候选。
+  3. `12-07-inlinetab-dropdown-shrink`（flex-shrink 修复已在 `c6bf1f1da` 落地）+ `12-07-overview-add-agent-image-paste`（`3cb859c39` 已落地）两个「已修未归档」悬置：遇归档窗口顺手收，勿单独开轮。
