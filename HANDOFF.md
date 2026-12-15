@@ -1,5 +1,14 @@
 # HANDOFF — 接手必读（2026-12-16 更新）
 
+## 2026-12-16（凌晨）：工作接力第 6 轮 — N-1210 Tab 头像/状态轨缺员收口（无代码改动，补归档 + 重证）
+
+> 「确定性工作接力循环」第 6 轮（章程 `docs/project/work-relay-loop.md`，轮次日志 `docs/project/work-relay-log.md`）。本轮取件 `N-1210-tab-agent-entries-subscribe-gap`（bug · P2），发现修复其实已由 12-09 夜班完成并 commit `099ed253d`、prove 4/4 绿，但 **Trellis 任务一直没归档、loop 台账没收口**——本轮重新 prove 后补完整条收口链。
+
+- **本轮做了什么**：① 重跑判据全绿：`agent-status-tab-aggregate-late-acquire.test.ts` 3 passed、`frontend/app/agent-status/` 209 passed (16 files)、tsc 62 = 基线 62；② loop 台账补 note(prove:ok) → verify(green) → commit(099ed253d)；③ `task.py archive 12-09-tab-agent-entries-subscribe-gap`（archive/2026-12）；④ `queue render` 重渲染 INDEX/QUEUE。**零运行代码改动**——`agentStatusStoreBumpAtom` 唤醒方案与回归锁 12-09 已全部落地（含 `docs/project/tab-agent-status-modes.md` 行为契约回写）。
+- **取件策略说明**：本轮接手了既有 planning 任务而非新建（其 loop 包已配齐判据/白名单/预算，且根因诊断完整；新建任务反而破坏包↔任务关联）。教训已记入 relay log：取件前先查 `loop/QUEUE.md` 状态与 `git log -- <touch 白名单文件>`，避免重复取已落地未归档的包。
+- **附带排查（负结果，记录免重查）**：静态扫描全仓 2768 处 `t("ns:key")` 用法对照 `en` 词条文件（含复数后缀 _one/_other），**0 个真实缺失 key**——唯二"缺失"是 `recordTEvent` 遥测事件名误报。i18n 覆盖面干净，后续轮不必再做同类普查。
+- **留 nita（G7 真机，12-09 起悬置）**：非激活 Tab 里新建 agent → 不切过去，头像/轨段在首个状态到达后 5s 内出现；Tab 内多 agent 计数与实际一致。
+
 ## 2026-12-16（凌晨）：工作接力第 5 轮 — CommonText 打开自动聚焦不再抢焦点（`.trellis/tasks/archive/2026-12/12-16-commontext-openfocus-race`，loop `N5-1216-commontext-openfocus-race-v2`）
 
 > 「确定性工作接力循环」第 5 轮（章程 `docs/project/work-relay-loop.md`，轮次日志 `docs/project/work-relay-log.md`）。按换面要求离开 Preview，选 CommonText 面；顺手收掉 loop INBOX 2026-12-08 记录的 compose-modal 既有红。

@@ -85,3 +85,17 @@
   1. 测试环境噪音：`initGlobalAtoms` 在 jsdom 无 emain 桩时吞掉 `isFullScreenAtom / zoomFactorAtom / updaterStatusAtom` 三条 stderr（「failed to initialize …Atom」每次跑都刷屏但不红）。属测试基建专项（给 commontext 测试统一 mock emain API 或在 initGlobalAtoms 静音 renderer 无桩场景），本轮只修真红不动它，避免一包两事。
   2. `commontext-compose-modal.tsx` 里 insert 后 `requestAnimationFrame(() => searchInputRef.current?.focus())`（1385/1409 两处）没有同类守卫，但它们由真实用户操作（点 Insert/行）触发、与打开竞态不同源，暂无红证——若要动需先写现状判据，避免预防性改动。
   3. `12-15-preview-remote-reconnect-load-error`（planning）剩余主诉仍需真机远程断连复现，留给有真机窗口的班次（连续第 4 轮顺延）。
+
+## 第 6 轮 · 2026-12-16（凌晨）
+
+- **选中项**：`N-1210-tab-agent-entries-subscribe-gap`（bug · P2）——Tab 头像/状态轨缺员的**收口**，非新修复。Trellis `12-09-tab-agent-entries-subscribe-gap`（本轮归档），loop 包台账补完 pick→note→verify→commit→archive 链。
+- **为什么选它 / 为什么有把握**：选点时扫到 `loop/QUEUE.md` 里它是「1/1 clear · green」但 Trellis 任务还停在 planning——查 `git log -- frontend/app/agent-status/` 发现修复早已落地并 commit（`099ed253d`，2026-12-09）、prove 4/4 当时就绿，只差归档收口。有把握 = 判据现成、代码现成、本轮只需重新采数字证明它仍然成立（不做新改动）。
+- **类型**：台账收口（零运行代码改动）。
+- **改动文件**：`HANDOFF.md`、`docs/project/work-relay-log.md`（本文件）；loop `LEDGER-2026-12.jsonl`（4 条事件）、`INDEX.md`/`QUEUE.md`（`queue render` 重渲染）；Trellis 任务目录归档到 `.trellis/tasks/archive/2026-12/`。
+- **验证数字**：`agent-status-tab-aggregate-late-acquire.test.ts` 3 passed；`frontend/app/agent-status/` 209 passed (16 files)；tsc 62 = 基线 62；GitNexus `detect-changes` = low（3 文件/2 符号=doc 章节/0 流程）。
+- **commit**：`099ed253d`（实际修复，12-09 既有）+ 本轮 `chore(task): archive …` 与 relay 记录提交（见 `git log`）。
+- **留 nita（G7 真机，12-09 起悬置）**：非激活 Tab 新建 agent → 不切过去，头像/轨段在首个状态到达后 5s 内出现；Tab 内多 agent 计数与实际一致。
+- **下轮线索**（看到没做，附原因）：
+  1. **测试噪音专项（已定位修法缝）**：`initGlobalAtoms` 在 jsdom 无 emain 桩时对 `window.api` 的 3 处调用各吞一条 TypeError（`onFullScreenChange`/`getZoomFactor`/`onUpdaterStatus`），单跑 `commontext-compose-modal.dom.test.tsx` 刷 84 行 stderr。修法：新增共享测试器具（stub `window.api` 的这 5–6 个方法）供调用 `initGlobalAtoms` 的测试统一使用；本轮预算内（45min）不够测全 commontext 回归所以未动，留给下一轮。
+  2. **`agent-status-store.ts` 的 `[DIAG]` 残留**：`diagDump()` + `window.__diagAgentStatusStore` / `__diagJotaiGet` 挂载，注释写「排查后删除」；需先确认 D 复活排查已结案再删（本轮不知道结论，不乱删）。
+  3. **i18n 全量普查已做过（负结果）**：2768 处静态 `t("ns:key")` 对照 en 词条（含 _one/_other 复数后缀）→ 0 个真实缺失（唯二误报是 `recordTEvent` 遥测名）。后续轮不必重复此普查；真正缺的是动态拼接 key 的运行时校验，需要 i18next 的 `missingKeyHandler` 埋点（属独立专项）。
