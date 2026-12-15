@@ -29,7 +29,15 @@
         "setAsNewHero": "设为新 Hero…",
         "closePreview": "关闭预览",
         "closeBlock": "关闭 Block",
-        "moveToTab": "移动到标签…"
+        "moveToTab": "移动到标签…",
+        "splitHorizontally": "水平拆分",
+        "splitVertically": "垂直拆分",
+        "more": "更多",
+        "moreHidden": "更多（{{count}} 个已隐藏）",
+        "addToLayout": "添加到布局",
+        "restoreAsBlock": "还原为 Block",
+        "mergeIntoPreviousBlock": "并入上一个 Block",
+        "close": "关闭"
     },
     "moveModal": {
         "title": "移动 Block",

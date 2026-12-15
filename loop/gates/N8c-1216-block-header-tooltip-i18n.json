@@ -1,0 +1,6 @@
+{
+  "g2": {
+    "redProof": "npx vitest run frontend/i18n/block-header-tooltip-i18n.test.ts --reporter=dot → 4 failed | 1 passed（源码仍含 7 处英文字面量 + headerMenu 新键缺失）@ 5b09bfc6c；红证 loop/red/N8-1216-block-header-tooltip-i18n.txt",
+    "at": "2026-12-15T19:31:13Z"
+  }
+}

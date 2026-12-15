@@ -321,7 +321,7 @@ const HeaderEndIcons = React.memo(
             const splitHorizontalDecl: IconButtonDecl = {
                 elemtype: "iconbutton",
                 icon: "columns",
-                title: "Split Horizontally",
+                title: t("block:headerMenu.splitHorizontally"),
                 zone: "reveal",
                 click: (e) => {
                     e.stopPropagation();
@@ -336,7 +336,7 @@ const HeaderEndIcons = React.memo(
             const splitVerticalDecl: IconButtonDecl = {
                 elemtype: "iconbutton",
                 icon: "grip-lines",
-                title: "Split Vertically",
+                title: t("block:headerMenu.splitVertically"),
                 zone: "reveal",
                 click: (e) => {
                     e.stopPropagation();
@@ -371,7 +371,7 @@ const HeaderEndIcons = React.memo(
         const moreDecl: IconButtonDecl = {
             elemtype: "iconbutton",
             icon: "ellipsis",
-            title: "More",
+            title: t("block:headerMenu.more"),
             zone: "reveal",
             neverOverflow: true,
             click: (e) => showBlockContextMenu(e, blockId, viewModel, nodeModel, blockEnv, tabModel.tabId, moveContext),
@@ -415,7 +415,7 @@ const HeaderEndIcons = React.memo(
             const restoreDecl: IconButtonDecl = {
                 elemtype: "iconbutton",
                 icon: "arrow-up-right-from-square",
-                title: "Show in Tab",
+                title: t("block:headerMenu.showInTab"),
                 zone: "reveal",
                 click: () => {
                     const restored = restoreMinimizedBlockToLayout(tabModel.tabId, blockId);
@@ -436,7 +436,7 @@ const HeaderEndIcons = React.memo(
             const addToLayoutDecl: IconButtonDecl = {
                 elemtype: "iconbutton",
                 icon: "circle-plus",
-                title: "Add to Layout",
+                title: t("block:headerMenu.addToLayout"),
                 zone: "reveal",
                 click: () => {
                     nodeModel.addEphemeralNodeToLayout();
@@ -471,7 +471,7 @@ const HeaderEndIcons = React.memo(
             const inlineMinimizeDecl: IconButtonDecl = {
                 elemtype: "iconbutton",
                 icon: isInlineTabGroup ? "box-open" : "box",
-                title: isInlineTabGroup ? "Restore as Block" : "Merge into Previous Block",
+                title: isInlineTabGroup ? t("block:headerMenu.restoreAsBlock") : t("block:headerMenu.mergeIntoPreviousBlock"),
                 disabled: isInlineTabGroup ? false : !layoutModel?.canInlineMinimizeBlock(blockId),
                 zone: "reveal",
                 click: () => {
@@ -495,7 +495,7 @@ const HeaderEndIcons = React.memo(
         const closeDecl: IconButtonDecl = {
             elemtype: "iconbutton",
             icon: "xmark-large",
-            title: minimizedPreview ? "Close Preview" : "Close",
+            title: minimizedPreview ? t("block:headerMenu.closePreview") : t("block:headerMenu.close"),
             zone: "pinned",
             click: () =>
                 minimizedPreview ? nodeModel.onClose() : util.fireAndForget(() => uxCloseBlock(nodeModel.blockId)),
@@ -586,7 +586,7 @@ const HeaderEndIcons = React.memo(
             pushFor(pinnedElems, "P");
             const overflowDecl: IconButtonDecl = {
                 ...moreDecl,
-                title: realItems > 0 ? `More (${realItems} hidden)` : "More",
+                title: realItems > 0 ? i18n.t("block:headerMenu.moreHidden", { count: realItems }) : t("block:headerMenu.more"),
                 click: (e) => {
                     if (realItems === 0) {
                         // 没有可弹的隐藏项（或全是非 decl 节点）：回落块右键菜单。

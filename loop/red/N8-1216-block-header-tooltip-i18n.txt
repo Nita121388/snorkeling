@@ -1,0 +1,40 @@
+# 红证：N8-1216-block-header-tooltip-i18n — Block 头部图标按钮 tooltip i18n 化（改动前 HEAD 5b09bfc6c，git stash 冻结实现仅留测试）
+# 命令：npx vitest run frontend/i18n/block-header-tooltip-i18n.test.ts --reporter=dot
+# 期望：契约测试在旧实现上红（源码仍含硬编码英文字面量 / headerMenu 新键缺失）；实现后同命令全绿
+
+
+ FAIL  frontend/i18n/block-header-tooltip-i18n.test.ts > 12-16 block header tooltip i18n: 源码无硬编码英文 title > blockframe-header.tsx 不再含被 i18n 化前的英文字面量
+AssertionError: 应不再出现: title: "Split Horizontally": expected true to be false // Object.is equality
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+--
+
+ FAIL  frontend/i18n/block-header-tooltip-i18n.test.ts > 12-16 block header tooltip i18n: 源码无硬编码英文 title > More 按钮的两处 title 均走 headerMenu.more / moreHidden
+AssertionError: expected false to be true // Object.is equality
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+--
+
+ FAIL  frontend/i18n/block-header-tooltip-i18n.test.ts > 12-16 block header tooltip i18n: 词条契约 > 新增键 en 逐字等于原字面量（en 观感零变化）
+AssertionError: expected undefined to be 'Split Horizontally' // Object.is equality
+
+[32m- Expected:[39m 
+"Split Horizontally"
+
+--
+
+ FAIL  frontend/i18n/block-header-tooltip-i18n.test.ts > 12-16 block header tooltip i18n: 词条契约 > 新增/复用键 zh 非空；en 不含 CJK
+AssertionError: en.splitHorizontally: expected 'undefined' to be 'string' // Object.is equality
+
+Expected: [32m"string"[39m
+Received: [31m"undefined"[39m
+
+...
+      Tests  4 failed | 1 passed (5)
+   Start at  03:09:13
+   Duration  790ms (transform 24ms, setup 10ms, collect 15ms, tests 7ms, environment 0ms, prepare 59ms)
+

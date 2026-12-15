@@ -29,7 +29,15 @@
         "setAsNewHero": "Set as New Hero…",
         "closePreview": "Close Preview",
         "closeBlock": "Close Block",
-        "moveToTab": "Move to Tab…"
+        "moveToTab": "Move to Tab…",
+        "splitHorizontally": "Split Horizontally",
+        "splitVertically": "Split Vertically",
+        "more": "More",
+        "moreHidden": "More ({{count}} hidden)",
+        "addToLayout": "Add to Layout",
+        "restoreAsBlock": "Restore as Block",
+        "mergeIntoPreviousBlock": "Merge into Previous Block",
+        "close": "Close"
     },
     "moveModal": {
         "title": "Move Block",
