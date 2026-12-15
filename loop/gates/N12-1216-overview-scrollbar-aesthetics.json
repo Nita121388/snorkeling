@@ -1,0 +1,6 @@
+{
+  "g2": {
+    "redProof": "npx vitest run frontend/app/session-overview/overview-scrollbar-style.test.ts --reporter=dot → 3 failed | 1 passed（board 仍声明 scrollbar-width、两容器无自绘滚条、无 hover 显形；snap/overscroll 边界用例本就绿）@ 1443956e2^；红证 loop/red/N12-1216-overview-scrollbar-aesthetics.txt",
+    "at": "2026-12-15T21:16:34Z"
+  }
+}
