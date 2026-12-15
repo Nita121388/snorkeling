@@ -164,3 +164,18 @@
   1. `12-07-inlinetab-dropdown-shrink` 已修未归档（第 9 轮线索 1，第 3 个「第 6 轮式」悬置）——下一轮低成本收口（重证 + archive + 台账）优先级高。
   2. 单跑测试 stderr 仍有 React 19 噪音源可查：本轮修掉嵌套 button 后，`commontext-compose-modal.dom.test.tsx` 单跑 stderr 还剩 ~57 行（Browserslist 过期 + localStorage 警告 + DEP0205）——Browserslist 数据更新（`npx update-browserslist-db@latest`）是一次性收益，但会动 lockfile，留给 nita 拍板。
   3. `initGlobalAtoms` jsdom 噪音专项（第 6 棒线索 1，连续第 4 轮顺延）：本轮实测该测试文件已自带 ResizeObserver/matchMedia polyfill，噪音主因实为嵌套 button（本轮已修）——线索可能已失效，下一棒若做请先重新测噪再定位。
+
+## 第 11 轮 · 2026-12-16（凌晨）
+
+- **选中项**：vitest 全局 setup 装 `window.api` 最小桩——修掉调 `initGlobalAtoms` 的 DOM 测试每用例刷 3 行「failed to initialize」stderr 的测试基建噪音（第 6 棒线索 1，连续顺延 4 轮；第 10 棒误判「线索可能已失效」，实测单跑 `frontend/app/commontext` 仍刷 **93 行**）。Trellis `12-16-vitest-setup-api-stub`（已归档），loop `N11b-1216-vitest-setup-api-stub`（G2 红证门，prove 5/5 绿）。
+- **理由（为什么有把握）**：① 噪音可精确计数（93 行 = compose-modal 28 用例×3 atom + perf 3×3），修法第 6 棒已开好（共享 setup stub `window.api`）；② 桩返回值与 atom 默认逐项一致（`false`/`1.0`/`"up-to-date"`/`null`）——catch 兜底路径与走桩成功路径产出的 atom 初值完全相同，不改变任何断言可见行为；③ 红证先行（新契约 6 条改前全红，`loop/red/N11-1216-vitest-setup-api-stub.txt`）；④ 全仓 DOM 测试都吃这个 setup，属「测试基建真实改善」类实质改动（章程允许且鼓励）。
+- **类型**：测试基建直接改（非 UI 面）。
+- **改动文件**：`test/vitest-setup.ts`（新增 `installDomTestApiStub`：只在 `window.api` 缺失时装、只提供 7 个方法、不给第 8 个成员——其它 `window.api.X` 调用在测试里仍按原样抛错，不掩盖真实失败）、`test/vitest-setup-api-stub.test.ts`（新契约 6 条：已装桩 / 7 方法齐全 / getter 返回值=atom 默认 / 订阅 no-op / 桩保持最小 / `initGlobalAtoms` 零兜底日志）。
+- **验证数字**：prove 5/5 绿——契约 **6 passed**（改前 6 红）；`frontend/app/commontext` **228 passed (16f)** 且 `grep -c "failed to initialize"` **93 → 0**；initGlobalAtoms 4 件 **34 passed**；eslint OK；tsc **62 = 基线 62**。全量回归：modals+tab+block+agent-status **680 passed (73f)**、view+treeview+element **2620 passed (218f)**。GitNexus `detect-changes` → 2 文件 0 索引符号重叠（纯测试基建，无生产符号）。
+- **commit**：`<fix commit 见 git log>` + 归档/记账系列。
+- **留 nita**：无真机项（纯测试基建，无用户可见行为）。
+- **下轮线索**（看到没做，附原因）：
+  1. **OverviewAddAgentModal 5 条 `act(...)` 警告**：本轮全量扫 stderr 时发现 `frontend/app/session-overview` 套件单跑有 5 条「update to OverviewAddAgentModal not wrapped in act(...)」——属同一测试卫生族，但修复要动组件状态流或测试写法，需单独评估（可能暴露真实的异步状态泄漏）。
+  2. **`12-07-overview-add-agent-image-paste` 已修未归档（第 4 个「已落地未归档」悬置）**：`3cb859c39`（12-07）已落地且 loop 包 released/scored，但 Trellis 任务仍 planning——与 inlinetab-dropdown-shrink 同款低成本收口轮候选。
+  3. **queue doctor 两处数据错**：`N9-1216-tab-agent-avatar-no-border` 的 `origin: user` 不在合法枚举（应 self/issue/pr/community/social/internal）+ `L-0004` 教训规范文件不存在——均为一行数据修正，可与第 2 条合并成一个「台账卫生」轮。
+

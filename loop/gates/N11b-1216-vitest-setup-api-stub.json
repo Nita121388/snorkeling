@@ -1,0 +1,6 @@
+{
+  "g2": {
+    "redProof": "npx vitest run test/vitest-setup-api-stub.test.ts → Tests 6 failed (6)（改动前 HEAD bb15919e1）；噪音基线 frontend/app/commontext grep -c 'failed to initialize' = 93；loop/red/N11-1216-vitest-setup-api-stub.txt",
+    "at": "2026-12-15T20:51:51Z"
+  }
+}
