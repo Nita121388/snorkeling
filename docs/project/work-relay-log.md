@@ -149,3 +149,18 @@
   1. **`12-07-inlinetab-dropdown-shrink` 已修未归档（第 2 个「第 6 轮式」悬置）**：`block.scss` 的 `.inline-tab-block-dropdown-item` / `.inline-tab-block-addmenu-item` 都已带 `flex-shrink: 0` + 30px 行高（commit `c6bf1f1da` 2026-12-07 批量落地，`dbb62df02` 行高统一），但 Trellis 任务仍 planning。下一轮可低成本收口（重证 + archive + 台账），与本轮同样便宜。
   2. **英文 `title:` 孤岛盘点**（block/tab 目录，第 8 轮线索 1）：仍是 i18n 面，优先级低于换面；若下一轮无更好候选可做（先盘点 aria/debug 用途再批量收）。
   3. 第 6 棒线索 1 仍未做：`initGlobalAtoms` jsdom 噪音（单跑 commontext DOM 测试刷 84 行 stderr；修法 = 共享测试器具 stub `window.api` 5–6 方法）——连续第 3 轮顺延，下一轮若做请给足测试回归时间。
+
+
+## 第 10 轮 · 2026-12-16（凌晨）
+
+- **选中项**：`SessionTagChips` 静态 chip 改 span 渲染——修 CommonText compose 弹窗属性折叠摘要按钮内 `<button>` 嵌 `<button>` 的无效 DOM。Trellis `12-16-sessiontagchips-static-span`（已归档），loop `N10-1216-sessiontagchips-static-span`（G2 红证门，prove 4/4 绿）。
+- **理由（为什么有把握）**：① 测试证据先行——单跑 `commontext-compose-modal.dom.test.tsx` 的 stderr 直接刷 React 警告 `In HTML, <button> cannot be a descendant of <button>`（`data-commontext-properties-toggle` 内嵌 `SessionTagChips` 的 `<button disabled>`）；无效嵌套在真实浏览器会被 HTML parser 拆树（hydration/事件路径破坏风险）；② 仓内既有先例——`commontext-compose-modal.tsx` 虚拟行标签注释已写明「tags 用静态 span，不用 button：disabled button 会把 click 吞掉」，本修复只是把该约定下沉到共享组件；③ 新契约测试先红后绿（4 红 → 全绿，红证 `loop/red/N10-1216-sessiontagchips-static-span.txt`）。
+- **类型**：前端直接改（DOM 合法性 + a11y 缺陷修复，共享组件级）。
+- **改动文件**：`frontend/app/view/aisessions/session-tag-chips.tsx`（静态 chip `<button disabled>` → `<span data-tag-chip>`，视觉类名一致、仅可交互态保留 `cursor-pointer`；可点/可删 chip 仍是 button）、`frontend/app/view/aisessions/session-tag-chips.dom.test.tsx`（新契约测试 6 条：静态 span / 不吞父级 click / 可点 button+stopPropagation / 可删 ×+onRemove / countMap）、`frontend/app/commontext/commontext-compose-modal.dom.test.tsx`（摘要断言改为 `[data-tag-chip]` + toggle 内无嵌套 button）。
+- **验证数字**：新契约 **6 passed**；`commontext-compose-modal.dom` 28 passed（两件合计 33）；`frontend/app/commontext` **228 passed (19 files)**；`frontend/app/view/aisessions` **895 passed (60 files)**；`frontend/app/modals` 121 passed；tsc **62 = 基线 62**；**嵌套 button 警告 1 → 0**（`grep -c "cannot be a descendant of <button>"` 实测）；GitNexus `impact SessionTagChips` HIGH（11 上游——静态分支变 span 属预期，8 个调用方中仅静态用法受影响且全部跑绿）、`detect-changes` low（3 文件 / 1 符号 / 0 流程）。
+- **commit**：`bf3ad0612`（fix）+ 归档/记账系列（见 `git log`）。
+- **留 nita（G7 真机）**：zh 界面 compose 弹窗 ① 折叠/展开属性区标签视觉一致 ② 列表行点标签区域也能选中行进详情（旧实现 disabled button 吞 click）③ 筛选条标签仍可点；en 界面同查。
+- **下轮线索**（看到没做，附原因）：
+  1. `12-07-inlinetab-dropdown-shrink` 已修未归档（第 9 轮线索 1，第 3 个「第 6 轮式」悬置）——下一轮低成本收口（重证 + archive + 台账）优先级高。
+  2. 单跑测试 stderr 仍有 React 19 噪音源可查：本轮修掉嵌套 button 后，`commontext-compose-modal.dom.test.tsx` 单跑 stderr 还剩 ~57 行（Browserslist 过期 + localStorage 警告 + DEP0205）——Browserslist 数据更新（`npx update-browserslist-db@latest`）是一次性收益，但会动 lockfile，留给 nita 拍板。
+  3. `initGlobalAtoms` jsdom 噪音专项（第 6 棒线索 1，连续第 4 轮顺延）：本轮实测该测试文件已自带 ResizeObserver/matchMedia polyfill，噪音主因实为嵌套 button（本轮已修）——线索可能已失效，下一棒若做请先重新测噪再定位。

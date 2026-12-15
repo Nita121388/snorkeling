@@ -1,5 +1,12 @@
 # HANDOFF — 接手必读（2026-12-16 更新）
 
+## 2026-12-16（凌晨）：工作接力第 10 轮 — SessionTagChips 静态 chip 改 span（`.trellis/tasks/archive/2026-12/12-16-sessiontagchips-static-span`，loop `N10-1216-sessiontagchips-static-span`）
+
+
+> 「确定性工作接力循环」第 10 轮（章程 `docs/project/work-relay-loop.md`，轮次日志 `docs/project/work-relay-log.md`）。修掉一个测试证据先行的 DOM 合法性 bug：`commontext-compose-modal` 属性折叠摘要按钮（`<button data-commontext-properties-toggle>`）里嵌 `SessionTagChips` 的静态 chip（`<button disabled>`）→ **button 嵌 button 无效 DOM**（单跑该测试 stderr 刷 React 警告；真实浏览器会拆树破坏事件/水合）。修法把仓内既有约定（虚拟行标签注释「disabled button 会把 click 吞掉」）下沉到共享组件：`SessionTagChips` 对「不可点且不可删」的 chip 渲染 `<span data-tag-chip>`（视觉类名一致，仅可交互态保留 cursor-pointer），可点/可删 chip 仍是 button。顺带修掉列表行静态 chip 吞整行 click。红证 `loop/red/N10-1216-sessiontagchips-static-span.txt`（改动前 4 红）。prove 全绿：新契约 `session-tag-chips.dom.test.tsx` 6 passed、`commontext-compose-modal.dom` 28 passed、`frontend/app/commontext` 228p(19f)、`frontend/app/view/aisessions` 895p(60f)、`frontend/app/modals` 121p、tsc 62=62、GitNexus `impact SessionTagChips` HIGH（11 上游，静态分支变 span 属预期，已记）/`detect-changes` low（3 文件 1 符号 0 流程）；**嵌套 button 警告 1 → 0**。commit `bf3ad0612`。G7 真机留 nita：zh 界面 compose 弹窗折叠/展开属性区标签视觉一致、列表行点标签区域也能选中行进详情、筛选条标签仍可点。
+
+# HANDOFF — 接手必读（2026-12-16 更新）
+
 ## 2026-12-16（凌晨）：工作接力第 9 轮 — Tab 栏 agent 头像去边框（`.trellis/tasks/archive/2026-12/12-10-tab-agent-avatar-no-border`，loop `N9-1216-tab-agent-avatar-no-border`）
 
 > 「确定性工作接力循环」第 9 轮（章程 `docs/project/work-relay-loop.md`，轮次日志 `docs/project/work-relay-log.md`）。落地用户 2026-12-10 原话需求「App的Tab上的头像可以不显示Border」（悬置 6 天的 planning 任务）：`tab.scss` `.tab-agent-avatar` 删 `border: 1px solid var(--border-color)`（→ `border: none`）与 4% 底色，纯 emoji/图标呈现；状态圆点描边（可读性保障）与 `+N` 溢出计数徽标（语义≠头像）显式不动。新增 compiled-SCSS 契约测试 `frontend/app/tab/tab-agent-avatar-style.test.ts`（3 条：无 border / 无底色 / 边界锁死）。prove 3/3 绿：契约 3p / `frontend/app/tab` 168p(19f) / tsc 62=62；GitNexus `impact TabBadges` HIGH(12 上游，但零 JSX/结构变化) / `detect-changes` 无符号重叠（纯样式）。红证 `loop/red/N9-1216-tab-agent-avatar-no-border.txt`（旧实现 2 红 1 绿）。commit `90caa5cc7`。G7 真机留 nita：Tab 栏 agent 头像无边框/无底色，emoji 与品牌 logo 清晰；状态圆点仍可见。
