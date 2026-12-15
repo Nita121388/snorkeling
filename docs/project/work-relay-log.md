@@ -99,3 +99,24 @@
   1. **测试噪音专项（已定位修法缝）**：`initGlobalAtoms` 在 jsdom 无 emain 桩时对 `window.api` 的 3 处调用各吞一条 TypeError（`onFullScreenChange`/`getZoomFactor`/`onUpdaterStatus`），单跑 `commontext-compose-modal.dom.test.tsx` 刷 84 行 stderr。修法：新增共享测试器具（stub `window.api` 的这 5–6 个方法）供调用 `initGlobalAtoms` 的测试统一使用；本轮预算内（45min）不够测全 commontext 回归所以未动，留给下一轮。
   2. **`agent-status-store.ts` 的 `[DIAG]` 残留**：`diagDump()` + `window.__diagAgentStatusStore` / `__diagJotaiGet` 挂载，注释写「排查后删除」；需先确认 D 复活排查已结案再删（本轮不知道结论，不乱删）。
   3. **i18n 全量普查已做过（负结果）**：2768 处静态 `t("ns:key")` 对照 en 词条（含 _one/_other 复数后缀）→ 0 个真实缺失（唯二误报是 `recordTEvent` 遥测名）。后续轮不必重复此普查；真正缺的是动态拼接 key 的运行时校验，需要 i18next 的 `missingKeyHandler` 埋点（属独立专项）。
+
+## 第 7 轮 · 2026-12-16（凌晨）
+
+- **选中项**：i18n 硬编码扫描闸门收口——`node scripts/i18n/scan-hardcoded.mjs` 由 **exit 1（97 条发现 / allowlist 外 40 条）** 收口到 **exit 0（allowlist 外 0）**，即 `loop/INBOX.md` 2026-11-23 既有红「i18n:check 基线本就红…需要一次专项收口（提取为 i18n key 或扩 allowlist）」的专项。Trellis `12-16-i18n-scan-gate-green`（已归档），loop `N7-1216-i18n-scan-gate-green`（verify green）。
+- **理由（为什么有把握）**：① 闸门自己是可执行判据（exit code + allowlist 外条数），红绿无解释空间；② 40 条里 7 条是**用户可见硬编码中文**（en 界面弹中文 = 承诺与实现不一致，非口味问题），其余 33 条按 `--update-baseline` 后逐条补真实 reason（闸门设计即如此，reason 必须人审）；③ 三处用户可见修复都在既有 i18n 基建内（renderer `i18n.t` / `term` namespace；emain 已有 `emain-i18n.ts` 的 `tmew()`，非新增基建）；④ 判据采样便宜（scan 秒级、vitest 目录级）。
+- **类型**：前端直接改（i18n 缺陷修复 + 闸门收口）。
+- **改动文件**：
+  - `frontend/app/view/preview/preview-explorer.tsx`：Files 块背景右键「开启/关闭索引徽标（实验）」→ `i18n.t("preview:explorer.idxBadgesEnable/idBadgesDisable")`（未用 `t()` 变量是因为该菜单在 `useCallback` 里构造，文件既有写法即 `i18n.t("preview:...")`）。
+  - `frontend/app/view/term/agent-emoji-picker.tsx`：推荐行 `aria-label="推荐"` → `t("term:agentEmoji.recommended")`。
+  - `emain/emain-wavesrv.ts`：wavesrv OOM「已停止自动恢复」原生对话框 title/message/detail/buttons → `tmew("common:wavesrv.respawnLimit.*")`。
+  - `frontend/i18n/locales/{en,zh}/{preview,term,common}.json`：新增键（en 语义等义、zh 逐字保留原文）。
+  - `scripts/i18n/allowlist.json`：+33 条全部带真实 reason（console 诊断日志 16 / folder-index 装饰协议词表 9 + 诊断串与 worker 源码 6 / `Tab` 产品术语 1 / 正则字符类 1）。
+  - `frontend/i18n/i18n-scan-gate-green.test.ts`（新）：4 条契约（三处 en 非 CJK、zh 保留原文、三 namespace en/zh 键集一致）。
+  - `emain/emain-wavesrv.test.ts`：补 `beforeAll(initI18nMain("en"))`（对话框文案走 `tmew` 后必须初始化主进程实例）+ 断言对话框 `title="Snorkeling"` / `buttons=["Quit"]`。
+- **验证数字**：`node scripts/i18n/scan-hardcoded.mjs` **exit 0**（90 条发现，allowlist 外 **0**）；`check-parity.mjs` **键 parity diff: 0**；`npm run i18n:check` **exit 0**（改动前 scan 半段必红）；`npx vitest run frontend/i18n/` **16 passed (4 files)**；`emain/emain-wavesrv.test.ts + emain-i18n.test.ts + emain-menu-i18n.test.ts` **19 passed (3 files)**；`frontend/app/view/preview` **545 passed (42 files)**；`frontend/app/view/term` **217 passed (27 files)**；tsc **62 = 基线 62**；GitNexus `launchWaveSrv` LOW(5 上游) / `AgentEmojiPicker` LOW(3)，`detect-changes` = medium（12 文件 / 6 符号 / 4 流程，均既有 PreviewExplorer 流程序列）。
+- **commit**：`5c6ccdc32`（fix）+ 归档/记账系列（见 `git log`）。
+- **留 nita（G7 真机）**：en locale 下 ① Files 块背景右键看「Enable/Disable Index Badges (Experimental)」② 让 wavesrv 触发 OOM respawn 上限看英文原生对话框 ③ 切回 zh 三处与原先中文逐字一致。
+- **下轮线索**（看到但没做，附原因）：
+  1. **folder-index 词表本地化**（`STATUS_DEF` 四态 desc 与表头匹配键仍是中文）：本地化不是纯换文案——`状态/徽标` 是解析用户 `index.md` 表格的匹配键，改 locale 会破坏解析；需 `11-24-idxbadges-decoration-protocol`（in_progress）先定词表协议。已 allowlist 并写明 reason。
+  2. **emain 其它中文残留**：本轮只扫 `frontend/app`+`emain`，`emain` 内现已 0 条；但 `cmd/`（Go CLI 输出）与 `scripts/` 未在闸门范围，属独立专项（Go CLI 输出本地化需要另一套基建），不属前端。
+  3. **console 诊断日志 16 条永久中文**：若要英文化需改日志文案基础设施（locale 与日志时机不同源），收益低；若要治，更好的做法是给 console 日志加 `[tag]` 前缀规范而不是翻译。

@@ -1,5 +1,14 @@
 # HANDOFF — 接手必读（2026-12-16 更新）
 
+## 2026-12-16（凌晨）：工作接力第 7 轮 — i18n 硬编码扫描闸门由红转绿（`.trellis/tasks/archive/2026-12/12-16-i18n-scan-gate-green`，loop `N7-1216-i18n-scan-gate-green`）
+
+> 「确定性工作接力循环」第 7 轮（章程 `docs/project/work-relay-loop.md`，轮次日志 `docs/project/work-relay-log.md`）。收掉 `loop/INBOX.md` 2026-11-23 记录的既有红：`npm run i18n:check` 的 scan 半段一直 exit 1。
+
+- **改了什么**：① 三处**用户可见硬编码中文** i18n 化——`preview-explorer.tsx` Files 块背景右键「开启/关闭索引徽标（实验）」→ `preview:explorer.idxBadgesEnable/Disable`；`agent-emoji-picker.tsx` 推荐行 `aria-label="推荐"` → `term:agentEmoji.recommended`；`emain/emain-wavesrv.ts` wavesrv OOM「已停止自动恢复」原生对话框 4 条 → `tmew("common:wavesrv.respawnLimit.*")`（emain 已有 `emain-i18n.ts`，非新增基建）。② 其余 33 条非 UI 条目按类补 allowlist reason（console 诊断日志 16 / folder-index 装饰协议词表 9 + 诊断串与 worker 源码 6 / `Tab` 产品术语 1 / 正则字符类 1）。③ 新增 `frontend/i18n/i18n-scan-gate-green.test.ts` 契约 4 条；`emain-wavesrv.test.ts` 补 `initI18nMain("en")` + 对话框英文断言。
+- **判据数字**：`scan-hardcoded` **exit 0**（allowlist 外 40 → **0**）、`check-parity` **diff 0**、`npm run i18n:check` **exit 0**（改动前必红）、`frontend/i18n` 16 passed、emain 三件 19 passed、`view/preview` 545 passed (42 files)、`view/term` 217 passed (27 files)、tsc **62 = 基线 62**；GitNexus `launchWaveSrv` LOW / `AgentEmojiPicker` LOW、`detect-changes` medium（12 文件/6 符号/4 流程）。commit `5c6ccdc32`。
+- **留 nita（G7 真机）**：en locale 下 ① Files 块背景右键看「Enable/Disable Index Badges (Experimental)」② wavesrv 触发 OOM respawn 上限看英文原生对话框 ③ 切回 zh 三处与原先中文逐字一致。
+- **附带说明**：folder-index 词表（`STATUS_DEF` 四态 desc / 表头匹配键「状态/徽标」）**故意不动**——它们是解析用户 `index.md` 表格的数据契约，本地化需 `11-24-idxbadges-decoration-protocol` 先定协议；已 allowlist 并写明 reason。
+
 ## 2026-12-16（凌晨）：工作接力第 6 轮 — N-1210 Tab 头像/状态轨缺员收口（无代码改动，补归档 + 重证）
 
 > 「确定性工作接力循环」第 6 轮（章程 `docs/project/work-relay-loop.md`，轮次日志 `docs/project/work-relay-log.md`）。本轮取件 `N-1210-tab-agent-entries-subscribe-gap`（bug · P2），发现修复其实已由 12-09 夜班完成并 commit `099ed253d`、prove 4/4 绿，但 **Trellis 任务一直没归档、loop 台账没收口**——本轮重新 prove 后补完整条收口链。
