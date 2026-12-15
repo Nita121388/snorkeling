@@ -1507,7 +1507,43 @@
     overscroll-behavior-x: contain;
     padding-bottom: 4px;
     scroll-snap-type: x proximity;
-    scrollbar-width: thin;
+}
+
+/* ── 看板滚动条美化（12-10，用户反馈「水平/垂直都太长」）─────────────────────────
+   根因：Chromium ≥ 121 支持 scrollbar-width 后，一旦设置它会禁用 ::-webkit-scrollbar
+   自绘样式（app.scss 全局 4px 细条失效），board 此前声明 scrollbar-width: thin 回退成
+   贯穿整边的原生滚条。修法：去掉该声明，两容器（横向 board / 纵向 body）统一自绘：
+   6px 细轨 + 圆角 + 2px 内缩；空闲时 thumb 透明（视觉隐藏），容器 hover 才显形，
+   滚条 hover 走主题 hover 色。滚条仍占 6px 布局位（非 overlay），拖拽/辨识不受影响。 */
+.session-overview-body,
+.session-overview-board {
+    &::-webkit-scrollbar {
+        width: 6px;
+        height: 6px;
+    }
+
+    &::-webkit-scrollbar-track {
+        background: transparent;
+    }
+
+    &::-webkit-scrollbar-thumb {
+        background-color: transparent;
+        border-radius: 3px;
+        margin: 2px;
+    }
+
+    // 空闲（容器未 hover）时滚条视觉隐藏；进入容器即显形（低对比主题色）。
+    &:hover::-webkit-scrollbar-thumb {
+        background-color: var(--scrollbar-thumb-color);
+    }
+
+    &::-webkit-scrollbar-thumb:hover {
+        background-color: var(--scrollbar-thumb-hover-color);
+    }
+
+    &::-webkit-scrollbar-corner {
+        background: transparent;
+    }
 }
 
 .session-overview-board-column {
