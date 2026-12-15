@@ -937,7 +937,17 @@ export class PreviewModel implements ViewModel {
                 loadableFileInfo.state == "hasData" &&
                 (!!loadableFileInfo.data?.isdir || loadableFileInfo.data?.mimetype === "directory");
             if (!explorerActive && !mimeType) {
-                return null;
+                // statFile 失败或 mimetype 未定时不能整体隐藏按钮：保留 Refresh
+                // 让用户在远程重连后有手动重试入口（此处 status 已为 connected）。
+                return [
+                    {
+                        elemtype: "iconbutton",
+                        icon: "arrows-rotate",
+                        title: "Refresh",
+                        zone: "pinned",
+                        click: () => this.refresh(),
+                    },
+                ];
             }
             const buttons: IconButtonDecl[] = [vcsButton];
             if (mimeType == "directory") {
@@ -1045,6 +1055,26 @@ export class PreviewModel implements ViewModel {
         this.statFile = atom<Promise<FileInfo>>(async (get) => {
             get(this.refreshVersion);
             const fileName = get(this.metaFilePath);
+            // 连接就绪态必须在首个 await 之前同步读取：Jotai v2 的 async atom 只在
+            // 求值阶段登记依赖，await 之后的 get 不会被订阅，重连后就不会重算。
+            const connName = get(this.connectionImmediate);
+            const connStatus = get(this.connStatus);
+            if (!isLocalConnName(connName)) {
+                // 远程连接未就绪时不要盲发 RPC（"no route" 之类的报错会被缓存成
+                // undefined 的 fileInfo）。等 connStatus 变为 connected 后 Jotai
+                // 会自动重算并重新拉取。
+                if (connStatus?.status != "connected") {
+                    return null;
+                }
+                if (connStatus?.wshenabled === false) {
+                    return null;
+                }
+                // 重新开始拉取：清掉上次失败残留的连接错误，避免旧 connectionError
+                // 在重连成功后继续覆盖显示。
+                if (globalStore.get(this.connectionError) != "") {
+                    globalStore.set(this.connectionError, "");
+                }
+            }
             const path = await this.formatRemoteUri(fileName, get);
             if (fileName == null) {
                 return null;
@@ -1053,6 +1083,11 @@ export class PreviewModel implements ViewModel {
                 const statFile = await this.env.rpc.FileInfoCommand(TabRpcClient, {
                     info: fileInfoRequest(path),
                 });
+                if (!isLocalConnName(connName) && globalStore.get(this.connectionError) != "") {
+                    // 文件确实拉取成功 — 说明连接已可用：清掉 ConnEnsureCommand
+                    // 残留的失败信息，避免重连成功后仍显示 Connection Error。
+                    globalStore.set(this.connectionError, "");
+                }
                 return statFile;
             } catch (e) {
                 const errorStatus: ErrorMsg = {
@@ -1156,6 +1191,18 @@ export class PreviewModel implements ViewModel {
         const fullFileAtom = atom<Promise<FileData>>(async (get) => {
             get(this.refreshVersion); // Subscribe to refreshVersion to trigger re-fetch
             const fileName = get(this.metaFilePath);
+            // 与 statFile 相同的连接就绪闸门：远程未连接 / wsh 未启用时不发
+            // FileReadCommand，等连接就绪后由 Jotai 重算触发重拉。
+            const connName = get(this.connectionImmediate);
+            const connStatus = get(this.connStatus);
+            if (!isLocalConnName(connName)) {
+                if (connStatus?.status != "connected") {
+                    return null;
+                }
+                if (connStatus?.wshenabled === false) {
+                    return null;
+                }
+            }
             const path = await this.formatRemoteUri(fileName, get);
             if (fileName == null) {
                 return null;
@@ -1455,7 +1502,15 @@ export class PreviewModel implements ViewModel {
     }
 
     async getSpecializedView(getFn: Getter): Promise<{ specializedView?: string; errorStr?: string }> {
+        // 所有同步订阅必须发生在首个 await 之前：Jotai v2 的 async atom 只在
+        // 求值阶段登记依赖，await 之后的 get 不会被订阅，connStatus 变化就不会
+        // 触发重算（这是重连后卡在旧错误状态的根因之一）。
         const liveSourceBlockId = getFn(this.liveSourceBlockId);
+        const connName = getFn(this.connectionImmediate);
+        const connStatus = getFn(this.connStatus);
+        const connErr = getFn(this.connectionError);
+        const editMode = getFn(this.editMode);
+        const genErr = getFn(this.errorMsgAtom);
         if (!isBlank(liveSourceBlockId)) {
             const sourceModel = getFn(this.liveSourceModel);
             if (sourceModel == null) {
@@ -1468,15 +1523,37 @@ export class PreviewModel implements ViewModel {
             return { specializedView: "markdownlivepreview" };
         }
 
+        // 远程连接的报错优先于文件加载报错：连接层没就绪时 fileInfo 必然缺失。
+        if (!isLocalConnName(connName)) {
+            if (connStatus?.status != "connected") {
+                const errText = !isBlank(connStatus?.error) ? connStatus.error : connErr;
+                if (!isBlank(errText)) {
+                    return { errorStr: `Connection Error: ${errText}` };
+                }
+            } else if (connStatus?.wshenabled === false) {
+                return {
+                    errorStr: `Connection Error: ${
+                        connStatus.nowshreason || connStatus.wsherror || "wsh is not enabled for this connection"
+                    }`,
+                };
+            }
+        }
+
         const mimeType = await getFn(this.fileMimeType);
         const fileInfo = await getFn(this.statFile);
         const fileName = fileInfo?.name;
-        const connErr = getFn(this.connectionError);
-        const editMode = getFn(this.editMode);
-        const genErr = getFn(this.errorMsgAtom);
 
         if (!fileInfo) {
-            return { errorStr: `Load Error: ${genErr?.text}` };
+            // 连接层错误优先；否则取最新的 errorMsgAtom 文本，但绝不能插值出
+            // 字面量 "undefined"（errorMsgAtom 为 null / 无文本时给清晰兜底文案）。
+            if (!isBlank(connErr)) {
+                return { errorStr: `Connection Error: ${connErr}` };
+            }
+            const errText = globalStore.get(this.errorMsgAtom)?.text || genErr?.text;
+            if (!isBlank(errText)) {
+                return { errorStr: `Load Error: ${errText}` };
+            }
+            return { errorStr: "Load Error: Unable to load file" };
         }
         if (connErr != "") {
             return { errorStr: `Connection Error: ${connErr}` };
