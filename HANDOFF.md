@@ -17,6 +17,8 @@
   - **INBOX #8** F-1117-overview-card-props 已于 12-08 验收 released（4/5 分，3/3 门 clear）→ 自然闭环，归档。
 - **保留（把握 <50% 或需人拍板）**：#2/#3/#4/#5（引擎/看板仓自身）、#6、#9（缺人签 G1/G2）、#11（包需人签门；tsc 基线已于 11-30 刷新为 62）、#12、#13、#14（nita 已批“不需真机”）、#15、#16、#17②④、#19、#20、#21、#22、#23、#24、#26、#27、#31、#33。
 - **验证**：见 `docs/project/verify-ledger.md` 2026-12-15 20:20 行（⏭ 真机 skipped，沿本机纪律；L1 全绿）。GitNexus `impact SetupDomainSocketRpcClient` → `HIGH`（15 调用方；只改一个错误分支，成功路径零变化）；`detect-changes --scope all` → `critical`（18 文件 21 符号，均本次 UI/文档批次）。
+- **已发版**：`0.14.6-beta.0.snorkeling.0.0.153`——commit `59a778b5f`（bump，含 package-lock 同步）→ tag `snorkeling-v0.14.6-beta.0-0.0.153` → workflow run **49539399145** 全绿（ubuntu 13m55s / macos 12m23s / windows 15m7s / Publish 1m19s）· **22 assets** · release 已于 2026-12-15T12:41:30Z 发布。
+  - ⚠️ 发版阻断提示：`queue blockers` 列了 8 个未关 S1（F-1123-agentsend-submit-budget 等）；本次为 nita 明确指令下的发版，发布未受阻。
 
 ## 2026-12-15：`N-1215-preview-image-notfound-and-read-perf` 已落地并提交（bug / P1 / S2，4/4 判据全绿，G7 待 nita）
 
