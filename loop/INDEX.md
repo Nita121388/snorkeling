@@ -2,7 +2,7 @@
 
 # 工作项索引
 
-> 生成于 2026-12-15T19:34:47Z · 真相源 `loop/items/*.md`（人写）+ `loop/gates.json`（机器写）
+> 生成于 2026-12-15T19:50:40Z · 真相源 `loop/items/*.md`（人写）+ `loop/gates.json`（机器写）
 
 ## P0（18）
 
@@ -119,7 +119,7 @@
 - [ ] `N-1119-scheduled-task-agent` — 定时任务 agent 化：CLI/MCP 创建 + headless/建块双模式 + 启动补跑 · feature · self · 合规（G5）待办
 - [x] `F-1113-persona-create-ui-r2` — A2 创建向导：两步向导 + 三入口 + 同源文件树预览 · feature · self · 门已清
 
-## P2（56）
+## P2（57）
 
 - [x] `N-1105-queue-failopen` — queue.json 解析失败不再静默清空（回退 last-good 快照） · bug · internal · 门已清
 - [x] `N-1106-agent-tag-catalog` — Agent 卡片标签候选：全局清单 + 计数 · feature · self · 门已清
@@ -174,6 +174,7 @@
 - [ ] `N4-1216-preview-load-error-card` — Preview 专视图错误页升级为可复制错误卡片（CenteredDiv 纯文本 → select-text + 复制/重试） · bug · self · 门已清
 - [ ] `N5-1216-commontext-openfocus-race-v2` — CommonText 打开自动聚焦抢焦点竞态修复（弹窗 rAF 偷焦点，兼修 compose-modal 既有红抖动） · bug · self · 门已清
 - [ ] `N7-1216-i18n-scan-gate-green` — i18n 硬编码扫描闸门收口：三处用户可见文案 i18n 化 + 非 UI 条目补 allowlist，scan 由红转绿 · bug · self · 器具（G2）待办
+- [ ] `N9-1216-tab-agent-avatar-no-border` — App Tab 栏 agent 头像去掉边框与底色（用户 2026-12-10 原话需求，Trellis 任务悬置未落地） · bug · user · 器具（G2）待办
 - [ ] `F-1109-agent-block-launch` — Agent Block 程序化创建：wsh agent launch + MCP 工具 · feature · internal · 需求（G1）待办
 - [ ] `F-1118-agent-block-send` — Agent Block 发送文本：wsh agent send + launch --send + TUI 就绪判定 · feature · internal · 需求（G1）待办
 - [ ] `N-1119-emoji-p0` — Emoji 偏好 P0：后端地基（NormalizeEmoji + 两表 + 偏好 UPSERT + 推荐器纯函数） · arch · self · 器具（G2）待办
