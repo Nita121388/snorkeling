@@ -578,3 +578,4 @@ emain-window 12 全绿；真机探针 6/6 PASS（弹窗开着时新建 Tab 生�
 - 第 2 棒已派（deepseek/deepseek-v4.1-flash，60min 预算）。模型偏差：cc-switch-open-code-go/deepseek-v4.1-flash 当前会话注册表解析不到（models.json 改动需重启生效），下会话生效。
 - 接力第 2 轮完成：修第 1 轮自身缺口——嵌套 Modal 的 Esc 栈顺序（React effect 子先于父入栈 → 内层被压栈底）；改 modal-open-registry 用渲染期 seq 取号 + modal.tsx 重置上下文；modal.dom 17 passed / modals 121 passed / tsc 62=62；commit 4c21e745e + acd75f4fb + 592f3742c 已 push。G7 同场景③留 nita。
 - 接力第 3 轮完成（换面到 Preview）：9 处专视图错误文案硬编码英文 → preview:loadError.*（en 逐字保旧契约 + zh 全角冒号/占位）；preview+i18n 552 passed、tsc 62=62；commit 4b978a4aa + 4ada419e7 + 01e638495 已 push。G7 真机 3 条留 nita（zh >10MB/断连/Live Preview 非 md）。
+- 接力第 4 轮完成（Preview 续作）：专视图错误页 CenteredDiv 纯文本 → 可复制错误卡片 preview-load-error-view.tsx（select-text + 复制/重试 + i18n +3 键）；新 DOM 测试 5 passed、preview+i18n 557 passed、tsc 62=62、detect-changes low；commit 77e3e8a86 + 18eb57d35 已 push。G7 真机 3 条留 nita。
