@@ -140,6 +140,12 @@
     "pin": "Pin",
     "unpinRow": "Unpin"
   },
+  "notFound": {
+    "title": "File Not Found",
+    "description": "This file no longer exists on disk. It may have been renamed, moved, or deleted.",
+    "openParentDir": "Open Parent Folder",
+    "refresh": "Refresh"
+  },
   "streaming": {
     "zoomIn": "Zoom In",
     "zoomOut": "Zoom Out",

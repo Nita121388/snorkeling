@@ -140,6 +140,12 @@
     "pin": "固定",
     "unpinRow": "取消固定"
   },
+  "notFound": {
+    "title": "文件不存在",
+    "description": "磁盘上已找不到该文件，可能已被重命名、移动或删除。",
+    "openParentDir": "打开所在目录",
+    "refresh": "刷新"
+  },
   "streaming": {
     "zoomIn": "放大",
     "zoomOut": "缩小",

@@ -18,6 +18,7 @@ import { PreviewExplorer } from "./preview-explorer";
 import { MarkdownLivePreview, MarkdownPreview } from "./preview-markdown";
 import type { PreviewModel } from "./preview-model";
 import { PreviewPathIsDirMetaKey } from "./preview-navigation";
+import { FileNotFoundPreview } from "./preview-notfound-view";
 import { HtmlPreviewView, StreamingPreview } from "./preview-streaming";
 import { getPreviewPluginById } from "./preview-plugin-registry";
 import { registerBaseViewPlugin } from "./plugins/base-view/base-view-plugin";
@@ -39,6 +40,7 @@ const SpecializedViewMap: { [view: string]: ({ model }: SpecializedViewProps) =>
     codeedit: CodeEditPreview,
     csv: CSVViewPreview,
     directory: DirectoryPreview,
+    notfound: FileNotFoundPreview,
 };
 
 // 注册内置 .base 查看器插件（HMR 去重由注册表保证，重复加载安全）。

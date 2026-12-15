@@ -70,6 +70,7 @@ import {
     resolvePreviewDirectoryDisplayMode,
     resolvePreviewOpenTargetDirectionForBlock,
 } from "./preview-navigation";
+import { isNonTextNotFoundPath } from "./preview-notfound";
 import { resolvePreviewPlugin, shouldPreviewPluginTakeOver } from "./preview-plugin-registry";
 import {
     discardPreviewSharedDraftIfUnshared,
@@ -468,7 +469,6 @@ export class PreviewModel implements ViewModel {
     copyPathStatus: PrimitiveAtom<CopyPathStatus>;
     copyPathStatusResetTimer: number | null;
     diskBaseContent: PrimitiveAtom<string | null>;
-    private _diskBaseUnsub: (() => void) | undefined;
     private _pathUsageUnsub: (() => void) | undefined;
 
     openFileModal: PrimitiveAtom<boolean>;
@@ -1310,6 +1310,14 @@ export class PreviewModel implements ViewModel {
                 }
                 const fullFile = await get(fullFileAtom);
                 const diskContent = base64ToString(fullFile?.data64);
+                // N-1215：diskBaseContent（保存冲突检测基准）改为读盘完成时懒捕获。
+                // 旧实现是构造函数里无条件订阅 fullFile，导致打开图片/视频/音频/
+                // PDF/目录/notfound 媒体文件也会整读文件（整盘读 + base64 RPC）。
+                // 只有真正走到这条磁盘读取分支（无 draft、无 saved record）才写基准；
+                // 切换同块内其他文本文件时基准也会跟随最新一次磁盘内容。
+                if (fullFile?.data64 != null) {
+                    globalStore.set(this.diskBaseContent, diskContent);
+                }
                 previewSharedDraftDebugLog("model:file-content:read-disk", {
                     blockId: this.blockId,
                     fileKey,
@@ -1355,19 +1363,6 @@ export class PreviewModel implements ViewModel {
         );
 
         this.fullFile = fullFileAtom;
-        // Capture the initial disk content for conflict detection (baseContent).
-        // When the user first edits, their draft is based on the file as loaded.
-        // If disk changes underneath before save, we compare against this snapshot.
-        this._diskBaseUnsub = globalStore.sub(this.fullFile, () => {
-            if (globalStore.get(this.diskBaseContent) != null) {
-                return;
-            }
-            void globalStore.get(this.fullFile)?.then((ff) => {
-                if (ff?.data64 != null && globalStore.get(this.diskBaseContent) == null) {
-                    globalStore.set(this.diskBaseContent, base64ToString(ff.data64));
-                }
-            });
-        });
         this.fileContent = fileContentAtom;
         this.fileContentLoadable = loadable(this.fileContent);
         this.liveSourceFileContent = atom(async (get) => {
@@ -1559,6 +1554,11 @@ export class PreviewModel implements ViewModel {
             return { errorStr: `Connection Error: ${connErr}` };
         }
         if (fileInfo?.notfound) {
+            // N-1215：二进制/媒体后缀的缺失文件不能落入“新建文本文件”的 codeedit
+            // ——那是 .md/.txt 等文本后缀的既有行为——否则用户只看到空白编辑器。
+            if (isNonTextNotFoundPath(fileInfo.path ?? fileName ?? "")) {
+                return { specializedView: "notfound" };
+            }
             return { specializedView: "codeedit" };
         }
         // 内部插件接管：命中插件（如 .base 查看器）则返回插件 ID，否则回落既有分发逻辑。
@@ -2965,8 +2965,6 @@ export class PreviewModel implements ViewModel {
     }
 
     dispose(): void {
-        this._diskBaseUnsub?.();
-        this._diskBaseUnsub = undefined;
         this._pathUsageUnsub?.();
         this._pathUsageUnsub = undefined;
     }

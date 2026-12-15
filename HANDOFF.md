@@ -1,4 +1,16 @@
-# HANDOFF — 接手必读（2026-12-13 更新）
+# HANDOFF — 接手必读（2026-12-15 更新）
+
+## 2026-12-15：`N-1215-preview-image-notfound-and-read-perf` 已落地并提交（bug / P1 / S2，4/4 判据全绿，G7 待 nita）
+
+> 设计与进度文档：`design/plans/preview-image-notfound-and-read-perf-2026-12-15.md`；协作模式：Antigravity 主控（诊断/拆包/建账/复核/提交）+ TUI Pi Worker（`deepseek/deepseek-v4.1-flash`，block `7726ab31-029b-40f8-b9dc-2931b0d9484a`）。
+
+- **根因（本机 `waveapp.log` 实锤）**：① 缺失的 `.jpg/.png/.mp4/.pdf` 因 `preview-model.tsx` `if (fileInfo?.notfound) return { specializedView: "codeedit" }` 静默进空深色 Monaco 编辑器黑屏；② `PreviewModel` 构造函数无条件 `globalStore.sub(this.fullFile, ...)` 导致每打开一张图片/流媒体/目录都多跑一遍整文件 RPC `FileReadCommand`（base64 + JS 内存拷贝）；③ `StreamingImagePreview` 裸 `<img>` 未受容器约束。
+- **落地**：
+  - 新增 `preview-notfound.ts`（`isNonTextNotFoundPath` 40 个二进制/媒体后缀纯函数分流，文本/无后缀/隐藏文件保持 `codeedit`）与 `preview-notfound-view.tsx`（`FileNotFoundPreview` 提示页 + 打开所在目录/刷新按钮），注册到 `preview.tsx` `SpecializedViewMap` 并补齐 `en/zh` `preview.json` 的 `notFound` 词条。
+  - `preview-model.tsx` 移除构造期无条件 `fullFile` 订阅（`_diskBaseUnsub`），改为 `fileContentAtom` 首次读盘且 `data64 != null` 时懒写 `diskBaseContent`（图片/流媒体/目录/notfound 媒体 `FileReadCommand` 降为 0 次，文本保存冲突检测保持不变）。
+  - `preview-streaming.tsx` 为 `TransformComponent` 加 `contentClass="!w-full !h-full flex items-center justify-center"`、`<img>` 加 `max-w-full max-h-full object-contain select-none`，保留 `initialScale={1}` / `ImagePager` 键盘守卫契约。
+- **验收（4/4 全绿）**：`preview-image-notfound-perf.test.ts` 71 passed · `preview-model` / `path-usage` / `remote-reconnect` 17 passed · `frontend/i18n/` 12 passed · `check-tsc-baseline` `62 = 基线 62`（单跑 3m12s，超过 `loop/lib/prove.mjs` 默认 120s 超时故按独立实测采数）；GitNexus `detect-changes`：`medium`（3 条受影响流程，无截断）。
+- **G7 真机复核（留 nita）**：① 打开不存在 `.jpg` → 见「文件不存在」页+打开目录/刷新；② 打开存在 `.png` → `waveapp.log` 零 `Read:` 且小窗居中完整显示；③ 打开不存在 `.md` 仍进 `codeedit`。
 
 ## 2026-12-13：无头后台 Agent 机制 **全部 6 包（Pack 1/2/3/4/4b/5）落地完成并提交**
 

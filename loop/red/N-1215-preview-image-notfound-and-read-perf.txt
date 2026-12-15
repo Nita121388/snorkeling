@@ -1,0 +1,15 @@
+RED PROOF — N-1215-preview-image-notfound-and-read-perf (2026-12-15T07:45:58.693Z)
+FAIL [1] preview-model.tsx:1561 unconditionally routes ALL fileInfo.notfound (including .jpg/.png/.mp4/.pdf) to codeedit (empty dark Monaco editor)
+FAIL [2] preview-model.tsx:1361 eagerly subscribes globalStore.sub(this.fullFile, ...) in constructor -> triggers FileReadCommand (Read:) + base64 on every image/video/PDF/directory preview
+FAIL [3] preview-streaming.tsx:51 renders unconstrained <img src={url} className="z-[1]" /> without max-w-full max-h-full object-contain
+Runtime waveapp.log evidence:
+2026-12-15 15:09:31.568 [wavesrv] Read: wsh://local/E:/primary/work/2026-12-产品视频讲解/06-镜头拆解/A片段-4747-15.10s/镜头A1_00.00-03.05s_起.jpg
+2026-12-15 15:09:31.569 [wavesrv] Stat: wsh://local/E:/primary/work/2026-12-产品视频讲解/06-镜头拆解/A片段-4747-15.10s/镜头A1_00.00-03.05s_起.jpg
+2026-12-15 15:09:50.262 [wavesrv] Read: wsh://local/E:/primary/work/2026-12-产品视频讲解/06-镜头拆解/A片段-4747-15.10s/镜头A1_00.00-03.05s_起.jpg
+2026-12-15 15:09:50.262 [wavesrv] Stat: wsh://local/E:/primary/work/2026-12-产品视频讲解/06-镜头拆解/A片段-4747-15.10s/镜头A1_00.00-03.05s_起.jpg
+2026-12-15 15:11:18.479 [wavesrv] Stat: wsh://local/E:/primary/work/2026-12-产品视频讲解/06-镜头拆解/A片段-4747-15.10s/镜头A1_00.00-03.05s_起.jpg
+2026-12-15 15:11:18.480 [wavesrv] Read: wsh://local/E:/primary/work/2026-12-产品视频讲解/06-镜头拆解/A片段-4747-15.10s/镜头A1_00.00-03.05s_起.jpg
+2026-12-15 15:13:15.429 [wavesrv] Read: wsh://local/E:/primary/work/2026-12-产品视频讲解/04-素材/镜头4-临床数据汇聚特效/reports/m1_blender_gpu_test.png
+2026-12-15 15:13:15.434 [wavesrv] Stat: wsh://local/E:/primary/work/2026-12-产品视频讲解/04-素材/镜头4-临床数据汇聚特效/reports/m1_blender_gpu_test.png
+2026-12-15 15:13:15.482 [wavesrv] stream-file path="wsh://local/E:/primary/work/2026-12-产品视频讲解/04-素材/镜头4-临床数据汇聚特效/reports/m1_blender_gpu_test.png" range=""
+2026-12-15 15:13:15.488 [wavesrv] stream-file headers-ready path="wsh://local/E:/primary/work/2026-12-产品视频讲解/04-素材/镜头4-临床数据汇聚特效/reports/m1_blender_gpu_test.png" time-to-headers=4.3605ms

@@ -47,8 +47,11 @@ function StreamingImagePreview({ url, model }: { url: string; model: Specialized
                 onTransformed={(_ref, state) => setImageScale(state?.scale ?? 1)}
             >
                 <ImageZoomControls />
-                <TransformComponent wrapperClass="!h-full !w-full">
-                    <img src={url} className="z-[1]" />
+                <TransformComponent
+                    wrapperClass="!h-full !w-full"
+                    contentClass="!w-full !h-full flex items-center justify-center"
+                >
+                    <img src={url} className="z-[1] max-w-full max-h-full object-contain select-none" draggable={false} />
                 </TransformComponent>
             </TransformWrapper>
             {IMAGE_PAGER_ENABLED && fileInfo != null ? (
