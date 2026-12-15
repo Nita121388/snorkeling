@@ -570,3 +570,9 @@ emain-window 12 全绿；真机探针 6/6 PASS（弹窗开着时新建 Tab 生�
 - 模型偏好：子 agent 优先 `cc-switch-open-code-go/deepseek-v4.1-flash`（已在 ~/.pi/agent/models.json 的 cc-switch-open-code-go 补登记 deepseek-v4.1-flash，备份 models.json.bak-add-v41flash）；回退 deepseek/deepseek-v4.1-flash。
 - 章程已入库：`docs/project/work-relay-loop.md`（commit 3215e0443）；轮次记录写 `docs/project/work-relay-log.md` + HANDOFF.md 顶部。第 1 棒子 agent 后台运行中（run 9d71d14b）。
 - 2026-12-15 用户离线（明早 7 点检查），要求「不要喊我」→ set_calling_preference=silence。主会话继续夜间接力编排；明早 7 点前整理一份轮次汇总供检查。
+
+## 接力第 1 轮完成（2026-12-15 夜）
+- 第 1 棒选题：Modal 壳统一 Esc 关闭 + 顶层仲裁（前端直改）。首棒 30min 超时被杀，收尾棒（60min 预算）补完：prove 4/4 绿（modal.dom 15 passed / modals 119 passed / 消费者 35 passed / tsc 62=62），GitNexus detect-changes risk=high（Modal 全壳预期内）。
+- 提交：e59a85837（fix）+ 5d2cdc722 / 4cf05cc3a（loop 记账），已 push。新建 docs/project/work-relay-log.md。
+- G7 真机复核留 nita：① Overview「＋新建 Agent」Esc 关 ② 批注编辑器 Esc 关 ③ 批注压在会话详情上时只关批注不越级。
+- 第 2 棒已派（deepseek/deepseek-v4.1-flash，60min 预算）。模型偏差：cc-switch-open-code-go/deepseek-v4.1-flash 当前会话注册表解析不到（models.json 改动需重启生效），下会话生效。
