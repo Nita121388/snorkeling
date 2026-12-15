@@ -25,10 +25,10 @@
 
 ## Acceptance Criteria
 
-- [ ] Tab 上的 agent 头像无 border；emoji/图标清晰可辨（16px 槽内视觉居中）
-- [ ] 状态圆点仍正常显示（working 呼吸动画、is-seen 衰减不变）
-- [ ] `npx vitest run app/tab` 相关测试不回归（若测试断言了 border 相关类名/样式则同步更新）
-- [ ] 改动前后截图或 DOM 说明留证
+- [x] Tab 上的 agent 头像无 border；emoji/图标清晰可辨（16px 槽内视觉居中）
+- [x] 状态圆点仍正常显示（working 呼吸动画、is-seen 衰减不变）
+- [x] `npx vitest run frontend/app/tab` 相关测试不回归（168 passed）（若测试断言了 border 相关类名/样式则同步更新）
+- [x] 改动前后截图或 DOM 说明留证（compiled-SCSS 契约测试 + 红证文件；真机截图留 nita）
 
 ## 边界
 

@@ -197,10 +197,11 @@ body.nohover .tab.active .close {
     flex: 0 0 16px;
     display: inline-grid;
     place-items: center;
-    border: 1px solid var(--border-color);
+    // 用户要求（2026-12-10）：Tab 栏头像不显示边框——不画 border、不留底色，纯 emoji/图标呈现。
+    // 注意：下方 .tab-agent-avatar-dot 的 1px 描边是状态圆点在任意底色上的可读性保障，与本需求无关，保留。
+    border: none;
     border-radius: 4px;
     color: var(--secondary-text-color);
-    background: rgb(from var(--main-text-color) r g b / 0.04);
     line-height: 1;
 }
 

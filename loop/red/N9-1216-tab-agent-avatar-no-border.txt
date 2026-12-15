@@ -1,0 +1,15 @@
+# 红证：N9-1216-tab-agent-avatar-no-border — Tab 栏 agent 头像去边框（改动前 HEAD 0a106da56）
+# 命令：git stash push -- frontend/app/tab/tab.scss（冻结实现，保留新契约测试）后
+#       npx vitest run frontend/app/tab/tab-agent-avatar-style.test.ts --reporter=dot
+# 期望：旧实现上 2 红 1 绿（头像仍带 1px border + 4% 底色；「边界不变」用例本就绿）
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 1 passed (3)
+
+ FAIL  frontend/app/tab/tab-agent-avatar-style.test.ts > tab agent avatar borderless contract (12-10) > Tab 栏 agent 头像无 border（用户需求本体）
+AssertionError: expected '1px solid var(--border-color)' to be 'none' // Object.is equality
+
+ FAIL  frontend/app/tab/tab-agent-avatar-style.test.ts > tab agent avatar borderless contract (12-10) > 头像不留底色（纯 emoji/图标呈现，不残留盒子观感）
+AssertionError: expected 'rgb(from var(--main-text-color) r g b…' to be null
+
+# 修后（同测试，tab.scss 恢复改动）：3 passed (3)
