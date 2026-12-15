@@ -1,0 +1,936 @@
+# 红证：N5-1216-commontext-openfocus-race — CommonText 打开自动聚焦抢焦点（改动前 HEAD 753728f8b 的旧实现：git stash 冻结 modal.tsx 后实测）
+# 命令：npx vitest run frontend/app/commontext/commontext-compose-modal.dom.test.tsx -t "打开自动聚焦不偷焦点" --reporter=verbose
+# 期望：『不偷焦点』两条用例在旧实现上红（冻结的 rAF 到期后把焦点从详情 textarea / body 偷回搜索框）；『body 时仍自动聚焦』绿（既有行为不变）
+# 结果：2 failed | 1 passed —— 两条竞态用例红即根因实锤
+
+(node:23779) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+ RUN  v3.2.4 /Users/nita/Primary/projects/snorkeling
+
+(node:23784) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+Browserslist: browsers data (caniuse-lite) is 12 months old. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+stdout | frontend/app/commontext/commontext-compose-modal.dom.test.tsx > CommonTextComposeModal — 打开自动聚焦不偷焦点 (12-16) > rAF 到期时焦点已在弹窗内可编辑控件上：不抢回搜索框
+failed to initialize isFullScreenAtom TypeError: Cannot read properties of undefined (reading 'onFullScreenChange')
+    at Module.initGlobalAtoms [90m(/Users/nita/Primary/projects/snorkeling/[39mfrontend/app/store/global-atoms.ts:30:9[90m)[39m
+    at [90m/Users/nita/Primary/projects/snorkeling/[39mfrontend/app/commontext/commontext-compose-modal.dom.test.tsx:147:5
+    at [90mfile:///Users/nita/Primary/projects/snorkeling/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:155:11
+    at [90mfile:///Users/nita/Primary/projects/snorkeling/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:1897:20
+    at new Promise (<anonymous>)
+    at runWithTimeout [90m(file:///Users/nita/Primary/projects/snorkeling/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:1863:10[90m)[39m
+    at runHook [90m(file:///Users/nita/Primary/projects/snorkeling/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:1436:51[90m)[39m
+    at callSuiteHook [90m(file:///Users/nita/Primary/projects/snorkeling/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:1442:25[90m)[39m
+    at callSuiteHook [90m(file:///Users/nita/Primary/projects/snorkeling/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:1429:27[90m)[39m
+    at runTest [90m(file:///Users/nita/Primary/projects/snorkeling/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:1566:32[90m)[39m
+failed to initialize zoomFactorAtom TypeError: Cannot read properties of undefined (reading 'getZoomFactor')
+    at Module.initGlobalAtoms [90m(/Users/nita/Primary/projects/snorkeling/[39mfrontend/app/store/global-atoms.ts:39:41[90m)[39m
+    at [90m/Users/nita/Primary/projects/snorkeling/[39mfrontend/app/commontext/commontext-compose-modal.dom.test.tsx:147:5
+    at [90mfile:///Users/nita/Primary/projects/snorkeling/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:155:11
+    at [90mfile:///Users/nita/Primary/projects/snorkeling/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:1897:20
+    at new Promise (<anonymous>)
+    at runWithTimeout [90m(file:///Users/nita/Primary/projects/snorkeling/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:1863:10[90m)[39m
+    at runHook [90m(file:///Users/nita/Primary/projects/snorkeling/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:1436:51[90m)[39m
+    at callSuiteHook [90m(file:///Users/nita/Primary/projects/snorkeling/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:1442:25[90m)[39m
+    at callSuiteHook [90m(file:///Users/nita/Primary/projects/snorkeling/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:1429:27[90m)[39m
+    at runTest [90m(file:///Users/nita/Primary/projects/snorkeling/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:1566:32[90m)[39m
+failed to initialize updaterStatusAtom TypeError: Cannot read properties of undefined (reading 'getUpdaterStatus')
+    at Module.initGlobalAtoms [90m(/Users/nita/Primary/projects/snorkeling/[39mfrontend/app/store/global-atoms.ts:105:44[90m)[39m
+    at [90m/Users/nita/Primary/projects/snorkeling/[39mfrontend/app/commontext/commontext-compose-modal.dom.test.tsx:147:5
+    at [90mfile:///Users/nita/Primary/projects/snorkeling/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:155:11
+    at [90mfile:///Users/nita/Primary/projects/snorkeling/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:1897:20
+    at new Promise (<anonymous>)
+    at runWithTimeout [90m(file:///Users/nita/Primary/projects/snorkeling/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:1863:10[90m)[39m
+    at runHook [90m(file:///Users/nita/Primary/projects/snorkeling/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:1436:51[90m)[39m
+    at callSuiteHook [90m(file:///Users/nita/Primary/projects/snorkeling/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:1442:25[90m)[39m
+    at callSuiteHook [90m(file:///Users/nita/Primary/projects/snorkeling/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:1429:27[90m)[39m
+    at runTest [90m(file:///Users/nita/Primary/projects/snorkeling/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:1566:32[90m)[39m
+
+stdout | frontend/app/commontext/commontext-compose-modal.dom.test.tsx > CommonTextComposeModal — 打开自动聚焦不偷焦点 (12-16) > rAF 晚于『点进详情又点死区』：不把 body 焦点抢到搜索框，回收照旧
+failed to initialize isFullScreenAtom TypeError: Cannot read properties of undefined (reading 'onFullScreenChange')
+    at Module.initGlobalAtoms [90m(/Users/nita/Primary/projects/snorkeling/[39mfrontend/app/store/global-atoms.ts:30:9[90m)[39m
+    at [90m/Users/nita/Primary/projects/snorkeling/[39mfrontend/app/commontext/commontext-compose-modal.dom.test.tsx:147:5
+    at [90mfile:///Users/nita/Primary/projects/snorkeling/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:155:11
+    at [90mfile:///Users/nita/Primary/projects/snorkeling/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:1897:20
+    at new Promise (<anonymous>)
+    at runWithTimeout [90m(file:///Users/nita/Primary/projects/snorkeling/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:1863:10[90m)[39m
+    at runHook [90m(file:///Users/nita/Primary/projects/snorkeling/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:1436:51[90m)[39m
+    at callSuiteHook [90m(file:///Users/nita/Primary/projects/snorkeling/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:1442:25[90m)[39m
+    at callSuiteHook [90m(file:///Users/nita/Primary/projects/snorkeling/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:1429:27[90m)[39m
+    at runTest [90m(file:///Users/nita/Primary/projects/snorkeling/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:1566:32[90m)[39m
+failed to initialize zoomFactorAtom TypeError: Cannot read properties of undefined (reading 'getZoomFactor')
+    at Module.initGlobalAtoms [90m(/Users/nita/Primary/projects/snorkeling/[39mfrontend/app/store/global-atoms.ts:39:41[90m)[39m
+    at [90m/Users/nita/Primary/projects/snorkeling/[39mfrontend/app/commontext/commontext-compose-modal.dom.test.tsx:147:5
+    at [90mfile:///Users/nita/Primary/projects/snorkeling/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:155:11
+    at [90mfile:///Users/nita/Primary/projects/snorkeling/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:1897:20
+    at new Promise (<anonymous>)
+    at runWithTimeout [90m(file:///Users/nita/Primary/projects/snorkeling/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:1863:10[90m)[39m
+    at runHook [90m(file:///Users/nita/Primary/projects/snorkeling/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:1436:51[90m)[39m
+    at callSuiteHook [90m(file:///Users/nita/Primary/projects/snorkeling/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:1442:25[90m)[39m
+    at callSuiteHook [90m(file:///Users/nita/Primary/projects/snorkeling/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:1429:27[90m)[39m
+    at runTest [90m(file:///Users/nita/Primary/projects/snorkeling/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:1566:32[90m)[39m
+failed to initialize updaterStatusAtom TypeError: Cannot read properties of undefined (reading 'getUpdaterStatus')
+    at Module.initGlobalAtoms [90m(/Users/nita/Primary/projects/snorkeling/[39mfrontend/app/store/global-atoms.ts:105:44[90m)[39m
+    at [90m/Users/nita/Primary/projects/snorkeling/[39mfrontend/app/commontext/commontext-compose-modal.dom.test.tsx:147:5
+    at [90mfile:///Users/nita/Primary/projects/snorkeling/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:155:11
+    at [90mfile:///Users/nita/Primary/projects/snorkeling/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:1897:20
+    at new Promise (<anonymous>)
+    at runWithTimeout [90m(file:///Users/nita/Primary/projects/snorkeling/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:1863:10[90m)[39m
+    at runHook [90m(file:///Users/nita/Primary/projects/snorkeling/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:1436:51[90m)[39m
+    at callSuiteHook [90m(file:///Users/nita/Primary/projects/snorkeling/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:1442:25[90m)[39m
+    at callSuiteHook [90m(file:///Users/nita/Primary/projects/snorkeling/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:1429:27[90m)[39m
+    at runTest [90m(file:///Users/nita/Primary/projects/snorkeling/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:1566:32[90m)[39m
+
+ ↓ frontend/app/commontext/commontext-compose-modal.dom.test.tsx > CommonTextComposeModal — editor collapse > collapses a multi-line draft on demand and does not auto-expand again on focus
+ ↓ frontend/app/commontext/commontext-compose-modal.dom.test.tsx > CommonTextComposeModal — Enter flush (R2) > opens the fresh top match when Enter is pressed right after typing (no debounce wait)
+ ↓ frontend/app/commontext/commontext-compose-modal.dom.test.tsx > CommonTextComposeModal — Enter flush (R2) > keeps the ordering stable when the caret moves inside the same word before Enter
+ ↓ frontend/app/commontext/commontext-compose-modal.dom.test.tsx > CommonTextComposeModal — editor draft autosave > persists the draft after the debounce and restores it on the next open
+ ↓ frontend/app/commontext/commontext-compose-modal.dom.test.tsx > CommonTextComposeModal — editor draft autosave > clears the persisted draft when the eraser empties the editor
+ ↓ frontend/app/commontext/commontext-compose-modal.dom.test.tsx > CommonTextComposeModal — editor draft autosave > clears the persisted draft after + turns it into a list item
+ ↓ frontend/app/commontext/commontext-compose-modal.dom.test.tsx > CommonTextComposeModal — editor draft autosave > ignores and drops a corrupt draft payload on open
+ ↓ frontend/app/commontext/commontext-compose-modal.dom.test.tsx > CommonTextComposeModal — detail properties fold > shows a one-line icon summary by default and expands the full grid on demand
+ ↓ frontend/app/commontext/commontext-compose-modal.dom.test.tsx > CommonTextComposeModal — detail properties fold > edits tags through the property row popover (add via create, remove via chip ×)
+ ↓ frontend/app/commontext/commontext-compose-modal.dom.test.tsx > CommonTextComposeModal — detail properties fold > renders legacy #tag storage without the hash prefix in chips and picker options
+ ↓ frontend/app/commontext/commontext-compose-modal.dom.test.tsx > CommonTextComposeModal — list row shrink guard > gives every rendered row shrink-0
+ ↓ frontend/app/commontext/commontext-compose-modal.dom.test.tsx > CommonTextComposeModal — list row shrink guard > gives the virtualization spacer shrink-0 so scroll geometry stays intact
+ ↓ frontend/app/commontext/commontext-compose-modal.dom.test.tsx > CommonTextComposeModal — compose polish (11-20) > R1: drops the tutorial subtitle line from the header
+ ↓ frontend/app/commontext/commontext-compose-modal.dom.test.tsx > CommonTextComposeModal — compose polish (11-20) > R2: focuses the composer into the expanded state and keeps the manual-collapse contract
+ ↓ frontend/app/commontext/commontext-compose-modal.dom.test.tsx > CommonTextComposeModal — compose polish (11-20) > R3: machine filter uses the unified AppSelect chip and keeps the native value channel
+ ↓ frontend/app/commontext/commontext-compose-modal.dom.test.tsx > CommonTextComposeModal — compose polish (11-20) > R4: rows no longer expose the hover insert icon and keep the meta column visible
+ ↓ frontend/app/commontext/commontext-compose-modal.dom.test.tsx > CommonTextComposeModal — compose polish (11-20) > R5: synced detail status uses a lit cloud in accent and a compact relative time
+ ↓ frontend/app/commontext/commontext-compose-modal.dom.test.tsx > CommonTextComposeModal — row height & filter bar (11-21) > R1: rows are a fixed 52px two-line layout (title / preview+tags) with no third line
+ ↓ frontend/app/commontext/commontext-compose-modal.dom.test.tsx > CommonTextComposeModal — row height & filter bar (11-21) > R1: shows at most 3 inline tags with +N and a full-list tooltip
+ ↓ frontend/app/commontext/commontext-compose-modal.dom.test.tsx > CommonTextComposeModal — row height & filter bar (11-21) > R2: creator badge is right-aligned after the title main area
+ ↓ frontend/app/commontext/commontext-compose-modal.dom.test.tsx > CommonTextComposeModal — row height & filter bar (11-21) > R3: the filter bar is a single container holding creator/device/sort/untagged/tags/reset
+ ↓ frontend/app/commontext/commontext-compose-modal.dom.test.tsx > CommonTextComposeModal — row height & filter bar (11-21) > R4: sort is a native-select-backed chip menu that disables during relevance sort
+ ↓ frontend/app/commontext/commontext-compose-modal.dom.test.tsx > CommonTextComposeModal — 详情焦点保护 (11-23) > 焦点掉到 body 时回收到详情 textarea
+ ↓ frontend/app/commontext/commontext-compose-modal.dom.test.tsx > CommonTextComposeModal — 详情焦点保护 (11-23) > 焦点在弹窗内控件之间移动时不干预
+ ↓ frontend/app/commontext/commontext-compose-modal.dom.test.tsx > CommonTextComposeModal — 详情焦点保护 (11-23) > 合成期间联动 effect 不重置详情字段，合成结束后再校正
+ × frontend/app/commontext/commontext-compose-modal.dom.test.tsx > CommonTextComposeModal — 打开自动聚焦不偷焦点 (12-16) > rAF 到期时焦点已在弹窗内可编辑控件上：不抢回搜索框 85ms
+   → expected <input class="input" …(2)></input> to be <textarea …(3)></textarea> // Object.is equality
+stdout | frontend/app/commontext/commontext-compose-modal.dom.test.tsx > CommonTextComposeModal — 打开自动聚焦不偷焦点 (12-16) > 打开时焦点仍在 body：自动聚焦搜索框照旧
+failed to initialize isFullScreenAtom TypeError: Cannot read properties of undefined (reading 'onFullScreenChange')
+    at Module.initGlobalAtoms [90m(/Users/nita/Primary/projects/snorkeling/[39mfrontend/app/store/global-atoms.ts:30:9[90m)[39m
+    at [90m/Users/nita/Primary/projects/snorkeling/[39mfrontend/app/commontext/commontext-compose-modal.dom.test.tsx:147:5
+    at [90mfile:///Users/nita/Primary/projects/snorkeling/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:155:11
+    at [90mfile:///Users/nita/Primary/projects/snorkeling/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:1897:20
+    at new Promise (<anonymous>)
+    at runWithTimeout [90m(file:///Users/nita/Primary/projects/snorkeling/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:1863:10[90m)[39m
+    at runHook [90m(file:///Users/nita/Primary/projects/snorkeling/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:1436:51[90m)[39m
+    at callSuiteHook [90m(file:///Users/nita/Primary/projects/snorkeling/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:1442:25[90m)[39m
+    at callSuiteHook [90m(file:///Users/nita/Primary/projects/snorkeling/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:1429:27[90m)[39m
+    at runTest [90m(file:///Users/nita/Primary/projects/snorkeling/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:1566:32[90m)[39m
+failed to initialize zoomFactorAtom TypeError: Cannot read properties of undefined (reading 'getZoomFactor')
+    at Module.initGlobalAtoms [90m(/Users/nita/Primary/projects/snorkeling/[39mfrontend/app/store/global-atoms.ts:39:41[90m)[39m
+    at [90m/Users/nita/Primary/projects/snorkeling/[39mfrontend/app/commontext/commontext-compose-modal.dom.test.tsx:147:5
+    at [90mfile:///Users/nita/Primary/projects/snorkeling/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:155:11
+    at [90mfile:///Users/nita/Primary/projects/snorkeling/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:1897:20
+    at new Promise (<anonymous>)
+    at runWithTimeout [90m(file:///Users/nita/Primary/projects/snorkeling/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:1863:10[90m)[39m
+    at runHook [90m(file:///Users/nita/Primary/projects/snorkeling/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:1436:51[90m)[39m
+    at callSuiteHook [90m(file:///Users/nita/Primary/projects/snorkeling/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:1442:25[90m)[39m
+    at callSuiteHook [90m(file:///Users/nita/Primary/projects/snorkeling/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:1429:27[90m)[39m
+    at runTest [90m(file:///Users/nita/Primary/projects/snorkeling/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:1566:32[90m)[39m
+failed to initialize updaterStatusAtom TypeError: Cannot read properties of undefined (reading 'getUpdaterStatus')
+    at Module.initGlobalAtoms [90m(/Users/nita/Primary/projects/snorkeling/[39mfrontend/app/store/global-atoms.ts:105:44[90m)[39m
+    at [90m/Users/nita/Primary/projects/snorkeling/[39mfrontend/app/commontext/commontext-compose-modal.dom.test.tsx:147:5
+    at [90mfile:///Users/nita/Primary/projects/snorkeling/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:155:11
+    at [90mfile:///Users/nita/Primary/projects/snorkeling/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:1897:20
+    at new Promise (<anonymous>)
+    at runWithTimeout [90m(file:///Users/nita/Primary/projects/snorkeling/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:1863:10[90m)[39m
+    at runHook [90m(file:///Users/nita/Primary/projects/snorkeling/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:1436:51[90m)[39m
+    at callSuiteHook [90m(file:///Users/nita/Primary/projects/snorkeling/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:1442:25[90m)[39m
+    at callSuiteHook [90m(file:///Users/nita/Primary/projects/snorkeling/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:1429:27[90m)[39m
+    at runTest [90m(file:///Users/nita/Primary/projects/snorkeling/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:1566:32[90m)[39m
+
+ × frontend/app/commontext/commontext-compose-modal.dom.test.tsx > CommonTextComposeModal — 打开自动聚焦不偷焦点 (12-16) > rAF 晚于『点进详情又点死区』：不把 body 焦点抢到搜索框，回收照旧 40ms
+   → expected <input class="input" …(2)></input> to be <body>…(2)</body> // Object.is equality
+ ✓ frontend/app/commontext/commontext-compose-modal.dom.test.tsx > CommonTextComposeModal — 打开自动聚焦不偷焦点 (12-16) > 打开时焦点仍在 body：自动聚焦搜索框照旧 32ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  frontend/app/commontext/commontext-compose-modal.dom.test.tsx > CommonTextComposeModal — 打开自动聚焦不偷焦点 (12-16) > rAF 到期时焦点已在弹窗内可编辑控件上：不抢回搜索框
+AssertionError: expected <input class="input" …(2)></input> to be <textarea …(3)></textarea> // Object.is equality
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- <textarea[39m
+[32m-   class="w-full h-full min-h-0 resize-none rounded-lg border border-border bg-[var(--form-element-bg-color)] text-[var(--form-element-text-color)] text-[13.5px] font-mono p-[14px_16px] leading-[1.7] focus:outline-none focus:border-accent"[39m
+[32m-   placeholder="Text to insert"[39m
+[32m-   spellcheck="false"[39m
+[32m- >[39m
+[32m-   Alpha standup notes[39m
+[32m- </textarea>[39m
+[31m+ <input[39m
+[31m+   class="input"[39m
+[31m+   placeholder="Search common text"[39m
+[31m+   value=""[39m
+[31m+ />[39m
+
+ ❯ frontend/app/commontext/commontext-compose-modal.dom.test.tsx:971:40
+    969|         // rAF 现在才到期（真机负载高时 rAF 推迟的确定性复现）
+    970|         await frozen.flush();
+    971|         expect(document.activeElement).toBe(ta);
+       |                                        ^
+    972|     });
+    973| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  frontend/app/commontext/commontext-compose-modal.dom.test.tsx > CommonTextComposeModal — 打开自动聚焦不偷焦点 (12-16) > rAF 晚于『点进详情又点死区』：不把 body 焦点抢到搜索框，回收照旧
+AssertionError: expected <input class="input" …(2)></input> to be <body>…(2)</body> // Object.is equality
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- <body>[39m
+[32m-   <div[39m
+[32m-     id="main"[39m
+[32m-   >[39m
+[32m-     <div[39m
+[32m-       class="modal-wrapper"[39m
+[32m-     >[39m
+[32m-       <div[39m
+[32m-         class="modal-backdrop"[39m
+[32m-       />[39m
+[32m-       <div[39m
+[32m-         aria-modal="true"[39m
+[32m-         class="modal commontext-compose-modal pt-6 pb-3"[39m
+[32m-         role="dialog"[39m
+[32m-         style="width: min(85vw, 900px); height: min(78vh, 620px); min-width: 500px; min-height: 350px; max-width: 96vw; max-height: 92vh;"[39m
+[32m-       >[39m
+[32m-         <button[39m
+[32m-           class="wave-button grey ghost modal-close-btn"[39m
+[32m-           tabindex="0"[39m
+[32m-           title="Close (ESC)"[39m
+[32m-         >[39m
+[32m-           <i[39m
+[32m-             class="fa-sharp fa-solid fa-xmark"[39m
+[32m-           />[39m
+[32m-         </button>[39m
+[32m-         <div[39m
+[32m-           class="content-wrapper"[39m
+[32m-         >[39m
+[32m-           <div[39m
+[32m-             class="modal-content"[39m
+[32m-           >[39m
+[32m-             <div[39m
+[32m-               class="flex flex-col gap-2 flex-1 min-h-0"[39m
+[32m-               data-commontext-modal-root=""[39m
+[32m-               style="overflow: hidden;"[39m
+[32m-             >[39m
+[32m-               <div[39m
+[32m-                 class="shrink-0"[39m
+[32m-               >[39m
+[32m-                 <div[39m
+[32m-                   class="text-base font-semibold"[39m
+[32m-                 >[39m
+[32m-                   Common Text[39m
+[32m-                 </div>[39m
+[32m-               </div>[39m
+[32m-               <div[39m
+[32m-                 class="relative shrink-0"[39m
+[32m-                 data-commontext-editor-wrap=""[39m
+[32m-               >[39m
+[32m-                 <button[39m
+[32m-                   aria-label="Expand editor"[39m
+[32m-                   aria-pressed="false"[39m
+[32m-                   class="absolute right-1.5 top-1.5 z-10 inline-flex h-6 w-6 items-center justify-center rounded transition-colors hover:bg-hoverbg hover:text-primary cursor-pointer bg-modalbg/70 text-secondary/50"[39m
+[32m-                   data-commontext-editor-toggle=""[39m
+[32m-                   title="Expand editor"[39m
+[32m-                   type="button"[39m
+[32m-                 >[39m
+[32m-                   <i[39m
+[32m-                     class="fa fa-solid text-[10px] fa-chevron-down"[39m
+[32m-                   />[39m
+[32m-                 </button>[39m
+[32m-                 <textarea[39m
+[32m-                   class="block w-full resize-y rounded border border-border bg-[var(--form-element-bg-color)] text-[var(--form-element-text-color)] text-sm font-mono p-2 focus:outline-none focus:border-accent leading-relaxed min-h-0 h-9 resize-none overflow-hidden whitespace-nowrap leading-5"[39m
+[32m-                   data-commontext-composer=""[39m
+[32m-                   placeholder="Compose here. The list below suggests common text matching what you type."[39m
+[32m-                   rows="1"[39m
+[32m-                   spellcheck="false"[39m
+[32m-                   style="height: 36px;"[39m
+[32m-                 />[39m
+[32m-               </div>[39m
+[32m-               <div[39m
+[32m-                 class="shrink-0 flex items-center gap-2"[39m
+[32m-               >[39m
+[32m-                 <button[39m
+[32m-                   class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded transition-colors text-secondary/40 cursor-default"[39m
+[32m-                   disabled=""[39m
+[32m-                   title="Filter list by editor content (type in editor to enable)"[39m
+[32m-                   type="button"[39m
+[32m-                 >[39m
+[32m-                   <i[39m
+[32m-                     class="fa fa-solid fa-filter text-[12px]"[39m
+[32m-                   />[39m
+[32m-                 </button>[39m
+[32m-                 <button[39m
+[32m-                   class="wave-button solid grey"[39m
+[32m-                   disabled=""[39m
+[32m-                   tabindex="-1"[39m
+[32m-                   title="Clear editor"[39m
+[32m-                 >[39m
+[32m-                   <i[39m
+[32m-                     class="fa fa-solid fa-eraser"[39m
+[32m-                   />[39m
+[32m-                 </button>[39m
+[32m-                 <button[39m
+[32m-                   class="wave-button solid grey"[39m
+[32m-                   tabindex="0"[39m
+[32m-                   title="Add new common text item (edit on the right)"[39m
+[32m-                 >[39m
+[32m-                   <i[39m
+[32m-                     class="fa fa-solid fa-plus"[39m
+[32m-                   />[39m
+[32m-                 </button>[39m
+[32m-                 <button[39m
+[32m-                   class="wave-button solid grey"[39m
+[32m-                   tabindex="0"[39m
+[32m-                   title="Copy editor content to clipboard"[39m
+[32m-                 >[39m
+[32m-                   <i[39m
+[32m-                     class="fa fa-regular fa-copy"[39m
+[32m-                   />[39m
+[32m-                 </button>[39m
+[32m-                 <span[39m
+[32m-                   class="shrink-0 text-[11px] text-muted hidden"[39m
+[32m-                   data-commontext-draft-status="idle"[39m
+[32m-                 />[39m
+[32m-               </div>[39m
+[32m-               <div[39m
+[32m-                 class="min-h-0 flex-1 flex border border-border rounded overflow-hidden"[39m
+[32m-               >[39m
+[32m-                 <div[39m
+[32m-                   class="flex-1 min-w-0 flex flex-col border-r border-border bg-modalbg overflow-hidden"[39m
+[32m-                 >[39m
+[32m-                   <div[39m
+[32m-                     class="shrink-0 p-2 border-b border-border"[39m
+[32m-                   >[39m
+[32m-                     <div[39m
+[32m-                       class="input-group focused"[39m
+[32m-                     >[39m
+[2m  <input[22m
+[2m    class="input"[22m
+[2m    placeholder="Search common text"[22m
+[2m    value=""[22m
+[32m-                       />[39m
+[32m-                       <div[39m
+[32m-                         class="input-right-element"[39m
+[32m-                       >[39m
+[32m-                         <i[39m
+[32m-                           class="fa-regular fa-magnifying-glass"[39m
+[32m-                         />[39m
+[32m-                       </div>[39m
+[32m-                     </div>[39m
+[32m-                     <div[39m
+[32m-                       class="mt-2 flex min-w-0 flex-wrap items-center gap-1.5"[39m
+[32m-                       data-commontext-source-row=""[39m
+[32m-                     >[39m
+[32m-                       <div[39m
+[32m-                         aria-label="Filter by creator"[39m
+[32m-                         class="inline-flex h-[26px] shrink-0 items-center overflow-hidden rounded-md border border-border bg-surface-soft"[39m
+[32m-                         role="group"[39m
+[32m-                       >[39m
+[32m-                         <button[39m
+[32m-                           aria-label="All creators"[39m
+[32m-                           aria-pressed="true"[39m
+[32m-                           class="inline-flex h-full items-center gap-1 px-2 text-[11px] leading-none cursor-pointer transition-colors bg-actionsoft text-actionsofttext"[39m
+[32m-                           data-commontext-creator="all"[39m
+[32m-                           title="All creators"[39m
+[32m-                           type="button"[39m
+[32m-                         >[39m
+[32m-                           <i[39m
+[32m-                             class="fa-solid fa-layer-group text-[10px]"[39m
+[32m-                           />[39m
+[32m-                           <span[39m
+[32m-                             class="tabular-nums"[39m
+[32m-                             data-commontext-creator-count="all"[39m
+[32m-                           >[39m
+[32m-                             2[39m
+[32m-                           </span>[39m
+[32m-                         </button>[39m
+[32m-                         <button[39m
+[32m-                           aria-label="Created by a person"[39m
+[32m-                           aria-pressed="false"[39m
+[32m-                           class="inline-flex h-full items-center gap-1 px-2 text-[11px] leading-none cursor-pointer transition-colors text-secondary hover:bg-hover hover:text-primary"[39m
+[32m-                           data-commontext-creator="human"[39m
+[32m-                           title="Created by a person"[39m
+[32m-                           type="button"[39m
+[32m-                         >[39m
+[32m-                           <i[39m
+[32m-                             class="fa-solid fa-user text-[10px]"[39m
+[32m-                           />[39m
+[32m-                           <span[39m
+[32m-                             class="tabular-nums"[39m
+[32m-                             data-commontext-creator-count="human"[39m
+[32m-                           >[39m
+[32m-                             1[39m
+[32m-                           </span>[39m
+[32m-                         </button>[39m
+[32m-                         <button[39m
+[32m-                           aria-label="Created by an agent"[39m
+[32m-                           aria-pressed="false"[39m
+[32m-                           class="inline-flex h-full items-center gap-1 px-2 text-[11px] leading-none cursor-pointer transition-colors text-secondary hover:bg-hover hover:text-primary"[39m
+[32m-                           data-commontext-creator="agent"[39m
+[32m-                           title="Created by an agent"[39m
+[32m-                           type="button"[39m
+[32m-                         >[39m
+[32m-                           <i[39m
+[32m-                             class="fa-solid fa-robot text-[10px]"[39m
+[32m-                           />[39m
+[32m-                           <span[39m
+[32m-                             class="tabular-nums"[39m
+[32m-                             data-commontext-creator-count="agent"[39m
+[32m-                           >[39m
+[32m-                             1[39m
+[32m-                           </span>[39m
+[32m-                         </button>[39m
+[32m-                       </div>[39m
+[32m-                       <div[39m
+[32m-                         class="inline-flex h-[26px] shrink-0 items-center gap-1 rounded-md border pl-1.5 pr-0.5 text-[11px] leading-none transition-colors border-border bg-surface-soft text-secondary"[39m
+[32m-                         data-commontext-sort-chip=""[39m
+[32m-                         title="Sort common text list"[39m
+[32m-                       >[39m
+[32m-                         <i[39m
+[32m-                           class="fa-solid fa-arrow-down-wide-short shrink-0 text-[10px]"[39m
+[32m-                         />[39m
+[32m-                         <span[39m
+[32m-                           class="app-select app-select--xs app-select--bare min-w-0"[39m
+[32m-                           data-select-root=""[39m
+[32m-                           data-select-size="xs"[39m
+[32m-                         >[39m
+[32m-                           <select[39m
+[32m-                             aria-hidden="true"[39m
+[32m-                             aria-label="Sort common text list"[39m
+[32m-                             class="app-select__proxy"[39m
+[32m-                             data-commontext-sort=""[39m
+[32m-                             data-select-proxy=""[39m
+[32m-                             tabindex="-1"[39m
+[32m-                           >[39m
+[32m-                             <option[39m
+[32m-                               value="lastused-desc"[39m
+[32m-                             >[39m
+[32m-                               Recently used[39m
+[32m-                             </option>[39m
+[32m-                             <option[39m
+[32m-                               value="updated-desc"[39m
+[32m-                             >[39m
+[32m-                               Recently updated[39m
+[32m-                             </option>[39m
+[32m-                             <option[39m
+[32m-                               value="created-desc"[39m
+[32m-                             >[39m
+[32m-                               Recently created[39m
+[32m-                             </option>[39m
+[32m-                             <option[39m
+[32m-                               value="usage-desc"[39m
+[32m-                             >[39m
+[32m-                               Most used[39m
+[32m-                             </option>[39m
+[32m-                             <option[39m
+[32m-                               value="title-asc"[39m
+[32m-                             >[39m
+[32m-                               Title A to Z[39m
+[32m-                             </option>[39m
+[32m-                           </select>[39m
+[32m-                           <button[39m
+[32m-                             aria-expanded="false"[39m
+[32m-                             aria-haspopup="listbox"[39m
+[32m-                             aria-label="Sort common text list"[39m
+[32m-                             class="app-select__trigger"[39m
+[32m-                             data-select-trigger=""[39m
+[32m-                             data-select-value="lastused-desc"[39m
+[32m-                             role="combobox"[39m
+[32m-                             type="button"[39m
+[32m-                           >[39m
+[32m-                             <span[39m
+[32m-                               class="app-select__label"[39m
+[32m-                               data-select-label=""[39m
+[32m-                             >[39m
+[32m-                               Recently used[39m
+[32m-                             </span>[39m
+[32m-                             <i[39m
+[32m-                               aria-hidden="true"[39m
+[32m-                               class="fa-solid fa-chevron-down app-select__caret"[39m
+[32m-                               data-select-caret=""[39m
+[32m-                             />[39m
+[32m-                           </button>[39m
+[32m-                         </span>[39m
+[32m-                       </div>[39m
+[32m-                       <button[39m
+[32m-                         class="inline-flex h-[26px] max-w-full shrink-0 items-center gap-1 rounded-md border px-2 text-[11px] leading-none cursor-pointer transition-colors border-border bg-surface-soft text-secondary hover:bg-hover hover:text-primary"[39m
+[32m-                         title="Show items with no tags"[39m
+[32m-                         type="button"[39m
+[32m-                       >[39m
+[32m-                         <i[39m
+[32m-                           class="fa-regular fa-square text-[10px]"[39m
+[32m-                         />[39m
+[32m-                         <span[39m
+[32m-                           class="truncate"[39m
+[32m-                         >[39m
+[32m-                           untagged[39m
+[32m-                         </span>[39m
+[32m-                         <span[39m
+[32m-                           class="text-[10px] opacity-70"[39m
+[32m-                         >[39m
+[32m-                           2[39m
+[32m-                         </span>[39m
+[32m-                       </button>[39m
+[32m-                     </div>[39m
+[32m-                   </div>[39m
+[32m-                   <div[39m
+[32m-                     class="flex-1 overflow-y-auto overflow-x-hidden flex flex-col"[39m
+[32m-                     data-commontext-total="2"[39m
+[32m-                     data-commontext-window="0-2"[39m
+[32m-                     tabindex="0"[39m
+[32m-                   >[39m
+[32m-                     <div[39m
+[32m-                       class="flex items-start gap-1.5 overflow-hidden border-l-2 px-3 py-2 cursor-pointer transition-colors shrink-0 border-actionsoftborder bg-actionsoft"[39m
+[32m-                       data-common-text-index="0"[39m
+[32m-                       data-commontext-title="Alpha standup"[39m
+[32m-                       style="height: 52px;"[39m
+[32m-                     >[39m
+[32m-                       <div[39m
+[32m-                         class="pt-0.5 w-4 shrink-0 text-secondary"[39m
+[32m-                       />[39m
+[32m-                       <div[39m
+[32m-                         class="flex min-w-0 flex-1 flex-col gap-0.5"[39m
+[32m-                       >[39m
+[32m-                         <div[39m
+[32m-                           class="flex min-w-0 items-center gap-1.5"[39m
+[32m-                         >[39m
+[32m-                           <span[39m
+[32m-                             class="flex min-w-0 flex-1 items-center gap-1.5"[39m
+[32m-                           >[39m
+[32m-                             <span[39m
+[32m-                               class="min-w-0 truncate text-xs font-medium"[39m
+[32m-                             >[39m
+[32m-                               Alpha standup[39m
+[32m-                             </span>[39m
+[32m-                             <span[39m
+[32m-                               aria-label="Pending upload — the next sync will send it"[39m
+[32m-                               class="inline-flex h-1.5 w-1.5 shrink-0 rounded-full bg-warn"[39m
+[32m-                               data-commontext-sync-state="pending"[39m
+[32m-                               title="Pending upload — the next sync will send it"[39m
+[32m-                             />[39m
+[32m-                           </span>[39m
+[32m-                           <span[39m
+[32m-                             class="ml-auto inline-flex max-w-[96px] shrink-0 items-center gap-1 rounded-sm border px-1 py-px text-[9.5px] leading-none border-orange-400/30 bg-orange-400/10 text-orange-300"[39m
+[32m-                             data-commontext-creator-badge="human"[39m
+[32m-                             title="Created by nita on Workstation · win32 · 12-15 02:05"[39m
+[32m-                           >[39m
+[32m-                             <i[39m
+[32m-                               class="fa-solid fa-user text-[8px]"[39m
+[32m-                             />[39m
+[32m-                             <span[39m
+[32m-                               class="min-w-0 truncate"[39m
+[32m-                             >[39m
+[32m-                               nita[39m
+[32m-                             </span>[39m
+[32m-                           </span>[39m
+[32m-                         </div>[39m
+[32m-                         <div[39m
+[32m-                           class="flex min-w-0 items-center gap-1.5"[39m
+[32m-                         >[39m
+[32m-                           <span[39m
+[32m-                             class="min-w-0 flex-1 truncate text-[11px] leading-4 text-secondary"[39m
+[32m-                           >[39m
+[32m-                             Alpha standup notes[39m
+[32m-                           </span>[39m
+[32m-                         </div>[39m
+[32m-                       </div>[39m
+[32m-                       <div[39m
+[32m-                         class="relative shrink-0 self-center w-[58px] h-7 flex items-center justify-end"[39m
+[32m-                         data-commontext-meta=""[39m
+[32m-                       >[39m
+[32m-                         <div[39m
+[32m-                           class="flex flex-col items-end gap-0.5 whitespace-nowrap text-[10px] leading-none tabular-nums text-secondary"[39m
+[32m-                           title="Created 12-15 02:05[39m
+[32m- Updated 12-16 01:05[39m
+[32m- Last used 12-16 01:55[39m
+[32m- Used 5 time(s)"[39m
+[32m-                         >[39m
+[32m-                           <span[39m
+[32m-                             class="inline-flex items-center gap-1 "[39m
+[32m-                             data-commontext-usage="5"[39m
+[32m-                             title="Used 5 time(s)"[39m
+[32m-                           >[39m
+[32m-                             5[39m
+[32m-                           </span>[39m
+[32m-                           <span[39m
+[32m-                             class="inline-flex items-center gap-1"[39m
+[32m-                             data-commontext-updated=""[39m
+[32m-                           >[39m
+[32m-                             <span[39m
+[32m-                               aria-label="Updated 1h ago"[39m
+[32m-                               class="inline-flex h-3 w-3 shrink-0 items-end justify-center overflow-hidden rounded-[3px] bg-surface-strong/70"[39m
+[32m-                               data-commontext-freshness="2"[39m
+[32m-                               role="img"[39m
+[32m-                               title="Updated 12-16 01:05"[39m
+[32m-                             >[39m
+[32m-                               <span[39m
+[32m-                                 class="block w-full rounded-[1px] bg-accent"[39m
+[32m-                                 style="height: 82%; opacity: 0.84;"[39m
+[32m-                               />[39m
+[32m-                             </span>[39m
+[32m-                             <span[39m
+[32m-                               aria-hidden="true"[39m
+[32m-                               data-commontext-updated-rel=""[39m
+[32m-                             >[39m
+[32m-                               1h[39m
+[32m-                             </span>[39m
+[32m-                           </span>[39m
+[32m-                         </div>[39m
+[32m-                       </div>[39m
+[32m-                     </div>[39m
+[32m-                     <div[39m
+[32m-                       class="flex items-start gap-1.5 overflow-hidden border-l-2 px-3 py-2 cursor-pointer transition-colors shrink-0 border-transparent hover:bg-hoverbg"[39m
+[32m-                       data-common-text-index="1"[39m
+[32m-                       data-commontext-title="Bravo refund"[39m
+[32m-                       style="height: 52px;"[39m
+[32m-                     >[39m
+[32m-                       <div[39m
+[32m-                         class="pt-0.5 w-4 shrink-0 text-secondary"[39m
+[32m-                       />[39m
+[32m-                       <div[39m
+[32m-                         class="flex min-w-0 flex-1 flex-col gap-0.5"[39m
+[32m-                       >[39m
+[32m-                         <div[39m
+[32m-                           class="flex min-w-0 items-center gap-1.5"[39m
+[32m-                         >[39m
+[32m-                           <span[39m
+[32m-                             class="flex min-w-0 flex-1 items-center gap-1.5"[39m
+[32m-                           >[39m
+[32m-                             <span[39m
+[32m-                               class="min-w-0 truncate text-xs font-medium"[39m
+[32m-                             >[39m
+[32m-                               Bravo refund[39m
+[32m-                             </span>[39m
+[32m-                             <span[39m
+[32m-                               aria-label="Pending upload — the next sync will send it"[39m
+[32m-                               class="inline-flex h-1.5 w-1.5 shrink-0 rounded-full bg-warn"[39m
+[32m-                               data-commontext-sync-state="pending"[39m
+[32m-                               title="Pending upload — the next sync will send it"[39m
+[32m-                             />[39m
+[32m-                           </span>[39m
+[32m-                           <span[39m
+[32m-                             class="ml-auto inline-flex max-w-[96px] shrink-0 items-center gap-1 rounded-sm border px-1 py-px text-[9.5px] leading-none border-sky-500/30 bg-sky-500/10 text-sky-300"[39m
+[32m-                             data-commontext-creator-badge="agent"[39m
+[32m-                             title="Created by agent pi on Workstation · win32 · 12-14 02:05"[39m
+[32m-                           >[39m
+[32m-                             <i[39m
+[32m-                               class="fa-solid fa-robot text-[8px]"[39m
+[32m-                             />[39m
+[32m-                             <span[39m
+[32m-                               class="min-w-0 truncate"[39m
+[32m-                             >[39m
+[32m-                               pi[39m
+[32m-                             </span>[39m
+[32m-                           </span>[39m
+[32m-                         </div>[39m
+[32m-                         <div[39m
+[32m-                           class="flex min-w-0 items-center gap-1.5"[39m
+[32m-                         >[39m
+[32m-                           <span[39m
+[32m-                             class="min-w-0 flex-1 truncate text-[11px] leading-4 text-secondary"[39m
+[32m-                           >[39m
+[32m-                             Bravo refund policy[39m
+[32m-                           </span>[39m
+[32m-                         </div>[39m
+[32m-                       </div>[39m
+[32m-                       <div[39m
+[32m-                         class="relative shrink-0 self-center w-[58px] h-7 flex items-center justify-end"[39m
+[32m-                         data-commontext-meta=""[39m
+[32m-                       >[39m
+[32m-                         <div[39m
+[32m-                           class="flex flex-col items-end gap-0.5 whitespace-nowrap text-[10px] leading-none tabular-nums text-secondary"[39m
+[32m-                           title="Created 12-14 02:05[39m
+[32m- Updated 12-16 00:05[39m
+[32m- Last used 12-16 01:45[39m
+[32m- Used 2 time(s)"[39m
+[32m-                         >[39m
+[32m-                           <span[39m
+[32m-                             class="inline-flex items-center gap-1 "[39m
+[32m-                             data-commontext-usage="2"[39m
+[32m-                             title="Used 2 time(s)"[39m
+[32m-                           >[39m
+[32m-                             2[39m
+[32m-                           </span>[39m
+[32m-                           <span[39m
+[32m-                             class="inline-flex items-center gap-1"[39m
+[32m-                             data-commontext-updated=""[39m
+[32m-                           >[39m
+[32m-                             <span[39m
+[32m-                               aria-label="Updated 2h ago"[39m
+[32m-                               class="inline-flex h-3 w-3 shrink-0 items-end justify-center overflow-hidden rounded-[3px] bg-surface-strong/70"[39m
+[32m-                               data-commontext-freshness="2"[39m
+[32m-                               role="img"[39m
+[32m-                               title="Updated 12-16 00:05"[39m
+[32m-                             >[39m
+[32m-                               <span[39m
+[32m-                                 class="block w-full rounded-[1px] bg-accent"[39m
+[32m-                                 style="height: 82%; opacity: 0.84;"[39m
+[32m-                               />[39m
+[32m-                             </span>[39m
+[32m-                             <span[39m
+[32m-                               aria-hidden="true"[39m
+[32m-                               data-commontext-updated-rel=""[39m
+[32m-                             >[39m
+[32m-                               2h[39m
+[32m-                             </span>[39m
+[32m-                           </span>[39m
+[32m-                         </div>[39m
+[32m-                       </div>[39m
+[32m-                     </div>[39m
+[32m-                   </div>[39m
+[32m-                 </div>[39m
+[32m-                 <div[39m
+[32m-                   class="flex-1 min-w-0 flex flex-col bg-modalbg overflow-hidden"[39m
+[32m-                 >[39m
+[32m-                   <div[39m
+[32m-                     class="flex-1 min-h-0 p-4 flex flex-col gap-2.5 overflow-y-auto"[39m
+[32m-                   >[39m
+[32m-                     <div[39m
+[32m-                       class="shrink-0 flex items-start gap-2"[39m
+[32m-                     >[39m
+[32m-                       <div[39m
+[32m-                         class="shrink-0 pt-0.5"[39m
+[32m-                       />[39m
+[32m-                       <input[39m
+[32m-                         class="flex-1 min-w-0 h-8 px-1 -ml-1 rounded border border-transparent bg-transparent text-[17px] font-semibold leading-8 hover:bg-surface-soft focus:outline-none focus:border-border focus:bg-modalbg transition-colors"[39m
+[32m-                         data-commontext-detail-title=""[39m
+[32m-                         placeholder="Untitled"[39m
+[32m-                         spellcheck="false"[39m
+[32m-                         type="text"[39m
+[32m-                         value="Alpha standup"[39m
+[32m-                       />[39m
+[32m-                       <button[39m
+[32m-                         class="shrink-0 mt-0.5 w-8 h-8 inline-flex items-center justify-center rounded-md border transition-colors cursor-pointer border-border bg-modalbg text-secondary hover:border-accent/70 hover:text-primary"[39m
+[32m-                         title="Pin this text to the top of the list"[39m
+[32m-                         type="button"[39m
+[32m-                       >[39m
+[32m-                         <i[39m
+[32m-                           class="fa fa-solid fa-thumbtack text-sm"[39m
+[32m-                         />[39m
+[32m-                       </button>[39m
+[32m-                     </div>[39m
+[32m-                     <div[39m
+[32m-                       class="shrink-0 flex flex-col"[39m
+[32m-                       data-commontext-properties="collapsed"[39m
+[32m-                     >[39m
+[32m-                       <button[39m
+[32m-                         aria-expanded="false"[39m
+[32m-                         class="flex w-full min-w-0 items-center gap-2 rounded px-1 -mx-1 py-1 text-[11px] leading-5 text-secondary hover:bg-surface-soft transition-colors cursor-pointer"[39m
+[32m-                         data-commontext-properties-toggle=""[39m
+[32m-                         title="Show all properties"[39m
+[32m-                         type="button"[39m
+[32m-                       >[39m
+[32m-                         <span[39m
+[32m-                           class="inline-flex min-w-0 items-center gap-1 "[39m
+[32m-                           data-commontext-properties-summary="tags"[39m
+[32m-                           title="No tags"[39m
+[32m-                         >[39m
+[32m-                           <i[39m
+[32m-                             class="fa fa-solid text-[9px] text-muted fa-hashtag"[39m
+[32m-                           />[39m
+[32m-                           <span[39m
+[32m-                             class="truncate tabular-nums"[39m
+[32m-                           >[39m
+[32m-                             0[39m
+[32m-                           </span>[39m
+[32m-                         </span>[39m
+[32m-                         <span[39m
+[32m-                           class="inline-flex min-w-0 items-center gap-1 shrink-0"[39m
+[32m-                           data-commontext-properties-summary="creator"[39m
+[32m-                           title="Created by nita on Workstation · win32 · 12-15 02:05"[39m
+[32m-                         >[39m
+[32m-                           <i[39m
+[32m-                             class="fa fa-solid text-[9px] text-orange-300 fa-user"[39m
+[32m-                           />[39m
+[32m-                           <span[39m
+[32m-                             class="truncate tabular-nums"[39m
+[32m-                           >[39m
+[32m-                             nita[39m
+[32m-                           </span>[39m
+[32m-                         </span>[39m
+[32m-                         <span[39m
+[32m-                           class="inline-flex min-w-0 items-center gap-1 shrink-0"[39m
+[32m-                           data-commontext-properties-summary="computer"[39m
+[32m-                           title="Workstation · dev-1"[39m
+[32m-                         >[39m
+[32m-                           <i[39m
+[32m-                             class="fa fa-solid text-[9px] text-muted fa-computer"[39m
+[32m-                           />[39m
+[32m-                           <span[39m
+[32m-                             class="truncate tabular-nums"[39m
+[32m-                           >[39m
+[32m-                             Workstation[39m
+[32m-                           </span>[39m
+[32m-                         </span>[39m
+[32m-                         <span[39m
+[32m-                           class="inline-flex min-w-0 items-center gap-1 shrink-0"[39m
+[32m-                           data-commontext-properties-summary="updated"[39m
+[32m-                           title="Updated 12-16 01:05"[39m
+[32m-                         >[39m
+[32m-                           <i[39m
+[32m-                             class="fa fa-solid text-[9px] text-muted fa-pen"[39m
+[32m-                           />[39m
+[32m-                           <span[39m
+[32m-                             class="truncate tabular-nums"[39m
+[32m-                           >[39m
+[32m-                             1h ago[39m
+[32m-                           </span>[39m
+[32m-                         </span>[39m
+[32m-                         <span[39m
+[32m-                           class="inline-flex min-w-0 items-center gap-1 shrink-0"[39m
+[32m-                           data-commontext-properties-summary="used"[39m
+[32m-                           title="Used 5 time(s)"[39m
+[32m-                         >[39m
+[32m-                           <i[39m
+[32m-                             class="fa fa-solid text-[9px] text-muted fa-repeat"[39m
+[32m-                           />[39m
+[32m-                           <span[39m
+[32m-                             class="truncate tabular-nums"[39m
+[32m-                           >[39m
+[32m-                             5[39m
+[32m-                           </span>[39m
+[32m-                         </span>[39m
+[32m-                         <i[39m
+[32m-                           class="ml-auto shrink-0 fa fa-solid fa-chevron-right text-[9px] text-muted transition-transform "[39m
+[32m-                         />[39m
+[32m-                       </button>[39m
+[32m-                     </div>[39m
+[32m-                     <div[39m
+[32m-                       class="flex-1 min-h-[200px]"[39m
+[32m-                     >[39m
+[32m-                       <textarea[39m
+[32m-                         class="w-full h-full min-h-0 resize-none rounded-lg border border-border bg-[var(--form-element-bg-color)] text-[var(--form-element-text-color)] text-[13.5px] font-mono p-[14px_16px] leading-[1.7] focus:outline-none focus:border-accent"[39m
+[32m-                         placeholder="Text to insert"[39m
+[32m-                         spellcheck="false"[39m
+[32m-                       >[39m
+[32m-                         Alpha standup notes[39m
+[32m-                       </textarea>[39m
+[32m-                     </div>[39m
+[32m-                     <div[39m
+[32m-                       class="shrink-0 flex items-center gap-1.5 flex-wrap"[39m
+[32m-                     >[39m
+[32m-                       <button[39m
+[32m-                         class="wave-button solid grey"[39m
+[32m-                         tabindex="0"[39m
+[32m-                         title="Copy this text"[39m
+[32m-                       >[39m
+[32m-                         <i[39m
+[32m-                           class="fa fa-regular fa-copy mr-1"[39m
+[32m-                         />[39m
+[32m-                         Copy[39m
+[32m-                       </button>[39m
+[32m-                       <button[39m
+[32m-                         class="wave-button green solid "[39m
+[32m-                         data-commontext-detail-insert=""[39m
+[32m-                         tabindex="0"[39m
+[32m-                         title="Insert into editor at caret"[39m
+[32m-                       >[39m
+[32m-                         <i[39m
+[32m-                           class="fa fa-solid fa-arrow-up mr-1"[39m
+[32m-                         />[39m
+[32m-                         Insert[39m
+[32m-                       </button>[39m
+[32m-                       <div[39m
+[32m-                         class="flex items-center gap-2 text-[10.5px] tabular-nums text-secondary"[39m
+[32m-                         data-commontext-detail-meta=""[39m
+[32m-                       >[39m
+[32m-                         <span[39m
+[32m-                           class="inline-flex h-[14px] items-center gap-1 leading-none text-warn"[39m
+[32m-                           data-commontext-detail-sync="pending"[39m
+[32m-                           title="Pending upload — the next sync will send it"[39m
+[32m-                         >[39m
+[32m-                           <i[39m
+[32m-                             class="fa fa-solid fa-cloud-arrow-up text-[10px]"[39m
+[32m-                           />[39m
+[32m-                           Pending[39m
+[32m-                         </span>[39m
+[32m-                         <span[39m
+[32m-                           class="inline-flex h-[14px] items-center gap-1 leading-none"[39m
+[32m-                           title="Created 12-15 02:05"[39m
+[32m-                         >[39m
+[32m-                           <i[39m
+[32m-                             class="fa fa-regular fa-calendar-plus text-[10px]"[39m
+[2m  />[22m
+[32m-                           12-15[39m
+[32m-                         </span>[39m
+[32m-                         <span[39m
+[32m-                           class="inline-flex h-[14px] items-center gap-1 leading-none"[39m
+[32m-                           title="Updated 12-16 01:05"[39m
+[32m-                         >[39m
+[32m-                           <i[39m
+[32m-                             class="fa fa-solid fa-pen text-[10px]"[39m
+[32m-                           />[39m
+[32m-                           1h[39m
+[32m-                         </span>[39m
+[32m-                         <span[39m
+[32m-                           class="inline-flex h-[14px] items-center gap-1 leading-none"[39m
+[32m-                           title="Last used 12-16 01:55"[39m
+[32m-                         >[39m
+[32m-                           <i[39m
+[32m-                             class="fa fa-solid fa-clock-rotate-left text-[10px]"[39m
+[32m-                           />[39m
+[32m-                           10m[39m
+[32m-                         </span>[39m
+[32m-                         <span[39m
+[32m-                           class="inline-flex h-[14px] items-center gap-1 leading-none"[39m
+[32m-                           data-commontext-detail-usage="5"[39m
+[32m-                           title="Used 5 time(s)"[39m
+[32m-                         >[39m
+[32m-                           <i[39m
+[32m-                             class="fa fa-solid fa-repeat text-[10px]"[39m
+[32m-                           />[39m
+[32m-                           5[39m
+[32m-                         </span>[39m
+[32m-                       </div>[39m
+[32m-                       <div[39m
+[32m-                         class="ml-auto flex items-center gap-2.5"[39m
+[32m-                       >[39m
+[32m-                         <button[39m
+[32m-                           class="shrink-0 h-7 w-7 inline-flex items-center justify-center rounded bg-transparent border-0 text-secondary hover:text-error hover:bg-error/10 transition-colors duration-150 cursor-pointer"[39m
+[32m-                           title="Delete this text"[39m
+[32m-                           type="button"[39m
+[32m-                         >[39m
+[32m-                           <i[39m
+[32m-                             class="fa fa-regular fa-trash-can text-[12px]"[39m
+[32m-                           />[39m
+[32m-                         </button>[39m
+[32m-                       </div>[39m
+[32m-                     </div>[39m
+[32m-                   </div>[39m
+[32m-                 </div>[39m
+[32m-               </div>[39m
+[32m-             </div>[39m
+[32m-           </div>[39m
+[32m-         </div>[39m
+[32m-       </div>[39m
+[32m-     </div>[39m
+[32m-   </div>[39m
+[32m-   <div />[39m
+[32m- </body>[39m
+
+ ❯ frontend/app/commontext/commontext-compose-modal.dom.test.tsx:995:40
+    993|         // 延迟的自动聚焦 rAF 现在才到期：不许把 body 焦点拉到搜索框
+    994|         await frozen.flush();
+    995|         expect(document.activeElement).toBe(document.body);
+       |                                        ^
+    996| 
+    997|         // 焦点保护回收仍把焦点送回详情区
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 1 passed | 25 skipped (28)
+   Start at  02:05:12
+   Duration  2.50s (transform 611ms, setup 14ms, collect 1.11s, tests 159ms, environment 458ms, prepare 46ms)
+

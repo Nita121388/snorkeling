@@ -852,6 +852,9 @@ const CommonTextComposeModal = memo(() => {
                 }
             }
             setState(next);
+            // 新一轮打开：上次会话留在 lastEditableRef 里的可编辑控件已随卸载断连，
+            // 清掉它，否则「不偷焦点」守卫会把这次打开的自动聚焦误判成「用户已聚焦」。
+            lastEditableRef.current = null;
             // 开弹窗前先关掉可能残留的全局 emoji picker：它的全屏 backdrop 挂在 body、
             // z-index 10019 压过 .modal-wrapper(500)，残留时整个弹窗都吃不到鼠标。
             closeAgentEmojiPicker();
@@ -884,9 +887,18 @@ const CommonTextComposeModal = memo(() => {
     }, []);
 
     // 弹窗打开时自动聚焦搜索框——用户可直接打字搜索，无需手动点一下。
+    // 但不偷已有焦点：rAF 到期时如果用户（或快捷键/读屏）已把焦点落进弹窗内的可编辑控件
+    // （lastEditableRef 有值——onFocusCapture 只对弹窗内可编辑控件记账），就不再拉回搜索框。
+    // 真机上 rAF 会因主线程负载推迟到几十~百毫秒后，这一帧的竞态会把刚点进详情区/
+    // 编辑器的焦点偷走（也就是「详情焦点保护」两条用例间歇红的根因，2026-12-08 INBOX 既有红）。
+    // 清理时 cancel，避免弹窗关掉后还有排队的聚焦回调。
     useEffect(() => {
         if (!state.open) return;
-        requestAnimationFrame(() => searchInputRef.current?.focus());
+        const raf = window.requestAnimationFrame(() => {
+            if (lastEditableRef.current != null) return;
+            searchInputRef.current?.focus();
+        });
+        return () => window.cancelAnimationFrame(raf);
     }, [state.open]);
 
     // 用户拖动 resize 手柄（右下角）改变弹窗尺寸 → ResizeObserver 写入 localStorage 无感持久化。

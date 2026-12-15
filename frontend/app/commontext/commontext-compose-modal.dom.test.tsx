@@ -916,3 +916,96 @@ describe("CommonTextComposeModal — 详情焦点保护 (11-23)", () => {
         expect(after?.value).toBe("Alpha standup notes");
     });
 });
+
+// ── 2026-12-16 打开自动聚焦不偷焦点（compose-modal 既有红根因）─────────────────
+// 竞态：state.open 翻真后排下的 rAF 回调无条件聚焦搜索框；rAF 晚于用户焦点落地时
+// 把焦点偷回搜索框（真机负载高时偶发，也是上面两条焦点保护用例间歇红的根因）。
+// 这里把 rAF 冻结成可控队列，确定性复现「同一帧内用户已点进详情区」的场景。
+describe("CommonTextComposeModal — 打开自动聚焦不偷焦点 (12-16)", () => {
+    const detailTextarea = () =>
+        document.querySelector(
+            ".commontext-compose-modal textarea:not([data-commontext-composer])"
+        ) as HTMLTextAreaElement;
+
+    const searchInput = () =>
+        document.querySelector<HTMLInputElement>(
+            ".commontext-compose-modal input.input[placeholder='Search common text']"
+        );
+
+    function freezeRaf(): { restore: () => void; flush: () => Promise<void> } {
+        const callbacks: FrameRequestCallback[] = [];
+        const orig = window.requestAnimationFrame;
+        (window as any).requestAnimationFrame = (cb: FrameRequestCallback) => {
+            callbacks.push(cb);
+            return callbacks.length;
+        };
+        return {
+            restore: () => {
+                (window as any).requestAnimationFrame = orig;
+            },
+            flush: async () => {
+                (window as any).requestAnimationFrame = orig;
+                await act(async () => {
+                    callbacks.forEach((cb) => cb(0));
+                });
+            },
+        };
+    }
+
+    it("rAF 到期时焦点已在弹窗内可编辑控件上：不抢回搜索框", async () => {
+        const frozen = freezeRaf();
+        await openModal();
+        await act(async () => {
+            await new Promise((r) => setTimeout(r, 10));
+        });
+        // 同一帧内用户已点进详情区编辑正文
+        await click(document.querySelector('[data-commontext-title="Alpha standup"]'));
+        const ta = detailTextarea();
+        await act(async () => {
+            ta.focus();
+        });
+        expect(document.activeElement).toBe(ta);
+
+        // rAF 现在才到期（真机负载高时 rAF 推迟的确定性复现）
+        await frozen.flush();
+        expect(document.activeElement).toBe(ta);
+    });
+
+    it("rAF 晚于『点进详情又点死区』：不把 body 焦点抢到搜索框，回收照旧", async () => {
+        const frozen = freezeRaf();
+        await openModal();
+        await act(async () => {
+            await new Promise((r) => setTimeout(r, 10));
+        });
+        frozen.restore();
+        // 点进详情区，再点弹窗内死区：焦点掉到 body（焦点保护即将回收它）
+        await click(document.querySelector('[data-commontext-title="Alpha standup"]'));
+        const ta = detailTextarea();
+        await act(async () => {
+            ta.focus();
+        });
+        await act(async () => {
+            ta.blur();
+            ta.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+        });
+        expect(document.activeElement).toBe(document.body);
+
+        // 延迟的自动聚焦 rAF 现在才到期：不许把 body 焦点拉到搜索框
+        await frozen.flush();
+        expect(document.activeElement).toBe(document.body);
+
+        // 焦点保护回收仍把焦点送回详情区
+        await act(async () => {
+            await new Promise((r) => setTimeout(r, 60));
+        });
+        expect(document.activeElement).toBe(detailTextarea());
+    });
+
+    it("打开时焦点仍在 body：自动聚焦搜索框照旧", async () => {
+        await openModal();
+        await act(async () => {
+            await new Promise((r) => setTimeout(r, 10));
+        });
+        expect(document.activeElement).toBe(searchInput());
+    });
+});
