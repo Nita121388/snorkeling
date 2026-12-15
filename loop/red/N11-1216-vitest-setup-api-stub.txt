@@ -1,0 +1,17 @@
+# 红证：N11-1216-vitest-setup-api-stub — 共享 setup 最小 window.api 桩（改动前 HEAD bb15919e1）
+# 命令：npx vitest run test/vitest-setup-api-stub.test.ts
+# 期望：改动前 6 条契约全红（setup 未装 window.api 桩 / initGlobalAtoms 刷兜底日志）
+
+ × test/vitest-setup-api-stub.test.ts > vitest 全局 setup：window.api 最小桩 > initGlobalAtoms 走桩后不再产出「failed to initialize」console 噪音 153ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  test/vitest-setup-api-stub.test.ts > vitest 全局 setup：window.api 最小桩 > setup 已安装 window.api（本文件本身不装，只能来自 test/vitest-setup.ts）
+ FAIL  test/vitest-setup-api-stub.test.ts > vitest 全局 setup：window.api 最小桩 > 桩提供 initGlobalAtoms 触碰的全部 7 个方法
+ FAIL  test/vitest-setup-api-stub.test.ts > vitest 全局 setup：window.api 最小桩 > getter 返回值与 global-atoms 的 atom 默认一致（不改变任何断言可见初值）
+ FAIL  test/vitest-setup-api-stub.test.ts > vitest 全局 setup：window.api 最小桩 > 订阅方法可安全调用且不抛（no-op）
+ FAIL  test/vitest-setup-api-stub.test.ts > vitest 全局 setup：window.api 最小桩 > 桩保持最小：不提供 7 个方法以外的成员（不掩盖真实失败）
+ FAIL  test/vitest-setup-api-stub.test.ts > vitest 全局 setup：window.api 最小桩 > initGlobalAtoms 走桩后不再产出「failed to initialize」console 噪音
+ Test Files  1 failed (1)
+      Tests  6 failed (6)
+
+# 噪音基线：npx vitest run frontend/app/commontext 2>&1 | grep -c "failed to initialize"
+93

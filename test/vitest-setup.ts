@@ -106,3 +106,37 @@ function installFetchGuard(): void {
 }
 
 installFetchGuard();
+
+// jsdom 没有 Electron preload 注入的 window.api。任何调用 initGlobalAtoms 的 DOM 测试都会在
+// getApi()（= window.api）上拿到 undefined，三个 atom 各抛一次 TypeError 被 try/catch 兜底成
+// console.log("failed to initialize ...") —— 单跑 frontend/app/commontext 实测刷 93 行 stderr，
+// 把真正的红混进噪音里（
+// 见 .trellis/tasks/archive/2026-12/12-16-vitest-setup-api-stub）。
+//
+// 这里装一个**最小**桩：只提供 initGlobalAtoms 触碰的 7 个方法，返回值与对应 atom 的默认一致，
+// 订阅回调 no-op —— catch 兜底路径与走桩成功路径产出的 atom 初值完全相同，不改变任何断言可见行为。
+// 只在缺失时装：测试自己赋值 window.api = {...}（typeaheadmodal / tab-collapse-state 等）永远赢。
+// 不提供第 8 个成员：其它 window.api.X 调用在测试里仍按原样抛错，不掩盖真实失败。
+const DOM_TEST_API_STUB = {
+    onFullScreenChange: (_cb: (isFullScreen: boolean) => void) => {},
+    getZoomFactor: () => 1.0,
+    onZoomFactorChange: (_cb: (zoomFactor: number) => void) => {},
+    getUpdaterStatus: () => "up-to-date",
+    onUpdaterStatusChange: (_cb: (status: string) => void) => {},
+    getUpdaterManualProgress: () => null,
+    onUpdaterManualProgress: (_cb: (progress: unknown) => void) => {},
+};
+
+function installDomTestApiStub(): void {
+    if (globalThis.window == null) return;
+    const windowAny = globalThis.window as unknown as { api?: unknown };
+    if (windowAny.api != null) return;
+    try {
+        windowAny.api = DOM_TEST_API_STUB;
+    } catch {
+        // 只读属性：退回到 defineProperty
+        Object.defineProperty(globalThis.window, "api", { value: DOM_TEST_API_STUB, configurable: true });
+    }
+}
+
+installDomTestApiStub();
