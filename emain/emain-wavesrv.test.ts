@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { initI18nMain } from "./emain-i18n";
 import {
     getRespawnLimitsForTest,
     getRespawnStatsForTest,
@@ -11,6 +12,11 @@ import {
 
 // emain-wavesrv at import time wires child_process/readline/electron; stub all
 // side-effectful modules so the module under test stays pure for respawn logic.
+// Respawn-cap path builds a native dialog whose strings go through the
+// main-process i18n instance (tmew), so initialize it once (electron-free).
+beforeAll(() => {
+    initI18nMain("en");
+});
 const hoisted = vi.hoisted(() => ({
     procs: [] as any[],
     rlHandlers: [] as any[],
@@ -204,6 +210,10 @@ describe("wavesrv respawn rate limit", () => {
         triggerSrvExitForTest(); // one too many
         const { dialog } = await import("electron");
         expect(dialog.showMessageBox).toHaveBeenCalledTimes(1);
+        // 12-16: native dialog copy comes from main-process i18n (common:wavesrv.*)
+        const opts = (dialog.showMessageBox as any).mock.calls[0][0];
+        expect(opts.title).toBe("Snorkeling");
+        expect(opts.buttons).toEqual(["Quit"]);
         expect(getRespawnStatsForTest().inWindow).toBe(maxInWindow);
         vi.advanceTimersByTime(windowMs + 1000);
     });

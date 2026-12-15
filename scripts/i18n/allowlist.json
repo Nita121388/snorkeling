@@ -1,5 +1,12 @@
 [
     {
+        "id": "frontend/app/agent-status/agent-status-history-cache.ts::cjk::040045e68141",
+        "file": "frontend/app/agent-status/agent-status-history-cache.ts",
+        "kind": "cjk",
+        "text": "agentstatushistory 取数失败（时间线退回 G2.1 两段）: %s",
+        "reason": "控制台诊断日志格式串（console 通道，不随 UI locale 渲染）"
+    },
+    {
         "id": "frontend/app/aipanel/telemetryrequired.tsx::jsx-text::6757bb5f336c",
         "file": "frontend/app/aipanel/telemetryrequired.tsx",
         "kind": "jsx-text",
@@ -26,6 +33,34 @@
         "kind": "jsx-text",
         "text": "Enter",
         "reason": "键盘键名（kbd 元素内的物理按键名，各语言通用，不翻译）"
+    },
+    {
+        "id": "frontend/app/commontext/commontext-send-button.tsx::cjk::240aba55d765",
+        "file": "frontend/app/commontext/commontext-send-button.tsx",
+        "kind": "cjk",
+        "text": "[commontext] 新建 agent 消息已放入输入框但未确认提交",
+        "reason": "控制台诊断日志（[commontext] 前缀 console 日志，非 UI 文案）"
+    },
+    {
+        "id": "frontend/app/commontext/commontext-send-button.tsx::cjk::3a2f0dcbeceb",
+        "file": "frontend/app/commontext/commontext-send-button.tsx",
+        "kind": "cjk",
+        "text": "[commontext] 消息已放入输入框但未确认提交",
+        "reason": "控制台诊断日志（[commontext] 前缀 console 日志，非 UI 文案）"
+    },
+    {
+        "id": "frontend/app/commontext/commontext-send-button.tsx::cjk::748ee947f581",
+        "file": "frontend/app/commontext/commontext-send-button.tsx",
+        "kind": "cjk",
+        "text": "[commontext] 发送失败",
+        "reason": "控制台诊断日志（[commontext] 前缀 console 日志，非 UI 文案）"
+    },
+    {
+        "id": "frontend/app/commontext/commontext-send-button.tsx::cjk::cd947a045f14",
+        "file": "frontend/app/commontext/commontext-send-button.tsx",
+        "kind": "cjk",
+        "text": "[commontext] 新建 agent 发送失败",
+        "reason": "控制台诊断日志（[commontext] 前缀 console 日志，非 UI 文案）"
     },
     {
         "id": "frontend/app/element/block-editor/commands/slash.ts::cjk::4b5c94ac59de",
@@ -210,6 +245,90 @@
         "reason": "配置键名（必须与 settings.json json tag 完全一致，不可翻译）"
     },
     {
+        "id": "frontend/app/session-overview/overview-card-send-panel.tsx::cjk::0ae71858eba8",
+        "file": "frontend/app/session-overview/overview-card-send-panel.tsx",
+        "kind": "cjk",
+        "text": "[overview-card-send] 跳转终端失败",
+        "reason": "控制台诊断日志（[overview-card-send] 前缀 console 日志，非 UI 文案）"
+    },
+    {
+        "id": "frontend/app/session-overview/overview-card-send-panel.tsx::cjk::1d0ebd00138f",
+        "file": "frontend/app/session-overview/overview-card-send-panel.tsx",
+        "kind": "cjk",
+        "text": "[overview-card-send] 立即发送失败",
+        "reason": "控制台诊断日志（[overview-card-send] 前缀 console 日志，非 UI 文案）"
+    },
+    {
+        "id": "frontend/app/session-overview/overview-card-send-panel.tsx::cjk::a7c0c1caa7ef",
+        "file": "frontend/app/session-overview/overview-card-send-panel.tsx",
+        "kind": "cjk",
+        "text": "[overview-card-send] 存 CommonText 失败",
+        "reason": "控制台诊断日志（[overview-card-send] 前缀 console 日志，非 UI 文案）"
+    },
+    {
+        "id": "frontend/app/session-overview/overview-card-send-panel.tsx::cjk::bbe54592e6c6",
+        "file": "frontend/app/session-overview/overview-card-send-panel.tsx",
+        "kind": "cjk",
+        "text": "[overview-card-send] 复制诊断失败",
+        "reason": "控制台诊断日志（[overview-card-send] 前缀 console 日志，非 UI 文案）"
+    },
+    {
+        "id": "frontend/app/session-overview/overview-card-send-panel.tsx::cjk::c03ac2e606ec",
+        "file": "frontend/app/session-overview/overview-card-send-panel.tsx",
+        "kind": "cjk",
+        "text": "[overview-card-send] 查派发回执失败",
+        "reason": "控制台诊断日志（[overview-card-send] 前缀 console 日志，非 UI 文案）"
+    },
+    {
+        "id": "frontend/app/session-overview/overview-card-send-panel.tsx::cjk::e4f6caf51005",
+        "file": "frontend/app/session-overview/overview-card-send-panel.tsx",
+        "kind": "cjk",
+        "text": "[overview-card-send] 发送未完成",
+        "reason": "控制台诊断日志（[overview-card-send] 前缀 console 日志，非 UI 文案）"
+    },
+    {
+        "id": "frontend/app/session-overview/overview-card-send-panel.tsx::cjk::e74991f99614",
+        "file": "frontend/app/session-overview/overview-card-send-panel.tsx",
+        "kind": "cjk",
+        "text": "[overview-card-send] 继续等失败",
+        "reason": "控制台诊断日志（[overview-card-send] 前缀 console 日志，非 UI 文案）"
+    },
+    {
+        "id": "frontend/app/session-overview/overview-input-memory.ts::cjk::ca9a02e1b785",
+        "file": "frontend/app/session-overview/overview-input-memory.ts",
+        "kind": "cjk",
+        "text": "[overview-input-memory] 草稿超长截断",
+        "reason": "控制台诊断日志（[overview-input-memory] 前缀 console 日志，非 UI 文案）"
+    },
+    {
+        "id": "frontend/app/session-overview/session-overview.tsx::cjk::1ce197464df0",
+        "file": "frontend/app/session-overview/session-overview.tsx",
+        "kind": "cjk",
+        "text": "[overview-add-agent] 消息已放入输入框但未确认提交",
+        "reason": "控制台诊断日志（[overview-drag]/[overview-add-agent] 前缀 console 日志，非 UI 文案）"
+    },
+    {
+        "id": "frontend/app/session-overview/session-overview.tsx::cjk::34e40d7c78c1",
+        "file": "frontend/app/session-overview/session-overview.tsx",
+        "kind": "cjk",
+        "text": "[overview-drag] 移动块到 Tab 失败",
+        "reason": "控制台诊断日志（[overview-drag]/[overview-add-agent] 前缀 console 日志，非 UI 文案）"
+    },
+    {
+        "id": "frontend/app/session-overview/session-overview.tsx::cjk::e6e28e83dea9",
+        "file": "frontend/app/session-overview/session-overview.tsx",
+        "kind": "cjk",
+        "text": "[overview-add-agent] 首发消息投递失败",
+        "reason": "控制台诊断日志（[overview-drag]/[overview-add-agent] 前缀 console 日志，非 UI 文案）"
+    },
+    {
+        "id": "frontend/app/tab/tab-mode-picker.tsx::jsx-text::fe06eb6459c8",
+        "file": "frontend/app/tab/tab-mode-picker.tsx",
+        "kind": "jsx-text",
+        "text": "Tab",
+        "reason": "Tab 名称占位预览（产品术语，各语言通用不翻译）"
+    },
+    {
         "id": "frontend/app/view/hero/hero-create-wizard.tsx::jsx-text::57ccd51c3d08",
         "file": "frontend/app/view/hero/hero-create-wizard.tsx",
         "kind": "jsx-text",
@@ -224,6 +343,111 @@
         "reason": "隐藏的测量探针文本（table.probe 为 visibility:hidden，用来量列宽/行高；不是用户可见文案，翻译会改变测量基线）"
     },
     {
+        "id": "frontend/app/view/preview/folder-index/folder-index-model.ts::cjk::55c89d5c9e96",
+        "file": "frontend/app/view/preview/folder-index/folder-index-model.ts",
+        "kind": "cjk",
+        "text": "自定义徽标",
+        "reason": "index.md 装饰协议的内置状态词表/表头匹配键（解析用户 markdown 表格的数据契约，不随 UI locale；本地化决策归 11-24-idxbadges-decoration-protocol 任务）"
+    },
+    {
+        "id": "frontend/app/view/preview/folder-index/folder-index-model.ts::cjk::62e951a692ff",
+        "file": "frontend/app/view/preview/folder-index/folder-index-model.ts",
+        "kind": "cjk",
+        "text": "状态",
+        "reason": "index.md 装饰协议的内置状态词表/表头匹配键（解析用户 markdown 表格的数据契约，不随 UI locale；本地化决策归 11-24-idxbadges-decoration-protocol 任务）"
+    },
+    {
+        "id": "frontend/app/view/preview/folder-index/folder-index-model.ts::cjk::62e951a692ff",
+        "file": "frontend/app/view/preview/folder-index/folder-index-model.ts",
+        "kind": "cjk",
+        "text": "状态",
+        "reason": "index.md 装饰协议的内置状态词表/表头匹配键（解析用户 markdown 表格的数据契约，不随 UI locale；本地化决策归 11-24-idxbadges-decoration-protocol 任务）"
+    },
+    {
+        "id": "frontend/app/view/preview/folder-index/folder-index-model.ts::cjk::62e951a692ff",
+        "file": "frontend/app/view/preview/folder-index/folder-index-model.ts",
+        "kind": "cjk",
+        "text": "状态",
+        "reason": "index.md 装饰协议的内置状态词表/表头匹配键（解析用户 markdown 表格的数据契约，不随 UI locale；本地化决策归 11-24-idxbadges-decoration-protocol 任务）"
+    },
+    {
+        "id": "frontend/app/view/preview/folder-index/folder-index-model.ts::cjk::91e8917dcc37",
+        "file": "frontend/app/view/preview/folder-index/folder-index-model.ts",
+        "kind": "cjk",
+        "text": "还会改动，别当定稿引用",
+        "reason": "index.md 装饰协议的内置状态词表/表头匹配键（解析用户 markdown 表格的数据契约，不随 UI locale；本地化决策归 11-24-idxbadges-decoration-protocol 任务）"
+    },
+    {
+        "id": "frontend/app/view/preview/folder-index/folder-index-model.ts::cjk::c29ce2d6f782",
+        "file": "frontend/app/view/preview/folder-index/folder-index-model.ts",
+        "kind": "cjk",
+        "text": "徽标",
+        "reason": "index.md 装饰协议的内置状态词表/表头匹配键（解析用户 markdown 表格的数据契约，不随 UI locale；本地化决策归 11-24-idxbadges-decoration-protocol 任务）"
+    },
+    {
+        "id": "frontend/app/view/preview/folder-index/folder-index-model.ts::cjk::c2e9af08baa8",
+        "file": "frontend/app/view/preview/folder-index/folder-index-model.ts",
+        "kind": "cjk",
+        "text": "不允许修改",
+        "reason": "index.md 装饰协议的内置状态词表/表头匹配键（解析用户 markdown 表格的数据契约，不随 UI locale；本地化决策归 11-24-idxbadges-decoration-protocol 任务）"
+    },
+    {
+        "id": "frontend/app/view/preview/folder-index/folder-index-model.ts::cjk::fde2cb036bdc",
+        "file": "frontend/app/view/preview/folder-index/folder-index-model.ts",
+        "kind": "cjk",
+        "text": "历史资料，仅查阅",
+        "reason": "index.md 装饰协议的内置状态词表/表头匹配键（解析用户 markdown 表格的数据契约，不随 UI locale；本地化决策归 11-24-idxbadges-decoration-protocol 任务）"
+    },
+    {
+        "id": "frontend/app/view/preview/folder-index/folder-index-model.ts::cjk::fe2a2785bde2",
+        "file": "frontend/app/view/preview/folder-index/folder-index-model.ts",
+        "kind": "cjk",
+        "text": "已定稿，改动需走流程",
+        "reason": "index.md 装饰协议的内置状态词表/表头匹配键（解析用户 markdown 表格的数据契约，不随 UI locale；本地化决策归 11-24-idxbadges-decoration-protocol 任务）"
+    },
+    {
+        "id": "frontend/app/view/preview/folder-index/folder-index-worker.ts::cjk::08c85a0314c0",
+        "file": "frontend/app/view/preview/folder-index/folder-index-worker.ts",
+        "kind": "cjk",
+        "text": ": 返回值既无合法 status 也无 emoji",
+        "reason": "实验插件 folder-index 的诊断通道字符串（compileError/errorSample）与自包含 worker 源码模板（代码字符串，非 UI 渲染文案）"
+    },
+    {
+        "id": "frontend/app/view/preview/folder-index/folder-index-worker.ts::cjk::3ddb34721cbf",
+        "file": "frontend/app/view/preview/folder-index/folder-index-worker.ts",
+        "kind": "cjk",
+        "text": "脚本超时（>",
+        "reason": "实验插件 folder-index 的诊断通道字符串（compileError/errorSample）与自包含 worker 源码模板（代码字符串，非 UI 渲染文案）"
+    },
+    {
+        "id": "frontend/app/view/preview/folder-index/folder-index-worker.ts::cjk::41c05d73769e",
+        "file": "frontend/app/view/preview/folder-index/folder-index-worker.ts",
+        "kind": "cjk",
+        "text": "脚本未定义 decorate(entry) 函数",
+        "reason": "实验插件 folder-index 的诊断通道字符串（compileError/errorSample）与自包含 worker 源码模板（代码字符串，非 UI 渲染文案）"
+    },
+    {
+        "id": "frontend/app/view/preview/folder-index/folder-index-worker.ts::cjk::53bcc45791aa",
+        "file": "frontend/app/view/preview/folder-index/folder-index-worker.ts",
+        "kind": "cjk",
+        "text": "脚本编译失败：",
+        "reason": "实验插件 folder-index 的诊断通道字符串（compileError/errorSample）与自包含 worker 源码模板（代码字符串，非 UI 渲染文案）"
+    },
+    {
+        "id": "frontend/app/view/preview/folder-index/folder-index-worker.ts::cjk::60f3f1992c0a",
+        "file": "frontend/app/view/preview/folder-index/folder-index-worker.ts",
+        "kind": "cjk",
+        "text": "self.onmessage = function (e) { var code = e.data.code, entries = e.data.entries; var raws = [], errors = 0, errorSample",
+        "reason": "实验插件 folder-index 的诊断通道字符串（compileError/errorSample）与自包含 worker 源码模板（代码字符串，非 UI 渲染文案）"
+    },
+    {
+        "id": "frontend/app/view/preview/folder-index/folder-index-worker.ts::cjk::6d47980a91f7",
+        "file": "frontend/app/view/preview/folder-index/folder-index-worker.ts",
+        "kind": "cjk",
+        "text": "ms），脚本源降级",
+        "reason": "实验插件 folder-index 的诊断通道字符串（compileError/errorSample）与自包含 worker 源码模板（代码字符串，非 UI 渲染文案）"
+    },
+    {
         "id": "frontend/app/view/preview/preview-directory.tsx::jsx-text::b3ff6be8dd1b",
         "file": "frontend/app/view/preview/preview-directory.tsx",
         "kind": "jsx-text",
@@ -236,6 +460,13 @@
         "kind": "cjk",
         "text": "mmMMilliW中文字体0O1",
         "reason": "字体可用性探测用的哨兵字符串（canvas.measureText 的中英混排样本，用来判断自定义字体是否真的生效；不是 UI 文案，改动会让字体检测失真）"
+    },
+    {
+        "id": "frontend/app/view/term/term-wrapped-link-provider.ts::cjk::58aa01f2f5c9",
+        "file": "frontend/app/view/term/term-wrapped-link-provider.ts",
+        "kind": "cjk",
+        "text": "?)([㐀-鿿豈-﫿].*)$",
+        "reason": "正则字符类中的 CJK 码位范围（匹配规则，不是文案）"
     },
     {
         "id": "frontend/app/view/waveconfig/agentaccesssettings.tsx::jsx-text::174865fed087",

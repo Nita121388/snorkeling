@@ -11,6 +11,7 @@ import {
 } from "../frontend/util/endpoints";
 import { AuthKey, WaveAuthKeyEnv, refreshAuthKeyRequestInjection } from "./authkey";
 import { getForceQuit, getGlobalIsQuitting, getUserConfirmedQuit, setForceQuit, setUserConfirmedQuit } from "./emain-activity";
+import { tmew } from "./emain-i18n";
 import { getAllWaveWindows } from "./emain-window";
 import {
     getElectronAppResourcesPath,
@@ -111,10 +112,10 @@ function handleSrvExit() {
         void electron.dialog
             .showMessageBox({
                 type: "error",
-                title: "天波 (Snorkeling)",
-                message: "wavesrv 在短时间内异常退出多次，已停止自动恢复。",
-                detail: "可能原因：系统内存不足。请尝试：关闭部分常驻程序、增大页面文件或重启。",
-                buttons: ["退出"],
+                title: tmew("common:wavesrv.respawnLimit.title"),
+                message: tmew("common:wavesrv.respawnLimit.message"),
+                detail: tmew("common:wavesrv.respawnLimit.detail"),
+                buttons: [tmew("common:wavesrv.respawnLimit.quit")],
             })
             .then(() => {
                 setForceQuit(true);

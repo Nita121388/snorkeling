@@ -170,5 +170,13 @@
         "summaryDoneBody_other": "{{count}} 个 Agent 已完成。点击返回应用。",
         "summaryBlockedBody_one": "{{count}} 个 Agent 正在等待输入。点击切换到应用。",
         "summaryBlockedBody_other": "{{count}} 个 Agent 正在等待输入。点击切换到应用。"
+    },
+    "wavesrv": {
+        "respawnLimit": {
+            "title": "天波 (Snorkeling)",
+            "message": "wavesrv 在短时间内异常退出多次，已停止自动恢复。",
+            "detail": "可能原因：系统内存不足。请尝试：关闭部分常驻程序、增大页面文件或重启。",
+            "quit": "退出"
+        }
     }
 }

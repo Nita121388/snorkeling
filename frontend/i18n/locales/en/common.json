@@ -170,5 +170,13 @@
         "summaryDoneBody_other": "{{count}} agents finished. Click to return to the app.",
         "summaryBlockedBody_one": "{{count}} agent is waiting for input. Click to switch to the app.",
         "summaryBlockedBody_other": "{{count}} agents are waiting for input. Click to switch to the app."
+    },
+    "wavesrv": {
+        "respawnLimit": {
+            "title": "Snorkeling",
+            "message": "The backend (wavesrv) crashed repeatedly in a short time; automatic restart has stopped.",
+            "detail": "Likely cause: the system is low on memory. Try closing other running apps, increasing the page file / swap, or restarting.",
+            "quit": "Quit"
+        }
     }
 }

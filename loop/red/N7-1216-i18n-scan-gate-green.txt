@@ -1,0 +1,46 @@
+scan 范围: frontend/app, emain · 文件 665 个
+发现 97 条（allowlist 外 40 条）{"cjk":39,"jsx-text":1}
+  frontend/app/agent-status/agent-status-history-cache.ts:139 [cjk] agentstatushistory 取数失败（时间线退回 G2.1 两段）: %s
+  frontend/app/commontext/commontext-send-button.tsx:268 [cjk] [commontext] 消息已放入输入框但未确认提交
+  frontend/app/commontext/commontext-send-button.tsx:271 [cjk] [commontext] 发送失败
+  frontend/app/commontext/commontext-send-button.tsx:347 [cjk] [commontext] 新建 agent 消息已放入输入框但未确认提交
+  frontend/app/commontext/commontext-send-button.tsx:358 [cjk] [commontext] 新建 agent 发送失败
+  frontend/app/session-overview/overview-card-send-panel.tsx:246 [cjk] [overview-card-send] 发送未完成
+  frontend/app/session-overview/overview-card-send-panel.tsx:297 [cjk] [overview-card-send] 继续等失败
+  frontend/app/session-overview/overview-card-send-panel.tsx:342 [cjk] [overview-card-send] 查派发回执失败
+  frontend/app/session-overview/overview-card-send-panel.tsx:683 [cjk] [overview-card-send] 存 CommonText 失败
+  frontend/app/session-overview/overview-card-send-panel.tsx:716 [cjk] [overview-card-send] 跳转终端失败
+  frontend/app/session-overview/overview-card-send-panel.tsx:733 [cjk] [overview-card-send] 复制诊断失败
+  frontend/app/session-overview/overview-card-send-panel.tsx:749 [cjk] [overview-card-send] 立即发送失败
+  frontend/app/session-overview/overview-input-memory.ts:86 [cjk] [overview-input-memory] 草稿超长截断
+  frontend/app/session-overview/session-overview.tsx:2895 [cjk] [overview-drag] 移动块到 Tab 失败
+  frontend/app/session-overview/session-overview.tsx:3192 [cjk] [overview-add-agent] 消息已放入输入框但未确认提交
+  frontend/app/session-overview/session-overview.tsx:3195 [cjk] [overview-add-agent] 首发消息投递失败
+  frontend/app/tab/tab-mode-picker.tsx:108 [jsx-text] Tab
+  frontend/app/view/preview/folder-index/folder-index-model.ts:78 [cjk] 还会改动，别当定稿引用
+  frontend/app/view/preview/folder-index/folder-index-model.ts:79 [cjk] 已定稿，改动需走流程
+  frontend/app/view/preview/folder-index/folder-index-model.ts:80 [cjk] 不允许修改
+  frontend/app/view/preview/folder-index/folder-index-model.ts:81 [cjk] 历史资料，仅查阅
+  frontend/app/view/preview/folder-index/folder-index-model.ts:111 [cjk] 状态
+  frontend/app/view/preview/folder-index/folder-index-model.ts:111 [cjk] 徽标
+  frontend/app/view/preview/folder-index/folder-index-model.ts:158 [cjk] 状态
+  frontend/app/view/preview/folder-index/folder-index-model.ts:158 [cjk] 状态
+  frontend/app/view/preview/folder-index/folder-index-model.ts:209 [cjk] 自定义徽标
+  frontend/app/view/preview/folder-index/folder-index-worker.ts:38 [cjk] 脚本编译失败：
+  frontend/app/view/preview/folder-index/folder-index-worker.ts:41 [cjk] 脚本未定义 decorate(entry) 函数
+  frontend/app/view/preview/folder-index/folder-index-worker.ts:78 [cjk] : 返回值既无合法 status 也无 emoji
+  frontend/app/view/preview/folder-index/folder-index-worker.ts:92 [cjk] self.onmessage = function (e) { var code = e.data.code, entries = e.data.entries; var raws = [], err
+  frontend/app/view/preview/folder-index/folder-index-worker.ts:150 [cjk] 脚本超时（>
+  frontend/app/view/preview/folder-index/folder-index-worker.ts:150 [cjk] ms），脚本源降级
+  frontend/app/view/preview/preview-explorer.tsx:773 [cjk] 关闭索引徽标（实验）
+  frontend/app/view/preview/preview-explorer.tsx:773 [cjk] 开启索引徽标（实验）
+  frontend/app/view/term/agent-emoji-picker.tsx:229 [cjk] 推荐
+  frontend/app/view/term/term-wrapped-link-provider.ts:656 [cjk] ?)([㐀-鿿豈-﫿].*)$
+  emain/emain-wavesrv.ts:114 [cjk] 天波 (Snorkeling)
+  emain/emain-wavesrv.ts:115 [cjk] wavesrv 在短时间内异常退出多次，已停止自动恢复。
+  emain/emain-wavesrv.ts:116 [cjk] 可能原因：系统内存不足。请尝试：关闭部分常驻程序、增大页面文件或重启。
+  emain/emain-wavesrv.ts:117 [cjk] 退出
+# 红证：N7-1216-i18n-scan-gate-green — i18n 硬编码扫描闸门（改动前 HEAD 9991e218b）
+# 命令：node scripts/i18n/scan-hardcoded.mjs
+# 期望（改动后）：exit 0，allowlist 外 0 条（现状：exit 1，40 条 allowlist 外）
+# 追加：npm run i18n:check 的 scan 半段当前必红（INBOX 2026-11-23 既有红）

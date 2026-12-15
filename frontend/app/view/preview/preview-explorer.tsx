@@ -770,7 +770,9 @@ function PreviewExplorer({ model, rootPath }: PreviewExplorerProps) {
             menu.push(
                 { type: "separator" },
                 {
-                    label: idxBadgesEnabled ? "关闭索引徽标（实验）" : "开启索引徽标（实验）",
+                    label: idxBadgesEnabled
+                        ? i18n.t("preview:explorer.idxBadgesDisable")
+                        : i18n.t("preview:explorer.idxBadgesEnable"),
                     click: () => {
                         fireAndForget(() =>
                             env.rpc.SetMetaCommand(TabRpcClient, {

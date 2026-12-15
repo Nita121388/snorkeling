@@ -226,7 +226,7 @@ export function AgentEmojiPicker({
     const footer = (
         <div className="agent-emoji-picker-footer">
             {effectiveScope === "session" && sessionKey !== "" && recommendations != null && recommendations.length > 0 ? (
-                <div className="agent-emoji-recommend-row" role="group" aria-label="推荐">
+                <div className="agent-emoji-recommend-row" role="group" aria-label={t("term:agentEmoji.recommended")}>
                     {recommendations.map((rec) => (
                         <button
                             key={rec.emoji}
