@@ -1,0 +1,12 @@
+# 红证：N10-1216-sessiontagchips-static-span — 静态 chip 改 span 前置红（改动前 HEAD bde557a23）
+# 命令：npx vitest run frontend/app/view/aisessions/session-tag-chips.dom.test.tsx frontend/app/commontext/commontext-compose-modal.dom.test.tsx --reporter=dot
+# 期望（改动前）：4 红——静态 chip 仍渲染 button、吞父级 click、摘要断言 button 为 null；嵌套警告仍出现 1 次
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  frontend/app/commontext/commontext-compose-modal.dom.test.tsx > CommonTextComposeModal — detail properties fold > edits tags through the property row popover (add via create, remove via chip ×)
+AssertionError: expected null not to be null
+ FAIL  frontend/app/view/aisessions/session-tag-chips.dom.test.tsx > SessionTagChips 静态/可点/可删三态渲染 > 静态 chip 渲染 span（不产生 button，避免 button 嵌 button）
+AssertionError: expected [] to deeply equal [ 'SPAN', 'SPAN' ]
+ FAIL  frontend/app/view/aisessions/session-tag-chips.dom.test.tsx > SessionTagChips 静态/可点/可删三态渲染 > 静态 chip 不再吞父级 click（span 冒泡，disabled button 曾吞掉）
+ FAIL  frontend/app/view/aisessions/session-tag-chips.dom.test.tsx > SessionTagChips 静态/可点/可删三态渲染 > countMap 在静态 chip 上仍渲染计数
+ Test Files  2 failed (2)
+      Tests  4 failed | 29 passed (33)

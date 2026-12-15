@@ -475,8 +475,12 @@ describe("CommonTextComposeModal — detail properties fold", () => {
         const tagsSummary = document.querySelector('[data-commontext-properties-summary="tags"]');
         expect(tagsSummary!.textContent).toContain("urgent");
         expect(tagsSummary!.textContent).not.toContain("#");
-        // 样式与展开态统一：摘要里是同一个 SessionTagChips chip（button），不是 join 纯文本
-        expect(tagsSummary!.querySelector("button")).not.toBeNull();
+        // 样式与展开态统一：摘要里是同一个 SessionTagChips chip，不是 join 纯文本；
+        // 且静态 chip 必须是 span——它是 <button data-commontext-properties-toggle> 的子节点，
+        // button 嵌 button 是无效 DOM（N10-1216 修掉的回归）。
+        expect(tagsSummary!.querySelector("[data-tag-chip]")).not.toBeNull();
+        expect(tagsSummary!.querySelector("button")).toBeNull();
+        expect(document.querySelector("[data-commontext-properties-toggle] button")).toBeNull();
 
         // chip × 删除 → 结构化 tags 里被移除（正文全程不变）
         const removeBtn = document.querySelector(".ptag-chip-remove") as HTMLButtonElement;

@@ -39,32 +39,46 @@ function SessionTagChips({
                 const active = selected.has(tag);
                 const clickable = onClick != null;
                 const count = countMap?.get(tag.toLowerCase()) ?? countMap?.get(tag);
+                // 静态 chip（既不可点也不可删）渲染 <span>：<button disabled> 会 ① 在任何 button 祖先下
+                // 产生无效 DOM（<button> 嵌 <button>，如 CommonText 属性折叠摘要），② 吞掉父级的
+                // 整行 click。可交互 chip 仍走 button（键盘/读屏焦点语义不变）。
+                const interactive = clickable || removable;
+                const chipProps: Record<string, unknown> = {
+                    key: tag,
+                    "data-tag-chip": "",
+                    className: cn(
+                        "inline-flex max-w-full shrink-0 items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] leading-none",
+                        active ? "border-transparent bg-accent/10 text-accent" : "border-border bg-surface-soft text-secondary",
+                        clickable && "hover:bg-hover hover:text-primary",
+                        interactive && "cursor-pointer"
+                    ),
+                    title: `#${tag}`,
+                };
+                if (interactive) {
+                    return (
+                        <button
+                            type="button"
+                            {...(chipProps as any)}
+                            onClick={(event) => {
+                                event.stopPropagation();
+                                if (removable) {
+                                    onRemove?.(tag);
+                                } else {
+                                    onClick?.(tag);
+                                }
+                            }}
+                        >
+                            <span className="truncate">{tag}</span>
+                            {count != null ? <span className="text-[10px] opacity-70">{count}</span> : null}
+                            {removable ? <i className="fa-sharp fa-solid fa-xmark text-[9px] opacity-60" /> : null}
+                        </button>
+                    );
+                }
                 return (
-                    <button
-                        key={tag}
-                        type="button"
-                        className={cn(
-                            "inline-flex max-w-full shrink-0 items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] leading-none cursor-pointer",
-                            active
-                                ? "border-transparent bg-accent/10 text-accent"
-                                : "border-border bg-surface-soft text-secondary",
-                            clickable && "hover:bg-hover hover:text-primary"
-                        )}
-                        title={`#${tag}`}
-                        disabled={!clickable && !removable}
-                        onClick={(event) => {
-                            event.stopPropagation();
-                            if (removable) {
-                                onRemove?.(tag);
-                            } else {
-                                onClick?.(tag);
-                            }
-                        }}
-                    >
+                    <span {...(chipProps as any)}>
                         <span className="truncate">{tag}</span>
                         {count != null ? <span className="text-[10px] opacity-70">{count}</span> : null}
-                        {removable ? <i className="fa-sharp fa-solid fa-xmark text-[9px] opacity-60" /> : null}
-                    </button>
+                    </span>
                 );
             })}
         </div>
