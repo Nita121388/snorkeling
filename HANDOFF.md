@@ -1,5 +1,10 @@
 # HANDOFF — 接手必读（2026-12-16 更新）
 
+## 2026-12-16（凌晨）：工作接力第 8 轮 — Block 头部图标按钮 tooltip i18n 化（`.trellis/tasks/archive/2026-12/12-16-block-header-tooltip-i18n`，loop `N8c-1216-block-header-tooltip-i18n`）
+
+> 「确定性工作接力循环」第 8 轮（章程 `docs/project/work-relay-loop.md`，轮次日志 `docs/project/work-relay-log.md`）。`blockframe-header.tsx` 图标按钮 tooltip 9 处硬编码英文（More/Close/Split Horizontally/Vertically/Show in Tab/Add to Layout/Restore as Block/Merge into Previous Block/Close Preview/More (N hidden)）→ `block:headerMenu.*` 词条；zh 界面每个块头悬浮不再弹英文。en 词条逐字等于原字面量（en 观感零变化）；新增键 8 个（复用 showInTab/closePreview）。prove 5/5 绿：契约测试 5p / block+i18n 203p(28f) / parity diff 0 / scan exit 0 / tsc 62=62；GitNexus `showBlockContextMenu` LOW、`detect-changes` low（4 文件/10 符号/0 流程）。红证 `loop/red/N8-1216-block-header-tooltip-i18n.txt`（旧实现 4 红）。commit `1672f207f`。G7 真机留 nita：zh locale 下悬浮任意 Block 头看 More/Close/Split 等中文 tooltip；en locale 逐字不变。
+
+
 ## 2026-12-16（凌晨）：工作接力第 7 轮 — i18n 硬编码扫描闸门由红转绿（`.trellis/tasks/archive/2026-12/12-16-i18n-scan-gate-green`，loop `N7-1216-i18n-scan-gate-green`）
 
 > 「确定性工作接力循环」第 7 轮（章程 `docs/project/work-relay-loop.md`，轮次日志 `docs/project/work-relay-log.md`）。收掉 `loop/INBOX.md` 2026-11-23 记录的既有红：`npm run i18n:check` 的 scan 半段一直 exit 1。

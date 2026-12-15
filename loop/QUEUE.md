@@ -2,7 +2,7 @@
 
 # QUEUE
 
-> 生成于 2026-12-15T18:54:36Z · 真相源 `loop/queue.json`（人/看板经 `bin/queue.mjs` 写）
+> 生成于 2026-12-15T19:33:11Z · 真相源 `loop/queue.json`（人/看板经 `bin/queue.mjs` 写）
 
 | 包 | 优先级 | 类型 | 门 | 门状态 | 运行 | 说明 |
 |---|---|---|---|---|---|---|
@@ -63,6 +63,7 @@
 | `N-1215-preview-image-notfound-and-read-perf` | P1 | bug | 1/1 | clear | green | 修复不存在图片预览静默黑屏、消除图片/流媒体冗余 FileReadCommand、补齐图片视口自适应 |
 | `N-1215-preview-remote-reconnect-load-error` | P1 | bug | 1/1 | clear | green | Fix Preview remote reconnect stuck on Load Error: undefined |
 | `N2-1216-modal-nested-shell-order` | P1 | bug | 1/1 | clear | green | Modal 嵌套弹窗 Esc 栈顺序：渲染序仲裁（修详情弹窗内嵌批注编辑器 Esc 失效/越级） |
+| `N8c-1216-block-header-tooltip-i18n` | P1 | bug | 1/1 | clear | green | Block 头部图标按钮 tooltip i18n 化（9 处硬编码英文，zh 界面弹英文 tooltip） |
 | `F-1107-commontext-sync-meta` | P1 | feature | 0/3 | blocked:g1 | idle | 需求（G1）：unsigned |
 | `F-1109-commontext-sync-watermark` | P1 | arch | 3/4 | blocked:g6 | green | 方案（G6）：expired |
 | `F-1111-agent-property-scope` | P1 | feature | 3/3 | clear | released | Agent 卡片属性：范围三选一 + 表单美化 + 外部操作支持 |

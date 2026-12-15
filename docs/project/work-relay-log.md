@@ -120,3 +120,17 @@
   1. **folder-index 词表本地化**（`STATUS_DEF` 四态 desc 与表头匹配键仍是中文）：本地化不是纯换文案——`状态/徽标` 是解析用户 `index.md` 表格的匹配键，改 locale 会破坏解析；需 `11-24-idxbadges-decoration-protocol`（in_progress）先定词表协议。已 allowlist 并写明 reason。
   2. **emain 其它中文残留**：本轮只扫 `frontend/app`+`emain`，`emain` 内现已 0 条；但 `cmd/`（Go CLI 输出）与 `scripts/` 未在闸门范围，属独立专项（Go CLI 输出本地化需要另一套基建），不属前端。
   3. **console 诊断日志 16 条永久中文**：若要英文化需改日志文案基础设施（locale 与日志时机不同源），收益低；若要治，更好的做法是给 console 日志加 `[tag]` 前缀规范而不是翻译。
+
+## 第 8 轮 · 2026-12-16（凌晨）
+
+- **选中项**：Block 头部图标按钮 tooltip i18n 化——`frontend/app/block/blockframe-header.tsx` 的 9 处 `title` 硬编码英文（`Split Horizontally` / `Split Vertically` / `More` / `Show in Tab` / `Add to Layout` / `Restore as Block` / `Merge into Previous Block` / `Close Preview` / `Close`，另加溢出态 `More (N hidden)` 插值），zh 界面每个 Block 头部悬浮都弹英文。Trellis `12-16-block-header-tooltip-i18n`（已归档），loop `N8c-1216-block-header-tooltip-i18n`（G2 红证门 clear，prove 5/5 绿；简式建包 N8 与判据 stdout 不匹配的 N8b 两次 drop 留档，见 items/archive/2026-12/）。
+- **理由（为什么有把握）**：① 换面要求——前 7 轮覆盖 Modal/Preview×2/CommonText/agent-status/i18n 闸门，本轮换到 **Block 头部**这一最常用面；② 同文件块右键菜单（`i18n.t("block:headerMenu.*")`，line 110–160）与相邻 tooltip（`t("block:headerMenu.collapseToTab")`）早已 i18n，唯独图标按钮 title 漏掉——属承诺与实现不一致而非口味问题；③ 红证先行（git stash 冻结实现后契约测试 4 红 1 绿，`loop/red/N8-1216-block-header-tooltip-i18n.txt`）；④ GitNexus `impact showBlockContextMenu` = LOW（5 上游）、`detect-changes` = low（4 文件/10 符号/0 流程）；⑤ 改动纯文案来源替换，click/禁用/zone 逻辑零变化。
+- **类型**：前端直接改（i18n 缺陷修复）。
+- **改动文件**：`frontend/app/block/blockframe-header.tsx`（9 处 title → `t("block:headerMenu.*")`；`moreHidden` 用 `i18n.t(key, { count })`，因 typed-i18next 的 `t` 插值重载在此场景不收窄，全仓既有写法即 `i18n.t` 带插值）、`frontend/i18n/locales/{en,zh}/block.json`（headerMenu +8 键；en 逐字等于原字面量，zh：水平拆分/垂直拆分/更多/更多（N 个已隐藏）/添加到布局/还原为 Block/并入上一个 Block/关闭；复用 showInTab/closePreview 不重复造）、`frontend/i18n/block-header-tooltip-i18n.test.ts`（新契约测试 5 条：源码无 7 处英文字面量 + more/moreHidden 走键 + en 逐字保契约 + zh 非空且 en 无 CJK + en/zh 键集一致）。
+- **验证数字**：prove 5/5 绿——契约测试 **5 passed**、`frontend/app/block` + `frontend/i18n` **203 passed (28 files)**、`check-parity.mjs` **diff: 0**、`scan-hardcoded.mjs` **exit 0**（不新增发现）、tsc **62 = 基线 62**。
+- **commit**：`1672f207f`（fix）+ 归档/渲染系列（见 `git log`）。
+- **留 nita（G7 真机）**：zh locale（`ui:locale=zh`）下 ① 悬浮任意 Block 头看「更多 / 关闭 / 水平拆分」等中文 tooltip ② 终端块看「水平拆分 / 垂直拆分」 ③ 块头折叠组看「还原为 Block / 并入上一个 Block」；en locale 下逐字与原先一致（含 `More (3 hidden)` 计数）。
+- **下轮线索**（看到没做，附原因）：
+  1. **`blockframe-header.tsx` 之外的英文 title 孤岛**：本轮只收了 Block 头这一个文件；`frontend/app/block/` 其它组件（block-sidebar / connectionbutton / durable-session-flyover）与 `frontend/app/tab/` 少量 `title: "..."` 英文仍存（quick grep 可见），但需要逐个确认是否用户可见（有的是 aria/debug 用途），避免一刀切——值得单独一轮先盘点再批量收。
+  2. **typed-i18next `t` 插值重载不可用的根因**：`t("ns:key", { count })` 在 useTranslation 返回的 t 上报 TS2345（本轮绕开用 `i18n.t`），疑是 i18next v23 TFunction 泛型默认 ns 推断问题；修好可让带插值调用统一走 `t`，属测试/类型基建专项，本轮不动。
+  3. 第 6 棒线索 1 仍未做：`initGlobalAtoms` jsdom 噪音（单跑 commontext DOM 测试刷 84 行 stderr，修法 = 共享测试器具 stub `window.api` 5–6 个方法）——纯测试基建但每轮都在污染证明输出，值得下一轮做掉。

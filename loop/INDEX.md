@@ -2,7 +2,7 @@
 
 # 工作项索引
 
-> 生成于 2026-12-15T18:54:36Z · 真相源 `loop/items/*.md`（人写）+ `loop/gates.json`（机器写）
+> 生成于 2026-12-15T19:33:11Z · 真相源 `loop/items/*.md`（人写）+ `loop/gates.json`（机器写）
 
 ## P0（18）
 
@@ -25,7 +25,7 @@
 - [ ] `N-1212-wsh-remote-install-fix` — 修复远程 wsh 每次触发重装与升级慢（Windows gzip 脚本语法错 / PS 5.1 stderr 误杀 / POSIX 升级 gzip & 共享缓存 / 去冗余 SSH 探测 / 消 3s 盲等 / WSL & 路径补齐） · bug · self · 门已清
 - [x] `N-1109-agent-chip-conditional-hook` — Agent 状态 chip 条件调用 hook 导致整窗白屏（React #310） · bug · self · 门已清
 
-## P1（90）
+## P1（91）
 
 - [ ] `F-1211-turn-duration-legibility-v2` — 轮内时长段条不可读：同色相低透明度 + 4px 高度 → 分色 / 加高 / 段级 title · bug · self · 门已清
 - [ ] `F-1210-aisessions-turn-duration-v2` — AI 会话详情：轮内运行时长段 think/tool/reply/idle + 头部时长三元组 · feature · self · 门已清
@@ -66,6 +66,7 @@
 - [ ] `N-1215-preview-image-notfound-and-read-perf` — 修复不存在图片预览静默黑屏、消除图片/流媒体冗余 FileReadCommand、补齐图片视口自适应 · bug · self · 门已清
 - [ ] `N-1215-preview-remote-reconnect-load-error` — Fix Preview remote reconnect stuck on Load Error: undefined · bug · self · 门已清
 - [ ] `N2-1216-modal-nested-shell-order` — Modal 嵌套弹窗 Esc 栈顺序：渲染序仲裁（修详情弹窗内嵌批注编辑器 Esc 失效/越级） · bug · self · 门已清
+- [ ] `N8c-1216-block-header-tooltip-i18n` — Block 头部图标按钮 tooltip i18n 化（9 处硬编码英文，zh 界面弹英文 tooltip） · bug · self · 门已清
 - [ ] `F-1107-commontext-sync-meta` — Common Text 同步元数据：createdBy/origin/rev/deletedat + 迁移 + 过滤 · feature · self · 需求（G1）待办
 - [ ] `F-1109-commontext-sync-watermark` — Common Text 条目级同步水位：区分已同步/待上传 + 增量推送 + 墓碑 · arch · self · 方案（G6）待办
 - [x] `F-1111-agent-property-scope` — Agent 卡片属性：范围三选一 + 表单美化 + 外部操作支持 · feature · self · 门已清
