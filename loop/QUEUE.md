@@ -2,7 +2,7 @@
 
 # QUEUE
 
-> 生成于 2026-12-15T16:35:37Z · 真相源 `loop/queue.json`（人/看板经 `bin/queue.mjs` 写）
+> 生成于 2026-12-15T17:10:13Z · 真相源 `loop/queue.json`（人/看板经 `bin/queue.mjs` 写）
 
 | 包 | 优先级 | 类型 | 门 | 门状态 | 运行 | 说明 |
 |---|---|---|---|---|---|---|
@@ -163,6 +163,7 @@
 | `N-1208-tab-fit-height` | P2 | bug | 1/1 | clear | released | Tab 收口：宽度按名字实测 + 药丸/图标统一 24px 高 |
 | `N-1212-harness-matrix` | P2 | arch | 0/4 | blocked:g1 | green | 需求（G1）：unsigned |
 | `N-1212-queue-msg-edit` | P2 | feature | 0/3 | blocked:g1 | green | 需求（G1）：unsigned |
+| `N3-1216-preview-error-i18n` | P2 | bug | 1/1 | clear | green | Preview 专视图错误文案 i18n 化（getSpecializedView 9 处硬编码英文 → preview:loadError.*） |
 | `F-1109-agent-block-launch` | P2 | feature | 0/3 | blocked:g1 | idle | 需求（G1）：unsigned |
 | `F-1118-agent-block-send` | P2 | feature | 0/3 | blocked:g1 | idle | 需求（G1）：unsigned |
 | `N-1119-emoji-p0` | P2 | arch | 1/4 | blocked:g2 | idle | 器具（G2）：no-red-proof |

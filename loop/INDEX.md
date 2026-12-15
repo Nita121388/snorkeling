@@ -2,7 +2,7 @@
 
 # 工作项索引
 
-> 生成于 2026-12-15T16:35:37Z · 真相源 `loop/items/*.md`（人写）+ `loop/gates.json`（机器写）
+> 生成于 2026-12-15T17:10:13Z · 真相源 `loop/items/*.md`（人写）+ `loop/gates.json`（机器写）
 
 ## P0（18）
 
@@ -118,7 +118,7 @@
 - [ ] `N-1119-scheduled-task-agent` — 定时任务 agent 化：CLI/MCP 创建 + headless/建块双模式 + 启动补跑 · feature · self · 合规（G5）待办
 - [x] `F-1113-persona-create-ui-r2` — A2 创建向导：两步向导 + 三入口 + 同源文件树预览 · feature · self · 门已清
 
-## P2（52）
+## P2（53）
 
 - [x] `N-1105-queue-failopen` — queue.json 解析失败不再静默清空（回退 last-good 快照） · bug · internal · 门已清
 - [x] `N-1106-agent-tag-catalog` — Agent 卡片标签候选：全局清单 + 计数 · feature · self · 门已清
@@ -169,6 +169,7 @@
 - [x] `N-1208-tab-fit-height` — Tab 收口：宽度按名字实测 + 药丸/图标统一 24px 高 · bug · self · 门已清
 - [ ] `N-1212-harness-matrix` — 2026-12-12 【新任务】识别「卡住的主会话」并明确暴露：三类=S1 长跑不停（命令一直跑）/S2 意外闪退（进程没了状态残留 working）/S3 报错终止（本轮以 error 结束）；只看主会话，子代理单列。现状仅有 stale 看门狗（agent-status-derive.ts: AgentThinkStale=2min / AgentStale=5min），S2/S3 基本无判定，且 session list --json 无时间戳。要求先出 D1 判定规则表（信号/判据/阈值/误判边界/证据字段，三类互斥归并）汇报后再做 D2 实现（可查询原语+chip 区分+阈值集中可配）。任务书：E:/primary/heros/task-dispatcher/work/tasks/snorkeling-stuck-session-detect.md @任务调度 Hero（task-dispatcher 会话 26a68e13） · arch · self · 需求（G1）待办
 - [ ] `N-1212-queue-msg-edit` — 2026-12-12 agent GUI harness 似乎只支持 pi，且 pi 侧不支持队列编辑、投递语义理解不准、无状态显示；请给出 harness 支持矩阵（投递/队列编辑/状态显示/打断），状态建议统一跨 harness 状态机。详见 problem-ledger P4 @任务调度 Hero（task-dispatcher 会话 26a68e13） · feature · self · 需求（G1）待办
+- [ ] `N3-1216-preview-error-i18n` — Preview 专视图错误文案 i18n 化（getSpecializedView 9 处硬编码英文 → preview:loadError.*） · bug · self · 门已清
 - [ ] `F-1109-agent-block-launch` — Agent Block 程序化创建：wsh agent launch + MCP 工具 · feature · internal · 需求（G1）待办
 - [ ] `F-1118-agent-block-send` — Agent Block 发送文本：wsh agent send + launch --send + TUI 就绪判定 · feature · internal · 需求（G1）待办
 - [ ] `N-1119-emoji-p0` — Emoji 偏好 P0：后端地基（NormalizeEmoji + 两表 + 偏好 UPSERT + 推荐器纯函数） · arch · self · 器具（G2）待办
