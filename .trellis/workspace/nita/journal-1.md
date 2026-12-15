@@ -561,3 +561,11 @@ emain-window 12 全绿；真机探针 6/6 PASS（弹窗开着时新建 Tab 生�
   - 6 个 S1 阻断包 release 收口 → `queue blockers` 放行（0 未关闭 S0/S1）。
 - 剩余 blocked 结构：21 blocked（9 human-gate / 2 g3+g4 重设计需原型 / 其余缺 g2 红证或 Windows 大库机专用），
   0 running / 0 red；pendingRedProof 11 多为已完结历史包的历史字段。
+
+## 2026-12-15 确定性工作接力循环（编排章程入库）
+
+- 用户发起「确定性工作接力任务」：每轮派 1 个资深全栈+产品设计子 agent 自主找一件有把握（≥50%）的事，走 Trellis + loop 记录，只落地一项，验证后 commit + push；下一棒接着来，循环直到用户叫停。主会话只编排、不做阻塞耗时操作。
+- 落地约束：前端且高把握 → 直接改；核心部分优化 → 只落 HTML 原型（design/prototypes/）；非前端 bug 有机器判据 → 可直接修；禁止无意义改动。
+- 发现渠道不限于前端代码审查：可写测试/补测试、跑真机测试/验证脚本、跑性能测试测量来发现问题。
+- 模型偏好：子 agent 优先 `cc-switch-open-code-go/deepseek-v4.1-flash`（已在 ~/.pi/agent/models.json 的 cc-switch-open-code-go 补登记 deepseek-v4.1-flash，备份 models.json.bak-add-v41flash）；回退 deepseek/deepseek-v4.1-flash。
+- 章程已入库：`docs/project/work-relay-loop.md`（commit 3215e0443）；轮次记录写 `docs/project/work-relay-log.md` + HANDOFF.md 顶部。第 1 棒子 agent 后台运行中（run 9d71d14b）。
