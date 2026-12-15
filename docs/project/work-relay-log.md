@@ -27,3 +27,18 @@
   1. `12-15-preview-remote-reconnect-load-error`（Preview 远程重连卡 Load Error: undefined）仍是 planning，根因排查需要真机复现，夜班不起 Electron 做不了，留给有真机窗口的班次。
   2. `keymodel.ts` 的全局 Escape 链很长（cancelTopModal → deactivateSearch → …），本次只插入了放行分支；「Esc 在终端/编辑器焦点下的分发顺序」值得单独一轮用测试刻画现状再动。
   3. `detect-changes` 对 `registerGlobalKeys` 影响了 10 条流程——后续若再动 keymodel，先跑 `impact registerGlobalKeys`。
+
+
+## 第 2 轮 · 2026-12-15（深夜）
+
+- **选中项**：Modal 嵌套弹窗 Esc 栈顺序：渲染序仲裁（修详情弹窗内嵌批注编辑器 Esc 失效/越级）。Trellis `12-16-modal-nested-shell-order`，loop `N2-1216-modal-nested-shell-order`（G2 红证门 clear，prove:ok 3/3）。
+- **理由（为什么有把握）**：这是第 1 轮自己留下的 G7 场景③的 DOM 级残留——测试先行拿红证（改动前 2 红：内层 Modal 按 Esc 0 调用）；两处根因都可在 jsdom 判定（effect 子先于父 → 内层先入栈被压底；`ModalStackManagedContext` 沿树向下传播 → 内层也读到 stackManaged=true）。
+- **类型**：前端直接改（上一轮交付的 bug 修复）。
+- **改动文件**：`frontend/app/modals/modal-open-registry.ts`（挂载栈 seq 化：`allocateModalShellSeq` 渲染期取号，`topModalShell` 取 seq 最大者）、`frontend/app/modals/modal.tsx`（渲染期惰性取 seq + stackManaged 壳的 children 重置上下文 + 死分支清理）、`frontend/app/modals/modal.dom.test.tsx`（+2 嵌套用例）。
+- **验证数字**：`modal.dom.test.tsx` 17 passed (17)；`frontend/app/modals` 121 passed (121)（15 files）；tsc 62 = 基线 62；GitNexus detect-changes 5 文件/11 符号/4 流程（medium）。
+- **commit**：见 `git log` `fix(modals): Modal 嵌套弹窗 Esc 栈顺序改渲染序仲裁…`。
+- **留 nita（G7 真机）**：会话详情弹窗打开批注编辑器 → Esc 只关批注编辑器（第 1 轮场景③，本修复后 DOM 判定链路闭环）。
+- **下轮线索**（看到没做，附原因）：
+  1. `keymodel.ts` 全局 Escape 链仍是「topShell.stackManaged → cancelTopModal」的单点假设；若未来出现「栈弹窗内嵌栈弹窗」之外的第三条叠放路径（如 Popover 内开 Modal），需要再扩一节数判据，本轮未动（避免无场景的预防性改动）。
+  2. `12-15-preview-remote-reconnect-load-error` 仍 planning：需要真机复现远程断连，夜间不起 Electron，留给有真机窗口的班次。
+  3. `modal.dom.test.tsx` 的 Esc 用例都在 `document` 上派发 keydown；真实焦点在弹窗内 input 时的事件路径（React 合成事件 vs 原生 document 监听）靠「preventDefault 短路」保障，值得单独一轮用聚焦场景测试刻画。

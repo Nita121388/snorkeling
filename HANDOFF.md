@@ -1,5 +1,14 @@
 # HANDOFF — 接手必读（2026-12-15 更新）
 
+## 2026-12-15（深夜）：工作接力第 2 轮 — Modal 嵌套弹窗 Esc 栈顺序（`.trellis/tasks/12-16-modal-nested-shell-order`，loop `N2-1216-modal-nested-shell-order`）
+
+> 「确定性工作接力循环」第 2 轮（章程 `docs/project/work-relay-loop.md`，轮次日志 `docs/project/work-relay-log.md`）。修上一轮 `e59a85837` 的遗留缺口。
+
+- **改了什么**：上一轮挂载栈按 effect 执行顺序判顶层，但 React effect 是**子先于父**——组件树内嵌套的弹窗（`AISessionDetailModal` 栈弹窗的 children 里渲染批注编辑器 `<Modal>`，即上一轮 G7 场景③）把内层登记在栈底，Esc 对内层无反应，keymodel 还会越级关掉外层详情弹窗；且 `ModalStackManagedContext` 沿树向下传播，内层也读到 `stackManaged=true`，双路径都不接管。修复：① 挂载栈改按**首次渲染序（seq 单调递增）**判顶层（渲染序 = 视觉叠放序，兄弟树语义不变）；② stackManaged 只标记壳本身，壳的 children 重新提供 `value=false`（栈弹窗内容里再开的弹窗按直接渲染处理）；③ 顺带清掉 `handle.close == null` 死分支（改为外壳判 `onCloseRef.current == null`，onboarding 等 Esc 到此为止的语义保持）。
+- **判据数字**：`modal.dom.test.tsx` **17 passed (17)**（新增嵌套 2 条，改动前红证 `loop/red/N2-1216-modal-nested-shell-order.txt` 2 红）；`frontend/app/modals` **121 passed (121)**（15 files）；tsc **62 = 基线 62**；GitNexus `detect-changes`：5 文件 / 11 符号 / 4 流程（medium）。
+- **留 nita（G7 真机，沿用上一轮场景③）**：会话详情弹窗打开批注编辑器 → Esc 只关批注编辑器、不关详情弹窗。
+
+
 ## 2026-12-15（深夜）：工作接力第 1 轮 — Modal 壳统一 Esc 关闭（`.trellis/tasks/archive/2026-12/12-15-modal-shell-escape-close`，loop `N-1215-modal-shell-escape-close`）
 
 > 「确定性工作接力循环」第 1 轮（章程 `docs/project/work-relay-loop.md`，轮次日志 `docs/project/work-relay-log.md`）。第 1 棒超时被杀，本棒接手收尾同一选题。

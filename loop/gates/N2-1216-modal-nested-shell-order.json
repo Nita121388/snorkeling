@@ -1,0 +1,6 @@
+{
+  "g2": {
+    "redProof": "npx vitest run frontend/app/modals/modal.dom.test.tsx → 旧实现 2 红（嵌套两层内层 Esc 0 调用/stackManaged 外层内嵌内层 Esc 0 调用），全文 loop/red/N2-1216-modal-nested-shell-order.txt @ 79e01b9f6",
+    "at": "2026-12-15T16:28:49Z"
+  }
+}

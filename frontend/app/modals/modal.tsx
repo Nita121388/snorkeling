@@ -20,7 +20,7 @@
 // Modal 已并入本文件并删除（它的 .Content/.Footer 全仓 0 使用）。
 // element/modal.tsx 是独立死代码，已删除。
 //
-// Esc：由本壳统一收口（`modal-open-registry` 的挂载栈 = 叠放顺序），只关最顶层那一个。
+// Esc：由本壳统一收口（`modal-open-registry` 的挂载栈，叠放序 = 首次渲染序），只关最顶层那一个。
 // 以前 Esc 只走 keymodel 的 `modalsModel.cancelTopModal()`——那只认 modalsModel 栈，
 // 40+ 个直接渲染的 `<Modal onClose>`（Overview 新建 Agent / 批注编辑器 / 备份恢复…）
 // 按 Esc 什么都不做，而它们的 ✕ tooltip 一直写着「关闭 (ESC)」。
@@ -30,7 +30,13 @@ import { cn } from "@/util/util";
 import { createContext, forwardRef, useContext, useEffect, useId, useRef } from "react";
 import ReactDOM from "react-dom";
 import { useTranslation } from "react-i18next";
-import { registerModalShell, topModalShell, unregisterModalShell, useModalOpenSource } from "./modal-open-registry";
+import {
+    allocateModalShellSeq,
+    registerModalShell,
+    topModalShell,
+    unregisterModalShell,
+    useModalOpenSource,
+} from "./modal-open-registry";
 
 import "./modal.scss";
 
@@ -107,6 +113,13 @@ const Modal = forwardRef<HTMLDivElement, ModalProps>(
         // 背后的终端块并被写进 shell（任务 11-23-commontext-modal-focus）。
         useModalOpenSource(true, "shell");
         const stackManaged = useContext(ModalStackManagedContext);
+        // 叠放序号：首次渲染时分配一次，重渲染复用。用渲染序而不是 effect 序登记——
+        // React 的 effect 是「子先于父」，嵌套弹窗的内层会先登记，若按登记顺序判顶层，
+        // 外层反而成了栈顶（详情弹窗内嵌批注编辑器时 Esc 对批注编辑器无反应）。
+        const shellSeqRef = useRef<number | null>(null);
+        if (shellSeqRef.current == null) {
+            shellSeqRef.current = allocateModalShellSeq();
+        }
         // onClose 每次渲染都可能是新函数；用 ref 读最新值，挂载栈只登记一次（登记顺序 = 叠放顺序）。
         const onCloseRef = useRef(onClose);
         onCloseRef.current = onClose;
@@ -114,7 +127,7 @@ const Modal = forwardRef<HTMLDivElement, ModalProps>(
         // 内层控件（editable-title / tag-editor / CommonText compose 等）用 preventDefault/
         // stopPropagation 抢 Esc 时，这里看到的是默认已阻止 / 事件没到 document，不会重复关。
         useEffect(() => {
-            const handle = registerModalShell(`modal:${reactId}`, stackManaged);
+            const handle = registerModalShell(`modal:${reactId}`, stackManaged, shellSeqRef.current!);
             handle.close = () => onCloseRef.current?.();
             const onKeyDown = (event: KeyboardEvent) => {
                 if (event.key !== "Escape" || event.defaultPrevented) {
@@ -123,8 +136,8 @@ const Modal = forwardRef<HTMLDivElement, ModalProps>(
                 if (handle.stackManaged || topModalShell() !== handle) {
                     return;
                 }
-                // 栈顶没有 onClose（onboarding 等）就什么都不做：不越过它去关底下的弹窗。
-                if (handle.close == null) {
+                // 没有 onClose 的弹窗（onboarding 等）就什么都不做：不越过它去关底下的弹窗。
+                if (onCloseRef.current == null) {
                     return;
                 }
                 event.preventDefault();
@@ -133,7 +146,6 @@ const Modal = forwardRef<HTMLDivElement, ModalProps>(
             document.addEventListener("keydown", onKeyDown);
             return () => {
                 document.removeEventListener("keydown", onKeyDown);
-                handle.close = null;
                 unregisterModalShell(handle.key);
             };
         }, [reactId, stackManaged]);
@@ -197,7 +209,18 @@ const Modal = forwardRef<HTMLDivElement, ModalProps>(
                         </Button>
                     ) : null}
                     <div className="content-wrapper">
-                        <div className="modal-content">{children}</div>
+                        {/*
+                         * stackManaged 只标记「本壳由 ModalsRenderer 从 modalsModel 栈渲染」，不能沿树向下传——
+                         * 栈弹窗的内容里再开直接渲染的弹窗（详情弹窗↔批注编辑器）时，内层必须按
+                         * 直接渲染弹窗处理（stackManaged=false），否则外壳不接管它的 Esc。
+                         */}
+                        <div className="modal-content">
+                            {stackManaged ? (
+                                <ModalStackManagedContext.Provider value={false}>{children}</ModalStackManagedContext.Provider>
+                            ) : (
+                                children
+                            )}
+                        </div>
                     </div>
                     {renderFooter() ? (
                         <footer className="modal-footer">

@@ -281,6 +281,64 @@ describe("Modal shell Esc close (顶层仲裁)", () => {
         expect(below).not.toHaveBeenCalled();
     });
 
+
+    it("组件树内嵌套的两层直接渲染 Modal：内层在上，Esc 只关内层（渲染序 ≠ effect 序）", () => {
+        const outerClose = vi.fn();
+        const innerClose = vi.fn();
+        const el = document.createElement("div");
+        document.body.appendChild(el);
+        const r = createRoot(el);
+        act(() => {
+            r.render(
+                <Modal title="outer" onClose={outerClose}>
+                    <Modal title="inner" onClose={innerClose}>
+                        <div data-testid="inner-body">inner</div>
+                    </Modal>
+                </Modal>
+            );
+        });
+        roots.push({ root: r, container: el });
+
+        pressEscape();
+        expect(innerClose).toHaveBeenCalledTimes(1);
+        expect(outerClose).not.toHaveBeenCalled();
+
+        // 内层关掉后（重渲染去掉内层），Esc 才轮到外层。
+        act(() => {
+            r.render(
+                <Modal title="outer" onClose={outerClose}>
+                    <div>outer body</div>
+                </Modal>
+            );
+        });
+        pressEscape();
+        expect(outerClose).toHaveBeenCalledTimes(1);
+    });
+
+    it("栈弹窗（stackManaged）内嵌直接渲染的弹窗（详情弹窗↔批注编辑器）：Esc 关内层，不越级关外层", () => {
+        const outerClose = vi.fn();
+        const innerClose = vi.fn();
+        const el = document.createElement("div");
+        document.body.appendChild(el);
+        const r = createRoot(el);
+        act(() => {
+            r.render(
+                <ModalStackManagedContext.Provider value={true}>
+                    <Modal title="detail" onClose={outerClose}>
+                        <Modal title="annotation" onClose={innerClose}>
+                            <div data-testid="annotation-body">annotation</div>
+                        </Modal>
+                    </Modal>
+                </ModalStackManagedContext.Provider>
+            );
+        });
+        roots.push({ root: r, container: el });
+
+        pressEscape();
+        expect(innerClose).toHaveBeenCalledTimes(1);
+        expect(outerClose).not.toHaveBeenCalled();
+    });
+
     it("modalsModel 栈里的弹窗（stackManaged）外壳不抢 Esc：留给 keymodel 的 cancelTopModal", () => {
         const onClose = vi.fn();
         mountModal({ title: "stack", onClose }, true);

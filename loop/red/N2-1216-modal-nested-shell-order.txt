@@ -1,0 +1,3 @@
+# 红证：N2-1216-modal-nested-shell-order — 组件树内嵌套 Modal 的栈顺序（改动前 HEAD 79e01b9f6）
+# 命令：npx vitest run frontend/app/modals/modal.dom.test.tsx --reporter=basic
+# 期望：新增 2 条嵌套用例在旧实现上红（内层 Modal 按 Esc 无反应：effect 子先于父，内层先登记被压到栈底）

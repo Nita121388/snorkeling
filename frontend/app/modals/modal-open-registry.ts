@@ -77,25 +77,38 @@ export function modalOpenSourceKeys(): string[] {
 }
 
 // ── 弹窗壳挂载栈（Esc 关闭的顶层仲裁）────────────────────────────────────────
-// 记什么：每个 `<Modal>` 实例挂载时入栈、卸载时出栈；数组顺序 = 叠放顺序（后挂载在上）。
+// 记什么：每个 `<Modal>` 实例挂载时入栈、卸载时出栈；叠放顺序由 `seq` 决定。
 // 为什么要单独一层：`sources` 只回答「有没有弹窗开着」（布尔口径，无序），而 Esc 必须知道
 // 「哪一个是顶层」——只关最上面那一个。
+// 为什么用渲染序（seq）而不是 effect 执行顺序：React 的 effect 是「子先于父」。组件树内
+// 嵌套的弹窗（`AISessionDetailModal` 的 children 里渲染批注编辑器 `<Modal>`）内层会先登记,
+// 若按登记顺序判顶层，外层反而成了栈顶——Esc 对内层无反应，甚至被 keymodel 越级关掉外层。
+// 渲染序与视觉叠放一致：父先渲染、子后渲染（seq 更大 = 更靠上）；兄弟树后挂载者后渲染，语义不变。
 // `stackManaged`：该弹窗由 ModalsRenderer 从 modalsModel 栈渲染。它们的 Esc 一直由
 // keymodel 的 `modalsModel.cancelTopModal()` 收口，外壳不插手（行为零变化）；只有直接渲染的
 // `<Modal onClose>`（不走栈）才由外壳自己关。
 export interface ModalShellHandle {
     readonly key: string;
     readonly stackManaged: boolean;
-    /** 该弹窗的关闭回调；没有 onClose 的弹窗为 null（Esc 到此为止，不越过它去关底下的弹窗）。 */
-    close: (() => void) | null;
+    /** 首次渲染时分配的单调递增序号；越大越靠上（渲染序 = 叠放序）。 */
+    readonly seq: number;
+    /** 关闭入口（固定函数，内部读最新 onClose）。没有 onClose 的弹窗调用是空操作。 */
+    close: () => void;
 }
 
 const shellStack: ModalShellHandle[] = [];
+let nextShellSeq = 0;
+
+/** 分配一个弹窗壳的叠放序号：调用方在首次渲染时取一次，重渲染复用（外层不会跳到内层之上）。 */
+export function allocateModalShellSeq(): number {
+    nextShellSeq += 1;
+    return nextShellSeq;
+}
 
 /** 登记一个弹窗壳实例（同一 key 重复登记不会叠出两份）。 */
-export function registerModalShell(key: string, stackManaged: boolean): ModalShellHandle {
+export function registerModalShell(key: string, stackManaged: boolean, seq: number): ModalShellHandle {
     unregisterModalShell(key);
-    const handle: ModalShellHandle = { key, stackManaged, close: null };
+    const handle: ModalShellHandle = { key, stackManaged, seq, close: () => {} };
     shellStack.push(handle);
     return handle;
 }
@@ -107,14 +120,21 @@ export function unregisterModalShell(key: string): void {
     }
 }
 
-/** 当前最顶层的弹窗壳；没有弹窗开着时为 null。 */
+/** 当前最顶层的弹窗壳（seq 最大 = 最后渲染 = 视觉最上层）；没有弹窗开着时为 null。 */
 export function topModalShell(): ModalShellHandle | null {
-    return shellStack.length > 0 ? shellStack[shellStack.length - 1] : null;
+    let top: ModalShellHandle | null = null;
+    for (const handle of shellStack) {
+        if (top == null || handle.seq > top.seq) {
+            top = handle;
+        }
+    }
+    return top;
 }
 
 export function resetModalOpenRegistryForTest(): void {
     sources.clear();
     shellStack.length = 0;
+    nextShellSeq = 0;
     sink = null;
 }
 
