@@ -1514,9 +1514,14 @@
    自绘样式（app.scss 全局 4px 细条失效），board 此前声明 scrollbar-width: thin 回退成
    贯穿整边的原生滚条。修法：去掉该声明，两容器（横向 board / 纵向 body）统一自绘：
    6px 细轨 + 圆角 + 2px 内缩；空闲时 thumb 透明（视觉隐藏），容器 hover 才显形，
-   滚条 hover 走主题 hover 色。滚条仍占 6px 布局位（非 overlay），拖拽/辨识不受影响。 */
+   滚条 hover 走主题 hover 色。滚条仍占 6px 布局位（非 overlay），拖拽/辨识不受影响。
+   13 轮收尾：甘特横滚（.session-overview-timeline）与定时任务横条
+   （.session-overview-scheduled-tasks-strip）此前各自声明 scrollbar-width: thin，同根因回退成
+   原生粗条；一并并入本块，Overview 视图滚动条观感就此统一。 */
 .session-overview-body,
-.session-overview-board {
+.session-overview-board,
+.session-overview-timeline,
+.session-overview-scheduled-tasks-strip {
     &::-webkit-scrollbar {
         width: 6px;
         height: 6px;
@@ -2414,6 +2419,8 @@
    轨道用 CSS 百分比定位：bar 的 left/width 由 `overview-timeline-model` 算好，
    这里只负责「网格底纹 + 斜纹历史段 + 当前状态尾巴 + now 线」的观感。
    窄面板给轨道一个 min-width 并允许横向滚动 —— 刻度文字不能被挤到换行。
+   滚条观感统一走文件内「看板滚动条美化」共享自绘块（13 轮：本容器不再声明
+   scrollbar-width，否则 Chromium≥121 会禁用自绘、回退成原生粗条）。
    --------------------------------------------------------------------------- */
 
 .session-overview-timeline {
@@ -2421,7 +2428,6 @@
     min-width: 0;
     flex-direction: column;
     overflow-x: auto;
-    scrollbar-width: thin;
 }
 
 .session-overview-timeline-axis,
@@ -3625,7 +3631,7 @@
     overflow-x: auto;
     gap: 6px;
     padding-bottom: 2px;
-    scrollbar-width: thin;
+    // 滚条观感统一走文件内「看板滚动条美化」共享自绘块（13 轮：不声明 scrollbar-width）。
 }
 
 .session-overview-scheduled-task-card {

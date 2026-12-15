@@ -1,0 +1,6 @@
+{
+  "g2": {
+    "redProof": "npx vitest run frontend/app/session-overview/overview-scrollbar-remaining-sites.test.ts → Tests 3 failed | 2 passed（两容器仍声明 scrollbar-width、未入统一自绘块、无 hover 显形；overflow-x 与甘特布局边界用例本就绿）@ 改动前 HEAD f00b7bd8f；红证 loop/red/N13-1216-overview-scrollbar-remaining-sites.txt",
+    "at": "2026-12-15T21:28:08Z"
+  }
+}

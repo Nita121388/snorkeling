@@ -1,0 +1,8 @@
+ × frontend/app/session-overview/overview-scrollbar-remaining-sites.test.ts > overview remaining scrollbar sites contract (13) > 两处容器不再声明 scrollbar-width（该属性在 Chromium≥121 禁用自绘滚条） 4ms
+ ✓ frontend/app/session-overview/overview-scrollbar-remaining-sites.test.ts > overview remaining scrollbar sites contract (13) > 两处容器横向滚动能力不变（overflow-x: auto） 1ms
+ × frontend/app/session-overview/overview-scrollbar-remaining-sites.test.ts > overview remaining scrollbar sites contract (13) > 两处容器并入统一自绘块：6px 细轨 + 3px 圆角 + 2px 内缩 0ms
+ × frontend/app/session-overview/overview-scrollbar-remaining-sites.test.ts > overview remaining scrollbar sites contract (13) > 空闲透明 + 容器 hover 显形（低对比主题 token，四主题自动跟随） 0ms
+ ✓ frontend/app/session-overview/overview-scrollbar-remaining-sites.test.ts > overview remaining scrollbar sites contract (13) > 甘特轨道布局不被本包改动（min-width 560px 网格与行结构保留） 0ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+ Test Files  1 failed (1)
+      Tests  3 failed | 2 passed (5)
