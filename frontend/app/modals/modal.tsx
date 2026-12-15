@@ -19,15 +19,27 @@
 //
 // Modal 已并入本文件并删除（它的 .Content/.Footer 全仓 0 使用）。
 // element/modal.tsx 是独立死代码，已删除。
+//
+// Esc：由本壳统一收口（`modal-open-registry` 的挂载栈 = 叠放顺序），只关最顶层那一个。
+// 以前 Esc 只走 keymodel 的 `modalsModel.cancelTopModal()`——那只认 modalsModel 栈，
+// 40+ 个直接渲染的 `<Modal onClose>`（Overview 新建 Agent / 批注编辑器 / 备份恢复…）
+// 按 Esc 什么都不做，而它们的 ✕ tooltip 一直写着「关闭 (ESC)」。
 
 import { Button } from "@/app/element/button";
 import { cn } from "@/util/util";
-import { forwardRef, useId } from "react";
+import { createContext, forwardRef, useContext, useEffect, useId, useRef } from "react";
 import ReactDOM from "react-dom";
 import { useTranslation } from "react-i18next";
-import { useModalOpenSource } from "./modal-open-registry";
+import { registerModalShell, topModalShell, unregisterModalShell, useModalOpenSource } from "./modal-open-registry";
 
 import "./modal.scss";
+
+/**
+ * ModalsRenderer 用它标记「本 Modal 由 modalsModel 栈渲染」。
+ * 这类弹窗的 Esc 由 keymodel 的 `modalsModel.cancelTopModal()` 收口（行为不变），
+ * 外壳只负责直接渲染的 `<Modal>`，避免两条路径同一次 Esc 各关一层。
+ */
+const ModalStackManagedContext = createContext(false);
 
 interface ModalProps {
     children?: React.ReactNode;
@@ -94,6 +106,37 @@ const Modal = forwardRef<HTMLDivElement, ModalProps>(
         // （CommonText compose 等）以前不写这个 atom，焦点掉到 body 后按键会被派发给
         // 背后的终端块并被写进 shell（任务 11-23-commontext-modal-focus）。
         useModalOpenSource(true, "shell");
+        const stackManaged = useContext(ModalStackManagedContext);
+        // onClose 每次渲染都可能是新函数；用 ref 读最新值，挂载栈只登记一次（登记顺序 = 叠放顺序）。
+        const onCloseRef = useRef(onClose);
+        onCloseRef.current = onClose;
+        // Esc 关弹窗：只处理「栈顶 + 不在 modalsModel 栈里 + 内层没抢走过」的那一次。
+        // 内层控件（editable-title / tag-editor / CommonText compose 等）用 preventDefault/
+        // stopPropagation 抢 Esc 时，这里看到的是默认已阻止 / 事件没到 document，不会重复关。
+        useEffect(() => {
+            const handle = registerModalShell(`modal:${reactId}`, stackManaged);
+            handle.close = () => onCloseRef.current?.();
+            const onKeyDown = (event: KeyboardEvent) => {
+                if (event.key !== "Escape" || event.defaultPrevented) {
+                    return;
+                }
+                if (handle.stackManaged || topModalShell() !== handle) {
+                    return;
+                }
+                // 栈顶没有 onClose（onboarding 等）就什么都不做：不越过它去关底下的弹窗。
+                if (handle.close == null) {
+                    return;
+                }
+                event.preventDefault();
+                handle.close();
+            };
+            document.addEventListener("keydown", onKeyDown);
+            return () => {
+                document.removeEventListener("keydown", onKeyDown);
+                handle.close = null;
+                unregisterModalShell(handle.key);
+            };
+        }, [reactId, stackManaged]);
         const hasStructuredHeader = title != null || subtitle != null || headerExtra != null;
 
         const backdropClick = onClickBackdrop ?? (closeOnBackdrop && onClose != null ? onClose : undefined);
@@ -181,6 +224,6 @@ const Modal = forwardRef<HTMLDivElement, ModalProps>(
 
 Modal.displayName = "Modal";
 
-export { Modal };
+export { Modal, ModalStackManagedContext };
 
 export type { ModalProps };

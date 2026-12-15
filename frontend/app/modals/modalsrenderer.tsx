@@ -10,6 +10,7 @@ import { modalsModel } from "@/store/modalmodel";
 import * as jotai from "jotai";
 import { useEffect } from "react";
 import * as semver from "semver";
+import { ModalStackManagedContext } from "./modal";
 import { setModalOpenSource } from "./modal-open-registry";
 import { getModalComponent } from "./modalregistry";
 
@@ -22,7 +23,13 @@ const ModalsRenderer = () => {
     for (const modal of modals) {
         const ModalComponent = getModalComponent(modal.displayName);
         if (ModalComponent) {
-            rtn.push(<ModalComponent key={modal.displayName} {...modal.props} />);
+            // 标记「由 modalsModel 栈渲染」：这类弹窗的 Esc 仍走 keymodel 的
+            // cancelTopModal，外壳不插手（否则同一次 Esc 会各关一层）。
+            rtn.push(
+                <ModalStackManagedContext.Provider key={modal.displayName} value={true}>
+                    <ModalComponent {...modal.props} />
+                </ModalStackManagedContext.Provider>
+            );
         }
     }
     if (newInstallOnboardingOpen) {

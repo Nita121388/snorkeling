@@ -1,0 +1,6 @@
+{
+  "g2": {
+    "redProof": "npx vitest run frontend/app/modals/modal.dom.test.tsx → 旧实现 3 红（直接渲染 Modal Esc 0 调用/两层不仲裁/无 stackManaged 上下文），全文 loop/red/N-1215-modal-shell-escape-close.txt @ a32e869f1",
+    "at": "2026-12-15T15:41:02Z"
+  }
+}

@@ -10,13 +10,16 @@
 //  4. padding={false} / scrollBody={false} 分别落到 modal--flush / modal--no-scroll。
 //  5. 点 backdrop 默认不关闭；closeOnBackdrop 时调 onClose。
 //  6. 点 ✕ 调 onClose。
+//  7. Esc 关弹窗：外壳当唯一仲裁点（只关最顶层那个壳）。✕ 的 tooltip 一直写着
+//     「关闭 (ESC)」，但直接渲染的 <Modal onClose>（40+ 处，不走 modalsModel 栈）在旧实现里
+//     按 Esc 什么都不做；两层叠放时 Esc 也只许关最上面那一层。
 //
 // @vitest-environment jsdom
 
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Modal, type ModalProps } from "./modal";
+import { Modal, ModalStackManagedContext, type ModalProps } from "./modal";
 import { bindModalOpenSink, modalOpenAny, resetModalOpenRegistryForTest } from "./modal-open-registry";
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -163,6 +166,125 @@ describe("Modal shell contract", () => {
         mount({ onClose, closeOnBackdrop: true, onClickBackdrop });
         click(backdropEl());
         expect(onClickBackdrop).toHaveBeenCalledTimes(1);
+        expect(onClose).not.toHaveBeenCalled();
+    });
+});
+
+describe("Modal shell Esc close (顶层仲裁)", () => {
+    const roots: Array<{ root: ReturnType<typeof createRoot>; container: HTMLDivElement }> = [];
+
+    function mountModal(props: Partial<ModalProps> = {}, stackManaged = false) {
+        const el = document.createElement("div");
+        document.body.appendChild(el);
+        const r = createRoot(el);
+        act(() => {
+            const tree = (
+                <Modal {...(props as ModalProps)}>
+                    <div data-testid="body">content</div>
+                </Modal>
+            );
+            r.render(
+                stackManaged ? (
+                    <ModalStackManagedContext.Provider value={true}>{tree}</ModalStackManagedContext.Provider>
+                ) : (
+                    tree
+                )
+            );
+        });
+        roots.push({ root: r, container: el });
+        return {
+            unmount: () => {
+                act(() => r.unmount());
+                el.remove();
+            },
+        };
+    }
+
+    function pressEscape(target: EventTarget = document) {
+        act(() => {
+            target.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+        });
+    }
+
+    beforeEach(() => {
+        resetModalOpenRegistryForTest();
+        portalTarget = document.createElement("div");
+        portalTarget.id = "main";
+        document.body.appendChild(portalTarget);
+    });
+
+    afterEach(() => {
+        while (roots.length > 0) {
+            const { root: r, container: el } = roots.pop()!;
+            try {
+                act(() => r.unmount());
+            } catch {
+                // 已卸载（用例里自己 unmount 过）
+            }
+            el.remove();
+        }
+        portalTarget.remove();
+    });
+
+    it("直接渲染的 Modal 按 Esc 调 onClose（✕ tooltip 承诺的行为）", () => {
+        const onClose = vi.fn();
+        mountModal({ title: "T", onClose });
+        pressEscape();
+        expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it("两层 Modal：Esc 只关最顶层，卸掉顶层后才轮到下层", () => {
+        const bottomClose = vi.fn();
+        const topClose = vi.fn();
+        mountModal({ title: "bottom", onClose: bottomClose });
+        const top = mountModal({ title: "top", onClose: topClose });
+
+        pressEscape();
+        expect(topClose).toHaveBeenCalledTimes(1);
+        expect(bottomClose).not.toHaveBeenCalled();
+
+        top.unmount();
+        pressEscape();
+        expect(bottomClose).toHaveBeenCalledTimes(1);
+    });
+
+    it("内层已 preventDefault 的 Esc 不再触发外层 onClose（外壳不越层）", () => {
+        const onClose = vi.fn();
+        const el = document.createElement("div");
+        document.body.appendChild(el);
+        const r = createRoot(el);
+        act(() => {
+            r.render(
+                <Modal title="T" onClose={onClose}>
+                    <input
+                        data-testid="inner-input"
+                        onKeyDown={(e) => {
+                            // 模拟 editable-title / tag-editor / CommonText compose：内层抢走 Esc。
+                            e.preventDefault();
+                            e.stopPropagation();
+                        }}
+                    />
+                </Modal>
+            );
+        });
+        roots.push({ root: r, container: el });
+        const inner = document.querySelector('[data-testid="inner-input"]')!;
+        pressEscape(inner);
+        expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it("没有 onClose 的 Modal 不响应 Esc，且挡住下层弹窗被越级关闭", () => {
+        const below = vi.fn();
+        mountModal({ title: "below", onClose: below });
+        mountModal({ title: "onboarding" });
+        pressEscape();
+        expect(below).not.toHaveBeenCalled();
+    });
+
+    it("modalsModel 栈里的弹窗（stackManaged）外壳不抢 Esc：留给 keymodel 的 cancelTopModal", () => {
+        const onClose = vi.fn();
+        mountModal({ title: "stack", onClose }, true);
+        pressEscape();
         expect(onClose).not.toHaveBeenCalled();
     });
 });

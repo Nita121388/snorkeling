@@ -1,0 +1,50 @@
+# 红证：N-1215-modal-shell-escape-close — Esc 关闭顶层仲裁（改动前 HEAD a32e869f1）
+# 命令：npx vitest run frontend/app/modals/modal.dom.test.tsx --reporter=dot
+# 期望：新增 5 条 Esc 用例在旧实现上红（直接渲染 Modal 不响应 Esc / 两层不仲裁 / 壳没有 stackManaged 上下文）
+
+(node:10347) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ RUN  v3.2.4 /Users/nita/Primary/projects/snorkeling
+(node:10354) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+stderr | frontend/app/modals/modal.dom.test.tsx > Modal shell contract > 不传 onClose 时不渲染任何关闭按钮
+react-i18next:: useTranslation: You will need to pass in an i18next instance by using initReactI18next or by passing it via props or context. In monorepo setups, make sure there is only one instance of react-i18next. { code: [32m'NO_I18NEXT_INSTANCE'[39m }
+··········xx··x
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  frontend/app/modals/modal.dom.test.tsx > Modal shell Esc close (顶层仲裁) > 直接渲染的 Modal 按 Esc 调 onClose（✕ tooltip 承诺的行为）
+AssertionError: expected "spy" to be called 1 times, but got 0 times
+ ❯ frontend/app/modals/modal.dom.test.tsx:227:25
+    225|         mountModal({ title: "T", onClose });
+    226|         pressEscape();
+    227|         expect(onClose).toHaveBeenCalledTimes(1);
+       |                         ^
+    228|     });
+    229| 
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+ FAIL  frontend/app/modals/modal.dom.test.tsx > Modal shell Esc close (顶层仲裁) > 两层 Modal：Esc 只关最顶层，卸掉顶层后才轮到下层
+AssertionError: expected "spy" to be called 1 times, but got 0 times
+ ❯ frontend/app/modals/modal.dom.test.tsx:237:26
+    235| 
+    236|         pressEscape();
+    237|         expect(topClose).toHaveBeenCalledTimes(1);
+       |                          ^
+    238|         expect(bottomClose).not.toHaveBeenCalled();
+    239| 
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+ FAIL  frontend/app/modals/modal.dom.test.tsx > Modal shell Esc close (顶层仲裁) > modalsModel 栈里的弹窗（stackManaged）外壳不抢 Esc：留给 keymodel 的 cancelTopModal
+TypeError: Cannot read properties of undefined (reading 'Provider')
+ ❯ frontend/app/modals/modal.dom.test.tsx:186:63
+    184|                 </Modal>
+    185|             );
+    186|             r.render(stackManaged ? <ModalStackManagedContext.Provider…
+       |                                                               ^
+    187|         });
+    188|         roots.push({ root: r, container: el });
+ ❯ act node_modules/react/cjs/react.development.js:814:22
+ ❯ mountModal frontend/app/modals/modal.dom.test.tsx:180:9
+ ❯ frontend/app/modals/modal.dom.test.tsx:280:9
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+ Test Files  1 failed (1)
+      Tests  3 failed | 12 passed (15)
+   Start at  23:25:50
+   Duration  1.61s (transform 167ms, setup 14ms, collect 217ms, tests 48ms, environment 530ms, prepare 56ms)

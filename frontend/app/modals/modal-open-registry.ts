@@ -76,8 +76,45 @@ export function modalOpenSourceKeys(): string[] {
     return [...sources];
 }
 
+// ── 弹窗壳挂载栈（Esc 关闭的顶层仲裁）────────────────────────────────────────
+// 记什么：每个 `<Modal>` 实例挂载时入栈、卸载时出栈；数组顺序 = 叠放顺序（后挂载在上）。
+// 为什么要单独一层：`sources` 只回答「有没有弹窗开着」（布尔口径，无序），而 Esc 必须知道
+// 「哪一个是顶层」——只关最上面那一个。
+// `stackManaged`：该弹窗由 ModalsRenderer 从 modalsModel 栈渲染。它们的 Esc 一直由
+// keymodel 的 `modalsModel.cancelTopModal()` 收口，外壳不插手（行为零变化）；只有直接渲染的
+// `<Modal onClose>`（不走栈）才由外壳自己关。
+export interface ModalShellHandle {
+    readonly key: string;
+    readonly stackManaged: boolean;
+    /** 该弹窗的关闭回调；没有 onClose 的弹窗为 null（Esc 到此为止，不越过它去关底下的弹窗）。 */
+    close: (() => void) | null;
+}
+
+const shellStack: ModalShellHandle[] = [];
+
+/** 登记一个弹窗壳实例（同一 key 重复登记不会叠出两份）。 */
+export function registerModalShell(key: string, stackManaged: boolean): ModalShellHandle {
+    unregisterModalShell(key);
+    const handle: ModalShellHandle = { key, stackManaged, close: null };
+    shellStack.push(handle);
+    return handle;
+}
+
+export function unregisterModalShell(key: string): void {
+    const idx = shellStack.findIndex((entry) => entry.key === key);
+    if (idx >= 0) {
+        shellStack.splice(idx, 1);
+    }
+}
+
+/** 当前最顶层的弹窗壳；没有弹窗开着时为 null。 */
+export function topModalShell(): ModalShellHandle | null {
+    return shellStack.length > 0 ? shellStack[shellStack.length - 1] : null;
+}
+
 export function resetModalOpenRegistryForTest(): void {
     sources.clear();
+    shellStack.length = 0;
     sink = null;
 }
 

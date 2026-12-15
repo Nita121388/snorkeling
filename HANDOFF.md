@@ -1,5 +1,13 @@
 # HANDOFF — 接手必读（2026-12-15 更新）
 
+## 2026-12-15（深夜）：工作接力第 1 轮 — Modal 壳统一 Esc 关闭（`.trellis/tasks/archive/2026-12/12-15-modal-shell-escape-close`，loop `N-1215-modal-shell-escape-close`）
+
+> 「确定性工作接力循环」第 1 轮（章程 `docs/project/work-relay-loop.md`，轮次日志 `docs/project/work-relay-log.md`）。第 1 棒超时被杀，本棒接手收尾同一选题。
+
+- **改了什么**：全仓唯一弹窗壳 `Modal`（`frontend/app/modals/modal.tsx`）成为 Esc 关闭的唯一仲裁点——`modal-open-registry` 新增挂载栈（叠放顺序）+ `ModalStackManagedContext`；ModalsRenderer 给栈弹窗打标（它们仍走 keymodel 的 `cancelTopModal`，行为零变化）；直接渲染的 40+ 处 `<Modal onClose>`（Overview 新建 Agent / 批注编辑器 / 备份恢复等）按 Esc 现在真的关（✕ tooltip 一直写着「关闭 (ESC)」）；两层叠放不再越级关底下那层；内层 `preventDefault` 的 Esc（editable-title / tag-editor / compose）不重复关。
+- **判据数字**（queue prove 机器采）：`modal.dom.test.tsx` **15 passed (15)**（含新增 Esc 仲裁 5 用例，旧实现红证 `loop/red/N-1215-modal-shell-escape-close.txt` 3 红）；`frontend/app/modals` **119 passed (119)**；消费者回归三件套 **35 passed (35)**；tsc **62 = 基线 62**。GitNexus `detect-changes`：6 文件 / 14 符号 / 12 流程，风险 high（Modal 全仓共用壳，预期内；栈弹窗路径行为零变化）。
+- **留 nita（G7 真机）**：① Overview「＋新建 Agent」弹窗按 Esc 关闭；② 会话批注编辑器按 Esc 关闭；③ 批注编辑器压在会话详情弹窗上时按 Esc 只关批注编辑器。
+
 ## 2026-12-15（晚）：INBOX 批量分诊与修复（`.trellis/tasks/12-15-inbox-batch-1215`）
 
 > nita 离线（做饭）前指令：拉最新 → 逐条分诊 `loop/INBOX.md` → 把握 ≥50% 的直接完成、<50% 保留 → UI 改动大的先出 HTML 原型 → 完成后提交推送并发版。分诊表与保留理由见 `.trellis/tasks/12-15-inbox-batch-1215/prd.md`。

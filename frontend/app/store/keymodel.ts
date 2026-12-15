@@ -3,6 +3,7 @@
 
 import { WaveAIModel } from "@/app/aipanel/waveai-model";
 import { openCommonTextSearch } from "@/app/commontext/commontext-events";
+import { topModalShell } from "@/app/modals/modal-open-registry";
 import { openWidgetQuickLaunch } from "@/app/workspace/widget-quick-launch";
 import { SessionOverviewModel } from "@/app/session-overview/session-overview-model";
 import { FocusManager } from "@/app/store/focusManager";
@@ -774,6 +775,13 @@ function registerGlobalKeys() {
     globalKeyMap.set("Ctrl:s", () => saveFocusedPreviewDraft());
     globalKeyMap.set("Cmd:f", activateSearch);
     globalKeyMap.set("Escape", () => {
+        // 栈顶是直接渲染的 <Modal>（不在 modalsModel 栈里）：放行给弹窗壳自己的 Escape
+        // 监听收口。这里必须先让路——否则「批注编辑器压在会话详情弹窗上」这种叠放会被
+        // cancelTopModal 关掉底下那层，而真正该关的顶层弹窗还留着。
+        const topShell = topModalShell();
+        if (topShell != null && !topShell.stackManaged) {
+            return false;
+        }
         if (modalsModel.cancelTopModal()) return true;
         if (deactivateSearch()) {
             return true;
