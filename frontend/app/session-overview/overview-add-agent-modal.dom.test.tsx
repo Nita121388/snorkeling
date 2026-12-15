@@ -206,13 +206,15 @@ describe("OverviewAddAgentModal 结构", () => {
         expect(modalEl.querySelector(".session-overview-add-agent-model")).not.toBeNull();
     });
 
-    it("头部右侧显示 Tab 名（只出现一次）", () => {
+    it("头部右侧显示 Tab 名（只出现一次）", async () => {
         const { modalEl } = mountModal({ tabName: "snorkel-dev" });
+        await flushCatalog();
         expect(modalEl.querySelector(".session-overview-add-agent-tabname")?.textContent).toBe("snorkel-dev");
     });
 
-    it("agent chips = 探测到的 profiles；默认预选第一个（与 New Agent 弹窗一致，创建立即可用）", () => {
+    it("agent chips = 探测到的 profiles；默认预选第一个（与 New Agent 弹窗一致，创建立即可用）", async () => {
         const { modalEl } = mountModal();
+        await flushCatalog();
         const chips = modalEl.querySelectorAll(".session-overview-add-agent-chip-btn");
         expect(chips).toHaveLength(2);
         const selected = () =>
@@ -269,8 +271,9 @@ describe("OverviewAddAgentModal 模型选择（v2：点 agent 展示对应模型
 });
 
 describe("OverviewAddAgentModal 路径列表", () => {
-    it("默认项（随 Tab）排最前并选中；本地行无第二行", () => {
+    it("默认项（随 Tab）排最前并选中；本地行无第二行", async () => {
         const { modalEl } = mountModal();
+        await flushCatalog();
         const rows = modalEl.querySelectorAll(".session-overview-add-agent-path");
         expect(rows).toHaveLength(2);
         expect(rows[0].classList.contains("is-selected")).toBe(true);
@@ -280,16 +283,18 @@ describe("OverviewAddAgentModal 路径列表", () => {
         expect(rows[0].querySelector(".session-overview-add-agent-path-sub")).toBeNull();
     });
 
-    it("远端行第二行显示 connection", () => {
+    it("远端行第二行显示 connection", async () => {
         const { modalEl } = mountModal({
             targets: [RemoteTarget("b1", "/Users/nita/work")],
             defaultPath: "/Users/nita/work",
         });
+        await flushCatalog();
         expect(modalEl.querySelector(".session-overview-add-agent-path-sub")?.textContent).toBe("ssh://mac");
     });
 
-    it("点行切换选中", () => {
+    it("点行切换选中", async () => {
         const { modalEl } = mountModal();
+        await flushCatalog();
         const rows = modalEl.querySelectorAll(".session-overview-add-agent-path");
         act(() => {
             (rows[1] as HTMLElement).dispatchEvent(new MouseEvent("click", { bubbles: true }));

@@ -1,0 +1,6 @@
+{
+  "g2": {
+    "redProof": "npx vitest run frontend/app/session-overview/overview-add-agent-modal.dom.test.tsx --reporter=verbose（改动前 HEAD 8131e1a08）→ stderr 'not wrapped in act' 恰 5 条，verbose 逐用例归属 5 个同步用例（结构×2 + 路径列表×3）；红证 loop/red/N14-1216-overview-add-agent-modal-act-flush.txt",
+    "at": "2026-12-15T21:45:20Z"
+  }
+}
