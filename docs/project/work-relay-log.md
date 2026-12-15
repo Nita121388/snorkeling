@@ -179,3 +179,19 @@
   2. **`12-07-overview-add-agent-image-paste` 已修未归档（第 4 个「已落地未归档」悬置）**：`3cb859c39`（12-07）已落地且 loop 包 released/scored，但 Trellis 任务仍 planning——与 inlinetab-dropdown-shrink 同款低成本收口轮候选。
   3. **queue doctor 两处数据错**：`N9-1216-tab-agent-avatar-no-border` 的 `origin: user` 不在合法枚举（应 self/issue/pr/community/social/internal）+ `L-0004` 教训规范文件不存在——均为一行数据修正，可与第 2 条合并成一个「台账卫生」轮。
 
+
+---
+
+## 第 12 轮 · 2026-12-16（凌晨）
+
+- **选中项**：看板滚动条美化——横/纵统一细轨+圆角+低对比+空闲隐藏。Trellis `12-10-overview-scrollbar-aesthetics`（已归档），loop `N12-1216-overview-scrollbar-aesthetics`（prove:ok 3/3）。
+- **理由（为什么有把握）**：① nita 2026-12-10 原话需求「看板界面的滚动条 水平的 或者垂直的都太长了 需要美化一下」+ 截图，PRD 已带 file:line 预调研（悬置 6 天未实施）；② 根因可机判：Chromium ≥ 121 支持 `scrollbar-width` 后声明它即**禁用** `::-webkit-scrollbar` 自绘样式——`.session-overview-board` 的 `scrollbar-width: thin` 把 app.scss 全局 4px 细条打回贯穿整边的原生粗长条；③ 纯样式改动，滚动逻辑（snap/overscroll）零触碰，契约测试可先红后绿。
+- **类型**：前端直接改（样式，用户可感知）。
+- **改动**：`frontend/app/session-overview/session-overview.scss`（board 删 `scrollbar-width: thin`；body+board 统一 `::-webkit-scrollbar` 6px 细轨 + 3px 圆角 + 2px 内缩 + thumb 空闲透明 + 容器 hover 显形主题色）+ 新契约 `frontend/app/session-overview/overview-scrollbar-style.test.ts`（4 条：根因声明消失 / 两容器 6px 圆角 / 空闲隐藏+hover 显形 / snap+overscroll 不变）。
+- **验证数字**：契约 4 passed（改前 3 红 1 绿，红证 `loop/red/N12-1216-overview-scrollbar-aesthetics.txt`）；`frontend/app/session-overview` 426 passed (39 files)；tsc `62 = 基线 62`；GitNexus `detect-changes` 3 文件无符号重叠（纯 SCSS+测试）。
+- **commit**：`1443956e2`（已 push，不发版不打 tag）。
+- **G7 真机留 nita**：看板底部水平 / 右侧垂直滚条空闲不可见、鼠标进入看板区显形为细圆角低对比条；hover 滚条变亮；拖拽可辨识；横向 snap 滑列手感不变。
+- **给下一棒的线索**：
+  1. `.session-overview-timeline`（session-overview.scss:2388）与 `.session-overview-scheduled-tasks-strip`（:3592）同样带 `scrollbar-width: thin`，同根因（Chromium≥121 禁自绘）——若同样观感粗长，可复用本轮模式收口，注意白名单。
+  2. `OverviewAddAgentModal` DOM 测试仍有 5 条 act(...) 警告（`overview-add-agent-modal.dom.test.tsx`）：挂载期 `loadAgentCatalog()` 微任务在同步用例外 resolve → `setCatalog` 落在 act 外；查过组件本体无真实产品级异步泄漏（paste/unmount 路径有 cleanup），属测试口径问题，修法 = 5 个用例补 `await flushCatalog()`。
+  3. `12-07-inlinetab-dropdown-shrink` 的 `flex-shrink: 0` 修复已在 `c6bf1f1da` 落地（两处菜单 CSS 均带注释），Trellis 任务仍 planning——下次遇到收口窗口可顺手归档（不要单独开收口轮）。
