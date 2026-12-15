@@ -1205,3 +1205,34 @@ R2 三个实施 worker 全部 30 分钟超时，但**分块落盘纪律三次都
 - 回到 B3 前：`node snap.mjs --restore 46`
 - 回到 B2 前：`node snap.mjs --restore 45`
 - 回到 B1 前：`node snap.mjs --restore 44`
+
+## R15 · 三新角色审查（2026-12-13）
+
+**角色（并行三子代理，只读；原文为 tmp 临时件，核心内容全部并入下表与共识队列）**
+
+| 角色 | 立场 | 核心贡献 |
+|---|---|---|
+| 长文写作与知识库工具设计师 | 编辑器/阅读态/知识库闭环 | **全库无新建笔记路径**（ACTIONS 无 create，笔记仅种子 r8——「写下 500 字」无处安放）；**打开笔记=10 行表单正文垫底**（openPeek 平铺全部字段，62px 表单网格，阅读态=编辑态=表单）；**Esc 静默丢稿**（change 只在 blur 提交，打字中 Esc 直接蒸发）；**撞锁即丢稿**（rev 不匹配重建浮层，输入被旧值覆盖）；**每次保存打断写作流**（renderAll+openPeek 整浮层重建，焦点/光标/滚动全丢）；**笔记库是裸名字列表**（v-note 无正文首行/标签/时间预览）；**检索不搜正文**（palette kw 不含 body）；**标签数据档只读**（multiselect 只有 chips 无编辑器）；**简单档打开笔记仍是技术表单**（openPeek 无 MODE 分支）；**打开即聚焦标题**（阅读意图却被光标引到改名） |
+| 本地优先同步架构师 | 身份可重建/合并安全 | **身份注册不在链上、不在导出包里**（ensureAgent 只写内存 AGENTS，无 agent_created 链目；buildHandover 的 snap={records,views,trust} 不含 AGENTS——接手设备无法重建身份目录，TRUST 的 id 键成裸串）；**id 计数器跨设备/跨世碰撞**（anon1/a1，reset 双双归零——两台设备第一个匿名写都叫 anon1，同步第一天即合并事故；旧链封存区 by:agent:a1 显示成新一世名字）；**别名表覆盖即冒名**（rename 把旧名留别名，但改名不校验新名是否被占用——pi 改名成 steward 后所有 steward 历史写入解析到 pi）；**epoch 读活表不可重放**（应从链上 rename 条目计数推导）；**预算真相仍在链外**（usedToday 读 TRUST.log，链上只有 via=trust_budget 无额度数字，导出无法合并对账）；**audience 无消费者**（全代码仅一处 title 消费） |
+| 争议解决与仲裁流程设计师 | 证据可信/败者出口/仲裁面 | **targetSeq 可能指认假胜者**（四处取 tg.decided.seq，但推 rev 的最后一条可能是 edited——decided 停在上次裁定，链上写「败给 #旧条目」= 链作伪证）；**仲裁无仲裁面且 LIFO**（同目标提示是纯文本不可点；offers[0] 取头插最新——最新提议插队先受审，先到先得仍冒充仲裁）；**败者零通知、败因不进学习通道**（offer_void by=system，发起侧无 msg 记录；rejectReasons 只收 reject——竞争败因永不进拒因候选）；**TTL 判定仍先于 stale**（已败+同时超时时链写 offer_expired via=ttl，真实败因被吞）；**「忽略」归因错误**（人在 App 内点忽略，via 写「锁屏」）；**胜者侧无反向可见性**（rejected_* 不进 decides，浮层历史看不到谁曾撞锁）；**连点锁屏堆叠同目标提议**（elockscreen 不查已有 offer 可无限堆叠） |
+
+### 三方共识裂缝（R15 实施队列）
+
+| # | 问题 | 提出者 | 落点 |
+|---|---|---|---|
+| P1 | **仲裁证据可信**：targetSeq 改取 `decides[decides.length-1].seq`（真正推 rev 的最后一条链目）+ settleStale 换序（stale 判定先于 TTL）+ 忽略归因 via=click + 锁屏同目标去重（已存在待认证提议时不堆叠） | 仲裁 1/4/5/7 | B1 |
+| P1 | **仲裁面最小版 + 败者学习通道**：sameN 文本变按钮 → 居中仲裁模态（N 条并排：谁/动作/基于 rev/剩余分钟/链目 seq，「选它认证」）；竞争败因（stale/idempotent/status_mismatch）并入 rejectReasons 同源池——重提带教训 | 仲裁 2/3 | B1 |
+| P1 | **身份上链（可重建/可合并）**：ensureAgent 懒注册落 `agent_created` 链目（recId=agent:\<id\>，零哈希迁移）+ buildHandover snap 加 agents + rename 冲突校验（新名被其他 id 占用则拒绝）+ id 摆脱计数器（hash128(src+firstTs) 短前缀）+ reset 不归零 | 本地优先 1-3 | B2 |
+| P1 | **写作丢稿收口**：Esc 若正文有未保存修改先落链再关（不静默蒸发）+ 撞锁不重建浮层（已输入文本保留，浮层内提示「链上已更新」）+ 保存只定向更新 rev/历史（不 renderAll+openPeek 整建） | 写作 2/4 | B3 |
+| P1 | **笔记闭环**：新建笔记动作（create 记录进链）+ 阅读态浮层（note/memory/sheet 打开即只读正文版式「写」才切编辑）+ 简单档浮层收技术行 + palette 检索补 body + v-note 列表首行预览 | 写作 1/3/5/9 | B4 |
+| P2 | epoch 链推导 + resolveAgent(id,seq) 时点解析；预算进链（trust_add/repricing 链目+usedToday 从链算）；audience 键换 id | 本地优先 4-5 | R16 |
+| P2 | 胜者侧反向可见性（浮层历史显示谁曾撞锁）；「忽略」可选理由；败者通知书 msg 双向链 | 仲裁 5-6/3 | R16 |
+
+### 三方★设想归档（转 R16 候选）
+
+1. **「阅读态默认，编辑态受邀」**（写作★）：浮层两态——打开即白纸版式只读正文（零输入框，Esc 永不丢字因为无可丢），双击或「写」切 contenteditable；同时解决表单淹没/丢稿/打断心流/简单档技术词四条
+2. **笔记即收件箱**（写作★）：agent 的 report/memory 给「存进笔记」动作（复用 patchHTML 的 before→after 审阅语义）——笔记成为消息中枢的沉淀终点
+3. **内容寻址条目 + Merkle DAG**（本地优先★）：条目哈希只锚 canonEntry 内容（seq/prevHash 移出哈希域），多亲合并可行、窗口导出锚注自动消失（[37] 18 字段语义不变，manifest 已留 hashAlgo 声明位）
+4. **身份即创世哈希**（本地优先★）：agent id = 其 agent_created 条目 hash 短前缀——id 从链派生、天然全局唯一、免计数器与仲裁；AGENTS 沦为渲染缓存
+5. **意图登记簿**（仲裁★）：所有选手开赛前报名（机器写入也登记 targetId+act+targetRev+TTL），浮层徽标/offerbar/仲裁面读同一登记簿
+6. **竞争即回看单元**（仲裁★）：整场竞争（N 参赛+1 胜者）打包成回看对象，回看问题从「批对了吗」升级为「N 选 1 选对了吗」

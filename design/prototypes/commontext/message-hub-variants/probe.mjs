@@ -948,9 +948,9 @@ const pkHist = (await p.textContent("#epeek .pkhist")).replace(/\s+/g, " ");
 ok("系统条目灰色「链事件」不占编号", pkHist.includes("链事件") && /创建/.test(pkHist) && !pkHist.includes("第 2 次"), pkHist.slice(0, 120));
 ok("裁定条目说人话（agent 写入/同意/手点）", /agent 写入/.test(pkHist) && /同意/.test(pkHist) && !/created|agent_write|via=/.test(pkHist));
 await p.keyboard.press("Escape"); await p.waitForTimeout(200);
-// ⑦ 徽标数字随链增长（+2：created + approve）
+// ⑦ 徽标数字随链增长（+3：agent_created（首次写入即建档）+ created + approve）——R15-B2：身份注册也进链
 const lb2 = await p.evaluate(() => ({ n: LEDGER.length, t: document.getElementById("eledgerbtn").textContent }));
-ok("徽标数字随链增长", lb2.n === lb.n + 2 && lb2.t.includes(String(lb2.n)), JSON.stringify(lb2));
+ok("徽标数字随链增长", lb2.n === lb.n + 3 && lb2.t.includes(String(lb2.n)), JSON.stringify(lb2));
 
 console.log("\n[29] R10-B2：时钟与账本时间诚实");
 // ① 账本 at/d 都从 ts 派生（单一时钟源，无第二源漂移）
@@ -1111,11 +1111,13 @@ await p.evaluate(() => { const el = document.getElementById("pkname"); el.value 
 await p.waitForTimeout(200);
 const e1 = await p.evaluate(() => { const r = RECORDS.find(x => x.id === "r3"); const e = LEDGER.filter(x => x.act === "edited").pop(); return { n: LEDGER.length, rev: r.rev, name: r.name, via: e && e.via, note: e && e.note, ok: verifyLedger().ok }; });
 ok("浮层改名进链（edited · 浮层编辑 / 改名 / rev+1 / 链自校验）", e1.n === e0.n + 1 && e1.name === "改过的名字" && e1.rev === e0.rev + 1 && e1.via === "peek_edit" && e1.note === "改名" && e1.ok, JSON.stringify(e1));
-// ③ 编辑乐观锁：有人在你看着时改过 → 不落笔、浮层刷新
-const e2 = await p.evaluate(() => { RECORDS.find(x => x.id === "r3").rev += 5; const el = document.getElementById("pkname"); el.value = "抢写"; el.dispatchEvent(new Event("change")); return { name: RECORDS.find(x => x.id === "r3").name, txt: document.getElementById("enotice").textContent }; });
-await p.waitForTimeout(200);
-ok("浮层编辑撞锁（被改过 → 不落笔 + 人话提示）", e2.name !== "抢写" && /被改过/.test(e2.txt), e2.txt.slice(0, 50));
-await p.keyboard.press("Escape"); await p.waitForTimeout(150);
+// ③ 编辑乐观锁：有人在你看着时改过 → 不落笔、字保留、浮层内提示（R15-B3：不再重建丢稿）
+const e2 = await p.evaluate(() => { RECORDS.find(x => x.id === "r3").rev += 5; const el = document.getElementById("pkname"); el.value = "抢写"; el.dispatchEvent(new Event("change")); return { name: RECORDS.find(x => x.id === "r3").name, kept: el.value, warn: !!document.querySelector("#epeek .pkwarn") }; });
+await p.waitForTimeout(150);
+ok("浮层编辑撞锁（不落笔 + 字保留 + 浮层内提示）", e2.name !== "抢写" && e2.kept === "抢写" && e2.warn === true, JSON.stringify(e2));
+await p.keyboard.press("Escape"); await p.waitForTimeout(200);
+const e3 = await p.evaluate(() => ({ closed: !document.getElementById("epeek").classList.contains("on"), name: RECORDS.find(x => x.id === "r3").name, notice: document.getElementById("enotice").textContent }));
+ok("撞锁后 Esc → 放弃修改关闭（提示过才丢，不静默覆盖）", e3.closed === true && e3.name !== "抢写" && /放弃/.test(e3.notice), JSON.stringify(e3));
 // ④ 批量条目带 viewId（与 R10-B3「六通道含 bulk」对齐）——链跨 reset 累积，只看本次新增的 batch 条目
 await p.evaluate(() => { VIEWS.find(x => x.id === "v-prop").actions = ["approve"]; curView = "v-prop"; renderViewChips(); selectedIds = { r1: 1, r2: 1 }; renderAll(); });
 const bn0 = await p.evaluate(() => LEDGER.length);
@@ -1287,8 +1289,8 @@ ok("entryFields 公开 canon 顺序（18 字段含 recType/dedupeKey）——外
 ok("hashAlgo 声明算法 + derivedFields 声明不进哈希的派生字段", !!h && /cyrb128/.test(h.alg) && /at\/d/.test(h.dFields) && /rev/.test(h.dFields), h && h.dFields.slice(0, 40));
 ok("verify 带 n/head，exportedBy 不缺", !!h && h.verifyN === h.ef.length || (h.verifyN > 0 && h.verifyHead && h.by), JSON.stringify(h && { n: h.verifyN, head: h.verifyHead, by: h.by }));
 // ② 快照锚盖三件（records/views/trust）
-const snap = await p.evaluate(() => { const h = buildHandover(); return { in: h.manifest.snapshotHash, calc: hash128(canonStr({ records: RECORDS, views: VIEWS, trust: TRUST })) }; });
-ok("snapshotHash 盖 records+views+trust 三件（views/trust 不再无锚）", snap.in === snap.calc, JSON.stringify(snap).slice(0, 60));
+const snap = await p.evaluate(() => { const h = buildHandover(); return { in: h.manifest.snapshotHash, calc: hash128(canonStr({ records: RECORDS, views: VIEWS, trust: TRUST, agents: AGENTS })) }; });   // R15-B2：身份目录也进快照锚（四件）
+ok("snapshotHash 盖 records+views+trust+agents 四件（身份目录不再无锚）", snap.in === snap.calc, JSON.stringify(snap).slice(0, 60));
 // ③ 断链：正常导出拦、事故包可出、报告仍可出
 const inc0 = await p.evaluate(() => {
   const i = 2, keep = LEDGER[i].note || "";
@@ -1644,19 +1646,27 @@ console.log("\n[44] R14-B2：身份 id 层（AGENTS 注册表 + by 规范化 + �
 await p.click("#emode-data"); await p.waitForTimeout(150);
 // ① by 规范化为 agent:<id>；「未知」桶拆分：未署名各自建档、各自 0 额度
 const idb = await p.evaluate(() => {
-  const rec = { id: "nb-a", name: "⚡ 提案A", type: "proposal", src: "steward", status: "pending", time: "刚刚", date: today(), sum: "x", rev: 1 };
-  RECORDS.unshift(rec); commit(rec, "created", { by: "agent:" + ensureAgent("steward"), via: "agent_write", setDecided: false });
-  const rec2 = { id: "nb-b", name: "⚡ 未署名提案", type: "proposal", src: undefined, status: "pending", time: "刚刚", date: today(), sum: "y", rev: 1 };
-  RECORDS.unshift(rec2); commit(rec2, "created", { by: "agent:" + ensureAgent(rec2.src), via: "agent_write", setDecided: false });
-  const rec3 = { id: "nb-c", name: "⚡ 未署名提案2", type: "proposal", src: undefined, status: "pending", time: "刚刚", date: today(), sum: "z", rev: 1 };
-  RECORDS.unshift(rec3); commit(rec3, "created", { by: "agent:" + ensureAgent(rec3.src), via: "agent_write", setDecided: false });
-  const last3 = LEDGER.slice(-3).map(e => e.by);
-  return { last3, anonBudgets: [budgetOf("anon1").max, budgetOf("anon2").max],
+  const mk = (id, src) => {
+    const rec = { id: id, name: "⚡ " + id, type: "proposal", src: src, status: "pending", time: "刚刚", date: today(), sum: "x", rev: 1 };
+    RECORDS.unshift(rec);
+    commit(rec, "created", { by: "agent:" + ensureAgent(src), via: "agent_write", setDecided: false });
+    return rec;
+  };
+  const rA = mk("nb-a", "steward");
+  const rB = mk("nb-b", undefined);
+  const rC = mk("nb-c", undefined);
+  const byB = rB.decides[0].by, byC = rC.decides[0].by;
+  const idB = byB.slice(6), idC = byC.slice(6);
+  const created = LEDGER.filter(e => e.act === "agent_created");
+  return { byA: rA.decides[0].by, byB, byC, idB, idC,
+    anonBudgets: [budgetOf(idB).max, budgetOf(idC).max],
+    createdOk: created.some(e => e.recId === "agent:" + idB) && created.some(e => e.recId === "agent:" + idC),
+    hashIds: /^anon[0-9a-f]{8}$/.test(idB) && /^anon[0-9a-f]{8}$/.test(idC),   // 两条都是未署名：id 从内容/时点派生（不是计数器）
     pi: [!!TRUST["pi"], TRUST["pi 巡检"] === undefined, agentName("pi")], okChain: verifyLedger().ok };
 });
-ok("by 规范化 agent:<id>；未署名各自建档（不再互蹭额度，各自 0 额度）",
-  idb.last3[0] === "agent:steward" && idb.last3[1] !== idb.last3[2] && /^agent:anon/.test(idb.last3[1]) &&
-  idb.anonBudgets[0] === 0 && idb.anonBudgets[1] === 0 && idb.okChain === true, JSON.stringify(idb.last3));
+ok("by 规范化 agent:<id>；未署名各自建档进链（id 内容派生、各自 0 额度）",
+  idb.byA === "agent:steward" && idb.idB !== idb.idC && idb.hashIds && idb.createdOk &&
+  idb.anonBudgets[0] === 0 && idb.anonBudgets[1] === 0 && idb.okChain === true, JSON.stringify({ byB: idb.byB, byC: idb.byC }));
 ok("TRUST 键是不可变 id（pi）而非显示名（agentName 翻译显示）",
   idb.pi[0] === true && idb.pi[1] === true && idb.pi[2] === "pi 巡检", JSON.stringify(idb.pi));
 // ② 改名 = 新 epoch + rename 链目：预算键连续、链目 fromRev/toRev 装 epoch、哈希零迁移（[37] 不动）
@@ -1669,6 +1679,10 @@ const rn = await p.evaluate(() => {
   const out = { ok1, name: agentName("steward"), epoch: AGENTS.steward.epoch, maxSame: b1.max === max0, usedSame: b1.used === used0,
     entry: { recId: e && e.recId, fromRev: e && e.fromRev, toRev: e && e.toRev, note: e && e.note },
     label: byLabel("agent:steward"), okChain: verifyLedger().ok };
+  // R15-B2：别名覆盖=冒名的旁门——新名被其他 id 占用（含别名）就拒绝
+  out.clashTry = renameAgent("pi", "steward");
+  out.clashPi = agentName("pi");
+  out.clashChain = verifyLedger().ok;
   renameAgent("steward", "steward");   // 改回，不污染后续断言
   return out;
 });
@@ -1676,6 +1690,7 @@ ok("改名 = 新 epoch + rename 链目（额度/预算键跨改名连续，epoch
   rn.ok1 === true && rn.name === "steward v2" && rn.epoch === 2 && rn.maxSame && rn.usedSame &&
   rn.entry.recId === "agent:steward" && rn.entry.fromRev === 1 && rn.entry.toRev === 2 && /steward v2/.test(rn.entry.note) && rn.okChain === true,
   JSON.stringify(rn.entry));
+ok("改名防冒名：新名被其他 id 占用（含别名）→ 拒绝", rn.clashTry === false && rn.clashPi === "pi 巡检" && rn.clashChain === true, JSON.stringify({ try: rn.clashTry, pi: rn.clashPi }));
 ok("byLabel 显示当前名 + epoch（链上存 id，哈希零迁移）", /steward v2 · e2/.test(rn.label), rn.label);
 // ③ 指纹按 id：改名后同指纹重提仍被认出（proposal-bomb 防御不被改名击穿）
 const fp = await p.evaluate(() => {
@@ -1778,6 +1793,125 @@ await p.click('#esimpseg button[data-sv="all"]'); await p.waitForTimeout(200);
 const ns = await p.evaluate(() => document.getElementById("evsolobody").textContent);
 ok("简单档笔记显示正文首行（不再是 643 字占位）", /接班蓝图/.test(ns) && !/643 字/.test(ns), "");
 await p.click("#emode-data"); await p.waitForTimeout(150);
+await p.click("#ereset"); await p.waitForTimeout(200);
+
+console.log("\n[47] R15-B1：仲裁证据可信（真胜者/因果优先/仲裁面/不堆叠/归因）");
+await p.click("#emode-data"); await p.waitForTimeout(150);
+await p.click("#ereset"); await p.waitForTimeout(200);
+// ① edited 推 rev 时 targetSeq 指认最后一条链目（不再假胜者 decided）
+const ws = await p.evaluate(() => {
+  const r1 = RECORDS.find(x => x.id === "r1");
+  runAction("r1", "approve", r1.rev, { via: "click" });
+  const wSeq = r1.decides[r1.decides.length - 1].seq;
+  r1.name = r1.name + " v2"; r1.rev = (r1.rev || 1) + 1; commit(r1, "edited", { by: "人", via: "peek_edit", setDecided: false, note: "改名" });
+  const eSeq = r1.decides[r1.decides.length - 1].seq;
+  const why = {};
+  const wrote = runAction("r1", "reject", wSeq + 100, { via: "click", why });
+  const j = LEDGER.filter(x => x.act === "rejected_stale").pop();
+  return { wrote, why: why.v, tseq: j && j.targetSeq, eSeq, wSeq, decidedSeq: r1.decided && r1.decided.seq, okChain: verifyLedger().ok };
+});
+ok("edited 推 rev 后 targetSeq 指认最后一条链目（不是假胜者 decided）",
+  ws.wrote === false && ws.why === "stale" && ws.tseq === ws.eSeq && ws.eSeq !== ws.wSeq && ws.okChain === true, JSON.stringify(ws));
+// ② 已败+同时超时 → 链上写竞争败因（stale），不被 TTL 吞
+await p.click("#elockscreen"); await p.waitForTimeout(250);
+const ord = await p.evaluate(() => {
+  const off = pendingOffers()[0];
+  const tg = RECORDS.find(x => x.id === off._offer.targetId);
+  tg.rev += 1;                        // 并发写推进（不触发渲染）
+  APP.skew += OFFER_TTL + 2000;       // 同时超时
+  const st = settleStale();
+  const v = LEDGER.filter(x => x.act === "offer_void").pop();
+  APP.skew -= OFFER_TTL + 2000;
+  return { via: v && v.via, tseq: v && v.targetSeq, voided: st.voided, okChain: verifyLedger().ok };
+});
+ok("已败+同时超时 → 链因写 stale（因果优先，不被 TTL 吞）", ord.via === "stale" && ord.tseq != null && ord.voided === 1 && ord.okChain === true, JSON.stringify(ord));
+// ③ App 内忽略 → 归因 via=click
+await p.click("#ereset"); await p.waitForTimeout(200);
+await p.click("#elockscreen"); await p.waitForTimeout(200);
+const ign = await p.evaluate(() => {
+  const off = pendingOffers()[0];
+  document.querySelector('[data-offer-ignore="' + off.id + '"]').click();
+  const e = LEDGER.filter(x => x.act === "offer_dismissed").pop();
+  return { via: e && e.via, st: off.status };
+});
+ok("App 内忽略 → 归因 via=click（不是「锁屏」）", ign.via === "click" && ign.st === "read", JSON.stringify(ign));
+// ④ 连点锁屏不堆叠同目标提议，且无可选时人话提示
+const nd = await p.evaluate(() => {
+  document.getElementById("elockscreen").click();
+  document.getElementById("elockscreen").click();
+  const aimed = {};
+  pendingOffers().forEach(o => { aimed[o._offer.targetId] = (aimed[o._offer.targetId] || 0) + 1; });
+  document.getElementById("elockscreen").click();
+  return { aimed, notice: document.getElementById("enotice").textContent };
+});
+ok("连点锁屏不堆叠同目标（每目标至多 1 条）+ 无可选时人话",
+  Object.keys(nd.aimed).length >= 2 && Object.keys(nd.aimed).every(k => nd.aimed[k] === 1) && /已经有提议/.test(nd.notice), JSON.stringify({ aimed: nd.aimed }));
+// ⑤ 仲裁面：同目标提示可点 → N 条并排 → 选一条 → 落笔 + 其余自动作废
+await p.evaluate(() => {
+  const tgt = RECORDS.find(x => x.id === "r1");
+  const rec = { id: "pcA", name: "📱 锁屏提议 · 同目标第二条", type: "proposal", src: "锁屏", status: "pending", time: "刚刚", date: today(),
+    sum: "仲裁测试", rev: 1, tags: ["锁屏"], ai: false, _offer: { targetId: "r1", act: "approve", targetRev: tgt.rev || 1, ttl: ttlOf("offer") } };
+  RECORDS.unshift(rec); commit(rec, "offer", { by: "lockscreen", via: "lockscreen", setDecided: false, note: "r1:approve" });
+  renderAll();
+});
+await p.waitForTimeout(200);
+const openA = await p.evaluate(() => {
+  document.querySelector("[data-arena]").click();
+  const box = document.getElementById("earena");
+  return { vis: !box.hidden, rows: document.querySelectorAll("#earenacard .arow").length, txt: box.textContent };
+});
+ok("同目标提示可点 → 仲裁面（N 条并排：动作/rev/剩余分钟）",
+  openA.vis === true && openA.rows === 2 && /基于 rev/.test(openA.txt), JSON.stringify({ rows: openA.rows }));
+await p.evaluate(() => { document.querySelector("#earenacard [data-arena-ok]").click(); });
+await p.waitForTimeout(250);
+const ar2 = await p.evaluate(() => {
+  const pend = pendingOffers().filter(o => o._offer.targetId === "r1").length;
+  const voided = LEDGER.filter(x => x.act === "offer_void" && x.via === "stale").length;
+  return { pend, voided, okChain: verifyLedger().ok, hidden: document.getElementById("earena").hidden, st: RECORDS.find(x => x.id === "r1").status };
+});
+ok("仲裁面选一条 → 落笔，其余同目标自动作废并留败因",
+  ar2.pend === 0 && ar2.voided > 0 && ar2.okChain === true && ar2.hidden === true, JSON.stringify(ar2));
+await p.click("#ereset"); await p.waitForTimeout(200);
+
+console.log("\n[48] R15-B3：写作丢稿收口（Esc 自动落盘 / 撞锁不丢字 / 保存不重建 / 阅读型不聚焦标题）");
+await p.click("#emode-data"); await p.waitForTimeout(150);
+await p.click("#ereset"); await p.waitForTimeout(200);
+// ① Esc 自动落盘：打字中直接 Esc（change 未触发）——正在写的字永不静默蒸发
+await p.evaluate(() => openPeek("r8")); await p.waitForTimeout(250);
+const ta = p.locator('#epeek textarea[data-pk="body"]');
+await ta.click(); await ta.fill("接班正文的续写：Esc 不丢稿测试——这段没有触发 change 就按了 Esc。");
+await p.keyboard.press("Escape"); await p.waitForTimeout(250);
+const esc = await p.evaluate(() => {
+  const r = RECORDS.find(x => x.id === "r8");
+  return { closed: !document.getElementById("epeek").classList.contains("on"),
+    saved: String(r.body || "").indexOf("Esc 不丢稿测试") >= 0,
+    notice: document.getElementById("enotice").textContent, okChain: verifyLedger().ok };
+});
+ok("Esc 自动落盘（未触发 change 的输入也保存）——正在写的字永不静默蒸发",
+  esc.closed === true && esc.saved === true && /自动保存/.test(esc.notice) && esc.okChain === true, JSON.stringify({ saved: esc.saved, n: esc.notice.slice(0, 30) }));
+// ② 保存不重建：改完字段浮层不整建（焦点/DOM 节点保留，心流不断）
+const mk = await p.evaluate(() => {
+  openPeek("r8");
+  const t = document.querySelector('#epeek textarea[data-pk="body"]');
+  t.dataset.marker = "keepme";
+  t.focus();
+  t.value += "\n（保存不重建测试）";
+  t.dispatchEvent(new Event("change", { bubbles: true }));
+  return { focused: document.activeElement === t, kept: t.dataset.marker === "keepme",
+    revShown: document.querySelector('#epeek .pkmeta span[style*="margin-left:auto"]').textContent };
+});
+ok("保存后浮层不重建（焦点/DOM 节点保留，心流不断）", mk.focused === true && mk.kept === true, JSON.stringify(mk));
+await p.keyboard.press("Escape"); await p.waitForTimeout(150);
+// ③ 阅读型记录打开不聚焦标题（光标不引到改名）
+const fo = await p.evaluate(() => { openPeek("r8"); return document.activeElement && document.activeElement.id; });
+ok("note 打开不聚焦标题（阅读意图不被引导到改名）", fo !== "pkname", fo);
+await p.keyboard.press("Escape"); await p.waitForTimeout(150);
+// ④ 无修改 Esc 静默关闭（不弹新通知）
+await p.evaluate(() => openPeek("r1")); await p.waitForTimeout(150);
+const nBefore = await p.evaluate(() => document.getElementById("enotice").textContent);
+await p.keyboard.press("Escape"); await p.waitForTimeout(150);
+const nt = await p.evaluate((b) => ({ closed: !document.getElementById("epeek").classList.contains("on"), t: document.getElementById("enotice").textContent, changed: b !== document.getElementById("enotice").textContent }), nBefore);
+ok("无修改 Esc 静默关闭（不弹新通知）", nt.closed === true && nt.changed === false, "");
 await p.click("#ereset"); await p.waitForTimeout(200);
 
 console.log(`\n${fails.length ? "❌ 失败 " + fails.length + " 项" : "✅ 全部通过"}`);

@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>消息中枢 · 三个设计方向对比台</title>
+<style>
+  :root {
+    --bar-bg: #15181E;
+    --bar-line: #282E38;
+    --ink: #F3F5F8;
+    --sub: #9AA4B2;
+    --accent: #E05A2B;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; overflow: hidden; font-family: "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", "Segoe UI", sans-serif; background: var(--bar-bg); color: var(--ink); }
+  body { display: flex; flex-direction: column; }
+
+  .switcher {
+    height: 52px; padding: 0 18px; background: var(--bar-bg); border-bottom: 1px solid var(--bar-line);
+    display: flex; align-items: center; gap: 12px; flex: none;
+  }
+  .sw-title { font-size: 13.5px; font-weight: 700; white-space: nowrap; }
+  .sw-sub { font-size: 11.5px; color: var(--sub); white-space: nowrap; }
+  .sw-tabs { display: flex; gap: 6px; margin-left: 8px; }
+  .sw-tabs button {
+    border: 1px solid var(--bar-line); background: #1E232B; color: #C2CAD6;
+    border-radius: 999px; padding: 6px 14px; font-size: 12.5px; cursor: pointer;
+    font-family: inherit; transition: all .15s ease; white-space: nowrap;
+  }
+  .sw-tabs button:hover { color: #fff; border-color: #4A5568; }
+  .sw-tabs button.on { background: #fff; color: #15181E; border-color: #fff; font-weight: 700; }
+
+  .sw-right { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+  .sw-btn {
+    border: 1px solid var(--bar-line); background: transparent; color: var(--sub);
+    border-radius: 8px; padding: 5px 11px; font-size: 12px; cursor: pointer; font-family: inherit;
+    white-space: nowrap;
+  }
+  .sw-btn:hover { color: #fff; border-color: #64748B; }
+  .sw-link {
+    text-decoration: none; color: var(--sub); font-size: 11.5px; padding: 5px 9px;
+  }
+  .sw-link:hover { color: #fff; }
+
+  .frame-wrap { flex: 1; position: relative; min-height: 0; background: #F3F1EC; }
+  iframe { width: 100%; height: 100%; border: 0; display: block; }
+
+  .rubric-pop {
+    position: fixed; top: 58px; right: 18px; width: 520px; max-width: calc(100vw - 24px);
+    background: #1C212A; border: 1px solid #323B48; border-radius: 14px;
+    padding: 16px 18px; box-shadow: 0 20px 50px rgba(0,0,0,.45);
+    z-index: 40; display: none; font-size: 12.5px; line-height: 1.6;
+  }
+  .rubric-pop.on { display: block; }
+  .rubric-pop table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12px; }
+  .rubric-pop th, .rubric-pop td { padding: 6px 8px; border-bottom: 1px solid #2A313D; text-align: left; }
+  .rubric-pop th { color: var(--sub); font-weight: 600; }
+
+  @media (max-width: 780px) {
+    .sw-sub, .sw-link { display: none; }
+    .switcher { padding: 0 10px; gap: 6px; overflow-x: auto; }
+    .sw-tabs button { padding: 5px 10px; font-size: 12px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="switcher">
+  <span class="sw-title">消息中枢 · 三方向</span>
+  <span class="sw-sub">共用同一份数据引擎，首屏彻底重写</span>
+  <div class="sw-tabs" id="swTabs">
+    <button data-src="a-studio.html?embed=1" class="on">A · 工作室（空间缩放）</button>
+    <button data-src="b-river.html?embed=1">B · 一天的河（时间叙事）</button>
+    <button data-src="c-table.html?embed=1">C · 牌桌（牌局决断）</button>
+  </div>
+  <div class="sw-right">
+    <button class="sw-btn" id="rubricBtn">四时刻对照</button>
+    <button class="sw-btn" id="resetBtn">重置演示数据</button>
+    <a class="sw-link" id="openNew" href="a-studio.html" target="_blank">单独打开 ↗</a>
+  </div>
+</header>
+
+<div class="rubric-pop" id="rubricPop">
+  <div style="display:flex;align-items:center">
+    <strong>按四个真实时刻对比（不看表格数量）</strong>
+    <button id="rubricClose" style="margin-left:auto;border:0;background:transparent;color:var(--sub);font-size:18px;cursor:pointer">×</button>
+  </div>
+  <table>
+    <thead><tr><th>时刻</th><th>A 工作室</th><th>B 一天的河</th><th>C 牌桌</th></tr></thead>
+    <tbody>
+      <tr><td><b>回来</b></td><td>工位灯色 + 举手冒泡</td><td>五条泳道 + 打结高亮</td><td>围桌状态环 + 牌堆余量</td></tr>
+      <tr><td><b>拍板</b></td><td>桌上便利贴点一下</td><td>点亮河结就地解开</td><td>左右划牌 / 键盘盖印</td></tr>
+      <tr><td><b>交代</b></td><td>底栏发话光点飞向工位</td><td>往此刻河段丢一句话</td><td>桌边写便条递牌</td></tr>
+      <tr><td><b>回看</b></td><td>1/2/3 三级语义缩放</td><td>拨动上班/下班/到家</td><td>点角色头像翻手牌</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="frame-wrap">
+  <iframe id="stageFrame" src="a-studio.html?embed=1"></iframe>
+</div>
+
+<script src="data.js"></script>
+<script>
+(function () {
+  var frame = document.getElementById("stageFrame");
+  var openNew = document.getElementById("openNew");
+  var curSrc = "a-studio.html?embed=1";
+
+  document.getElementById("swTabs").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-src]");
+    if (!b) return;
+    curSrc = b.dataset.src;
+    frame.src = curSrc;
+    openNew.href = curSrc.replace("?embed=1", "");
+    document.querySelectorAll("#swTabs button").forEach(function (x) { x.classList.toggle("on", x === b); });
+  });
+
+  document.getElementById("resetBtn").onclick = function () {
+    HUB.resetRecords();
+    frame.src = curSrc;
+  };
+
+  var pop = document.getElementById("rubricPop");
+  document.getElementById("rubricBtn").onclick = function () { pop.classList.toggle("on"); };
+  document.getElementById("rubricClose").onclick = function () { pop.classList.remove("on"); };
+})();
+</script>
+</body>
+</html>

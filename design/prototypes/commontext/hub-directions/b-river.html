@@ -1,0 +1,701 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>方向 B · 一天的河 — 消息中枢</title>
+<style>
+  :root {
+    --bg: #F6F9FB;
+    --surface: #FFFFFF;
+    --line: #DDE5EC;
+    --ink: #13202B;
+    --sub: #5B6B79;
+    --faint: #94A3B2;
+    --teal: #0D7C75;
+    --teal-soft: #E8F6F5;
+    --amber: #D97706;
+    --amber-soft: #FEF5E7;
+    --cobalt: #2563EB;
+    --cobalt-soft: #EDF3FF;
+    --emerald: #15803D;
+    --emerald-soft: #ECFDF3;
+    --mono: "JetBrains Mono", Consolas, monospace;
+    --sans: "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: var(--bg); color: var(--ink); font-family: var(--sans); min-height: 100vh; padding-bottom: 92px; }
+  button, input, textarea, select { font-family: inherit; }
+
+  /* ── 顶栏 ── */
+  .topbar {
+    position: sticky; top: 0; z-index: 30;
+    background: rgba(246,249,251,.9); backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line);
+    padding: 12px 24px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  }
+  .river-title { display: flex; align-items: center; gap: 10px; }
+  .wave-ico {
+    width: 30px; height: 30px; border-radius: 9px; background: var(--teal); color: #fff;
+    display: grid; place-items: center; font-size: 15px;
+  }
+  .river-title h1 { font-size: 15.5px; font-weight: 700; }
+  .river-title p { font-size: 12px; color: var(--sub); }
+
+  .knot-pill {
+    background: var(--amber); color: #fff; border: 0; border-radius: 999px;
+    padding: 5px 13px; font-size: 12px; font-weight: 700; cursor: pointer;
+    box-shadow: 0 3px 10px rgba(217,119,6,.25); transition: transform .15s;
+  }
+  .knot-pill:hover { transform: scale(1.04); }
+  .knot-pill.calm { background: var(--emerald); box-shadow: 0 3px 10px rgba(21,128,61,.2); }
+
+  .moment-seg {
+    display: inline-flex; background: #EAEFF4; border-radius: 999px; padding: 3px; gap: 2px;
+  }
+  .moment-seg button {
+    border: 0; background: transparent; color: var(--sub); font-size: 11.5px;
+    padding: 4px 11px; border-radius: 999px; cursor: pointer; transition: all .15s;
+  }
+  .moment-seg button.on { background: #fff; color: var(--ink); font-weight: 700; box-shadow: 0 1px 4px rgba(19,32,43,.1); }
+
+  .nav-group { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+  .mini-link {
+    text-decoration: none; color: var(--sub); background: #fff;
+    border: 1px solid var(--line); border-radius: 999px;
+    padding: 5px 11px; font-size: 11.5px; cursor: pointer;
+  }
+  .mini-link:hover { color: var(--ink); border-color: var(--ink); }
+  .mini-link.on { background: var(--ink); color: #fff; border-color: var(--ink); font-weight: 600; }
+  body.embedded .dir-links { display: none; }
+
+  /* ── 随人走情景横幅（仅在关键时刻浮现） ── */
+  .handoff-banner {
+    max-width: 1280px; margin: 14px auto 0; padding: 0 24px;
+    display: none;
+  }
+  .handoff-banner.on { display: block; animation: slideIn .25s ease; }
+  @keyframes slideIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+  .handoff-card {
+    background: linear-gradient(120deg, #0F3B44 0%, #0D7C75 100%); color: #fff;
+    border-radius: 16px; padding: 14px 18px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+    box-shadow: 0 10px 28px rgba(13,124,117,.22);
+  }
+  .handoff-card .h-btn {
+    border: 0; background: #fff; color: #0F3B44; font-weight: 700; font-size: 12px;
+    padding: 7px 14px; border-radius: 999px; cursor: pointer;
+  }
+  .handoff-card .h-btn.ghost { background: rgba(255,255,255,.16); color: #fff; }
+
+  /* ── 项目筛选条（回看用） ── */
+  .subbar {
+    max-width: 1280px; margin: 14px auto 0; padding: 0 24px;
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  }
+  .proj-chip {
+    border: 1px solid var(--line); background: #fff; color: var(--sub); border-radius: 999px;
+    padding: 4px 12px; font-size: 12px; cursor: pointer; transition: all .15s;
+  }
+  .proj-chip.on { background: var(--teal-soft); border-color: var(--teal); color: var(--teal); font-weight: 700; }
+  .orient-btn {
+    margin-left: auto; border: 1px solid var(--line); background: #fff; color: var(--sub);
+    border-radius: 999px; padding: 4px 12px; font-size: 11.5px; cursor: pointer;
+  }
+
+  /* ── 横向时间河主体 ── */
+  .river-shell {
+    max-width: 1280px; margin: 14px auto 0; padding: 0 24px;
+  }
+  .river-card {
+    position: relative; background: var(--surface); border: 1px solid var(--line);
+    border-radius: 20px; box-shadow: 0 10px 36px rgba(19,32,43,.06);
+    overflow: hidden;
+  }
+  .chapters {
+    display: grid; grid-template-columns: 160px repeat(4, 1fr);
+    border-bottom: 1px solid var(--line); background: #FAFCFE;
+  }
+  .chap-corner {
+    padding: 12px 16px; font-size: 11px; color: var(--faint); font-family: var(--mono);
+    border-right: 1px solid var(--line); display: flex; align-items: center;
+  }
+  .chap {
+    padding: 10px 14px; border-right: 1px dashed var(--line); font-size: 12px;
+  }
+  .chap:last-child { border-right: 0; }
+  .chap b { display: block; font-size: 12.5px; color: var(--ink); }
+  .chap span { font-size: 11px; color: var(--sub); font-family: var(--mono); }
+  .chap.evening { background: linear-gradient(to bottom, #F4F7FC, #FAFCFE); }
+
+  .lanes-wrap { position: relative; }
+  .arcs-svg {
+    position: absolute; top: 0; left: 160px; right: 0; bottom: 0;
+    width: calc(100% - 160px); height: 100%; pointer-events: none; z-index: 2;
+  }
+  .now-line {
+    position: absolute; top: 0; bottom: 0; z-index: 4; width: 2px;
+    background: linear-gradient(to bottom, var(--teal), rgba(13,124,117,.2));
+    pointer-events: none; transition: left .45s cubic-bezier(.22,.8,.3,1);
+  }
+  .now-tag {
+    position: absolute; top: 6px; left: 6px; background: var(--teal); color: #fff;
+    font-family: var(--mono); font-size: 10px; font-weight: 700; padding: 2px 7px;
+    border-radius: 999px; white-space: nowrap; box-shadow: 0 2px 8px rgba(13,124,117,.25);
+  }
+
+  .lane {
+    display: grid; grid-template-columns: 160px 1fr; min-height: 92px;
+    border-bottom: 1px solid #EEF3F7; position: relative;
+  }
+  .lane:last-child { border-bottom: 0; }
+  .lane-who {
+    padding: 14px 16px; border-right: 1px solid var(--line); background: #FCFDFE;
+    display: flex; align-items: center; gap: 10px; z-index: 5;
+  }
+  .av {
+    width: 32px; height: 32px; border-radius: 10px; color: #fff; font-family: var(--mono);
+    font-size: 11.5px; font-weight: 700; display: grid; place-items: center; flex: none;
+  }
+  .lane-who b { font-size: 13px; display: block; }
+  .lane-who span { font-size: 11px; color: var(--sub); }
+
+  .lane-track {
+    position: relative; overflow: visible;
+    background: repeating-linear-gradient(to right, transparent 0, transparent calc(25% - 1px), rgba(221,229,236,.45) calc(25% - 1px), rgba(221,229,236,.45) 25%);
+  }
+  /* 泳道水流线 */
+  .stream-line {
+    position: absolute; left: 2%; right: 3%; top: 50%; height: 4px; transform: translateY(-50%);
+    border-radius: 999px; background: #E6EDF3; z-index: 1;
+  }
+  .stream-fill {
+    height: 100%; border-radius: 999px; transition: width .45s ease;
+    position: relative; overflow: hidden;
+  }
+  .stream-fill.flowing::after {
+    content: ""; position: absolute; inset: 0;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,.55), transparent);
+    animation: shimmer 2.2s infinite;
+  }
+  @keyframes shimmer { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+
+  /* 河上的节点：石头 / 结 / 门 */
+  .node {
+    position: absolute; top: 50%; transform: translate(-50%, -50%); z-index: 8;
+    cursor: pointer; transition: transform .18s ease, opacity .2s ease;
+  }
+  .node.dimmed { opacity: .22; }
+  .node:hover { transform: translate(-50%, -54%) scale(1.06); z-index: 16; }
+
+  .stone {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: #fff; border: 1.5px solid var(--line); border-radius: 999px;
+    padding: 5px 11px; font-size: 11.5px; box-shadow: 0 3px 10px rgba(19,32,43,.07);
+    white-space: nowrap;
+  }
+  .stone.doing { border-color: var(--teal); background: var(--teal-soft); color: #0B5D58; font-weight: 600; }
+  .stone.note  { border-style: dashed; border-color: var(--teal); }
+
+  /* 结（待拍板节点）：双环脉冲 + 鲜明标签 */
+  .knot {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: #FFFBEB; border: 2px solid var(--amber); color: #92400E;
+    border-radius: 12px; padding: 6px 11px; font-size: 12px; font-weight: 700;
+    box-shadow: 0 0 0 4px rgba(217,119,6,.15), 0 6px 16px rgba(217,119,6,.2);
+    white-space: nowrap; animation: knotPulse 2.4s ease-in-out infinite;
+  }
+  .knot.gate {
+    background: var(--cobalt-soft); border-color: var(--cobalt); color: #1E40AF;
+    box-shadow: 0 0 0 4px rgba(37,99,235,.15), 0 6px 16px rgba(37,99,235,.2);
+  }
+  @keyframes knotPulse {
+    0%,100% { box-shadow: 0 0 0 3px rgba(217,119,6,.16), 0 6px 16px rgba(217,119,6,.18); }
+    50%     { box-shadow: 0 0 0 7px rgba(217,119,6,.06), 0 8px 20px rgba(217,119,6,.28); }
+  }
+  .node-sub {
+    position: absolute; top: calc(100% + 4px); left: 50%; transform: translateX(-50%);
+    font-size: 10px; font-family: var(--mono); color: var(--faint); white-space: nowrap;
+  }
+
+  /* ── 垂直模式（手机随身视角） ── */
+  body.vertical .river-card { max-width: 540px; margin: 0 auto; }
+  body.vertical .chapters, body.vertical .arcs-svg, body.vertical .now-line { display: none; }
+  body.vertical .lane { grid-template-columns: 1fr; min-height: auto; padding-bottom: 12px; }
+  body.vertical .lane-who { border-right: 0; border-bottom: 1px dashed var(--line); }
+  body.vertical .lane-track {
+    background: none; padding: 12px 16px 6px 28px; display: flex; flex-direction: column; gap: 10px;
+  }
+  body.vertical .stream-line {
+    left: 16px; right: auto; top: 8px; bottom: 8px; width: 3px; height: auto; transform: none;
+  }
+  body.vertical .stream-fill { width: 100% !important; height: 100%; }
+  body.vertical .node { position: static; transform: none; align-self: flex-start; }
+  body.vertical .node:hover { transform: none; }
+  body.vertical .node-sub { position: static; transform: none; display: block; margin-top: 3px; }
+
+  /* ── 解结/详情浮窗 ── */
+  .pop-ov {
+    position: fixed; inset: 0; background: rgba(19,32,43,.28); z-index: 50;
+    display: none; align-items: center; justify-content: center; padding: 16px;
+  }
+  .pop-ov.on { display: flex; }
+  .pop-card {
+    width: min(520px, 100%); background: #fff; border: 1px solid var(--line); border-radius: 18px;
+    box-shadow: 0 24px 64px rgba(19,32,43,.22); padding: 22px 24px;
+  }
+  .diff-box {
+    margin: 12px 0; background: #F4F7FA; border-radius: 10px; padding: 10px 12px; font-size: 12.5px; line-height: 1.65;
+  }
+  .diff-old { color: #B91C1C; text-decoration: line-through; }
+  .diff-new { color: var(--emerald); font-weight: 700; background: var(--emerald-soft); padding: 1px 5px; border-radius: 4px; }
+  .rbtn {
+    border: 1px solid var(--line); background: #fff; color: var(--ink);
+    border-radius: 9px; padding: 7px 14px; font-size: 12.5px; font-weight: 600; cursor: pointer;
+  }
+  .rbtn.pri { background: var(--teal); color: #fff; border-color: var(--teal); }
+  .rbtn.pri:hover { filter: brightness(1.06); }
+  .pop-note {
+    width: 100%; min-height: 150px; border: 1px solid var(--line); border-radius: 10px;
+    padding: 10px 12px; font-size: 13px; line-height: 1.65; margin-top: 10px; outline: 0;
+  }
+
+  /* ── 底部往河里丢一句话 ── */
+  .river-dock {
+    position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 35;
+    width: min(860px, calc(100vw - 24px));
+    background: #fff; border: 1px solid var(--line); border-radius: 16px;
+    box-shadow: 0 12px 32px rgba(19,32,43,.12); padding: 8px 12px;
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  }
+  .river-dock select {
+    border: 1px solid var(--line); background: #F6F9FB; border-radius: 10px;
+    padding: 6px 10px; font-size: 12px; outline: 0;
+  }
+  .river-dock input {
+    flex: 1; min-width: 180px; border: 1px solid var(--line); border-radius: 10px;
+    padding: 7px 12px; font-size: 12.5px; outline: 0;
+  }
+  .river-dock input:focus { border-color: var(--teal); }
+  .drop-btn {
+    border: 0; background: var(--teal); color: #fff; border-radius: 10px;
+    padding: 7px 14px; font-size: 12.5px; font-weight: 700; cursor: pointer;
+  }
+  .eng-btn {
+    border: 1px solid var(--line); background: #FAFBFD; color: var(--sub);
+    border-radius: 10px; padding: 6px 10px; font-family: var(--mono); font-size: 11px; cursor: pointer;
+  }
+
+  .engine-drawer {
+    position: fixed; top: 0; right: 0; bottom: 0; width: 400px; max-width: 92vw; z-index: 60;
+    background: #13202B; color: #E2E8F0; box-shadow: -18px 0 50px rgba(0,0,0,.3);
+    transform: translateX(102%); transition: transform .22s ease; display: flex; flex-direction: column;
+  }
+  .engine-drawer.on { transform: none; }
+
+  .toast {
+    position: fixed; top: 68px; left: 50%; transform: translateX(-50%) translateY(-8px); z-index: 70;
+    background: var(--ink); color: #fff; padding: 8px 16px; border-radius: 999px; font-size: 12.5px;
+    opacity: 0; pointer-events: none; transition: all .2s ease;
+  }
+  .toast.on { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  @media (max-width: 760px) {
+    .topbar { padding: 10px 14px; }
+    .river-shell, .subbar, .handoff-banner { padding: 0 12px; }
+    .nav-group, .orient-btn, .eng-btn { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="river-title">
+    <div class="wave-ico">〰</div>
+    <div>
+      <h1>一天的河</h1>
+      <p id="riverSummary">正在读取今天的水流…</p>
+    </div>
+  </div>
+  <button class="knot-pill" id="nextKnotBtn">3 个结等你解</button>
+  <div class="moment-seg" id="momentSeg" title="拨动此刻游标，预演随人走的节奏">
+    <button data-m="work" class="on">☀️ 15:10 上班中</button>
+    <button data-m="offwork">🌆 17:55 快下班</button>
+    <button data-m="home">🏠 20:15 到家了</button>
+  </div>
+  <div class="nav-group dir-links">
+    <a class="mini-link" href="a-studio.html">A · 工作室</a>
+    <a class="mini-link on" href="b-river.html">B · 一天的河</a>
+    <a class="mini-link" href="c-table.html">C · 牌桌</a>
+    <a class="mini-link" href="index.html">对比台</a>
+  </div>
+</header>
+
+<section class="handoff-banner" id="handoffBanner"></section>
+
+<div class="subbar">
+  <span style="font-size:12px;color:var(--sub)">回看项目：</span>
+  <div id="projFilters" style="display:flex;gap:6px;flex-wrap:wrap"></div>
+  <button class="orient-btn" id="orientBtn">📱 切换手机竖河</button>
+</div>
+
+<main class="river-shell">
+  <div class="river-card">
+    <div class="chapters">
+      <div class="chap-corner">角色泳道 ╲ 时辰</div>
+      <div class="chap"><b>🌅 早晨启动</b><span>07:00 – 09:00</span></div>
+      <div class="chap"><b>☀️ 上班推进</b><span>09:00 – 17:30</span></div>
+      <div class="chap evening"><b>🌆 下班自动收尾</b><span>17:30 – 19:00</span></div>
+      <div class="chap evening"><b>🏠 到家随身接班</b><span>19:00 – 22:00</span></div>
+    </div>
+    <div class="lanes-wrap" id="lanesWrap">
+      <svg class="arcs-svg" id="arcsSvg"></svg>
+      <div class="now-line" id="nowLine"><span class="now-tag" id="nowTag">此刻 15:10</span></div>
+      <div id="lanesMount"></div>
+    </div>
+  </div>
+</main>
+
+<form class="river-dock" id="riverDock">
+  <select id="dropAgent"></select>
+  <input id="dropInput" placeholder="往河里「此刻」丢一句话交代它…" autocomplete="off">
+  <button class="drop-btn" type="submit">丢进河里</button>
+  <button class="eng-btn" type="button" id="engBtn">⌘ 引擎</button>
+</form>
+
+<div class="pop-ov" id="popOv">
+  <div class="pop-card" id="popCard"></div>
+</div>
+
+<aside class="engine-drawer" id="engineDrawer">
+  <div style="padding:14px 16px;border-bottom:1px solid #243442;display:flex;align-items:center;gap:8px">
+    <strong style="font-size:13px">底层数据引擎</strong>
+    <button id="engReset" style="margin-left:auto;border:1px solid #354A5C;background:#1C2D3B;color:#E2E8F0;border-radius:6px;padding:3px 9px;font-size:11px;cursor:pointer">重置数据</button>
+    <button id="engClose" style="border:0;background:transparent;color:#94A3B2;font-size:18px;cursor:pointer">×</button>
+  </div>
+  <pre id="engPre" style="padding:14px 16px;overflow:auto;font-family:var(--mono);font-size:11.5px;color:#94A3B2"></pre>
+</aside>
+
+<div class="toast" id="toast"></div>
+
+<script src="data.js"></script>
+<script>
+(function () {
+  if (location.search.indexOf("embed=1") !== -1) document.body.classList.add("embedded");
+
+  var records = HUB.loadRecords();
+  var moment = "work"; // work | offwork | home
+  var activeProject = "all";
+  var vertical = window.innerWidth <= 760;
+  var editingInline = false;
+
+  var MOMENTS = {
+    work:    { hour: 15.16, label: "此刻 15:10" },
+    offwork: { hour: 17.92, label: "快下班 17:55" },
+    home:    { hour: 20.25, label: "到家了 20:15" }
+  };
+
+  var toastEl = document.getElementById("toast");
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add("on");
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(function () { toastEl.classList.remove("on"); }, 2200);
+  }
+
+  var dropAgent = document.getElementById("dropAgent");
+  HUB.AGENTS.filter(function (a) { return a.id !== "me"; }).forEach(function (a) {
+    var opt = document.createElement("option");
+    opt.value = a.name;
+    opt.textContent = "给 " + a.name;
+    dropAgent.appendChild(opt);
+  });
+
+  // 7:00 → 22:00 映射到 4% → 95%
+  function hourToPct(h) {
+    var min = 6.5, max = 21.5;
+    var pct = ((h - min) / (max - min)) * 90 + 4;
+    return Math.max(4, Math.min(95, pct));
+  }
+
+  function renderHandoff() {
+    var box = document.getElementById("handoffBanner");
+    if (moment === "work") { box.classList.remove("on"); return; }
+    box.classList.add("on");
+    if (moment === "offwork") {
+      box.innerHTML =
+        '<div class="handoff-card">' +
+          '<div style="flex:1"><b>🌇 还有 5 分钟下班 · 定时任务准备自动收尾</b>' +
+          '<div style="font-size:12.5px;opacity:.9;margin-top:2px">将会帮你检查工作区、commit 并推送到 origin/main，到家即可无缝接班。</div></div>' +
+          '<button class="h-btn" id="triggerCatchup">现在就替我提交推送</button>' +
+        '</div>';
+    } else {
+      var pends = HUB.pendingItems(records);
+      box.innerHTML =
+        '<div class="handoff-card">' +
+          '<div style="flex:1"><b>🏠 检测到你到家了 · 手机已同步今天进度</b>' +
+          '<div style="font-size:12.5px;opacity:.9;margin-top:2px">' +
+            (pends.length ? '还有 ' + pends.length + ' 个结等你解开；' : '白天的结已全部解开；') +
+            '家用电脑随时可以唤醒继续《接班蓝图 v2》。</div></div>' +
+          '<button class="h-btn" id="wakeHome">在家电脑上继续干</button>' +
+          '<button class="h-btn ghost" id="restToday">今晚休息，明早看</button>' +
+        '</div>';
+    }
+  }
+
+  function renderProjects() {
+    var projs = ["all"];
+    records.forEach(function (r) { if (r.project && projs.indexOf(r.project) === -1) projs.push(r.project); });
+    document.getElementById("projFilters").innerHTML = projs.map(function (p) {
+      var label = p === "all" ? "全天全貌" : p;
+      return '<button class="proj-chip' + (activeProject === p ? ' on' : '') + '" data-proj="' + p + '">' + label + '</button>';
+    }).join("");
+  }
+
+  function renderRiver() {
+    document.body.classList.toggle("vertical", vertical);
+    document.getElementById("orientBtn").textContent = vertical ? "🖥 切回桌面横河" : "📱 切换手机竖河";
+
+    var pends = HUB.pendingItems(records);
+    var summary = document.getElementById("riverSummary");
+    summary.textContent = pends.length
+      ? "水流整体顺畅，但有 " + pends.length + " 处打结在等你"
+      : "所有河段畅通无阻 · 今晚随人走已就绪";
+
+    var kbtn = document.getElementById("nextKnotBtn");
+    if (pends.length) {
+      kbtn.textContent = pends.length + " 个结等你解";
+      kbtn.classList.remove("calm");
+      kbtn.onclick = function () { openModal(pends[0].id); };
+    } else {
+      kbtn.textContent = "✓ 河道畅通";
+      kbtn.classList.add("calm");
+      kbtn.onclick = function () { showToast("河面很平静，没有卡住的结"); };
+    }
+
+    var m = MOMENTS[moment];
+    var nowPct = hourToPct(m.hour);
+    var nowLine = document.getElementById("nowLine");
+    nowLine.style.left = "calc(160px + (100% - 160px) * " + (nowPct / 100) + ")";
+    document.getElementById("nowTag").textContent = m.label;
+
+    document.getElementById("lanesMount").innerHTML = HUB.AGENTS.map(function (ag) {
+      var mine = records.filter(function (r) { return r.src === ag.name; })
+        .sort(function (a, b) { return (a.hour || 12) - (b.hour || 12); });
+      var lanePend = mine.some(function (r) { return (r.type === "proposal" || r.type === "gate") && r.status === "pending"; });
+      var fillColor = lanePend ? "#F59E0B" : ag.color;
+
+      var nodesHTML = mine.map(function (r, idx) {
+        var left = hourToPct(r.hour || (9 + idx * 2));
+        var isKnot = (r.type === "proposal" || r.type === "gate") && r.status === "pending";
+        var dimmed = activeProject !== "all" && r.project !== activeProject;
+        var cls = isKnot ? ("knot" + (r.type === "gate" ? " gate" : "")) : ("stone" + (r.status === "doing" ? " doing" : (r.type === "note" ? " note" : "")));
+        var label = isKnot ? (r.type === "gate" ? "⏸ " + r.name : "⚡ " + r.name) : (HUB.typeMeta(r.type).icon + " " + r.name);
+        return '' +
+          '<div class="node' + (dimmed ? ' dimmed' : '') + '" data-node-id="' + r.id + '" style="left:' + left + '%">' +
+            '<div class="' + cls + '">' + label + '</div>' +
+            '<span class="node-sub">' + r.time + (r.decided ? ' · ✓' : '') + '</span>' +
+          '</div>';
+      }).join("");
+
+      return '' +
+        '<div class="lane" data-lane="' + ag.name + '">' +
+          '<div class="lane-who">' +
+            '<div class="av" style="background:' + ag.color + '">' + ag.monogram + '</div>' +
+            '<div><b>' + ag.name + '</b><span>' + ag.role + '</span></div>' +
+          '</div>' +
+          '<div class="lane-track">' +
+            '<div class="stream-line">' +
+              '<div class="stream-fill' + (lanePend ? '' : ' flowing') + '" style="width:' + nowPct + '%;background:' + fillColor + '44"></div>' +
+            '</div>' +
+            nodesHTML +
+          '</div>' +
+        '</div>';
+    }).join("");
+
+    // 画一条跨越泳道的协同弧线（steward → copilot）
+    var svg = document.getElementById("arcsSvg");
+    if (!vertical) {
+      requestAnimationFrame(function () {
+        var sw = svg.clientWidth, sh = svg.clientHeight;
+        var stLane = document.querySelector('.lane[data-lane="steward"]');
+        var cpLane = document.querySelector('.lane[data-lane="copilot"]');
+        var msgNode = document.querySelector('.node[data-node-id="r9"]');
+        if (!sw || !sh || !stLane || !cpLane || !msgNode) { svg.innerHTML = ""; return; }
+        svg.setAttribute("viewBox", "0 0 " + sw + " " + sh);
+        var x = (msgNode.offsetLeft || sw * hourToPct(16.67) / 100);
+        var y1 = stLane.offsetTop + stLane.offsetHeight / 2;
+        var y2 = cpLane.offsetTop + cpLane.offsetHeight / 2;
+        svg.innerHTML =
+          '<defs><marker id="arr" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">' +
+          '<path d="M0,1 L9,5 L0,9 z" fill="#0284C7"/></marker></defs>' +
+          '<path d="M ' + x + ',' + y1 + ' C ' + (x + 80) + ',' + (y1 + 25) + ' ' + (x + 80) + ',' + (y2 - 25) + ' ' + x + ',' + y2 + '" ' +
+          'fill="none" stroke="#0284C7" stroke-width="2" stroke-dasharray="4 4" marker-end="url(#arr)" opacity="0.65" />' +
+          '<text x="' + (x + 64) + '" y="' + ((y1 + y2) / 2 + 4) + '" font-size="11" fill="#0284C7" font-weight="600">✉ 递话给晨报</text>';
+      });
+    } else {
+      svg.innerHTML = "";
+    }
+
+    document.getElementById("engPre").textContent = JSON.stringify(records.map(function (r) {
+      return { id: r.id, type: r.type, src: r.src, status: r.status, time: r.time, project: r.project };
+    }), null, 2);
+  }
+
+  function openModal(id) {
+    var rec = records.filter(function (r) { return r.id === id; })[0];
+    if (!rec) return;
+    editingInline = false;
+    renderModal(rec);
+    document.getElementById("popOv").classList.add("on");
+  }
+
+  function renderModal(rec) {
+    var ag = HUB.getAgent(rec.src);
+    var acts = HUB.actionsFor(rec);
+    var diffHTML = rec.patch
+      ? '<div class="diff-box"><div style="font-size:11px;color:var(--faint);margin-bottom:4px">' + rec.patch.field + '</div>' +
+          '<div class="diff-old">' + rec.patch.from + '</div>' +
+          '<div class="diff-new" style="display:inline-block;margin-top:4px">' + rec.patch.to + '</div></div>'
+      : "";
+    var noteHTML = rec.type === "note"
+      ? '<textarea class="pop-note" id="popNoteArea">' + (rec.body || "") + '</textarea>' +
+        '<div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="rbtn pri" data-save-note="' + rec.id + '">保存笔记</button></div>'
+      : '<p style="font-size:13px;color:var(--sub);line-height:1.65;margin-top:8px;white-space:pre-line">' + (rec.body || rec.sum) + '</p>';
+
+    document.getElementById("popCard").innerHTML =
+      '<div style="display:flex;align-items:center;gap:10px">' +
+        '<div class="av" style="background:' + ag.color + '">' + ag.monogram + '</div>' +
+        '<div style="flex:1"><div style="font-size:11.5px;color:var(--sub)">' + ag.name + ' · ' + rec.time + ' · 项目「' + rec.project + '」</div>' +
+        '<h3 style="font-size:17px">' + (rec.humanTitle || rec.name) + '</h3></div>' +
+        '<button id="popClose" style="border:0;background:transparent;font-size:20px;color:var(--faint);cursor:pointer">×</button>' +
+      '</div>' +
+      diffHTML +
+      noteHTML +
+      (editingInline ? '<div style="display:flex;gap:8px;margin-top:10px"><input id="popEditInp" style="flex:1;border:1px solid var(--teal);border-radius:8px;padding:7px 10px" value="' + (rec.patch ? rec.patch.to : rec.sum).replace(/"/g, '&quot;') + '"><button class="rbtn pri" data-confirm-edit="' + rec.id + '">改好并同意</button></div>' : '') +
+      '<div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap;align-items:center">' +
+        acts.map(function (a) {
+          return '<button class="rbtn' + (a.primary ? ' pri' : '') + '" data-pop-act="' + a.key + '" data-id="' + rec.id + '">' + a.label + '</button>';
+        }).join("") +
+        (rec.decided ? '<span style="color:var(--emerald);font-weight:700;font-size:12.5px">✓ ' + rec.decided.label + '</span>' : '') +
+        '<button class="rbtn" style="margin-left:auto" data-focus-proj="' + rec.project + '">只看「' + rec.project + '」这条线</button>' +
+      '</div>';
+  }
+
+  document.addEventListener("click", function (e) {
+    var node = e.target.closest("[data-node-id]");
+    if (node) { openModal(node.dataset.nodeId); return; }
+
+    var proj = e.target.closest("[data-proj]");
+    if (proj) { activeProject = proj.dataset.proj; renderProjects(); renderRiver(); return; }
+
+    var mBtn = e.target.closest("#momentSeg button");
+    if (mBtn) {
+      moment = mBtn.dataset.m;
+      document.querySelectorAll("#momentSeg button").forEach(function (x) { x.classList.toggle("on", x === mBtn); });
+      renderHandoff();
+      renderRiver();
+      return;
+    }
+
+    if (e.target.id === "popClose" || e.target.id === "popOv") {
+      document.getElementById("popOv").classList.remove("on");
+      return;
+    }
+
+    var pa = e.target.closest("[data-pop-act]");
+    if (pa) {
+      var rec = records.filter(function (x) { return x.id === pa.dataset.id; })[0];
+      if (pa.dataset.popAct === "edit") {
+        editingInline = !editingInline;
+        renderModal(rec);
+        return;
+      }
+      var res = HUB.actOnRecord(records, pa.dataset.id, pa.dataset.popAct);
+      if (res) showToast("✓ 结已解开：" + res.decided.label);
+      document.getElementById("popOv").classList.remove("on");
+      renderHandoff();
+      renderRiver();
+      return;
+    }
+
+    var ce = e.target.closest("[data-confirm-edit]");
+    if (ce) {
+      var inp = document.getElementById("popEditInp");
+      HUB.actOnRecord(records, ce.dataset.confirmEdit, "edit", inp ? inp.value : "");
+      showToast("✓ 按修改后解开并生效");
+      document.getElementById("popOv").classList.remove("on");
+      renderRiver();
+      return;
+    }
+
+    var sn = e.target.closest("[data-save-note]");
+    if (sn) {
+      var ta = document.getElementById("popNoteArea");
+      if (ta) HUB.updateNoteBody(records, sn.dataset.saveNote, ta.value);
+      showToast("📓 笔记已更新");
+      document.getElementById("popOv").classList.remove("on");
+      renderRiver();
+      return;
+    }
+
+    var fp = e.target.closest("[data-focus-proj]");
+    if (fp) {
+      activeProject = fp.dataset.focusProj;
+      document.getElementById("popOv").classList.remove("on");
+      renderProjects();
+      renderRiver();
+      return;
+    }
+
+    if (e.target.id === "triggerCatchup") {
+      HUB.addInstruction(records, "定时任务", "立刻执行下班 commit + push");
+      showToast("✓ 已通知定时任务立即提交推送");
+      renderRiver();
+      return;
+    }
+    if (e.target.id === "wakeHome") {
+      HUB.addInstruction(records, "steward", "我到家了，拉起家用电脑继续《接班蓝图 v2》");
+      showToast("🏠 家用电脑已接班，steward 开始跑起来");
+      renderRiver();
+      return;
+    }
+    if (e.target.id === "restToday") {
+      showToast("🌙 已排入明早 07:00 晨报，好好休息");
+      return;
+    }
+  });
+
+  document.getElementById("orientBtn").onclick = function () {
+    vertical = !vertical;
+    renderRiver();
+  };
+
+  document.getElementById("riverDock").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var inp = document.getElementById("dropInput");
+    if (!inp.value.trim()) return;
+    var r = HUB.addInstruction(records, dropAgent.value, inp.value.trim());
+    r.hour = MOMENTS[moment].hour;
+    HUB.saveRecords(records);
+    inp.value = "";
+    showToast("💧 已把话丢进 " + dropAgent.value + " 的此刻河段");
+    renderProjects();
+    renderRiver();
+  });
+
+  document.getElementById("engBtn").onclick = function () { document.getElementById("engineDrawer").classList.toggle("on"); };
+  document.getElementById("engClose").onclick = function () { document.getElementById("engineDrawer").classList.remove("on"); };
+  document.getElementById("engReset").onclick = function () {
+    records = HUB.resetRecords();
+    activeProject = "all";
+    showToast("已重置演示数据");
+    renderHandoff(); renderProjects(); renderRiver();
+  };
+
+  renderHandoff();
+  renderProjects();
+  renderRiver();
+})();
+</script>
+</body>
+</html>

@@ -22,6 +22,8 @@
     transform: translate(-50%, -46%); opacity: 0; pointer-events: none; transition: transform .18s cubic-bezier(.22,.8,.3,1), opacity .16s ease;
     display: flex; flex-direction: column; }
   .epeek.on { transform: translate(-50%, -50%); opacity: 1; pointer-events: auto; }
+  /* R15-B1（仲裁师 P2）：同目标仲裁面——N 条提议并排可选 */
+  #earena .arow { display: flex; align-items: center; gap: 6px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 8px; font-size: 12px; color: var(--ink); flex-wrap: wrap; }
   .epeek .pkhead { padding: 14px 16px 10px; border-bottom: 1px solid var(--line2); display: flex; gap: 8px; align-items: flex-start; }
   .epeek .pkname { flex: 1; font-size: 15px; font-weight: 600; color: var(--ink); border: 0; outline: 0;
     background: transparent; font-family: inherit; padding: 2px 4px; border-radius: 5px; width: 100%; }
@@ -1029,6 +1031,7 @@
   <div class="pallist" id="epallist" role="listbox"></div>
 </div>
 <div class="decide" id="ereview" hidden role="dialog" aria-modal="true" aria-label="回看它替你定的" tabindex="-1"><div class="dcard" id="ereviewcard" tabindex="-1"></div></div>
+<div class="decide" id="earena" hidden role="dialog" aria-modal="true" aria-label="同目标提议仲裁" tabindex="-1"><div class="dcard" id="earenacard" tabindex="-1"></div></div>
 
 <footer>原型：design/prototypes/commontext/message-hub-variants/ · 假数据 · 设计文档：方案/随人走的Agent/04-数据驱动界面架构.md</footer>
 
@@ -1467,7 +1470,7 @@
     offer_dismissed: "锁屏提议取消", offer_void: "锁屏提议作废", reset: "重置（新一轮）", genesis: "创世锚",
     clock_skew: "时钟拨快", view_changed: "改视图", view_deleted: "删视图", view_created: "建视图", edited: "改了内容",
     delivery_failed: "回执没送到", handover: "导出交接包",
-    rejected_stale: "撞锁被拒", rejected_view: "视图白名单拦截", agent_rename: "改名" };
+    rejected_stale: "撞锁被拒", rejected_view: "视图白名单拦截", agent_rename: "改名", agent_created: "身份建档" };
   var VIA_LABEL = { click: "手点", reason_chip: "选了拒因", batch: "批量", keyboard: "键盘", palette: "命令面板",
     decide: "决断卡", voice: "语音", trust_budget: "信任额度", msg_ack: "回执任务", agent_write: "agent 写入",
     agent_resolve: "agent 自救", regret_badge: "回访标记", pending_confirm: "锁屏提议认证", lockscreen: "锁屏",
@@ -2396,7 +2399,7 @@
     var v0 = verifyLedger();
     // R12-B2：断链不再零出口——正常导出仍拦（不带病出门），但事故包明确可选（审计员要的就是事故证据）
     if (!v0.ok && !opts.incident) { notify("链还没自校验通过（第 " + v0.at + " 条断点）——先处理再导出；确实要留事故证据用「导出事故包」", "warn"); return null; }
-    var snap = { records: RECORDS, views: VIEWS, trust: TRUST };
+    var snap = { records: RECORDS, views: VIEWS, trust: TRUST, agents: AGENTS };   // R15-B2（本地优先师 P1）：身份目录进导出包——接手设备能重建 by/recId 里的人
     var e = pushEntry({ recId: "__handover", act: "handover", by: "人", via: "export", recType: "system",
       snapshotHash: hash128(canonStr(snap)),   // R12-B2：快照锚盖三件（views/trust 此前无锚）
       note: opts.incident ? "导出事故包：锚当前快照（链有断点）" : "导出交接包：锚当前快照" });   // 导出本身可审计
@@ -2426,7 +2429,7 @@
         derivedFields: "at/d 由 ts 派生、不在条目哈希内；记录级字段（name/status/rev/sum/path/date/tags/_msg/_offer/_patch 等）不进条目哈希",
         seedNote: "state.trust[].log 中带 seed:true 的是演示种子消费，不是真实额度" },
       ledger: JSON.parse(JSON.stringify(outLedger)),   // 深拷贝：导出后链再动不影响这一包（R13-B2：窗口包只带声明过的那一段）
-      state: { records: JSON.parse(JSON.stringify(snap.records)), views: JSON.parse(JSON.stringify(snap.views)), trust: JSON.parse(JSON.stringify(snap.trust)) }
+      state: { records: JSON.parse(JSON.stringify(snap.records)), views: JSON.parse(JSON.stringify(snap.views)), trust: JSON.parse(JSON.stringify(snap.trust)), agents: JSON.parse(JSON.stringify(AGENTS)) }   // R15-B2：身份目录进导出包——接手设备重建 by/recId 里的人
     };
   }
   function buildReport() {   // 人话版审计报告（Markdown）：首屏结论，明细人话化，技术词不裸奔
@@ -2565,6 +2568,9 @@
   // opts：{ by, via } —— 谁在批（人 / agent:xxx）与依据（trust_budget 等），写进 decided 审计链
   // R13-B1（并发师 P1）：撞锁即数据——被拒的写入不再只弹 toast：冲突类拒绝（撞锁/白名单挡）落 rejected_* 链目。
   // 形状同 offer_void：pushEntry 直写（不推 rev、不进 decides——未遂写入不算这条记录的裁定历史），recId 仍指向目标记录。
+  function winnerSeq(rec) {   // R15-B1（仲裁师 P1）：真正推 rev 的是记录上最后一条链目——decided 单槽停在旧裁定（edited 推 rev 不推 decided），用它指认胜者=链作伪证
+    return rec && Array.isArray(rec.decides) && rec.decides.length ? rec.decides[rec.decides.length - 1].seq : undefined;
+  }
   function logRejected(rec, code, opts, note, targetSeq) {   // R14-B1（冲突师 P4）：targetSeq 指认获胜条目——链上答得出「谁败给谁」
     return pushEntry({ recId: rec.id, act: "rejected_" + code, by: (opts && opts.by) || "人", recType: rec.type,
       via: (opts && opts.via) || "click", note: note, viewId: opts && opts.viewId, targetSeq: targetSeq });
@@ -2586,8 +2592,8 @@
     }
     if (baseRev !== undefined && baseRev !== null && baseRev !== "" && Number(baseRev) !== rec.rev) {
       // R13-B1（并发师 P1）：撞锁即数据——败者的意图落一条 rejected_stale，胜者链目因此能回答「当时还有谁想写」
-      logRejected(rec, "stale", opts, "rev " + Number(baseRev) + "→" + rec.rev +
-        (rec.decided && rec.decided.seq != null ? " · 败给 #" + rec.decided.seq : ""), rec.decided ? rec.decided.seq : undefined);
+      var wseq1 = winnerSeq(rec);
+      logRejected(rec, "stale", opts, "rev " + Number(baseRev) + "→" + rec.rev + (wseq1 != null ? " · 败给 #" + wseq1 : ""), wseq1);
       say("记录已变更（rev " + Number(baseRev) + " → " + rec.rev + "），重看后重试——这次撞锁已记入审计链", "warn");
       renderAll();   // 刷新到最新版本，按钮带回新 rev
       return deny("stale");
@@ -2653,10 +2659,12 @@
     if (e.target.closest && e.target.closest("[data-act],button,input,select,textarea,a,[data-ref],[data-thm],[data-open]")) return;
     var pk = e.target.closest && e.target.closest("[data-peek]");
     if (pk) { e.stopPropagation(); if (ledgerOpen) closeLedger(); kbdRowId = pk.dataset.peek; openPeek(pk.dataset.peek); return; }   // R13-B2：从链抽屉点回来时先关抽屉再开浮层
-    if (e.target.id === "epeekov") closePeek();
+    if (e.target.id === "epeekov") closePeekSave();   // R15-B3：点遮罩关闭也先落盘
   });
   document.addEventListener("keydown", function (e) {
-    if (e.key === "Escape") closePeek();
+    if (e.key === "Escape") {
+      if (savePeekDraft() !== false) { closeArena(); closePeek(); }   // R15-B3（写作师 P2）：Esc 先落盘再关（冲突时警告保留，再按一次才关）
+    }
   });
   // 拒因 chip：点选 = 带理由拒绝（同一条 runAction 路径，只多一个 note）；首拒无 chip，仍是一键拒
   document.addEventListener("click", function (e) {
@@ -2667,8 +2675,9 @@
     if (!rec) return;
     if (Number(c.dataset.rev) !== rec.rev) {
       // R14-B1（冲突师 P7）：拒因 chip 撞锁与普通按钮同口径——也进链（R13 漏网路径：同页按钮记链、这里只 toast）
+      var wseqc = winnerSeq(rec);
       logRejected(rec, "stale", { via: "reason_chip" }, "rev " + Number(c.dataset.rev) + "→" + rec.rev +
-        (rec.decided && rec.decided.seq != null ? " · 败给 #" + rec.decided.seq : ""), rec.decided ? rec.decided.seq : undefined);
+        (wseqc != null ? " · 败给 #" + wseqc : ""), wseqc);
       notify("记录已变更（rev " + Number(c.dataset.rev) + " → " + rec.rev + "），重看后重试——这次撞锁已记入审计链", "warn"); renderAll(); return;
     }
     runAction(rec.id, "reject", rec.rev, { note: c.dataset.reason || undefined, via: "reason_chip", viewId: currentView().id });
@@ -3211,12 +3220,98 @@
     }).join("") + '</div>';
   }
   var peekEditRev = null;   // R11-B1：浮层编辑乐观锁——打开浮层看见的 rev（编辑撞锁 = 有人在你看着时改过）
+  /* ═══ R15-B3（写作师 P2/P4/P5）：丢稿收口——Esc 自动落盘、撞锁不重建不覆盖、保存不整建（焦点/光标不丢）═══ */
+  function peekRec() { return RECORDS.filter(function (x) { return x.id === peekId; })[0]; }
+  var peekConflict = false;   // R15-B3：撞锁后两段式关闭——第一次 Esc 说明情况，第二次才放弃修改（不静默丢，也不静默覆盖）
+  function peekStaleWarn(rec) {   // 撞锁：不再重建浮层丢稿——已输入文本全保留，浮层内提示，基准跟到最新
+    var box = document.getElementById("epeek");
+    var body = box && box.querySelector(".pkbody");
+    if (!body) return;
+    var w = box.querySelector(".pkwarn");
+    if (!w) {
+      w = document.createElement("div");
+      w.className = "pkwarn";
+      w.style.cssText = "margin:0 0 8px;padding:8px 10px;border:1px solid #F0D79A;border-radius:8px;background:#FFF8E6;font-size:11.5px;color:#8A6F1C";
+      body.insertBefore(w, body.firstChild);
+    }
+    w.textContent = "这条在你写着的时候被别处改过（rev " + peekEditRev + " → " + (rec.rev || 1) + "）——你的字都在：再改一下存（以链上最新为底落链），或再按 Esc 放弃修改关闭";
+    peekEditRev = rec.rev || 1;   // 基准跟到最新：下一次保存=以最新为底的覆盖（提示已说清）
+    peekConflict = true;
+  }
+  function nameEdit(nm) {
+    var rec = peekRec();
+    if (!rec) return null;
+    if (peekEditRev !== (rec.rev || 1)) { peekStaleWarn(rec); return null; }
+    if ((nm.value || "") === (rec.name || "")) return null;
+    rec.name = nm.value;
+    var e = commit(rec, "edited", { by: "人", via: "peek_edit", setDecided: false, note: "改名" });
+    if (e) { rec.rev = (rec.rev || 1) + 1; peekEditRev = rec.rev; peekConflict = false; return e; }
+    return null;
+  }
+  function pkEdit(el) {
+    var rec = peekRec();
+    if (!rec) return null;
+    if (peekEditRev !== (rec.rev || 1)) { peekStaleWarn(rec); return null; }
+    var k = el.getAttribute("data-pk");
+    var nv = el.type === "checkbox" ? el.checked : el.value;
+    if (nv === rec[k]) return null;
+    rec[k] = nv;
+    var e = commit(rec, "edited", { by: "人", via: "peek_edit", setDecided: false, note: "改字段 " + k });
+    if (e) { rec.rev = (rec.rev || 1) + 1; peekEditRev = rec.rev; peekConflict = false; return e; }   // R15-B3：自己的写入也推进基准（旧路径靠重建浮层顺带更新）
+    return null;
+  }
+  function histEntry(d) {
+    var div = document.createElement("div");
+    div.className = "pkev";
+    div.innerHTML = '<i style="background:#B9C2CF"></i>' +
+      '<span style="font-size:9.5px;color:var(--faint);border:1px solid var(--line);border-radius:4px;padding:0 4px">链事件</span> ' +
+      esc(byLabel(d.by || "人")) + " " + esc(actText(d.act)) + " · " + esc((d.d ? d.d + " " : "") + (d.at || "")) +
+      (d.note ? " · 「" + esc(d.note) + "」" : "");
+    return div;
+  }
+  function afterPeekEdit(rec, entries) {   // 保存后只定向更新 rev/历史——不整浮层重建，焦点/光标/滚动不动
+    renderAll();
+    var box = document.getElementById("epeek");
+    if (!box || !rec || peekId !== rec.id || !entries || !entries.length) return;
+    var rv = box.querySelector('.pkmeta span[style*="margin-left:auto"]');
+    if (rv) rv.textContent = "rev " + (rec.rev || 1);
+    var hist = box.querySelector(".pkhist");
+    if (hist) entries.forEach(function (d) { hist.insertBefore(histEntry(d), hist.lastElementChild); });
+  }
+  function savePeekDraft() {   // 关闭前自动落盘：正在写的字永不静默蒸发；撞锁时两段式（先说明，再按一次才放弃）
+    var box = document.getElementById("epeek");
+    if (!box || !box.classList.contains("on")) return true;
+    var rec = peekRec();
+    if (!rec) return true;
+    if (peekConflict) {
+      peekConflict = false;
+      notify("已放弃未保存的修改并关闭（链上保留的是最新版本）", "info");
+      return true;   // 第二次 Esc：放弃修改关闭
+    }
+    if (peekEditRev !== (rec.rev || 1)) { peekStaleWarn(rec); return false; }   // 第一次：浮层内警告，不保存也不关
+    var entries = [];
+    var dirty = function (el) {   // 只存用户真改过的字段——date 输入框对非法值会归一成空串，全量比对会误存（R15-B3 实锤）
+      var cur = el.type === "checkbox" ? String(el.checked) : el.value;
+      return cur !== el.dataset.initv;
+    };
+    var nm = box.querySelector("#pkname");
+    if (nm && dirty(nm)) { var e1 = nameEdit(nm); if (e1) entries.push(e1); }
+    Array.prototype.forEach.call(box.querySelectorAll("[data-pk]"), function (el) {
+      if (!dirty(el)) return;
+      var e2 = pkEdit(el);
+      if (e2) entries.push(e2);
+    });
+    if (entries.length) { afterPeekEdit(rec, entries); notify("关闭前已自动保存 " + entries.length + " 处修改（不丢稿）", "info"); }
+    return true;
+  }
+  function closePeekSave() { if (savePeekDraft() !== false) closePeek(); }
   function openPeek(id) {
     var r = RECORDS.filter(function (x) { return x.id === id; })[0];
     var box = document.getElementById("epeek"), ov = document.getElementById("epeekov");
     if (!r) { notify("这条记录已经沉没了（可能随上一轮重置）——去审计链「旧链封存」区看它的历史", "info"); return; }   // R14-B3：不再静默 no-op
     if (!box) return;
     peekEditRev = r.rev || 1;   // 每次重建浮层都以当前 rev 为基准（批完动作重建后，编辑基准也跟上）
+    peekConflict = false;
     var fresh = peekId !== id;   // 重复打开同一条 = 批完重建，不算新开（不重新捈焦点）
     if (fresh) peekFocusReturn = document.activeElement;
     peekId = id;
@@ -3273,41 +3368,22 @@
     if (ov) ov.classList.add("on");
     var nm = document.getElementById("pkname");
     if (nm) nm.addEventListener("change", function () {
-      var rec = RECORDS.filter(function (x) { return x.id === peekId; })[0];
-      if (!rec) return;
-      // R11-B1（并发师 P1）：浮层编辑曾是唯一链外写却推 rev 的路径——现在进链 + 乐观锁
-      if (peekEditRev !== (rec.rev || 1)) {
-        notify("这条记录在你看着的时候被改过（rev " + peekEditRev + " → " + rec.rev + "）——浮层已刷新到最新", "warn");
-        openPeek(rec.id); return;
-      }
-      if ((nm.value || "") === (rec.name || "")) return;
-      rec.name = nm.value;
-      if (commit(rec, "edited", { by: "人", via: "peek_edit", setDecided: false, note: "改名" })) {
-        rec.rev = (rec.rev || 1) + 1;
-      }
-      renderAll(); openPeek(rec.id);   // 重建浮层：变更历史立即多一条「改了内容」，编辑基准跟上新 rev
+      var e = nameEdit(nm);
+      if (e) afterPeekEdit(peekRec(), [e]);
     });
     Array.prototype.forEach.call(box.querySelectorAll("[data-pk]"), function (el) {
       el.addEventListener("change", function () {
-        var rec = RECORDS.filter(function (x) { return x.id === peekId; })[0];
-        if (!rec) return;
-        if (peekEditRev !== (rec.rev || 1)) {
-          notify("这条记录在你看着的时候被改过（rev " + peekEditRev + " → " + rec.rev + "）——浮层已刷新到最新", "warn");
-          openPeek(rec.id); return;
-        }
-        var k = el.getAttribute("data-pk");
-        var nv = el.type === "checkbox" ? el.checked : el.value;
-        if (nv === rec[k]) return;
-        rec[k] = nv;
-        if (commit(rec, "edited", { by: "人", via: "peek_edit", setDecided: false, note: "改字段 " + k })) {
-          rec.rev = (rec.rev || 1) + 1;
-        }
-        renderAll(); openPeek(rec.id);   // 同上：历史立即可见 + 编辑基准跟上
+        var e = pkEdit(el);
+        if (e) afterPeekEdit(peekRec(), [e]);
       });
     });
     var x = document.getElementById("pkclose");
-    if (x) x.addEventListener("click", closePeek);
-    if (fresh && nm) nm.focus();   // 打开即聚焦名称框（Tab 用户从浮层内部开始，不是从页面顶部绕一圈）
+    if (x) x.addEventListener("click", closePeekSave);   // R15-B3：× 关闭也先落盘
+    // R15-B3：记下渲染基准——Esc/关闭时只落用户真改过的字段
+    Array.prototype.forEach.call(box.querySelectorAll("[data-pk], #pkname"), function (el) {
+      el.dataset.initv = el.type === "checkbox" ? String(el.checked) : el.value;
+    });
+    if (fresh && nm && ["note", "memory", "run", "sheet"].indexOf(r.type) < 0) nm.focus();   // R15-B3（写作师 P10）：阅读型记录打开不聚焦标题——光标不该引到改名；Tab 用户从浮层内部开始
   }
   function closePeek() {
     var box = document.getElementById("epeek"), ov = document.getElementById("epeekov");
@@ -3603,7 +3679,9 @@
   };
   var AGENTS0 = JSON.parse(JSON.stringify(AGENTS));
   var AGENT_BY_NAME = {};   // 显示名 → id（改名时维护）
-  var agentGen = 0, anonGen = 0;
+  function registerAgentChain(id, name) {   // R15-B2（本地优先师 P1）：注册进链——身份目录可从链/导出包重建，不在内存里蒸发
+    pushEntry({ recId: "agent:" + id, act: "agent_created", by: "system", recType: "agent", note: String(name) });
+  }
   function rebuildAgentIndex() {
     AGENT_BY_NAME = {};
     Object.keys(AGENTS).forEach(function (id) { AGENT_BY_NAME[AGENTS[id].name] = id; });
@@ -3612,14 +3690,17 @@
   function ensureAgent(src) {   // 懒注册：首次写入即建档（id 稳定，改名不换 id）；预算/指纹/回看全按 id join
     src = String(src == null ? "" : src);
     if (!src) {   // 「未知」不再是一个共享垃圾桶——未署名写入各自建档、各自 0 额度（身份师 P3）
-      var aid = "anon" + (++anonGen);
-      AGENTS[aid] = { name: "未署名 " + anonGen, epoch: 1 };
+      // R15-B2（本地优先师 P2）：id 从内容/时点派生，不用进程计数器——跨设备不碰撞、reset 不归零
+      var aid = "anon" + hash128("anon@" + APP.now() + "@" + Math.random()).slice(0, 8);
+      AGENTS[aid] = { name: "未署名", epoch: 1 };
+      registerAgentChain(aid, "未署名");
       return aid;
     }
     if (AGENT_BY_NAME[src]) return AGENT_BY_NAME[src];
-    var id = "a" + (++agentGen);
+    var id = "a" + hash128(src + "@" + APP.now()).slice(0, 8);
     AGENTS[id] = { name: src, epoch: 1 };
     AGENT_BY_NAME[src] = id;
+    registerAgentChain(id, src);
     return id;
   }
   function agentName(id) { var a = AGENTS[id]; return a ? a.name : String(id); }
@@ -3633,6 +3714,8 @@
   function renameAgent(id, newName) {   // 改名 = 新 epoch + rename 链目（额度/指纹/回访按 id，跨改名连续）
     var a = AGENTS[id];
     if (!a || !newName || String(newName) === a.name) return false;
+    var taken = AGENT_BY_NAME[String(newName)];
+    if (taken && taken !== id) { notify("「" + newName + "」这个名字已被另一个 agent 占用——改名不能冒名", "warn"); return false; }   // R15-B2（本地优先师 P3）：别名覆盖=冒名的旁门，一行堵上
     var old = a.name, fromE = a.epoch || 1, toE = fromE + 1;
     AGENT_BY_NAME[a.name = String(newName)] = id;   // 旧名不删：历史名是别名（旧记录的 src 仍解析到同一 id）——改名不把记录劈成两个身份；真正防冒名要 device 维度（R15）
     a.epoch = toE;
@@ -3735,7 +3818,7 @@
     flashId = null; refFocus = null; clearNotice();
     selectedIds = {}; lastSelIndex = -1; closeEditor(); collapsedGroups = {};   // R10-B4：折叠组态一并清（一致性师转 R9 待办）
     TRUST = JSON.parse(JSON.stringify(TRUST0));
-    AGENTS = JSON.parse(JSON.stringify(AGENTS0)); rebuildAgentIndex(); agentGen = 0; anonGen = 0;   // R14-B2：身份目录也回种子
+    AGENTS = JSON.parse(JSON.stringify(AGENTS0)); rebuildAgentIndex();   // R14-B2：身份目录也回种子（R15-B2：id 已无计数器，“reset 不归零”自然成立）
     faceFilterSrc = null; kbdRowId = null;
     var dec = document.getElementById("edecide"); if (dec) dec.hidden = true;
     decideQueue = []; decideIdx = 0; decideStartAt = 0;
@@ -4118,22 +4201,23 @@
   function settleStale() {
     var out = { offers: 0, voided: 0, voice: 0, confirm: 0 };
     pendingOffers().forEach(function (r) {
+      // R15-B1（仲裁师 P4）：stale 判定先于 TTL——「已败+同时超时」时链上写竞争败因，不被 TTL 吞掉（链因因果优先）
+      var tg = RECORDS.filter(function (x) { return x.id === r._offer.targetId; })[0];
+      if (!tg || Number(r._offer.targetRev) !== (tg.rev || 1)) {
+        // R14-B1（冲突师 P2）：必败提议主动作废——目标已被别的面改版（或已不在）就别再倒计时，
+        // 链因不再由「TTL 先到还是人先点」竞速决定；targetSeq 指认获胜条目，链上答得出「败给谁」
+        var wseq = winnerSeq(tg);
+        commit(r, "offer_void", { by: "system", via: tg ? "stale" : "target_gone", setDecided: false, targetSeq: wseq,
+          note: "目标被并发写推进（rev " + Number(r._offer.targetRev) + "→" + (tg ? tg.rev : "已不在") + "）" + (wseq != null ? " · 败给 #" + wseq : "") });
+        if (r.status !== "read") r.status = "read";
+        out.voided++;
+        return;
+      }
       if (offerExpired(r)) {
         // 顺序：先落链证据，再改状态（时钟师 P2）——commit 若抛错不会留下「状态已变而链无据」
         var logged = (r.decides || []).some(function (d) { return d.act === "offer_expired"; });
         if (!logged) { commit(r, "offer_expired", { by: "system", via: "ttl", setDecided: false }); out.offers++; }
         if (r.status !== "read") r.status = "read";
-        return;
-      }
-      // R14-B1（冲突师 P2）：必败提议主动作废——目标已被别的面改版（或已不在）就别再倒计时，
-      // 链因不再由「TTL 先到还是人先点」竞速决定；targetSeq 指认获胜条目，链上答得出「败给谁」
-      var tg = RECORDS.filter(function (x) { return x.id === r._offer.targetId; })[0];
-      if (!tg || Number(r._offer.targetRev) !== (tg.rev || 1)) {
-        var wseq = tg && tg.decided ? tg.decided.seq : undefined;
-        commit(r, "offer_void", { by: "system", via: tg ? "stale" : "target_gone", setDecided: false, targetSeq: wseq,
-          note: "目标被并发写推进（rev " + Number(r._offer.targetRev) + "→" + (tg ? tg.rev : "已不在") + ")" + (wseq != null ? " · 败给 #" + wseq : "") });
-        if (r.status !== "read") r.status = "read";
-        out.voided++;
       }
     });
     if (voicePending && ttlExpired(voicePending.ttl)) { voicePending = null; out.voice = 1; }   // 人话通知统一在 renderAll（避免被上游提示覆盖）
@@ -4162,12 +4246,32 @@
     el.innerHTML = '<span>📱</span><span>锁屏上点了「' + (ACT_LABEL[r._offer.act] || r._offer.act) + '」' +
       (tgt ? '：<b>' + esc(String(tgt.name || tgt.id)) + '</b>' : "") +
       '——<b>还没落笔</b>，进 App 认证才生效（剩 ' + offerLeftMin(r) + ' 分钟）' +
-      (sameN ? '<b style="color:#C9861C"> · 同目标还有 ' + sameN + ' 条待认证</b>' : "") +
+      (sameN ? '<button class="gbtn" data-arena="' + esc(r._offer.targetId) + '" style="color:#C9861C"> · 同目标还有 ' + sameN + ' 条待认证 →</button>' : "") +
       (restN ? '（另有 ' + restN + ' 条别的提议）' : "") + '</span>' +
       '<button class="gbtn" data-offer-confirm="' + r.id + '">🔓 认证并落笔</button>' +
       '<button class="gbtn" data-offer-ignore="' + r.id + '" title="拒绝这次误触（留审计痕）">忽略</button>';
     el.classList.add("on");
   }
+  /* R15-B1（仲裁师 P2）：同目标仲裁面——N 条提议并排（谁/动作/基于哪版/剩余时间），人选一条，其余自动作废留败因 */
+  function renderArena(targetId) {
+    var box = document.getElementById("earena"), card = document.getElementById("earenacard");
+    if (!box || !card) return;
+    var tgt = RECORDS.filter(function (x) { return x.id === targetId; })[0];
+    var offers = pendingOffers().filter(function (o) { return o._offer.targetId === targetId && !offerExpired(o); });
+    if (!offers.length) { closeArena(); return; }
+    card.innerHTML = '<h5 style="margin:0 0 4px;font-size:15px">📱 ' + (tgt ? esc(String(tgt.name || tgt.id)) : "目标记录") + ' · ' + offers.length + ' 条提议同场</h5>' +
+      '<div style="font-size:11px;color:var(--sub);margin-bottom:10px">同一目标只能落一笔——选一条认证，其余自动作废（链上各留败因）</div>' +
+      offers.map(function (o, i) {
+        var oe = (o.decides || []).filter(function (d) { return d.act === "offer"; }).pop();
+        return '<div class="arow"><b>提议 ' + (i + 1) + '</b><span>' + esc(ACT_LABEL[o._offer.act] || o._offer.act) + '</span>' +
+          '<span style="color:var(--sub)">基于 rev ' + Number(o._offer.targetRev) + ' · 剩 ' + offerLeftMin(o) + ' 分钟</span>' +
+          (MODE === "data" && oe ? '<span style="color:var(--faint)">· 链目 #' + oe.seq + '</span>' : "") +
+          '<button class="gbtn" data-arena-ok="' + o.id + '" style="margin-left:auto">认证这条</button></div>';
+      }).join("");
+    box.hidden = false;
+    var c = card.querySelector("button"); if (c) c.focus();
+  }
+  function closeArena() { var b = document.getElementById("earena"); if (b) b.hidden = true; }
   function commitOffer(id) {
     var r = RECORDS.filter(function (x) { return x.id === id; })[0];
     if (!r || !r._offer || r.status !== "pending") return;
@@ -4187,9 +4291,10 @@
         : wv === "tamper" ? "链外写演示还没还原——锁屏提议作废，没落笔"
         : "这类记录没有「" + (ACT_LABEL[r._offer.act] || r._offer.act) + "」这个动作——锁屏提议作废，没落笔";
       notify(wmsg, "warn");
+      var wseq2 = winnerSeq(tgt);
       commit(r, "offer_void", { by: "system", via: wv, setDecided: false,
-        targetSeq: wv === "stale" && tgt.decided ? tgt.decided.seq : undefined,
-        note: wv === "stale" && tgt.decided ? "败给 #" + tgt.decided.seq : undefined });   // R14-B1（冲突师 P4）：败者的链条目指认胜者
+        targetSeq: wv === "stale" ? wseq2 : undefined,
+        note: wv === "stale" && wseq2 != null ? "败给 #" + wseq2 : undefined });   // R14-B1（冲突师 P4）+R15-B1：败者的链条目指认真胜者
       r.status = "read";
     }
     else { commit(r, "offer_consumed", { by: "人", via: "pending_confirm", setDecided: false }); r.status = "done"; }
@@ -4199,9 +4304,11 @@
   var elock = document.getElementById("elockscreen");
   if (elock) elock.addEventListener("click", function () {
     settleOffers();
-    var tgt = kbdRowId ? RECORDS.filter(function (r) { return r.id === kbdRowId && !r._offer; })[0] : null;
-    if (!tgt) tgt = RECORDS.filter(function (r) { return r.status === "pending" && r.type === "proposal" && !r._offer; })[0];
-    if (!tgt) { notify("没有可放行的待批提议", "info"); return; }
+    // R15-B1（仲裁师 P7）：同目标已有待认证提议就不堆叠——误触不再自己制造仲裁拥堵
+    var aimed = pendingOffers().filter(function (o) { return !offerExpired(o); }).map(function (o) { return o._offer.targetId; });
+    var tgt = kbdRowId ? RECORDS.filter(function (r) { return r.id === kbdRowId && !r._offer && aimed.indexOf(r.id) < 0; })[0] : null;
+    if (!tgt) tgt = RECORDS.filter(function (r) { return r.status === "pending" && r.type === "proposal" && !r._offer && aimed.indexOf(r.id) < 0; })[0];
+    if (!tgt) { notify(aimed.length ? "这条已经有提议在等认证了——先处理待认证的（同目标不堆叠）" : "没有可放行的待批提议", "info"); return; }
     // R10-B3：提议内容固化在创建时（订阅师 P1）——不再取 actionsFor(tgt)[0]（会随人此刻打开的视图白名单漂移），
     // 锁屏提议语义固定为「同意」：读全量 ACTIONS 里第一个有副作用的动作，与视图无关
     var actKey = ((ACTIONS[tgt.type] || []).filter(function (a) { return a.effect; })[0] || {}).key || "approve";
@@ -4263,6 +4370,12 @@
     if (sparts.length) notify("刚过期：" + sparts.join("；"), "info");
   });
   document.addEventListener("click", function (e) {
+    // R15-B1：同目标仲裁面入口 + 选条落笔 + 点遮罩关
+    var are = e.target.closest && e.target.closest("[data-arena]");
+    if (are) { e.stopPropagation(); renderArena(are.dataset.arena); return; }
+    var aok = e.target.closest && e.target.closest("[data-arena-ok]");
+    if (aok) { e.stopPropagation(); closeArena(); commitOffer(aok.dataset.arenaOk); return; }
+    if (e.target.id === "earena") { closeArena(); return; }
     var c = e.target.closest && e.target.closest("[data-offer-confirm]");
     if (c) { offerConfirm = { id: c.dataset.offerConfirm, ttl: ttlOf("confirm") }; renderOfferBar(); return; }
     var ok = e.target.closest && e.target.closest("[data-offer-ok]");
@@ -4272,7 +4385,7 @@
     var ig = e.target.closest && e.target.closest("[data-offer-ignore]");
     if (ig) {
       var r = RECORDS.filter(function (x) { return x.id === ig.dataset.offerIgnore; })[0];
-      if (r && r.status === "pending") { commit(r, "offer_dismissed", { by: "人", via: "lockscreen", setDecided: false }); r.status = "read"; }
+      if (r && r.status === "pending") { commit(r, "offer_dismissed", { by: "人", via: "click", setDecided: false }); r.status = "read"; }   // R15-B1（仲裁师 P5）：人在 App 内点忽略，归因 click 而非 lockscreen
       offerConfirm = null; renderAll(); return;
     }
   });

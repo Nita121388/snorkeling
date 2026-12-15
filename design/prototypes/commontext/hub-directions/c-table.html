@@ -1,0 +1,604 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>方向 C · 牌桌 — 消息中枢</title>
+<style>
+  :root {
+    --felt: #1A2E2A;
+    --felt-deep: #111F1C;
+    --brass: #D4B483;
+    --brass-dim: rgba(212,180,131,.28);
+    --ivory: #FCFBF7;
+    --ivory-edge: #E5DFCF;
+    --ink: #1B1F23;
+    --sub: #5E656E;
+    --faint: #9299A3;
+    --seal-ok: #15803D;
+    --seal-no: #B91C1C;
+    --amber: #D97706;
+    --cobalt: #2563EB;
+    --mono: "JetBrains Mono", Consolas, monospace;
+    --sans: "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; font-family: var(--sans); color: #F4F1EA; overflow: hidden; }
+  body {
+    background:
+      radial-gradient(ellipse at 50% 42%, #233D37 0%, var(--felt) 54%, var(--felt-deep) 100%);
+    display: flex; flex-direction: column;
+  }
+  button, input, textarea, select { font-family: inherit; }
+
+  /* ── 顶部铜线栏 ── */
+  .top-rail {
+    padding: 12px 22px; display: flex; align-items: center; gap: 12px;
+    border-bottom: 1px solid var(--brass-dim); z-index: 20;
+  }
+  .table-badge {
+    display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 700;
+    color: var(--ivory);
+  }
+  .suit-mark {
+    width: 26px; height: 26px; border-radius: 7px; border: 1px solid var(--brass);
+    display: grid; place-items: center; color: var(--brass); font-size: 13px;
+  }
+  .deck-counter {
+    background: rgba(212,180,131,.14); border: 1px solid var(--brass-dim); color: var(--brass);
+    border-radius: 999px; padding: 3px 11px; font-size: 12px; font-weight: 600;
+  }
+  .nav-group { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+  .mini-link {
+    text-decoration: none; color: rgba(244,241,234,.72); border: 1px solid var(--brass-dim);
+    border-radius: 999px; padding: 4px 11px; font-size: 11.5px; transition: all .15s;
+  }
+  .mini-link:hover { color: #fff; border-color: var(--brass); }
+  .mini-link.on { background: var(--brass); color: #162420; border-color: var(--brass); font-weight: 700; }
+  body.embedded .dir-links { display: none; }
+
+  /* ── 围桌座席 ── */
+  .seats-arc {
+    display: flex; justify-content: center; gap: 14px; padding: 14px 20px 6px; flex-wrap: wrap; z-index: 10;
+  }
+  .seat {
+    display: flex; align-items: center; gap: 10px; padding: 8px 13px;
+    background: rgba(17,31,28,.58); border: 1px solid var(--brass-dim); border-radius: 14px;
+    cursor: pointer; transition: all .18s ease; position: relative; min-width: 176px;
+  }
+  .seat:hover { border-color: var(--brass); transform: translateY(-2px); background: rgba(17,31,28,.85); }
+  .seat.active { border-color: var(--brass); box-shadow: 0 0 0 2px rgba(212,180,131,.25); }
+  .seat-av {
+    width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
+    font-family: var(--mono); font-size: 12px; font-weight: 700; color: #fff; flex: none;
+    position: relative;
+  }
+  .seat.doing .seat-av::after {
+    content: ""; position: absolute; inset: -4px; border-radius: 50%;
+    border: 2px solid #34D399; animation: ringBreath 2s ease-in-out infinite;
+  }
+  @keyframes ringBreath { 0%,100% { opacity: .9; transform: scale(1); } 50% { opacity: .25; transform: scale(1.08); } }
+  .seat-info b { display: block; font-size: 13px; color: var(--ivory); }
+  .seat-info span { font-size: 11px; color: rgba(244,241,234,.62); }
+  .seat-pip {
+    margin-left: auto; background: #D97706; color: #fff; font-size: 11px; font-weight: 700;
+    min-width: 20px; height: 20px; border-radius: 999px; display: grid; place-items: center; padding: 0 6px;
+  }
+  .seat-pip.gate { background: var(--cobalt); }
+
+  /* ── 中央牌桌区 ── */
+  .arena {
+    flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 10px 20px; position: relative; min-height: 0;
+  }
+  /* 桌面细金线圆环装饰 */
+  .felt-ring {
+    position: absolute; width: min(640px, 90vw); height: min(390px, 60vh);
+    border: 1px dashed rgba(212,180,131,.2); border-radius: 210px; pointer-events: none;
+  }
+
+  .deck-stage {
+    position: relative; width: min(500px, 92vw); height: 320px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  /* 牌堆底影 */
+  .card-shadow-2, .card-shadow-1 {
+    position: absolute; inset: 0; border-radius: 20px; background: #EAE4D3;
+    border: 1px solid #CFC6B0; pointer-events: none;
+  }
+  .card-shadow-2 { transform: translate(0, 12px) scale(.94) rotate(-1.5deg); opacity: .55; }
+  .card-shadow-1 { transform: translate(0, 6px) scale(.97) rotate(1.1deg); opacity: .8; }
+
+  /* 顶牌（可拖拽左右滑） */
+  .play-card {
+    position: relative; width: 100%; height: 100%;
+    background: var(--ivory); color: var(--ink);
+    border: 1px solid var(--ivory-edge); border-radius: 20px;
+    box-shadow: 0 22px 60px rgba(0,0,0,.38);
+    padding: 20px 24px; display: flex; flex-direction: column;
+    cursor: grab; user-select: none; touch-action: none;
+    transition: transform .24s cubic-bezier(.22,.8,.3,1), opacity .22s ease;
+  }
+  .play-card.dragging { cursor: grabbing; transition: none; }
+  .play-card.fly-right { transform: translateX(420px) rotate(16deg) !important; opacity: 0; }
+  .play-card.fly-left  { transform: translateX(-420px) rotate(-16deg) !important; opacity: 0; }
+
+  .card-corner {
+    display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--sub);
+  }
+  .card-type-pill {
+    font-size: 11px; font-weight: 700; padding: 2px 9px; border-radius: 999px;
+    background: #FEF3C7; color: #92400E;
+  }
+  .card-type-pill.gate { background: #DBEAFE; color: #1E40AF; }
+  .card-index { margin-left: auto; font-family: var(--mono); font-size: 11px; color: var(--faint); }
+
+  .card-title { font-size: 19px; font-weight: 800; line-height: 1.32; margin-top: 12px; letter-spacing: -.01em; }
+  .card-sum { font-size: 13px; color: var(--sub); line-height: 1.55; margin-top: 7px; }
+
+  .card-diff {
+    margin-top: 12px; background: #F4F0E6; border: 1px solid #E6DFCE;
+    border-radius: 11px; padding: 10px 12px; font-size: 12.5px; line-height: 1.55;
+  }
+  .diff-old { color: #B91C1C; text-decoration: line-through; opacity: .78; }
+  .diff-new { color: var(--seal-ok); font-weight: 700; }
+
+  .card-edit {
+    margin-top: 10px; display: none; gap: 6px;
+  }
+  .card-edit.on { display: flex; }
+  .card-edit input {
+    flex: 1; border: 1.5px solid var(--seal-ok); border-radius: 8px; padding: 6px 10px; font-size: 12.5px;
+    background: #fff;
+  }
+
+  .card-foot {
+    margin-top: auto; display: flex; align-items: center; justify-content: space-between;
+    font-size: 11px; color: var(--faint); padding-top: 8px; border-top: 1px dashed #E5DFCF;
+  }
+
+  /* 盖章印记（滑动或点击时显现） */
+  .stamp {
+    position: absolute; top: 24px; right: 24px; border: 3px solid var(--seal-ok); color: var(--seal-ok);
+    font-size: 18px; font-weight: 900; padding: 3px 12px; border-radius: 8px;
+    transform: rotate(-12deg) scale(1.1); opacity: 0; pointer-events: none; transition: opacity .12s;
+  }
+  .stamp.no { right: auto; left: 24px; border-color: var(--seal-no); color: var(--seal-no); transform: rotate(12deg) scale(1.1); }
+
+  /* 动作按钮栏 */
+  .action-bar {
+    margin-top: 18px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center;
+    z-index: 10;
+  }
+  .tbtn {
+    border: 1px solid rgba(255,255,255,.22); background: rgba(255,255,255,.08); color: var(--ivory);
+    border-radius: 12px; padding: 9px 18px; font-size: 13px; font-weight: 600; cursor: pointer;
+    transition: all .15s ease; backdrop-filter: blur(6px);
+  }
+  .tbtn:hover { background: rgba(255,255,255,.16); transform: translateY(-1px); }
+  .tbtn.pri {
+    background: var(--ivory); color: var(--ink); border-color: var(--ivory); font-weight: 800;
+    padding: 10px 24px; box-shadow: 0 8px 22px rgba(0,0,0,.25);
+  }
+  .tbtn.pri:hover { background: #FFF; transform: translateY(-2px); }
+  .kbd-strip { margin-top: 10px; font-size: 11.5px; color: rgba(244,241,234,.55); font-family: var(--mono); }
+
+  /* 清台庆祝卡 */
+  .clear-card {
+    background: rgba(252,251,247,.96); color: var(--ink); border-radius: 22px;
+    padding: 30px 34px; text-align: center; width: min(460px, 92vw);
+    box-shadow: 0 24px 64px rgba(0,0,0,.35); animation: popIn .3s cubic-bezier(.22,.8,.3,1);
+  }
+  @keyframes popIn { from { opacity: 0; transform: scale(.92); } to { opacity: 1; transform: scale(1); } }
+
+  /* ── 底部木质边栏（交代 + 笔记 + 引擎） ── */
+  .bottom-rail {
+    background: rgba(13,24,22,.9); border-top: 1px solid var(--brass-dim);
+    padding: 10px 20px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; z-index: 20;
+  }
+  .note-btn {
+    border: 1px solid var(--brass-dim); background: rgba(212,180,131,.12); color: var(--brass);
+    border-radius: 10px; padding: 7px 13px; font-size: 12.5px; font-weight: 600; cursor: pointer;
+  }
+  .note-btn:hover { background: rgba(212,180,131,.22); }
+  .pass-form { flex: 1; display: flex; gap: 8px; min-width: 240px; }
+  .pass-form select {
+    background: rgba(255,255,255,.08); color: #fff; border: 1px solid var(--brass-dim);
+    border-radius: 10px; padding: 6px 10px; font-size: 12px; outline: 0;
+  }
+  .pass-form select option { color: var(--ink); background: #fff; }
+  .pass-form input {
+    flex: 1; background: rgba(255,255,255,.08); border: 1px solid var(--brass-dim); color: #fff;
+    border-radius: 10px; padding: 7px 12px; font-size: 12.5px; outline: 0;
+  }
+  .pass-form input::placeholder { color: rgba(244,241,234,.45); }
+  .pass-form button {
+    border: 0; background: var(--brass); color: #14221E; font-weight: 700; font-size: 12.5px;
+    border-radius: 10px; padding: 7px 15px; cursor: pointer;
+  }
+
+  /* ── 角色手牌抽屉 / 笔记薄弹层 ── */
+  .sheet-ov {
+    position: fixed; inset: 0; background: rgba(10,18,16,.52); z-index: 50;
+    display: none; align-items: center; justify-content: center; padding: 16px;
+  }
+  .sheet-ov.on { display: flex; }
+  .sheet {
+    width: min(560px, 100%); max-height: 84vh; overflow-y: auto;
+    background: var(--ivory); color: var(--ink); border-radius: 18px;
+    padding: 22px 24px; box-shadow: 0 24px 64px rgba(0,0,0,.45);
+  }
+  .hand-item {
+    border: 1px solid var(--ivory-edge); background: #fff; border-radius: 12px;
+    padding: 11px 13px; margin-top: 9px;
+  }
+
+  .engine-drawer {
+    position: fixed; top: 0; right: 0; bottom: 0; width: 400px; max-width: 92vw; z-index: 60;
+    background: #101A18; color: #E2E8F0; box-shadow: -18px 0 50px rgba(0,0,0,.45);
+    transform: translateX(102%); transition: transform .22s ease; display: flex; flex-direction: column;
+  }
+  .engine-drawer.on { transform: none; }
+
+  .toast {
+    position: fixed; top: 62px; left: 50%; transform: translateX(-50%) translateY(-8px); z-index: 70;
+    background: var(--ivory); color: var(--ink); padding: 8px 16px; border-radius: 999px;
+    font-size: 12.5px; font-weight: 600; opacity: 0; pointer-events: none; transition: all .2s ease;
+    box-shadow: 0 10px 26px rgba(0,0,0,.28);
+  }
+  .toast.on { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  @media (max-width: 720px) {
+    html, body { overflow: auto; height: auto; min-height: 100vh; }
+    .seats-arc { gap: 8px; padding: 10px 12px; }
+    .seat { min-width: 46%; flex: 1; padding: 7px 10px; }
+    .deck-stage { height: 300px; }
+    .nav-group, .kbd-strip, #engBtn { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<header class="top-rail">
+  <div class="table-badge">
+    <span class="suit-mark">♠</span>
+    <span>牌桌决断</span>
+  </div>
+  <span class="deck-counter" id="deckCounter">桌上 3 张牌</span>
+  <div class="nav-group dir-links">
+    <a class="mini-link" href="a-studio.html">A · 工作室</a>
+    <a class="mini-link" href="b-river.html">B · 一天的河</a>
+    <a class="mini-link on" href="c-table.html">C · 牌桌</a>
+    <a class="mini-link" href="index.html">对比台</a>
+  </div>
+</header>
+
+<section class="seats-arc" id="seatsMount"></section>
+
+<main class="arena" id="arenaMount">
+  <div class="felt-ring"></div>
+  <div id="deckArea" style="display:flex;flex-direction:column;align-items:center;z-index:5"></div>
+</main>
+
+<footer class="bottom-rail">
+  <button class="note-btn" id="openNoteBtn">🗒 翻开《接班蓝图 v2》</button>
+  <form class="pass-form" id="passForm">
+    <select id="passTo"></select>
+    <input id="passInput" placeholder="写张便条递给桌上的某位…" autocomplete="off">
+    <button type="submit">递牌</button>
+  </form>
+  <button class="note-btn" id="engBtn" style="font-family:var(--mono);font-size:11px">⌘ 引擎</button>
+</footer>
+
+<div class="sheet-ov" id="sheetOv">
+  <div class="sheet" id="sheetCard"></div>
+</div>
+
+<aside class="engine-drawer" id="engineDrawer">
+  <div style="padding:14px 16px;border-bottom:1px solid #223531;display:flex;align-items:center;gap:8px">
+    <strong style="font-size:13px">底层数据引擎</strong>
+    <button id="engReset" style="margin-left:auto;border:1px solid #35524C;background:#1A2E2A;color:#E2E8F0;border-radius:6px;padding:3px 9px;font-size:11px;cursor:pointer">洗牌重来</button>
+    <button id="engClose" style="border:0;background:transparent;color:#94A3B2;font-size:18px;cursor:pointer">×</button>
+  </div>
+  <pre id="engPre" style="padding:14px 16px;overflow:auto;font-family:var(--mono);font-size:11.5px;color:#94A3B2"></pre>
+</aside>
+
+<div class="toast" id="toast"></div>
+
+<script src="data.js"></script>
+<script>
+(function () {
+  if (location.search.indexOf("embed=1") !== -1) document.body.classList.add("embedded");
+
+  var records = HUB.loadRecords();
+  var skipOffset = 0;
+  var editingTop = false;
+  var ruledCount = 0;
+
+  var toastEl = document.getElementById("toast");
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add("on");
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(function () { toastEl.classList.remove("on"); }, 2100);
+  }
+
+  var passTo = document.getElementById("passTo");
+  HUB.AGENTS.filter(function (a) { return a.id !== "me"; }).forEach(function (a) {
+    var opt = document.createElement("option");
+    opt.value = a.name;
+    opt.textContent = "递给 " + a.name;
+    passTo.appendChild(opt);
+  });
+
+  function getDeck() {
+    var list = HUB.pendingItems(records);
+    if (!list.length) return [];
+    var off = skipOffset % list.length;
+    return list.slice(off).concat(list.slice(0, off));
+  }
+
+  function renderSeats() {
+    var seated = HUB.AGENTS.filter(function (a) { return a.id !== "me"; });
+    document.getElementById("seatsMount").innerHTML = seated.map(function (ag) {
+      var mine = records.filter(function (r) { return r.src === ag.name || r.to === ag.name; });
+      var pends = mine.filter(function (r) { return (r.type === "proposal" || r.type === "gate") && r.status === "pending"; });
+      var doing = mine.some(function (r) { return r.status === "doing"; });
+      var hasGate = pends.some(function (r) { return r.type === "gate"; });
+      var pip = pends.length
+        ? '<span class="seat-pip' + (hasGate ? ' gate' : '') + '">' + pends.length + '</span>'
+        : '<span style="margin-left:auto;font-size:11px;color:rgba(244,241,234,.45)">' + mine.length + ' 张</span>';
+      return '' +
+        '<div class="seat' + (doing ? ' doing' : '') + '" data-seat="' + ag.name + '">' +
+          '<div class="seat-av" style="background:' + ag.color + '">' + ag.monogram + '</div>' +
+          '<div class="seat-info"><b>' + ag.name + '</b><span>' + ag.role + '</span></div>' +
+          pip +
+        '</div>';
+    }).join("");
+  }
+
+  function renderDeck() {
+    var deck = getDeck();
+    var counter = document.getElementById("deckCounter");
+    var area = document.getElementById("deckArea");
+
+    document.getElementById("engPre").textContent = JSON.stringify(records.map(function (r) {
+      return { id: r.id, type: r.type, src: r.src, status: r.status, rev: r.rev, name: r.name };
+    }), null, 2);
+
+    if (!deck.length) {
+      counter.textContent = "✓ 桌面已清空";
+      area.innerHTML =
+        '<div class="clear-card">' +
+          '<div style="font-size:36px">🍵</div>' +
+          '<h2 style="font-size:21px;margin-top:8px">桌面清了，他们继续干</h2>' +
+          '<p style="font-size:13px;color:var(--sub);margin-top:8px;line-height:1.6">' +
+            '今天拍板了 ' + ruledCount + ' 张牌。点击上方任意角色头像可以翻看它的手牌与进展，或在底栏再递一张便条。' +
+          '</p>' +
+          '<div style="display:flex;gap:10px;justify-content:center;margin-top:18px">' +
+            '<button id="redealBtn" style="border:0;background:var(--ink);color:#fff;border-radius:10px;padding:9px 18px;font-size:13px;font-weight:700;cursor:pointer">洗牌再来一轮</button>' +
+          '</div>' +
+        '</div>';
+      return;
+    }
+
+    counter.textContent = "桌上 " + deck.length + " 张待拍的牌";
+    var top = deck[0];
+    var ag = HUB.getAgent(top.src);
+    var acts = HUB.actionsFor(top);
+    var priAct = acts.filter(function (a) { return a.primary; })[0] || acts[0];
+    var noAct = acts.filter(function (a) { return !a.primary && a.key !== "edit"; })[0];
+    var canEdit = acts.some(function (a) { return a.key === "edit"; });
+
+    var diffHTML = top.patch
+      ? '<div class="card-diff"><div style="font-size:11px;color:var(--faint);margin-bottom:3px">' + top.patch.field + '</div>' +
+          '<div class="diff-old">' + top.patch.from + '</div>' +
+          '<div class="diff-new">→ ' + top.patch.to + '</div></div>'
+      : "";
+
+    var editBox = canEdit
+      ? '<div class="card-edit' + (editingTop ? ' on' : '') + '">' +
+          '<input id="topEditInp" value="' + (top.patch ? top.patch.to : top.sum).replace(/"/g, '&quot;') + '">' +
+          '<button id="topEditSave" style="border:0;background:var(--seal-ok);color:#fff;border-radius:8px;padding:6px 12px;font-weight:700;cursor:pointer">改好并准</button>' +
+        '</div>'
+      : "";
+
+    area.innerHTML =
+      '<div class="deck-stage">' +
+        (deck.length > 2 ? '<div class="card-shadow-2"></div>' : '') +
+        (deck.length > 1 ? '<div class="card-shadow-1"></div>' : '') +
+        '<div class="play-card" id="topCard" data-id="' + top.id + '">' +
+          '<div class="stamp" id="stampYes">✓ 准了</div>' +
+          '<div class="stamp no" id="stampNo">✕ 暂不</div>' +
+          '<div class="card-corner">' +
+            '<span class="card-type-pill' + (top.type === 'gate' ? ' gate' : '') + '">' + HUB.typeMeta(top.type).icon + ' ' + HUB.typeMeta(top.type).label + '</span>' +
+            '<span style="font-weight:700;color:' + ag.color + '">' + ag.name + '</span>' +
+            '<span>· ' + top.time + '</span>' +
+            '<span class="card-index">1 / ' + deck.length + '</span>' +
+          '</div>' +
+          '<div class="card-title">' + (top.humanTitle || top.name) + '</div>' +
+          '<div class="card-sum">' + top.sum + '</div>' +
+          diffHTML +
+          editBox +
+          '<div class="card-foot"><span>项目：' + top.project + '</span><span>左右拖动或点下方拍板</span></div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="action-bar">' +
+        (noAct ? '<button class="tbtn" data-card-act="' + noAct.key + '">← ' + noAct.label + '</button>' : '') +
+        (canEdit ? '<button class="tbtn" id="toggleEditBtn">✎ 改两笔</button>' : '') +
+        (deck.length > 1 ? '<button class="tbtn" id="skipCardBtn">⏭ 放牌底</button>' : '') +
+        (priAct ? '<button class="tbtn pri" data-card-act="' + priAct.key + '">' + priAct.label + ' →</button>' : '') +
+      '</div>' +
+      '<div class="kbd-strip">键盘：→ / Enter 准了 · ← 暂不 · E 改两笔 · Space 跳过</div>';
+
+    bindCardDrag(top.id, priAct ? priAct.key : "approve", noAct ? noAct.key : "reject");
+  }
+
+  function resolveTop(id, actKey, dir, edited) {
+    var card = document.getElementById("topCard");
+    if (card) {
+      if (dir === "right") {
+        var sy = document.getElementById("stampYes"); if (sy) sy.style.opacity = "1";
+        card.classList.add("fly-right");
+      } else if (dir === "left") {
+        var sn = document.getElementById("stampNo"); if (sn) sn.style.opacity = "1";
+        card.classList.add("fly-left");
+      }
+    }
+    setTimeout(function () {
+      var res = HUB.actOnRecord(records, id, actKey, edited);
+      editingTop = false;
+      ruledCount++;
+      if (res) showToast("✓ " + res.decided.label + "（已归还 " + res.src + "）");
+      renderSeats();
+      renderDeck();
+    }, card ? 210 : 0);
+  }
+
+  function bindCardDrag(id, rightAct, leftAct) {
+    var card = document.getElementById("topCard");
+    if (!card) return;
+    var sx = 0, dx = 0, active = false;
+    card.addEventListener("pointerdown", function (e) {
+      if (e.target.closest("input, button")) return;
+      active = true; sx = e.clientX; dx = 0;
+      card.classList.add("dragging");
+      card.setPointerCapture(e.pointerId);
+    });
+    card.addEventListener("pointermove", function (e) {
+      if (!active) return;
+      dx = e.clientX - sx;
+      card.style.transform = "translateX(" + dx + "px) rotate(" + (dx * 0.045) + "deg)";
+      var sy = document.getElementById("stampYes"), sn = document.getElementById("stampNo");
+      if (sy) sy.style.opacity = dx > 25 ? Math.min(1, (dx - 25) / 80) : 0;
+      if (sn) sn.style.opacity = dx < -25 ? Math.min(1, (-dx - 25) / 80) : 0;
+    });
+    function endDrag() {
+      if (!active) return;
+      active = false;
+      card.classList.remove("dragging");
+      if (dx > 95) resolveTop(id, rightAct, "right");
+      else if (dx < -95) resolveTop(id, leftAct, "left");
+      else {
+        card.style.transform = "";
+        var sy = document.getElementById("stampYes"), sn = document.getElementById("stampNo");
+        if (sy) sy.style.opacity = 0;
+        if (sn) sn.style.opacity = 0;
+      }
+    }
+    card.addEventListener("pointerup", endDrag);
+    card.addEventListener("pointercancel", endDrag);
+  }
+
+  function openAgentHand(name) {
+    var ag = HUB.getAgent(name);
+    var mine = records.filter(function (r) { return r.src === ag.name || r.to === ag.name; });
+    document.getElementById("sheetCard").innerHTML =
+      '<div style="display:flex;align-items:center;gap:10px;padding-bottom:12px;border-bottom:1px solid var(--ivory-edge)">' +
+        '<div class="seat-av" style="background:' + ag.color + '">' + ag.monogram + '</div>' +
+        '<div><strong style="font-size:16px">' + ag.name + ' 的手牌（' + mine.length + '）</strong>' +
+        '<div style="font-size:12px;color:var(--sub)">' + ag.mood + '</div></div>' +
+        '<button id="sheetClose" style="margin-left:auto;border:0;background:transparent;font-size:22px;cursor:pointer;color:var(--faint)">×</button>' +
+      '</div>' +
+      mine.map(function (r) {
+        return '<div class="hand-item">' +
+          '<div style="display:flex;gap:6px;align-items:center;font-size:12px">' +
+            '<span>' + HUB.typeMeta(r.type).icon + '</span>' +
+            '<b>' + r.name + '</b>' +
+            '<span style="margin-left:auto;color:var(--faint);font-family:var(--mono)">' + r.time + '</span>' +
+          '</div>' +
+          '<div style="font-size:12.5px;color:var(--sub);margin-top:4px">' + r.sum + '</div>' +
+        '</div>';
+      }).join("");
+    document.getElementById("sheetOv").classList.add("on");
+  }
+
+  function openNoteSheet() {
+    var note = records.filter(function (r) { return r.type === "note"; })[0];
+    if (!note) return;
+    document.getElementById("sheetCard").innerHTML =
+      '<div style="display:flex;align-items:center;gap:10px;padding-bottom:10px;border-bottom:1px solid var(--ivory-edge)">' +
+        '<strong style="font-size:17px">🗒 ' + note.name + '</strong>' +
+        '<button id="sheetClose" style="margin-left:auto;border:0;background:transparent;font-size:22px;cursor:pointer;color:var(--faint)">×</button>' +
+      '</div>' +
+      '<textarea id="sheetNoteArea" style="width:100%;min-height:220px;margin-top:12px;border:1px solid var(--ivory-edge);border-radius:12px;padding:12px;font-size:13px;line-height:1.7;outline:0">' + (note.body || "") + '</textarea>' +
+      '<div style="display:flex;justify-content:flex-end;margin-top:12px;gap:8px">' +
+        '<button id="saveSheetNote" data-nid="' + note.id + '" style="border:0;background:var(--ink);color:#fff;border-radius:10px;padding:8px 16px;font-weight:700;cursor:pointer">收好笔记</button>' +
+      '</div>';
+    document.getElementById("sheetOv").classList.add("on");
+  }
+
+  document.addEventListener("click", function (e) {
+    var actBtn = e.target.closest("[data-card-act]");
+    if (actBtn) {
+      var deck = getDeck(); if (!deck.length) return;
+      var k = actBtn.dataset.cardAct;
+      var dir = (k === "approve" || k === "authorize") ? "right" : "left";
+      resolveTop(deck[0].id, k, dir);
+      return;
+    }
+    if (e.target.id === "toggleEditBtn") { editingTop = !editingTop; renderDeck(); return; }
+    if (e.target.id === "topEditSave") {
+      var deck2 = getDeck(); if (!deck2.length) return;
+      var inp = document.getElementById("topEditInp");
+      resolveTop(deck2[0].id, "edit", "right", inp ? inp.value : "");
+      return;
+    }
+    if (e.target.id === "skipCardBtn") { skipOffset++; editingTop = false; renderDeck(); return; }
+    if (e.target.id === "redealBtn") { records = HUB.resetRecords(); skipOffset = 0; ruledCount = 0; renderSeats(); renderDeck(); return; }
+
+    var seat = e.target.closest("[data-seat]");
+    if (seat) { openAgentHand(seat.dataset.seat); return; }
+
+    if (e.target.id === "openNoteBtn") { openNoteSheet(); return; }
+    if (e.target.id === "sheetClose" || e.target.id === "sheetOv") { document.getElementById("sheetOv").classList.remove("on"); return; }
+    if (e.target.id === "saveSheetNote") {
+      var ta = document.getElementById("sheetNoteArea");
+      if (ta) HUB.updateNoteBody(records, e.target.dataset.nid, ta.value);
+      document.getElementById("sheetOv").classList.remove("on");
+      showToast("📓 笔记已收好");
+      renderSeats();
+    }
+  });
+
+  document.addEventListener("keydown", function (e) {
+    if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+    if (document.getElementById("sheetOv").classList.contains("on")) {
+      if (e.key === "Escape") document.getElementById("sheetOv").classList.remove("on");
+      return;
+    }
+    var deck = getDeck(); if (!deck.length) return;
+    var top = deck[0];
+    var acts = HUB.actionsFor(top);
+    var pri = acts.filter(function (a) { return a.primary; })[0];
+    var no = acts.filter(function (a) { return !a.primary && a.key !== "edit"; })[0];
+    if ((e.key === "ArrowRight" || e.key === "Enter") && pri) resolveTop(top.id, pri.key, "right");
+    else if (e.key === "ArrowLeft" && no) resolveTop(top.id, no.key, "left");
+    else if (e.key.toLowerCase() === "e" && acts.some(function (a) { return a.key === "edit"; })) { editingTop = !editingTop; renderDeck(); }
+    else if (e.key === " ") { e.preventDefault(); skipOffset++; editingTop = false; renderDeck(); }
+  });
+
+  document.getElementById("passForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var inp = document.getElementById("passInput");
+    if (!inp.value.trim()) return;
+    HUB.addInstruction(records, passTo.value, inp.value.trim());
+    inp.value = "";
+    showToast("✉ 便条已递到 " + passTo.value + " 面前");
+    renderSeats();
+    renderDeck();
+  });
+
+  document.getElementById("engBtn").onclick = function () { document.getElementById("engineDrawer").classList.toggle("on"); };
+  document.getElementById("engClose").onclick = function () { document.getElementById("engineDrawer").classList.remove("on"); };
+  document.getElementById("engReset").onclick = function () {
+    records = HUB.resetRecords(); skipOffset = 0; ruledCount = 0;
+    showToast("洗牌重来"); renderSeats(); renderDeck();
+  };
+
+  renderSeats();
+  renderDeck();
+})();
+</script>
+</body>
+</html>

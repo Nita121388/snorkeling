@@ -383,6 +383,22 @@
    "sha": "916e75c4dc",
    "file": "v048.html",
    "note": "R14-B4 笔记回来了（用户现场反馈）：抽屉380px右滑改居中模态560px+笔记正文body进数据层(longtext)+「打开」真的打开(open链上照记)+正文编辑走浮层乐观锁进链+简单档笔记显示正文首行+简单档表格隐藏技术列（probe [46] 3项，344/344）"
+  },
+  {
+   "n": 49,
+   "time": "2026-12-13T11:26:26.506Z",
+   "bytes": 312699,
+   "sha": "192be617c5",
+   "file": "v049.html",
+   "note": "R15-B1 仲裁证据可信：winnerSeq(最后一条链目,不再假胜者decided)+settleStale换序(stale先于TTL)+忽略归因via=click+锁屏同目标不堆叠+仲裁面#earena(N条并排/选一条落笔其余作废)（probe [47] 6项，350/350）"
+  },
+  {
+   "n": 50,
+   "time": "2026-12-13T13:22:13.467Z",
+   "bytes": 313834,
+   "sha": "b53ac82eeb",
+   "file": "v050.html",
+   "note": "R15-B2 身份上链：agent_created链目(懒注册进链,身份目录可从链+导出包重建)+buildHandover state.agents+id摆脱计数器(hash128内容/时点派生,跨设备不碰撞/reset不归零)+rename防冒名(新名被其他id含别名占用即拒)（probe [44]+1项，352/352）"
   }
  ]
 }
