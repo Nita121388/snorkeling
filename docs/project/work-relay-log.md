@@ -172,7 +172,7 @@
 - **类型**：测试基建直接改（非 UI 面）。
 - **改动文件**：`test/vitest-setup.ts`（新增 `installDomTestApiStub`：只在 `window.api` 缺失时装、只提供 7 个方法、不给第 8 个成员——其它 `window.api.X` 调用在测试里仍按原样抛错，不掩盖真实失败）、`test/vitest-setup-api-stub.test.ts`（新契约 6 条：已装桩 / 7 方法齐全 / getter 返回值=atom 默认 / 订阅 no-op / 桩保持最小 / `initGlobalAtoms` 零兜底日志）。
 - **验证数字**：prove 5/5 绿——契约 **6 passed**（改前 6 红）；`frontend/app/commontext` **228 passed (16f)** 且 `grep -c "failed to initialize"` **93 → 0**；initGlobalAtoms 4 件 **34 passed**；eslint OK；tsc **62 = 基线 62**。全量回归：modals+tab+block+agent-status **680 passed (73f)**、view+treeview+element **2620 passed (218f)**。GitNexus `detect-changes` → 2 文件 0 索引符号重叠（纯测试基建，无生产符号）。
-- **commit**：`<fix commit 见 git log>` + 归档/记账系列。
+- **commit**：`c82c21bde` + 归档/记账系列。
 - **留 nita**：无真机项（纯测试基建，无用户可见行为）。
 - **下轮线索**（看到没做，附原因）：
   1. **OverviewAddAgentModal 5 条 `act(...)` 警告**：本轮全量扫 stderr 时发现 `frontend/app/session-overview` 套件单跑有 5 条「update to OverviewAddAgentModal not wrapped in act(...)」——属同一测试卫生族，但修复要动组件状态流或测试写法，需单独评估（可能暴露真实的异步状态泄漏）。
