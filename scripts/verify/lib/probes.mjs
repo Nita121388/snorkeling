@@ -118,6 +118,14 @@ export async function typeTextAndEnter(client, text) {
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// 前进型按钮文案：英文 + 中文两套都要认。UI 语言跟着系统走（i18next 按 navigator.language
+// 探测），中文机器上首次启动的「欢迎使用 Snorkeling」向导按钮是「继续/下一步/开始使用」——
+// 旧版只认英文，向导永远点不掉，覆盖层留在工作区上（2026-12-17 overview-refresh 台实测：
+// 快照里欢迎弹窗全程没被点掉，真机点击类断言全部不可信）。
+// 注意只放"前进"型：不要把「上一步」这类会倒退的按钮放进白名单。
+export const ONBOARDING_FORWARD_LABELS =
+    /^(continue|next|next step|get started|got it|skip|skip tour|skip feature tour|not now|maybe later|allow|i agree|继续|下一步|开始使用|知道了|跳过功能导览|跳过|暂不|以后再说|稍后再说|允许|同意)(\s*>)?$/i;
+
 /** 第一次启动的引导向导 / 各种"下一步"弹窗：按文案循环点掉。 */
 export function probeOnboardingButton() {
     return `(() => {
@@ -125,7 +133,7 @@ export function probeOnboardingButton() {
         ${CLEAN_TEXT_FN}
         for (const el of document.querySelectorAll("button, [role=button]")) {
             const t = __clean(el.textContent);
-            if (!/^(continue|next|next step|get started|got it|skip|not now|allow|i agree)$/i.test(t)) continue;
+            if (!(${ONBOARDING_FORWARD_LABELS.toString()}).test(t)) continue;
             if (!__visible(el)) continue;
             const r = el.getBoundingClientRect();
             return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2), t };

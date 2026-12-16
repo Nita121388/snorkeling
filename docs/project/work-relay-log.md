@@ -576,3 +576,17 @@
   1. 同族剩余候选盘点结论：`suggestion.tsx` / `agent-emoji-picker.tsx` **已正确**（改词即 reset）；`conntypeahead.tsx` 输入字符走 handler 尾部 `setRowIndex(0)` 已 reset，但它的收缩 effect 是 `Math.min(idx, len-1)`——列表变空时夹到 **-1** 且不会回升，若此后异步数据到达（connList/connSources）再按 Enter，`selectionList[-1]` 为 undefined → 静默无响应（窗口极窄：需要 打字清空→数据异步到达→直接 Enter，可评估是否值得修）。
   2. `ChangeConnectionBlockModal` jsdom 挂载死循环仍在（第 34 轮发现，工厂级契约已保底）；`aiaudit-view.tsx:587` 已判 IME 族收官不另开轮。
   3. 引擎仓 L-0004 + `set-origin` 动词仍在 `Primary/projects/loop` 不在本 relay 范围；另 `stderrDrainGrace=2s` 无观察数据前不动（第 37 轮线索 3）。
+
+## 第 39 轮 · 2026-12-17（凌晨）
+
+- **选中项**：第 39 棒收尾棒——`overview-refresh` 真机验证台对齐产品行为（Trellis `12-17-verify-overview-refresh-drift`，loop `N39-1217-verify-onboarding-i18n`，prove 6/6 绿）。上一棒做到一半被中断，本轮先收口：`package-lock.json` 噪声改动（若干包被删 `"dev": true`，npm install 副产物）已 `git checkout --` 还原；核对 PRD R3/R4/R5 已在 `scripts/verify/overview-refresh/verify.mjs` 落地后重跑真机拿真实数字。
+- **理由（为什么有把握 + 换面说明）**：第 38 轮前端产品面，本轮换到验证台/工程面且是中断收尾；「真红」逐条分诊后**零产品 bug**，三处全是台子假设漂移：① 共享探针 `probeOnboardingButton` 只认英文向导按钮，zh 机器上「继续/下一步/开始使用」永远点不掉、欢迎弹窗全程盖工作区（共享 lib，影响所有 area）；② F-1205 起删组口径 = `showCollectedTabs === false 删 collected`，`CreateEmptyTab(activate=false)` 的 tabB 从未激活 → collected → 默认删组，组头 20s 空等；③ 主进程 Tab 视图惰性创建，从未激活的 Tab 没有 CDP page target。修法与真实用户路径对齐（新建 Tab = 激活 → 里面点新建 → 切回 Overview），保真度不变（RPC 仍来自 tabB 自己的 off-screen renderer）。
+- **类型**：chore（验证台修缮 + 契约测试，零产品代码改动）。
+- **改动文件**：`scripts/verify/lib/probes.mjs`（导出 `ONBOARDING_FORWARD_LABELS` en+zh 前进型白名单 + 尾随 `>` 指示符；探针注入同一份正则）、`scripts/verify/lib/probes.test.mjs`（新契约 4 条：从 locale 文件读真实文案锁行为，改前 2 failed | 2 passed）、`scripts/verify/overview-refresh/verify.mjs`（R3 tabB activate=true + `setActiveTab` IPC + 轮询 `getOpenedThisLaunchTabIds` 等激活提交后切回；R4 `expanded != null`；R5 `.block` 就绪 15s 轮询）、`docs/project/verify-ledger.md`（真实数字）、`docs/project/ui-verify-playbook.md`（「验证台必须跟着产品行为走」新坑）、`loop/items/N39-….md`、`loop/red/N39-….txt`、`.trellis/tasks/archive/2026-12/12-17-verify-overview-refresh-drift/**`、HANDOFF.md、本日志。
+- **验证数字**：prove 6/6 绿——探针契约 **pass 4 / fail 0**（红证改前 2 failed | 2 passed：zh「继续」与 en「Skip Feature Tour >」不命中）；真机台**连续三轮全绿 12/12**（`verify-runs/20261216T23134` / `T23183` / `T23214`，均出现「dismissed onboarding: 继续」）；`npm run test:scripts` **32 pass / 0 fail**（基线 28，新增 4）；`node scripts/check-tsc-baseline.mjs` **62 = 基线 62**（零 frontend 改动证明零影响）。产品侧无真红：原 4/12 的 8 项红全部由三项台子假设漂移解释，无 park 项。
+- **执行插曲**：① prove 首跑判据「grep -c 继续」期望 1 实际 2（本轮向导第一页「继续」被点两次属正常），判据改为 `test $(grep -c …) -ge 1; echo $?` → 0；② chore 门链 g5 → g7，`queue gate --id N39 --gate g5 --by self` 登记合规后 run 才放行（本轮按收尾棒自评，G7 人验收由 nita 看台账结论不再误导即算过）。
+- **commit**：见 `git log`。
+- **下轮线索**（看到没做）：
+  1. 台账长期挂红的其余验证台 area（velocity 旧记录里还有多条 ❌）值得按本轮三坑自查：弹窗盖屏（i18n 文案）/ 组头等不到（F-1205 collected）/ 无 renderer（惰性 Tab 视图）——playbook 新坑已给判别指纹（`tabBlockIdsContainsBlock: true` 但 `tabBGroup: null` = 口径漂移）。
+  2. 第 38 轮遗留：`conntypeahead.tsx` 收缩 effect 在列表变空时夹取到 -1 且不回升（窗口极窄，可评估是否值得修）。
+  3. `ChangeConnectionBlockModal` jsdom 挂载死循环仍在（第 34 轮发现）；引擎仓 L-0004 + `set-origin` 动词仍在 `Primary/projects/loop` 不在本 relay 范围。

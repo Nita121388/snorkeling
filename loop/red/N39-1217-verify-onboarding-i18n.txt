@@ -1,0 +1,51 @@
+✖ 引导向导前进按钮：中英两套文案都命中（否则中文机器上向导点不掉） (1.898ms)
+✔ 引导向导后退按钮：不许命中（否则循环点按会退回到上一页） (1.28775ms)
+✖ 文案带尾随指示符（跳过导览 >）也能命中 (7.638042ms)
+✔ probeOnboardingButton 用同一份白名单（探针与契约不分叉） (0.24525ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 2
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 127.290583
+
+✖ failing tests:
+
+test at scripts/verify/lib/probes.test.mjs:45:1
+✖ 引导向导前进按钮：中英两套文案都命中（否则中文机器上向导点不掉） (1.898ms)
+  AssertionError [ERR_ASSERTION]: en 前进按钮「Skip Feature Tour >」没进白名单 → 该语言的首次启动向导永远点不掉
+      at TestContext.<anonymous> (file:///Users/nita/Primary/projects/snorkeling/scripts/verify/lib/probes.test.mjs:49:20)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1382:25)
+      at Test.start (node:internal/test_runner/test:1242:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at scripts/verify/lib/probes.test.mjs:69:1
+✖ 文案带尾随指示符（跳过导览 >）也能命中 (7.638042ms)
+  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+  
+    assert.ok(ONBOARDING_FORWARD_LABELS.test("Skip Feature Tour >"))
+  
+      at TestContext.<anonymous> (file:///Users/nita/Primary/projects/snorkeling/scripts/verify/lib/probes.test.mjs:70:12)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1382:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:960:18)
+      at Test.postRun (node:internal/test_runner/test:1522:19)
+      at Test.run (node:internal/test_runner/test:1447:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }

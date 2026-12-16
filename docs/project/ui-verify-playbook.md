@@ -343,3 +343,28 @@ async function hoverUntil(client, point, probe, ready, { tries = 14, waitMs = 70
   scss 写的是 `.turn-duration-row__segment--think` —— 样式完全没生效、探针也查不到 think 段，
   单测（纯函数）全部通过掩盖了它。凡是"新组件 + 新 scss + 像素/类名探针"的包，**先 grep 两边的
   class 字面量是否一致**再跑验证台。
+
+## 踩坑记录（2026-12-17, overview-refresh 台假设漂移：4/12 全红但零产品 bug）
+
+- **验证台必须跟着产品行为走。** 台子的每一处隐含假设（按钮文案、Tab 建立方式、折叠默认态）
+  都是欠账：产品侧行为演进（i18n 上线、F-1205 collected 口径、Tab 视图惰性创建）后，台子不会
+  报「我过时了」，只会报「断言红」——看起来像产品 bug，实际全是台子假设漂移。本轮 overview-refresh
+  4/12（旧台账挂 ❌ 24 天）逐条分诊后**零产品 bug**，三个坑都值得每台自查：
+  - **向导按钮文案白名单要按 UI 实际语言匹配**：i18next 按 `navigator.language` 探测，中文机器上
+    向导按钮是「继续/下一步/开始使用」。只认英文 → 欢迎弹窗永远点不掉，全程盖在工作区上，
+    后续所有点击/可见性断言全部不可信（且很难发现——失败截图里弹窗是「正常」存在的）。修法：
+    白名单 en+zh 双套（含 `Skip Feature Tour >` 这类尾随指示符），且**探针注入的正则就是导出的
+    `ONBOARDING_FORWARD_LABELS`**，配契约测试（`probes.test.mjs` 直接从 locale 文件读真实按钮
+    文案锁行为）。注意只放前进型：别把「上一步/取消」放进白名单（循环点按会倒退）。
+  - **建后台 Tab ≠ 用户建 Tab**：`CreateEmptyTab(activate=false)` 建的 Tab 从未激活过 →
+    F-1205 口径下是 collected（Tab 栏「更多」口径），`showCollectedTabs=false` 默认删组，
+    Overview 组头永远等不到；同时惰性 Tab 视图意味着它连 renderer 都没有（无 CDP target）。
+    修法：对齐真实用户路径——新建 Tab（=激活）+ 显式 `window.api.setActiveTab` IPC，并轮询
+    主进程 `getOpenedThisLaunchTabIds` 等 `markTabOpenedThisLaunch` 落地（activate 提交是异步的，
+    切回太快标记不落）再切回。断言也别依赖「组默认折叠」：只断组头存在（`expanded != null`），
+    展开在量行数前按需补。
+  - **弹窗点完 ≠ 布局就绪**：`dismissOnboarding` 点掉最后一页后工作区还在重建布局，`.block`
+    就绪判定要轮询（15s 上限），别一枪致命当环境错误退出。
+- **台账里长期挂红的验证台要分诊而不是绕过**：红 ≠ 产品 bug。先看报告里的 atom/证据是「数据层
+  有 UI 没有」还是「台子等的东西根本不会出现」，后者（如 `tabBGroup: null` 但
+  `tabBlockIdsContainsBlock: true`）就是口径漂移的指纹。

@@ -21,6 +21,11 @@
 //   1. setup-overview-mounted              Overview 块挂上 + tabA/tabB 播种齐
 //   2. baseline-b-seed-block-visible       背景 Tab 新建时（含块）组头计数同步（对照组）
 //   3. renderer-of-tabB-found              找到 tabB 自己的 renderer（跨 renderer 断言的发起方）
+//
+// 前置约定（2026-12-17 与产品行为对齐，见 main 里 seedB 之后的注释）：
+//   · Tab 视图惰性创建 → tabB 必须先被激活一次才有 renderer（断言 3/4 的前提）；
+//   · F-1205 起本次启动未打开过的 Tab 属 collected，默认 showCollectedTabs=false 会删组
+//     → 同样靠“打开一次”把组纳入展示范围。真实用户本来就是新建 Tab（=激活）再在里面点新建。
 //   4. s2-cross-renderer-add-block         **主路径**：RPC 从 tabB 的 renderer 发出（Overview renderer 只吃广播）
 //                                          → tabB 组内行 +1 且 ≤2s
 //   5. s2b-add-while-overview-tab-inactive Overview Tab 后台时新增 → 切回 ≤2s 组头计数正确（+ 展开后行数）
@@ -293,7 +298,13 @@ const createTabBProbe = `(async () => {
         const ws = g.globalStore.get(g.atoms.workspace);
         if (ws == null || !ws.oid) throw new Error("workspace 未就绪");
         out.workspaceId = ws.oid;
-        out.tabId = await services.WorkspaceService.CreateEmptyTab(ws.oid, "verify-refresh-b-" + Date.now().toString(36), false);
+        // activate=true：新建 Tab 本来就= 激活（真实用户路径），也保证 tabB 有自己的
+        // renderer（主进程 Tab 视图惰性创建，从未激活过的 Tab 没有 WebContentsView）。
+        out.tabId = await services.WorkspaceService.CreateEmptyTab(ws.oid, "verify-refresh-b-" + Date.now().toString(36), true);
+        // 后端 activateTab 只改 workspace.activetabid，**不会**发 electron:updateactivetab；
+        // 真实前端建 Tab 后还会调 window.api.setActiveTab 走 IPC（见 widgets.tsx 建 Tab 路径），
+        // 主进程的「本次启动打开过」标记就在那条路径上。台子必须同口径显式调一次。
+        window.api?.setActiveTab?.(out.tabId);
         out.ok = true;
     } catch (err) {
         out.err = String(err && err.message ? err.message : err);
@@ -481,7 +492,14 @@ async function main() {
     log(`instance ready (${attach ? "attach" : "launch"}) → ${client.targetUrl}`);
 
     await dismissOnboarding(client, { log });
-    const appReady = await client.evaluate(`(() => document.querySelectorAll(".block").length)()`);
+    // 向导点完到工作区渲染有间隔（点掉最后一页弹窗后布局重建），等一等再判，别一枪致命。
+    let appReady = 0;
+    const readyDeadline = Date.now() + 15000;
+    while (Date.now() < readyDeadline) {
+        appReady = await client.evaluate(`(() => document.querySelectorAll(".block").length)()`).catch(() => 0);
+        if (appReady > 0) break;
+        await sleep2(500);
+    }
     if (!(appReady > 0)) throw new Error("实例里没有任何 .block（工作区没起来）");
 
     // 干净起点：视图回 list、过滤器回关，再 reload（attach 模式下残留偏好会污染计数）。
@@ -523,6 +541,65 @@ async function main() {
     if (seedB?.ok !== true) throw new Error(`给 tabB 建底块失败: ${seedB?.err}`);
     log(`tabA=${tabAId} tabB=${tabBId} seedB=${seedB.blockId}`);
 
+    // 台子与真实用户路径对齐（2026-12-17 修）：tabB 已经是激活建的（activate=true），但要等
+    // 主进程真正把它提交成激活视图后再切回 tabA（Overview 所在 Tab）。三点原因（均非产品 bug）：
+    //   ① 主进程 Tab 视图是惰性的（getOrCreateWebViewForTab 只在切到该 Tab 时才建）——
+    //      从未激活过的 Tab 没有 renderer，「断言 3 renderer-of-tabB-found」无从发起。
+    //   ② 「打开过」的标记在主进程 setTabViewIntoWindow/commitTabViewIntoWindow 里
+    //      （markTabOpenedThisLaunch）。CreateEmptyTab(activate=true) 的提交是异步的
+    //      （初始化 WebContentsView 要加载整页 index.html）：切回太快 tabB 只会被
+    //      retainTabViewOffScreen 留在后台，标记不落——F-1205 口径下它就还是 collected。
+    //      所以必须轮询主进程 getOpenedThisLaunchTabIds，看到 tabB 才算真打开过。
+    //   ③ F-1205 起 Overview 删组口径 = Tab 栏「更多」收纳口径，没打开过的 Tab 是
+    //      collected，showCollectedTabs 默认 false 时组被删 → 组头永远等不到（旧台子 20s 空等）。
+    // 注意不能点 DOM 切 Tab：没打开过的 Tab 可能已被收进「更多」下拉，.tab-bar 里根本点不到。
+    const openedMarkProbe = `(() => ({ openedThisLaunch: window.api?.getOpenedThisLaunchTabIds?.() ?? [] }))()`;
+    let tabBCommitted = false;
+    const commitDeadline = Date.now() + 30000;
+    while (Date.now() < commitDeadline) {
+        const marked = await client.evaluate(openedMarkProbe).catch(() => null);
+        if (marked?.openedThisLaunch?.includes(tabBId) === true) {
+            tabBCommitted = true;
+            break;
+        }
+        await sleep2(400);
+    }
+    if (!tabBCommitted) {
+        throw new Error(`tabB 激活视图 30s 内没有被主进程提交（markTabOpenedThisLaunch 没落）——跨 renderer 前提不成立，无法继续`);
+    }
+    const backToTabAProbe = `(async () => {
+        ${VG_PREAMBLE}
+        const out = { ok: false, err: "" };
+        try {
+            const g = await __vg();
+            const services = await __vimp("/frontend/app/store/services.ts", ["WorkspaceService"]);
+            const ws = g.globalStore.get(g.atoms.workspace);
+            await services.WorkspaceService.SetActiveTab(ws.oid, ${JSON.stringify(tabAId)});
+            // 同口径补一次 IPC：主进程视图切换走 window.api.setActiveTab（后端广播不触发它）。
+            window.api?.setActiveTab?.(${JSON.stringify(tabAId)});
+            out.ok = true;
+        } catch (err) {
+            out.err = String(err && err.message ? err.message : err);
+        }
+        return out;
+    })()`;
+    const switchedBack = await evalRetry(backToTabAProbe);
+    if (switchedBack?.ok !== true) throw new Error(`切回 tabA（Overview）失败: ${switchedBack?.err}`);
+    // 等后端确认 activetabid 回到 tabA（Overview 重新成前台），再开始量。
+    const activeBackProbe = `(async () => {
+        ${VG_PREAMBLE}
+        const g = await __vg();
+        const ws = g.globalStore.get(g.atoms.workspace);
+        return { active: ws?.activetabid ?? null };
+    })()`;
+    const activeDeadline = Date.now() + 15000;
+    while (Date.now() < activeDeadline) {
+        const at = await client.evaluate(activeBackProbe).catch(() => null);
+        if (at?.active === tabAId) break;
+        await sleep2(300);
+    }
+    await sleep2(800);
+
     // 等 tabB 组头出现（新 Tab 路径：workspace.tabids +1）
     let tabBGroupReady = null;
     const seedDeadline = Date.now() + 20000;
@@ -533,19 +610,21 @@ async function main() {
     }
     check(
         "setup-overview-mounted",
-        tabBGroupReady?.group != null && tabBGroupReady.group.headerCount >= 1 && (tabBGroupReady.group.expanded === "false"),
+        tabBGroupReady?.group != null && tabBGroupReady.group.headerCount >= 1 && tabBGroupReady.group.expanded != null,
         {
             overviewBlockId,
             tabAId,
             tabBId,
             tabBGroup: tabBGroupReady?.group,
             dataAgentCount: tabBGroupReady?.dataAgentCount,
-            note: "Overview 面板挂上 + tabA/tabB 播种齐（tabB 新建含块，组头计数 = 1）",
+            note: "Overview 面板挂上 + tabA/tabB 播种齐（tabB 打开过一次后组头计数 = 1；展开态不作断言，展开只在量行数前补）",
         }
     );
 
-    // 展开 tabB 组（unopened 默认折叠，量行数前必须展开）
-    await evalRetry(clickGroupToggleProbe(overviewBlockId, tabBId));
+    // 展开 tabB 组（collected/unopened 组默认折叠，量行数前必须展开；已展开则不重复点击）
+    if (tabBGroupReady?.group?.expanded !== "true") {
+        await evalRetry(clickGroupToggleProbe(overviewBlockId, tabBId));
+    }
     let expanded = null;
     const expDeadline = Date.now() + 8000;
     while (Date.now() < expDeadline) {
