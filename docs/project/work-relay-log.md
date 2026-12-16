@@ -421,7 +421,7 @@
 - **执行插曲**：① `queue run --dry-run` 报「缺写白名单」——引擎只认 frontmatter 内联数组 `touch: [a, b]`，块列表写法（`touch:\n  - a`）读不到，改内联即过；② G2 红证按 N28b 先例直接写 `loop/gates/<id>.json` + 手补带 cred 的 gate 事件（`verify-ledger` ok）；③ `task.py archive` 自动提交失败（任务目录从未入库），手动并入主 commit。
 - **重要发现（留给下轮）**：`pkg/aisessions/chat` `TestCodexSecondTurnResumesThread` 在**最新 CI run 已绿**，但本轮实测**本机也间歇性 flaky**（同包全量约 1/3 概率红：「prompt two: prompt rejected: agent is busy: a codex turn is still running」——`w.Close()` 关闭进程 stdout 后立即 `Prompt`，bridge 侧观察 EOF 与 idle 标记之间存在竞态；hermetic 修法 = Close 与 Prompt 之间 waitUntil idle）。与本轮改动无关（未触及相关代码）。
 - **commit**：见 `git log`（fix(go) + 收录 chore 系列）。
-- **G7 真机/CI 留 nita**：推送后看 CI「Go unit tests」步骤——预期 sync 4 项、sessionwatch flood、aiusechat/aitestservice 两项 panic 全转绿；`secretstore_linux_test.go` 只在 Linux runner 编译运行（本机 macOS 无法执行，绿证只能来自 CI）。
+- **G7 真机/CI 复核（run 49862509487，推送后实测）**：本轮三类目标全转绿——pkg/sync 无 FAIL（原 4 项 Author identity）、pkg/sessionwatch 无 FAIL（原 flood dropped=140）、pkg/aiusechat + pkg/service/aitestservice 无 FAIL（原两项 secretstore panic），linux-only 回归用例随包编译运行。步骤内唯一剩余失败 `TestCodexSecondTurnResumesThread`，CI 报错与本机 flaky 完全同源（codexadapter_test.go:341 prompt two: agent is busy）——第 28 轮「缺 codex CLI」判断实误，真实原因是上述竞态。
 - **下轮线索**（看到没做）：
   1. `pkg/aisessions/chat` `TestCodexSecondTurnResumesThread` flaky 竞态（如上，修法明确、判据可机器化：`-count=10` 全绿）。
   2. secretstore **解密路径**同族 panic：`readSecretsFromFile` 在 secrets.enc **存在**时直接 `GetBareRpcClient()`，无 router 的进程在**任意平台**都会 panic（本轮只修了 Linux 缺文件探测路径）；修法与本轮同款守卫，但需要 fake secrets 文件测试夹具。
