@@ -96,6 +96,10 @@ export function OverviewNewTabModal({ onClose, onSubmit }: OverviewNewTabModalPr
     useEffect(() => {
         const onKeyDown = (event: KeyboardEvent) => {
             if (event.defaultPrevented) return;
+            // IME 合成期绝不抢键（三口径守卫，同 tag-editor / commontext-compose-modal / inline-rename-input）：
+            // 中文输入法确认候选的 Enter 会被当成「创建 Tab」、取消候选的 Escape 会被当成「关弹窗」，
+            // 且 preventDefault 会把候选吞掉上不了屏——一律交回输入法处理。
+            if (event.isComposing || event.keyCode === 229 || (event.key as string) === "Process") return;
             if (event.key === "Escape") {
                 // 建 Tab 的 RPC 已在路上：Esc 先不关，否则会出现「Tab 建好了但弹窗早就没了」。
                 if (submitting) return;

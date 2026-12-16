@@ -271,3 +271,17 @@
   1. `session-note-section.tsx:432` 的会话备注 textarea Escape 处理器同样无 IME 守卫（合成期取消候选会 `blur()` 退出备注编辑态，草稿走 flushSave 不丢但手感突断）；`search.tsx:274/294`、`notedirectorymodal.tsx:103`、`markdown.tsx` 多处 Enter（行内编辑/表格单元格）也未见逐一核——同族审计继续。
   2. `queue doctor` 两处数据错（`origin: user` 非法枚举 ×2 + `L-0004` 规范文件缺失）仍待一行修正（`loop/items` + `loop/gates` 数据，需按引擎口径处理）。
   3. `12-07-inlinetab-dropdown-shrink` / `12-07-overview-add-agent-image-paste` 两个「已修未归档」悬置仍在；`12-15-preview-remote-reconnect-load-error` 仍需真机窗口。
+
+## 第 17 轮 · 2026-12-16（白天 · 下午）
+
+- **选中项**：IME 合成期弹窗不抢键——`frontend/app/session-overview/overview-new-tab-modal.tsx` 的 window 级 capture keydown（Enter 创建 / Esc 取消）与 `frontend/app/modals/modal.tsx` 的 Modal 壳 Esc 监听补三口径合成守卫。Trellis `12-16-overview-new-tab-modal-ime-enter-guard`，loop `N17c-1216-ime-compose-modal-keyguard`（G2 红证门 clear，prove 4/4 绿）。
+- **理由（为什么有把握）**：① 第 15/16 轮同族审计的既定约定（`tag-editor:145` / `commontext-compose-modal:1719` / `markdown-inline-edit:1744` / `inline-rename-input:70` 均有三口径守卫），这两处是漏配；② 用户 nita 母语中文，在 Overview 新建 Tab 名称框打拼音按 Enter 确认候选会**把半成品拼音当 Tab 名建出 Tab 并关弹窗**（比前两轮只影响输入框更严重）；Modal 壳是**全仓弹窗共用**的 Esc 监听，合成期按 Esc 取消候选会关掉任意弹窗；③ 红证先行：overview-new-tab-modal 新契约 5 条改前 3 红（`isComposing=true` Enter / `keyCode=229` Enter 各误调 onSubmit 1 次建出 Tab、`isComposing=true` Escape 误调 onClose 1 次）；modal.dom 新增 2 条改前 2 红（`isComposing=true` / `keyCode=229` 的 Escape 各误调 onClose 1 次）。
+- **类型**：前端直接改（交互缺陷，用户可感知）。
+- **改动文件**：`frontend/app/session-overview/overview-new-tab-modal.tsx`（`onKeyDown` 入口三口径守卫后直接 return）、`frontend/app/session-overview/overview-new-tab-modal.dom.test.tsx`（新契约 5 条）、`frontend/app/modals/modal.tsx`（Esc 监听入口三口径守卫）、`frontend/app/modals/modal.dom.test.tsx`（+2 条合成期 Esc 用例）；红证 `loop/red/N17-1216-overview-new-tab-modal-ime-enter-guard.txt` 与 `loop/red/N17b-1216-ime-compose-modal-keyguard-modal-shell.txt`。
+- **验证数字**：prove 4/4 绿——`overview-new-tab-modal.dom.test.tsx` **5 passed**；`modal.dom.test.tsx` **19 passed**；`frontend/app/session-overview` **436 passed (41 files)**；`frontend/app/modals` **123 passed (15 files)**；`node scripts/check-tsc-baseline.mjs` **62 = 基线 62**（独立跑）。GitNexus `detect-changes --scope all` working tree **5 文件 5 符号 4 流程 medium**（`Modal`/`renderModal`/`OverviewNewTabModal`/`onKeyDown`，均只在合成期早退、非合成路径零改动）；真机 ⏭ skipped，**G7 留 nita**。
+- **执行插曲**：判据 expect 写成带括号的 `Tests 436 passed (436)` / `Tests 123 passed (123)`——vitest 彩色输出在 `passed` 与括号之间插 ANSI 转义，prove 子串永不命中（实测两目录全绿 436/123，属假红）→ 同 N11/N18 先例 `queue drop` 重建 `N17c`，expect 改 ANSI 安全的 `436 passed` / `123 passed`，语义不放宽；`queue doctor` notes 中原 N17/N17b/N18 均已 drop（归档到 `loop/items/archive/2026-12/`）。
+- **G7 真机留 nita**：中文输入法在 Overview「＋新建 Tab」名称框打拼音按 Enter 确认候选 → 只上屏候选、不建 Tab、弹窗不关；合成期按 Esc 只取消候选不关弹窗；任意 Modal 内输入法合成期按 Esc 不关弹窗；非合成 Enter（创建）与 Esc（关闭）行为不变。
+- **下轮线索**（看到但没做）：
+  1. 同族审计仍在：`session-note-section.tsx:432` 备注 textarea Esc、`search.tsx:274/294`、`notedirectorymodal.tsx:103`、`markdown.tsx` 多处 Enter 尚未逐一核 IME 守卫（需先确认是否真被中文输入法命中）。
+  2. `queue doctor` 两处数据错（`origin: user` 非法枚举 ×2 + `L-0004` 规范文件缺失）仍待一行修正。
+  3. `12-07-inlinetab-dropdown-shrink` / `12-07-overview-add-agent-image-paste` 两个「已修未归档」悬置仍在；`12-15-preview-remote-reconnect-load-error` 仍需真机窗口。

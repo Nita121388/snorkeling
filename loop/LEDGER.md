@@ -2,7 +2,7 @@
 
 # LEDGER 视图
 
-> 生成于 2026-12-16T04:34:20Z · 源：LEDGER-2026-11.jsonl, LEDGER-2026-12.jsonl
+> 生成于 2026-12-16T04:58:24Z · 源：LEDGER-2026-11.jsonl, LEDGER-2026-12.jsonl
 
 ## 进行中
 
@@ -75,8 +75,8 @@
 | N14-1216-overview-add-agent-modal-act-flush | green | - | - | 2026-12-15T21:49:02Z |
 | N15-1216-tag-editor-ime-enter-guard | green | - | - | 2026-12-15T22:09:59Z |
 | N16-1216-inline-rename-ime-enter-guard | green | - | - | 2026-12-15T22:17:29Z |
-| N17b-1216-ime-compose-modal-keyguard | running | - | - | 2026-12-16T04:06:00Z |
 | N18b-1216-editable-title-ime-keyguard | green | - | - | 2026-12-16T04:32:21Z |
+| N17c-1216-ime-compose-modal-keyguard | green | - | - | 2026-12-16T04:57:41Z |
 
 ## 近 14 天已发布
 

@@ -2,7 +2,7 @@
 
 # 工作项索引
 
-> 生成于 2026-12-16T04:34:19Z · 真相源 `loop/items/*.md`（人写）+ `loop/gates.json`（机器写）
+> 生成于 2026-12-16T04:58:24Z · 真相源 `loop/items/*.md`（人写）+ `loop/gates.json`（机器写）
 
 ## P0（18）
 
@@ -66,7 +66,7 @@
 - [ ] `N-1215-preview-image-notfound-and-read-perf` — 修复不存在图片预览静默黑屏、消除图片/流媒体冗余 FileReadCommand、补齐图片视口自适应 · bug · self · 门已清
 - [ ] `N-1215-preview-remote-reconnect-load-error` — Fix Preview remote reconnect stuck on Load Error: undefined · bug · self · 门已清
 - [ ] `N15-1216-tag-editor-ime-enter-guard` — Tag 属性编辑器 Enter 补 IME 合成守卫（中文输入法确认候选不再误建标签） · bug · internal · 门已清
-- [ ] `N17b-1216-ime-compose-modal-keyguard` — IME 合成期弹窗不抢键：Overview 新建 Tab 弹窗 Enter 不误建 Tab + Modal 壳 Esc 不误关弹窗（isComposing/keyCode 229/Process 三口径） · bug · self · 门已清
+- [ ] `N17c-1216-ime-compose-modal-keyguard` — IME 合成期弹窗不抢键：Overview 新建 Tab 弹窗 Enter 不误建 Tab + Modal 壳 Esc 不误关弹窗（isComposing/keyCode 229/Process 三口径） · bug · self · 门已清
 - [ ] `N18b-1216-editable-title-ime-keyguard` — EditableTitle 标题内联编辑补 IME 合成守卫（合成期 Enter 不提交标题 / Escape 不放弃草稿） · bug · self · 门已清
 - [ ] `N2-1216-modal-nested-shell-order` — Modal 嵌套弹窗 Esc 栈顺序：渲染序仲裁（修详情弹窗内嵌批注编辑器 Esc 失效/越级） · bug · self · 门已清
 - [ ] `N8c-1216-block-header-tooltip-i18n` — Block 头部图标按钮 tooltip i18n 化（9 处硬编码英文，zh 界面弹英文 tooltip） · bug · self · 门已清

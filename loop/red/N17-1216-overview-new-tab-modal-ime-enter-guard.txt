@@ -1,0 +1,46 @@
+== 改前红证：npx vitest run frontend/app/session-overview/overview-new-tab-modal.dom.test.tsx（2026-12-16，守卫未加）
+      },
+    ]
+
+
+Number of calls: 1
+
+ ❯ frontend/app/session-overview/overview-new-tab-modal.dom.test.tsx:99:30
+     97|     it("合成期 Enter（keyCode=229）不创建 Tab", async () => {
+     98|         await pressKey("Enter", { keyCode: 229 });
+     99|         expect(onSubmit).not.toHaveBeenCalled();
+       |                              ^
+    100|     });
+    101| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  frontend/app/session-overview/overview-new-tab-modal.dom.test.tsx > OverviewNewTabModal IME 合成守卫 > 合成期 Escape（isComposing=true）不关弹窗
+AssertionError: expected "spy" to not be called at all, but actually been called 1 times
+
+Received: 
+
+  1st spy call:
+
+    Array []
+
+
+Number of calls: 1
+
+ ❯ frontend/app/session-overview/overview-new-tab-modal.dom.test.tsx:104:29
+    102|     it("合成期 Escape（isComposing=true）不关弹窗", async () => {
+    103|         const event = await pressKey("Escape", { isComposing: true });
+    104|         expect(onClose).not.toHaveBeenCalled();
+       |                             ^
+    105|         expect(event.defaultPrevented).toBe(false);
+    106|     });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 2 passed (5)
+   Start at  11:45:43
+   Duration  18.78s (transform 1.96s, setup 74ms, collect 2.99s, tests 505ms, environment 6.01s, prepare 573ms)
+
+JUNIT report written to E:/code/snorkeling/test-results.xml

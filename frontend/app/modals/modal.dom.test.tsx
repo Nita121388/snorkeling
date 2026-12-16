@@ -345,4 +345,31 @@ describe("Modal shell Esc close (顶层仲裁)", () => {
         pressEscape();
         expect(onClose).not.toHaveBeenCalled();
     });
+
+    it("IME 合成期 Esc（isComposing=true）不关弹窗：取消候选不是关弹窗", () => {
+        const onClose = vi.fn();
+        mountModal({ title: "T", onClose });
+        const event = new KeyboardEvent("keydown", {
+            key: "Escape",
+            bubbles: true,
+            cancelable: true,
+            isComposing: true,
+        });
+        act(() => {
+            document.dispatchEvent(event);
+        });
+        expect(onClose).not.toHaveBeenCalled();
+        expect(event.defaultPrevented).toBe(false);
+    });
+
+    it("IME 合成期 Esc（keyCode=229）不关弹窗", () => {
+        const onClose = vi.fn();
+        mountModal({ title: "T", onClose });
+        const event = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+        Object.defineProperty(event, "keyCode", { value: 229, configurable: true });
+        act(() => {
+            document.dispatchEvent(event);
+        });
+        expect(onClose).not.toHaveBeenCalled();
+    });
 });

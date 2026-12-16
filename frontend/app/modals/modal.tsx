@@ -133,6 +133,11 @@ const Modal = forwardRef<HTMLDivElement, ModalProps>(
                 if (event.key !== "Escape" || event.defaultPrevented) {
                     return;
                 }
+                // IME 合成期绝不抢 Esc（三口径守卫，同 tag-editor / inline-rename-input / overview-new-tab-modal）：
+                // 中文输入法取消候选的 Esc 会被当成「关弹窗」，且 preventDefault 会把候选取消吞掉。
+                if (event.isComposing || event.keyCode === 229 || (event.key as string) === "Process") {
+                    return;
+                }
                 if (handle.stackManaged || topModalShell() !== handle) {
                     return;
                 }

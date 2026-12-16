@@ -1,0 +1,31 @@
+== 改前红证（Modal 壳 Esc，guard 未加，2026-12-16）：npx vitest run frontend/app/modals/modal.dom.test.tsx
+
+ FAIL  frontend/app/modals/modal.dom.test.tsx > Modal shell Esc close (顶层仲裁) > IME 合成期 Esc（keyCode=229）不关弹窗
+AssertionError: expected "spy" to not be called at all, but actually been called 1 times
+
+Received: 
+
+  1st spy call:
+
+    Array []
+
+
+Number of calls: 1
+
+ ❯ frontend/app/modals/modal.dom.test.tsx:373:29
+    371|             document.dispatchEvent(event);
+    372|         });
+    373|         expect(onClose).not.toHaveBeenCalled();
+       |                             ^
+    374|     });
+    375| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 17 passed (19)
+   Start at  11:54:17
+   Duration  21.32s (transform 1.22s, setup 72ms, collect 1.69s, tests 672ms, environment 7.88s, prepare 1.20s)
+
+JUNIT report written to E:/code/snorkeling/test-results.xml
