@@ -2,38 +2,81 @@
 
 # LEDGER 视图
 
-> 生成于 2026-12-08T15:49:33Z · 源：LEDGER-2026-11.jsonl, LEDGER-2026-12.jsonl
+> 生成于 2026-12-16T04:34:20Z · 源：LEDGER-2026-11.jsonl, LEDGER-2026-12.jsonl
 
 ## 进行中
 
 | 包 | 状态 | 原因 | commit | 最近 |
 |---|---|---|---|---|
-| N-1105-tab-hover-clip | parked | gate-reopen | ec327a59 | 2026-11-11T08:11:04Z |
-| N-1105-cmd-window-flash | committed | - | 6109567 | 2026-11-06T00:55:08Z |
-| F-1106-agent-card-chip-title | queued | - | - | 2026-11-06T07:10:28Z |
-| N-1108-agent-chip-phase-duration | queued | - | - | 2026-11-08T06:03:15Z |
-| F-1109-commontext-sync-watermark | committed | - | 7d3d09c7 | 2026-11-09T02:38:32Z |
-| N-1109-overview-board-chip-polish | queued | - | - | 2026-11-09T04:03:12Z |
-| N-1113-commontext-editor-collapse | queued | - | - | 2026-11-13T16:07:28Z |
-| N-1114-commontext-draft-autosave | queued | - | - | 2026-11-14T06:43:11Z |
-| N-1114-commontext-tags-property | queued | - | - | 2026-11-14T07:14:08Z |
-| N-1114-commontext-tags-no-hash | queued | - | - | 2026-11-14T07:52:51Z |
-| N-1114-commontext-tags-summary-chips | queued | - | - | 2026-11-14T08:28:51Z |
-| N-1114-commontext-tags-structured | queued | - | - | 2026-11-14T10:48:32Z |
-| F-1118-tab-collapse-active | committed | - | 22bd914db | 2026-11-18T02:54:41Z |
-| N-1119-scheduled-task-agent | committed | - | a3466b225 | 2026-11-19T19:29:34Z |
-| F-1120-overview-add-agent-card | queued | - | - | 2026-11-20T04:45:38Z |
-| F-1122-overview-card-send | queued | - | - | 2026-11-22T09:53:59Z |
-| F-1122-overview-new-tab | queued | - | - | 2026-11-22T10:33:06Z |
-| F-1123-board-card-actions | queued | - | - | 2026-11-23T05:36:07Z |
-| N-1201-emoji-alias-surface | queued | - | - | 2026-12-02T01:32:39Z |
-| F-1203-agent-card-squares | committed | - | 4e6e35d95 | 2026-12-03T05:34:57Z |
-| F-1205-newtab-visible | queued | - | - | 2026-12-06T08:47:12Z |
-| N-1207-tab-content-width | queued | - | - | 2026-12-07T01:58:34Z |
-| N-1208-agentjoin-inline-tab | queued | - | - | 2026-12-08T08:22:50Z |
-| N-1124-agentsend-status-dispatch | queued | - | - | 2026-12-08T15:12:03Z |
-| N-1124-overview-input-memory | queued | - | - | 2026-12-08T15:12:03Z |
-| N-1124-agentsend-image-paste | queued | - | - | 2026-12-08T15:12:03Z |
+| N-1105-tab-hover-clip | green | - | ec327a59 | 2026-12-12T10:17:47Z |
+| N-1105-cmd-window-flash | green | - | 6109567 | 2026-12-12T12:52:10Z |
+| F-1106-agent-card-chip-title | green | - | - | 2026-12-12T09:59:00Z |
+| N-1108-agent-chip-phase-duration | green | - | - | 2026-12-12T09:59:03Z |
+| F-1109-commontext-sync-watermark | green | - | 7d3d09c7 | 2026-12-12T12:52:09Z |
+| N-1109-overview-board-chip-polish | green | - | - | 2026-12-12T09:59:12Z |
+| N-1113-commontext-editor-collapse | green | - | - | 2026-12-12T10:04:29Z |
+| N-1114-commontext-draft-autosave | green | - | - | 2026-12-12T10:04:31Z |
+| N-1114-commontext-tags-property | green | - | - | 2026-12-12T10:04:32Z |
+| N-1114-commontext-tags-no-hash | green | - | - | 2026-12-12T10:04:31Z |
+| N-1114-commontext-tags-summary-chips | green | - | - | 2026-12-12T10:04:32Z |
+| N-1114-commontext-tags-structured | green | - | - | 2026-12-12T10:04:30Z |
+| F-1118-tab-collapse-active | green | - | 22bd914db | 2026-12-12T12:52:09Z |
+| N-1119-scheduled-task-agent | green | - | a3466b225 | 2026-12-12T13:21:14Z |
+| F-1120-overview-add-agent-card | green | - | - | 2026-12-12T09:59:01Z |
+| F-1122-overview-card-send | green | - | - | 2026-12-12T09:59:02Z |
+| F-1122-overview-new-tab | green | - | - | 2026-12-12T09:59:11Z |
+| F-1123-board-card-actions | green | - | - | 2026-12-12T09:59:03Z |
+| N-1126-perf-w0-1-mem-leaks | green | - | - | 2026-12-12T12:56:51Z |
+| N-1126-perf-w0-2-ws-router | green | - | - | 2026-12-12T12:56:52Z |
+| N-1126-perf-w0-3-preload-hooklog | green | - | - | 2026-12-12T12:56:52Z |
+| N-1201-emoji-alias-surface | green | - | - | 2026-12-12T09:59:13Z |
+| F-1203-agent-card-squares | green | - | 4e6e35d95 | 2026-12-12T12:52:08Z |
+| F-1205-newtab-visible | green | - | - | 2026-12-12T08:53:38Z |
+| N-1207-tab-content-width | green | - | - | 2026-12-12T09:59:04Z |
+| N-1208-agentjoin-inline-tab | green | - | - | 2026-12-12T09:59:14Z |
+| N-1124-agentsend-status-dispatch | green | - | - | 2026-12-12T09:59:12Z |
+| N-1124-overview-input-memory | green | - | - | 2026-12-12T09:59:13Z |
+| N-1124-agentsend-image-paste | green | - | - | 2026-12-12T09:59:14Z |
+| N-1209-remove-bg-throttling-off | green | - | - | 2026-12-09T01:25:01Z |
+| N-1210-tab-agent-entries-subscribe-gap | green | - | - | 2026-12-15T18:28:11Z |
+| N-1209-perf-tabswitch-main-fastpath | green | - | - | 2026-12-09T11:54:33Z |
+| N-1209-perf-tabswitch-fe-batch-reinit | green | - | - | 2026-12-09T13:30:19Z |
+| N-1210-sessionwatch-core | green | - | 210bec233 | 2026-12-12T12:52:11Z |
+| F-1210-aisessions-turn-duration-v2 | green | - | 8d649078d | 2026-12-12T12:52:10Z |
+| F-1211-turn-duration-legibility-v2 | green | - | - | 2026-12-12T12:52:07Z |
+| N-1211-overview-timeline-history-v2 | green | - | - | 2026-12-12T12:52:07Z |
+| N-1211-sessionwatch-self-wake-guard | green | - | c320070ab | 2026-12-12T08:41:22Z |
+| N-1212-tool-row-compact | green | - | - | 2026-12-12T14:09:23Z |
+| N-1212-queue-msg-edit | green | - | - | 2026-12-12T14:09:24Z |
+| N-1212-harness-matrix | green | - | - | 2026-12-12T14:09:25Z |
+| N-1212-wsh-remote-install-fix | green | - | - | 2026-12-12T15:36:44Z |
+| N-1212-wsh-remote-slim | green | - | - | 2026-12-13T06:16:06Z |
+| F-1213-chat-headless-foundation | green | - | - | 2026-12-13T08:17:47Z |
+| F-1213-agentrun-core | green | - | - | 2026-12-13T09:36:36Z |
+| F-1213-agentrun-cli-rpc-watch | green | - | - | 2026-12-13T15:36:21Z |
+| F-1213-agentrun-multi-harness | green | - | - | 2026-12-13T15:36:21Z |
+| F-1213-agentrun-antigravity-adapter | green | - | - | 2026-12-13T15:36:22Z |
+| F-1213-agentrun-ui-attach | green | - | - | 2026-12-13T15:36:22Z |
+| N-1215-preview-remote-reconnect-load-error | green | - | - | 2026-12-15T04:03:28Z |
+| N-1215-preview-image-notfound-and-read-perf | green | - | - | 2026-12-15T08:22:40Z |
+| N-1215-modal-shell-escape-close | green | - | - | 2026-12-15T15:38:20Z |
+| N2-1216-modal-nested-shell-order | green | - | - | 2026-12-15T16:30:17Z |
+| N3-1216-preview-error-i18n | green | - | - | 2026-12-15T17:04:04Z |
+| N4-1216-preview-load-error-card | green | - | - | 2026-12-15T17:38:31Z |
+| N5-1216-commontext-openfocus-race-v2 | green | - | - | 2026-12-15T18:12:43Z |
+| N7-1216-i18n-scan-gate-green | green | - | - | 2026-12-15T18:54:15Z |
+| N8c-1216-block-header-tooltip-i18n | green | - | - | 2026-12-15T19:32:31Z |
+| N9-1216-tab-agent-avatar-no-border | committed | - | 90caa5cc7 | 2026-12-15T19:50:19Z |
+| N10-1216-sessiontagchips-static-span | green | - | - | 2026-12-15T20:18:55Z |
+| N11-1216-vitest-setup-api-stub | running | - | - | 2026-12-15T20:49:46Z |
+| N11b-1216-vitest-setup-api-stub | green | - | - | 2026-12-15T20:53:24Z |
+| N12-1216-overview-scrollbar-aesthetics | green | - | - | 2026-12-15T21:11:27Z |
+| N13-1216-overview-scrollbar-remaining-sites | green | - | - | 2026-12-15T21:29:28Z |
+| N14-1216-overview-add-agent-modal-act-flush | green | - | - | 2026-12-15T21:49:02Z |
+| N15-1216-tag-editor-ime-enter-guard | green | - | - | 2026-12-15T22:09:59Z |
+| N16-1216-inline-rename-ime-enter-guard | green | - | - | 2026-12-15T22:17:29Z |
+| N17b-1216-ime-compose-modal-keyguard | running | - | - | 2026-12-16T04:06:00Z |
+| N18b-1216-editable-title-ime-keyguard | green | - | - | 2026-12-16T04:32:21Z |
 
 ## 近 14 天已发布
 
@@ -114,9 +157,6 @@
 | N-1127-perf-w2-1b-entry-chunk-layout | - | 2026-12-08T15:47:45Z |
 | N-1130-wavesrv-respawn-fix | - | 2026-12-08T15:47:45Z |
 | N-1120-aisessions-detail-binding-mismatch | - | 2026-12-08T15:47:45Z |
-| N-1126-perf-w0-1-mem-leaks | - | 2026-12-08T15:47:44Z |
-| N-1126-perf-w0-2-ws-router | - | 2026-12-08T15:47:44Z |
-| N-1126-perf-w0-3-preload-hooklog | - | 2026-12-08T15:47:44Z |
 | N-1126-perf-w1-1-sqlite-filestore | - | 2026-12-08T15:47:44Z |
 | N-1126-perf-w1-2-aisessions-rpc-loadall | - | 2026-12-08T15:47:44Z |
 | N-1126-perf-w2-2-overview-poll-storm | 02c798d5a | 2026-12-08T15:47:44Z |
@@ -127,9 +167,3 @@
 | N-1207-newtab-black-boot-v2 | - | 2026-12-08T15:32:20Z |
 | N-1208-tab-flicker-throttling-v3 | - | 2026-12-08T15:32:20Z |
 | F-1123-agentsend-submit-budget | - | 2026-12-08T15:32:19Z |
-| F-1116-hero-identity-inject | - | 2026-11-28T13:27:17Z |
-| N-1119-hero-header-dup-emoji | - | 2026-11-28T13:26:34Z |
-| F-1118-hero-header-display | - | 2026-11-25T03:47:14Z |
-| N-1118-resolve-exact-id | 93edae675 | 2026-11-25T03:39:07Z |
-| N-1118-header-note-origin | edde49b85 | 2026-11-25T03:33:38Z |
-| N-1118-detail-scope-threading | 268309f2f | 2026-11-25T03:02:07Z |

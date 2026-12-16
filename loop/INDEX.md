@@ -2,7 +2,7 @@
 
 # 工作项索引
 
-> 生成于 2026-12-15T21:51:32Z · 真相源 `loop/items/*.md`（人写）+ `loop/gates.json`（机器写）
+> 生成于 2026-12-16T04:34:19Z · 真相源 `loop/items/*.md`（人写）+ `loop/gates.json`（机器写）
 
 ## P0（18）
 
@@ -25,7 +25,7 @@
 - [ ] `N-1212-wsh-remote-install-fix` — 修复远程 wsh 每次触发重装与升级慢（Windows gzip 脚本语法错 / PS 5.1 stderr 误杀 / POSIX 升级 gzip & 共享缓存 / 去冗余 SSH 探测 / 消 3s 盲等 / WSL & 路径补齐） · bug · self · 门已清
 - [x] `N-1109-agent-chip-conditional-hook` — Agent 状态 chip 条件调用 hook 导致整窗白屏（React #310） · bug · self · 门已清
 
-## P1（91）
+## P1（94）
 
 - [ ] `F-1211-turn-duration-legibility-v2` — 轮内时长段条不可读：同色相低透明度 + 4px 高度 → 分色 / 加高 / 段级 title · bug · self · 门已清
 - [ ] `F-1210-aisessions-turn-duration-v2` — AI 会话详情：轮内运行时长段 think/tool/reply/idle + 头部时长三元组 · feature · self · 门已清
@@ -65,6 +65,9 @@
 - [ ] `N-1215-modal-shell-escape-close` — Modal 壳统一 Esc 关闭：顶层弹窗仲裁（修直接渲染 <Modal> 的 Esc 失效与越级关栈弹窗） · bug · self · 门已清
 - [ ] `N-1215-preview-image-notfound-and-read-perf` — 修复不存在图片预览静默黑屏、消除图片/流媒体冗余 FileReadCommand、补齐图片视口自适应 · bug · self · 门已清
 - [ ] `N-1215-preview-remote-reconnect-load-error` — Fix Preview remote reconnect stuck on Load Error: undefined · bug · self · 门已清
+- [ ] `N15-1216-tag-editor-ime-enter-guard` — Tag 属性编辑器 Enter 补 IME 合成守卫（中文输入法确认候选不再误建标签） · bug · internal · 门已清
+- [ ] `N17b-1216-ime-compose-modal-keyguard` — IME 合成期弹窗不抢键：Overview 新建 Tab 弹窗 Enter 不误建 Tab + Modal 壳 Esc 不误关弹窗（isComposing/keyCode 229/Process 三口径） · bug · self · 门已清
+- [ ] `N18b-1216-editable-title-ime-keyguard` — EditableTitle 标题内联编辑补 IME 合成守卫（合成期 Enter 不提交标题 / Escape 不放弃草稿） · bug · self · 门已清
 - [ ] `N2-1216-modal-nested-shell-order` — Modal 嵌套弹窗 Esc 栈顺序：渲染序仲裁（修详情弹窗内嵌批注编辑器 Esc 失效/越级） · bug · self · 门已清
 - [ ] `N8c-1216-block-header-tooltip-i18n` — Block 头部图标按钮 tooltip i18n 化（9 处硬编码英文，zh 界面弹英文 tooltip） · bug · self · 门已清
 - [ ] `F-1107-commontext-sync-meta` — Common Text 同步元数据：createdBy/origin/rev/deletedat + 迁移 + 过滤 · feature · self · 需求（G1）待办
