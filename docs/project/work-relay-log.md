@@ -483,8 +483,8 @@
 - **改动文件**：`pkg/aisessions/titleautogen.go`（`autoTitleQueue` 增 `stop`/`stopOnce`/`wg`/`stopped` 四字段、`startWorkers` 惰性建 stop 通道并 wg.Add、`worker` 每轮先查 stop + select wake/stop、新增 `shutdown()`、`push` stopped 分支，共 ~45 行）、`pkg/aisessions/generation_test.go`（`defer q.shutdown()` + 注释）、`loop/items/N33-…md`、`loop/gates/N33-….json`、`loop/red/N33-….txt`、`.trellis/tasks/archive/2026-12/12-17-aisessions-worker-pool-lifecycle/**`、HANDOFF.md、本日志。
 - **验证数字**：prove 5/5 绿——① 与红证同款 6 并行负载 harness **6/6 `ok`**（改前同款 6/6 FAIL：directory not empty + got 2 同批）；② `-run TestQueueStartsBoundedPool -count=150 -cpu 1` **1 `ok`**；③ 整包 `go test ./pkg/aisessions/ -count=1` **ok 17.4s**；④ `go vet` **0 行**；⑤ tsc **62 = 基线 62**。GitNexus `impact autoTitleQueue` **LOW**（5 上游 / 1 直接 / 1 模块 0 流程：autoTitleWorker → EnqueueManualGeneration / enqueueAutoTitles → ScanListResult / AuditRetry）；`detect-changes --scope all` 3 文件 11 符号 0 流程 **low**。真机 ⏭ skipped（零 UI 面）。
 - **执行插曲**：① 空闲 Mac 单进程 `-count=50/100` 不再复现（第 32 轮「必红」判断在负载条件下才成立）——改用 6 并行进程 + `-cpu 1` 挤压调度窗口，一次性把两个 flaky 同批复现，也把「两个 flaky 是否同根因」从假设变成实证；② `queue add --json` 载荷里每条判据必须 cmd+expect 双字段、期望是数字或字面量（先跑成功路径再落笔）。
-- **G7/CI 复核**：推送后盯「Go unit tests」步骤；本轮修复面 `pkg/aisessions` 应稳定绿（此前该包两个 flaky 已收口）。
-- **commit**：见 `git log`。
+- **G7/CI 复核（run 49885153323，推送后实测）**：整 run ✓ 全绿——Lint + Tests ✓（含「Go unit tests」步骤：`ok github.com/wavetermdev/waveterm/pkg/aisessions 6.310s`、`pkg/aisessions/chat 2.596s`，全步骤 0 FAIL）+ emain tests (Windows) ✓。本轮修复面稳定。
+- **commit**：`6b8bd2e26`，已 push。
 - **下轮线索**（看到没做）：
   1. `pkg/secretstore` 解密路径同族 panic（第 29/31/32 轮连续挂账）：secrets.enc 存在时 `readSecretsFromFile` 直接调 `GetBareRpcClient()`，无 router 进程任意平台 panic；修法与第 29 轮同款守卫，需伪造 secrets 文件夹具。
   2. IME 守卫剩余输入面（第 32 轮审计一并发现）：`frontend/app/modals/conntypeahead.tsx`（连接 typeahead 的 Enter 选行/Esc 关弹窗无守卫）与 `frontend/app/view/preview/preview-new-files.tsx`（Files 面板路径搜索 Enter 选路径无守卫）——修法同款三口径，各需新契约；`aiaudit-view.tsx:587` 详情抽屉 window Esc 无输入框价值低，可判收官。
