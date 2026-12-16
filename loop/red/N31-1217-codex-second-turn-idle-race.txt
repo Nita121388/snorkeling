@@ -1,0 +1,13 @@
+--- FAIL: TestCodexSecondTurnResumesThread (0.00s)
+    codexadapter_test.go:341: prompt two: prompt rejected: agent is busy: a codex turn is still running
+--- FAIL: TestCodexSecondTurnResumesThread (0.00s)
+    codexadapter_test.go:341: prompt two: prompt rejected: agent is busy: a codex turn is still running
+--- FAIL: TestCodexSecondTurnResumesThread (0.00s)
+    codexadapter_test.go:341: prompt two: prompt rejected: agent is busy: a codex turn is still running
+--- FAIL: TestCodexSecondTurnResumesThread (0.00s)
+    codexadapter_test.go:341: prompt two: prompt rejected: agent is busy: a codex turn is still running
+--- FAIL: TestCodexSecondTurnResumesThread (0.00s)
+    codexadapter_test.go:341: prompt two: prompt rejected: agent is busy: a codex turn is still running
+FAIL
+FAIL	github.com/wavetermdev/waveterm/pkg/aisessions/chat	0.079s
+FAIL

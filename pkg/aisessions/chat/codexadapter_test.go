@@ -22,6 +22,7 @@ type codexTestHarness struct {
 	sess   *Session
 	events chan ChatEvent
 	unsub  func()
+	bridge *codexBridge
 
 	mu       sync.Mutex
 	spawned  []string // prompts handed to spawn
@@ -62,6 +63,7 @@ func newCodexHarness(t *testing.T, sid string) *codexTestHarness {
 			done: func() {},
 		}, nil
 	}
+	h.bridge = b
 	go b.pumpCommands(sessStdinR)
 	h.unsub = s.OnEvent(func(evt ChatEvent) { h.events <- evt })
 	t.Cleanup(h.unsub)
@@ -97,6 +99,26 @@ func (h *codexTestHarness) codexWrite(t *testing.T, frame map[string]any) {
 	if _, err := w.Write(append(line, '\n')); err != nil {
 		t.Fatalf("write codex frame: %v", err)
 	}
+}
+
+// waitForBridgeIdle waits until the bridge has observed the previous turn's
+// process EOF and cleared its active flag. A prompt issued in between races
+// the bridge's own EOF handling (startTurn still sees curActive=true and
+// rejects with "agent is busy"), so tests that close a turn's stdout before
+// prompting again must wait here first.
+func (h *codexTestHarness) waitForBridgeIdle(t *testing.T, timeout time.Duration) {
+	t.Helper()
+	deadline := time.Now().Add(timeout)
+	for time.Now().Before(deadline) {
+		h.bridge.mu.Lock()
+		active := h.bridge.curActive
+		h.bridge.mu.Unlock()
+		if !active {
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	t.Fatal("bridge never went idle after the turn's process closed")
 }
 
 func (h *codexTestHarness) nextEvent(t *testing.T, want ChatEventType, timeout time.Duration) (ChatEvent, []ChatEvent) {
@@ -331,11 +353,15 @@ func TestCodexSecondTurnResumesThread(t *testing.T) {
 	h.codexWrite(t, map[string]any{"type": "turn.completed", "usage": map[string]any{}})
 	h.nextEvent(t, TurnEnd, 5*time.Second)
 	// codex exits after the turn: close the process stdout so the bridge
-	// finishes and the session returns to idle.
+	// finishes and the session returns to idle. The bridge clears its active
+	// flag only after observing that EOF, so wait for it before prompting —
+	// otherwise the second prompt races the EOF handling and is rejected as
+	// busy.
 	h.mu.Lock()
 	w := h.procsOut[len(h.procsOut)-1]
 	h.mu.Unlock()
 	_ = w.Close()
+	h.waitForBridgeIdle(t, 5*time.Second)
 
 	if err := h.sess.Prompt(context.Background(), "two"); err != nil {
 		t.Fatalf("prompt two: %v", err)
