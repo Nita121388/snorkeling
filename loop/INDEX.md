@@ -2,7 +2,7 @@
 
 # 工作项索引
 
-> 生成于 2026-12-16T15:13:14Z · 真相源 `loop/items/*.md`（人写）+ `loop/gates.json`（机器写）
+> 生成于 2026-12-16T15:20:16Z · 真相源 `loop/items/*.md`（人写）+ `loop/gates.json`（机器写）
 
 ## P0（18）
 
