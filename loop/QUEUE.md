@@ -2,7 +2,7 @@
 
 # QUEUE
 
-> 生成于 2026-12-16T07:37:12Z · 真相源 `loop/queue.json`（人/看板经 `bin/queue.mjs` 写）
+> 生成于 2026-12-16T11:53:57Z · 真相源 `loop/queue.json`（人/看板经 `bin/queue.mjs` 写）
 
 | 包 | 优先级 | 类型 | 门 | 门状态 | 运行 | 说明 |
 |---|---|---|---|---|---|---|
@@ -72,6 +72,7 @@
 | `N22-1216-userinputmodal-ime-keyguard` | P1 | bug | 1/1 | clear | green | UserInputModal 输入框补 IME 合成守卫（合成期 Enter 不误提交回答、Esc 不误发取消响应） |
 | `N23-1216-notedirectorymodal-ime-keyguard` | P1 | bug | 1/1 | clear | green | NoteDirectoryModal 目录输入框补 IME 合成守卫（合成期 Enter 不把半成品拼音存成 note:dir） |
 | `N24-1216-tab-rename-ime-keyguard` | P1 | bug | 1/1 | clear | green | Tab 重命名 contenteditable 补 IME 合成守卫（合成期 Enter 不把半成品拼音提交成 Tab 名） |
+| `N25-1216-keyutil-react-native-event-unwrap` | P1 | bug | 1/1 | clear | green | keyutil 解包 React 合成事件：adaptFromReactOrNativeKeyEvent 记录真原生事件（修复 isComposingEvent/isInputEvent 在 React 处理器路径漏看 IME 合成期） |
 | `N8c-1216-block-header-tooltip-i18n` | P1 | bug | 1/1 | clear | green | Block 头部图标按钮 tooltip i18n 化（9 处硬编码英文，zh 界面弹英文 tooltip） |
 | `F-1107-commontext-sync-meta` | P1 | feature | 0/3 | blocked:g1 | idle | 需求（G1）：unsigned |
 | `F-1109-commontext-sync-watermark` | P1 | arch | 3/4 | blocked:g6 | green | 方案（G6）：expired |
