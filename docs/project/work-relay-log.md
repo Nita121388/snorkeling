@@ -551,6 +551,10 @@
 - **改动文件**：`pkg/aisessions/chat/session.go`（`stderrDone chan` 字段 + `drainStderr` close + `handleProcessExit` 有界等待 `stderrDrainGrace=2s`，+28 行）、`pkg/aisessions/chat/headless_foundation_test.go`（新契约 `TestHeadlessFoundation_TurnFailedWaitsForStderrDrain`，~60 行）、`loop/items/N37-….md`、`loop/gates/N37-….json`、`loop/red/N37-….txt`、`.trellis/tasks/12-17-agentrun-crash-stderr-drain-race/**`、HANDOFF.md、本日志。
 - **验证数字**：prove 5/5 绿——新契约 `-count=1` ok（另 `-count=3` ok 8.4s）；整包 `pkg/aisessions/chat` **ok 21.8s**（含既有 48KiB crash 契约回归）；`pkg/agentrun` **ok 0.86s**（原始暴露面，改后同款 6 并行 × 25 负载 **6/6 ok 0 FAIL**）；全仓 `go test ./...` **0 FAIL**；`go vet` 0 输出；tsc **62 = 基线 62**。GitNexus `impact handleProcessExit`/`drainStderr` **CRITICAL**（2935/2942 上游，partial + 候选 uid/filePath 为空——索引解析粗，Go 侧真实调用者只有 NewSession 的 onExit 闭包，如实记录不豁免）；`detect-changes --scope all` 3 文件 11 符号 0 流程 **low**。真机 ⏭ skipped（零 UI 面）。
 - **G7/CI 复核**：无专门操作（零 UI 面）；推送后看 CI「Go unit tests」步骤保持全绿、agentrun 不再复现。
+
+### CI 复核补记（run 49910150580，实测）
+
+整 run ✓ **全绿**——Lint + Tests ✓ 2m41s（「Go unit tests」步骤 `ok github.com/wavetermdev/waveterm/pkg/agentrun 0.683s`、`pkg/aisessions/chat 4.368s`，新契约在 CI Linux 同样通过，全步骤 0 FAIL）+ emain tests (Windows) ✓ 1m30s。第 36 轮挂账的 agentrun CI-only flaky 收口。
 - **执行插曲**：① 确定性契约设计——不能用 agentrun 原版 helper（写 marker 后立即 os.Exit，竞态窗口依赖调度），改成先关 stdout 再延迟 1s 写 marker，把「父侧已观察到退出」与「marker 未落盘」的窗口拉成实打实的 1 秒，未修实现必红且修后与调度无关；② `queue resolve` 报「解决方案已是 fixed」——add 时 payload 里就带了，无需重复登记。
 - **commit**：见 `git log`。
 - **下轮线索**（看到没做）：
