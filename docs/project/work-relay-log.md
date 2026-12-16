@@ -561,3 +561,17 @@
   1. 同族「键盘高亮索引与派生列表脱钩」继续盘（第 36 轮线索 1 剩余部分）：`conntypeahead.tsx` 已守卫 IME，但其高亮索引在改词时是否重置未核；`agent-emoji-picker` 等 typeahead 同查。
   2. `ChangeConnectionBlockModal` jsdom 挂载死循环仍在（第 34 轮发现，工厂级契约已保底）；引擎仓 L-0004 + `set-origin` 动词在 `Primary/projects/loop` 不在本 relay 范围。
   3. `stderrDrainGrace=2s` 的取值是工程判断（管道 ≤64KB 排干微秒级、grace 只为病态路径兜底）——若 CI 后续出现「agentrun 等待 2s 才报错」的耗时投诉可下调到 500ms，无观察数据前不动。
+
+## 第 38 轮 · 2026-12-17（凌晨）
+
+- **选中项**：第 37 轮头号线索兑现（前端面）——`PageIconSlot`（Common Text 页面头部图标位，`frontend/app/commontext/commontext-page-icon.tsx`）的 `onQueryChange` 只 `setQuery` **不重置 `activeIndex`**，而 `EmojiPicker` 的第一个消费者 `frontend/app/view/term/agent-emoji-picker.tsx` 是 `setQuery(next); setActiveIndex(0);` 口径。后果（N36「高亮索引与派生列表脱钩」同族）：① 无搜索词时 ↑↓ 把高亮移到序号 N（全量网格数百项），再打词过滤（`searchEmoji` ≤48 条）——高亮停在**旧序号错行**，Enter 用 `Math.min(activeIndex, pickables.length-1)` 兜底选中**错误 emoji**（红证实测：↑↓×8 后输入 "smile"（26 条），Enter 选中 🙂 第 9 条而非 😄 首条）；② 过滤结果 < N+1 时 `.is-active` 无任何匹配 → 高亮消失，Enter 兜底选一个**屏幕上完全没有高亮**的末项。Trellis `12-17-commontext-page-icon-active-index-reset`，loop `N38-1217-commontext-page-icon-active-index`（G2 红证门 clear，prove 4/4 绿）。
+- **理由（为什么有把握 + 换面说明）**：第 37 轮 Go 产品健壮性面，本轮按纪律回前端面；① 线索是第 37 轮亲自写的头号候选（「agent-emoji-picker 等 typeahead 同查」）——核完 `agent-emoji-picker.tsx` 发现它本身正确，但顺着 `EmojiPicker` 消费者清单（grep `EmojiPicker`）找到第二个消费者 `PageIconSlot` 漏配同款口径，**同族第 4 个案例、同仓第 3 个消费者级先例**（`suggestion.tsx` / `agent-emoji-picker.tsx` 均有正确口径作对照）；② 修法一行、非查询路径零改动；③ 红证先行：新契约 3 条改前 **2 failed | 1 passed**（基线用例改前即绿，证明契约只锁新行为）；④ jsdom 挂载环境已被 `emoji-picker.dom.test.tsx` 打通（IntersectionObserver/rAF/scrollIntoView/localStorage/catalog 预加载），本轮直接复用。
+- **类型**：前端直接改（交互缺陷）。
+- **改动文件**：`frontend/app/commontext/commontext-page-icon.tsx`（`onQueryChange` 改 `(next) => { setQuery(next); setActiveIndex(0); }` + 注释）、`frontend/app/commontext/commontext-page-icon.dom.test.tsx`（新契约 3 条：改词后高亮回落首条 / 同场景 Enter 选首条 / 基线 ↑↓+Enter 不变）、`loop/items/N38-….md`、`loop/gates/N38-….json`、`loop/red/N38-….txt`、`.trellis/tasks/archive/2026-12/12-17-commontext-page-icon-active-index-reset/**`、HANDOFF.md、本日志。
+- **验证数字**：prove 4/4 绿——契约 **3 passed (3)**；消费面 `frontend/app/commontext + frontend/app/view/term + frontend/app/agent-persona + frontend/app/element/block-editor` **525 passed (525, 54 files)**；`eslint frontend` **0 errors（243 存量 warning 与基线一致）**；tsc **62 = 基线 62**。GitNexus：索引 lag 7 commits 先 `analyze --index-only` 刷新；`impact PageIconSlot` 解析到 `commontext-compose-modal.dom.test.tsx` 里的 **vi.mock 替身**（该测试把组件 mock 成 null）risk **UNKNOWN**——按规则文本搜索确认真实消费点只有 `commontext-compose-modal.tsx:2530` 一处 JSX 引用（JSX 属性访问无图边），等价单点；`detect-changes --scope all` 2 文件 0 符号重叠（改动是内联箭头函数，不入符号表）。真机 ⏭ skipped（jsdom 契约已挂载真实组件），G7 留 nita。
+- **执行插曲**：① vitest 首跑从 `--root frontend` 调用会在 `frontend/test/vitest-setup.ts` 上找不到文件（setup 路径按 repo root 解析），必须从仓库根直接 `./node_modules/.bin/vitest run <path>`；② 红证首版还加了「过滤结果 < 9 条」的越界前提断言，实测 `searchEmoji("smile")` 返回 **26 条**（旧序号 8 仍在范围内），该断言改为注释——本例的红是「高亮落在错行」而非「高亮消失」，两种形态都记录进 item。
+- **commit**：见 `git log`。
+- **下轮线索**（看到没做）：
+  1. 同族剩余候选盘点结论：`suggestion.tsx` / `agent-emoji-picker.tsx` **已正确**（改词即 reset）；`conntypeahead.tsx` 输入字符走 handler 尾部 `setRowIndex(0)` 已 reset，但它的收缩 effect 是 `Math.min(idx, len-1)`——列表变空时夹到 **-1** 且不会回升，若此后异步数据到达（connList/connSources）再按 Enter，`selectionList[-1]` 为 undefined → 静默无响应（窗口极窄：需要 打字清空→数据异步到达→直接 Enter，可评估是否值得修）。
+  2. `ChangeConnectionBlockModal` jsdom 挂载死循环仍在（第 34 轮发现，工厂级契约已保底）；`aiaudit-view.tsx:587` 已判 IME 族收官不另开轮。
+  3. 引擎仓 L-0004 + `set-origin` 动词仍在 `Primary/projects/loop` 不在本 relay 范围；另 `stderrDrainGrace=2s` 无观察数据前不动（第 37 轮线索 3）。

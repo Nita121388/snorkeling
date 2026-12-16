@@ -98,7 +98,13 @@ export function PageIconSlot({ emoji, title, onChange }: PageIconSlotProps) {
                     mode="document"
                     catalog={catalog}
                     query={query}
-                    onQueryChange={setQuery}
+                    // 搜索词变化 → 高亮回落到结果首条（agent-emoji-picker 同款口径）。
+                    // 不重置的话，旧序号高亮会停在错行，或越界后 Enter 用 Math.min
+                    // 兜底选一个没有任何可见高亮的末项（N36 同族脱钩缺陷）。
+                    onQueryChange={(next) => {
+                        setQuery(next);
+                        setActiveIndex(0);
+                    }}
                     activeIndex={activeIndex}
                     onActiveChange={setActiveIndex}
                     onPick={(entry) => apply(entry.char)}

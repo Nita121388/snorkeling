@@ -1,0 +1,46 @@
+ FAIL  frontend/app/commontext/commontext-page-icon.dom.test.tsx > PageIconSlot emoji picker highlight index > resets the highlight to the first filtered result after typing a query
+AssertionError: expected <button type="button" …(2)></button> to be <button type="button" …(2)></button> // Object.is equality
+[32m- Expected[39m
+[31m+ Received[39m
+[2m  <button[22m
+[32m-   class="markdown-emoji-item"[39m
+[32m-   title="grinning face with smiling eyes"[39m
+[31m+   class="markdown-emoji-item is-active"[39m
+[31m+   title="slightly smiling face"[39m
+[2m    type="button"[22m
+[2m  >[22m
+[32m-   😄[39m
+[31m+   🙂[39m
+[2m  </button>[22m
+ ❯ frontend/app/commontext/commontext-page-icon.dom.test.tsx:148:30
+    146|         expect(items.length).toBeGreaterThanOrEqual(2); // 过滤结果非单条
+    147|         // 高亮必须回落到过滤结果第一条（改前停在旧序号行 items[8]）。
+    148|         expect(activeItem()).toBe(items[0]);
+       |                              ^
+    149|     });
+    150| 
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+ FAIL  frontend/app/commontext/commontext-page-icon.dom.test.tsx > PageIconSlot emoji picker highlight index > Enter picks the first filtered result after typing a query
+AssertionError: expected "spy" to be called with arguments: [ '😄' ][90m
+Received: 
+[1m  1st spy call:
+[22m[2m  [[22m
+[32m-   "😄",[90m
+[31m+   "🙂",[90m
+[2m  ][22m
+[39m[90m
+Number of calls: [1m1[22m
+[39m
+ ❯ frontend/app/commontext/commontext-page-icon.dom.test.tsx:163:26
+    161|         // 选中的必须是过滤结果第一条，而不是 Math.min 兜底的末项。
+    162|         expect(onChange).toHaveBeenCalledTimes(1);
+    163|         expect(onChange).toHaveBeenCalledWith(items[0].textContent);
+       |                          ^
+    164|     });
+    165| 
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+ Test Files  1 failed (1)
+      Tests  2 failed | 1 passed (3)
+   Start at  05:46:12
+   Duration  1.92s (transform 229ms, setup 15ms, collect 183ms, tests 679ms, environment 300ms, prepare 42ms)
+JUNIT report written to /Users/nita/Primary/projects/snorkeling/test-results.xml
