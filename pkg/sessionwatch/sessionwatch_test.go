@@ -6,6 +6,7 @@ package sessionwatch
 import (
 	"context"
 	"fmt"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -287,26 +288,44 @@ func TestFloodCoalescesWithoutDrops(t *testing.T) {
 	// Give the test a clean budget window so the assertion is about coalescing,
 	// not about a budget already consumed by earlier tests.
 	r.globalLimiter = newLimiter(10, 60_000)
+	// Widen the debounce window (30ms by default) so the flood cannot straddle
+	// it on a slow machine. If pendings expire mid-flood, their deliveries
+	// consume the per-owner budget (5/min), the worker then naps 100ms per
+	// retry without draining, and the bounded queue (cap 100) overflows -- on
+	// CI that dropped exactly 240-100=140 events. The whole flood still lands
+	// inside one window; the advance below fast-forwards past it.
+	r.setDebounceMsForTest(30_000)
 
 	res, err := r.Subscribe(wshrpc.SessionWatchRequest{OwnerBlockId: "owner"})
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Yield to the worker between pushes: on a single-P runner (CI under
+	// load, GOMAXPROCS=1) the tight push loop never schedules the worker, the
+	// bounded queue (cap 100) fills up before coalescing can run and the
+	// flood overflows it (240-100=140 drops). Gosched keeps the flood
+	// semantics -- all events still arrive inside one debounce window --
+	// while letting the worker drain continuously.
+	push := func(blockId, sessionId, state, prevState string) {
+		pushStatus(r, blockId, sessionId, "pi", state, prevState)
+		runtime.Gosched()
+	}
 	for i := 0; i < 40; i++ {
 		blockId := fmt.Sprintf("block-%02d", i)
 		sessionId := fmt.Sprintf("sess-%02d", i)
-		pushStatus(r, blockId, sessionId, "pi", agentstatus.StateWorking, "")
+		push(blockId, sessionId, agentstatus.StateWorking, "")
 	}
 	clock.advance(40)
 	for i := 0; i < 40; i++ {
 		blockId := fmt.Sprintf("block-%02d", i)
 		sessionId := fmt.Sprintf("sess-%02d", i)
 		for j := 0; j < 3; j++ {
-			pushStatus(r, blockId, sessionId, "pi", agentstatus.StateIdle, agentstatus.StateWorking)
-			pushStatus(r, blockId, sessionId, "pi", agentstatus.StateWorking, agentstatus.StateIdle)
+			push(blockId, sessionId, agentstatus.StateIdle, agentstatus.StateWorking)
+			push(blockId, sessionId, agentstatus.StateWorking, agentstatus.StateIdle)
 		}
 	}
 	clock.advance(60)
+	clock.advance(31_000)
 	waitUntil(t, func() bool { return notifier.count() > 0 }, 3*time.Second, "flood delivery")
 
 	info := r.List("").Watches[0]

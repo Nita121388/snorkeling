@@ -31,9 +31,16 @@ func newBareRepo(t *testing.T) string {
 }
 
 // gitTestTransport builds a transport whose clone lives in its own temp dir, with identity set so
-// commits work on machines without a global git config.
+// commits work on machines without a global git config (CI runners have none, and their git
+// refuses to auto-detect one: "Author identity unknown").
 func gitTestTransport(t *testing.T, remote, cloneDir string) *GitTransport {
 	t.Helper()
+	// Identity via the environment outranks any git config, so the commits stay hermetic even
+	// when user.useConfigOnly=true (what GitHub's Linux runners effectively behave like).
+	t.Setenv("GIT_AUTHOR_NAME", "Wave Sync Test")
+	t.Setenv("GIT_AUTHOR_EMAIL", "wave-sync-test@example.com")
+	t.Setenv("GIT_COMMITTER_NAME", "Wave Sync Test")
+	t.Setenv("GIT_COMMITTER_EMAIL", "wave-sync-test@example.com")
 	tr, err := NewGitTransport(remote, cloneDir, "")
 	if err != nil {
 		t.Fatalf("new transport: %v", err)

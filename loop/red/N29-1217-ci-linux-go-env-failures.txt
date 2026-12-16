@@ -1,0 +1,42 @@
+== N29 red evidence (2026-12-17, macOS local) ==
+
+[1] pkg/sync git identity (simulates CI runner without global git user config)
+cmd: printf '[user]\n\tuseConfigOnly = true\n' > /tmp/empty-gitconfig-n29 && GIT_CONFIG_GLOBAL=/tmp/empty-gitconfig-n29 GIT_CONFIG_SYSTEM=/dev/null go test ./pkg/sync/ -run 'TestGitTransport|TestTwoGitClones' -count=1
+--- FAIL: TestGitTransportSharesPayloadFormatWithFolder (0.14s)
+    transport_git_test.go:55: push: git commit: 作者身份未知
+        
+        *** 请告诉我您是谁。
+--- FAIL: TestTwoGitClonesSyncThroughBareRemote (0.29s)
+    transport_git_test.go:89: A run: push: git commit: 作者身份未知
+        
+        *** 请告诉我您是谁。
+--- FAIL: TestGitTransportNoOpPushCreatesNoCommit (0.20s)
+    transport_git_test.go:161: first push: git commit: 作者身份未知
+        
+        *** 请告诉我您是谁。
+--- FAIL: TestGitTransportNothingToPullToleratesLocalizedGit (0.20s)
+    transport_git_test.go:257: push: git commit: 作者身份未知
+        
+        *** 请告诉我您是谁。
+FAIL
+FAIL	github.com/wavetermdev/waveterm/pkg/sync	1.033s
+FAIL
+
+[2] pkg/sessionwatch flood (GOMAXPROCS=1 simulates CI 2-core starvation)
+cmd: GOMAXPROCS=1 go test ./pkg/sessionwatch/ -run TestFloodCoalescesWithoutDrops -count=1
+--- FAIL: TestFloodCoalescesWithoutDrops (0.01s)
+    sessionwatch_test.go:314: dropped = 140, want 0
+FAIL
+FAIL	github.com/wavetermdev/waveterm/pkg/sessionwatch	0.165s
+FAIL
+
+[3] pkg/secretstore linux nil-router panic (cannot run darwin; red = CI run 49854945385 log)
+CI log excerpt:
+  --- FAIL: TestResolveAPIToken (0.00s)
+      --- FAIL: TestResolveAPIToken/missing_secret (0.00s)
+  panic: runtime error: invalid memory address or nil pointer dereference [recovered, repanicked]
+  github.com/wavetermdev/waveterm/pkg/secretstore.getLinuxStorageBackend() secretstore.go:49 +0x34
+  github.com/wavetermdev/waveterm/pkg/secretstore.readSecretsFromFile() secretstore.go:87 +0x1a5
+  github.com/wavetermdev/waveterm/pkg/secretstore.initSecretStore() secretstore.go:139
+  github.com/wavetermdev/waveterm/pkg/secretstore.GetSecret(...) secretstore.go:256
+  (same panic for pkg/service/aitestservice TestFetchModels_MissingSecretExplains401)

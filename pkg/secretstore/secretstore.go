@@ -46,6 +46,15 @@ func getLinuxStorageBackend() error {
 		return nil
 	}
 
+	// The router only exists once the wsh server is up (cmd/server main).
+	// A Linux process that reads secrets without it (CLI tools, tests, sync)
+	// must degrade to empty secrets instead of panicking on a nil
+	// DefaultRouter inside GetBareRpcClient (seen as a test panic in CI run
+	// 49854945385: getLinuxStorageBackend nil pointer dereference).
+	if wshutil.DefaultRouter == nil {
+		return fmt.Errorf("wsh router not initialized; cannot probe linux secret storage backend")
+	}
+
 	rpcClient := wshclient.GetBareRpcClient()
 	ctx, cancel := context.WithTimeout(context.Background(), EncryptionTimeout*time.Millisecond)
 	defer cancel()
