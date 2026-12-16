@@ -379,3 +379,18 @@
   1. `queue doctor` 最后一处 `L-0004`「规范不可注入（文件不存在）」：正确修法是引擎侧 `specInjectability` 双根回退（ENGINE_DIR + REPO_ROOT），动引擎仓不在本 relay 范围——需要在引擎仓 `Primary/projects/loop` 单独开一轮（顺带可评估给引擎补 `set-origin` 动词，消灭「无动词只能人写直改」的口径缺口）。
   2. remaining IME 候选（连续两轮未动，若第 27 轮仍无更高把握候选可回族收尾）：`markdown.tsx:849`（链接编辑器 Enter/Esc，需挂 Markdown 整组件成本高）、`aiaudit-view.tsx:587`（详情抽屉 window Esc，抽屉内无输入框、价值低）。
   3. 第 8 轮线索 1「英文 `title:` 孤岛盘点」（block/tab 目录）：二度顺延，i18n 面，先盘点 aria/debug 用途再批量收。
+
+## 第 27 轮 · 2026-12-16（晚）
+
+- **选中项**：删掉 5 处指向未配置规则的 `react-hooks/exhaustive-deps` 死指令，修复 CI「Frontend lint」步骤连续 ≥120 次 push 全红（下游步骤全被跳过）。Trellis `12-16-eslint-react-hooks-stale-directive`，loop `N27-1216-eslint-react-hooks-stale-directive`（G2 红证门 clear，prove 5/5 绿）。
+- **理由（为什么有把握 + 换面说明）**：第 26 轮留的三条线索里 L-0004 出仓、IME 族本轮继续避开、第 8 轮 title 盘点经本轮快速核查**已失效**（block/tab 目录 title: 非测试文件全部已 i18n，唯一存留是 allowlist 的 tab-mode-picker「Tab —」产品术语占位）——于是自主找新候选时发现这个量级更高的：`npm exec -- eslint frontend` 本地 exit 1（`✖ 248 problems (5 errors, 243 warnings)`，5 个 error 全为「Definition for rule 'react-hooks/exhaustive-deps' was not found」），`gh run list --workflow snorkeling-ci.yml --branch main --limit 120` 实测 **120/120 failure 无一 success**，`gh run view --log-failed` 核对远端失败逐行同源；根因可考（fork eslint.config.js 从未注册该插件，`git log -S` 零命中，指令是上游 waveterm 带入的死指令）；修法最小面（删 5 行注释、零依赖零策略变化）；判据全机器可判定。
+- **类型**：前端 CI/lint 基建修复（fix-small；纯注释删除，零产品逻辑）。
+- **改动文件**：`frontend/app/agent-status/use-mark-agent-seen.ts`、`frontend/app/commontext/commontext-compose-modal.tsx`（行内 reason 改写为独立注释）、`frontend/app/tab/tabbar.tsx`、`frontend/app/view/aisessions/session-detail-follow.dom.test.tsx`、`frontend/i18n/I18nProvider.tsx`（以上各删/改 1 行）、`loop/items/N27-1216-eslint-react-hooks-stale-directive.md`、`loop/red/N27-1216-eslint-react-hooks-stale-directive.txt`、`.trellis/tasks/12-16-eslint-react-hooks-stale-directive/**`。
+- **验证数字**：prove 5/5 绿——`npm exec -- eslint frontend` **exit 1 → 0、errors 5 → 0**（改前红证见上）；i18n gate `allowlist 外 0 条` + `键 parity diff: 0`；触及目录回归（commontext/tab/i18n/agent-status/follow 测试件）**637 passed**；tsc **62 = 基线 62**。GitNexus `impact TabBar`/`I18nProvider` LOW（改前）、`detect-changes` 6 符号 27 流程 **critical**——注释行落在函数体内导致符号区间变化，实际 diff 纯注释零逻辑（637 回归背书，已如实记录不豁免）。
+- **执行插曲**：① prove 首跑 1✗——vitest 件 flaky（compose-modal detail fold 用例偶发）重跑全绿；② 两条判据措辞修正：npm run banner 挤占 prove stdout 尾行（换直跑两个 script），scan/parity 输出走 stderr 需 `2>&1 | tail -1`（第 14 轮同款教训：写判据先看成功路径打印什么）；③ 本机顺带预跑 CI 其余步骤：focused tests 58 passed、emain 130 passed，但 `go test ./...` 有 4 个失败（另一问题，见下轮线索）。
+- **commit**：`c9cea48aa`（fix）+ 归档/收录系列。
+- **G7 真机留 nita**：无产品行为变化；推送后看 GitHub Actions「Frontend lint」步骤转绿、下游步骤（i18n gate / Focused tests / emain tests / Go tests）恢复执行。
+- **下轮线索**（看到没做）：
+  1. CI 解锁后「Go unit tests」步骤预计转红：本机 `go test ./...` 已见 4 个失败——pkg/agentcontrol `TestBuildUIActiveSelfDistinct` / `TestBuildUIActiveFocusedUnavailableDegrades`、pkg/aisessions `TestSQLiteIndexEmojiTablesCreatedIdempotently` / `TestSQLiteMigratePropTypeStatus` / `TestCodexSecondTurnResumesThread`——需单独一轮排查（先看是否环境依赖/时序）。
+  2. 第 8 轮「英文 `title:` 孤岛盘点」本轮已实际盘点：block/tab 目录 `title:` 非测试文件全部已 i18n（scan-hardcoded 闸门 green，allowlist 内仅 `tab-mode-picker.tsx`「Tab — 」占位预览产品术语不译）——**线索作废**，下棒不必再做。
+  3. remaining IME 候选（连续三轮未动）：`markdown.tsx:849`（链接编辑器）、`aiaudit-view.tsx:587`（详情抽屉 window Esc）；另若要真正启用 hooks 依赖 lint，需 nita 拍板装 `eslint-plugin-react-hooks`（动 lockfile + 全仓告警面，非 bug 修复勿自动做）。
