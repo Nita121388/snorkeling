@@ -364,3 +364,18 @@
   1. remaining IME 候选：`markdown.tsx:849`（链接编辑器 Enter/Esc，需挂 Markdown 整组件成本高）、`aiaudit-view.tsx:587`（详情抽屉 window Esc，抽屉内无输入框、价值低）。
   2. `queue doctor` 两处数据错：`N12/N9` origin `user` 非法枚举（改合法枚举即可，数据一行）；`L-0004` 的规范 `board/docs/specs/token-class-parity.md` 在**引擎仓**（`Primary/projects/loop/board/docs/specs/`）存在，doctor 按消费者根解析才报「文件不存在」——正确修法是引擎侧 `specInjectability` 双根回退（ENGINE_DIR + REPO_ROOT），动引擎仓不在 snorkeling relay 范围，留给引擎侧单独一轮。
   3. `12-07-inlinetab-dropdown-shrink` / `12-07-overview-add-agent-image-paste` 两个「已修未归档」悬置（第 11-24 轮持续记录）：遇归档窗口顺手收，勿单独开轮。
+
+## 第 26 轮 · 2026-12-16（白天 · 晚）
+
+- **选中项**：台账卫生双收口——① `queue doctor` 连续 11 轮报的 `N12-1216-overview-scrollbar-aesthetics` / `N9-1216-tab-agent-avatar-no-border` 两条 `origin: user` 非法枚举（合法枚举 `self|issue|pr|community|social|internal`，见引擎 `lib/item.mjs:10`）改为仓内惯例 `origin: self`（nita 原话需求对照 `F-1106-agent-card-chip-title` / `N-1207-inlinetab-dropdown-shrink-v2` 先例），正文「来源」小节前缀 `- user：` → `- self：` 同步；② 顺手归档两个「已修未归档」悬置（第 25 轮线索 2 明示可在本轮收）：`.trellis/tasks/12-07-inlinetab-dropdown-shrink`（落地 commit `c6bf1f1da`）与 `12-07-overview-add-agent-image-paste`（落地 commit `3cb859c39`）。Trellis `12-16-loop-origin-enum-fix`，loop `N26-1216-loop-origin-enum`（prove 3/3 绿）。
+- **理由（为什么有把握 + 换面说明）**：第 19-25 轮连续七轮 IME 键盘守卫族，触发换面纪律，本轮选第 25 轮线索 1（台账数据修正）为主项、线索 2（悬置归档）顺手收——① 连续 11 轮挂账、第 25 轮明示「改合法枚举即可，数据一行，低风险」；② 判据机器可判定（doctor origin 类数据错改前 2 / 改后 0，红证存 `loop/red/N26-1216-loop-origin-enum.txt`）；③ 两个 12-07 任务对应 loop 包均已 `released`、nita 打分 4/5，落点 commit 已逐一 `git show --stat` 核对（block.scss flex-shrink + inlinetab-menu-style.test.ts；overview-add-agent-modal.tsx onPaste + dom.test.tsx + i18n），归档只动目录位置零代码。
+- **类型**：台账/记录体系数据修正（chore；零产品代码）。
+- **改动文件**：`loop/items/N12-1216-overview-scrollbar-aesthetics.md` + `loop/items/N9-1216-tab-agent-avatar-no-border.md`（各 2 行：frontmatter origin + 来源前缀）、`loop/items/N26-1216-loop-origin-enum.md`（新包）、`loop/red/N26-1216-loop-origin-enum.txt`（红证）、`.trellis/tasks/12-16-loop-origin-enum-fix/**`、两个 12-07 任务目录移入 `archive/2026-12/`（task.py 自动提交 `ab3bd1300` / `b717800a6`）、HANDOFF.md、本日志。
+- **写入口径**（为何直改 items/*.md）：引擎无 `set-origin` 动词（capabilities 全量核对：只有 set-priority / set-severity / set-order / override-type）；引擎 `lib/item.mjs:2` 头注释分工「人写 items/*.md（…来源…）」——origin 属人写 frontmatter 字段，按人写口径直改并在 Trellis + loop 双体系留痕。执行插曲：曾误用 `ledger add --action commit --commit PENDING` 占位，已在该事件未提交前精确移除（verify-ledger 前后均 ok）。
+- **验证数字**：prove 3/3 绿——doctor origin 类数据错 **2 → 0**（总 problems 3 → 1，仅剩引擎侧 L-0004）；`queue verify-ledger` 前后均 `ledger ok`；两个 12-07 目录归档后原路径 `No such file` 计数 = 2；GitNexus `detect-changes --scope all` 无符号重叠（纯 Markdown 数据 + 目录移动）；tsc **62 = 基线 62**（独立跑）。真机 ⏭ skipped（零产品代码）。
+- **G7 真机留 nita**：无（纯台账数据与归档移动）。
+- **commit**：见 `git log`（数据修正 + 归档 chore 系列 + 收录 chore）。
+- **下轮线索**（看到没做）：
+  1. `queue doctor` 最后一处 `L-0004`「规范不可注入（文件不存在）」：正确修法是引擎侧 `specInjectability` 双根回退（ENGINE_DIR + REPO_ROOT），动引擎仓不在本 relay 范围——需要在引擎仓 `Primary/projects/loop` 单独开一轮（顺带可评估给引擎补 `set-origin` 动词，消灭「无动词只能人写直改」的口径缺口）。
+  2. remaining IME 候选（连续两轮未动，若第 27 轮仍无更高把握候选可回族收尾）：`markdown.tsx:849`（链接编辑器 Enter/Esc，需挂 Markdown 整组件成本高）、`aiaudit-view.tsx:587`（详情抽屉 window Esc，抽屉内无输入框、价值低）。
+  3. 第 8 轮线索 1「英文 `title:` 孤岛盘点」（block/tab 目录）：二度顺延，i18n 面，先盘点 aria/debug 用途再批量收。

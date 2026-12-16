@@ -1,0 +1,12 @@
+# 改动前（红证）：queue doctor origin 类数据错 = 2 / total 3（L-0004 属引擎侧，不在本轮范围）
+$ node /Users/nita/Primary/projects/loop/bin/loop.mjs queue doctor --root .
+schema v2 · items 184 · lessons 13
+· 20 个包的门凭据可从事件流重建：N-1124-folder-index-badges-2, N-1124-overview-agent-logo-only2, N-1125-commontext-paste-default-writer, N-1203-antigravity-hooks-format-logo, N-1207-overview-add-agent-image-paste, N-1207-overview-add-agent-image-paste-r1, N-1207-newtab-black-main, N-1207-newtab-black-boot, N-1207-inlinetab-dropdown-shrink, N-1208-tab-flicker-throttling, N-1208-tab-flicker-throttling-v2, F-1211-turn-duration-legibility, N-1211-overview-timeline-history, N5-1216-commontext-openfocus-race, N8b-1216-block-header-tooltip-i18n, N11-1216-vitest-setup-api-stub, N17-1216-overview-new-tab-modal-ime-enter-guard, N17b-1216-ime-compose-modal-keyguard, N18-1216-editable-title-ime-keyguard, N19-1216-search-ime-keyguard（跑 bin/loop.mjs queue rebuild）
+✗ N12-1216-overview-scrollbar-aesthetics: origin 必须是 self|issue|pr|community|social|internal
+✗ N9-1216-tab-agent-avatar-no-border: origin 必须是 self|issue|pr|community|social|internal
+✗ lesson L-0004: 规范不可注入（文件不存在）
+
+$ ... --json | python3 -c "print(sum(1 for p in json.load(sys.stdin)['problems'] if 'origin' in p))"
+2
+$ queue verify-ledger --root .
+ledger ok

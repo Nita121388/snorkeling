@@ -5,7 +5,7 @@ type: bug
 priority: P2
 severity: S3
 status: open
-origin: user
+origin: self
 source: "nita 2026-12-10 原话「看板界面的滚动条 水平的 或者垂直的都太长了 需要美化一下」+ 截图（贯穿整边的粗长横/纵滚条），记入 Trellis 12-10-overview-scrollbar-aesthetics（planning，PRD 已带 file:line 预调研），未实施；2026-12-16 接力第 12 轮落地"
 task: 12-10-overview-scrollbar-aesthetics
 order: 100
@@ -31,7 +31,7 @@ body 虽走 4px 自绘但轨道仍贯穿整边、无空闲弱化。
 
 ## 来源
 
-- user：nita 2026-12-10「看板界面的滚动条 水平的 或者垂直的都太长了 需要美化一下」
+- self：nita 2026-12-10「看板界面的滚动条 水平的 或者垂直的都太长了 需要美化一下」
 
 ## 验收判据
 

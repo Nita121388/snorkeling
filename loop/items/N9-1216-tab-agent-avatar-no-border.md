@@ -5,7 +5,7 @@ type: bug
 priority: P2
 severity: S3
 status: open
-origin: user
+origin: self
 source: "nita 2026-12-10 原话「App的Tab上的头像可以不显示Border」，记入 Trellis 12-10-tab-agent-avatar-no-border（planning，PRD 已写好 file:line 预调研），一直未实施；2026-12-16 接力第 9 轮落地"
 task: 12-10-tab-agent-avatar-no-border
 order: 100
@@ -27,7 +27,7 @@ PRD 标注「不 commit / 不 push（记录态任务，实施另开工或续用�
 
 ## 来源
 
-- user：nita 2026-12-10「App的Tab上的头像可以不显示Border」
+- self：nita 2026-12-10「App的Tab上的头像可以不显示Border」
 
 ## 验收判据
 
