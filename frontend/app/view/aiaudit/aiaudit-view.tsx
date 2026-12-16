@@ -170,6 +170,11 @@ export function AiAuditView({ model }: { model: AiAuditViewModel }) {
                         aria-label={t("aiaudit:search.aria")}
                         onChange={(event) => onSearchChange(event.target.value)}
                         onKeyDown={(event) => {
+                            // IME 合成期守卫（三口径，同 tag-editor / commontext-compose-modal / editable-title / search）：
+                            // 输入法确认候选的 Enter 会被当成「立即刷新搜索」、取消候选的 Escape 会把搜索框整个清空——
+                            // 一律交回输入法处理。
+                            const native = event.nativeEvent as KeyboardEvent & { isComposing?: boolean };
+                            if (native?.isComposing || event.keyCode === 229 || (event.key as string) === "Process") return;
                             if (event.key === "Enter") {
                                 window.clearTimeout(searchTimer.current);
                                 void model.load();

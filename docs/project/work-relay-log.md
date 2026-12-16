@@ -307,3 +307,13 @@
 - **G7 真机留 nita**：中文输入法在备注框（详情卡 / 悬浮卡 / 放大弹窗）打拼音按 Escape → 只取消候选、不退出编辑、不落盘；再按一次 Esc（非合成）才退出编辑。
 - **执行插曲**：本轮由一名与本会话并行的 agent 写出实现与红证（台账 `N20` 由它登记），主会话接手完成 prove 复核、verify、归档与提交；该并行 agent 已被终止。
 - **下轮线索**：① `search.tsx` 查找/替换面板同族缺陷（第 19 轮，已同批落地）；② 仍待逐一核 IME 守卫：`notedirectorymodal.tsx:103`（目录输入 Enter 保存）、`markdown.tsx:849`（链接编辑器 Enter/Esc）、`tab.tsx:179`（Tab 重命名 contenteditable）、`aiaudit-view.tsx:173`；③ `queue doctor` 两处数据错（origin 枚举 ×2 + L-0004 文件缺失）。
+
+## 第 21 轮 · 2026-12-16（白天 · 下午）
+
+- **选中项**：AI Audit 搜索框 `onKeyDown` 补 IME 合成守卫（合成期 Enter 误 `model.load()`、合成期 Escape 误清空搜索词）。Trellis `12-16-aiaudit-search-ime-keyguard`，loop `N21-1216-aiaudit-search-ime-keyguard`（G2 红证门 clear，prove 3/3 绿）。
+- **理由**：第 19/20 轮线索里「仍待逐一核 IME 守卫」中的一处；该视图已有 `aiaudit-view.dom.test.tsx` 现成 jsdom 夹具（makeModel/makeEntry），补契约成本低且红证可造；搜索框是中文输入高频面。
+- **类型**：前端直接改（交互缺陷）。
+- **改动文件**：`frontend/app/view/aiaudit/aiaudit-view.tsx`（搜索框 `onKeyDown` 入口三口径守卫）、`frontend/app/view/aiaudit/aiaudit-view.dom.test.tsx`（新 describe 6 条：isComposing Enter / keyCode 229 Enter / key=Process Enter / isComposing Escape / 非合成 Enter / 非合成 Escape；改前 3 failed | 8 passed，红证 `loop/red/N21-1216-aiaudit-search-ime-keyguard.txt`）。
+- **验证数字**：prove 3/3 绿——契约 **11 passed**；`frontend/app/view/aiaudit` **22 passed (2 files)**；`eslint` PROVE_ESLINT_OK；tsc **62 = 基线 62**；GitNexus `impact AiAuditView` LOW（0 上游）；`detect-changes` 2 文件 1 符号 0 流程 low。真机 ⏭ skipped，G7 留 nita。
+- **G7 真机留 nita**：中文输入法在 AI Audit 搜索框打拼音按 Enter 只上屏候选、不立刻触发搜索/不清空；合成期 Esc 只取消候选；非合成 Enter / Esc 行为不变。
+- **下轮线索**（看到没做）：① 仍待逐一核 IME 守卫：`notedirectorymodal.tsx:103`（目录输入 Enter 保存）、`markdown.tsx:849`（链接编辑器 Enter/Esc）、`tab.tsx:179`（Tab 重命名 contenteditable）、`aiaudit-view.tsx:587`（详情抽屉 window Esc，与搜索框同文件但未动）；② `queue doctor` 两处数据错（origin 枚举 ×2 + L-0004 文件缺失）。

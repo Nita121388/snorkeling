@@ -1,0 +1,112 @@
+
+ RUN  v3.2.4 E:/code/snorkeling
+
+Browserslist: browsers data (caniuse-lite) is 12 months old. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+ ✓ frontend/app/view/aiaudit/aiaudit-view.dom.test.tsx > AiAuditView > renders the root as a full-width flex column 639ms
+ ✓ frontend/app/view/aiaudit/aiaudit-view.dom.test.tsx > AiAuditView > marks failed and stalled rows and falls back to a readable session title 233ms
+ ✓ frontend/app/view/aiaudit/aiaudit-view.dom.test.tsx > AiAuditView > opens the detail drawer with Enter 130ms
+ ✓ frontend/app/view/aiaudit/aiaudit-view.dom.test.tsx > AiAuditView > renders the detail drawer and closes it on Escape 230ms
+ ✓ frontend/app/view/aiaudit/aiaudit-view.dom.test.tsx > AiAuditView > hides Load more when everything is loaded and shows it otherwise 117ms
+ × frontend/app/view/aiaudit/aiaudit-view.dom.test.tsx > AiAuditView 搜索框 IME 合成守卫 > 合成期 Enter（isComposing=true）不触发 load 244ms
+   → expected "spy" to not be called at all, but actually been called 1 times
+
+Received: 
+
+  1st spy call:
+
+    Array []
+
+
+Number of calls: 1
+
+ × frontend/app/view/aiaudit/aiaudit-view.dom.test.tsx > AiAuditView 搜索框 IME 合成守卫 > 合成期 Enter（keyCode=229）不触发 load 158ms
+   → expected "spy" to not be called at all, but actually been called 1 times
+
+Received: 
+
+  1st spy call:
+
+    Array []
+
+
+Number of calls: 1
+
+ ✓ frontend/app/view/aiaudit/aiaudit-view.dom.test.tsx > AiAuditView 搜索框 IME 合成守卫 > 合成期 Enter（key="Process"）不触发 load 77ms
+ × frontend/app/view/aiaudit/aiaudit-view.dom.test.tsx > AiAuditView 搜索框 IME 合成守卫 > 合成期 Escape（isComposing=true）不清空搜索词 189ms
+   → expected '' to be 'zhongwen' // Object.is equality
+ ✓ frontend/app/view/aiaudit/aiaudit-view.dom.test.tsx > AiAuditView 搜索框 IME 合成守卫 > 非合成 Enter 仍触发 load 一次（行为不变） 200ms
+ ✓ frontend/app/view/aiaudit/aiaudit-view.dom.test.tsx > AiAuditView 搜索框 IME 合成守卫 > 非合成 Escape 仍清空搜索词（行为不变） 172ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  frontend/app/view/aiaudit/aiaudit-view.dom.test.tsx > AiAuditView 搜索框 IME 合成守卫 > 合成期 Enter（isComposing=true）不触发 load
+AssertionError: expected "spy" to not be called at all, but actually been called 1 times
+
+Received: 
+
+  1st spy call:
+
+    Array []
+
+
+Number of calls: 1
+
+ ❯ frontend/app/view/aiaudit/aiaudit-view.dom.test.tsx:215:32
+    213|             searchInput().dispatchEvent(keyEvent("Enter", { isComposin…
+    214|         });
+    215|         expect(model.load).not.toHaveBeenCalled();
+       |                                ^
+    216|     });
+    217| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  frontend/app/view/aiaudit/aiaudit-view.dom.test.tsx > AiAuditView 搜索框 IME 合成守卫 > 合成期 Enter（keyCode=229）不触发 load
+AssertionError: expected "spy" to not be called at all, but actually been called 1 times
+
+Received: 
+
+  1st spy call:
+
+    Array []
+
+
+Number of calls: 1
+
+ ❯ frontend/app/view/aiaudit/aiaudit-view.dom.test.tsx:227:32
+    225|             searchInput().dispatchEvent(keyEvent("Enter", { keyCode: 2…
+    226|         });
+    227|         expect(model.load).not.toHaveBeenCalled();
+       |                                ^
+    228|     });
+    229| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  frontend/app/view/aiaudit/aiaudit-view.dom.test.tsx > AiAuditView 搜索框 IME 合成守卫 > 合成期 Escape（isComposing=true）不清空搜索词
+AssertionError: expected '' to be 'zhongwen' // Object.is equality
+
+- Expected
++ Received
+
+- zhongwen
+
+ ❯ frontend/app/view/aiaudit/aiaudit-view.dom.test.tsx:252:50
+    250|             searchInput().dispatchEvent(keyEvent("Escape", { isComposi…
+    251|         });
+    252|         expect(globalStore.get(model.queryAtom)).toBe("zhongwen");
+       |                                                  ^
+    253|     });
+    254| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 8 passed (11)
+   Start at  13:57:18
+   Duration  36.84s (transform 7.66s, setup 75ms, collect 12.60s, tests 2.40s, environment 8.90s, prepare 1.05s)
+
+JUNIT report written to E:/code/snorkeling/test-results.xml

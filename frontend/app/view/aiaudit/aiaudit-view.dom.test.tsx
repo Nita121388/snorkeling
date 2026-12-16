@@ -16,6 +16,7 @@ vi.mock("@/app/store/wps", () => ({
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
+import { globalStore } from "@/app/store/jotaiStore";
 import { initI18n, i18n } from "@/i18n/config";
 import type { AiAuditViewModel } from "./aiaudit-model";
 import { AiAuditView } from "./aiaudit-view";
@@ -166,5 +167,113 @@ describe("AiAuditView", () => {
             root.render(<AiAuditView model={makeModel([makeEntry()], 250)} />);
         });
         expect(container.textContent).toContain(i18n.t("aiaudit:footer.loadMore", { count: 100 }));
+    });
+});
+
+describe("AiAuditView 搜索框 IME 合成守卫", () => {
+    let container: HTMLDivElement;
+    let root: ReturnType<typeof createRoot>;
+
+    beforeEach(async () => {
+        await initI18n("en");
+        const main = document.createElement("div");
+        main.id = "main";
+        document.body.appendChild(main);
+        container = document.createElement("div");
+        document.body.appendChild(container);
+        root = createRoot(container);
+    });
+
+    afterEach(() => {
+        act(() => root.unmount());
+        document.body.innerHTML = "";
+    });
+
+    function searchInput(): HTMLInputElement {
+        const el = container.querySelector<HTMLInputElement>(`input[aria-label="${i18n.t("aiaudit:search.aria")}"]`);
+        if (el == null) throw new Error("search input not rendered");
+        return el;
+    }
+
+    /** 构造带 IME 合成痕迹的 keydown（jsdom 不认 init 里的 isComposing/keyCode，手动 defineProperty） */
+    function keyEvent(key: string, patch: { isComposing?: boolean; keyCode?: number } = {}) {
+        const ev = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+        if (patch.isComposing != null) Object.defineProperty(ev, "isComposing", { value: patch.isComposing });
+        if (patch.keyCode != null) Object.defineProperty(ev, "keyCode", { value: patch.keyCode });
+        return ev;
+    }
+
+    it("合成期 Enter（isComposing=true）不触发 load", () => {
+        const model = makeModel([makeEntry()], 1);
+        act(() => {
+            root.render(<AiAuditView model={model} />);
+        });
+        vi.mocked(model.load).mockClear();
+        act(() => {
+            searchInput().dispatchEvent(keyEvent("Enter", { isComposing: true }));
+        });
+        expect(model.load).not.toHaveBeenCalled();
+    });
+
+    it("合成期 Enter（keyCode=229）不触发 load", () => {
+        const model = makeModel([makeEntry()], 1);
+        act(() => {
+            root.render(<AiAuditView model={model} />);
+        });
+        vi.mocked(model.load).mockClear();
+        act(() => {
+            searchInput().dispatchEvent(keyEvent("Enter", { keyCode: 229 }));
+        });
+        expect(model.load).not.toHaveBeenCalled();
+    });
+
+    it("合成期 Enter（key=\"Process\"）不触发 load", () => {
+        const model = makeModel([makeEntry()], 1);
+        act(() => {
+            root.render(<AiAuditView model={model} />);
+        });
+        vi.mocked(model.load).mockClear();
+        act(() => {
+            searchInput().dispatchEvent(keyEvent("Process"));
+        });
+        expect(model.load).not.toHaveBeenCalled();
+    });
+
+    it("合成期 Escape（isComposing=true）不清空搜索词", () => {
+        const model = makeModel([makeEntry()], 1);
+        globalStore.set(model.queryAtom, "zhongwen");
+        act(() => {
+            root.render(<AiAuditView model={model} />);
+        });
+        vi.mocked(model.load).mockClear();
+        act(() => {
+            searchInput().dispatchEvent(keyEvent("Escape", { isComposing: true }));
+        });
+        expect(globalStore.get(model.queryAtom)).toBe("zhongwen");
+    });
+
+    it("非合成 Enter 仍触发 load 一次（行为不变）", () => {
+        const model = makeModel([makeEntry()], 1);
+        act(() => {
+            root.render(<AiAuditView model={model} />);
+        });
+        vi.mocked(model.load).mockClear();
+        act(() => {
+            searchInput().dispatchEvent(keyEvent("Enter"));
+        });
+        expect(model.load).toHaveBeenCalledTimes(1);
+    });
+
+    it("非合成 Escape 仍清空搜索词（行为不变）", () => {
+        const model = makeModel([makeEntry()], 1);
+        globalStore.set(model.queryAtom, "zhongwen");
+        act(() => {
+            root.render(<AiAuditView model={model} />);
+        });
+        vi.mocked(model.load).mockClear();
+        act(() => {
+            searchInput().dispatchEvent(keyEvent("Escape"));
+        });
+        expect(globalStore.get(model.queryAtom)).toBe("");
     });
 });
