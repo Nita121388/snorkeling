@@ -2,7 +2,7 @@
 
 # LEDGER 视图
 
-> 生成于 2026-12-16T05:52:01Z · 源：LEDGER-2026-11.jsonl, LEDGER-2026-12.jsonl
+> 生成于 2026-12-16T05:52:37Z · 源：LEDGER-2026-11.jsonl, LEDGER-2026-12.jsonl
 
 ## 进行中
 
