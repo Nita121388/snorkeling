@@ -296,6 +296,66 @@ function getNewConnectionSuggestionItem(
     return newConnectionSuggestion;
 }
 
+/**
+ * 连接 typeahead 的键盘处理器上下文：抽出为纯工厂便于单测（行为与原内联闭包一致）。
+ * 列表行 / 连接切换 / 弹窗关闭副作用全部经 ctx 注入。
+ */
+type TypeAheadKeyDownCtx = {
+    selectionList: SuggestionConnectionItem[];
+    rowIndex: number;
+    setRowIndex: React.Dispatch<React.SetStateAction<number>>;
+    changeConnModalAtom: jotai.PrimitiveAtom<boolean>;
+    changeConnection: (connName: string) => Promise<void>;
+    setConnSelected: (connSelected: string) => void;
+};
+
+function createTypeAheadKeyDownHandler(ctx: TypeAheadKeyDownCtx): (waveEvent: WaveKeyboardEvent) => boolean {
+    const { selectionList, rowIndex, setRowIndex, changeConnModalAtom, changeConnection, setConnSelected } = ctx;
+    return (waveEvent: WaveKeyboardEvent): boolean => {
+        // IME 合成期守卫（同族第 15 个先例）：打拼音按 Enter 确认候选 / Esc 取消候选 /
+        // ↑↓ 选词时不抢键——以前合成期 Enter 会把 block 直接切到高亮连接（SetMetaCommand
+        // 落盘），合成期 Esc 关弹窗丢搜索词，↑↓ 吞掉输入法候选导航。第 25 轮 keyutil
+        // 中心修复后 keydownWrapper 适配的 nativeEvent 已是真原生事件，React 路径判定生效。
+        // 返回 false：keydownWrapper 不 preventDefault，候选确认不被吞。
+        if (keyutil.isComposingEvent(waveEvent)) {
+            return false;
+        }
+        if (keyutil.checkKeyPressed(waveEvent, "Enter")) {
+            const rowItem = selectionList[rowIndex];
+            // 列表可能为空（搜不到任何项 / 骷髅阶段）：以前这里会 `"onSelect" in
+            // undefined` 抛错，整个弹窗炸掉。
+            if (rowItem == null) {
+                return true;
+            }
+            if ("onSelect" in rowItem && rowItem.onSelect) {
+                rowItem.onSelect(rowItem.value);
+            } else {
+                void changeConnection(rowItem.value);
+                globalStore.set(changeConnModalAtom, false);
+                globalRefocusWithTimeout(10);
+            }
+            setRowIndex(0);
+            return true;
+        }
+        if (keyutil.checkKeyPressed(waveEvent, "Escape")) {
+            globalStore.set(changeConnModalAtom, false);
+            setConnSelected("");
+            globalRefocusWithTimeout(10);
+            return true;
+        }
+        if (keyutil.checkKeyPressed(waveEvent, "ArrowUp")) {
+            setRowIndex((idx) => Math.max(idx - 1, 0));
+            return true;
+        }
+        if (keyutil.checkKeyPressed(waveEvent, "ArrowDown")) {
+            setRowIndex((idx) => Math.min(idx + 1, selectionList.length - 1));
+            return true;
+        }
+        setRowIndex(0);
+        return false;
+    };
+}
+
 const ChangeConnectionBlockModal = React.memo(
     ({
         blockId,
@@ -475,44 +535,14 @@ const ChangeConnectionBlockModal = React.memo(
             return item;
         });
 
-        const handleTypeAheadKeyDown = React.useCallback(
-            (waveEvent: WaveKeyboardEvent): boolean => {
-                if (keyutil.checkKeyPressed(waveEvent, "Enter")) {
-                    const rowItem = selectionList[rowIndex];
-                    // 列表可能为空（搜不到任何项 / 骷髅阶段）：以前这里会 `"onSelect" in
-                    // undefined` 抛错，整个弹窗炸掉。
-                    if (rowItem == null) {
-                        return true;
-                    }
-                    if ("onSelect" in rowItem && rowItem.onSelect) {
-                        rowItem.onSelect(rowItem.value);
-                    } else {
-                        changeConnection(rowItem.value);
-                        globalStore.set(changeConnModalAtom, false);
-                        globalRefocusWithTimeout(10);
-                    }
-                    setRowIndex(0);
-                    return true;
-                }
-                if (keyutil.checkKeyPressed(waveEvent, "Escape")) {
-                    globalStore.set(changeConnModalAtom, false);
-                    setConnSelected("");
-                    globalRefocusWithTimeout(10);
-                    return true;
-                }
-                if (keyutil.checkKeyPressed(waveEvent, "ArrowUp")) {
-                    setRowIndex((idx) => Math.max(idx - 1, 0));
-                    return true;
-                }
-                if (keyutil.checkKeyPressed(waveEvent, "ArrowDown")) {
-                    setRowIndex((idx) => Math.min(idx + 1, selectionList.length - 1));
-                    return true;
-                }
-                setRowIndex(0);
-                return false;
-            },
-            [changeConnModalAtom, viewModel, blockId, connSelected, selectionList]
-        );
+        const handleTypeAheadKeyDown = createTypeAheadKeyDownHandler({
+            selectionList,
+            rowIndex,
+            setRowIndex,
+            changeConnModalAtom,
+            changeConnection,
+            setConnSelected,
+        });
         React.useEffect(() => {
             // this is specifically for the case when the list shrinks due
             // to a search filter
@@ -550,6 +580,7 @@ export {
     ChangeConnectionBlockModal,
     createFilteredLocalSuggestionItem,
     createRemoteSuggestionItems,
+    createTypeAheadKeyDownHandler,
     createWslSuggestionItems,
     getConnectionsEditItem,
     sortConnSuggestionItems,

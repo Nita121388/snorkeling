@@ -125,6 +125,12 @@ const NewFilesFloatingWindow = memo(function NewFilesFloatingWindow({
 
     const handleKeyDown = useCallback(
         (e: React.KeyboardEvent<HTMLInputElement>) => {
+            // IME 合成期守卫（同族第 15 个先例）：打拼音按 Enter 确认候选时旧实现直接
+            // onSelect 打开高亮路径；合成期 Esc 取消候选会关面板；↑↓ 属输入法候选导航。
+            // 直接 return：不 preventDefault，输入法自己消费这些键。
+            if (e.nativeEvent.isComposing || e.keyCode === 229 || (e.key as string) === "Process") {
+                return;
+            }
             if (e.key === "ArrowDown") {
                 e.preventDefault();
                 moveActive(1);

@@ -1,0 +1,31 @@
+=== conntypeahead-ime-keyguard（改前 4 failed | 4 passed） ===
+ × frontend/app/modals/conntypeahead-ime-keyguard.dom.test.tsx > 连接 typeahead 键盘处理器 — IME 合成期按键守卫 > isComposing=true 的 Enter 不选行、不切连接、返回 false（不吞候选） 6ms
+ × frontend/app/modals/conntypeahead-ime-keyguard.dom.test.tsx > 连接 typeahead 键盘处理器 — IME 合成期按键守卫 > keyCode=229 的 Enter 不选行、不切连接 0ms
+ ✓ frontend/app/modals/conntypeahead-ime-keyguard.dom.test.tsx > 连接 typeahead 键盘处理器 — IME 合成期按键守卫 > key="Process" 的 Enter 不选行（契约：防未来 key 归一化回退） 0ms
+ × frontend/app/modals/conntypeahead-ime-keyguard.dom.test.tsx > 连接 typeahead 键盘处理器 — IME 合成期按键守卫 > 合成期 Escape 不关弹窗、不清搜索 0ms
+ × frontend/app/modals/conntypeahead-ime-keyguard.dom.test.tsx > 连接 typeahead 键盘处理器 — IME 合成期按键守卫 > 合成期 ArrowDown 不移动高亮行（候选导航留给输入法） 0ms
+ ✓ frontend/app/modals/conntypeahead-ime-keyguard.dom.test.tsx > 连接 typeahead 键盘处理器 — IME 合成期按键守卫 > 非合成 Enter 仍选中高亮行并切换连接 1ms
+ ✓ frontend/app/modals/conntypeahead-ime-keyguard.dom.test.tsx > 连接 typeahead 键盘处理器 — IME 合成期按键守卫 > 非合成 Escape 仍关弹窗、清搜索 0ms
+ ✓ frontend/app/modals/conntypeahead-ime-keyguard.dom.test.tsx > 连接 typeahead 键盘处理器 — IME 合成期按键守卫 > 非合成 ArrowDown 仍移动高亮行（选到动作行时 Enter 走 onSelect） 0ms
+ FAIL  frontend/app/modals/conntypeahead-ime-keyguard.dom.test.tsx > 连接 typeahead 键盘处理器 — IME 合成期按键守卫 > isComposing=true 的 Enter 不选行、不切连接、返回 false（不吞候选）
+ FAIL  frontend/app/modals/conntypeahead-ime-keyguard.dom.test.tsx > 连接 typeahead 键盘处理器 — IME 合成期按键守卫 > keyCode=229 的 Enter 不选行、不切连接
+ FAIL  frontend/app/modals/conntypeahead-ime-keyguard.dom.test.tsx > 连接 typeahead 键盘处理器 — IME 合成期按键守卫 > 合成期 Escape 不关弹窗、不清搜索
+ FAIL  frontend/app/modals/conntypeahead-ime-keyguard.dom.test.tsx > 连接 typeahead 键盘处理器 — IME 合成期按键守卫 > 合成期 ArrowDown 不移动高亮行（候选导航留给输入法）
+ Test Files  1 failed (1)
+      Tests  4 failed | 4 passed (8)
+
+=== preview-new-files-ime-keyguard（改前 4 failed | 4 passed） ===
+ × frontend/app/view/preview/preview-new-files-ime-keyguard.dom.test.tsx > Files 面板路径搜索 — IME 合成期按键守卫 > isComposing=true 的 Enter 不打开路径、不关面板、不 preventDefault 91ms
+ × frontend/app/view/preview/preview-new-files-ime-keyguard.dom.test.tsx > Files 面板路径搜索 — IME 合成期按键守卫 > keyCode=229 的 Enter 不打开路径 18ms
+ ✓ frontend/app/view/preview/preview-new-files-ime-keyguard.dom.test.tsx > Files 面板路径搜索 — IME 合成期按键守卫 > key="Process" 的 Enter 不打开路径（契约：防未来 key 归一化回退） 18ms
+ × frontend/app/view/preview/preview-new-files-ime-keyguard.dom.test.tsx > Files 面板路径搜索 — IME 合成期按键守卫 > 合成期 Escape 不关面板 16ms
+ × frontend/app/view/preview/preview-new-files-ime-keyguard.dom.test.tsx > Files 面板路径搜索 — IME 合成期按键守卫 > 合成期 ArrowDown 不移动高亮行（候选导航留给输入法） 21ms
+ ✓ frontend/app/view/preview/preview-new-files-ime-keyguard.dom.test.tsx > Files 面板路径搜索 — IME 合成期按键守卫 > 非合成 Enter 仍打开当前高亮/首行路径 14ms
+ ✓ frontend/app/view/preview/preview-new-files-ime-keyguard.dom.test.tsx > Files 面板路径搜索 — IME 合成期按键守卫 > 非合成 Escape 仍关面板 13ms
+ ✓ frontend/app/view/preview/preview-new-files-ime-keyguard.dom.test.tsx > Files 面板路径搜索 — IME 合成期按键守卫 > 非合成 ArrowDown 仍移动高亮行（两下后 Enter 打开第 2 行） 18ms
+ FAIL  frontend/app/view/preview/preview-new-files-ime-keyguard.dom.test.tsx > Files 面板路径搜索 — IME 合成期按键守卫 > isComposing=true 的 Enter 不打开路径、不关面板、不 preventDefault
+ FAIL  frontend/app/view/preview/preview-new-files-ime-keyguard.dom.test.tsx > Files 面板路径搜索 — IME 合成期按键守卫 > keyCode=229 的 Enter 不打开路径
+ FAIL  frontend/app/view/preview/preview-new-files-ime-keyguard.dom.test.tsx > Files 面板路径搜索 — IME 合成期按键守卫 > 合成期 Escape 不关面板
+ FAIL  frontend/app/view/preview/preview-new-files-ime-keyguard.dom.test.tsx > Files 面板路径搜索 — IME 合成期按键守卫 > 合成期 ArrowDown 不移动高亮行（候选导航留给输入法）
+ Test Files  1 failed (1)
+      Tests  4 failed | 4 passed (8)
