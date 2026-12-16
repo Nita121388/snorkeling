@@ -1,0 +1,23 @@
+=== Red evidence: N28 Go unit tests 4 red (before fix, 2026-12-17 00:42:22) ===
+--- pkg/agentcontrol full package ---
+--- FAIL: TestBuildUIActiveSelfDistinct (0.00s)
+--- FAIL: TestBuildUIActiveFocusedUnavailableDegrades (0.00s)
+FAIL
+FAIL	github.com/wavetermdev/waveterm/pkg/agentcontrol	8.873s
+FAIL
+--- minimal 2-test repro (polluter + victim) ---
+=== RUN   TestTabShotEmptyTabIdUsesActiveTab
+--- PASS: TestTabShotEmptyTabIdUsesActiveTab (0.01s)
+=== RUN   TestBuildUIActiveSelfDistinct
+--- FAIL: TestBuildUIActiveSelfDistinct (0.00s)
+FAIL
+FAIL	github.com/wavetermdev/waveterm/pkg/agentcontrol	0.226s
+FAIL
+--- pkg/aisessions (also red when run alone) ---
+    emoji_prefs_test.go:59: ai_emoji_prefs missing after old-database startup
+--- FAIL: TestSQLiteIndexEmojiTablesCreatedIdempotently (0.01s)
+    sqlite_index_test.go:1204: status rows remain after migration: 3
+--- FAIL: TestSQLiteMigratePropTypeStatus (0.01s)
+FAIL
+FAIL	github.com/wavetermdev/waveterm/pkg/aisessions	0.228s
+FAIL

@@ -2,7 +2,7 @@
 
 # QUEUE
 
-> 生成于 2026-12-16T16:14:17Z · 真相源 `loop/queue.json`（人/看板经 `bin/queue.mjs` 写）
+> 生成于 2026-12-16T17:00:28Z · 真相源 `loop/queue.json`（人/看板经 `bin/queue.mjs` 写）
 
 | 包 | 优先级 | 类型 | 门 | 门状态 | 运行 | 说明 |
 |---|---|---|---|---|---|---|
@@ -74,6 +74,7 @@
 | `N24-1216-tab-rename-ime-keyguard` | P1 | bug | 1/1 | clear | green | Tab 重命名 contenteditable 补 IME 合成守卫（合成期 Enter 不把半成品拼音提交成 Tab 名） |
 | `N25-1216-keyutil-react-native-event-unwrap` | P1 | bug | 1/1 | clear | green | keyutil 解包 React 合成事件：adaptFromReactOrNativeKeyEvent 记录真原生事件（修复 isComposingEvent/isInputEvent 在 React 处理器路径漏看 IME 合成期） |
 | `N27-1216-eslint-react-hooks-stale-directive` | P1 | fix-small | 1/1 | clear | green | 修掉 Frontend lint 死指令：5 处 react-hooks/exhaustive-deps eslint-disable 指向未配置规则（CI Lint 步骤连续红 ≥120 次） |
+| `N28b-1217-go-unit-tests-red-closeout` | P1 | bug | 1/1 | clear | green | Go 单测 4 红收口：agentcontrol client 残留污染 + aisessions 快路径遮蔽旧库模拟 |
 | `N8c-1216-block-header-tooltip-i18n` | P1 | bug | 1/1 | clear | green | Block 头部图标按钮 tooltip i18n 化（9 处硬编码英文，zh 界面弹英文 tooltip） |
 | `F-1107-commontext-sync-meta` | P1 | feature | 0/3 | blocked:g1 | idle | 需求（G1）：unsigned |
 | `F-1109-commontext-sync-watermark` | P1 | arch | 3/4 | blocked:g6 | green | 方案（G6）：expired |

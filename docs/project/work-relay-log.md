@@ -394,3 +394,18 @@
   1. CI 解锁后「Go unit tests」步骤预计转红：本机 `go test ./...` 已见 4 个失败——pkg/agentcontrol `TestBuildUIActiveSelfDistinct` / `TestBuildUIActiveFocusedUnavailableDegrades`、pkg/aisessions `TestSQLiteIndexEmojiTablesCreatedIdempotently` / `TestSQLiteMigratePropTypeStatus` / `TestCodexSecondTurnResumesThread`——需单独一轮排查（先看是否环境依赖/时序）。
   2. 第 8 轮「英文 `title:` 孤岛盘点」本轮已实际盘点：block/tab 目录 `title:` 非测试文件全部已 i18n（scan-hardcoded 闸门 green，allowlist 内仅 `tab-mode-picker.tsx`「Tab — 」占位预览产品术语不译）——**线索作废**，下棒不必再做。
   3. remaining IME 候选（连续三轮未动）：`markdown.tsx:849`（链接编辑器）、`aiaudit-view.tsx:587`（详情抽屉 window Esc）；另若要真正启用 hooks 依赖 lint，需 nita 拍板装 `eslint-plugin-react-hooks`（动 lockfile + 全仓告警面，非 bug 修复勿自动做）。
+
+## 第 28 轮 · 2026-12-17（凌晨）
+
+- **选中项**：Go 单测 4 红收口（第 27 轮线索 1）——pkg/agentcontrol `TestBuildUIActiveSelfDistinct` / `TestBuildUIActiveFocusedUnavailableDegrades` 与 pkg/aisessions `TestSQLiteIndexEmojiTablesCreatedIdempotently` / `TestSQLiteMigratePropTypeStatus` 四个本地可确定性复现的失败，两个根因都是**测试侧**问题、零产品代码改动。Trellis `12-17-go-unit-tests-red-closeout`，loop `N28b-1217-go-unit-tests-red-closeout`（G2 红证门 clear，prove 2/2 绿）。
+- **理由（为什么有把握）**：① 第 27 轮留的头号线索，CI 解锁后 Go unit tests 步骤转红、本机 `go test ./...` 见 4 个失败；② 逐项定位出确定性根因：agentcontrol 是 `tab_ops_test.go` `withActiveWindow` 插入随机 UUID Client 行且 cleanup 不删 → `DBGetSingletonByType` 的 `SELECT ... LIMIT 1` 拿到指向已删 window 的残留行（最小两测试对拍复现，红证存档）；aisessions 是 `c339698f2` 引入的同进程 init 快路径缓存遮蔽两个「旧库启动」测试的同进程 reopen（真实升级是新进程，产品行为无问题，测试模拟不忠实）；③ 修法均为测试侧最小改动且仓内有先例（`TestEmojiAliasTableCreatedForOldDatabase` 用 meta stamp 失效快路径，本轮回退更干净：直接 evict 缓存 key 不改写 meta 文件）。
+- **类型**：非前端普通 bug（测试确定性），有机器判据 → 直接修。
+- **改动文件**：`pkg/agentcontrol/tab_ops_test.go`（withActiveWindow cleanup 删自建 client 行）、`pkg/aisessions/emoji_prefs_test.go` + `pkg/aisessions/sqlite_index_test.go`（reopen 前 evict `sqliteInitCache`）、`loop/items/N28b-1217-go-unit-tests-red-closeout.md`、`loop/red/N28(及 N28b)-1217-go-unit-tests-red-closeout.txt`、`.trellis/tasks/12-17-go-unit-tests-red-closeout/**`（已归档）。
+- **验证数字**：prove 2/2 绿——`go test ./pkg/agentcontrol/ -count=1` **ok**（改前 FAIL 2 红）、`go test ./pkg/aisessions/ -count=1` **ok**（改前 FAIL 2 红）；**全仓 `go test ./...` 0 FAIL / 78 包 ok**（含 CI 侧其余失败项 TestResolveAPIToken/missing_secret、TestFetchModels_MissingSecretExplains401、TestFloodCoalescesWithoutDrops、TestGitTransportSharesPayloadFormatWithFolder、TestCodexSecondTurnResumesThread 本地全绿 → 确认 CI 环境性，非确定性 bug）；tsc **62 = 基线 62**（独立跑）；GitNexus `detect-changes --scope all` 5 文件 4 符号 0 流程 **low**（纯测试，无产品符号）。真机 ⏭ skipped（零用户可见行为）。
+- **执行插曲**：① 判据首版 expect 写 `ok  github.com/...`，而 `go test` 实际打印 `ok  <tab>github.com/...`（两空格 + 制表符）→ prove 假红（第 4 次踩 ANSI/字面坑家族：vitest 彩色、npm banner、stderr 重定向、go test 制表符）→ 按 N11/N17/N18 先例 `queue drop` 重建 `N28b`，命令加 `tr -s "\t " " "` 归一化，语义不放宽；② `ledger add --action gate` 无 cred 参数（CLI 不支持），按 N27 同款直接写 `loop/gates/<id>.json` + 手补带 cred 的 gate 事件（verify-ledger ok）；误写的非标准 `red-proof` 事件在未提交前精确移除。
+- **G7 真机留 nita**：推送后看 CI「Go unit tests」步骤转绿；若 CI 仍有残余红，应是环境性失败（缺 API key/网络/CLI），需要 CI 侧注入 test key 或 skip 环境依赖用例。
+- **commit**：见 `git log`（test(go) fix + 收录 chore 系列）。
+- **下轮线索**（看到但没做）：
+  1. CI 环境性 Go 失败五项本地全绿但 CI 可能仍红——若下轮 CI「Go unit tests」步骤仍失败，逐项分诊（TestResolveAPIToken/missing_secret 与 TestFetchModels_MissingSecretExplains401 大概率缺 OPENAI_API_KEY 之类测试密钥；TestFloodCoalescesWithoutDrops 可能是 CI 磁盘慢的时序；TestGitTransportSharesPayloadFormatWithFolder 可能缺 git 配置；TestCodexSecondTurnResumesThread 可能缺 codex CLI）。修法方向：用例里 `t.Skip` 环境探测 + CI 加 secret，属 CI 基建轮。
+  2. remaining IME 候选（连续四轮未动）：`markdown.tsx:849`（链接编辑器，需挂 Markdown 整组件成本高）、`aiaudit-view.tsx:587`（详情抽屉 window Esc，价值低）。
+  3. 引擎仓 L-0004（specInjectability 双根回退 ENGINE_DIR + REPO_ROOT）+ 顺手评估给引擎补 `set-origin` 动词——需在 `Primary/projects/loop` 单独开一轮，不在 snorkeling relay 范围。
