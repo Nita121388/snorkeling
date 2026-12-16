@@ -431,6 +431,13 @@ export function SessionNoteSection({
                     }
                     onKeyDown={(event) => {
                         event.stopPropagation();
+                        // IME 合成守卫（与 editable-title / tag-editor / inline-rename-input 同口径）：
+                        // 中文输入法打拼音时按 Escape 是「取消候选」，不是「退出备注编辑」——
+                        // 放过去会 blur() → onBlur（detail: finishEditing；hover: flushSave + 退出编辑）。
+                        const native = event.nativeEvent as KeyboardEvent & { isComposing?: boolean };
+                        const isComposing =
+                            native?.isComposing || event.keyCode === 229 || (event.key as string) === "Process";
+                        if (isComposing) return;
                         if (event.key === "Escape") {
                             event.currentTarget.blur();
                         }

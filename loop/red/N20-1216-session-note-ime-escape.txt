@@ -1,0 +1,14 @@
+== 改前红证（SessionNoteSection 备注 textarea IME 守卫未加，2026-12-16）：npx vitest run frontend/app/element/info-card/session-note-section-ime-escape.dom.test.tsx
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  frontend/app/element/info-card/session-note-section-ime-escape.dom.test.tsx > SessionNoteSection 备注 textarea — IME 合成守卫 > 合成期 Escape（isComposing=true）不退出编辑、不落盘
+AssertionError: expected <body><div><div>…(2)</div></div></body> to be <textarea rows="4" …(3)></textarea> // Object.is equality
+ ❯ frontend/app/element/info-card/session-note-section-ime-escape.dom.test.tsx:213:40
+ FAIL  frontend/app/element/info-card/session-note-section-ime-escape.dom.test.tsx > SessionNoteSection 备注 textarea — IME 合成守卫 > 合成期 Escape（keyCode=229）不退出编辑、不落盘
+AssertionError: expected <body><div><div>…(2)</div></div></body> to be <textarea rows="4" …(3)></textarea> // Object.is equality
+ ❯ frontend/app/element/info-card/session-note-section-ime-escape.dom.test.tsx:226:40
+ FAIL  frontend/app/element/info-card/session-note-section-ime-escape.dom.test.tsx > SessionNoteSection 备注 textarea — IME 合成守卫 > hover 变体合成期 Escape 不立刻落盘、不退出编辑
+AssertionError: expected <body><div><div>…(2)</div></div></body> to be <textarea rows="4" …(3)></textarea> // Object.is equality
+ ❯ frontend/app/element/info-card/session-note-section-ime-escape.dom.test.tsx:250:40
+ Test Files  1 failed (1)
+      Tests  3 failed | 3 passed (6)
+   Duration  25.32s (transform 1.38s, setup 79ms, collect 3.87s, tests 941ms, environment 8.94s, prepare 1.30s)
