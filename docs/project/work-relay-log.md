@@ -443,3 +443,18 @@
   1. `pkg/aisessions/chat` `TestCodexSecondTurnResumesThread` 竞态（第 29 轮头号线索，换面纪律下本轮让位产品面）：`w.Close()` 后立即 `Prompt`，bridge 观察 EOF 与标记 idle 竞态；修法 = Close 后等待 idle 再 Prompt；判据 `go test ./pkg/aisessions/chat/ -run TestCodexSecondTurnResumesThread -count=10` 全绿。
   2. `pkg/secretstore` 解密路径同族 panic：secrets.enc 存在时 `readSecretsFromFile` 直接调 `GetBareRpcClient()`，无 router 进程任意平台 panic（第 29 轮只修了 Linux 缺文件探测路径）；需伪造 secrets 文件夹具。
   3. remaining IME 候选只剩 `aiaudit-view.tsx:587`（详情抽屉 window Esc，抽屉内无输入框、价值低，可判低优先收官）；引擎仓 L-0004 + `set-origin` 动词在 `Primary/projects/loop` 不在本 relay 范围。
+
+## 第 31 轮 · 2026-12-17（凌晨）
+
+- **选中项**：`pkg/aisessions/chat` `TestCodexSecondTurnResumesThread` 竞态收口（第 29/30 轮连续两轮头号线索，CI「Go unit tests」步骤唯一持续失败）。根因：`w.Close()` 关第一回合 codex 进程 stdout 后**立即** `Prompt("two")`，而 `pumpTurn` 只在观察到 EOF 后才清 `b.curActive`，`startTurn` 的 busy 检查拿到 `prevActive=true` → `prompt rejected: agent is busy: a codex turn is still running`。修法（纯测试侧，零产品代码）：`codexTestHarness` 记录 `bridge *codexBridge` 引用 + 新增 `waitForBridgeIdle` 轮询助手，用例在 Close 后 Prompt 前等 idle。Trellis `12-17-codex-second-turn-idle-race`，loop `N31-1217-codex-second-turn-idle-race`（G2 红证门 clear，prove 4/4 绿）。
+- **理由（为什么有把握 + 换面说明）**：① 第 29 轮已分诊确认非「缺 codex CLI」而是真实竞态，且明确留了 hermetic 修法（Close 与 Prompt 之间 waitUntil idle）；② 本机确定性复现：改前 `-count=20` → **5/20 失败（25%）**，报错与 CI 同源；③ 判据全机器可判定；④ 换面纪律：第 30 轮回产品面（IME），此前面第 28/29 是 Go 测试面，本轮取头号线索不算连续两轮同面；且这是 CI 最后一个已知 flaky。真实产品里 EOF 观察毫秒级且下一 prompt 来自人类输入不会挤进该窗口，属测试模拟不忠实非产品 bug，故不动 codexadapter.go。
+- **类型**：非前端 bug（测试确定性），有机器判据 → 直接修。
+- **改动文件**：`pkg/aisessions/chat/codexadapter_test.go`（harness `bridge` 字段 + `waitForBridgeIdle` 助手 + 用例补等待，共 ~25 行）、`loop/items/N31-….md`、`loop/gates/N31-….json`、`loop/red/N31-….txt`、`.trellis/tasks/archive/2026-12/12-17-codex-second-turn-idle-race/**`、HANDOFF.md、本日志。
+- **验证数字**：prove 4/4 绿——`-count=10` 与 `-count=50` 均 **0 FAIL**（改前红证 5/20 失败）；整包 `go test ./pkg/aisessions/chat/ -count=1` **ok**；`go vet ./pkg/aisessions/chat/` **0 输出**；tsc **62 = 基线 62**；`queue verify-ledger` `ledger ok`。GitNexus：索引刷新后 `impact codexTestHarness` **UNKNOWN**（0 可解析调用者）→ 按规则文本搜索确认 harness 符号仅存于 `codexadapter_test.go` 单文件；`detect-changes --scope all` 4 符号 0 流程 **low**。真机 ⏭ skipped（零产品代码）。
+- **执行插曲**：① GitNexus 索引已落后 220 commits（chat 包符号全部查不到），先 `analyze --index-only` 刷新（68s）再跑 impact——后续轮次遇到「Target not found」先看 staleness，别急着当 UNKNOWN；② `queue resolve` 后 `status: released` 需同步手改 item frontmatter（engine 事件与文件状态分离，按人写口径直改）。
+- **commit**：`03863ce22`（fix）+ archived chore，已 push。
+- **G7 复核（run 49872422790）**：推送后看「Go unit tests」步骤是否全绿——若全绿则是本仓 CI 首次 Go 全绿里程碑；若仍红需看新 flaky（可能是第 30 轮发现的 `TestSQLiteIndexInitFastPathAndPragmas`）。
+- **下轮线索**（看到但没做）：
+  1. `pkg/aisessions` `TestSQLiteIndexInitFastPathAndPragmas` 新 flaky（第 30 轮发现：run 49863958637 零代码变化间歇红，`expected 5 opens … got 2`，全局 `sqliteFullInitCount` 断言窗口被同包其他测试后台 goroutine 干扰属测试隔离问题；修法方向：该用例自身控制计数窗口或序列化同包相关用例）。
+  2. `pkg/secretstore` 解密路径同族 panic：secrets.enc 存在时 `readSecretsFromFile` 直接调 `GetBareRpcClient()`，无 router 进程任意平台 panic；修法与第 29 轮同款守卫，需伪造 secrets 文件夹具。
+  3. remaining IME 候选只剩 `aiaudit-view.tsx:587`（详情抽屉 window Esc，抽屉内无输入框、价值低，可判低优先收官）；引擎仓 L-0004 + set-origin 动词在 `Primary/projects/loop` 不在本 relay 范围。
