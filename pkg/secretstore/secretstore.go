@@ -99,6 +99,16 @@ func readSecretsFromFile() (map[string]string, error) {
 		return make(map[string]string), nil
 	}
 
+	// The router only exists once the wsh server is up (cmd/server main).
+	// A process without it (CLI tools, tests, sync) cannot decrypt secrets.enc:
+	// GetBareRpcClient would panic on a nil DefaultRouter
+	// (RegisterTrustedLeaf nil pointer dereference). Return an error instead of
+	// degrading to an empty map — an empty map here would let init succeed and
+	// a later SetSecret overwrite the whole secrets file.
+	if wshutil.DefaultRouter == nil {
+		return nil, fmt.Errorf("wsh router not initialized; cannot decrypt secrets file")
+	}
+
 	rpcClient := wshclient.GetBareRpcClient()
 	ctx, cancel := context.WithTimeout(context.Background(), EncryptionTimeout*time.Millisecond)
 	defer cancel()
@@ -185,6 +195,14 @@ func writeSecretsToFile() error {
 	jsonData, err := json.Marshal(secretsCopy)
 	if err != nil {
 		return fmt.Errorf("failed to marshal secrets: %w", err)
+	}
+
+	// Same guard as readSecretsFromFile: this runs from the writerLoop
+	// goroutine (1s debounce) after SetSecret on a process that may not have a
+	// wsh router; a panic here takes down the whole process. writerLoop logs
+	// the returned error.
+	if wshutil.DefaultRouter == nil {
+		return fmt.Errorf("wsh router not initialized; cannot encrypt secrets file")
 	}
 
 	rpcClient := wshclient.GetBareRpcClient()
