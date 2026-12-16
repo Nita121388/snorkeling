@@ -257,3 +257,17 @@
 - workflow run `49669982854`：首跑 macOS job cancelled（Windows/Ubuntu success、Publish skipped，无 Release）→ `gh run rerun 49669982854 --failed` 只重跑 macOS + Publish → 全部 success。
 - Release 已发布 2026-12-16T00:41:43Z，**22 assets**（三平台安装包 + blockmap + latest*.yml + builder-debug.yml）。
 - URL: https://github.com/Nita121388/snorkeling/releases/tag/snorkeling-v0.14.6-beta.0-0.0.154
+
+## 第 18 轮 · 2026-12-16（白天 · 12:08 检查点后）
+
+- **选中项**：`EditableTitle`（`frontend/app/element/info-card/editable-title.tsx`，放大弹窗 header / agent 悬浮卡标题块 / 详情卡标题行三处共用的会话标题内联编辑）`handleKeyDown` 补 IME 合成守卫——中文输入法打标题、按 Enter 确认候选时旧实现 `preventDefault()` + `commit()` 把**半成品拼音**写成会话标题并退出编辑态；按 Escape 取消候选时旧实现直接放弃草稿退出编辑。Trellis `12-16-editable-title-ime-keyguard`，loop `N18b-1216-editable-title-ime-keyguard`（G2 红证门 clear，prove 4/4 绿）。
+- **理由（为什么有把握）**：① 第 15/16 轮同族审计的既定约定（`tag-editor:145` / `commontext-compose-modal:1719` / `inline-rename-input:70` / `markdown-inline-edit:1744` 均有三口径守卫），本组件是漏配；② 用户 nita 母语中文，会话/agent 标题是高频中文输入面，误提交会**把半成品拼音持久写进标题**（非仅界面抖动）；③ 红证先行：新增「IME 合成守卫」4 条 DOM 用例，改前 3 红 1 绿（`isComposing=true` Enter 与 `keyCode=229` Enter 各误调 onCommit 1 次、`isComposing=true` Escape 误 `defaultPrevented` 并退出编辑），红证 `loop/red/N18-1216-editable-title-ime-keyguard.txt`。
+- **类型**：前端直接改（交互缺陷，用户可感知）。
+- **改动文件**：`frontend/app/element/info-card/editable-title.tsx`（`handleKeyDown` 入口三口径守卫：`nativeEvent.isComposing` / `keyCode === 229` / `(key as string) === "Process"` → 直接 return，不 preventDefault / 不 stopPropagation / 不 commit / 不 exitEditing；非合成路径零改动）、`frontend/app/element/info-card/editable-title.test.tsx`（新 describe 4 条，`key()` helper 加 `init` 参数）。
+- **验证数字**：prove 4/4 绿——`editable-title.test.tsx` **21 passed (21)**；`frontend/app/element/info-card` **65 passed (65) / 6 files**；消费面 `agentcardmodal.dom.test.tsx` + `session-detail-info-card.test.tsx` **20 passed (20) / 2 files**；`eslint` 两文件 exit 0；`scripts/check-tsc-baseline.mjs` **62 = 基线 62**（单跑 ~3m，超 prove 默认 120s 超时故独立采数）。GitNexus `impact EditableTitle` **LOW**（6 上游 / 2 直接：`session-note-section.tsx` + `agentcardmodal.tsx`）；`detect-changes --scope all` working tree 7 文件 8 符号 4 流程 medium（其中 Modal/OverviewNewTabModal 为并行会话的 N17b 改动，本包仅 `EditableTitle`/`handleKeyDown`/`key`）。
+- **执行插曲**：首版判据 expect 写成 `21 passed (21)`——vitest 彩色输出在 `passed` 与括号之间插 ANSI 转义，prove 子串永不命中（3 条假红）→ 同 N11 先例 `queue drop` 重建 `N18b`，expect 改 ANSI 安全的 `21 passed / 65 passed / 20 passed` 后 prove 4/4 绿。
+- **G7 真机留 nita**：中文输入法改会话/agent 标题（放大弹窗 header 或悬浮卡/详情卡标题）→ 打拼音按 Enter 确认候选**只上屏候选、不提交标题、不退出编辑**；再按一次 Enter（非合成）才提交；合成期按 Escape 只取消候选不放弃草稿；非合成 Escape 仍放弃并退出编辑、不关外层弹窗。
+- **下轮线索**（看到没做）：
+  1. `session-note-section.tsx:432` 的会话备注 textarea Escape 处理器同样无 IME 守卫（合成期取消候选会 `blur()` 退出备注编辑态，草稿走 flushSave 不丢但手感突断）；`search.tsx:274/294`、`notedirectorymodal.tsx:103`、`markdown.tsx` 多处 Enter（行内编辑/表格单元格）也未见逐一核——同族审计继续。
+  2. `queue doctor` 两处数据错（`origin: user` 非法枚举 ×2 + `L-0004` 规范文件缺失）仍待一行修正（`loop/items` + `loop/gates` 数据，需按引擎口径处理）。
+  3. `12-07-inlinetab-dropdown-shrink` / `12-07-overview-add-agent-image-paste` 两个「已修未归档」悬置仍在；`12-15-preview-remote-reconnect-load-error` 仍需真机窗口。

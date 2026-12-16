@@ -77,8 +77,8 @@ function typeInto(el: HTMLInputElement, value: string): void {
     });
 }
 
-function key(el: HTMLInputElement, name: string): KeyboardEvent {
-    const event = new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true });
+function key(el: HTMLInputElement, name: string, init: KeyboardEventInit = {}): KeyboardEvent {
+    const event = new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true, ...init });
     act(() => {
         el.dispatchEvent(event);
     });
@@ -190,6 +190,69 @@ describe("EditableTitle — 提交与放弃", () => {
         enterEdit(container, "single");
         key(input(container), "Enter");
         expect(onCommit).not.toHaveBeenCalled();
+    });
+});
+
+// ─── IME 合成守卫（N18-1216-editable-title-ime-keyguard）───
+//
+// 锁定的回归点（中文输入法打标题时用户可感知的坑）：
+//  1. 合成期 Enter（isComposing=true）：旧实现 preventDefault + commit，把半成品拼音写成标题。
+//  2. 合成期 Enter（keyCode=229）：同上（Safari/Windows 口径）。
+//  3. 合成期 Escape（isComposing=true）：旧实现直接放弃草稿退出编辑态 —— 用户只是取消候选。
+//  4. 非合成路径行为不变（Enter 提交 / Escape 放弃退出 / stopPropagation）。
+describe("EditableTitle — IME 合成守卫", () => {
+    it("合成期 Enter（isComposing=true）不提交标题、不退出编辑", () => {
+        const onCommit = vi.fn(async () => null);
+        const container = mount(<EditableTitle title="旧标题" enterToEdit="single" onCommit={onCommit} />);
+        enterEdit(container, "single");
+        const el = input(container);
+        typeInto(el, "xintishihua");
+        const event = key(el, "Enter", { isComposing: true } as KeyboardEventInit);
+        expect(onCommit).not.toHaveBeenCalled();
+        expect(event.defaultPrevented).toBe(false);
+        expect(input(container)).not.toBeNull();
+    });
+
+    it("合成期 Enter（keyCode=229）不提交标题、不退出编辑", () => {
+        const onCommit = vi.fn(async () => null);
+        const container = mount(<EditableTitle title="旧标题" enterToEdit="single" onCommit={onCommit} />);
+        enterEdit(container, "single");
+        const el = input(container);
+        typeInto(el, "xintishihua");
+        key(el, "Enter", { keyCode: 229 } as KeyboardEventInit);
+        expect(onCommit).not.toHaveBeenCalled();
+        expect(input(container)).not.toBeNull();
+    });
+
+    it("合成期 Escape 不放弃草稿、不退出编辑、不拦事件", () => {
+        const onCommit = vi.fn(async () => null);
+        const container = mount(<EditableTitle title="旧标题" enterToEdit="single" onCommit={onCommit} />);
+        enterEdit(container, "single");
+        const el = input(container);
+        typeInto(el, "xintishihua");
+        const event = key(el, "Escape", { isComposing: true } as KeyboardEventInit);
+        expect(event.defaultPrevented).toBe(false);
+        expect(onCommit).not.toHaveBeenCalled();
+        expect(input(container)).not.toBeNull();
+    });
+
+    it("非合成路径行为不变：Enter 提交、Escape 放弃退出并拦冒泡", () => {
+        const onCommit = vi.fn(async () => null);
+        const container = mount(<EditableTitle title="旧标题" enterToEdit="single" onCommit={onCommit} />);
+        enterEdit(container, "single");
+        typeInto(input(container), "新标题");
+        const enter = key(input(container), "Enter");
+        expect(enter.defaultPrevented).toBe(true);
+        expect(onCommit).toHaveBeenCalledWith("新标题");
+
+        const onCommit2 = vi.fn(async () => null);
+        const container2 = mount(<EditableTitle title="旧标题" enterToEdit="single" onCommit={onCommit2} />);
+        enterEdit(container2, "single");
+        typeInto(input(container2), "改了");
+        const esc = key(input(container2), "Escape");
+        expect(esc.defaultPrevented).toBe(true);
+        expect(onCommit2).not.toHaveBeenCalled();
+        expect(input(container2)).toBeNull();
     });
 });
 

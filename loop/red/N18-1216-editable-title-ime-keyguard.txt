@@ -1,0 +1,52 @@
+== 改前红证（EditableTitle IME 守卫未加，2026-12-16）：npx vitest run frontend/app/element/info-card/editable-title.test.tsx
+ FAIL  frontend/app/element/info-card/editable-title.test.tsx > EditableTitle — IME 合成守卫 > 合成期 Enter（isComposing=true）不提交标题、不退出编辑
+AssertionError: expected "spy" to not be called at all, but actually been called 1 times
+Received: 
+  1st spy call:
+    Array [
+      "xintishihua",
+    ]
+Number of calls: 1
+ ❯ frontend/app/element/info-card/editable-title.test.tsx:211:30
+    209|         typeInto(el, "xintishihua");
+    210|         const event = key(el, "Enter", { isComposing: true } as Keyboa…
+    211|         expect(onCommit).not.toHaveBeenCalled();
+       |                              ^
+    212|         expect(event.defaultPrevented).toBe(false);
+    213|         expect(input(container)).not.toBeNull();
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+ FAIL  frontend/app/element/info-card/editable-title.test.tsx > EditableTitle — IME 合成守卫 > 合成期 Enter（keyCode=229）不提交标题、不退出编辑
+AssertionError: expected "spy" to not be called at all, but actually been called 1 times
+Received: 
+  1st spy call:
+    Array [
+      "xintishihua",
+    ]
+Number of calls: 1
+ ❯ frontend/app/element/info-card/editable-title.test.tsx:223:30
+    221|         typeInto(el, "xintishihua");
+    222|         key(el, "Enter", { keyCode: 229 } as KeyboardEventInit);
+    223|         expect(onCommit).not.toHaveBeenCalled();
+       |                              ^
+    224|         expect(input(container)).not.toBeNull();
+    225|     });
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+ FAIL  frontend/app/element/info-card/editable-title.test.tsx > EditableTitle — IME 合成守卫 > 合成期 Escape 不放弃草稿、不退出编辑、不拦事件
+AssertionError: expected true to be false // Object.is equality
+- Expected
++ Received
+- false
++ true
+ ❯ frontend/app/element/info-card/editable-title.test.tsx:234:40
+    232|         typeInto(el, "xintishihua");
+    233|         const event = key(el, "Escape", { isComposing: true } as Keybo…
+    234|         expect(event.defaultPrevented).toBe(false);
+       |                                        ^
+    235|         expect(onCommit).not.toHaveBeenCalled();
+    236|         expect(input(container)).not.toBeNull();
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+ Test Files  1 failed (1)
+      Tests  3 failed | 18 passed (21)
+   Start at  12:17:57
+   Duration  18.07s (transform 743ms, setup 71ms, collect 1.86s, tests 724ms, environment 5.84s, prepare 876ms)
+JUNIT report written to E:/code/snorkeling/test-results.xml

@@ -1,5 +1,9 @@
 # HANDOFF — 接手必读（2026-12-16 更新）
 
+## 2026-12-16（白天 · 12:08 检查点后）：工作接力第 18 轮 — EditableTitle 标题内联编辑补 IME 合成守卫（`.trellis/tasks/12-16-editable-title-ime-keyguard`，loop `N18b-1216-editable-title-ime-keyguard`）
+
+> 第 15/16 轮同族审计命中：`frontend/app/element/info-card/editable-title.tsx`（放大弹窗 header / agent 悬浮卡标题块 / 详情卡标题行三处共用的会话标题内联编辑）`handleKeyDown` 缺 IME 合成守卫——中文输入法打标题按 Enter 确认候选时旧实现 `preventDefault()` + `commit()` 把**半成品拼音**写成会话标题并退出编辑；按 Escape 取消候选时旧实现直接放弃草稿退出编辑。**修法**：`handleKeyDown` 入口三口径守卫（`nativeEvent.isComposing` / `keyCode === 229` / `(key as string) === "Process"` 直接 return，不 preventDefault / 不 stopPropagation / 不 commit / 不 exitEditing），非合成路径零改动；新增「IME 合成守卫」DOM 契约 4 条，改前 3 红（红证 `loop/red/N18-1216-editable-title-ime-keyguard.txt`）。prove 4/4 绿：契约 **21 passed**；`frontend/app/element/info-card` **65 passed (6 files)**；消费面 `agentcardmodal.dom.test.tsx` + `session-detail-info-card.test.tsx` **20 passed**；eslint exit 0；tsc **62 = 基线 62**（独立跑）。GitNexus `impact EditableTitle` **LOW**（6 上游 / 2 直接）、`detect-changes` medium（7 文件 8 符号，含并行 N17b 的 Modal/OverviewNewTabModal 改动）。**G7 真机留 nita**：中文输入法改会话/agent 标题按 Enter 只上屏候选不提交；再按一次才提交；合成期 Esc 只取消候选不弃稿。下轮线索：① `session-note-section.tsx:432` 备注 textarea Esc、`search.tsx:274/294`、`notedirectorymodal.tsx:103`、`markdown.tsx` 多处 Enter 尚未逐一核 IME 守卫；② `queue doctor` 两处数据错（origin 枚举 ×2 + L-0004 文件缺失）；③ 两个「已修未归档」悬置（`12-07-inlinetab-dropdown-shrink` / `12-07-overview-add-agent-image-paste`）。
+
 ## 2026-12-16（发版）：`0.14.6-beta.0.snorkeling.0.0.154` 已发布 GitHub Release
 
 - **版本**：`0.14.6-beta.0.snorkeling.0.0.154`（`package.json` + `package-lock.json` 同步），bump commit `6d3286f72`。

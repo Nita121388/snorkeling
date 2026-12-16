@@ -129,6 +129,13 @@ export function EditableTitle({
 
     const handleKeyDown = React.useCallback(
         (event: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+            // IME 合成期绝不抢键（三口径守卫，同 tag-editor / inline-rename-input / commontext-compose-modal）：
+            // 中文输入法确认候选的 Enter 会被当成「提交标题」把半成品拼音写进去；
+            // 取消候选的 Escape 会被当成「放弃草稿退出编辑」——一律交回输入法处理。
+            const native = event.nativeEvent as KeyboardEvent & { isComposing?: boolean };
+            if (native?.isComposing || event.keyCode === 229 || (event.key as string) === "Process") {
+                return;
+            }
             if (event.key === "Enter") {
                 // textarea 里 Shift+Enter 允许换行（用户可能真要两行标题）；单独 Enter 提交。
                 if (event.shiftKey && event.currentTarget instanceof HTMLTextAreaElement) {
