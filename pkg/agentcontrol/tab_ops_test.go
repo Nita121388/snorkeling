@@ -29,11 +29,13 @@ func (f *blockOpsFixture) withActiveWindow(t *testing.T) {
 		t.Fatal(err)
 	}
 	client, err := wstore.DBGetSingleton[*waveobj.Client](ctx)
+	created := false
 	if err != nil {
 		client = &waveobj.Client{OID: uuid.New().String()}
 		if ierr := wstore.DBInsert(ctx, client); ierr != nil {
 			t.Fatal(ierr)
 		}
+		created = true
 	}
 	prevWindowIds := client.WindowIds
 	client.WindowIds = []string{windowId}
@@ -42,6 +44,13 @@ func (f *blockOpsFixture) withActiveWindow(t *testing.T) {
 	}
 	t.Cleanup(func() {
 		_ = wstore.DBDelete(ctx, waveobj.OType_Window, windowId)
+		if created {
+			// A leftover client row would win DBGetSingletonByType's LIMIT 1 in
+			// later tests (e.g. ui_e2e's BuildUIActive) and point at the deleted
+			// window, so remove the row we created.
+			_ = wstore.DBDelete(ctx, waveobj.OType_Client, client.OID)
+			return
+		}
 		client.WindowIds = prevWindowIds
 		_ = wstore.DBUpdate(ctx, client)
 	})

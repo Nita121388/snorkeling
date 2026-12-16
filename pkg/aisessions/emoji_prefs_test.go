@@ -49,6 +49,12 @@ func TestSQLiteIndexEmojiTablesCreatedIdempotently(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// Simulate a fresh process for the "old database startup": evict the
+	// in-process init fast path so the full CREATE TABLE IF NOT EXISTS chain
+	// re-runs on reopen (same intent as TestEmojiAliasTableCreatedForOldDatabase's
+	// meta-stamp invalidation, but without rewriting the meta file).
+	sqliteInitCache.Delete(sqliteInitCacheKey(sqlitePath, metaPath))
+
 	// Old library starts up: both tables must be created, no error.
 	idx, err = OpenSQLiteIndex(sqlitePath, metaPath)
 	if err != nil {

@@ -1188,6 +1188,12 @@ func TestSQLiteMigratePropTypeStatus(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// Simulate a fresh process for the "old library opens": evict the in-process
+	// init fast path so the migration chain re-runs on reopen (same intent as
+	// TestEmojiAliasTableCreatedForOldDatabase's meta-stamp invalidation, but
+	// without rewriting the meta file).
+	sqliteInitCache.Delete(sqliteInitCacheKey(sqlitePath, metaPath))
+
 	// Old library opens: migration runs once and rewrites every status row.
 	idx, err = OpenSQLiteIndex(sqlitePath, metaPath)
 	if err != nil {
