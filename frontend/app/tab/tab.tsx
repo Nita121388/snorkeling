@@ -169,6 +169,13 @@ const TabV = forwardRef<HTMLDivElement, TabVProps>((props, ref) => {
     };
 
     const handleKeyDown: React.KeyboardEventHandler<HTMLDivElement> = (event) => {
+        // IME 合成期守卫（三口径，同 tag-editor / editable-title / inline-rename-input / modal）：
+        // 中文输入法确认候选的 Enter 会被当成「提交重命名」把半成品拼音写进 Tab 名，
+        // 取消候选的 Escape 会被当成「还原+退出」——一律交回输入法处理。
+        const native = event.nativeEvent as KeyboardEvent & { isComposing?: boolean };
+        if (native?.isComposing || event.keyCode === 229 || (event.key as string) === "Process") {
+            return;
+        }
         if ((event.metaKey || event.ctrlKey) && event.key === "a") {
             event.preventDefault();
             selectEditableText();

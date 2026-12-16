@@ -2,7 +2,7 @@
 
 # LEDGER 视图
 
-> 生成于 2026-12-16T07:09:08Z · 源：LEDGER-2026-11.jsonl, LEDGER-2026-12.jsonl
+> 生成于 2026-12-16T07:36:02Z · 源：LEDGER-2026-11.jsonl, LEDGER-2026-12.jsonl
 
 ## 进行中
 
@@ -82,6 +82,7 @@
 | N21-1216-aiaudit-search-ime-keyguard | green | - | - | 2026-12-16T06:11:55Z |
 | N22-1216-userinputmodal-ime-keyguard | green | - | - | 2026-12-16T06:50:34Z |
 | N23-1216-notedirectorymodal-ime-keyguard | green | - | - | 2026-12-16T07:07:49Z |
+| N24-1216-tab-rename-ime-keyguard | green | - | - | 2026-12-16T07:35:17Z |
 
 ## 近 14 天已发布
 

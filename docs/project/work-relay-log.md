@@ -338,3 +338,14 @@
 - **验证数字**：prove 3/3 绿——契约 **4 passed**；`frontend/app/modals` **132 passed (17 files)**；`eslint` PROVE_ESLINT_OK；tsc **62 = 基线 62**；GitNexus `detect-changes` 1 文件 1 符号 low。真机 ⏭ skipped，G7 留 nita。
 - **G7 真机留 nita**：中文输入法在「备注目录」弹窗输入框打拼音按 Enter → 只上屏候选、不保存、弹窗不关；非合成 Enter 仍保存为 `note:dir`。
 - **下轮线索**（看到没做）：① remaining IME 候选：`markdown.tsx:849`（链接编辑器 Enter/Esc）、`tab.tsx:179`（Tab 重命名 contenteditable Enter/Esc）、`aiaudit-view.tsx:587`（详情抽屉 window Esc）；② `keyutil.adaptFromReactOrNativeKeyEvent` 对 React 合成事件的 `nativeEvent` 嵌套盲区（第 22 轮记录，动它影响全仓键盘分发）；③ `queue doctor` 两处数据错（origin 枚举 ×2 + L-0004 文件缺失）。
+
+## 第 24 轮 · 2026-12-16（白天 · 下午）
+
+- **选中项**：`TabV` 名称框（contenteditable div，`frontend/app/tab/tab.tsx:171`）`handleKeyDown` 补 IME 合成守卫——合成期 Enter 会把半成品拼音提交成 Tab 名并退出编辑；合成期 Escape 还原原名退出编辑。Trellis `12-16-tab-rename-ime-keyguard`，loop `N24-1216-tab-rename-ime-keyguard`（G2 红证门 clear，prove 3/3 绿）。
+- **理由**：同族审计清单里用户可见度最高的一处（Tab 名重命名是高频操作，中文输入法必踩）；`TabV` 已导出可直接 jsdom 挂载（mock 悬浮卡/Button/TabBadges）。
+- **类型**：前端直接改（交互缺陷）。
+- **改动文件**：`frontend/app/tab/tab.tsx`（`handleKeyDown` 入口三口径守卫）、`frontend/app/tab/tab-ime-keyguard.dom.test.tsx`（新契约 5 条：isComposing Enter / keyCode 229 Enter / isComposing Escape / 非合成 Enter / 非合成 Escape；改前 3 failed | 2 passed，红证 `loop/red/N24-1216-tab-rename-ime-keyguard.txt`）。
+- **验证数字**：prove 3/3 绿——契约 **5 passed**；`frontend/app/tab` **173 passed (20 files)**；`eslint` PROVE_ESLINT_OK；tsc **62 = 基线 62**；GitNexus `impact TabV` LOW（2 上游）；`detect-changes` 1 文件 3 符号 low。真机 ⏭ skipped，G7 留 nita。
+- **执行插曲**：首版断言用 `nameDiv().contentEditable` — jsdom 不实现该 property（undefined），改断言 `getAttribute("contenteditable")` 后 5/5 绿；另 `innerText` 在 jsdom 是普通属性可写，能模拟半成品拼音草稿。
+- **G7 真机留 nita**：双击 Tab 名进入编辑、中文输入法打拼音按 Enter → 只上屏候选、不提交不改名；再按 Enter（非合成）才提交；合成期 Esc 只取消候选；非合成 Esc 还原原名退出。
+- **下轮线索**（看到没做）：① remaining IME 候选：`markdown.tsx:849`（链接编辑器 Enter/Esc，需挂 Markdown 整组件成本高）、`aiaudit-view.tsx:587`（详情抽屉 window Esc，抽屉内无输入框、价值低）；② `keyutil.adaptFromReactOrNativeKeyEvent` 合成事件嵌套盲区（第 22 轮记录，动它影响全仓键盘分发）；③ `queue doctor` 两处数据错（origin 枚举 ×2 + L-0004 文件缺失）。
