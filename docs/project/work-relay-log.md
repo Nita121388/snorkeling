@@ -453,7 +453,7 @@
 - **验证数字**：prove 4/4 绿——`-count=10` 与 `-count=50` 均 **0 FAIL**（改前红证 5/20 失败）；整包 `go test ./pkg/aisessions/chat/ -count=1` **ok**；`go vet ./pkg/aisessions/chat/` **0 输出**；tsc **62 = 基线 62**；`queue verify-ledger` `ledger ok`。GitNexus：索引刷新后 `impact codexTestHarness` **UNKNOWN**（0 可解析调用者）→ 按规则文本搜索确认 harness 符号仅存于 `codexadapter_test.go` 单文件；`detect-changes --scope all` 4 符号 0 流程 **low**。真机 ⏭ skipped（零产品代码）。
 - **执行插曲**：① GitNexus 索引已落后 220 commits（chat 包符号全部查不到），先 `analyze --index-only` 刷新（68s）再跑 impact——后续轮次遇到「Target not found」先看 staleness，别急着当 UNKNOWN；② `queue resolve` 后 `status: released` 需同步手改 item frontmatter（engine 事件与文件状态分离，按人写口径直改）。
 - **commit**：`03863ce22`（fix）+ archived chore，已 push。
-- **G7 复核（run 49872422790）**：推送后看「Go unit tests」步骤是否全绿——若全绿则是本仓 CI 首次 Go 全绿里程碑；若仍红需看新 flaky（可能是第 30 轮发现的 `TestSQLiteIndexInitFastPathAndPragmas`）。
+- **G7/CI 复核（run 49872422790，推送后实测）**：整 run ✓ **全绿**——Lint + Tests ✓ 2m13s / emain tests (Windows) ✓ 1m18s；Go unit tests 步骤 `ok github.com/wavetermdev/waveterm/pkg/aisessions/chat 2.594s`，全仓 `go test ./...` 无任何 FAIL——**本仓 CI 首次 Go 全绿里程碑**，第 29/30 轮连续挂账的最后一项 CI 失败清零。
 - **下轮线索**（看到但没做）：
   1. `pkg/aisessions` `TestSQLiteIndexInitFastPathAndPragmas` 新 flaky（第 30 轮发现：run 49863958637 零代码变化间歇红，`expected 5 opens … got 2`，全局 `sqliteFullInitCount` 断言窗口被同包其他测试后台 goroutine 干扰属测试隔离问题；修法方向：该用例自身控制计数窗口或序列化同包相关用例）。
   2. `pkg/secretstore` 解密路径同族 panic：secrets.enc 存在时 `readSecretsFromFile` 直接调 `GetBareRpcClient()`，无 router 进程任意平台 panic；修法与第 29 轮同款守卫，需伪造 secrets 文件夹具。
