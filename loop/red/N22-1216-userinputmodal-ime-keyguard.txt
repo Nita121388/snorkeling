@@ -1,0 +1,160 @@
+
+ RUN  v3.2.4 E:/code/snorkeling
+
+stderr | frontend/app/modals/userinputmodal.dom.test.tsx > UserInputModal IME 合成守卫 > 合成期 Enter（isComposing=true）不提交回答、不关弹窗
+react-i18next:: useTranslation: You will need to pass in an i18next instance by using initReactI18next or by passing it via props or context. In monorepo setups, make sure there is only one instance of react-i18next. { code: 'NO_I18NEXT_INSTANCE' }
+
+ × frontend/app/modals/userinputmodal.dom.test.tsx > UserInputModal IME 合成守卫 > 合成期 Enter（isComposing=true）不提交回答、不关弹窗 962ms
+   → expected "spy" to not be called at all, but actually been called 1 times
+
+Received: 
+
+  1st spy call:
+
+    Array [
+      Object {
+        "checkboxstat": false,
+        "requestid": "req-1",
+        "text": "",
+        "type": "userinputresp",
+      },
+    ]
+
+
+Number of calls: 1
+
+ × frontend/app/modals/userinputmodal.dom.test.tsx > UserInputModal IME 合成守卫 > 合成期 Enter（keyCode=229）不提交回答、不关弹窗 76ms
+   → expected "spy" to not be called at all, but actually been called 1 times
+
+Received: 
+
+  1st spy call:
+
+    Array [
+      Object {
+        "checkboxstat": false,
+        "requestid": "req-1",
+        "text": "",
+        "type": "userinputresp",
+      },
+    ]
+
+
+Number of calls: 1
+
+ × frontend/app/modals/userinputmodal.dom.test.tsx > UserInputModal IME 合成守卫 > 合成期 Escape（isComposing=true）不发取消响应、不关弹窗 75ms
+   → expected "spy" to not be called at all, but actually been called 1 times
+
+Received: 
+
+  1st spy call:
+
+    Array [
+      Object {
+        "errormsg": "Canceled by the user",
+        "requestid": "req-1",
+        "type": "userinputresp",
+      },
+    ]
+
+
+Number of calls: 1
+
+ ✓ frontend/app/modals/userinputmodal.dom.test.tsx > UserInputModal IME 合成守卫 > 非合成 Enter 仍提交一次 text 响应并关弹窗（行为不变） 46ms
+ ✓ frontend/app/modals/userinputmodal.dom.test.tsx > UserInputModal IME 合成守卫 > 非合成 Escape 仍发取消响应并关弹窗（行为不变） 65ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  frontend/app/modals/userinputmodal.dom.test.tsx > UserInputModal IME 合成守卫 > 合成期 Enter（isComposing=true）不提交回答、不关弹窗
+AssertionError: expected "spy" to not be called at all, but actually been called 1 times
+
+Received: 
+
+  1st spy call:
+
+    Array [
+      Object {
+        "checkboxstat": false,
+        "requestid": "req-1",
+        "text": "",
+        "type": "userinputresp",
+      },
+    ]
+
+
+Number of calls: 1
+
+ ❯ frontend/app/modals/userinputmodal.dom.test.tsx:104:36
+    102|             await Promise.resolve();
+    103|         });
+    104|         expect(h.sendResponse).not.toHaveBeenCalled();
+       |                                    ^
+    105|         expect(h.popModal).not.toHaveBeenCalled();
+    106|         expect(ev.defaultPrevented).toBe(false);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  frontend/app/modals/userinputmodal.dom.test.tsx > UserInputModal IME 合成守卫 > 合成期 Enter（keyCode=229）不提交回答、不关弹窗
+AssertionError: expected "spy" to not be called at all, but actually been called 1 times
+
+Received: 
+
+  1st spy call:
+
+    Array [
+      Object {
+        "checkboxstat": false,
+        "requestid": "req-1",
+        "text": "",
+        "type": "userinputresp",
+      },
+    ]
+
+
+Number of calls: 1
+
+ ❯ frontend/app/modals/userinputmodal.dom.test.tsx:115:36
+    113|             await Promise.resolve();
+    114|         });
+    115|         expect(h.sendResponse).not.toHaveBeenCalled();
+       |                                    ^
+    116|         expect(h.popModal).not.toHaveBeenCalled();
+    117|     });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  frontend/app/modals/userinputmodal.dom.test.tsx > UserInputModal IME 合成守卫 > 合成期 Escape（isComposing=true）不发取消响应、不关弹窗
+AssertionError: expected "spy" to not be called at all, but actually been called 1 times
+
+Received: 
+
+  1st spy call:
+
+    Array [
+      Object {
+        "errormsg": "Canceled by the user",
+        "requestid": "req-1",
+        "type": "userinputresp",
+      },
+    ]
+
+
+Number of calls: 1
+
+ ❯ frontend/app/modals/userinputmodal.dom.test.tsx:125:36
+    123|             await Promise.resolve();
+    124|         });
+    125|         expect(h.sendResponse).not.toHaveBeenCalled();
+       |                                    ^
+    126|         expect(h.popModal).not.toHaveBeenCalled();
+    127|     });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 2 passed (5)
+   Start at  14:10:13
+   Duration  28.91s (transform 4.90s, setup 98ms, collect 5.91s, tests 1.23s, environment 12.37s, prepare 785ms)
+
+JUNIT report written to E:/code/snorkeling/test-results.xml

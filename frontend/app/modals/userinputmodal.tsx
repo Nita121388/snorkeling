@@ -65,6 +65,21 @@ const UserInputModal = (userInputRequest: UserInputRequest) => {
 
     const handleKeyDown = useCallback(
         (waveEvent: WaveKeyboardEvent): boolean => {
+            // IME 合成期守卫（三口径，同 tag-editor / modal / search 等）：
+            // 中文输入法确认候选的 Enter 会被当成「提交回答」把半成品拼音发给后端，
+            // 取消候选的 Escape 会被当成「用户取消」——一律交回输入法处理。
+            // 注：keydownWrapper 适配时 waveEvent.nativeEvent 指向的是 React 合成事件，
+            // `isComposing` 在再下一层的真原生事件上（keyutil.isComposingEvent 只看到第一层），
+            // 所以这里把两层都拆开看。
+            const synthetic = (waveEvent as any).nativeEvent as (KeyboardEvent & { nativeEvent?: KeyboardEvent }) | undefined;
+            const nativeEvent = synthetic?.nativeEvent ?? synthetic;
+            if (
+                keyutil.isComposingEvent(waveEvent) ||
+                nativeEvent?.isComposing === true ||
+                nativeEvent?.keyCode === 229
+            ) {
+                return false;
+            }
             if (keyutil.checkKeyPressed(waveEvent, "Escape")) {
                 handleSendErrResponse();
                 return true;

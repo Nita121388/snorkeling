@@ -317,3 +317,14 @@
 - **验证数字**：prove 3/3 绿——契约 **11 passed**；`frontend/app/view/aiaudit` **22 passed (2 files)**；`eslint` PROVE_ESLINT_OK；tsc **62 = 基线 62**；GitNexus `impact AiAuditView` LOW（0 上游）；`detect-changes` 2 文件 1 符号 0 流程 low。真机 ⏭ skipped，G7 留 nita。
 - **G7 真机留 nita**：中文输入法在 AI Audit 搜索框打拼音按 Enter 只上屏候选、不立刻触发搜索/不清空；合成期 Esc 只取消候选；非合成 Enter / Esc 行为不变。
 - **下轮线索**（看到没做）：① 仍待逐一核 IME 守卫：`notedirectorymodal.tsx:103`（目录输入 Enter 保存）、`markdown.tsx:849`（链接编辑器 Enter/Esc）、`tab.tsx:179`（Tab 重命名 contenteditable）、`aiaudit-view.tsx:587`（详情抽屉 window Esc，与搜索框同文件但未动）；② `queue doctor` 两处数据错（origin 枚举 ×2 + L-0004 文件缺失）。
+
+## 第 22 轮 · 2026-12-16（白天 · 下午）
+
+- **选中项**：`UserInputModal`（后端向用户提问的弹窗，`frontend/app/modals/userinputmodal.tsx`）输入框 `handleKeyDown` 补 IME 合成守卫——合成期 Enter 误 `SendUserInputResponse` 把半成品拼音当回答 + 关弹窗；合成期 Escape 误发「Canceled by the user」。Trellis `12-16-userinputmodal-ime-keyguard`，loop `N22-1216-userinputmodal-ime-keyguard`（G2 红证门 clear，prove 3/3 绿）。
+- **理由**：同族审计「仍待逐一核 IME 守卫」中的一处，且后果是**把半成品拼音当回答发给后端**（比输入框本身更严重）；该弹窗是 `keyutil.keydownWrapper` 路径的第一个同族样本。
+- **类型**：前端直接改（交互缺陷）。
+- **改动文件**：`frontend/app/modals/userinputmodal.tsx`（`handleKeyDown` 入口守卫：`keyutil.isComposingEvent(waveEvent)` **外加**拆两层看 `nativeEvent.nativeEvent.isComposing` / `keyCode===229`——因为 `keydownWrapper` 适配时 `waveEvent.nativeEvent` 是 React 合成事件，`isComposing` 在再下一层真原生事件上）、`frontend/app/modals/userinputmodal.dom.test.tsx`（新契约 5 条，改前 3 failed | 2 passed，红证 `loop/red/N22-1216-userinputmodal-ime-keyguard.txt`）。
+- **验证数字**：prove 3/3 绿——契约 **5 passed**；`frontend/app/modals` **128 passed (16 files)**；`eslint` PROVE_ESLINT_OK；tsc **62 = 基线 62**（独立跑）；GitNexus `impact UserInputModal` LOW（0 上游）；`detect-changes` 2 文件 4 符号 low。真机 ⏭ skipped，G7 留 nita。
+- **执行插曲**：首版只写 `keyutil.isComposingEvent(waveEvent)` → 合成期 `isComposing=true` 用例仍红（keyCode=229 过）——定位到 React 合成事件嵌套层级，改两层检查后 5/5 绿。该 keyutil 层盲区记入线索。
+- **G7 真机留 nita**：后端提问弹窗中文输入法打拼音按 Enter → 只上屏候选、不提交回答、不关弹窗；合成期 Esc 只取消候选、不发取消响应；非合成 Enter（提交）/ Esc（取消：Canceled by the user）行为不变。
+- **下轮线索**（看到没做）：① `keyutil.adaptFromReactOrNativeKeyEvent`（React 处理器路径）把 `nativeEvent` 记成合成事件本身 → `isComposingEvent/isInputEvent` 漏看真原生 `isComposing`；动 keyutil 影响全仓键盘分发，需单独评估 impact（本轮仅在 userinputmodal 局部绕过）；② remaining IME 候选：`notedirectorymodal.tsx:103`、`markdown.tsx:849`（链接编辑器）、`tab.tsx:179`（Tab 重命名 contenteditable）；③ `queue doctor` 两处数据错（origin 枚举 ×2 + L-0004 文件缺失）。
