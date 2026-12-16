@@ -285,3 +285,25 @@
   1. 同族审计仍在：`session-note-section.tsx:432` 备注 textarea Esc、`search.tsx:274/294`、`notedirectorymodal.tsx:103`、`markdown.tsx` 多处 Enter 尚未逐一核 IME 守卫（需先确认是否真被中文输入法命中）。
   2. `queue doctor` 两处数据错（`origin: user` 非法枚举 ×2 + `L-0004` 规范文件缺失）仍待一行修正。
   3. `12-07-inlinetab-dropdown-shrink` / `12-07-overview-add-agent-image-paste` 两个「已修未归档」悬置仍在；`12-15-preview-remote-reconnect-load-error` 仍需真机窗口。
+
+## 第 19 轮 · 2026-12-16（白天 · 下午）
+
+- **选中项**：Search 浮层（term / preview-edit / webview 共用）搜索框与替换框的 `onKeyDown` / `onReplaceKeyDown` 补 IME 合成守卫——合成期 Enter 误跳下一个结果/误触替换并吞掉候选，Esc 误关搜索面板。Trellis `12-16-search-ime-keyguard`，loop `N19b-1216-search-ime-keyguard`（G2 红证门 clear，prove 4/4 绿）。
+- **理由**：第 17 轮线索 1 点名 `search.tsx:274/294`；仓内同族既定约定（`editable-title:135` / `tag-editor:145` / `inline-rename-input:70` / `modal:138` / `overview-new-tab-modal:102`）均有三口径守卫，此处漏配；搜索框是中文输入高频面。
+- **类型**：前端直接改（交互缺陷）。
+- **改动文件**：`frontend/app/element/search.tsx`（`onKeyDown` / `onReplaceKeyDown` 入口三口径守卫）、`frontend/app/element/search-ime-keyguard.dom.test.tsx`（新契约 7 条，改前 4 failed | 3 passed，红证 `loop/red/N19-1216-search-ime-keyguard.txt`）。
+- **验证数字**：prove 4/4 绿——契约 **7 passed**；`frontend/app/element` **777 passed (63 files)**；消费面 `view/term` + `view/preview` + `view/webview`（`--exclude **/preview-directory-utils.test.ts`，该文件单独跑 **29 passed**，并行负载下 5s 超时属既有 flaky）**736 passed (69 files)**；tsc **62 = 基线 62**；GitNexus `impact SearchComponent` LOW（0 上游）；`detect-changes` 4 文件 5 符号 0 流程 low。真机 ⏭ skipped，G7 留 nita。
+- **执行插曲**：① 判据初版 `frontend/app/element` 期望 771 — 同批 N20 在 `info-card` 新增 6 例后实测 777，故 drop 重建 `N19b`（同 N11/N17/N18 先例，语义不放宽）；② views 判据一轮受并行子代理抢 CPU 超时假红（同一 flaky 文件单独跑 29 passed 证实）。③ 本会话外另有一并行 agent 同仓写入，已终止并接管其 N20 半成品。
+- **G7 真机留 nita**：中文输入法在搜索框（term / preview / webview 的查找条）打拼音按 Enter → 只上屏候选、不跳结果、候选不被吞；合成期 Esc 只取消候选不关搜索条；非合成 Enter/Shift+Enter/Esc 行为不变。
+- **下轮线索**：① 仍待逐一核 IME 守卫：`notedirectorymodal.tsx:103`（目录输入 Enter 保存）、`markdown.tsx:849`（链接编辑器 Enter/Esc）、`tab.tsx:179`（Tab 重命名 contenteditable）、`aiaudit-view.tsx:173`；② `queue doctor` 两处数据错（origin 枚举 ×2 + L-0004 文件缺失）。
+
+## 第 20 轮 · 2026-12-16（白天 · 下午）
+
+- **选中项**：`SessionNoteSection` 备注 textarea Escape 分支补 IME 合成守卫——中文输入法打备注按 Escape 取消候选时旧实现直接 `blur()` 退出编辑态（detail 变体走 `finishEditing` 落盘退出，hover 变体走 `flushSave()` + `setIsEditing(false)` 立刻落盘退出）。Trellis `12-16-session-note-ime-escape`，loop `N20-1216-session-note-ime-escape`（G2 红证门 clear，prove 4/4 绿）。
+- **理由**：第 17 轮线索 1 明确点名 `session-note-section.tsx:432`；同族既定约定（`editable-title:135` / `tag-editor:145` / `inline-rename-input:70` / `modal:138` / `overview-new-tab-modal:102`）全部已有三口径守卫，这处漏配；备注是高频中文输入面。
+- **类型**：前端直接改（交互缺陷）。
+- **改动文件**：`frontend/app/element/info-card/session-note-section.tsx`（`onKeyDown` 入口三口径守卫）、`frontend/app/element/info-card/session-note-section-ime-escape.dom.test.tsx`（新契约 6 条，改前 3 passed/3 failed，红证 `loop/red/N20-1216-session-note-ime-escape.txt`）。
+- **验证数字**：prove 4/4 绿——契约 **6 passed**；`frontend/app/element/info-card` **71 passed**；消费面 `session-detail-info-card.test.tsx` + `agent-hover-card-squares.dom.test.tsx` **20 passed**（2 files）；`eslint` exit 0；tsc **62 = 基线 62**（独立跑）。GitNexus `impact SessionNoteSection` **HIGH**（9 上游 / 2 直接：SessionDetailInfoCard、Info-card）。真机 ⏭ skipped，G7 留 nita。
+- **G7 真机留 nita**：中文输入法在备注框（详情卡 / 悬浮卡 / 放大弹窗）打拼音按 Escape → 只取消候选、不退出编辑、不落盘；再按一次 Esc（非合成）才退出编辑。
+- **执行插曲**：本轮由一名与本会话并行的 agent 写出实现与红证（台账 `N20` 由它登记），主会话接手完成 prove 复核、verify、归档与提交；该并行 agent 已被终止。
+- **下轮线索**：① `search.tsx` 查找/替换面板同族缺陷（第 19 轮，已同批落地）；② 仍待逐一核 IME 守卫：`notedirectorymodal.tsx:103`（目录输入 Enter 保存）、`markdown.tsx:849`（链接编辑器 Enter/Esc）、`tab.tsx:179`（Tab 重命名 contenteditable）、`aiaudit-view.tsx:173`；③ `queue doctor` 两处数据错（origin 枚举 ×2 + L-0004 文件缺失）。

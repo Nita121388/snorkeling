@@ -270,6 +270,11 @@ const SearchComponent = ({
 
     const onKeyDown = useCallback(
         (e: React.KeyboardEvent) => {
+            // IME 合成期守卫（三口径，同 tag-editor / commontext-compose-modal / editable-title 的既定约定）：
+            // 输入法确认候选的 Enter 会被当成「跳下一个结果」、取消候选的 Escape 会被当成「关搜索面板」，
+            // 且 preventDefault 会把候选吞掉上不了屏——一律交回输入法处理。
+            const native = e.nativeEvent as KeyboardEvent & { isComposing?: boolean };
+            if (native?.isComposing || e.keyCode === 229 || (e.key as string) === "Process") return;
             e.stopPropagation();
             if (e.key === "Enter") {
                 if (e.shiftKey) {
@@ -290,6 +295,9 @@ const SearchComponent = ({
 
     const onReplaceKeyDown = useCallback(
         (e: React.KeyboardEvent) => {
+            // IME 合成期守卫（同 onKeyDown）：合成期 Enter 不触发替换／全部替换。
+            const native = e.nativeEvent as KeyboardEvent & { isComposing?: boolean };
+            if (native?.isComposing || e.keyCode === 229 || (e.key as string) === "Process") return;
             e.stopPropagation();
             if (e.key === "Enter") {
                 if (e.shiftKey) {

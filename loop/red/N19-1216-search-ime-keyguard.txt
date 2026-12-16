@@ -1,0 +1,247 @@
+
+ RUN  v3.2.4 E:/code/snorkeling
+
+2026-12-16T05:16:39.750Z wave:search open { activeElement: 'body' }
+2026-12-16T05:16:39.753Z wave:search focus search requested { reason: 'open', select: true, activeElement: 'body' }
+2026-12-16T05:16:39.754Z wave:search replace unavailable: collapse and reset { activeElement: 'body' }
+2026-12-16T05:16:39.757Z wave:search search changed { queryLength: 0, activeElement: 'body' }
+2026-12-16T05:16:39.844Z wave:search search input focus { queryLength: 0, activeElement: 'input.input' }
+2026-12-16T05:16:39.917Z wave:search navigate next {
+  activeInput: 'search',
+  index: 0,
+  numResults: 0,
+  activeElement: 'input.input'
+}
+2026-12-16T05:16:39.919Z wave:search focus search requested { reason: 'active-input', select: false, activeElement: 'input.input' }
+2026-12-16T05:16:39.962Z wave:search open { activeElement: 'body' }
+2026-12-16T05:16:39.963Z wave:search focus search requested { reason: 'open', select: true, activeElement: 'body' }
+2026-12-16T05:16:39.964Z wave:search replace unavailable: collapse and reset { activeElement: 'body' }
+2026-12-16T05:16:39.964Z wave:search search changed { queryLength: 0, activeElement: 'body' }
+2026-12-16T05:16:39.980Z wave:search search input focus { queryLength: 0, activeElement: 'input.input' }
+2026-12-16T05:16:39.993Z wave:search navigate next {
+  activeInput: 'search',
+  index: 0,
+  numResults: 0,
+  activeElement: 'input.input'
+}
+2026-12-16T05:16:39.994Z wave:search focus search requested { reason: 'active-input', select: false, activeElement: 'input.input' }
+2026-12-16T05:16:40.008Z wave:search open { activeElement: 'body' }
+2026-12-16T05:16:40.008Z wave:search focus search requested { reason: 'open', select: true, activeElement: 'body' }
+2026-12-16T05:16:40.008Z wave:search replace unavailable: collapse and reset { activeElement: 'body' }
+2026-12-16T05:16:40.009Z wave:search search changed { queryLength: 0, activeElement: 'body' }
+2026-12-16T05:16:40.021Z wave:search search input focus { queryLength: 0, activeElement: 'input.input' }
+2026-12-16T05:16:40.038Z wave:search close and reset { activeElement: 'body' }
+ × frontend/app/element/search-ime-keyguard.dom.test.tsx > Search 面板 IME 合成守卫 > 搜索框合成期 Enter（isComposing=true）不跳结果、不吞默认行为 306ms
+   → expected "spy" to not be called at all, but actually been called 1 times
+
+Received: 
+
+  1st spy call:
+
+    Array []
+
+
+Number of calls: 1
+
+ × frontend/app/element/search-ime-keyguard.dom.test.tsx > Search 面板 IME 合成守卫 > 搜索框合成期 Enter（keyCode=229）不跳结果 49ms
+   → expected "spy" to not be called at all, but actually been called 1 times
+
+Received: 
+
+  1st spy call:
+
+    Array []
+
+
+Number of calls: 1
+
+2026-12-16T05:16:40.058Z wave:search open { activeElement: 'body' }
+2026-12-16T05:16:40.058Z wave:search focus search requested { reason: 'open', select: true, activeElement: 'body' }
+2026-12-16T05:16:40.058Z wave:search replace unavailable: collapse and reset { activeElement: 'body' }
+2026-12-16T05:16:40.059Z wave:search search changed { queryLength: 0, activeElement: 'body' }
+2026-12-16T05:16:40.071Z wave:search search input focus { queryLength: 0, activeElement: 'input.input' }
+2026-12-16T05:16:40.079Z wave:search navigate next {
+  activeInput: 'search',
+  index: 0,
+  numResults: 0,
+  activeElement: 'input.input'
+}
+2026-12-16T05:16:40.079Z wave:search focus search requested { reason: 'active-input', select: false, activeElement: 'input.input' }
+2026-12-16T05:16:40.095Z wave:search open { activeElement: 'body' }
+2026-12-16T05:16:40.095Z wave:search focus search requested { reason: 'open', select: true, activeElement: 'body' }
+2026-12-16T05:16:40.095Z wave:search replace unavailable: collapse and reset { activeElement: 'body' }
+2026-12-16T05:16:40.096Z wave:search search changed { queryLength: 0, activeElement: 'body' }
+2026-12-16T05:16:40.107Z wave:search search input focus { queryLength: 0, activeElement: 'input.input' }
+2026-12-16T05:16:40.115Z wave:search navigate previous {
+  activeInput: 'search',
+  index: 0,
+  numResults: 0,
+  activeElement: 'input.input'
+}
+2026-12-16T05:16:40.115Z wave:search focus search requested { reason: 'active-input', select: false, activeElement: 'input.input' }
+2026-12-16T05:16:40.129Z wave:search open { activeElement: 'body' }
+2026-12-16T05:16:40.130Z wave:search focus search requested { reason: 'open', select: true, activeElement: 'body' }
+2026-12-16T05:16:40.130Z wave:search replace unavailable: collapse and reset { activeElement: 'body' }
+2026-12-16T05:16:40.131Z wave:search search changed { queryLength: 0, activeElement: 'body' }
+2026-12-16T05:16:40.143Z wave:search search input focus { queryLength: 0, activeElement: 'input.input' }
+2026-12-16T05:16:40.156Z wave:search close and reset { activeElement: 'body' }
+ × frontend/app/element/search-ime-keyguard.dom.test.tsx > Search 面板 IME 合成守卫 > 搜索框合成期 Escape（isComposing=true）不关闭浮层 51ms
+   → expected null not to be null
+ ✓ frontend/app/element/search-ime-keyguard.dom.test.tsx > Search 面板 IME 合成守卫 > 非合成 Enter 仍跳下一个结果（行为不变） 31ms
+ ✓ frontend/app/element/search-ime-keyguard.dom.test.tsx > Search 面板 IME 合成守卫 > 非合成 Shift+Enter 仍跳上一个结果（行为不变） 36ms
+2026-12-16T05:16:40.179Z wave:search open { activeElement: 'body' }
+2026-12-16T05:16:40.179Z wave:search focus search requested { reason: 'open', select: true, activeElement: 'body' }
+2026-12-16T05:16:40.180Z wave:search search changed { queryLength: 3, activeElement: 'body' }
+2026-12-16T05:16:40.180Z wave:search results state { index: 0, numResults: 1, queryLength: 3, activeElement: 'body' }
+2026-12-16T05:16:40.193Z wave:search search input focus { queryLength: 3, activeElement: 'input.input' }
+2026-12-16T05:16:40.207Z wave:search stop portal event {
+  target: 'button.wave-iconbutton',
+  type: 'click',
+  activeElement: 'input.input'
+}
+2026-12-16T05:16:40.209Z wave:search toggle replace { expanded: true, activeElement: 'input.input' }
+2026-12-16T05:16:40.219Z wave:search focus replace requested {
+  reason: 'replace-expanded',
+  select: false,
+  activeElement: 'input.input'
+}
+2026-12-16T05:16:40.223Z wave:search replace current {
+  activeInput: 'replace',
+  disabled: false,
+  numResults: 1,
+  activeElement: 'input.input'
+}
+2026-12-16T05:16:40.224Z wave:search focus replace requested {
+  reason: 'replace-current',
+  select: false,
+  activeElement: 'input.input'
+}
+2026-12-16T05:16:40.231Z wave:search focus search skipped: input missing { reason: 'open', activeElement: 'body' }
+2026-12-16T05:16:40.234Z wave:search focus search skipped: input missing { reason: 'active-input', activeElement: 'body' }
+2026-12-16T05:16:40.234Z wave:search focus search skipped: input missing { reason: 'open', activeElement: 'body' }
+2026-12-16T05:16:40.235Z wave:search focus search skipped: input missing { reason: 'active-input', activeElement: 'body' }
+2026-12-16T05:16:40.235Z wave:search focus search skipped: input missing { reason: 'open', activeElement: 'body' }
+2026-12-16T05:16:40.235Z wave:search focus search skipped: input missing { reason: 'open', activeElement: 'body' }
+2026-12-16T05:16:40.235Z wave:search focus search skipped: input missing { reason: 'active-input', activeElement: 'body' }
+2026-12-16T05:16:40.236Z wave:search focus search skipped: input missing { reason: 'open', activeElement: 'body' }
+2026-12-16T05:16:40.236Z wave:search focus search skipped: input missing { reason: 'active-input', activeElement: 'body' }
+2026-12-16T05:16:40.236Z wave:search focus search skipped: input missing { reason: 'open', activeElement: 'body' }
+2026-12-16T05:16:40.237Z wave:search focus search skipped: input missing { reason: 'open', activeElement: 'body' }
+2026-12-16T05:16:40.237Z wave:search focus replace skipped: input missing { reason: 'replace-expanded', activeElement: 'body' }
+2026-12-16T05:16:40.238Z wave:search focus replace skipped: input missing { reason: 'replace-current', activeElement: 'body' }
+stdout | frontend/app/element/search-ime-keyguard.dom.test.tsx
+[search] focus search skipped: input missing { reason: 'open', activeElement: 'body' }
+[search] focus search skipped: input missing { reason: 'active-input', activeElement: 'body' }
+[search] focus search skipped: input missing { reason: 'open', activeElement: 'body' }
+[search] focus search skipped: input missing { reason: 'active-input', activeElement: 'body' }
+[search] focus search skipped: input missing { reason: 'open', activeElement: 'body' }
+[search] focus search skipped: input missing { reason: 'open', activeElement: 'body' }
+[search] focus search skipped: input missing { reason: 'active-input', activeElement: 'body' }
+[search] focus search skipped: input missing { reason: 'open', activeElement: 'body' }
+[search] focus search skipped: input missing { reason: 'active-input', activeElement: 'body' }
+[search] focus search skipped: input missing { reason: 'open', activeElement: 'body' }
+[search] focus search skipped: input missing { reason: 'open', activeElement: 'body' }
+[search] focus replace skipped: input missing { reason: 'replace-expanded', activeElement: 'body' }
+[search] focus replace skipped: input missing { reason: 'replace-current', activeElement: 'body' }
+
+ ✓ frontend/app/element/search-ime-keyguard.dom.test.tsx > Search 面板 IME 合成守卫 > 非合成 Escape 仍关闭浮层（行为不变） 40ms
+ × frontend/app/element/search-ime-keyguard.dom.test.tsx > Search 面板 IME 合成守卫 > 替换框合成期 Enter（isComposing=true）不触发替换；非合成 Enter 仍触发 68ms
+   → expected "spy" to not be called at all, but actually been called 1 times
+
+Received: 
+
+  1st spy call:
+
+    Array []
+
+
+Number of calls: 1
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  frontend/app/element/search-ime-keyguard.dom.test.tsx > Search 面板 IME 合成守卫 > 搜索框合成期 Enter（isComposing=true）不跳结果、不吞默认行为
+AssertionError: expected "spy" to not be called at all, but actually been called 1 times
+
+Received: 
+
+  1st spy call:
+
+    Array []
+
+
+Number of calls: 1
+
+ ❯ frontend/app/element/search-ime-keyguard.dom.test.tsx:117:28
+    115|         mount();
+    116|         const ev = press(searchInput(), keyEvent("Enter", { isComposin…
+    117|         expect(onNext).not.toHaveBeenCalled();
+       |                            ^
+    118|         expect(onPrev).not.toHaveBeenCalled();
+    119|         expect(ev.defaultPrevented).toBe(false);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  frontend/app/element/search-ime-keyguard.dom.test.tsx > Search 面板 IME 合成守卫 > 搜索框合成期 Enter（keyCode=229）不跳结果
+AssertionError: expected "spy" to not be called at all, but actually been called 1 times
+
+Received: 
+
+  1st spy call:
+
+    Array []
+
+
+Number of calls: 1
+
+ ❯ frontend/app/element/search-ime-keyguard.dom.test.tsx:125:28
+    123|         mount();
+    124|         press(searchInput(), keyEvent("Enter", { keyCode: 229 }));
+    125|         expect(onNext).not.toHaveBeenCalled();
+       |                            ^
+    126|         expect(onPrev).not.toHaveBeenCalled();
+    127|     });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  frontend/app/element/search-ime-keyguard.dom.test.tsx > Search 面板 IME 合成守卫 > 搜索框合成期 Escape（isComposing=true）不关闭浮层
+AssertionError: expected null not to be null
+ ❯ frontend/app/element/search-ime-keyguard.dom.test.tsx:133:65
+    131|         const ev = press(searchInput(), keyEvent("Escape", { isComposi…
+    132|         expect(isOpenAtom.init).toBe(true);
+    133|         expect(document.querySelector(".search-container")).not.toBeNu…
+       |                                                                 ^
+    134|         expect(ev.defaultPrevented).toBe(false);
+    135|     });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  frontend/app/element/search-ime-keyguard.dom.test.tsx > Search 面板 IME 合成守卫 > 替换框合成期 Enter（isComposing=true）不触发替换；非合成 Enter 仍触发
+AssertionError: expected "spy" to not be called at all, but actually been called 1 times
+
+Received: 
+
+  1st spy call:
+
+    Array []
+
+
+Number of calls: 1
+
+ ❯ frontend/app/element/search-ime-keyguard.dom.test.tsx:167:31
+    165|         const input = replaceInput();
+    166|         const composingEv = press(input, keyEvent("Enter", { isComposi…
+    167|         expect(onReplace).not.toHaveBeenCalled();
+       |                               ^
+    168|         expect(onReplaceAll).not.toHaveBeenCalled();
+    169|         expect(composingEv.defaultPrevented).toBe(false);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  4 failed | 3 passed (7)
+   Start at  13:16:18
+   Duration  22.09s (transform 1.64s, setup 81ms, collect 2.70s, tests 586ms, environment 9.94s, prepare 1.67s)
+
+JUNIT report written to E:/code/snorkeling/test-results.xml
