@@ -1,0 +1,129 @@
+(node:54718) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+ RUN  v3.2.4 /Users/nita/Primary/projects/snorkeling
+
+(node:54722) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ × frontend/util/keyutil.dom.test.ts > adaptFromReactOrNativeKeyEvent 解包 React 合成事件 > React 路径：waveEvent.nativeEvent 是真原生事件，而非合成事件本身 6ms
+   → expected { type: 'keydown', key: 'Enter', …(8) } to be KeyboardEvent{ isTrusted: false, …(1) } // Object.is equality
+ × frontend/util/keyutil.dom.test.ts > adaptFromReactOrNativeKeyEvent 解包 React 合成事件 > React 路径：真原生 isComposing=true → waveEvent.isComposing / isComposingEvent / isInputEvent 全命中 0ms
+   → expected false to be true // Object.is equality
+ × frontend/util/keyutil.dom.test.ts > adaptFromReactOrNativeKeyEvent 解包 React 合成事件 > React 路径：真原生 keyCode 229 同样命中合成口径 0ms
+   → expected false to be true // Object.is equality
+ × frontend/util/keyutil.dom.test.ts > adaptFromReactOrNativeKeyEvent 解包 React 合成事件 > React 路径：非合成事件不被误判 1ms
+   → expected { type: 'keydown', key: 'Enter', …(8) } to be KeyboardEvent{ isTrusted: false, …(1) } // Object.is equality
+ ✓ frontend/util/keyutil.dom.test.ts > adaptFromReactOrNativeKeyEvent 解包 React 合成事件 > 原生路径：nativeEvent 仍是原生事件本身，isComposing 口径不变 0ms
+ ✓ frontend/util/keyutil.dom.test.ts > adaptFromReactOrNativeKeyEvent 解包 React 合成事件 > 字段口径回归：key/code/mods/repeat/type 不受解包影响 0ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  frontend/util/keyutil.dom.test.ts > adaptFromReactOrNativeKeyEvent 解包 React 合成事件 > React 路径：waveEvent.nativeEvent 是真原生事件，而非合成事件本身
+AssertionError: expected { type: 'keydown', key: 'Enter', …(8) } to be KeyboardEvent{ isTrusted: false, …(1) } // Object.is equality
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- KeyboardEvent {[39m
+[31m+ {[39m
+[31m+   "altKey": false,[39m
+[31m+   "code": "Enter",[39m
+[31m+   "ctrlKey": false,[39m
+[31m+   "key": "Enter",[39m
+[31m+   "location": 0,[39m
+[31m+   "metaKey": false,[39m
+[31m+   "nativeEvent": KeyboardEvent {[39m
+[2m      "isTrusted": false,[22m
+[31m+   },[39m
+[31m+   "repeat": false,[39m
+[31m+   "shiftKey": false,[39m
+[31m+   "type": "keydown",[39m
+[2m  }[22m
+
+ ❯ frontend/util/keyutil.dom.test.ts:48:48
+     46|         const synthetic = makeReactSyntheticLike(native);
+     47|         const waveEvent = adaptFromReactOrNativeKeyEvent(synthetic);
+     48|         expect((waveEvent as any).nativeEvent).toBe(native);
+       |                                                ^
+     49|     });
+     50| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  frontend/util/keyutil.dom.test.ts > adaptFromReactOrNativeKeyEvent 解包 React 合成事件 > React 路径：真原生 isComposing=true → waveEvent.isComposing / isComposingEvent / isInputEvent 全命中
+AssertionError: expected false to be true // Object.is equality
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- true[39m
+[31m+ false[39m
+
+ ❯ frontend/util/keyutil.dom.test.ts:55:48
+     53|         const synthetic = makeReactSyntheticLike(native);
+     54|         const waveEvent = adaptFromReactOrNativeKeyEvent(synthetic);
+     55|         expect((waveEvent as any).isComposing).toBe(true);
+       |                                                ^
+     56|         expect(isComposingEvent(waveEvent)).toBe(true);
+     57|         expect(isInputEvent(waveEvent)).toBe(true);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  frontend/util/keyutil.dom.test.ts > adaptFromReactOrNativeKeyEvent 解包 React 合成事件 > React 路径：真原生 keyCode 229 同样命中合成口径
+AssertionError: expected false to be true // Object.is equality
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- true[39m
+[31m+ false[39m
+
+ ❯ frontend/util/keyutil.dom.test.ts:65:45
+     63|         const synthetic = makeReactSyntheticLike(native);
+     64|         const waveEvent = adaptFromReactOrNativeKeyEvent(synthetic);
+     65|         expect(isComposingEvent(waveEvent)).toBe(true);
+       |                                             ^
+     66|         expect(isInputEvent(waveEvent)).toBe(true);
+     67|     });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  frontend/util/keyutil.dom.test.ts > adaptFromReactOrNativeKeyEvent 解包 React 合成事件 > React 路径：非合成事件不被误判
+AssertionError: expected { type: 'keydown', key: 'Enter', …(8) } to be KeyboardEvent{ isTrusted: false, …(1) } // Object.is equality
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- KeyboardEvent {[39m
+[31m+ {[39m
+[31m+   "altKey": false,[39m
+[31m+   "code": "Enter",[39m
+[31m+   "ctrlKey": false,[39m
+[31m+   "key": "Enter",[39m
+[31m+   "location": 0,[39m
+[31m+   "metaKey": false,[39m
+[31m+   "nativeEvent": KeyboardEvent {[39m
+[2m      "isTrusted": false,[22m
+[31m+   },[39m
+[31m+   "repeat": false,[39m
+[31m+   "shiftKey": false,[39m
+[31m+   "type": "keydown",[39m
+[2m  }[22m
+
+ ❯ frontend/util/keyutil.dom.test.ts:75:48
+     73|         expect((waveEvent as any).isComposing).toBe(false);
+     74|         expect(isComposingEvent(waveEvent)).toBe(false);
+     75|         expect((waveEvent as any).nativeEvent).toBe(native);
+       |                                                ^
+     76|     });
+     77| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  4 failed | 2 passed (6)
+   Start at  19:35:34
+   Duration  1.41s (transform 47ms, setup 15ms, collect 55ms, tests 8ms, environment 542ms, prepare 50ms)
+
+JUNIT report written to /Users/nita/Primary/projects/snorkeling/test-results.xml

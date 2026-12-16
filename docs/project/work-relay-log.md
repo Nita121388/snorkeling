@@ -349,3 +349,18 @@
 - **执行插曲**：首版断言用 `nameDiv().contentEditable` — jsdom 不实现该 property（undefined），改断言 `getAttribute("contenteditable")` 后 5/5 绿；另 `innerText` 在 jsdom 是普通属性可写，能模拟半成品拼音草稿。
 - **G7 真机留 nita**：双击 Tab 名进入编辑、中文输入法打拼音按 Enter → 只上屏候选、不提交不改名；再按 Enter（非合成）才提交；合成期 Esc 只取消候选；非合成 Esc 还原原名退出。
 - **下轮线索**（看到没做）：① remaining IME 候选：`markdown.tsx:849`（链接编辑器 Enter/Esc，需挂 Markdown 整组件成本高）、`aiaudit-view.tsx:587`（详情抽屉 window Esc，抽屉内无输入框、价值低）；② `keyutil.adaptFromReactOrNativeKeyEvent` 合成事件嵌套盲区（第 22 轮记录，动它影响全仓键盘分发）；③ `queue doctor` 两处数据错（origin 枚举 ×2 + L-0004 文件缺失）。
+
+## 第 25 轮 · 2026-12-16（白天 · 傍晚）
+
+- **选中项**：`keyutil.adaptFromReactOrNativeKeyEvent` 解包 React 合成事件——`waveEvent.nativeEvent` 从「记入参本身」改为「解包一层记真原生事件」，修复 `isComposingEvent()`/`isInputEvent()` 在 React 处理器路径（`keydownWrapper` 包装的 React `onKeyDown` / vdom / waveconfig 等）漏看真原生 `isComposing`/`keyCode 229` 的全仓键盘分发盲区。Trellis `12-16-keyutil-react-native-event-unwrap`，loop `N25-1216-keyutil-react-native-event-unwrap`（G2 红证门 clear，prove 4/4 绿）。
+- **理由（为什么有把握）**：① 第 22 轮发现并局部绕过（userinputmodal 拆两层）、第 24 轮线索明确挂账「动 keyutil 需单独评估 impact」——本轮补做该评估：`waveEvent.nativeEvent` 全仓仅 2 消费点（keymodel 去重 + userinputmodal 局部绕过），均已逐点核对兼容；② 修复让 React 路径与原生路径的 IME 判定口径统一，是「逐点补守卫」之外的**中心性收敛**；③ 红证先行：新契约 6 条改前 4 failed | 2 passed（React 路径 nativeEvent 误指合成事件本身、真原生 isComposing 与 keyCode 229 两口径漏判）。
+- **类型**：前端直接改（输入分发工具层缺陷；非核心引擎/协议）。
+- **改动文件**：`frontend/util/keyutil.ts`（`adaptFromReactOrNativeKeyEvent` 内 2 行解包 + 注释）、`frontend/util/keyutil.dom.test.ts`（新契约 6 条，`@vitest-environment jsdom` pragma）。
+- **验证数字**：prove 4/4 绿——契约 **6 passed**；`frontend/util` **48 passed**；7 个消费面目录（modals / store / view/preview / view/webview / view/term / view/vdom / view/waveconfig）**1071 passed**；`eslint` PROVE_ESLINT_OK（0 errors，12 条 prefer-const 均存量）；tsc **62 = 基线 62**（独立跑）。GitNexus `impact adaptFromReactOrNativeKeyEvent` **23 上游 / 7 直接 / MEDIUM**（`nativeEvent` 消费点仅 2 处且均兼容：keymodel.ts:459 去重从失效变生效、userinputmodal.tsx:71 退化为其自身）；`detect-changes --scope all` 3 文件 1 符号 1 流程（HandleTerminalKeydown → IsComposingEvent）medium。真机 ⏭ skipped，G7 留 nita。
+- **执行插曲**：① 新用例首版写在 `keyutil.test.ts`（node 环境）报 `KeyboardEvent is not defined`——仓内 DOM 测试约定是文件级 `// @vitest-environment jsdom` pragma + `.dom.test.` 后缀，拆成 `keyutil.dom.test.ts` 后正常；② jsdom `KeyboardEvent` init dict 支持 `isComposing`（只读属性），`keyCode` 用 `Object.defineProperty` 注入 229。
+- **commit**：见 `git log`（fix + 归档/记账系列）。
+- **G7 真机留 nita**：后端提问弹窗（userinputmodal）中文输入法打拼音按 Enter 只上屏候选、不提交回答不关弹窗；合成期 Esc 只取消候选——中心修复后该弹窗行为由 keyutil 正确判定（局部绕过冗余但正确，未删）；其余 React onKeyDown 路径（vdom / waveconfig / keydownWrapper 使用者）合成期 Enter/Esc 不再被 `checkKeyPressed` 误命中。
+- **下轮线索**（看到没做）：
+  1. remaining IME 候选：`markdown.tsx:849`（链接编辑器 Enter/Esc，需挂 Markdown 整组件成本高）、`aiaudit-view.tsx:587`（详情抽屉 window Esc，抽屉内无输入框、价值低）。
+  2. `queue doctor` 两处数据错：`N12/N9` origin `user` 非法枚举（改合法枚举即可，数据一行）；`L-0004` 的规范 `board/docs/specs/token-class-parity.md` 在**引擎仓**（`Primary/projects/loop/board/docs/specs/`）存在，doctor 按消费者根解析才报「文件不存在」——正确修法是引擎侧 `specInjectability` 双根回退（ENGINE_DIR + REPO_ROOT），动引擎仓不在 snorkeling relay 范围，留给引擎侧单独一轮。
+  3. `12-07-inlinetab-dropdown-shrink` / `12-07-overview-add-agent-image-paste` 两个「已修未归档」悬置（第 11-24 轮持续记录）：遇归档窗口顺手收，勿单独开轮。

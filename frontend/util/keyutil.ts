@@ -254,7 +254,12 @@ function adaptFromReactOrNativeKeyEvent(event: React.KeyboardEvent | KeyboardEve
     rtn.code = event.code;
     rtn.key = event.key;
     rtn.location = event.location;
-    (rtn as any).nativeEvent = event;
+    // React 合成事件自身不带 isComposing / keyCode，真原生 KeyboardEvent 在它的 .nativeEvent 上。
+    // 不解包的话 isComposingEvent()/isInputEvent() 在 React 处理器路径上会静默漏看合成期
+    // （第 22 轮 userinputmodal 被迫在本地拆两层绕过的根因）。原生事件没有 .nativeEvent，
+    // `?? event` 落回自身，原生路径（document / xterm / Monaco / Electron）行为零改动。
+    const nativeEvent = (event as any).nativeEvent ?? event;
+    (rtn as any).nativeEvent = nativeEvent;
     (rtn as any).isComposing = isComposingEvent(rtn);
     if (event.type == "keydown" || event.type == "keyup" || event.type == "keypress") {
         rtn.type = event.type;
