@@ -426,3 +426,18 @@
   1. `pkg/aisessions/chat` `TestCodexSecondTurnResumesThread` flaky 竞态（如上，修法明确、判据可机器化：`-count=10` 全绿）。
   2. secretstore **解密路径**同族 panic：`readSecretsFromFile` 在 secrets.enc **存在**时直接 `GetBareRpcClient()`，无 router 的进程在**任意平台**都会 panic（本轮只修了 Linux 缺文件探测路径）；修法与本轮同款守卫，但需要 fake secrets 文件测试夹具。
   3. remaining IME 候选（连续五轮未动）：`markdown.tsx:849`（链接编辑器）、`aiaudit-view.tsx:587`（详情抽屉 window Esc，价值低）；引擎仓 L-0004 + set-origin 动词仍在 `Primary/projects/loop` 不在本 relay 范围。
+
+## 第 30 轮 · 2026-12-17（凌晨）
+
+- **选中项**：`MarkdownLinkEditor`（Markdown 预览链接铅笔弹出的「编辑链接」浮层，`frontend/app/element/markdown.tsx:849`）`onKeyDown` 补 IME 合成守卫——合成期 Enter 把**半成品拼音经 `onSave` 写进 Markdown 文档**（持久化写坏文档）、合成期 Esc 丢弃整个编辑表单。Trellis `12-17-markdown-link-editor-ime-keyguard`，loop `N30-1217-markdown-link-editor-ime-keyguard`（G2 红证门 clear，prove 5/5 绿）。
+- **理由（为什么有把握 + 换面说明）**：第 26 台账 / 27 CI lint / 28–29 Go 测试确定性，连续三轮 CI/测试基建面 → 本轮按换面纪律回产品面；该候选是第 19–25 轮 IME 守卫族里**连续五轮挂账**的最后一处高风险点（写坏磁盘文档 > 输入框抖动），前几轮未做的唯一理由「需挂 Markdown 整组件成本高」——本轮给模块私有组件补一个 `export` 关键字直接挂载（零行为改动）绕开整组件成本；修复面只有一个处理器入口、仓内已有十一个同款守卫先例。
+- **类型**：前端直接改（交互缺陷）。
+- **改动文件**：`frontend/app/element/markdown.tsx`（`MarkdownLinkEditor` `onKeyDown` 入口三口径守卫 6 行 + `export` 关键字）、`frontend/app/element/markdown-link-editor-ime-keyguard.dom.test.tsx`（新契约 8 条：isComposing Enter / keyCode 229 Enter / key="Process" Enter / isComposing Escape / keyCode 229 Escape / 非合成 Enter / 非合成 Escape / wiki 模式 Enter；改前 4 failed | 4 passed，红证 `loop/red/N30-1217-markdown-link-editor-ime-keyguard.txt`）、`loop/items/N30-…md`、`loop/gates/N30-….json`。
+- **验证数字**：prove 5/5 绿——契约 **8 passed**；`frontend/app/element` **785 passed (64 files)**；消费面 `view/preview` + `view/vdom` + `modals` **677 passed (59 files)**；`eslint` **0 errors**（243 存量 warning 与改前一致）；tsc **62 = 基线 62**。GitNexus `impact MarkdownLinkEditor` **CRITICAL**（11 上游 / 1 直接 / 5 模块：Markdown 组件被 Previews/Store 共享——守卫仅合成期早退 + export 关键字零逻辑，785+677 两层回归背书，如实记录不豁免）；`detect-changes --scope all` 2 文件 1 符号 0 流程 **low**。真机 ⏭ skipped，G7 留 nita。
+- **执行插曲**：① `key="Process"` 一项改前天然绿（旧实现 `e.key === "Enter"` 不匹配 "Process"），作为契约保留防止未来重构引入 key 归一化时回退；② 判据先跑成功路径再落笔（第 11/14/17/28 轮教训），prove 首跑即 5/5 绿。
+- **G7 真机留 nita**：Markdown 预览点链接铅笔打开编辑器，中文输入法在「显示文本」/「链接地址」打拼音按 Enter → 只上屏候选、不写链接、浮层不关；合成期 Esc 只取消候选、不丢表单；非合成 Enter（保存）/ Esc（取消）行为不变。
+- **commit**：见 `git log`。
+- **下轮线索**（看到没做）：
+  1. `pkg/aisessions/chat` `TestCodexSecondTurnResumesThread` 竞态（第 29 轮头号线索，换面纪律下本轮让位产品面）：`w.Close()` 后立即 `Prompt`，bridge 观察 EOF 与标记 idle 竞态；修法 = Close 后等待 idle 再 Prompt；判据 `go test ./pkg/aisessions/chat/ -run TestCodexSecondTurnResumesThread -count=10` 全绿。
+  2. `pkg/secretstore` 解密路径同族 panic：secrets.enc 存在时 `readSecretsFromFile` 直接调 `GetBareRpcClient()`，无 router 进程任意平台 panic（第 29 轮只修了 Linux 缺文件探测路径）；需伪造 secrets 文件夹具。
+  3. remaining IME 候选只剩 `aiaudit-view.tsx:587`（详情抽屉 window Esc，抽屉内无输入框、价值低，可判低优先收官）；引擎仓 L-0004 + `set-origin` 动词在 `Primary/projects/loop` 不在本 relay 范围。

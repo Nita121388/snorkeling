@@ -1,0 +1,68 @@
+
+ RUN  v3.2.4 /Users/nita/Primary/projects/snorkeling
+
+ × frontend/app/element/markdown-link-editor-ime-keyguard.dom.test.tsx > MarkdownLinkEditor — IME 合成期 Enter 守卫 > isComposing=true 的 Enter 不提交链接、不 preventDefault 44ms
+   → expected "spy" to not be called at all, but actually been called 1 times[90m
+
+Received: 
+
+[1m  1st spy call:
+
+[22m    Array [
+      "站点",
+      "https://x.dev",
+    ]
+[39m[90m
+
+Number of calls: [1m1[22m
+[39m
+ × frontend/app/element/markdown-link-editor-ime-keyguard.dom.test.tsx > MarkdownLinkEditor — IME 合成期 Enter 守卫 > keyCode=229 的 Enter 不提交链接 4ms
+   → expected "spy" to not be called at all, but actually been called 1 times[90m
+
+Received: 
+
+[1m  1st spy call:
+
+[22m    Array [
+      "站点",
+      "https://x.dev",
+    ]
+[39m[90m
+
+Number of calls: [1m1[22m
+[39m
+ ✓ frontend/app/element/markdown-link-editor-ime-keyguard.dom.test.tsx > MarkdownLinkEditor — IME 合成期 Enter 守卫 > key="Process" 的 Enter 不提交链接 7ms
+ × frontend/app/element/markdown-link-editor-ime-keyguard.dom.test.tsx > MarkdownLinkEditor — IME 合成期 Escape 守卫 > isComposing=true 的 Escape 不取消编辑 3ms
+   → expected "spy" to not be called at all, but actually been called 1 times[90m
+
+Received: 
+
+[1m  1st spy call:
+
+[22m    Array []
+[39m[90m
+
+Number of calls: [1m1[22m
+[39m
+ × frontend/app/element/markdown-link-editor-ime-keyguard.dom.test.tsx > MarkdownLinkEditor — IME 合成期 Escape 守卫 > keyCode=229 的 Escape 不取消编辑 2ms
+   → expected "spy" to not be called at all, but actually been called 1 times[90m
+
+Received: 
+
+[1m  1st spy call:
+
+[22m    Array []
+[39m[90m
+
+Number of calls: [1m1[22m
+[39m
+ ✓ frontend/app/element/markdown-link-editor-ime-keyguard.dom.test.tsx > MarkdownLinkEditor — 非合成路径行为不变 > 非合成 Enter 仍提交一次，label/url 原样传出 3ms
+ ✓ frontend/app/element/markdown-link-editor-ime-keyguard.dom.test.tsx > MarkdownLinkEditor — 非合成路径行为不变 > 非合成 Escape 仍取消一次 2ms
+ ✓ frontend/app/element/markdown-link-editor-ime-keyguard.dom.test.tsx > MarkdownLinkEditor — 非合成路径行为不变 > wiki 模式下非合成 Enter 提交 target（行为不变） 2ms
+
+ Test Files  1 failed (1)
+      Tests  4 failed | 4 passed (8)
+   Start at  01:55:55
+   Duration  2.79s (transform 657ms, setup 17ms, collect 1.54s, tests 67ms, environment 423ms, prepare 54ms)
+
+JUNIT report written to /Users/nita/Primary/projects/snorkeling/test-results.xml

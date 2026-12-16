@@ -790,7 +790,7 @@ type MarkdownLinkEditorProps = {
     onCancel: () => void;
 };
 
-function MarkdownLinkEditor({ anchor, mode, initialLabel, initialUrl, onSave, onCancel }: MarkdownLinkEditorProps) {
+export function MarkdownLinkEditor({ anchor, mode, initialLabel, initialUrl, onSave, onCancel }: MarkdownLinkEditorProps) {
     const { t } = useTranslation("element");
     const wrapRef = useRef<HTMLDivElement>(null);
     const firstInputRef = useRef<HTMLInputElement>(null);
@@ -846,6 +846,12 @@ function MarkdownLinkEditor({ anchor, mode, initialLabel, initialUrl, onSave, on
             onClick={(e) => e.stopPropagation()}
             onDoubleClick={(e) => e.stopPropagation()}
             onKeyDown={(e) => {
+                // IME 合成期守卫（三口径，同 tag-editor / aiaudit-view / search）：
+                // 输入法确认候选的 Enter 不得把半成品拼音写成链接落盘，取消候选的 Esc 不得丢弃表单。
+                const native = e.nativeEvent as KeyboardEvent & { isComposing?: boolean };
+                if (native?.isComposing || e.keyCode === 229 || (e.key as string) === "Process") {
+                    return;
+                }
                 if (e.key === "Escape") {
                     e.stopPropagation();
                     onCancel();
