@@ -437,6 +437,8 @@
 - **执行插曲**：① `key="Process"` 一项改前天然绿（旧实现 `e.key === "Enter"` 不匹配 "Process"），作为契约保留防止未来重构引入 key 归一化时回退；② 判据先跑成功路径再落笔（第 11/14/17/28 轮教训），prove 首跑即 5/5 绿。
 - **G7 真机留 nita**：Markdown 预览点链接铅笔打开编辑器，中文输入法在「显示文本」/「链接地址」打拼音按 Enter → 只上屏候选、不写链接、浮层不关；合成期 Esc 只取消候选、不丢表单；非合成 Enter（保存）/ Esc（取消）行为不变。
 - **commit**：见 `git log`。
+- **commit**：`5ff92dba6`（fix）+ `11db1c553`（archive）+ `8383f5b78`（loop 台账收录），已 push。
+- **CI 复核（run 49867198820，推送后实测）**：本轮改动面全绿——Frontend lint ✓ / i18n gate ✓ / Focused frontend tests ✓ / Main-process (emain) tests ✓；「Go unit tests」步骤唯一失败仍是已知 `TestCodexSecondTurnResumesThread` 竞态（pkg/aisessions/chat）。**另发现新 flaky**：上一 run 49863958637（N29 台账 chore push，零代码变化）`pkg/aisessions` `TestSQLiteIndexInitFastPathAndPragmas` 间歇失败（`sqlite_init_fastpath_test.go:61: expected 5 opens of same DB to run full init exactly once, got 2`），本 run 未复现——全局计数器 `sqliteFullInitCount` 断言窗口疑似被同包其他测试的后台 goroutine（config watcher 等）插入一次 full init，属测试隔离问题，与本轮前端改动无关，记入下轮线索。
 - **下轮线索**（看到没做）：
   1. `pkg/aisessions/chat` `TestCodexSecondTurnResumesThread` 竞态（第 29 轮头号线索，换面纪律下本轮让位产品面）：`w.Close()` 后立即 `Prompt`，bridge 观察 EOF 与标记 idle 竞态；修法 = Close 后等待 idle 再 Prompt；判据 `go test ./pkg/aisessions/chat/ -run TestCodexSecondTurnResumesThread -count=10` 全绿。
   2. `pkg/secretstore` 解密路径同族 panic：secrets.enc 存在时 `readSecretsFromFile` 直接调 `GetBareRpcClient()`，无 router 进程任意平台 panic（第 29 轮只修了 Linux 缺文件探测路径）；需伪造 secrets 文件夹具。
