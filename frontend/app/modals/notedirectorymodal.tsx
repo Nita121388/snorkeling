@@ -100,6 +100,13 @@ function NoteDirectoryModal({ blockId, initialDir }: NoteDirectoryModalProps) {
                         setError("");
                     }}
                     onKeyDown={(event) => {
+                        // IME 合成期守卫（三口径，同 tag-editor / commontext-compose-modal / overview-new-tab-modal）：
+                        // 输入法确认候选的 Enter 会被当成「保存目录」把半成品拼音写进持久化设置 note:dir
+                        // （有 blockId 时还写 block meta）——留给输入法完成上屏。
+                        const native = event.nativeEvent as KeyboardEvent & { isComposing?: boolean };
+                        if (native?.isComposing || event.keyCode === 229 || (event.key as string) === "Process") {
+                            return;
+                        }
                         if (event.key === "Enter") {
                             saveDirectory();
                         }

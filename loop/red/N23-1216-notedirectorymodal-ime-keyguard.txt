@@ -1,0 +1,103 @@
+
+ RUN  v3.2.4 E:/code/snorkeling
+
+ × frontend/app/modals/notedirectorymodal.dom.test.tsx > NoteDirectoryModal IME 合成守卫 > 合成期 Enter（isComposing=true）不保存目录、不关弹窗 318ms
+   → expected "spy" to not be called at all, but actually been called 1 times
+
+Received: 
+
+  1st spy call:
+
+    Array [
+      Object {},
+      Object {
+        "note:dir": "~/notes",
+      },
+    ]
+
+
+Number of calls: 1
+
+ × frontend/app/modals/notedirectorymodal.dom.test.tsx > NoteDirectoryModal IME 合成守卫 > 合成期 Enter（keyCode=229）不保存目录 41ms
+   → expected "spy" to not be called at all, but actually been called 1 times
+
+Received: 
+
+  1st spy call:
+
+    Array [
+      Object {},
+      Object {
+        "note:dir": "~/notes",
+      },
+    ]
+
+
+Number of calls: 1
+
+ ✓ frontend/app/modals/notedirectorymodal.dom.test.tsx > NoteDirectoryModal IME 合成守卫 > 合成期 Enter（key="Process"）不保存目录 21ms
+ ✓ frontend/app/modals/notedirectorymodal.dom.test.tsx > NoteDirectoryModal IME 合成守卫 > 非合成 Enter 仍保存一次（note:dir 写入 + 关弹窗，行为不变） 34ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  frontend/app/modals/notedirectorymodal.dom.test.tsx > NoteDirectoryModal IME 合成守卫 > 合成期 Enter（isComposing=true）不保存目录、不关弹窗
+AssertionError: expected "spy" to not be called at all, but actually been called 1 times
+
+Received: 
+
+  1st spy call:
+
+    Array [
+      Object {},
+      Object {
+        "note:dir": "~/notes",
+      },
+    ]
+
+
+Number of calls: 1
+
+ ❯ frontend/app/modals/notedirectorymodal.dom.test.tsx:90:33
+     88|             await Promise.resolve();
+     89|         });
+     90|         expect(h.setConfig).not.toHaveBeenCalled();
+       |                                 ^
+     91|         expect(h.popModal).not.toHaveBeenCalled();
+     92|     });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  frontend/app/modals/notedirectorymodal.dom.test.tsx > NoteDirectoryModal IME 合成守卫 > 合成期 Enter（keyCode=229）不保存目录
+AssertionError: expected "spy" to not be called at all, but actually been called 1 times
+
+Received: 
+
+  1st spy call:
+
+    Array [
+      Object {},
+      Object {
+        "note:dir": "~/notes",
+      },
+    ]
+
+
+Number of calls: 1
+
+ ❯ frontend/app/modals/notedirectorymodal.dom.test.tsx:100:33
+     98|             await Promise.resolve();
+     99|         });
+    100|         expect(h.setConfig).not.toHaveBeenCalled();
+       |                                 ^
+    101|     });
+    102| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 2 passed (4)
+   Start at  14:55:57
+   Duration  17.53s (transform 1.52s, setup 69ms, collect 2.67s, tests 418ms, environment 5.45s, prepare 1.10s)
+
+JUNIT report written to E:/code/snorkeling/test-results.xml

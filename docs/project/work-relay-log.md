@@ -328,3 +328,13 @@
 - **执行插曲**：首版只写 `keyutil.isComposingEvent(waveEvent)` → 合成期 `isComposing=true` 用例仍红（keyCode=229 过）——定位到 React 合成事件嵌套层级，改两层检查后 5/5 绿。该 keyutil 层盲区记入线索。
 - **G7 真机留 nita**：后端提问弹窗中文输入法打拼音按 Enter → 只上屏候选、不提交回答、不关弹窗；合成期 Esc 只取消候选、不发取消响应；非合成 Enter（提交）/ Esc（取消：Canceled by the user）行为不变。
 - **下轮线索**（看到没做）：① `keyutil.adaptFromReactOrNativeKeyEvent`（React 处理器路径）把 `nativeEvent` 记成合成事件本身 → `isComposingEvent/isInputEvent` 漏看真原生 `isComposing`；动 keyutil 影响全仓键盘分发，需单独评估 impact（本轮仅在 userinputmodal 局部绕过）；② remaining IME 候选：`notedirectorymodal.tsx:103`、`markdown.tsx:849`（链接编辑器）、`tab.tsx:179`（Tab 重命名 contenteditable）；③ `queue doctor` 两处数据错（origin 枚举 ×2 + L-0004 文件缺失）。
+
+## 第 23 轮 · 2026-12-16（白天 · 下午）
+
+- **选中项**：`NoteDirectoryModal`（备注目录设置弹窗）目录输入框 `onKeyDown` 补 IME 合成守卫——合成期 Enter 会把半成品拼音当目录写入持久化设置 `note:dir`（有 blockId 时还写 block meta）。Trellis `12-16-notedirectorymodal-ime-keyguard`，loop `N23-1216-notedirectorymodal-ime-keyguard`（G2 红证门 clear，prove 3/3 绿）。
+- **理由**：同族审计清单里的一块；后果是**写进持久化设置**（比输入框抖动严重），且修复面只有一个处理器入口。
+- **类型**：前端直接改（交互缺陷）。
+- **改动文件**：`frontend/app/modals/notedirectorymodal.tsx`（Input `onKeyDown` 入口三口径守卫）、`frontend/app/modals/notedirectorymodal.dom.test.tsx`（新契约 4 条，改前 2 failed | 2 passed，红证 `loop/red/N23-1216-notedirectorymodal-ime-keyguard.txt`）。
+- **验证数字**：prove 3/3 绿——契约 **4 passed**；`frontend/app/modals` **132 passed (17 files)**；`eslint` PROVE_ESLINT_OK；tsc **62 = 基线 62**；GitNexus `detect-changes` 1 文件 1 符号 low。真机 ⏭ skipped，G7 留 nita。
+- **G7 真机留 nita**：中文输入法在「备注目录」弹窗输入框打拼音按 Enter → 只上屏候选、不保存、弹窗不关；非合成 Enter 仍保存为 `note:dir`。
+- **下轮线索**（看到没做）：① remaining IME 候选：`markdown.tsx:849`（链接编辑器 Enter/Esc）、`tab.tsx:179`（Tab 重命名 contenteditable Enter/Esc）、`aiaudit-view.tsx:587`（详情抽屉 window Esc）；② `keyutil.adaptFromReactOrNativeKeyEvent` 对 React 合成事件的 `nativeEvent` 嵌套盲区（第 22 轮记录，动它影响全仓键盘分发）；③ `queue doctor` 两处数据错（origin 枚举 ×2 + L-0004 文件缺失）。
