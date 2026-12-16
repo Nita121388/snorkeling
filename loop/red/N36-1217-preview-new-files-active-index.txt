@@ -1,0 +1,96 @@
+(node:8363) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+ RUN  v3.2.4 /Users/nita/Primary/projects/snorkeling
+
+(node:8369) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ × frontend/app/view/preview/preview-new-files-active-index.dom.test.tsx > Files 路径搜索 — 高亮索引与过滤结果解耦 > ArrowDown 到末行后改词缩小列表：Enter 打开过滤结果首行而非静默无响应 100ms
+   → expected "spy" to be called 1 times, but got 0 times
+ × frontend/app/view/preview/preview-new-files-active-index.dom.test.tsx > Files 路径搜索 — 高亮索引与过滤结果解耦 > 改词后 activeIndex 仍落在范围内：Enter 也不得沿用旧索引打开错行 25ms
+   → expected { path: '/home/u/proj-two', …(1) } to match object { path: '/home/u/proj-one' }
+(1 matching property omitted from actual)
+ × frontend/app/view/preview/preview-new-files-active-index.dom.test.tsx > Files 路径搜索 — 高亮索引与过滤结果解耦 > 行集合因外部数据收缩（usageEntries 变少）：越界 activeIndex 不让 Enter 静默失效 24ms
+   → expected "spy" to be called 1 times, but got 0 times
+ ✓ frontend/app/view/preview/preview-new-files-active-index.dom.test.tsx > Files 路径搜索 — 高亮索引与过滤结果解耦 > 基线不变：只按 ↑↓ 不改词，Enter 仍打开当前高亮行 17ms
+ × frontend/app/view/preview/preview-new-files-active-index.dom.test.tsx > Files 路径搜索 — 高亮索引与过滤结果解耦 > 改词后 ↑↓ 在新列表内从头起算，Enter 打开新列表首行 19ms
+   → expected { path: '/home/u/proj-three', …(1) } to match object { path: '/home/u/proj-one' }
+(1 matching property omitted from actual)
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  frontend/app/view/preview/preview-new-files-active-index.dom.test.tsx > Files 路径搜索 — 高亮索引与过滤结果解耦 > ArrowDown 到末行后改词缩小列表：Enter 打开过滤结果首行而非静默无响应
+AssertionError: expected "spy" to be called 1 times, but got 0 times
+ ❯ frontend/app/view/preview/preview-new-files-active-index.dom.test.tsx:121:26
+    119|         await type("proj"); // 过滤后剩 3 行，activeIndex=4 越界
+    120|         await press("Enter");
+    121|         expect(onSelect).toHaveBeenCalledTimes(1);
+       |                          ^
+    122|         expect(onSelect.mock.calls[0][0]).toMatchObject({ path: "/home…
+    123|     });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  frontend/app/view/preview/preview-new-files-active-index.dom.test.tsx > Files 路径搜索 — 高亮索引与过滤结果解耦 > 改词后 activeIndex 仍落在范围内：Enter 也不得沿用旧索引打开错行
+AssertionError: expected { path: '/home/u/proj-two', …(1) } to match object { path: '/home/u/proj-one' }
+(1 matching property omitted from actual)
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[2m  {[22m
+[32m-   "path": "/home/u/proj-one",[39m
+[31m+   "path": "/home/u/proj-two",[39m
+[2m  }[22m
+
+ ❯ frontend/app/view/preview/preview-new-files-active-index.dom.test.tsx:132:43
+    130|         await press("Enter");
+    131|         expect(onSelect).toHaveBeenCalledTimes(1);
+    132|         expect(onSelect.mock.calls[0][0]).toMatchObject({ path: "/home…
+       |                                           ^
+    133|     });
+    134| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  frontend/app/view/preview/preview-new-files-active-index.dom.test.tsx > Files 路径搜索 — 高亮索引与过滤结果解耦 > 行集合因外部数据收缩（usageEntries 变少）：越界 activeIndex 不让 Enter 静默失效
+AssertionError: expected "spy" to be called 1 times, but got 0 times
+ ❯ frontend/app/view/preview/preview-new-files-active-index.dom.test.tsx:144:26
+    142|         renderWindow([]); // usage 清空 → 3 行
+    143|         await press("Enter");
+    144|         expect(onSelect).toHaveBeenCalledTimes(1);
+       |                          ^
+    145|         expect(onSelect.mock.calls[0][0]).toMatchObject({ path: "/home…
+    146|     });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  frontend/app/view/preview/preview-new-files-active-index.dom.test.tsx > Files 路径搜索 — 高亮索引与过滤结果解耦 > 改词后 ↑↓ 在新列表内从头起算，Enter 打开新列表首行
+AssertionError: expected { path: '/home/u/proj-three', …(1) } to match object { path: '/home/u/proj-one' }
+(1 matching property omitted from actual)
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[2m  {[22m
+[32m-   "path": "/home/u/proj-one",[39m
+[31m+   "path": "/home/u/proj-three",[39m
+[2m  }[22m
+
+ ❯ frontend/app/view/preview/preview-new-files-active-index.dom.test.tsx:166:43
+    164|         await press("Enter");
+    165|         expect(onSelect).toHaveBeenCalledTimes(1);
+    166|         expect(onSelect.mock.calls[0][0]).toMatchObject({ path: "/home…
+       |                                           ^
+    167|     });
+    168| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  4 failed | 1 passed (5)
+   Start at  05:01:22
+   Duration  1.45s (transform 103ms, setup 15ms, collect 190ms, tests 186ms, environment 300ms, prepare 43ms)
+
+JUNIT report written to /Users/nita/Primary/projects/snorkeling/test-results.xml

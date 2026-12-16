@@ -521,3 +521,18 @@
   2. `ChangeConnectionBlockModal` 在 jsdom 挂载同步死循环（第 34 轮发现）：若要 DOM 级契约先解决 RPC/jotai 挂载环境（工厂级契约已保底）；`aiaudit-view.tsx:587` 已判 IME 族收官不另开轮。
   3. 引擎仓 L-0004 + `set-origin` 动词仍在 `Primary/projects/loop` 不在本 relay 范围。
 - **CI 复核（run 49900469588，推送后实测）**：整 run ✓ **全绿**——Lint + Tests ✓ 2m9s（「Go unit tests」步骤 `ok github.com/wavetermdev/waveterm/pkg/secretstore 0.011s`，无 build tag 新契约在 CI Linux 同样运行通过，`go test ./...` 0 FAIL）、emain tests (Windows) ✓ 1m38s。
+
+## 第 36 轮 · 2026-12-17（凌晨）
+
+- **选中项**：`NewFilesFloatingWindow`（Files 面板路径搜索浮窗，`frontend/app/view/preview/preview-new-files.tsx`）高亮索引 `activeIndex` 与派生行列表脱钩——① ↑↓ 到末行后改词把列表缩小：`rows[activeIndex]` 为 undefined → `if (row != null)` 跳过，**Enter 静默无响应**且高亮消失；② 旧索引仍在范围内时改词后高亮停在旧行序，**Enter 打开错行**（第三顺位而非首条）；③ `pinnedDirs`/`usageEntries` props 变少时同样越界。仓内同款 `suggestion.tsx` 在 `onChange` 里 `setSelectedIndex(0)`，本面板漏配。Trellis `12-17-preview-new-files-active-index-reset`，loop `N36-1217-preview-new-files-active-index`（G2 红证门 clear，prove 4/4 绿）。
+- **理由（为什么有把握 + 换面说明）**：第 35 轮 Go 产品健壮性面，本轮按纪律回前端交互面；① 先按第 35 轮头号线索做了裸 `GetBareRpcClient()` 同族**盘点**——结论「无真实可达暴露」（agentcontrol 三处已有 WshRouter 守卫、blocklogger/wcore/jobcontroller/shellexec/web 全在 wavesrv 进程内、DefaultRouter 恒非 nil），不值得开轮，如实记录；② 本缺陷红证先行：新契约 5 条改前 **4 failed | 1 passed**（基线用例改前即绿，证明契约只锁新行为不误伤旧行为）；③ 修法 6 行 effect、非变化路径零改动（deps `[query, rows.length]` 不含 activeIndex），有 `suggestion.tsx` 正确口径作先例。
+- **类型**：前端直接改（交互缺陷）。
+- **改动文件**：`frontend/app/view/preview/preview-new-files.tsx`（新增 activeIndex 回落 effect 6 行 + 注释）、`frontend/app/view/preview/preview-new-files-active-index.dom.test.tsx`（新契约 5 条：越界 Enter 静默 / 旧索引错行 / 外部收缩越界 / 基线 ↑↓+Enter 不变 / 改词后 ↑↓ 从头起算）、`loop/items/N36-….md`、`loop/gates/N36-….json`、`loop/red/N36-….txt`、`.trellis/tasks/archive/2026-12/12-17-preview-new-files-active-index-reset/**`、HANDOFF.md、本日志。
+- **验证数字**：prove 4/4 绿——契约 **5 passed (5)**；消费面 `frontend/app/view/preview` **558 passed (558, 44 files)**（与第 34 轮 IME 契约联跑 13 passed）；`eslint frontend` **0 errors**（243 存量 warning 与基线一致）；tsc **62 = 基线 62**。GitNexus `impact NewFilesFloatingWindow` **HIGH**（WidgetsScenario → WidgetsPreview 消费链，与第 34 轮同评；改动只动高亮索引生命周期，558 用例背书，如实记录不豁免）；`detect-changes --scope all` 2 文件 3 符号 0 流程 **low**。真机 ⏭ skipped（jsdom 契约已覆盖键盘逻辑），G7 留 nita。
+- **执行插曲**：① `task.py create` 现在强制 `--description`（空描述拒绝归档的闸门），首跑被拒后补写；② 判据数字先跑成功路径再落笔（558 为改后实测）。
+- **G7 真机留 nita**：Files widget /「＋」菜单打开路径搜索浮窗 → ArrowDown 浏览几行后继续打字过滤 → Enter 应打开过滤结果首行（不再无反应/打开错行）；只按 ↑↓ 不改词时 Enter 打开高亮行照旧。
+- **commit**：见 `git log`。
+- **下轮线索**（看到没做）：
+  1. 同族「高亮索引与派生列表脱钩」可继续盘点：`conntypeahead.tsx`（连接 typeahead 已守卫 IME，但其高亮索引在改词时是否重置未核）、`suggestion.tsx` 之外的其他 typeahead（agent-emoji-picker 等）；`preview-new-files` 的 `activeIndex` 在 usage/pinned **增长**时也会回落到 -1（本修法接受，视觉上仅少一个高亮）。
+  2. `ChangeConnectionBlockModal` jsdom 挂载死循环仍在（第 34 轮发现）；引擎仓 L-0004 + set-origin 动词仍在 `Primary/projects/loop` 不在本 relay 范围。
+  3. 全前端 vitest 基线 **421 files / 4546 tests 全绿**（本轮全量跑过，无存量红）；第 35 轮头号线索「裸 GetBareRpcClient 同族」已盘点为无真实可达暴露，线索作废。

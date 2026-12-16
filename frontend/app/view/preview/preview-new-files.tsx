@@ -98,6 +98,14 @@ const NewFilesFloatingWindow = memo(function NewFilesFloatingWindow({
         setActiveIndex(-1);
     }, [isOpen]);
 
+    // 行集合（改词过滤 / pinned、usage 数据变化）变化后 activeIndex 会与 rows 脱钩：越界时
+    // Enter 取 rows[activeIndex] 得 undefined → 静默无响应；未越界时高亮停在旧行序上，Enter
+    // 打开与输入词无关的旧行。回落到 -1（无显式高亮），Enter 分支自然落回 rows[0]，
+    // 与 suggestion.tsx 改词时 setSelectedIndex(0) 的口径一致。只按 ↑↓ 不改词的路径不受影响。
+    useEffect(() => {
+        setActiveIndex(-1);
+    }, [query, rows.length]);
+
     useEffect(() => {
         if (!isOpen) return;
         const handle = window.setTimeout(() => inputRef.current?.focus(), 0);
