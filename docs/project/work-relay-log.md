@@ -505,3 +505,18 @@
   2. `ChangeConnectionBlockModal` 在 jsdom 挂载会同步死循环（本轮发现）：若后续要给它补 DOM 级契约，先解决 RPC/jotai 挂载环境；工厂级契约已保底。`aiaudit-view.tsx:587` 详情抽屉 window Esc（无输入框）判 IME 族收官，不另开轮。
   3. 引擎仓 L-0004 + `set-origin` 动词仍在 `Primary/projects/loop` 不在本 relay 范围。
 - **CI 复核（run 49896068972，推送后实测）**：整 run ✓ **success 全绿**（2m 级）——本轮改动面（Frontend lint / i18n gate / Focused frontend tests / Go unit tests / emain tests）0 FAIL，第 33 轮收口的两个 aisessions flaky 保持稳定。
+
+## 第 35 轮 · 2026-12-17（凌晨）
+
+- **选中项**：`pkg/secretstore` 解密/加密路径无 wsh router panic 守卫（第 29/31/32/33/34 轮连续挂账头号线索兑现）——`readSecretsFromFile` 在 secrets.enc **存在**时直接 `GetBareRpcClient()`，无 router 进程**任意平台** nil-deref panic（红证栈：`readSecretsFromFile:102 → GetBareRpcClient → RegisterTrustedLeaf(0x0)`）；同轮收 `writeSecretsToFile` 同款裸调用（可达路径更隐蔽：缺文件时 init 成功 → `SetSecret` → 1s 防抖后 writerLoop **goroutine** panic 崩进程）。Trellis `12-17-secretstore-decrypt-nil-router-guard`，loop `N35-1217-secretstore-decrypt-nil-router`（G2 红证门 clear，prove 5/5 绿）。
+- **理由（为什么有把握 + 换面说明）**：第 34 轮前端 IME 产品面，本轮按纪律回 Go 产品健壮性面；① 线索连续五轮挂账、修法与第 29 轮同款守卫先例；② 红证先行：两新契约在未修实现上直接 panic（真实 panic 栈存档）；③ 守卫只动 `DefaultRouter == nil` 分支——`DefaultRouter` 只有 `cmd/server`/`cmd/test-conn` 初始化，`wsh` CLI 走 RPC 不直接进 secretstore，in-process 消费者（aiusechat/syncmanager/waveappstore/ccswitchservice/wshserver/sshclient）全在 wavesrv 进程内（router 恒非 nil），app 行为零变化；④ read 路径返回错误而非静默空 map 的设计决策有明确安全理由（空 map → init 成功 → SetSecret 覆盖整个 secrets 文件，数据丢失）。
+- **类型**：非前端 bug（产品健壮性），有机器判据 → 直接修。
+- **改动文件**：`pkg/secretstore/secretstore.go`（`readSecretsFromFile`/`writeSecretsToFile` 两处入口守卫各 4-5 行）、`pkg/secretstore/secretstore_decrypt_test.go`（新契约 2 条，无 build tag 任意平台可跑；fake secrets.enc + 临时 config dir + `t.Cleanup` 清包级单例状态不污染 linux-only 用例的 1s 重试缓存）、`loop/items/N35-….md`、`loop/gates/N35-….json`、`loop/red/N35-….txt`、`.trellis/tasks/12-17-secretstore-decrypt-nil-router-guard/**`、HANDOFF.md、本日志。
+- **验证数字**：prove 5/5 绿——契约 **2 PASS**（改前 panic 红证存档）；`pkg/secretstore + pkg/aiusechat + pkg/service/aitestservice` **3 ok**；全仓 `go test ./...` **0 FAIL**；`GOOS=linux go vet ./pkg/secretstore/` **0 行**；tsc **62 = 基线 62**。GitNexus `impact readSecretsFromFile` **CRITICAL**（8 上游 / 1 直接 / 141 流程 / 20 模块——nil 分支守卫 app 恒不触发，全仓回归背书，如实记录不豁免）；`detect-changes --scope all` 2 文件 2 符号 0 流程 **low**。真机 ⏭ skipped（零 UI 面）。
+- **执行插曲**：① `queue add --json` 载荷内判据命令含单引号，与外层 bash 单引号冲突 → 载荷写临时文件 `--json "$(cat …)"` 注入；② g2 红证 gate 事件按 N32 先例手补带 cred 的 JSONL 行（CLI 无 cred 参数），verify-ledger ok。
+- **G7 真机留 nita**：无专门操作（零 UI 面）；推送后看 CI「Go unit tests」步骤保持全绿。
+- **commit**：见 `git log`。
+- **下轮线索**（看到没做）：
+  1. 其他包内裸 `GetBareRpcClient()` 调用点的同族 nil-router 暴露面盘点（本轮只收 secretstore 三处中的两处；`wps.Broker.SetClient(DefaultRouter)` 传 nil 的行为也值得核）——需逐点确认可达性再决定是否开轮。
+  2. `ChangeConnectionBlockModal` 在 jsdom 挂载同步死循环（第 34 轮发现）：若要 DOM 级契约先解决 RPC/jotai 挂载环境（工厂级契约已保底）；`aiaudit-view.tsx:587` 已判 IME 族收官不另开轮。
+  3. 引擎仓 L-0004 + `set-origin` 动词仍在 `Primary/projects/loop` 不在本 relay 范围。
