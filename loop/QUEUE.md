@@ -2,7 +2,7 @@
 
 # QUEUE
 
-> 生成于 2026-12-16T04:58:58Z · 真相源 `loop/queue.json`（人/看板经 `bin/queue.mjs` 写）
+> 生成于 2026-12-16T05:52:00Z · 真相源 `loop/queue.json`（人/看板经 `bin/queue.mjs` 写）
 
 | 包 | 优先级 | 类型 | 门 | 门状态 | 运行 | 说明 |
 |---|---|---|---|---|---|---|
@@ -65,7 +65,9 @@
 | `N15-1216-tag-editor-ime-enter-guard` | P1 | bug | 1/1 | clear | green | Tag 属性编辑器 Enter 补 IME 合成守卫（中文输入法确认候选不再误建标签） |
 | `N17c-1216-ime-compose-modal-keyguard` | P1 | bug | 1/1 | clear | green | IME 合成期弹窗不抢键：Overview 新建 Tab 弹窗 Enter 不误建 Tab + Modal 壳 Esc 不误关弹窗（isComposing/keyCode 229/Process 三口径） |
 | `N18b-1216-editable-title-ime-keyguard` | P1 | bug | 1/1 | clear | green | EditableTitle 标题内联编辑补 IME 合成守卫（合成期 Enter 不提交标题 / Escape 不放弃草稿） |
+| `N19b-1216-search-ime-keyguard` | P1 | bug | 1/1 | clear | green | Search 面板查找/替换输入框补 IME 合成守卫（合成期 Enter 不误跳结果/误替换、Esc 不误关面板） |
 | `N2-1216-modal-nested-shell-order` | P1 | bug | 1/1 | clear | green | Modal 嵌套弹窗 Esc 栈顺序：渲染序仲裁（修详情弹窗内嵌批注编辑器 Esc 失效/越级） |
+| `N20-1216-session-note-ime-escape` | P1 | bug | 1/1 | clear | green | SessionNoteSection 备注 textarea Escape 补 IME 合成守卫（合成期取消候选不再退出备注编辑） |
 | `N8c-1216-block-header-tooltip-i18n` | P1 | bug | 1/1 | clear | green | Block 头部图标按钮 tooltip i18n 化（9 处硬编码英文，zh 界面弹英文 tooltip） |
 | `F-1107-commontext-sync-meta` | P1 | feature | 0/3 | blocked:g1 | idle | 需求（G1）：unsigned |
 | `F-1109-commontext-sync-watermark` | P1 | arch | 3/4 | blocked:g6 | green | 方案（G6）：expired |

@@ -2,7 +2,7 @@
 
 # LEDGER 视图
 
-> 生成于 2026-12-16T04:58:59Z · 源：LEDGER-2026-11.jsonl, LEDGER-2026-12.jsonl
+> 生成于 2026-12-16T05:52:01Z · 源：LEDGER-2026-11.jsonl, LEDGER-2026-12.jsonl
 
 ## 进行中
 
@@ -77,6 +77,8 @@
 | N16-1216-inline-rename-ime-enter-guard | green | - | - | 2026-12-15T22:17:29Z |
 | N18b-1216-editable-title-ime-keyguard | green | - | - | 2026-12-16T04:32:21Z |
 | N17c-1216-ime-compose-modal-keyguard | green | - | - | 2026-12-16T04:57:41Z |
+| N20-1216-session-note-ime-escape | green | - | - | 2026-12-16T05:45:16Z |
+| N19b-1216-search-ime-keyguard | green | - | - | 2026-12-16T05:51:16Z |
 
 ## 近 14 天已发布
 
