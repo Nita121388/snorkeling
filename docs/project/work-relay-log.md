@@ -536,3 +536,9 @@
   1. 同族「高亮索引与派生列表脱钩」可继续盘点：`conntypeahead.tsx`（连接 typeahead 已守卫 IME，但其高亮索引在改词时是否重置未核）、`suggestion.tsx` 之外的其他 typeahead（agent-emoji-picker 等）；`preview-new-files` 的 `activeIndex` 在 usage/pinned **增长**时也会回落到 -1（本修法接受，视觉上仅少一个高亮）。
   2. `ChangeConnectionBlockModal` jsdom 挂载死循环仍在（第 34 轮发现）；引擎仓 L-0004 + set-origin 动词仍在 `Primary/projects/loop` 不在本 relay 范围。
   3. 全前端 vitest 基线 **421 files / 4546 tests 全绿**（本轮全量跑过，无存量红）；第 35 轮头号线索「裸 GetBareRpcClient 同族」已盘点为无真实可达暴露，线索作废。
+- **新 CI flaky（推送后实测发现）**：第 35 轮台账 chore push 的 run **49901419741**（零代码变化，晚于全绿的 49900469588）在「Go unit tests」步骤失败——`pkg/agentrun` `TestAgentRun_CrashErrorAndLogsAfterClose`（agentrun_test.go:759）：`TurnFailed error must carry the crash + stderr, got "agent process exited"`（缺 `AGENTRUN_CRASH_MARKER`）。本机复现失败：单跑 ×3、`-count=15` 全绿——疑 CI Linux 慢机上 helper 子进程 `os.Exit(3)` 与 stderr 管道排干的竞态（marker 写在 exit 前一瞬），与第 31/33 轮竞态/隔离家族同类，留下一轮（判据方向：改前在 CI 复现率或本地负载复现，修法方向：错误信息组装前等 stderr 排干）。
+- **CI 复核（run 49905361790，本 fix commit，推送后实测）**：待 run 完成——见 HANDOFF 补记（若「Go unit tests」步骤再红且仅 agentrun 一项，即上述新 flaky，与本轮前端改动无关）。
+
+### CI 复核补记（run 49905361790，实测）
+
+整 run ✓ **全绿**（2m42s）——Lint + Tests（含「Go unit tests」步骤 0 FAIL，新 flaky agentrun 未复现）/ emain tests (Windows) 全部 ✓，本轮改动面（Frontend lint / i18n gate / Focused frontend tests，含新契约 5 条）零回归。
