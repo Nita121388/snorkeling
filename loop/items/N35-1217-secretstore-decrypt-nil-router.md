@@ -49,4 +49,4 @@ createdAt: "2026-12-16T20:36:31Z"
 - 新契约：`pkg/secretstore/secretstore_decrypt_test.go`（2 条，无 build tag、任意平台可跑：fake secrets.enc + 临时 config dir + `DefaultRouter == nil` → GetSecret 返回含 "router" 的错误且 exists=false；writeSecretsToFile 直接调用返回含 "router" 的错误。测试收尾 `t.Cleanup(resetSecretStoreState)` 清包级单例状态，避免污染 linux-only 用例的 1s 重试缓存）。
 - prove 5/5 绿：契约 **2 PASS** / `pkg/secretstore + pkg/aiusechat + pkg/service/aitestservice` **3 ok** / 全仓 `go test ./...` **0 FAIL** / `GOOS=linux go vet` **0 行** / tsc **62 = 基线 62**。
 - GitNexus `impact readSecretsFromFile` **CRITICAL**（8 上游 / 1 直接 / 141 流程 / 20 模块，`set-origin` 类扩散面）——守卫只动 `DefaultRouter == nil` 分支（app 进程恒非 nil，行为零变化；无 router 进程 panic → 返回错误，严格改善），全仓 go test 回归背书，如实记录不豁免。
-- 真机 ⏭ skipped（零 UI 面），G7 留 nita：真机观察无需专门操作；推送后看 CI Go 步骤保持全绿。
+- 真机 ⏭ skipped（零 UI 面），G7 留 nita：真机观察无需专门操作；CI run 49900469588 全绿（Linux 侧 pkg/secretstore ok 0.011s）。

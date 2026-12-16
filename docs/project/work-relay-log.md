@@ -520,3 +520,4 @@
   1. 其他包内裸 `GetBareRpcClient()` 调用点的同族 nil-router 暴露面盘点（本轮只收 secretstore 三处中的两处；`wps.Broker.SetClient(DefaultRouter)` 传 nil 的行为也值得核）——需逐点确认可达性再决定是否开轮。
   2. `ChangeConnectionBlockModal` 在 jsdom 挂载同步死循环（第 34 轮发现）：若要 DOM 级契约先解决 RPC/jotai 挂载环境（工厂级契约已保底）；`aiaudit-view.tsx:587` 已判 IME 族收官不另开轮。
   3. 引擎仓 L-0004 + `set-origin` 动词仍在 `Primary/projects/loop` 不在本 relay 范围。
+- **CI 复核（run 49900469588，推送后实测）**：整 run ✓ **全绿**——Lint + Tests ✓ 2m9s（「Go unit tests」步骤 `ok github.com/wavetermdev/waveterm/pkg/secretstore 0.011s`，无 build tag 新契约在 CI Linux 同样运行通过，`go test ./...` 0 FAIL）、emain tests (Windows) ✓ 1m38s。
