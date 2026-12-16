@@ -162,6 +162,16 @@ type autoTitleQueue struct {
 	sqlitePath    string
 	publish       func(SessionSummary)
 	publishStatus func(GenerationStatusEvent)
+
+	// stop/stopOnce/wg/stopped give the pool a lifecycle end. Production never
+	// calls shutdown (the queue lives for the process lifetime), but tests must
+	// be able to drain it: otherwise workers keep writing the test's TempDir
+	// after cleanup ("directory not empty") and late retry timers keep opening
+	// SQLite, polluting the package-wide sqliteFullInitCount for later tests.
+	stop     chan struct{}
+	stopOnce sync.Once
+	wg       sync.WaitGroup
+	stopped  bool // guarded by mu
 }
 
 // autoTitleWorkers is a package-level registry keyed by index path so that the
@@ -291,6 +301,12 @@ func (q *autoTitleQueue) push(job genJob) {
 	}
 	pk := genJobPendingKey(job)
 	q.mu.Lock()
+	if q.stopped {
+		// A late retry timer fired after shutdown: keep it in memory only so no
+		// worker wakes up to touch the (already deleted) test TempDir.
+		q.mu.Unlock()
+		return
+	}
 	if _, exists := q.pending[pk]; !exists {
 		q.pending[pk] = job
 		q.order = append(q.order, pk)
@@ -319,17 +335,50 @@ func (q *autoTitleQueue) startWorkers(count int) {
 	if count < 1 {
 		count = 1
 	}
+	if q.stop == nil {
+		q.stop = make(chan struct{})
+	}
 	for i := 0; i < count; i++ {
+		q.wg.Add(1)
 		go q.worker()
 	}
 }
 
+// shutdown stops the pool and waits for any in-flight job (plus its trailing
+// pacing sleep) to finish. Only tests call this; it exists so a test that boots
+// a pool on a t.TempDir can guarantee no worker is still writing that directory
+// when the test ends, and so late retry timers cannot re-enter a live pool.
+func (q *autoTitleQueue) shutdown() {
+	if q.stop == nil {
+		return
+	}
+	q.stopOnce.Do(func() {
+		close(q.stop)
+		q.mu.Lock()
+		q.stopped = true
+		q.mu.Unlock()
+	})
+	q.wg.Wait()
+}
+
 func (q *autoTitleQueue) worker() {
+	defer q.wg.Done()
 	for {
+		// Check the stop channel before starting new work so shutdown does not
+		// have to wait for another job to be picked up.
+		select {
+		case <-q.stop:
+			return
+		default:
+		}
 		job, ok := q.pop()
 		if !ok {
-			<-q.wake
-			continue
+			select {
+			case <-q.wake:
+				continue
+			case <-q.stop:
+				return
+			}
 		}
 		q.runOne(job)
 		// Automatic jobs are paced to avoid burning quota during scans; manual

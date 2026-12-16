@@ -165,6 +165,11 @@ func TestQueueStartsBoundedPool(t *testing.T) {
 		SQLitePath: filepath.Join(dir, "index-v2.sqlite"),
 	})
 	q := manager.autoTitleWorker()
+	// Drain the pool before the test's TempDir cleanup: workers otherwise keep
+	// writing the SQLite index after cleanup ("TempDir RemoveAll ...: directory
+	// not empty") and late retry timers keep re-opening SQLite, polluting the
+	// package-wide sqliteFullInitCount for later tests ("got 2").
+	defer q.shutdown()
 	if q.wake == nil || cap(q.wake) < 1 {
 		t.Fatalf("wake channel must be a buffered work channel, got %#v", q.wake)
 	}

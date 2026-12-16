@@ -474,3 +474,18 @@
   1. `pkg/aisessions` 测试隔离 flaky（本轮 CI 实锤 + 本机可复现）：`TestQueueStartsBoundedPool`（`generation_test.go:150`，`-count=50` 必红：TempDir cleanup 时后台 worker goroutine 仍在写临时目录——defer 还原 `autoTitleWorkers.m` 但 manager 的 worker 未停；修法方向：测试收尾让 worker 停止/等待退出）；连同第 30/31 轮挂账的 `TestSQLiteIndexInitFastPathAndPragmas`（全局 `sqliteFullInitCount` 断言窗口被同包后台 goroutine 干扰，`got 2`）可同轮收口；同族还有 secretstore 解密路径 panic（secrets.enc 存在时任意平台无 router panic，需伪造 secrets 夹具，第 29/31 轮挂账）。
   2. 同族仍未守卫的输入面（本轮审计一并发现，留白）：`frontend/app/modals/conntypeahead.tsx`（连接 typeahead，`handleTypeAheadKeyDown` 的 Enter 选行/Esc 关弹窗无守卫）与 `frontend/app/view/preview/preview-new-files.tsx`（Files 面板路径搜索，`handleKeyDown` 的 Enter 选路径无守卫）——修法同款三口径，各需新契约。
   3. 引擎仓 L-0004 + `set-origin` 动词仍在 `Primary/projects/loop` 不在本 relay 范围。
+
+## 第 33 轮 · 2026-12-17（凌晨）
+
+- **选中项**：`pkg/aisessions` 两个 flaky 同根因同轮收口（第 32 轮头号线索，CI 实锤 + 本机可复现）：`TestQueueStartsBoundedPool`（generation_test.go:150，`TempDir RemoveAll ...: directory not empty`）与 `TestSQLiteIndexInitFastPathAndPragmas`（`sqliteFullInitCount` `got 2`）。根因单一：`autoTitleQueue` 常驻池**没有生命周期终点**——测试启动的 3 个 worker goroutine 永不退出、手动重试 AfterFunc（+2s/+5s）永远可再入队；泄漏 worker 在 TempDir cleanup 后仍写 SQLite（WAL 建 -wal/-shm）、迟到重试在后续测试断言窗口重开 SQLite 干扰全局计数器。Trellis `12-17-aisessions-worker-pool-lifecycle`，loop `N33-1217-aisessions-worker-pool-lifecycle`（G2 红证门 clear，prove 5/5 绿）。
+- **理由（为什么有把握 + 换面说明）**：第 30–32 连续三轮前端 IME 产品面，按换面纪律回 Go 测试确定性面；① CI run 49878708894 实锤报错原文；② 本机 6 并行进程负载（`-run 'TestQueueStartsBoundedPool|TestSQLiteIndexInitFastPathAndPragmas' -count=60 -cpu 1`）改前 **6/6 FAIL 且两个 flaky 同批复现**——同根因实证（此前单进程 -count=50 在空闲 Mac 上不红，需负载挤压窗口）；③ 修法是纯增量生命周期钩子，生产路径无人调 shutdown、语义零改动。
+- **类型**：非前端 bug（测试隔离/确定性），有机器判据 → 直接修（产品代码增量 1 文件 + 测试 1 行 defer）。
+- **改动文件**：`pkg/aisessions/titleautogen.go`（`autoTitleQueue` 增 `stop`/`stopOnce`/`wg`/`stopped` 四字段、`startWorkers` 惰性建 stop 通道并 wg.Add、`worker` 每轮先查 stop + select wake/stop、新增 `shutdown()`、`push` stopped 分支，共 ~45 行）、`pkg/aisessions/generation_test.go`（`defer q.shutdown()` + 注释）、`loop/items/N33-…md`、`loop/gates/N33-….json`、`loop/red/N33-….txt`、`.trellis/tasks/archive/2026-12/12-17-aisessions-worker-pool-lifecycle/**`、HANDOFF.md、本日志。
+- **验证数字**：prove 5/5 绿——① 与红证同款 6 并行负载 harness **6/6 `ok`**（改前同款 6/6 FAIL：directory not empty + got 2 同批）；② `-run TestQueueStartsBoundedPool -count=150 -cpu 1` **1 `ok`**；③ 整包 `go test ./pkg/aisessions/ -count=1` **ok 17.4s**；④ `go vet` **0 行**；⑤ tsc **62 = 基线 62**。GitNexus `impact autoTitleQueue` **LOW**（5 上游 / 1 直接 / 1 模块 0 流程：autoTitleWorker → EnqueueManualGeneration / enqueueAutoTitles → ScanListResult / AuditRetry）；`detect-changes --scope all` 3 文件 11 符号 0 流程 **low**。真机 ⏭ skipped（零 UI 面）。
+- **执行插曲**：① 空闲 Mac 单进程 `-count=50/100` 不再复现（第 32 轮「必红」判断在负载条件下才成立）——改用 6 并行进程 + `-cpu 1` 挤压调度窗口，一次性把两个 flaky 同批复现，也把「两个 flaky 是否同根因」从假设变成实证；② `queue add --json` 载荷里每条判据必须 cmd+expect 双字段、期望是数字或字面量（先跑成功路径再落笔）。
+- **G7/CI 复核**：推送后盯「Go unit tests」步骤；本轮修复面 `pkg/aisessions` 应稳定绿（此前该包两个 flaky 已收口）。
+- **commit**：见 `git log`。
+- **下轮线索**（看到没做）：
+  1. `pkg/secretstore` 解密路径同族 panic（第 29/31/32 轮连续挂账）：secrets.enc 存在时 `readSecretsFromFile` 直接调 `GetBareRpcClient()`，无 router 进程任意平台 panic；修法与第 29 轮同款守卫，需伪造 secrets 文件夹具。
+  2. IME 守卫剩余输入面（第 32 轮审计一并发现）：`frontend/app/modals/conntypeahead.tsx`（连接 typeahead 的 Enter 选行/Esc 关弹窗无守卫）与 `frontend/app/view/preview/preview-new-files.tsx`（Files 面板路径搜索 Enter 选路径无守卫）——修法同款三口径，各需新契约；`aiaudit-view.tsx:587` 详情抽屉 window Esc 无输入框价值低，可判收官。
+  3. 引擎仓 L-0004 + `set-origin` 动词仍在 `Primary/projects/loop` 不在本 relay 范围。

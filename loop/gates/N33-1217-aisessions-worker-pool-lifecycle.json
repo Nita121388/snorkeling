@@ -1,0 +1,6 @@
+{
+  "g2": {
+    "redProof": "loop/red/N33-1217-aisessions-worker-pool-lifecycle.txt：CI run 49878708894（TestQueueStartsBoundedPool：TempDir RemoveAll cleanup: unlinkat ...: directory not empty）+ 本机同款 harness 6 并行进程负载改前 6/6 FAIL（directory not empty）且同批 TestSQLiteIndexInitFastPathAndPragmas got 2（sqliteFullInitCount 断言窗口被泄漏 worker 的重试 AfterFunc 干扰），两 flaky 同根因同批复现",
+    "at": "2026-12-17T03:30:00Z"
+  }
+}

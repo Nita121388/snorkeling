@@ -1,0 +1,80 @@
+ok  	github.com/wavetermdev/waveterm/pkg/aisessions	2.093s
+2026/12/17 03:18:12 create config watcher, configdir=""
+2026/12/17 03:18:12 subdirs: [mimetypes defaultwidgets widgets presets backgrounds termthemes connections bookmarks waveai aiprompts]
+--- FAIL: TestSQLiteIndexInitFastPathAndPragmas (0.03s)
+    sqlite_init_fastpath_test.go:61: expected 5 opens of same DB to run full init exactly once, got 2
+--- FAIL: TestSQLiteIndexInitFastPathAndPragmas (0.02s)
+    sqlite_init_fastpath_test.go:61: expected 5 opens of same DB to run full init exactly once, got 2
+--- FAIL: TestSQLiteIndexInitFastPathAndPragmas (0.03s)
+    sqlite_init_fastpath_test.go:61: expected 5 opens of same DB to run full init exactly once, got 2
+--- FAIL: TestSQLiteIndexInitFastPathAndPragmas (0.04s)
+    sqlite_init_fastpath_test.go:61: expected 5 opens of same DB to run full init exactly once, got 2
+--- FAIL: TestSQLiteIndexInitFastPathAndPragmas (0.03s)
+    sqlite_init_fastpath_test.go:61: expected 5 opens of same DB to run full init exactly once, got 2
+--- FAIL: TestSQLiteIndexInitFastPathAndPragmas (0.03s)
+    sqlite_init_fastpath_test.go:61: expected 5 opens of same DB to run full init exactly once, got 2
+--- FAIL: TestSQLiteIndexInitFastPathAndPragmas (0.05s)
+    sqlite_init_fastpath_test.go:61: expected 5 opens of same DB to run full init exactly once, got 2
+--- FAIL: TestSQLiteIndexInitFastPathAndPragmas (0.05s)
+    sqlite_init_fastpath_test.go:61: expected 5 opens of same DB to run full init exactly once, got 2
+--- FAIL: TestSQLiteIndexInitFastPathAndPragmas (0.05s)
+    sqlite_init_fastpath_test.go:61: expected 5 opens of same DB to run full init exactly once, got 2
+--- FAIL: TestSQLiteIndexInitFastPathAndPragmas (0.03s)
+    sqlite_init_fastpath_test.go:61: expected 5 opens of same DB to run full init exactly once, got 2
+--- FAIL: TestQueueStartsBoundedPool (0.01s)
+    testing.go:1369: TempDir RemoveAll cleanup: unlinkat /var/folders/02/y2w0625s0g3dnh4h01r7r_cm0000gn/T/TestQueueStartsBoundedPool8771309: directory not empty
+--- FAIL: TestQueueStartsBoundedPool (0.02s)
+    testing.go:1369: TempDir RemoveAll cleanup: unlinkat /var/folders/02/y2w0625s0g3dnh4h01r7r_cm0000gn/T/TestQueueStartsBoundedPool491133641/001: directory not empty
+--- FAIL: TestSQLiteIndexInitFastPathAndPragmas (0.04s)
+    sqlite_init_fastpath_test.go:61: expected 5 opens of same DB to run full init exactly once, got 3
+--- FAIL: TestQueueStartsBoundedPool (0.01s)
+    testing.go:1369: TempDir RemoveAll cleanup: unlinkat /var/folders/02/y2w0625s0g3dnh4h01r7r_cm0000gn/T/TestQueueStartsBoundedPool1362366325/001: directory not empty
+--- FAIL: TestSQLiteIndexInitFastPathAndPragmas (0.02s)
+    sqlite_init_fastpath_test.go:61: expected 5 opens of same DB to run full init exactly once, got 2
+--- FAIL: TestSQLiteIndexInitFastPathAndPragmas (0.03s)
+    sqlite_init_fastpath_test.go:61: expected 5 opens of same DB to run full init exactly once, got 2
+--- FAIL: TestSQLiteIndexInitFastPathAndPragmas (0.03s)
+    sqlite_init_fastpath_test.go:61: expected 5 opens of same DB to run full init exactly once, got 2
+--- FAIL: TestSQLiteIndexInitFastPathAndPragmas (0.07s)
+    sqlite_init_fastpath_test.go:61: expected 5 opens of same DB to run full init exactly once, got 2
+--- FAIL: TestSQLiteIndexInitFastPathAndPragmas (0.04s)
+    sqlite_init_fastpath_test.go:61: expected 5 opens of same DB to run full init exactly once, got 2
+--- FAIL: TestSQLiteIndexInitFastPathAndPragmas (0.02s)
+    sqlite_init_fastpath_test.go:61: expected 5 opens of same DB to run full init exactly once, got 2
+--- FAIL: TestSQLiteIndexInitFastPathAndPragmas (0.04s)
+    sqlite_init_fastpath_test.go:61: expected 5 opens of same DB to run full init exactly once, got 2
+--- FAIL: TestSQLiteIndexInitFastPathAndPragmas (0.03s)
+    sqlite_init_fastpath_test.go:61: expected 5 opens of same DB to run full init exactly once, got 2
+--- FAIL: TestSQLiteIndexInitFastPathAndPragmas (0.02s)
+    sqlite_init_fastpath_test.go:61: expected 5 opens of same DB to run full init exactly once, got 2
+--- FAIL: TestSQLiteIndexInitFastPathAndPragmas (0.02s)
+    sqlite_init_fastpath_test.go:61: expected 5 opens of same DB to run full init exactly once, got 2
+--- FAIL: TestQueueStartsBoundedPool (0.01s)
+    testing.go:1369: TempDir RemoveAll cleanup: unlinkat /var/folders/02/y2w0625s0g3dnh4h01r7r_cm0000gn/T/TestQueueStartsBoundedPool1053148190/001: directory not empty
+--- FAIL: TestSQLiteIndexInitFastPathAndPragmas (0.02s)
+    sqlite_init_fastpath_test.go:61: expected 5 opens of same DB to run full init exactly once, got 2
+--- FAIL: TestSQLiteIndexInitFastPathAndPragmas (0.03s)
+    sqlite_init_fastpath_test.go:61: expected 5 opens of same DB to run full init exactly once, got 2
+--- FAIL: TestSQLiteIndexInitFastPathAndPragmas (0.03s)
+    sqlite_init_fastpath_test.go:61: expected 5 opens of same DB to run full init exactly once, got 2
+--- FAIL: TestSQLiteIndexInitFastPathAndPragmas (0.08s)
+    sqlite_init_fastpath_test.go:61: expected 5 opens of same DB to run full init exactly once, got 5
+--- FAIL: TestSQLiteIndexInitFastPathAndPragmas (0.07s)
+    sqlite_init_fastpath_test.go:61: expected 5 opens of same DB to run full init exactly once, got 5
+--- FAIL: TestSQLiteIndexInitFastPathAndPragmas (0.02s)
+    sqlite_init_fastpath_test.go:61: expected 5 opens of same DB to run full init exactly once, got 2
+--- FAIL: TestSQLiteIndexInitFastPathAndPragmas (0.02s)
+    sqlite_init_fastpath_test.go:61: expected 5 opens of same DB to run full init exactly once, got 2
+--- FAIL: TestSQLiteIndexInitFastPathAndPragmas (0.02s)
+    sqlite_init_fastpath_test.go:61: expected 5 opens of same DB to run full init exactly once, got 2
+--- FAIL: TestSQLiteIndexInitFastPathAndPragmas (0.02s)
+    sqlite_init_fastpath_test.go:61: expected 5 opens of same DB to run full init exactly once, got 2
+--- FAIL: TestSQLiteIndexInitFastPathAndPragmas (0.02s)
+    sqlite_init_fastpath_test.go:61: expected 5 opens of same DB to run full init exactly once, got 3
+--- FAIL: TestSQLiteIndexInitFastPathAndPragmas (0.03s)
+    sqlite_init_fastpath_test.go:61: expected 5 opens of same DB to run full init exactly once, got 2
+--- FAIL: TestQueueStartsBoundedPool (0.01s)
+    testing.go:1369: TempDir RemoveAll cleanup: unlinkat /var/folders/02/y2w0625s0g3dnh4h01r7r_cm0000gn/T/TestQueueStartsBoundedPool2953872780: directory not empty
+FAIL
+FAIL	github.com/wavetermdev/waveterm/pkg/aisessions	3.281s
+FAIL
