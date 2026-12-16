@@ -504,3 +504,4 @@
   1. `pkg/secretstore` 解密路径同族 panic（第 29/31/32/33 轮连续挂账）：secrets.enc 存在时 `readSecretsFromFile` 直接调 `GetBareRpcClient()`，无 router 进程任意平台 panic；修法与第 29 轮同款守卫，需伪造 secrets 文件夹具。
   2. `ChangeConnectionBlockModal` 在 jsdom 挂载会同步死循环（本轮发现）：若后续要给它补 DOM 级契约，先解决 RPC/jotai 挂载环境；工厂级契约已保底。`aiaudit-view.tsx:587` 详情抽屉 window Esc（无输入框）判 IME 族收官，不另开轮。
   3. 引擎仓 L-0004 + `set-origin` 动词仍在 `Primary/projects/loop` 不在本 relay 范围。
+- **CI 复核（run 49896068972，推送后实测）**：整 run ✓ **success 全绿**（2m 级）——本轮改动面（Frontend lint / i18n gate / Focused frontend tests / Go unit tests / emain tests）0 FAIL，第 33 轮收口的两个 aisessions flaky 保持稳定。
