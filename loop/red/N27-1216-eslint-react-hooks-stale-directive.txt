@@ -1,0 +1,11 @@
+# N27-1216-eslint-react-hooks-stale-directive 红证（改动前采集 2026-12-16T15:47Z）
+# 命令: npm exec -- eslint frontend   （CI snorkeling-ci.yml「Frontend lint」步骤同一命令）
+# 期望（改动后）: exit 0，error 计数 0（warning 不在判定内）
+
+  44:9  error  Definition for rule 'react-hooks/exhaustive-deps' was not found  react-hooks/exhaustive-deps
+  1168:9  error    Definition for rule 'react-hooks/exhaustive-deps' was not found                                                                  react-hooks/exhaustive-deps
+   675:9   error    Definition for rule 'react-hooks/exhaustive-deps' was not found                                                   react-hooks/exhaustive-deps
+  94:9  error  Definition for rule 'react-hooks/exhaustive-deps' was not found  react-hooks/exhaustive-deps
+  41:9  error  Definition for rule 'react-hooks/exhaustive-deps' was not found  react-hooks/exhaustive-deps
+✖ 248 problems (5 errors, 243 warnings)
+exit code = 1

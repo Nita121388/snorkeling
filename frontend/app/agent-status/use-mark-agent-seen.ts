@@ -41,6 +41,5 @@ export function useMarkAgentSeenOnView(blockId: string, status: AgentStatus | nu
         const timer = setTimeout(() => markAgentSeen(blockId, "block-focus"), AgentSeenDwellMs);
         return () => clearTimeout(timer);
         // 故意只依赖"第一帧状态"的两个标量：view 对象每次 recompute 都是新引用。
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [blockId, viewState, viewRead]);
 }

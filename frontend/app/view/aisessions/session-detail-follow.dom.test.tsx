@@ -91,7 +91,6 @@ function FollowHarness({
             setEvents((current) => [...current, evt]);
         });
         // 卸载即断流：组件卸载由 useChatStreams 的 cleanup abort 全部 follow fetch。
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
     return (
         <div>

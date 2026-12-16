@@ -1165,7 +1165,7 @@ const CommonTextComposeModal = memo(() => {
             lastDraftTextRef.current = state.editor;
             if (!unmountedRef.current) markDraftSaved();
         }, EDITOR_DRAFT_DEBOUNCE_MS);
-        // eslint-disable-next-line react-hooks/exhaustive-deps -- markDraftSaved 是稳定的本地闭包
+        // 依赖列表故意省略：markDraftSaved 是稳定的本地闭包
     }, [state.open, state.editor, state.editorCaret, state.insertedIds]);
 
     const close = () => {

@@ -38,7 +38,6 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
         return () => {
             cancelled = true;
         };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
     // Runtime locale changes: mirror into the model (i18next + main process).

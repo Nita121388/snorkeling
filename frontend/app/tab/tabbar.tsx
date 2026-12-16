@@ -672,7 +672,6 @@ const TabBar = memo(({ workspace, noTabs, onHeaderHoverChange }: TabBarProps) =>
     // 名字 / Agent 头像数 / 徽标 / 显示模式变化 → 实测宽度变了，重排并带过渡（不跳变）。
     useEffect(() => {
         setSizeAndPosition(true);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [avatarWidthKey, contentInfoKey, agentStatusMode]);
 
     const handleMouseMove = (event: MouseEvent) => {
