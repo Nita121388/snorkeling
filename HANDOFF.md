@@ -1,5 +1,13 @@
 # HANDOFF — 接手必读（2026-12-16 更新）
 
+## 2026-12-16（发版）：`0.14.6-beta.0.snorkeling.0.0.154` 已发布 GitHub Release
+
+- **版本**：`0.14.6-beta.0.snorkeling.0.0.154`（`package.json` + `package-lock.json` 同步），bump commit `6d3286f72`。
+- **tag**：`snorkeling-v0.14.6-beta.0-0.0.154`（annotated，已 push）。
+- **workflow**：run **49669982854**（`.github/workflows/snorkeling-release.yml`）——首跑 macOS job 被 `cancelled`（Windows/Ubuntu 成功、Publish skipped）→ `gh run rerun --failed` 重跑 → 三平台 + Publish 全 `success`。
+- **Release**：已发布 2026-12-16T00:41:43Z，**22 assets**（macOS arm64/x64 dmg+zip+blockmap、Windows exe/msi/zip+blockmap、Linux deb/pacman/rpm/zip/AppImage/snap、latest*.yml、builder-debug.yml），URL `https://github.com/Nita121388/snorkeling/releases/tag/snorkeling-v0.14.6-beta.0-0.0.154`。
+- **内容**：通宵接力 16 轮修复（Modal Esc 仲裁/嵌套修正、Preview 文案 i18n + 可复制错误卡片、CommonText 聚焦竞态、i18n 扫描闸门转绿 + Block tooltip i18n、Tab 头像去边框、SessionTagChips span、vitest window.api 桩、Overview 滚动条全域美化、act 警告清零、Tag 编辑器与文件名重命名 IME Enter 守卫、loop 台账收口）。
+
 ## 2026-12-16（清晨·短窗口）：工作接力第 16 轮 — InlineRenameInput Enter 补 IME 合成守卫（`.trellis/tasks/archive/2026-12/12-16-inline-rename-ime-enter-guard`，loop `N16-1216-inline-rename-ime-enter-guard`）
 
 > 第 15 轮同族审计线索命中：`frontend/app/element/inline-rename-input.tsx`（目录表/目录树/preview-directory 的文件重命名输入框）Enter 分支同样缺 IME 合成守卫——中文输入法打文件名、按 Enter 确认候选时旧实现把**半成品拼音 commit 成新文件名**并关闭编辑态。**修法**：Enter 分支入口三口径守卫（`isComposing`/`keyCode 229`/`key "Process"` 早退，不 preventDefault 不 commit），非合成路径零改动；新增 DOM 契约 4 条，改前 2 红有红证 `loop/red/N16-1216-inline-rename-ime-enter-guard.txt`。prove：契约 4 passed；消费面 `frontend/app/treeview` + `frontend/app/view/preview` **572 passed (47 files)**；tsc 62=62。`impact InlineRenameInput` HIGH（9 上游，守卫仅合成期早退）、`detect-changes` 1 符号 0 流程 low。**G7 真机留 nita**：中文输入法重命名文件按 Enter 只上屏候选、再按一次才提交；Escape/blur 不变。下轮线索：① `overview-new-tab-modal.tsx:107` 的 window 级捕获 keydown Enter 亦无 isComposing 守卫（Tab 名用中文输入法时确认候选会误创建 Tab，疑似同族更严重处，全局监听修法需单独评估）；② `queue doctor` 两处数据错（origin 枚举 + L-0004 文件缺失）；③ 两个已修未归档悬置。

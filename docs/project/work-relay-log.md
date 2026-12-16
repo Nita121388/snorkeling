@@ -250,3 +250,10 @@
 - **commit**：见 `git log`（不发版不打 tag）。
 - **G7 真机留 nita**：中文输入法重命名文件按 Enter 只上屏候选、不提交；再按一次 Enter 才提交；Escape 取消不变。
 - **下轮线索**：① `overview-new-tab-modal.tsx:107` 的 window 级捕获 keydown Enter 亦无 isComposing 守卫（Tab 名用中文输入法时确认候选会**误创建 Tab**，疑似同族更严重的一处，但它是全局监听、修法要单独评估）；② `queue doctor` 两处数据错（origin 枚举 + L-0004 文件缺失）一行修正；③ `12-07-inlinetab-dropdown-shrink` / `12-07-overview-add-agent-image-paste` 两个已修未归档悬置。
+
+## 发版记录 · 2026-12-16：`0.14.6-beta.0.snorkeling.0.0.154` → GitHub Release
+
+- bump commit `6d3286f72`（package.json + package-lock.json 同步）；tag `snorkeling-v0.14.6-beta.0-0.0.154`（annotated，已 push）。
+- workflow run `49669982854`：首跑 macOS job cancelled（Windows/Ubuntu success、Publish skipped，无 Release）→ `gh run rerun 49669982854 --failed` 只重跑 macOS + Publish → 全部 success。
+- Release 已发布 2026-12-16T00:41:43Z，**22 assets**（三平台安装包 + blockmap + latest*.yml + builder-debug.yml）。
+- URL: https://github.com/Nita121388/snorkeling/releases/tag/snorkeling-v0.14.6-beta.0-0.0.154
