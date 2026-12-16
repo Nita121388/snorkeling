@@ -489,3 +489,18 @@
   1. `pkg/secretstore` 解密路径同族 panic（第 29/31/32 轮连续挂账）：secrets.enc 存在时 `readSecretsFromFile` 直接调 `GetBareRpcClient()`，无 router 进程任意平台 panic；修法与第 29 轮同款守卫，需伪造 secrets 文件夹具。
   2. IME 守卫剩余输入面（第 32 轮审计一并发现）：`frontend/app/modals/conntypeahead.tsx`（连接 typeahead 的 Enter 选行/Esc 关弹窗无守卫）与 `frontend/app/view/preview/preview-new-files.tsx`（Files 面板路径搜索 Enter 选路径无守卫）——修法同款三口径，各需新契约；`aiaudit-view.tsx:587` 详情抽屉 window Esc 无输入框价值低，可判收官。
   3. 引擎仓 L-0004 + `set-origin` 动词仍在 `Primary/projects/loop` 不在本 relay 范围。
+
+## 第 34 轮 · 2026-12-17（凌晨）
+
+- **选中项**：IME 守卫族收官——第 32/33 轮连续挂账的最后两个真实 `<input>` 输入面同轮收口：① `frontend/app/modals/conntypeahead.tsx` 块头连接下拉 `handleTypeAheadKeyDown`（经 `keyutil.keydownWrapper`）合成期 Enter 直接把 **block 切到高亮连接（SetMetaCommand 落盘）**、合成期 Esc 关弹窗丢搜索词、↑↓ 吞候选导航；② `frontend/app/view/preview/preview-new-files.tsx` Files 面板路径搜索浮窗 `handleKeyDown`（裸 React 合成事件）合成期 Enter 直接 `handleSelect(row)` **打开高亮路径**。Trellis `12-17-ime-remaining-input-faces`，loop `N34-1217-ime-remaining-input-faces`（G2 红证门 clear，prove 4/4 绿）。
+- **理由（为什么有把握 + 换面说明）**：第 33 轮是 Go 测试隔离面，按换面纪律回前端产品面；① 两处都是第 32 轮审计实锤发现并连续两轮挂账的候选（修法同款三口径，非前端 bug 风险极低）；② 修法是同族第 15 个先例（入口合成期早退，非合成路径零改动）；③ 红证先行：两契约各 8 条改前 **各 4 failed | 4 passed**；④ 连接 typeahead 是本族最重后果面（切连接 = 落盘操作）。
+- **类型**：前端直接改（交互缺陷）。
+- **改动文件**：`frontend/app/modals/conntypeahead.tsx`（按键处理器抽为纯工厂 `createTypeAheadKeyDownHandler(ctx)` 导出——行为等价、文件既有「纯函数导出给单测」惯例；入口加 `keyutil.isComposingEvent(waveEvent)` → `return false`）、`frontend/app/modals/conntypeahead-ime-keyguard.dom.test.tsx`（新契约 8 条，工厂级）、`frontend/app/view/preview/preview-new-files.tsx`（`handleKeyDown` 入口三口径守卫 6 行）、`frontend/app/view/preview/preview-new-files-ime-keyguard.dom.test.tsx`（新契约 8 条，jsdom 挂载）、`loop/items/N34-….md`、`loop/gates/N34-….json`、`loop/red/N34-….txt`、`.trellis/tasks/archive/2026-12/12-17-ime-remaining-input-faces/**`、HANDOFF.md、本日志。
+- **验证数字**：prove 4/4 绿——两契约 **16 passed (16)**；消费面 `frontend/app/modals + frontend/app/view/preview` **693 passed (693, 61 files)**；`eslint frontend` **0 errors**（243 存量 warning 不变）；tsc **62 = 基线 62**。GitNexus `impact NewFilesFloatingWindow` **HIGH**（1 直接 / 1 流程 / 3 模块 WidgetsPreview 消费链——守卫只动合成期早退，693 用例背书，如实记录不豁免）、`impact ChangeConnectionBlockModal` **LOW**（1 直接 / 1 模块 blockframe）；`detect-changes --scope all` 3 文件 3 符号 7 流程 **high**。真机 ⏭ skipped，G7 留 nita。
+- **执行插曲**：① 首版契约按第 32 轮先例挂载 `ChangeConnectionBlockModal` 整组件 → jsdom 同步死循环（`<div>hi</div>` 能渲染、`root.render` 后事件循环被同步占死；jotai atom 每 render 新建会放大成 useAtomValue 无限重渲染）——改走工厂级契约（抽纯函数工厂，该文件 footer 本就注明「纯函数导出给单测」）；② tsc 首跑 64>62：两测试文件 2 条（`PinnedDirectory` 需从模块导入、动作行对象字面量 to `SuggestionConnectionItem` 需 `unknown` 中转），修后 62=62。
+- **G7 真机留 nita**：① 块头点连接按钮打开 typeahead、中文输入法打拼音过滤连接名按 Enter → 只上屏候选、不切连接、弹窗不关；合成期 Esc 只取消候选、不关弹窗；↑↓ 在 IME 候选列表正常选词；非合成 Enter（切连接）/ Esc（关弹窗）行为不变。② Files 面板路径搜索打拼音按 Enter → 只上屏候选、不打开路径；非合成 Enter/Esc/↑↓ 行为不变。
+- **commit**：`988b0ab53`（fix）+ 本条 chore，已 push。
+- **下轮线索**（看到没做）：
+  1. `pkg/secretstore` 解密路径同族 panic（第 29/31/32/33 轮连续挂账）：secrets.enc 存在时 `readSecretsFromFile` 直接调 `GetBareRpcClient()`，无 router 进程任意平台 panic；修法与第 29 轮同款守卫，需伪造 secrets 文件夹具。
+  2. `ChangeConnectionBlockModal` 在 jsdom 挂载会同步死循环（本轮发现）：若后续要给它补 DOM 级契约，先解决 RPC/jotai 挂载环境；工厂级契约已保底。`aiaudit-view.tsx:587` 详情抽屉 window Esc（无输入框）判 IME 族收官，不另开轮。
+  3. 引擎仓 L-0004 + `set-origin` 动词仍在 `Primary/projects/loop` 不在本 relay 范围。
