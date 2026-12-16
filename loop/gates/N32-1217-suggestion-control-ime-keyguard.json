@@ -1,0 +1,6 @@
+{
+  "g2": {
+    "redProof": "loop/red/N32-1217-suggestion-control-ime-keyguard.txt：改前 4 failed | 4 passed（isComposing Enter / keyCode 229 Enter / isComposing Escape 误 onClose / isComposing ArrowDown preventDefault）",
+    "at": "2026-12-16T18:55:32Z"
+  }
+}

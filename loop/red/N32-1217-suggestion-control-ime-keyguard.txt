@@ -1,0 +1,22 @@
+ × frontend/app/suggestion/suggestion-ime-keyguard.dom.test.tsx > SuggestionControl — IME 合成期按键守卫 > isComposing=true 的 Enter 不 onSelect、不 preventDefault 75ms
+   → expected "spy" to not be called at all, but actually been called 1 times[90m
+ × frontend/app/suggestion/suggestion-ime-keyguard.dom.test.tsx > SuggestionControl — IME 合成期按键守卫 > keyCode=229 的 Enter 不 onSelect 5ms
+   → expected "spy" to not be called at all, but actually been called 1 times[90m
+ ✓ frontend/app/suggestion/suggestion-ime-keyguard.dom.test.tsx > SuggestionControl — IME 合成期按键守卫 > key="Process" 的 Enter 不 onSelect 4ms
+ × frontend/app/suggestion/suggestion-ime-keyguard.dom.test.tsx > SuggestionControl — IME 合成期按键守卫 > 合成期 Escape 不 onClose、不 preventDefault 4ms
+   → expected "spy" to not be called at all, but actually been called 1 times[90m
+ × frontend/app/suggestion/suggestion-ime-keyguard.dom.test.tsx > SuggestionControl — IME 合成期按键守卫 > 合成期 ArrowDown 不移动高亮行（候选导航留给输入法） 6ms
+   → expected true to be false // Object.is equality
+ ✓ frontend/app/suggestion/suggestion-ime-keyguard.dom.test.tsx > SuggestionControl — IME 合成期按键守卫 > 非合成 Enter 仍选中当前高亮项 3ms
+ ✓ frontend/app/suggestion/suggestion-ime-keyguard.dom.test.tsx > SuggestionControl — IME 合成期按键守卫 > 非合成 Escape 仍 onClose 5ms
+ ✓ frontend/app/suggestion/suggestion-ime-keyguard.dom.test.tsx > SuggestionControl — IME 合成期按键守卫 > 非合成 ArrowDown 仍移动高亮行 4ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  frontend/app/suggestion/suggestion-ime-keyguard.dom.test.tsx > SuggestionControl — IME 合成期按键守卫 > isComposing=true 的 Enter 不 onSelect、不 preventDefault
+AssertionError: expected "spy" to not be called at all, but actually been called 1 times[90m
+ FAIL  frontend/app/suggestion/suggestion-ime-keyguard.dom.test.tsx > SuggestionControl — IME 合成期按键守卫 > keyCode=229 的 Enter 不 onSelect
+AssertionError: expected "spy" to not be called at all, but actually been called 1 times[90m
+ FAIL  frontend/app/suggestion/suggestion-ime-keyguard.dom.test.tsx > SuggestionControl — IME 合成期按键守卫 > 合成期 Escape 不 onClose、不 preventDefault
+AssertionError: expected "spy" to not be called at all, but actually been called 1 times[90m
+ FAIL  frontend/app/suggestion/suggestion-ime-keyguard.dom.test.tsx > SuggestionControl — IME 合成期按键守卫 > 合成期 ArrowDown 不移动高亮行（候选导航留给输入法）
+AssertionError: expected true to be false // Object.is equality
+      Tests  4 failed | 4 passed (8)

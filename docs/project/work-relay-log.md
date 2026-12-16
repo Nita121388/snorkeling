@@ -458,3 +458,18 @@
   1. `pkg/aisessions` `TestSQLiteIndexInitFastPathAndPragmas` 新 flaky（第 30 轮发现：run 49863958637 零代码变化间歇红，`expected 5 opens … got 2`，全局 `sqliteFullInitCount` 断言窗口被同包其他测试后台 goroutine 干扰属测试隔离问题；修法方向：该用例自身控制计数窗口或序列化同包相关用例）。
   2. `pkg/secretstore` 解密路径同族 panic：secrets.enc 存在时 `readSecretsFromFile` 直接调 `GetBareRpcClient()`，无 router 进程任意平台 panic；修法与第 29 轮同款守卫，需伪造 secrets 文件夹具。
   3. remaining IME 候选只剩 `aiaudit-view.tsx:587`（详情抽屉 window Esc，抽屉内无输入框、价值低，可判低优先收官）；引擎仓 L-0004 + set-origin 动词在 `Primary/projects/loop` 不在本 relay 范围。
+
+## 第 32 轮 · 2026-12-17（凌晨）
+
+- **选中项**：`SuggestionControl`（Preview 块头「Open File...」文件模糊搜索 + Webview 书签 typeahead 共用的输入面，`frontend/app/suggestion/suggestion.tsx`）`SuggestionControlInner.handleKeyDown` 补 IME 合成守卫——合成期 Enter 把半成品拼音当「选中项」提交（Preview 侧 `onSelect` 还会 `createBlock`，用户凭空多一个块）、合成期 Esc 关掉整个搜索面板丢搜索词、合成期 ↑↓ 被吞走（本属于输入法候选导航）。Trellis `12-17-suggestion-control-ime-keyguard`，loop `N32-1217-suggestion-control-ime-keyguard`（G2 红证门 clear，prove 4/4 绿）。
+- **理由（为什么有把握 + 换面说明）**：第 28/29/31 轮都在 Go 测试确定性面，按换面纪律本轮回产品面。自主审计 `grep onKeyDown` 全量扫 frontend 逐面核对合成守卫时发现 **`suggestion.tsx` 从未被第 19–30 轮的 IME 审计清单覆盖**（清单来自逐轮手工排查，漏了这条共用组件）；① 该组件被两个真实 `<input>` 面共用，中文文件名/书签标题在 nita 的 vault 里常见；② 修法是同族第十四个先例（入口三口径守卫，非合成路径零改动）；③ 红证先行：新契约 8 条改前 **4 failed | 4 passed**；④ 挂载成本已降为零——给模块私有组件补 `export`（先例 `MarkdownLinkEditor`/`TabV`）。
+- **类型**：前端直接改（交互缺陷）。
+- **改动文件**：`frontend/app/suggestion/suggestion.tsx`（`handleKeyDown` 入口三口径守卫 5 行 + `export` 关键字）、`frontend/app/suggestion/suggestion-ime-keyguard.dom.test.tsx`（新契约 8 条：isComposing/keyCode 229/key="Process" Enter、isComposing Escape、isComposing ArrowDown，加 3 条非合成路径不变）、`loop/items/N32-….md`、`loop/gates/N32-….json`、`loop/red/N32-….txt`、`.trellis/tasks/archive/2026-12/12-17-suggestion-control-ime-keyguard/**`、HANDOFF.md、本日志。
+- **验证数字**：prove 4/4 绿——契约 **8 passed (8)**；`frontend/app/suggestion + frontend/app/view/preview + frontend/app/view/webview` **556 passed (44 files)**；`eslint frontend` **0 errors / 243 warnings（与改前基线一致，首跑多 1 条是我测试文件的未用 import，已清）**；tsc **62 = 基线 62**。GitNexus `impact SuggestionControlInner` **LOW**（4 上游 / 1 直接 / 2 模块 Preview+Suggestion）；`detect-changes --scope all` 2 文件 2 符号 0 流程 **low**。真机 ⏭ skipped，G7 留 nita。
+- **执行插曲**：① jsdom 挂载该组件需要 `vi.mock("@/app/store/global")`（`fullConfigAtom` 用真 jotai atom，仓内 hero-roster-modal.dom.test 同款）+ `Element.prototype.scrollIntoView` 桩（高亮行 reveal effect）；② 首跑 eslint 244 warnings（我测试文件未用 `jotai` 顶层 import），清掉后回到 243 基线——判据里的期望值因此才敢写死 `243`。
+- **commit**：见 `git log`。
+- **G7 真机留 nita**：Preview 块头点搜索打开「Open File...」、中文输入法打拼音按 Enter → 只上屏候选、不打开文件、不新建块；合成期 Esc 只取消候选、不关面板；↑↓ 在 IME 候选列表里正常选词；非合成 Enter（打开高亮项）/ Esc（关面板）/ Tab（补全）行为不变。Webview 书签 typeahead 同款。
+- **下轮线索**（看到没做）：
+  1. 同族仍未守卫的输入面（本轮审计一并发现，留白）：`frontend/app/modals/conntypeahead.tsx`（连接 typeahead，`handleTypeAheadKeyDown` 的 Enter 选行/Esc 关弹窗无守卫）与 `frontend/app/view/preview/preview-new-files.tsx`（Files 面板路径搜索，`handleKeyDown` 的 Enter 选路径无守卫）——修法同款三口径，各需新契约。
+  2. `pkg/aisessions` `TestSQLiteIndexInitFastPathAndPragmas` 新 flaky（第 30/31 轮挂账：全局 `sqliteFullInitCount` 断言窗口被同包其他测试后台 goroutine 干扰，`got 2`；修法方向：用例自身控制计数窗口或序列化同包相关用例）。
+  3. `pkg/secretstore` 解密路径同族 panic：secrets.enc 存在时 `readSecretsFromFile` 直接调 `GetBareRpcClient()`，无 router 进程**任意平台**（含 macOS）都会在 `wshutil.DefaultRouter.RegisterTrustedLeaf` 处 nil deref——第 29 轮只修了 Linux 缺文件探测路径，需伪造 secrets 文件夹具补齐；引擎仓 L-0004 + `set-origin` 动词仍在 `Primary/projects/loop` 不在本 relay 范围。

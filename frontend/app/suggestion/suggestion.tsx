@@ -173,7 +173,8 @@ function SuggestionControlNoData({ children }: { children?: React.ReactNode }) {
 
 type SuggestionControlInnerProps = Omit<SuggestionControlProps, "isOpen">;
 
-function SuggestionControlInner({
+// 导出供 jsdom 契约测试直接挂载（零行为改动；先例：MarkdownLinkEditor、TabV）。
+export function SuggestionControlInner({
     anchorRef,
     onClose,
     onSelect,
@@ -252,6 +253,11 @@ function SuggestionControlInner({
     }, [selectedIndex]);
 
     const handleKeyDown = (e: React.KeyboardEvent) => {
+        // IME 合成期守卫（三口径，同 search / tag-editor / markdown-link-editor 等十三个先例）：
+        // 输入法确认候选的 Enter 会被当成「打开选中文件/书签」（Preview 侧还会 createBlock）、
+        // 取消候选的 Escape 会关掉整个搜索面板、候选间移动的 ↑↓/Page↑↓ 被吞——一律交回输入法。
+        const native = e.nativeEvent as KeyboardEvent & { isComposing?: boolean };
+        if (native?.isComposing || e.keyCode === 229 || (e.key as string) === "Process") return;
         if (e.key === "ArrowDown") {
             e.preventDefault();
             e.stopPropagation();
