@@ -38,6 +38,13 @@ const DefaultStderrCap = 16 * 1024
 // TurnFailed error message (the full bounded tail stays in StderrTail()).
 const stderrTailInErrorLimit = 1024
 
+// stderrDrainGrace bounds how long handleProcessExit waits for the stderr
+// drain goroutine to reach EOF before assembling the TurnFailed error. The
+// wait is normally instantaneous (the writer is already dead), it only
+// expires on the pathological path where a child closes stdout but keeps
+// stderr open.
+const stderrDrainGrace = 2 * time.Second
+
 // SessionStateInfo is the subset of the agent get_state payload the GUI shows.
 type SessionStateInfo struct {
 	SessionID       string     `json:"sessionId,omitempty"`
@@ -84,6 +91,10 @@ type Session struct {
 	// the drain goroutine never contends with event publishing.
 	stderrMu   sync.Mutex
 	stderrTail []byte
+	// stderrDone is closed once the drain goroutine has consumed everything
+	// the process wrote to stderr (EOF / read error). nil for sessions
+	// without stderr capture (NewSessionWithIO).
+	stderrDone chan struct{}
 
 	turnMu sync.Mutex // serializes prompt submission per session
 	active bool       // a turn is currently running
@@ -139,6 +150,7 @@ func NewSession(source string, opts StartOptions, cmd *exec.Cmd) (*Session, erro
 		eventBufCap: DefaultEventBufferCap,
 	}
 	if stderrPipe != nil {
+		s.stderrDone = make(chan struct{})
 		go s.drainStderr(stderrPipe)
 	}
 	// One mapper instance per session so turn/usage state survives across events.
@@ -318,6 +330,11 @@ func (s *Session) StderrTail() string {
 // drainStderr continuously reads the process stderr pipe into the bounded
 // tail buffer until EOF. Runs on its own goroutine from NewSession.
 func (s *Session) drainStderr(r io.Reader) {
+	defer func() {
+		if s.stderrDone != nil {
+			close(s.stderrDone)
+		}
+	}()
 	buf := make([]byte, 4096)
 	for {
 		n, err := r.Read(buf)
@@ -567,6 +584,17 @@ func (s *Session) handleProcessExit(err error) {
 	wasActive := s.active
 	s.active = false
 	s.setState(StateClosed)
+	// The stderr drain runs on its own goroutine; when the read loop observes
+	// stdout EOF (process death) the drain may not have been scheduled yet,
+	// so the process's last words can still be sitting in the pipe buffer.
+	// Wait (bounded) for the drain to finish before assembling the error so
+	// crash diagnostics are not silently lost.
+	if s.stderrDone != nil {
+		select {
+		case <-s.stderrDone:
+		case <-time.After(stderrDrainGrace):
+		}
+	}
 	if wasActive {
 		msg := "agent process exited"
 		if err != nil {

@@ -542,3 +542,18 @@
 ### CI 复核补记（run 49905361790，实测）
 
 整 run ✓ **全绿**（2m42s）——Lint + Tests（含「Go unit tests」步骤 0 FAIL，新 flaky agentrun 未复现）/ emain tests (Windows) 全部 ✓，本轮改动面（Frontend lint / i18n gate / Focused frontend tests，含新契约 5 条）零回归。
+
+## 第 37 轮 · 2026-12-17（凌晨）
+
+- **选中项**：第 36 轮头号线索兑现——`pkg/agentrun` `TestAgentRun_CrashErrorAndLogsAfterClose` CI-only flaky 根因收口。根因：`rpcprocess.go readLoop` 观察 stdout EOF（进程死亡）即调 `onExit` → `handleProcessExit`（session.go:560）立刻组装 TurnFailed 错误并读 `StderrTail()`，而 `drainStderr`（session.go:318）是独立 goroutine，与错误组装无同步点——CI 慢机上排干尚未被调度、进程最后遗言还在管道缓冲里，错误串缺 crash marker 与 stderr tail（CI 实锤 `got "agent process exited"`，连 exit status 都没有 → 干净 EOF + 空 tail）。既有 `TestHeadlessFoundation_StderrTailCapturedOnCrash` 的 helper 用 1s sleep 在测试侧绕开同款竞态（注释自认「Let the parent's drain goroutine consume before stdout EOF fires」），本轮从产品侧收口。Trellis `12-17-agentrun-crash-stderr-drain-race`，loop `N37-1217-agentrun-crash-stderr-drain-race`（G2 红证门 clear，prove 5/5 绿）。
+- **理由（为什么有把握 + 换面说明）**：第 36 轮前端交互面，按换面纪律回 Go 面；① CI run 49901419741 失败日志实锤且报错串与根因推演完全吻合（无 exit status = 干净 stdout EOF = readLoop err nil；无 stderr = 排干未跑）；② 本机 6 并行 × 40 次 `-cpu 1` 240/240 全绿（第 33 轮同款负载 harness）→ 确认 CI-only 调度竞态；③ 新契约把竞态变成确定性：helper 先 `os.Stdout.Close()` 再延迟 1s 写 stderr marker——改前红 3/3，修后事件驱动等待必绿。
+- **类型**：非前端 bug（产品健壮性：崩溃诊断信息丢失），有机器判据 → 直接修。
+- **改动文件**：`pkg/aisessions/chat/session.go`（`stderrDone chan` 字段 + `drainStderr` close + `handleProcessExit` 有界等待 `stderrDrainGrace=2s`，+28 行）、`pkg/aisessions/chat/headless_foundation_test.go`（新契约 `TestHeadlessFoundation_TurnFailedWaitsForStderrDrain`，~60 行）、`loop/items/N37-….md`、`loop/gates/N37-….json`、`loop/red/N37-….txt`、`.trellis/tasks/12-17-agentrun-crash-stderr-drain-race/**`、HANDOFF.md、本日志。
+- **验证数字**：prove 5/5 绿——新契约 `-count=1` ok（另 `-count=3` ok 8.4s）；整包 `pkg/aisessions/chat` **ok 21.8s**（含既有 48KiB crash 契约回归）；`pkg/agentrun` **ok 0.86s**（原始暴露面，改后同款 6 并行 × 25 负载 **6/6 ok 0 FAIL**）；全仓 `go test ./...` **0 FAIL**；`go vet` 0 输出；tsc **62 = 基线 62**。GitNexus `impact handleProcessExit`/`drainStderr` **CRITICAL**（2935/2942 上游，partial + 候选 uid/filePath 为空——索引解析粗，Go 侧真实调用者只有 NewSession 的 onExit 闭包，如实记录不豁免）；`detect-changes --scope all` 3 文件 11 符号 0 流程 **low**。真机 ⏭ skipped（零 UI 面）。
+- **G7/CI 复核**：无专门操作（零 UI 面）；推送后看 CI「Go unit tests」步骤保持全绿、agentrun 不再复现。
+- **执行插曲**：① 确定性契约设计——不能用 agentrun 原版 helper（写 marker 后立即 os.Exit，竞态窗口依赖调度），改成先关 stdout 再延迟 1s 写 marker，把「父侧已观察到退出」与「marker 未落盘」的窗口拉成实打实的 1 秒，未修实现必红且修后与调度无关；② `queue resolve` 报「解决方案已是 fixed」——add 时 payload 里就带了，无需重复登记。
+- **commit**：见 `git log`。
+- **下轮线索**（看到没做）：
+  1. 同族「键盘高亮索引与派生列表脱钩」继续盘（第 36 轮线索 1 剩余部分）：`conntypeahead.tsx` 已守卫 IME，但其高亮索引在改词时是否重置未核；`agent-emoji-picker` 等 typeahead 同查。
+  2. `ChangeConnectionBlockModal` jsdom 挂载死循环仍在（第 34 轮发现，工厂级契约已保底）；引擎仓 L-0004 + `set-origin` 动词在 `Primary/projects/loop` 不在本 relay 范围。
+  3. `stderrDrainGrace=2s` 的取值是工程判断（管道 ≤64KB 排干微秒级、grace 只为病态路径兜底）——若 CI 后续出现「agentrun 等待 2s 才报错」的耗时投诉可下调到 500ms，无观察数据前不动。

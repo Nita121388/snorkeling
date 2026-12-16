@@ -1,0 +1,31 @@
+# 红证：N37-1217 agentrun 崩溃测试 CI-only flaky 根因 = handleProcessExit 与 stderr 排干竞态
+# 时间：2026-12-17（第 37 轮 relay）
+
+## ① 真实 CI 失败（run 49901419741，`gh run -R Nita121388/snorkeling view --log-failed`）
+Lint + Tests	Go unit tests	2026-12-16T20:51:06.8399853Z --- FAIL: TestAgentRun_CrashErrorAndLogsAfterClose (0.42s)
+Lint + Tests	Go unit tests	2026-12-16T20:51:06.8402500Z     agentrun_test.go:759: TurnFailed error must carry the crash + stderr, got "agent process exited"
+Lint + Tests	Go unit tests	2026-12-16T20:51:06.8430671Z FAIL
+Lint + Tests	Go unit tests	2026-12-16T20:51:06.8460743Z FAIL	github.com/wavetermdev/waveterm/pkg/agentrun	0.693s
+
+注：错误串里连 `: exit status 3` 都没有 → readLoop 走的是 stdout 干净 EOF（scanner.Err()==nil），且 stderr tail 为空 → 错误组装时排干 goroutine 尚未读到 marker。
+
+## ② 本机负载复现（改前：6 并行进程 × 40 次，`-cpu 1`，第 33 轮同款 harness）
+proc4 exit=0 / proc2 exit=0 / proc5 exit=0 / proc3 exit=0 / proc1 exit=0 / proc6 exit=0
+→ 240/240 全绿：确认 CI-only（依赖慢机调度窗口），不改测试侧 sleep 绕法。
+
+## ③ 确定性回归契约在新代码改前跑红（本机必现）
+$ go test ./pkg/aisessions/chat/ -run TestHeadlessFoundation_TurnFailedWaitsForStderrDrain -count=1
+--- FAIL: TestHeadlessFoundation_TurnFailedWaitsForStderrDrain (0.77s)
+    headless_foundation_test.go:359: TurnFailed.Error must wait for the stderr drain and carry the marker, got: "agent process exited"
+FAIL
+FAIL	github.com/wavetermdev/waveterm/pkg/aisessions/chat	3.875s
+
+$ # 连续重跑 3 次确认确定性
+FAIL	github.com/wavetermdev/waveterm/pkg/aisessions/chat	0.819s
+FAIL	github.com/wavetermdev/waveterm/pkg/aisessions/chat	0.816s
+FAIL	github.com/wavetermdev/waveterm/pkg/aisessions/chat	0.825s
+→ 3/3 红，报错串与 CI 完全同源（`got: "agent process exited"`）。
+
+## 设计依据
+- session.go: `readLoop`(rpcprocess.go:240) 在 stdout EOF 时调 onExit → `handleProcessExit`(session.go:560) 立刻读 `StderrTail()`；`drainStderr`(session.go:318) 是独立 goroutine，无同步点。
+- 既有 `TestHeadlessFoundation_StderrTailCapturedOnCrash` 的 helper 注释「Let the parent's drain goroutine consume before stdout EOF fires」+ 1s sleep 即为测试侧绕开同款竞态的证据。

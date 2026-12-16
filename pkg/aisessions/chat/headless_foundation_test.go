@@ -307,6 +307,66 @@ func TestHeadlessFoundation_StderrTailCapturedOnCrash(t *testing.T) {
 	}
 }
 
+// TestHeadlessFoundation_TurnFailedWaitsForStderrDrain pins the fix for the
+// CI-only flake seen in pkg/agentrun's crash test: the rpc read loop observes
+// stdout EOF (process death) on its own goroutine, and the stderr drain
+// goroutine may not have been scheduled to read the process's final write
+// out of the pipe buffer when handleProcessExit assembles the TurnFailed
+// error. The helper here closes stdout *first*, then writes the crash marker
+// to stderr a full second later, which deterministically widens that window:
+// the unfixed implementation reports "agent process exited" with no stderr
+// at all, the fixed one waits for the drain to finish and carries the marker.
+func TestHeadlessFoundation_TurnFailedWaitsForStderrDrain(t *testing.T) {
+	if os.Getenv("GO_WAVETERM_CHAT_EXIT_BEFORE_STDERR_HELPER") == "1" {
+		// Give the parent a moment to flag the turn active, then let the
+		// parent observe "process exit" (stdout EOF) before the last words
+		// land on stderr.
+		time.Sleep(750 * time.Millisecond)
+		os.Stdout.Close()
+		time.Sleep(1 * time.Second)
+		fmt.Fprintln(os.Stderr, "STDERR_DRAIN_RACE_MARKER")
+		os.Exit(3)
+	}
+
+	cmd := exec.Command(os.Args[0], "-test.run", "TestHeadlessFoundation_TurnFailedWaitsForStderrDrain")
+	cmd.Env = append(os.Environ(), "GO_WAVETERM_CHAT_EXIT_BEFORE_STDERR_HELPER=1")
+	s, err := NewSession("pi", StartOptions{}, cmd)
+	if err != nil {
+		t.Fatalf("NewSession: %v", err)
+	}
+	defer s.Close()
+
+	failed := make(chan ChatEvent, 1)
+	unsub := s.OnEvent(func(evt ChatEvent) {
+		if evt.Type == TurnFailed {
+			select {
+			case failed <- evt:
+			default:
+			}
+		}
+	})
+	defer unsub()
+
+	// Flag an in-flight turn (white-box: same as the crash test above).
+	s.turnMu.Lock()
+	s.active = true
+	s.setState(StateRunning)
+	s.turnMu.Unlock()
+
+	select {
+	case evt := <-failed:
+		if !strings.Contains(evt.Error, "STDERR_DRAIN_RACE_MARKER") {
+			t.Fatalf("TurnFailed.Error must wait for the stderr drain and carry the marker, got: %q", evt.Error)
+		}
+	case <-time.After(30 * time.Second):
+		t.Fatal("no TurnFailed event after process exit")
+	}
+
+	if tail := s.StderrTail(); !strings.Contains(tail, "STDERR_DRAIN_RACE_MARKER") {
+		t.Fatalf("StderrTail must capture the post-exit marker, got %q", tail)
+	}
+}
+
 func min(a, b int) int {
 	if a < b {
 		return a
