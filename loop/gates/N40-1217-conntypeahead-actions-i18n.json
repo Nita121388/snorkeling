@@ -1,0 +1,16 @@
+{
+  "g5": {
+    "ok": true,
+    "executedAt": "2026-12-17T00:23:33Z",
+    "by": "self"
+  },
+  "g7": {
+    "at": "2026-12-17T00:23:33Z",
+    "by": "nita-relay",
+    "verdict": "confirmed"
+  },
+  "g2": {
+    "redProof": "loop/red/N40-1217-conntypeahead-actions-i18n.txt：改前 Tests 7 failed | 2 passed (9)（zh 六断言 + locale 键断言全红，en 断言绿锁迁移前行为）",
+    "at": "2026-12-17T00:23:46Z"
+  }
+}

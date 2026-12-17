@@ -17,6 +17,7 @@ import {
 import { globalRefocusWithTimeout } from "@/app/store/keymodel";
 import { RpcApi } from "@/app/store/wshclientapi";
 import { TabRpcClient } from "@/app/store/wshrpcutil";
+import { i18n } from "@/i18n/config";
 import { NodeModel } from "@/layout/index";
 import * as keyutil from "@/util/keyutil";
 import * as util from "@/util/util";
@@ -121,7 +122,8 @@ function createFilteredLocalSuggestionItem(
     return [];
 }
 
-function getReconnectItem(
+// 以下工厂函数 export 给单测直接调用（零行为改动，先例 MarkdownLinkEditor / SuggestionControlInner）。
+export function getReconnectItem(
     connStatus: ConnStatus,
     connSelected: string,
     blockId: string,
@@ -134,7 +136,7 @@ function getReconnectItem(
         status: "connected",
         icon: "arrow-right-arrow-left",
         iconColor: "var(--grey-text-color)",
-        label: `Reconnect to ${connStatus.connection}`,
+        label: i18n.t("modals:connTypeahead.reconnect", { conn: connStatus.connection }),
         value: "",
         onSelect: async (_: string) => {
             globalStore.set(changeConnModalAtom, false);
@@ -149,7 +151,7 @@ function getReconnectItem(
     return reconnectSuggestionItem;
 }
 
-function getLocalSuggestions(
+export function getLocalSuggestions(
     localName: string,
     connList: Array<string>,
     connection: string,
@@ -183,13 +185,13 @@ function getLocalSuggestions(
         return null;
     }
     const localSuggestions: SuggestionConnectionScope = {
-        headerText: "Local",
+        headerText: i18n.t("modals:connTypeahead.localHeader"),
         items: sortedSuggestionItems,
     };
     return localSuggestions;
 }
 
-function getRemoteSuggestions(
+export function getRemoteSuggestions(
     connList: Array<string>,
     connection: string,
     connSelected: string,
@@ -206,13 +208,13 @@ function getRemoteSuggestions(
         return null;
     }
     const remoteSuggestions: SuggestionConnectionScope = {
-        headerText: "Remote",
+        headerText: i18n.t("modals:connTypeahead.remoteHeader"),
         items: sortedSuggestionItems,
     };
     return remoteSuggestions;
 }
 
-function getDisconnectItem(
+export function getDisconnectItem(
     connection: string,
     connStatusMap: Map<string, ConnStatus>,
     changeConnModalAtom: jotai.PrimitiveAtom<boolean>
@@ -228,7 +230,7 @@ function getDisconnectItem(
         status: "connected",
         icon: "xmark",
         iconColor: "var(--grey-text-color)",
-        label: `Disconnect ${connStatus.connection}`,
+        label: i18n.t("modals:connTypeahead.disconnect", { conn: connStatus.connection }),
         value: "",
         onSelect: async (_: string) => {
             globalStore.set(changeConnModalAtom, false);
@@ -251,7 +253,7 @@ function getConnectionsEditItem(
         icon: "gear",
         iconColor: "var(--grey-text-color)",
         value: "Edit Connections",
-        label: "Edit Connections",
+        label: i18n.t("modals:connTypeahead.editConnections"),
         onSelect: () => {
             util.fireAndForget(async () => {
                 globalStore.set(changeConnModalAtom, false);
@@ -268,7 +270,7 @@ function getConnectionsEditItem(
     return connectionsEditItem;
 }
 
-function getNewConnectionSuggestionItem(
+export function getNewConnectionSuggestionItem(
     connSelected: string,
     localName: string,
     remoteConns: Array<string>,
@@ -286,7 +288,7 @@ function getNewConnectionSuggestionItem(
         status: "connected",
         icon: "plus",
         iconColor: "var(--grey-text-color)",
-        label: `${connSelected} (New Connection)`,
+        label: i18n.t("modals:connTypeahead.newConnection", { conn: connSelected }),
         value: "",
         onSelect: (_: string) => {
             changeConnection(connSelected);

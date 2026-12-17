@@ -98,7 +98,13 @@
     "connTypeahead": {
         "connectPlaceholder": "Connect to (username@host)...",
         "copyName": "Copy connection name",
-        "loading": "Loading connections"
+        "loading": "Loading connections",
+        "reconnect": "Reconnect to {{conn}}",
+        "localHeader": "Local",
+        "remoteHeader": "Remote",
+        "disconnect": "Disconnect {{conn}}",
+        "editConnections": "Edit Connections",
+        "newConnection": "{{conn}} (New Connection)"
     },
     "editOrigins": {
         "title": "External session origins",

@@ -590,3 +590,18 @@
   1. 台账长期挂红的其余验证台 area（velocity 旧记录里还有多条 ❌）值得按本轮三坑自查：弹窗盖屏（i18n 文案）/ 组头等不到（F-1205 collected）/ 无 renderer（惰性 Tab 视图）——playbook 新坑已给判别指纹（`tabBlockIdsContainsBlock: true` 但 `tabBGroup: null` = 口径漂移）。
   2. 第 38 轮遗留：`conntypeahead.tsx` 收缩 effect 在列表变空时夹取到 -1 且不回升（窗口极窄，可评估是否值得修）。
   3. `ChangeConnectionBlockModal` jsdom 挂载死循环仍在（第 34 轮发现）；引擎仓 L-0004 + `set-origin` 动词仍在 `Primary/projects/loop` 不在本 relay 范围。
+
+## 第 40 轮 · 2026-12-17（凌晨）
+
+- **选中项**：连接 typeahead 弹窗（`frontend/app/modals/conntypeahead.tsx`）6 处动作行/组头硬编码英文 i18n 化（loop `N40-1217-conntypeahead-actions-i18n`，Trellis `12-17-conntypeahead-actions-i18n`，prove 4/4 绿）。
+- **理由（为什么有把握 + 换面说明）**：第 39 轮是验证台/工程面，本轮按换面纪律回前端产品面。先核第 38/39 轮头号线索「`conntypeahead.tsx` 收缩 effect 夹取到 -1 且不回升」——复核后**不可达**：`getNewConnectionSuggestionItem` 在搜索词无命中时恒提供「X (New Connection)」兜底行（`connSelected` 为空时有 Edit Connections 行），`selectionList` 永不为空，`Math.min(idx, len-1)` 最低到 0 而非 -1，线索作废并记录。转而自主审计该文件（同轮扫到）发现 6 处用户可见英文：`Reconnect to X` / `Disconnect X` / `Edit Connections` / `X (New Connection)` / `Local` / `Remote` 组头——全在纯工厂函数的 `label`/`headerText` 对象字面量里，`scripts/i18n/scan-hardcoded.mjs` 只扫 JSX 文本与 JSX 属性所以逃过闸门；同弹窗的 `connectPlaceholder`/`copyName`/`loading` 早已在 `modals:connTypeahead` 双语，仓内纯函数直用 `i18n.t` 先例（`commontext-compose-modal.tsx` / `workspace/widgets.tsx`）齐全；修法机械、en 文案逐字不动、zh 文案自然。
+- **类型**：前端直接改（i18n 文案缺口，非前端/核心架构）。
+- **改动文件**：`frontend/app/modals/conntypeahead.tsx`（6 处 `label`/`headerText` 改 `i18n.t("modals:connTypeahead.*")`，插值 `{{conn}}`；另 5 个工厂函数补 `export` 供单测调用，零行为改动）、`frontend/app/modals/conntypeahead-i18n.test.tsx`（新 jsdom 契约 9 条：zh 六断言 + en 迁移前逐字锁定 + locale 键集 parity 与防回潮）、`frontend/i18n/locales/en/modals.json` 与 `zh/modals.json`（`connTypeahead` 各补 6 键）、`loop/items/N40-….md`、`loop/gates/N40-….json`、`loop/red/N40-….txt`、`.trellis/tasks/archive/2026-12/12-17-conntypeahead-actions-i18n/**`、HANDOFF.md、本日志。
+- **验证数字**：prove 4/4 绿——新契约 **9 passed (9)**；`frontend/app/modals` **149 passed (149, 19 files)**（基线 140，+9 全为本契约）；`eslint frontend` **0 errors（243 存量 warning 不变）**；tsc **62 = 基线 62**。另 `npm run i18n:check`：allowlist 外 **0 条** + 键 parity diff **0**；`frontend/i18n` **21 passed**。GitNexus 索引刷新后 `impact ChangeConnectionBlockModal` / `getConnectionsEditItem` 均 target not found（risk **UNKNOWN**）→ 按规则文本搜索收口：唯一非测试消费点 `frontend/app/block/blockframe.tsx:15/246`；`detect-changes --scope all` 5 文件 0 符号重叠。真机 ⏭ skipped（纯文案层，jsdom 契约已用真实工厂 + 真 i18n 实例验证）。
+- **G7 留 nita**：zh 界面块头连接下拉 → 未连接时「重新连接到 X」、已连接「断开 X」、无搜索词时「编辑连接」、组头「本机」「远程」、打新名字「X（新建连接）」；en 界面文案与旧版逐字一致。
+- **执行插曲**：契约测试设计时先加 `export` 关键字再写测试跑红，红证是行为级（zh 断言 7 failed）而非编译失败；契约实际 9 条（原计划 8 条），loop 判据同步改为 `Tests  9 passed` / `Tests  149 passed`。
+- **commit**：见 `git log`。
+- **下轮线索**（看到没做）：
+  1. 同族「对象字面量逃过 i18n scan 闸门」可继续盘：`typeaheadmodal.tsx` 的 `ConnectionSourceBadge` 图标 `title`/`aria-label`（常量对象）、以及其他纯工厂里拼的英文动作行——可先 `grep -rn "label: \"[A-Z]" frontend/app --include=*.tsx` 盘点；若发现成片缺口再评估是否值得给 `scan-hardcoded.mjs` 扩对象字面量扫描（动闸门需谨慎，会冒新 allowlist 条目）。
+  2. 台账长期挂红的其余验证台 area（第 39 轮线索 1 未动）：按 playbook 三坑自查（弹窗盖屏 i18n / 组头等不到 F-1205 collected / 无 renderer 惰性 Tab 视图）——属验证台/工程面。
+  3. `ChangeConnectionBlockModal` jsdom 挂载死循环仍在（第 34 轮发现）；引擎仓 L-0004 + `set-origin` 动词在 `Primary/projects/loop` 不在本 relay 范围；`stderrDrainGrace=2s` 无观察数据前不动（第 37 轮线索 3）。

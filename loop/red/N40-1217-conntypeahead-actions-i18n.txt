@@ -1,0 +1,60 @@
+ ❯ frontend/app/modals/conntypeahead-i18n.test.tsx:79:34
+     77|         );
+     78|         expect(scope).not.toBeNull();
+     79|         expect(scope.headerText).toBe("本机");
+       |                                  ^
+     80|     });
+     81| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/7]⎯
+
+ FAIL  frontend/app/modals/conntypeahead-i18n.test.tsx > zh 文案：动作行与组头不再弹英文 > Remote 组头：远程
+AssertionError: expected 'Remote' to be '远程' // Object.is equality
+
+Expected: [32m"远程"[39m
+Received: [31m"Remote"[39m
+
+ ❯ frontend/app/modals/conntypeahead-i18n.test.tsx:85:34
+     83|         const scope = getRemoteSuggestions([CONN_NAME], "", "", new Ma…
+     84|         expect(scope).not.toBeNull();
+     85|         expect(scope.headerText).toBe("远程");
+       |                                  ^
+     86|     });
+     87| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/7]⎯
+
+ FAIL  frontend/app/modals/conntypeahead-i18n.test.tsx > locale 键集 parity：en/zh 各含 6 个新键 > 本轮 6 个新键都在（防回潮删键）
+AssertionError: expected [ 'connectPlaceholder', …(2) ] to include 'reconnect'
+ ❯ frontend/app/modals/conntypeahead-i18n.test.tsx:121:28
+    119|     it("本轮 6 个新键都在（防回潮删键）", () => {
+    120|         for (const key of ["reconnect", "localHeader", "remoteHeader",…
+    121|             expect(enKeys).toContain(key);
+       |                            ^
+    122|             expect(zhKeys).toContain(key);
+    123|         }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/7]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  7 failed | 2 passed (9)
+   Start at  08:17:32
+   Duration  2.50s (transform 586ms, setup 17ms, collect 1.08s, tests 11ms, environment 529ms, prepare 55ms)
+
+JUNIT report written to /Users/nita/Primary/projects/snorkeling/test-results.xml
+ FAIL  frontend/app/modals/conntypeahead-i18n.test.tsx > zh 文案：动作行与组头不再弹英文 > Reconnect 行：重新连接到 {{conn}}
+AssertionError: expected 'Reconnect to nita@10.0.0.1' to be '重新连接到 nita@10.0.0.1' // Object.is equality
+ FAIL  frontend/app/modals/conntypeahead-i18n.test.tsx > zh 文案：动作行与组头不再弹英文 > Disconnect 行：断开 {{conn}}
+AssertionError: expected 'Disconnect nita@10.0.0.1' to be '断开 nita@10.0.0.1' // Object.is equality
+ FAIL  frontend/app/modals/conntypeahead-i18n.test.tsx > zh 文案：动作行与组头不再弹英文 > Edit Connections 行：编辑连接
+AssertionError: expected 'Edit Connections' to be '编辑连接' // Object.is equality
+ FAIL  frontend/app/modals/conntypeahead-i18n.test.tsx > zh 文案：动作行与组头不再弹英文 > New Connection 行：{{conn}}（新建连接）
+AssertionError: expected 'devbox (New Connection)' to be 'devbox（新建连接）' // Object.is equality
+ FAIL  frontend/app/modals/conntypeahead-i18n.test.tsx > zh 文案：动作行与组头不再弹英文 > Local 组头：本机
+AssertionError: expected 'Local' to be '本机' // Object.is equality
+ FAIL  frontend/app/modals/conntypeahead-i18n.test.tsx > zh 文案：动作行与组头不再弹英文 > Remote 组头：远程
+AssertionError: expected 'Remote' to be '远程' // Object.is equality
+ FAIL  frontend/app/modals/conntypeahead-i18n.test.tsx > locale 键集 parity：en/zh 各含 6 个新键 > 本轮 6 个新键都在（防回潮删键）
+AssertionError: expected [ 'connectPlaceholder', …(2) ] to include 'reconnect'
+      Tests  7 failed | 2 passed (9)
