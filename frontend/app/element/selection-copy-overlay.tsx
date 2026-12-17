@@ -11,6 +11,9 @@ import {
     resolveSessionContext,
 } from "@/app/element/copy-context-contract";
 import { ContextMenuModel } from "@/app/store/contextmenu";
+// 纯工厂/回调不在 React 组件里，拿不到 useTranslation 的 t：用模块级 i18n 实例求值，
+// 与 conntypeahead.tsx / commontext-compose-modal.tsx 同一口径（Pattern C）。
+import { i18n } from "@/i18n/config";
 import { fireAndForget } from "@/util/util";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -129,7 +132,7 @@ export function getCopyContextTextFromDom(selection: Selection | null, target?: 
 
 export function makeCopyContextMenuItem(contextText: string, onCopied?: () => void): ContextMenuItem {
     return {
-        label: "Copy Context",
+        label: i18n.t("element:selectionOverlay.copyContext"),
         click: () => {
             fireAndForget(async () => {
                 await navigator.clipboard.writeText(contextText);
@@ -214,14 +217,14 @@ export function makeSelectionQuickActionMenu(
             // 先查重复：命中时不再新增，直接把已存在条目的 id 透传给气泡，供用户补标签（合并到已有条目）。
             const duplicate = findDuplicateCommonText(getCommonTextItems(), text);
             if (duplicate != null) {
-                onCommonTextFeedback("Already exists", "warn", true, duplicate.id);
+                onCommonTextFeedback(i18n.t("element:selectionOverlay.feedbackExists"), "warn", true, duplicate.id);
                 return;
             }
             try {
                 const item = await addSelectionToCommonText(text);
-                onCommonTextFeedback("Saved", "success", true, item.id);
+                onCommonTextFeedback(i18n.t("element:selectionOverlay.feedbackSaved"), "success", true, item.id);
             } catch (e) {
-                onCommonTextFeedback("Failed to save", "error", false, undefined);
+                onCommonTextFeedback(i18n.t("element:selectionOverlay.feedbackFailed"), "error", false, undefined);
             }
         });
     };
@@ -235,21 +238,21 @@ export function makeSelectionQuickActionMenu(
 
     const menu: ContextMenuItem[] = [
         {
-            label: "Copy",
+            label: i18n.t("element:selectionOverlay.copy"),
             click: () => {
                 fireAndForget(handleCopyClick);
             },
         },
         ...(options?.copyMenuItems ?? []),
         {
-            label: "Search In Files",
+            label: i18n.t("element:selectionOverlay.searchInFiles"),
             click: () => {
                 fireAndForget(handleSearchInFiles);
             },
         },
         { type: "separator" },
         {
-            label: "Add Selection to Common Text",
+            label: i18n.t("element:selectionOverlay.addSelection"),
             click: () => {
                 handleAddCommonText((msg, kind, showTag, savedItemId) =>
                     options?.onCommonTextFeedback?.(msg, kind, showTag, savedItemId)
@@ -257,7 +260,7 @@ export function makeSelectionQuickActionMenu(
             },
         },
         {
-            label: "Find Related Common Text",
+            label: i18n.t("element:selectionOverlay.findRelated"),
             enabled: commonTextItems.length > 0,
             click: handleFindCommonText,
         },
@@ -270,7 +273,7 @@ export function makeSelectionQuickActionMenu(
 
 export function makeSelectionSearchInFilesMenuItem(text: string): ContextMenuItem {
     return {
-        label: "Search In Files",
+        label: i18n.t("element:selectionOverlay.searchInFiles"),
         click: () => {
             fireAndForget(() => searchSelectionInFilesText(text));
         },
@@ -333,7 +336,7 @@ async function searchSelectionInFilesText(
 ): Promise<void> {
     const reference = resolveSelectionFileReference(text);
     if (reference == null) {
-        window.alert("No file reference found in the selected text.");
+        window.alert(i18n.t("element:selectionOverlay.alertNoFileReference"));
         return;
     }
     await searchSelectionInFiles(reference, { onFeedback });

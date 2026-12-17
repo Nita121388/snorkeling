@@ -52,7 +52,16 @@
   },
   "selectionOverlay": {
     "quickActions": "Quick actions",
-    "tag": "Tag"
+    "tag": "Tag",
+    "copyContext": "Copy Context",
+    "copy": "Copy",
+    "searchInFiles": "Search In Files",
+    "addSelection": "Add Selection to Common Text",
+    "findRelated": "Find Related Common Text",
+    "feedbackExists": "Already exists",
+    "feedbackSaved": "Saved",
+    "feedbackFailed": "Failed to save",
+    "alertNoFileReference": "No file reference found in the selected text."
   },
   "settings": {
     "discard": "Discard",

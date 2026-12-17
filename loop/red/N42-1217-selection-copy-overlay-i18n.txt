@@ -1,0 +1,167 @@
+(node:36799) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+ RUN  v3.2.4 /Users/nita/Primary/projects/snorkeling
+
+(node:36807) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ × frontend/app/element/selection-copy-overlay-i18n.test.ts > zh 文案：选区快捷操作工具条不再弹英文 > 复制上下文菜单项是中文 6ms
+   → expected 'Copy Context' to be '复制上下文' // Object.is equality
+ × frontend/app/element/selection-copy-overlay-i18n.test.ts > zh 文案：选区快捷操作工具条不再弹英文 > 快捷操作菜单四项都是中文 2ms
+   → expected [ 'Copy', 'Search In Files', …(2) ] to deeply equal [ '复制', '在文件中搜索', …(2) ]
+ × frontend/app/element/selection-copy-overlay-i18n.test.ts > zh 文案：选区快捷操作工具条不再弹英文 > 右键搜索菜单项是中文 0ms
+   → expected 'Search In Files' to be '在文件中搜索' // Object.is equality
+ × frontend/app/element/selection-copy-overlay-i18n.test.ts > zh 文案：选区快捷操作工具条不再弹英文 > 重复提示气泡是中文 0ms
+   → menu item not found: 添加到 Common Text
+ × frontend/app/element/selection-copy-overlay-i18n.test.ts > zh 文案：选区快捷操作工具条不再弹英文 > 保存成功气泡是中文 0ms
+   → menu item not found: 添加到 Common Text
+ × frontend/app/element/selection-copy-overlay-i18n.test.ts > zh 文案：选区快捷操作工具条不再弹英文 > 保存失败气泡是中文 0ms
+   → menu item not found: 添加到 Common Text
+ × frontend/app/element/selection-copy-overlay-i18n.test.ts > zh 文案：选区快捷操作工具条不再弹英文 > 无文件引用时的 alert 是中文 0ms
+   → menu item not found: 在文件中搜索
+ ✓ frontend/app/element/selection-copy-overlay-i18n.test.ts > en 文案：与迁移前逐字一致 > 菜单项英文逐字不变 0ms
+ ✓ frontend/app/element/selection-copy-overlay-i18n.test.ts > en 文案：与迁移前逐字一致 > 反馈气泡与 alert 英文逐字不变 3ms
+ ✓ frontend/app/element/selection-copy-overlay-i18n.test.ts > locale 键集 > en/zh 的 selectionOverlay 键集 parity 0ms
+ × frontend/app/element/selection-copy-overlay-i18n.test.ts > locale 键集 > 本轮 9 个新键两种语言都在且非空 0ms
+   → en:selectionOverlay.copyContext: expected undefined to be truthy
+ ✓ frontend/app/element/selection-copy-overlay-i18n.test.ts > locale 键集 > i18n 实例能解析 9 个新键（防回潮） 2ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 8 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  frontend/app/element/selection-copy-overlay-i18n.test.ts > zh 文案：选区快捷操作工具条不再弹英文 > 复制上下文菜单项是中文
+AssertionError: expected 'Copy Context' to be '复制上下文' // Object.is equality
+
+Expected: [32m"复制上下文"[39m
+Received: [31m"Copy Context"[39m
+
+ ❯ frontend/app/element/selection-copy-overlay-i18n.test.ts:72:54
+     70| describe("zh 文案：选区快捷操作工具条不再弹英文", () => {
+     71|     it("复制上下文菜单项是中文", () => {
+     72|         expect(makeCopyContextMenuItem("ctx").label).toBe("复制上下文");
+       |                                                      ^
+     73|     });
+     74| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/8]⎯
+
+ FAIL  frontend/app/element/selection-copy-overlay-i18n.test.ts > zh 文案：选区快捷操作工具条不再弹英文 > 快捷操作菜单四项都是中文
+AssertionError: expected [ 'Copy', 'Search In Files', …(2) ] to deeply equal [ '复制', '在文件中搜索', …(2) ]
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[2m  [[22m
+[32m-   "复制",[39m
+[32m-   "在文件中搜索",[39m
+[32m-   "添加到 Common Text",[39m
+[32m-   "查找相关 Common Text",[39m
+[31m+   "Copy",[39m
+[31m+   "Search In Files",[39m
+[31m+   "Add Selection to Common Text",[39m
+[31m+   "Find Related Common Text",[39m
+[2m  ][22m
+
+ ❯ frontend/app/element/selection-copy-overlay-i18n.test.ts:76:66
+     74| 
+     75|     it("快捷操作菜单四项都是中文", () => {
+     76|         expect(labels(makeSelectionQuickActionMenu("selected"))).toEqu…
+       |                                                                  ^
+     77|             "复制",
+     78|             "在文件中搜索",
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/8]⎯
+
+ FAIL  frontend/app/element/selection-copy-overlay-i18n.test.ts > zh 文案：选区快捷操作工具条不再弹英文 > 右键搜索菜单项是中文
+AssertionError: expected 'Search In Files' to be '在文件中搜索' // Object.is equality
+
+Expected: [32m"在文件中搜索"[39m
+Received: [31m"Search In Files"[39m
+
+ ❯ frontend/app/element/selection-copy-overlay-i18n.test.ts:85:66
+     83| 
+     84|     it("右键搜索菜单项是中文", () => {
+     85|         expect(makeSelectionSearchInFilesMenuItem("text").label).toBe(…
+       |                                                                  ^
+     86|     });
+     87| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/8]⎯
+
+ FAIL  frontend/app/element/selection-copy-overlay-i18n.test.ts > zh 文案：选区快捷操作工具条不再弹英文 > 重复提示气泡是中文
+Error: menu item not found: 添加到 Common Text
+ ❯ findClick frontend/app/element/selection-copy-overlay-i18n.test.ts:59:15
+     57|     const item = menu.find((i) => i.label === label);
+     58|     if (item == null || item.click == null) {
+     59|         throw new Error(`menu item not found: ${label}`);
+       |               ^
+     60|     }
+     61|     return item.click;
+ ❯ frontend/app/element/selection-copy-overlay-i18n.test.ts:96:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/8]⎯
+
+ FAIL  frontend/app/element/selection-copy-overlay-i18n.test.ts > zh 文案：选区快捷操作工具条不再弹英文 > 保存成功气泡是中文
+Error: menu item not found: 添加到 Common Text
+ ❯ findClick frontend/app/element/selection-copy-overlay-i18n.test.ts:59:15
+     57|     const item = menu.find((i) => i.label === label);
+     58|     if (item == null || item.click == null) {
+     59|         throw new Error(`menu item not found: ${label}`);
+       |               ^
+     60|     }
+     61|     return item.click;
+ ❯ frontend/app/element/selection-copy-overlay-i18n.test.ts:108:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/8]⎯
+
+ FAIL  frontend/app/element/selection-copy-overlay-i18n.test.ts > zh 文案：选区快捷操作工具条不再弹英文 > 保存失败气泡是中文
+Error: menu item not found: 添加到 Common Text
+ ❯ findClick frontend/app/element/selection-copy-overlay-i18n.test.ts:59:15
+     57|     const item = menu.find((i) => i.label === label);
+     58|     if (item == null || item.click == null) {
+     59|         throw new Error(`menu item not found: ${label}`);
+       |               ^
+     60|     }
+     61|     return item.click;
+ ❯ frontend/app/element/selection-copy-overlay-i18n.test.ts:115:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/8]⎯
+
+ FAIL  frontend/app/element/selection-copy-overlay-i18n.test.ts > zh 文案：选区快捷操作工具条不再弹英文 > 无文件引用时的 alert 是中文
+Error: menu item not found: 在文件中搜索
+ ❯ findClick frontend/app/element/selection-copy-overlay-i18n.test.ts:59:15
+     57|     const item = menu.find((i) => i.label === label);
+     58|     if (item == null || item.click == null) {
+     59|         throw new Error(`menu item not found: ${label}`);
+       |               ^
+     60|     }
+     61|     return item.click;
+ ❯ frontend/app/element/selection-copy-overlay-i18n.test.ts:122:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/8]⎯
+
+ FAIL  frontend/app/element/selection-copy-overlay-i18n.test.ts > locale 键集 > 本轮 9 个新键两种语言都在且非空
+AssertionError: en:selectionOverlay.copyContext: expected undefined to be truthy
+
+[32m- Expected:[39m 
+true
+
+[31m+ Received:[39m 
+undefined
+
+ ❯ frontend/app/element/selection-copy-overlay-i18n.test.ts:169:66
+    167|         const zhSection = (zhElement as Record<string, Record<string, …
+    168|         for (const key of NEW_KEYS) {
+    169|             expect(enSection[key], `en:selectionOverlay.${key}`).toBeT…
+       |                                                                  ^
+    170|             expect(zhSection[key], `zh:selectionOverlay.${key}`).toBeT…
+    171|         }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/8]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  8 failed | 4 passed (12)
+   Start at  09:14:54
+   Duration  2.14s (transform 383ms, setup 16ms, collect 802ms, tests 15ms, environment 523ms, prepare 54ms)
+
+JUNIT report written to /Users/nita/Primary/projects/snorkeling/test-results.xml

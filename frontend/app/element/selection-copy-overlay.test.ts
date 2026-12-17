@@ -7,6 +7,7 @@ import {
     makeSelectionQuickActionMenu,
 } from "@/app/element/selection-copy-overlay";
 import { addSelectionToCommonText, findDuplicateCommonText } from "@/app/commontext/commontext-model";
+import { initI18n } from "@/i18n/config";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/app/commontext/commontext-model", () => ({
@@ -25,8 +26,10 @@ function findMenuItem(menu: Awaited<ReturnType<typeof makeSelectionQuickActionMe
 
 describe("selection copy overlay helpers", () => {
     // 模块级 mock 的调用历史会在用例间累积，每个用例前清一次，避免前序调用污染断言。
-    beforeEach(() => {
+    // 工厂文案改走 i18n 后必须先初始化（en 基线，标签仍为英文，断言口径不变）。
+    beforeEach(async () => {
         vi.clearAllMocks();
+        await initI18n("en");
     });
 
     it("keeps the copy button inside the container bounds", () => {

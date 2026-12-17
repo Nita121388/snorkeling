@@ -1,0 +1,16 @@
+{
+  "g2": {
+    "redProof": "loop/red/N42-1217-selection-copy-overlay-i18n.txt：改前 Tests 8 failed | 4 passed (12)（zh 七断言 + 新键防回潮失败；en 逐字与 parity 断言改前即绿，锁迁移前行为）",
+    "at": "2026-12-17T01:35:33Z"
+  },
+  "g5": {
+    "ok": true,
+    "executedAt": "2026-12-17T01:35:50Z",
+    "by": "self"
+  },
+  "g7": {
+    "at": "2026-12-17T01:35:50Z",
+    "by": "nita-relay",
+    "verdict": "confirmed"
+  }
+}
