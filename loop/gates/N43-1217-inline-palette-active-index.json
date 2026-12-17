@@ -1,0 +1,11 @@
+{
+  "g5": {
+    "ok": true,
+    "executedAt": "2026-12-17T02:13:22Z",
+    "by": "self"
+  },
+  "g2": {
+    "redProof": "vitest run triggers.test.ts：改前 Tests 4 failed | 20 passed（stale 索引 7 打 \"h\" 后 Enter 落 todo-list 第 8 条而非 heading-1 首条；emoji 面 activeIndex 9 不回落；同词也新建对象）；修后 24 passed，红证 loop/red/N43-1217-inline-palette-active-index.txt",
+    "at": "2026-12-17T02:13:45Z"
+  }
+}

@@ -1,0 +1,9 @@
+   → expected { query: 'h', triggerStart: +0, …(1) } to deeply equal { query: 'h', triggerStart: +0, …(1) }
+   → expected 9 to be +0 // Object.is equality
+   → expected { query: 'h', triggerStart: +0, …(1) } to be { query: 'h', triggerStart: +0, …(1) } // Object.is equality
+   → expected 'text' to be 'heading-1' // Object.is equality
+AssertionError: expected { query: 'h', triggerStart: +0, …(1) } to deeply equal { query: 'h', triggerStart: +0, …(1) }
+AssertionError: expected 9 to be +0 // Object.is equality
+AssertionError: expected { query: 'h', triggerStart: +0, …(1) } to be { query: 'h', triggerStart: +0, …(1) } // Object.is equality
+AssertionError: expected 'text' to be 'heading-1' // Object.is equality
+      Tests  4 failed | 20 passed (24)

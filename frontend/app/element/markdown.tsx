@@ -112,7 +112,11 @@ import {
     insertTableRow,
     setColumnAlign,
 } from "@/app/element/markdown-transform/table";
-import { detectInlineTrigger } from "@/app/element/markdown-transform/triggers";
+import {
+    detectInlineTrigger,
+    nextTriggerPaletteState,
+    resolvePaletteRowIndex,
+} from "@/app/element/markdown-transform/triggers";
 import {
     editImageSyntaxInFullText,
     MarkdownContentBlockType,
@@ -4072,11 +4076,7 @@ const Markdown = ({
             }
             const trig = detectInlineTrigger(draft, caret);
             if (trig != null && trig.command === "slash" && isBlockEditorFeatureEnabled("slash")) {
-                setSlashState((prev) =>
-                    prev != null && prev.triggerStart === trig.triggerStart
-                        ? { ...prev, query: trig.query }
-                        : { query: trig.query, triggerStart: trig.triggerStart, activeIndex: 0 }
-                );
+                setSlashState((prev) => nextTriggerPaletteState(prev, trig));
                 setEmojiState(null);
                 return;
             }
@@ -4085,11 +4085,7 @@ const Markdown = ({
                 if (getLoadedEmojiCatalog() == null) {
                     void loadEmojiCatalog().then(setEmojiCatalog);
                 }
-                setEmojiState((prev) =>
-                    prev != null && prev.triggerStart === trig.triggerStart
-                        ? { ...prev, query: trig.query }
-                        : { query: trig.query, triggerStart: trig.triggerStart, activeIndex: 0 }
-                );
+                setEmojiState((prev) => nextTriggerPaletteState(prev, trig));
                 setSlashState(null);
                 return;
             }
@@ -4720,7 +4716,10 @@ const Markdown = ({
                 }
                 if (e.key === "Enter") {
                     e.preventDefault();
-                    const item = slashItems[slashState.activeIndex] ?? slashItems[0];
+                    // Enter 与显示端走同一个行号解析（resolvePaletteRowIndex），
+                    // 否则越界时会出现「高亮在末条、落点却是首条」的分叉（N43）。
+                    const idx = resolvePaletteRowIndex(slashState.activeIndex, slashItems.length);
+                    const item = idx >= 0 ? slashItems[idx] : null;
                     if (item != null) {
                         handleSlashPick(item);
                     }
@@ -4751,7 +4750,8 @@ const Markdown = ({
                 }
                 if (e.key === "Enter") {
                     e.preventDefault();
-                    const entry = emojiPickables[Math.min(emojiState.activeIndex, emojiPickables.length - 1)];
+                    const emojiIdx = resolvePaletteRowIndex(emojiState.activeIndex, emojiPickables.length);
+                    const entry = emojiIdx >= 0 ? emojiPickables[emojiIdx] : null;
                     if (entry != null) {
                         handleEmojiPick(entry);
                     }
@@ -6042,7 +6042,7 @@ const Markdown = ({
                                 anchor={slashAnchor.anchor}
                                 placement={slashAnchor.placement}
                                 items={slashItems}
-                                activeIndex={Math.min(slashState.activeIndex, Math.max(0, slashItems.length - 1))}
+                                activeIndex={resolvePaletteRowIndex(slashState.activeIndex, slashItems.length)}
                                 onHover={(i) => setSlashState((s) => (s == null ? s : { ...s, activeIndex: i }))}
                                 onPick={handleSlashPick}
                             />

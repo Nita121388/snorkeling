@@ -204,3 +204,48 @@ export function isCaretInFence(text: string, offset: number): boolean {
     }
     return inFence;
 }
+
+/** 内联调色板（slash `/` 与 emoji `::`）的状态形状，与 markdown.tsx 的 useState 一致。 */
+export type TriggerPaletteState = {
+    query: string;
+    triggerStart: number;
+    activeIndex: number;
+};
+
+/**
+ * 触发窗口变化时调色板状态的迁移（纯函数，行为在 markdown.tsx 的 trackEditorTriggers 里）。
+ *
+ * 三种情形：
+ *  - 同一个窗口（triggerStart 不变）+ 查询词不变 → 返回 prev 本体（无变化不新建对象）；
+ *  - 同一个窗口 + 查询词变了 → 换 query 且高亮回落首行；
+ *  - 新窗口（或尚无状态）→ 全新状态，高亮在首行。
+ */
+export function nextTriggerPaletteState(
+    prev: TriggerPaletteState | null,
+    trig: { triggerStart: number; query: string }
+): TriggerPaletteState {
+    if (prev != null && prev.triggerStart === trig.triggerStart) {
+        // 同窗口 + 同词：返回 prev 本体。调用方（trackEditorTriggers）在每次草稿/
+        // 光标变化都会走到这里，新建对象会让调色板所在的整棵子树多渲染一次。
+        if (prev.query === trig.query) {
+            return prev;
+        }
+        // 同窗口 + 改词：高亮必须回落首行（N43，与 slashEmojiState 的 onQueryChange
+        // 口径一致）。列表随词收缩，stale 索引要么指错行，要么越界后 Enter 的
+        // items[idx] ?? items[0] 兑底与显示端 Math.min 夹取的高亮分叉。
+        return { ...prev, query: trig.query, activeIndex: 0 };
+    }
+    return { query: trig.query, triggerStart: trig.triggerStart, activeIndex: 0 };
+}
+
+/**
+ * 调色板的「当前行号」：显示高亮与 Enter 选行必须走同一个函数，否则会出现
+ * 「高亮在末条、Enter 却选第一条」的分叉。越界一律夹到末行，空列表返回 -1。
+ */
+export function resolvePaletteRowIndex(activeIndex: number, rowCount: number): number {
+    if (rowCount <= 0) return -1;
+    if (!Number.isFinite(activeIndex)) return 0;
+    const idx = Math.trunc(activeIndex);
+    if (idx < 0) return 0;
+    return Math.min(idx, rowCount - 1);
+}
