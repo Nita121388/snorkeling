@@ -684,3 +684,17 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
   1. 全仓 `go test ./...` 另有 5 处 Windows 环境性红（N44 红证附录：`agentgate`/`clientservice`/`iochan`/`wshremote`/`wshserver`——POSIX 硬编码路径、`.sh` 直 exec、10ms sleep flaky）——可单开「Windows 环境适配」轮（修法方向：平台构建标签/环境探测 t.Skip/跨平台重写），需逐个看失败原因定性「值得修」还是「标 skip」。
   2. 引擎仓 `queue morning` 发版阻断误报 bug（报 8 实际 2，`lib/morning.mjs:36` 未用派生 runState，对比 `lib/board.mjs:146` 正确复用）+ L-0004 + `set-origin` 动词，均在 `Primary/projects/loop` 不在本 relay 范围。
   3. `design/prototypes/__BOARD__.html` 归属仍不明（09:53 生成），未收录未删除，待 nita 定夺。
+
+## 第 45 轮 · 2026-12-17（下午）
+
+- **选中项**：第 44 轮线索兑现——5 包 7 例 Windows 环境性 Go 测试红收口（Trellis `12-17-windows-go-test-env-failures`，loop `N45-1217-windows-go-test-env-failures`，prove 6/6 判据绿）。逐例定性全为测试夹具不忠实：agentgate .sh 直 exec（+1 假绿）、clientservice POSIX 断言 + HOME-only 夹具、iochan 固定 sleep、wshremote PATHEXT 假 bin、wshserver 无后缀可执行。
+- **理由**：async worker 全仓 go test 普查给出完整逐例定性（红证含 5 包真实失败输出），修法全部纯测试侧、零产品代码，风险低收益明确（Windows 本机全仓 go test 从 7 红转全绿）。
+- **类型**：测试夹具修复。
+- **改动文件**：`pkg/agentgate/scripts_test.go`、`pkg/service/clientservice/clientservice_test.go`、`pkg/util/iochan/iochan_test.go`、`pkg/wshrpc/wshremote/vcs_fanout_test.go`、`pkg/wshrpc/wshserver/agentlaunch_test.go`、`pkg/wshrpc/wshserver/scheduledtask_hero_test.go`。
+- **验证数字**：红证改前 5 包 FAIL（7 例 + 1 假绿）；prove 6/6 判据绿——5 包各自 `-count=1` ok（agentgate 31.7s / clientservice 18.8s / iochan 12.8s / wshremote 51.2s / wshserver 49.3s）、`go vet` 5 包 0 行；5 包并行联跑连续两轮全绿。真机 ⏭ skipped，G7 留 nita。
+- **执行插曲**：① worker runner 记录消失（工作树产物完整，主链路接手复核）；② 主链路复核发现 `TestDetectorScriptValidDecision` 在并行负载下 5.01s/10.02s 假红（预算边沿 + 产品 MaxScriptTimeoutMs=10s 钳制）→ 补 `TestMain` 冷启动预热治本（预热后 ~1s）。
+- **commit**：见 `git log`。
+- **下轮线索**（看到没做）：
+  1. 全仓 go test 的 Windows 环境性红至此清零——可评估给 CI 补 Windows Go 单测步骤（目前 Go unit tests 只在 Linux 跑，本次修复的价值只在本地；需要先看 workflow 结构与 runner 成本）。
+  2. W3-2 索引整改阶段 A 计划已核证（`.trellis/tasks/11-25-aisessions-index-perf-plan/phase-a-execution-plan.md`），nita 已同意方向，待开工轮。
+  3. 引擎仓 `queue morning` 发版阻断误报（8 vs 2）+ L-0004 + set-origin 动词仍在 `Primary/projects/loop` 不在本 relay 范围。

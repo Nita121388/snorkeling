@@ -25,22 +25,30 @@ func TestIochan_Basic(t *testing.T) {
 		srcPipeWriter.Close()
 	}()
 
-	// Initialize the reader channel
-	readerChanCallbackCalled := false
+	// Initialize the reader channel. The callbacks fire from the streaming goroutines, so
+	// they are observed through buffered channels instead of a fixed sleep: a sleep races
+	// the goroutine scheduler (the window that a slow machine or Windows can miss).
+	readerChanCallbackCalled := make(chan struct{}, 1)
 	readerChanCallback := func() {
 		srcPipeReader.Close()
-		readerChanCallbackCalled = true
+		select {
+		case readerChanCallbackCalled <- struct{}{}:
+		default:
+		}
 	}
 	defer readerChanCallback() // Ensure the callback is called
 	ioch := iochan.ReaderChan(context.TODO(), srcPipeReader, buflen, readerChanCallback)
 
 	// Initialize the destination pipe and the writer channel
 	destPipeReader, destPipeWriter := io.Pipe()
-	writerChanCallbackCalled := false
+	writerChanCallbackCalled := make(chan struct{}, 1)
 	writerChanCallback := func() {
 		destPipeReader.Close()
 		destPipeWriter.Close()
-		writerChanCallbackCalled = true
+		select {
+		case writerChanCallbackCalled <- struct{}{}:
+		default:
+		}
 	}
 	defer writerChanCallback() // Ensure the callback is called
 	iochan.WriterChan(context.TODO(), destPipeWriter, ioch, writerChanCallback, func(err error) {})
@@ -58,12 +66,19 @@ func TestIochan_Basic(t *testing.T) {
 		t.Fatalf("Read data mismatch: %s != %s", buf[:n], packet)
 	}
 
-	// Give the callbacks a chance to run before checking if they were called
-	time.Sleep(10 * time.Millisecond)
-	if !readerChanCallbackCalled {
-		t.Fatalf("ReaderChan callback not called")
-	}
-	if !writerChanCallbackCalled {
-		t.Fatalf("WriterChan callback not called")
+	// Both callbacks are observable events, not timing guesses: ReaderChan's callback runs
+	// after EOF, WriterChan's after the channel closes.
+	waitForCallback(t, "ReaderChan", readerChanCallbackCalled)
+	waitForCallback(t, "WriterChan", writerChanCallbackCalled)
+}
+
+// waitForCallback waits for a streaming callback with a generous bound that only a real
+// hang can exceed.
+func waitForCallback(t *testing.T, name string, called <-chan struct{}) {
+	t.Helper()
+	select {
+	case <-called:
+	case <-time.After(5 * time.Second):
+		t.Fatalf("%s callback not called", name)
 	}
 }

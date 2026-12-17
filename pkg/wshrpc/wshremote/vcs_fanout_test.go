@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -44,6 +45,78 @@ func newFakeVcsBins(t *testing.T) *fakeVcsBins {
 	logPath := filepath.Join(root, "calls.log")
 	if err := os.WriteFile(logPath, nil, 0o644); err != nil {
 		t.Fatalf("create call log: %v", err)
+	}
+
+	if runtime.GOOS == "windows" {
+		// Windows resolves commands through PATHEXT, so a shebang script named `git` is
+		// never consulted (the real system git.exe wins). The shims must be .cmd batches
+		// that mirror the POSIX bodies below: log the raw args, then answer the probed
+		// subcommand. Dispatch is substring-based on the full arg string, which includes
+		// the `-c key=value` global options newVcsCommand prepends.
+		//
+		// The log append is guarded by a mkdir-lock: cmd.exe `>>` from concurrent
+		// processes silently loses lines (verified 60/60 without the lock, 38/60 with it),
+		// and the product fans the state probe out next to the remote lookup, so the two
+		// shims can run simultaneously.
+		logPrefix := "@echo off\r\n" +
+			"setlocal\r\n" +
+			"set \"LOG=\"" + logPath + "\"\"\r\n" +
+			"set \"LOCK=%LOG%.lock\"\r\n" +
+			"set /a tries=0\r\n" +
+			":lockwait\r\n" +
+			"md \"%LOCK%\" 2>nul\r\n" +
+			"if not errorlevel 1 goto locked\r\n" +
+			"set /a tries+=1\r\n" +
+			"if %tries% geq 500 goto locked\r\n" +
+			"goto lockwait\r\n" +
+			":locked\r\n"
+		logSuffix := "rd \"%LOCK%\" 2>nul\r\n"
+		gitCmd := logPrefix +
+			">>\"%LOG%\" echo git %*\r\n" +
+			logSuffix +
+			"set \"A= %* \"\r\n" +
+			"echo %A%| findstr /C:\" status\" >nul && goto do_status\r\n" +
+			"echo %A%| findstr /C:\" rev-parse\" >nul && goto do_revparse\r\n" +
+			"echo %A%| findstr /C:\" rev-list\" >nul && goto do_revlist\r\n" +
+			"echo %A%| findstr /C:\" remote\" >nul && goto do_remote\r\n" +
+			"exit /b 0\r\n" +
+			":do_status\r\n" +
+			"echo # branch.oid 1111111111111111111111111111111111111111\r\n" +
+			"echo # branch.head main\r\n" +
+			"echo # branch.upstream origin/main\r\n" +
+			"echo # branch.ab +0 -0\r\n" +
+			"echo 1 .M N... 100644 100644 100644 1111111 1111111 src/first.txt\r\n" +
+			"echo ? untracked.txt\r\n" +
+			"exit /b 0\r\n" +
+			":do_revparse\r\n" +
+			"echo %A%| findstr /C:\" --show-toplevel\" >nul && goto rv_toplevel\r\n" +
+			"echo %A%| findstr /C:\" --short\" >nul && goto rv_short\r\n" +
+			"echo main\r\n" +
+			"exit /b 0\r\n" +
+			":rv_toplevel\r\n" +
+			"echo %CD%\r\n" +
+			"exit /b 0\r\n" +
+			":rv_short\r\n" +
+			"echo 1111111\r\n" +
+			"exit /b 0\r\n" +
+			":do_revlist\r\n" +
+			"echo 0\t0\r\n" +
+			"exit /b 0\r\n" +
+			":do_remote\r\n" +
+			"echo https://github.com/acme/repo.git\r\n" +
+			"exit /b 0\r\n"
+		svnCmd := logPrefix +
+			">>\"%LOG%\" echo svn %*\r\n" +
+			logSuffix +
+			"exit /b 1\r\n"
+		if err := os.WriteFile(filepath.Join(binDir, "git.cmd"), []byte(gitCmd), 0o755); err != nil {
+			t.Fatalf("write fake git.cmd: %v", err)
+		}
+		if err := os.WriteFile(filepath.Join(binDir, "svn.cmd"), []byte(svnCmd), 0o755); err != nil {
+			t.Fatalf("write fake svn.cmd: %v", err)
+		}
+		t.Setenv("PATH", binDir+string(os.PathListSeparator)+os.Getenv("PATH"))
+		return &fakeVcsBins{binDir: binDir, logPath: logPath}
 	}
 
 	gitScript := `#!/bin/sh

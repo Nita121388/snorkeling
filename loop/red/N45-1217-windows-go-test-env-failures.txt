@@ -1,0 +1,51 @@
+# N45 红证：5 处 Windows 环境性 Go 测试红（全部「POSIX 夹具 / HOME 语义 / 固定 sleep」不忠实，非产品 bug）
+# 基线：origin/main 7091f9d51（开工前 git fetch origin main 确认未被并发推进）
+# 命令（Windows 本机 go1.25.6，仓库根，go 不在 PATH）：
+#   powershell -NoProfile -ExecutionPolicy Bypass -Command ". .\scripts\use-local-env.ps1 -Quiet; go test ./<pkg>/ -count=1"
+# 分诊（逐例定性）：
+#   1) agentgate 2 例        — POSIX-only 夹具：os.WriteFile("*.sh", 0o755) 后用 exec.Command 直跑，
+#                              Windows 无 sh 关联 → "%1 is not a valid Win32 application"（夹具不忠实）
+#   2) clientservice 2 例    — ① candidateCommandDirs 用 filepath.Join（产品正确），断言写死 POSIX 分隔符；
+#                              ② 夹具只 t.Setenv("HOME")，localCandidateCommandDirs 走 os.UserHomeDir
+#                              在 Windows 读 USERPROFILE（与 N44 同族），扫的是开发机真实 home（夹具不忠实）
+#   3) iochan 1 例           — 固定 time.Sleep(10*time.Millisecond) 等异步 callback（测试侧时序脆性）
+#   4) wshremote 1 例        — fake git/svn 是无扩展名 POSIX sh 脚本前置到 PATH；Windows exec.LookPath
+#                              按 PATHEXT 找 git.exe（真实系统 git），假 bin 从未被调用（夹具不忠实）
+#   5) wshserver 2 例        — ① 夹具写无扩展名可执行文件期望 LookPath 命中，Windows 需 PATHEXT 后缀；
+#                              ② printcwd.sh 直跑（同 1）（夹具不忠实）
+# 结论：7 例全部为「测试模拟不忠实 / 环境缺失」，无一为产品 bug；修法一律改夹具与断言（零产品代码）。
+
+## pkg/agentgate
+--- FAIL: TestDetectorScriptValidDecision (0.01s)
+    scripts_test.go:25: script decision lost: {State:unknown Kind:unknown Confidence:0 Summary: Detector:script:detect.sh Action:0xc0003661b0 Suggested:<nil> Trace:[{Detector:script:detect.sh State: Kind: Matched:false Error:exit: fork/exec E:\code\snorkeling\.cache\tmp\TestDetectorScriptValidDecision2557833771\001\detect.sh: %1 is not a valid Win32 application.}]}
+--- FAIL: TestDetectorScriptTimeoutDegradesToUnknown (0.00s)
+    scripts_test.go:47: timeout must be traced: [{Detector:script:slow.sh State: Kind: Matched:false Error:exit: fork/exec E:\code\snorkeling\.cache\tmp\TestDetectorScriptTimeoutDegradesToUnknown2672692224\001\slow.sh: %1 is not a valid Win32 application.}]
+# 注：TestDetectorScriptBadOutputDegradesToUnknown 在同一次运行里「假绿」——它断言 State==unknown，
+#     exec 失败同样落 unknown，红/绿同值，所以没有暴露；夹具一并改成跨平台，让该例真正测到 JSON 解析降级。
+FAIL	github.com/wavetermdev/waveterm/pkg/agentgate	3.820s
+
+## pkg/service/clientservice
+--- FAIL: TestCommonCandidateDirsIncludesOpencode (0.00s)
+    clientservice_test.go:113: expected ~/.opencode/bin in candidate dirs, got [\home\nita\.opencode\bin \home\nita\.gemini\antigravity-cli\bin \home\nita\.local\bin \home\nita\bin \home\nita\.npm-global\bin \home\nita\.bun\bin \home\nita\.cargo\bin /opt/homebrew/bin /usr/local/bin]
+--- FAIL: TestFindCommandFallbackToCandidateDir (0.01s)
+    clientservice_test.go:162: expected fallback to resolve "E:\\code\\snorkeling\\.cache\\tmp\\TestFindCommandFallbackToCandidateDir3749515365\\001\\.opencode\\bin\\opencode", got ""
+FAIL	github.com/wavetermdev/waveterm/pkg/service/clientservice	2.270s
+
+## pkg/util/iochan
+--- FAIL: TestIochan_Basic (0.01s)
+    iochan_test.go:64: ReaderChan callback not called
+FAIL	github.com/wavetermdev/waveterm/pkg/util/iochan	2.460s
+
+## pkg/wshrpc/wshremote
+--- FAIL: TestVcsRepositoriesSnapshotMergesGitStateProbes (0.12s)
+    vcs_fanout_test.go:212: git state probes=0 total git calls=0 svn calls=0
+    vcs_fanout_test.go:218: expected 1 merged git state probe per repo, got 0: []
+FAIL	github.com/wavetermdev/waveterm/pkg/wshrpc/wshremote	10.742s
+
+## pkg/wshrpc/wshserver
+--- FAIL: TestResolveAgentCmdForLaunch (0.01s)
+    --- FAIL: TestResolveAgentCmdForLaunch/resolves_a_bare_command_on_PATH_to_an_absolute_path (0.00s)
+        agentlaunch_test.go:215: got "wavetest-agent", want "E:\\code\\snorkeling\\.cache\\tmp\\TestResolveAgentCmdForLaunchresolves_a_bare_command_on_PATH_to_3756112970\\001\\wavetest-agent"
+--- FAIL: TestScheduledTaskHeroHeadlessCwd (0.02s)
+    scheduledtask_hero_test.go:223: run status = "error", err = "fork/exec E:\\code\\snorkeling\\.cache\\tmp\\TestScheduledTaskHeroHeadlessCwd1268622080\\001\\tester\\printcwd.sh: %1 is not a valid Win32 application.", output = ""
+FAIL	github.com/wavetermdev/waveterm/pkg/wshrpc/wshserver	20.467s

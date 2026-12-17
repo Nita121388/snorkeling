@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -205,7 +206,14 @@ func TestResolveAgentCmdForLaunch(t *testing.T) {
 
 	t.Run("resolves a bare command on PATH to an absolute path", func(t *testing.T) {
 		dir := t.TempDir()
-		bin := filepath.Join(dir, "wavetest-agent")
+		// Windows LookPath resolves through PATHEXT, so the fake agent needs an .exe suffix
+		// there; it is only stat'ed (never executed), and .exe is not a shim extension, so it
+		// exercises the same resolved-to-absolute-path contract as the POSIX fixture.
+		name := "wavetest-agent"
+		if runtime.GOOS == "windows" {
+			name += ".exe"
+		}
+		bin := filepath.Join(dir, name)
 		if err := os.WriteFile(bin, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
 			t.Fatalf("write fake agent: %v", err)
 		}
@@ -221,7 +229,11 @@ func TestResolveAgentCmdForLaunch(t *testing.T) {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			t.Fatalf("mkdir: %v", err)
 		}
-		bin := filepath.Join(dir, "wavetest-spaced-agent")
+		name := "wavetest-spaced-agent"
+		if runtime.GOOS == "windows" {
+			name += ".exe"
+		}
+		bin := filepath.Join(dir, name)
 		if err := os.WriteFile(bin, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
 			t.Fatalf("write fake agent: %v", err)
 		}

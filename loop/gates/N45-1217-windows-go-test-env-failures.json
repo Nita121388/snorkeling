@@ -1,0 +1,11 @@
+{
+  "g2": {
+    "redProof": "loop/red/N45-1217-windows-go-test-env-failures.txt：改前 5 包 7 例 Windows 必红（agentgate 2 例 .sh 直 exec + clientservice 2 例断言分隔符/USERPROFILE + iochan 1 例 sleep + wshremote 1 例 PATHEXT 假 bin + wshserver 2 例），逐例定性全为夹具不忠实零产品 bug",
+    "at": "2026-12-17T06:41:21Z"
+  },
+  "g5": {
+    "ok": true,
+    "executedAt": "2026-12-17T06:41:23Z",
+    "by": "self"
+  }
+}

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -187,8 +188,14 @@ func TestScheduledTaskHeroHeadlessCwd(t *testing.T) {
 	logDir := filepath.Join(home, ".snorkeling", "scheduledtask-runs")
 
 	// a tiny agent "binary" that prints its physical cwd and exits 0
-	script := filepath.Join(heroHome, "printcwd.sh")
-	if err := os.WriteFile(script, []byte("#!/bin/sh\nexec /bin/pwd\n"), 0o755); err != nil {
+	// (Windows cannot exec a .sh directly; a .cmd body `cd` prints the current directory)
+	cmd := filepath.Join(heroHome, "printcwd.sh")
+	scriptBody := "#!/bin/sh\nexec /bin/pwd\n"
+	if runtime.GOOS == "windows" {
+		cmd = filepath.Join(heroHome, "printcwd.cmd")
+		scriptBody = "@echo off\r\ncd\r\n"
+	}
+	if err := os.WriteFile(cmd, []byte(scriptBody), 0o755); err != nil {
 		t.Fatalf("writing agent script: %v", err)
 	}
 
@@ -207,7 +214,6 @@ func TestScheduledTaskHeroHeadlessCwd(t *testing.T) {
 	}
 	before := countRunLogs()
 
-	cmd := script
 	task := &wconfig.ScheduledTaskType{
 		Id:        "t1",
 		Name:      "hero run",

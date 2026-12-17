@@ -97,26 +97,24 @@ func TestFirstOutputLineTrimsBlankAndExtraOutput(t *testing.T) {
 }
 
 func TestCommonCandidateDirsIncludesOpencode(t *testing.T) {
-	dirs := candidateCommandDirs("/home/nita")
-	var hasOpencode, hasLocalBin, hasHomebrew bool
+	home := "/home/nita"
+	dirs := candidateCommandDirs(home)
+	// home-relative specs are joined with the OS path separator (filepath.Join), so the
+	// expectations must be too; the absolute homebrew dir stays literal.
+	wanted := map[string]bool{
+		filepath.Join(home, ".opencode", "bin"): false,
+		filepath.Join(home, ".local", "bin"):    false,
+		"/opt/homebrew/bin":                     false,
+	}
 	for _, d := range dirs {
-		switch d {
-		case "/home/nita/.opencode/bin":
-			hasOpencode = true
-		case "/home/nita/.local/bin":
-			hasLocalBin = true
-		case "/opt/homebrew/bin":
-			hasHomebrew = true
+		if _, ok := wanted[d]; ok {
+			wanted[d] = true
 		}
 	}
-	if !hasOpencode {
-		t.Fatalf("expected ~/.opencode/bin in candidate dirs, got %v", dirs)
-	}
-	if !hasLocalBin {
-		t.Fatalf("expected ~/.local/bin in candidate dirs, got %v", dirs)
-	}
-	if !hasHomebrew {
-		t.Fatalf("expected /opt/homebrew/bin in candidate dirs, got %v", dirs)
+	for dir, found := range wanted {
+		if !found {
+			t.Fatalf("expected %q in candidate dirs, got %v", dir, dirs)
+		}
 	}
 }
 
@@ -146,6 +144,9 @@ func TestFindCommandFallbackToCandidateDir(t *testing.T) {
 	t.Setenv("PATH", "/usr/bin:/bin:/usr/sbin:/sbin")
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	// os.UserHomeDir reads USERPROFILE on Windows (HOME is ignored), so the fixture must
+	// set both or the fallback scan probes the developer's real home instead of the temp dir.
+	t.Setenv("USERPROFILE", home)
 	binDir := filepath.Join(home, ".opencode", "bin")
 	if err := os.MkdirAll(binDir, 0o755); err != nil {
 		t.Fatalf("mkdir: %v", err)
