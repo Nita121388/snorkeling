@@ -605,3 +605,7 @@
   1. 同族「对象字面量逃过 i18n scan 闸门」可继续盘：`typeaheadmodal.tsx` 的 `ConnectionSourceBadge` 图标 `title`/`aria-label`（常量对象）、以及其他纯工厂里拼的英文动作行——可先 `grep -rn "label: \"[A-Z]" frontend/app --include=*.tsx` 盘点；若发现成片缺口再评估是否值得给 `scan-hardcoded.mjs` 扩对象字面量扫描（动闸门需谨慎，会冒新 allowlist 条目）。
   2. 台账长期挂红的其余验证台 area（第 39 轮线索 1 未动）：按 playbook 三坑自查（弹窗盖屏 i18n / 组头等不到 F-1205 collected / 无 renderer 惰性 Tab 视图）——属验证台/工程面。
   3. `ChangeConnectionBlockModal` jsdom 挂载死循环仍在（第 34 轮发现）；引擎仓 L-0004 + `set-origin` 动词在 `Primary/projects/loop` 不在本 relay 范围；`stderrDrainGrace=2s` 无观察数据前不动（第 37 轮线索 3）。
+
+### CI 复核补记（run 49941610610，实测）
+
+整 run ✓ **全绿**（约 2 分钟）——Lint + Tests ✓ 2m1s（含 Frontend lint / i18n gate / Focused frontend tests（含新契约 9 条）/ Go unit tests 全部 0 FAIL，annotations 仅存量 unused-var 警告）+ emain tests (Windows) ✓ 1m35s，本轮改动面零回归。
