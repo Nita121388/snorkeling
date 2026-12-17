@@ -641,3 +641,7 @@
   1. **同族剩余缺口（本轮实测盘点，仍未做）**：`treeview/treeview-file-tooltip.tsx`（Size / Modified）、`treeview/treeview.tsx`（Loading…）、`view/tsunami/tsunami.tsx`（Stop/Restart WaveApp、Remix WaveApp in Builder）、`view/preview/preview-model.tsx`（一批图标 title：Click to copy full path / Go to Path / Preview Options / Refresh / Table of Contents / Open in Obsidian / Edit，另 label 批 Go to Path... / Copy Full Path / Editor Font Size / Save File / Export…）、`view/term/term-model.ts`（title 批 + label 批 Copy Logical Line / Send to Wave AI…）、`view/aisessions/agent.tsx`（New Chat）、`gen-action-button.tsx`（Generate title with AI）、`app.tsx`（Electron 菜单 Cut/Copy/Paste）、`element/selection-search-in-files.ts`（`Opened in Tab "…"` 反馈 + 歧义菜单 label）、`view/helpview` / `preview-explorer` / `path-panel-model` 等。建议按命名空间分片（term / preview / treeview）各一轮。**注意：连续第 3 轮 i18n，下轮按换面纪律必须换面**。
   2. 台账长期挂红的验证台 area（第 39/41 轮线索 2 仍未动）：`agent-card-squares` 15/17、其余 0/0——换面首选，但注意 nita 2026-12-03 对 agent-card-squares 有「不用真机验证」指示，其余 area 先按 playbook 三坑自查（弹窗盖屏 i18n / 组头等不到 F-1205 collected / 无 renderer 惰性 Tab 视图）。
   3. `ChangeConnectionBlockModal` jsdom 挂载死循环仍在（第 34 轮）；引擎仓 L-0004（specInjectability）+ `set-origin` 动词在 `Primary/projects/loop` 不在本 relay 范围；`stderrDrainGrace=2s` 无观察数据前不动（第 37 轮线索 3）。
+
+### CI 复核补记（run 49952518527，实测）
+
+整 run ✓ **全绿**——Lint + Tests ✓ 2m36s（含 Frontend lint / i18n gate / Focused frontend tests 新契约 12 条 / Go unit tests 全部 0 FAIL，annotations 仅存量 unused-var 警告）+ emain tests (Windows) ✓ 1m32s，本轮改动面零回归。
