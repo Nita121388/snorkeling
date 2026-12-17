@@ -659,3 +659,7 @@
   1. **i18n 剩余缺口（第 42 轮线索 1 原样）**：treeview-file-tooltip（Size/Modified）、treeview Loading、tsunami、preview-model 图标 title 批、term-model title/label 批、agent.tsx New Chat、gen-action-button、app.tsx Electron 菜单、selection-search-in-files.ts 的 Opened in Tab 反馈——按命名空间分片（term / preview / treeview）各一轮；第 44 轮已满足换面（本轮非 i18n），可回 i18n。
   2. **同族剩余候选复核结论（本轮实测）**：`launcher.tsx`（useEffect 改词重置 ✓）、`select.tsx`（floating-ui 托管 ✓）、`slash-palette.tsx` 纯展示无索引逻辑；`preview-directory.tsx` 的 focusIndex 是 tanstack row 模型派生非该族。族内已无已知未核点。
   3. 台账「nita 2026-12-11 本机不起真机实例」纪律与 12-16 overview-refresh 真机三轮的关系需要 nita 澄清（是「性能不足时不起」还是「一律不起」）——影响后续验证台收口轮能否跑真机；`ChangeConnectionBlockModal` jsdom 死循环仍在（第 34 轮）；引擎仓 L-0004 + set-origin 动词在 `Primary/projects/loop` 不在本 relay 范围。
+
+### CI 复核补记（第 43 轮 commit `6f9293fff`，推送后实测）
+
+check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success**（「Build Docsite」failure 为存量——第 42 轮 commit `0c2236882` 同样挂，与本轮改动无关；CodeQL/TestDriver 在跑）。本轮改动面零回归。
