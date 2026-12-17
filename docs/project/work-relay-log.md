@@ -623,3 +623,7 @@
   1. **同族成片盘点结果（本轮一扫）**：`grep -rn 'label: "[A-Z]' frontend/app --include=*.tsx` 除测试外命中——`element/selection-copy-overlay.tsx`（Copy Context / Copy / Search In Files / Add Selection to Common Text / Find Related Common Text + 「Already exists」「Saved」「Failed to save」反馈气泡）、`treeview/treeview-file-tooltip.tsx`（Size / Modified 行标签）、`treeview/treeview.tsx`（Loading…）、`view/tsunami/tsunami.tsx`（Stop/Restart WaveApp、Remix WaveApp in Builder）、`view/preview/preview-model.tsx`（一批图标 title：Click to copy full path / Go to Path / Preview Options / Refresh / Table of Contents / Open in Obsidian / Edit）、`view/aisessions/agent.tsx`（New Chat）、`gen-action-button.tsx`（Generate title with AI）、`app.tsx`（Electron 右键菜单 Cut/Copy/Paste/Open Clipboard URL）。**规模远超单轮**：要么按命名空间分 2–3 轮收，要么直接给 `scan-hardcoded.mjs` 扩对象字面量扫描（后者会冒一堆 allowlist 条目，需谨慎、且改了闸门口径要在 playbook/spec 留档）。
   2. 台账长期挂红的验证台 area（第 39/40 轮线索 2，仍未动）：`agent-card-squares` 15/17、`agent-card-model`/`agent-card-seen`/`conn-typeahead-rail` 等 0/0——按 playbook 三坑自查（弹窗盖屏 i18n / 组头等不到 F-1205 collected / 无 renderer 惰性 Tab 视图）。属验证台/工程面，适合换面轮。
   3. `ChangeConnectionBlockModal` jsdom 挂载死循环仍在（第 34 轮）；引擎仓 L-0004（specInjectability）+ `set-origin` 动词 + `queue doctor` 唯一遗留 problem 在 `Primary/projects/loop` 不在本 relay 范围；`stderrDrainGrace=2s` 无观察数据前不动（第 37 轮线索 3）。
+
+### CI 复核补记（run 49945940983，实测）
+
+整 run ✓ **全绿**——Lint + Tests ✓ 2m12s（含 Frontend lint / i18n gate / Focused frontend tests 新契约 7 条 / Go unit tests 全部 0 FAIL）+ emain tests (Windows) ✓ 1m37s，本轮改动面零回归。
