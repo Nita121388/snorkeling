@@ -1,6 +1,7 @@
 // Copyright 2026, Command Line Inc.
 // SPDX-License-Identifier: Apache-2.0
 
+import { i18n } from "@/i18n/config";
 import { formatFileSize, getLastModifiedTime } from "@/util/fileformat";
 import { makeIconClass } from "@/util/util";
 import { FloatingPortal, autoUpdate, flip, offset, shift, useFloating } from "@floating-ui/react";
@@ -54,9 +55,6 @@ const MimeTypeLabels: Record<string, string> = {
     "text/xml": "XML",
     "application/xml": "XML",
     "application/pdf": "PDF",
-    "application/zip": "Archive",
-    "application/gzip": "Archive",
-    "application/x-tar": "Archive",
     "application/yaml": "YAML",
     "text/yaml": "YAML",
     "application/x-yaml": "YAML",
@@ -69,12 +67,17 @@ const MimeTypeLabels: Record<string, string> = {
     "text/x-c++": "C++",
 };
 
-const MimeTypePrefixLabels: Record<string, string> = {
-    image: "Image",
-    video: "Video",
-    audio: "Audio",
-    font: "Font",
-    text: "Text",
+// 归档类 mimetype 单独归组：徽章文案是日常词（Archive），要跟着语言走；
+// 上面 MimeTypeLabels 里的 Markdown/JSON/Python 等技术专名不译。
+const ArchiveMimeTypes = new Set(["application/zip", "application/gzip", "application/x-tar"]);
+
+/** mimetype 主类型 → preview:tree 徽章键（Image/Video/Audio/Font/Text 这些日常词随语言走）。 */
+const MimeTypePrefixLabelKeys: Record<string, "image" | "video" | "audio" | "font" | "text"> = {
+    image: "image",
+    video: "video",
+    audio: "audio",
+    font: "font",
+    text: "text",
 };
 
 /**
@@ -85,26 +88,29 @@ const MimeTypePrefixLabels: Record<string, string> = {
  */
 export function describeMimeType(mimeType?: string, isDirectory?: boolean): string {
     if (isDirectory) {
-        return "Folder";
+        return i18n.t("preview:tree.folder");
     }
     const mime = mimeType?.trim().toLowerCase();
     if (!mime) {
-        return "File";
+        return i18n.t("preview:tree.file");
     }
     if (mime === "directory") {
-        return "Folder";
+        return i18n.t("preview:tree.folder");
     }
     const exact = MimeTypeLabels[mime];
     if (exact != null) {
         return exact;
     }
+    if (ArchiveMimeTypes.has(mime)) {
+        return i18n.t("preview:tree.archive");
+    }
     const separator = mime.indexOf("/");
     if (separator > 0) {
         const type = mime.slice(0, separator);
         const subtype = mime.slice(separator + 1);
-        const prefixLabel = MimeTypePrefixLabels[type];
-        if (prefixLabel != null) {
-            return prefixLabel;
+        const prefixKey = MimeTypePrefixLabelKeys[type];
+        if (prefixKey != null) {
+            return i18n.t(`preview:tree.${prefixKey}`);
         }
         if (subtype && subtype !== "x-" && !subtype.startsWith("x-")) {
             return subtype.toUpperCase();
@@ -118,7 +124,7 @@ export function describeMimeType(mimeType?: string, isDirectory?: boolean): stri
                 .join("-");
         }
     }
-    return "File";
+    return i18n.t("preview:tree.file");
 }
 
 /**
@@ -137,18 +143,18 @@ export function buildFileMetaRows(node: FileMetaNode): FileMetaRow[] {
     if (!node.isDirectory && node.size != null) {
         const size = formatFileSize(node.size);
         if (size !== "") {
-            rows.push({ label: "Size", value: size });
+            rows.push({ label: i18n.t("preview:tree.size"), value: size });
         }
     }
     if (node.modtime != null) {
-        rows.push({ label: "Modified", value: getLastModifiedTime(node.modtime) });
+        rows.push({ label: i18n.t("preview:tree.modified"), value: getLastModifiedTime(node.modtime) });
     }
     return rows;
 }
 
-function getErrorText(node: FileMetaNode): string | null {
+export function getErrorText(node: FileMetaNode): string | null {
     if (node.notfound) {
-        return "Not found";
+        return i18n.t("preview:tree.notFound");
     }
     if (node.staterror) {
         return node.staterror;

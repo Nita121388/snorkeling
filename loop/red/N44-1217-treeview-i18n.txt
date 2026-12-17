@@ -1,0 +1,52 @@
+# N44 红证：treeview i18n 分片（treeview.tsx 合成行 + treeview-file-tooltip.tsx 元信息/徽章）
+# 命令：./node_modules/.bin/vitest run frontend/app/treeview/treeview-i18n.test.ts
+# 改前（旧实现 + 仅给 getErrorText 加 export）：契约 12 条 → 9 failed | 3 passed
+#   3 条绿 = en 逐字 ×2 + 「技术专名不译」口径，证明契约只锁新行为；
+#   zh 断言全红：合成行仍是 Loading… / Error: boom / Unable to load directory /
+#   Showing first 200 entries，悬浮卡片仍是 Size / Modified / Not found，
+#   类型徽章仍是 Folder / File / Image / … / Archive。
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/9]⎯
+
+ FAIL  frontend/app/treeview/treeview-i18n.test.ts > locale 键集 > en/zh 的 tree 键集 parity
+TypeError: Cannot convert undefined or null to object
+ ❯ frontend/app/treeview/treeview-i18n.test.ts:175:23
+    173|         const enSection = (enPreview as unknown as Record<string, Reco…
+    174|         const zhSection = (zhPreview as unknown as Record<string, Reco…
+    175|         expect(Object.keys(zhSection).sort()).toEqual(Object.keys(enSe…
+       |                       ^
+    176|     });
+    177| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/9]⎯
+
+ FAIL  frontend/app/treeview/treeview-i18n.test.ts > locale 键集 > 本轮 16 个新键两种语言都在且非空
+TypeError: Cannot read properties of undefined (reading 'loading')
+ ❯ frontend/app/treeview/treeview-i18n.test.ts:182:29
+    180|         const zhSection = (zhPreview as unknown as Record<string, Reco…
+    181|         for (const key of NEW_KEYS) {
+    182|             expect(enSection[key], `en:tree.${key}`).toBeTruthy();
+       |                             ^
+    183|             expect(zhSection[key], `zh:tree.${key}`).toBeTruthy();
+    184|         }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/9]⎯
+
+ FAIL  frontend/app/treeview/treeview-i18n.test.ts > locale 键集 > i18n 实例能解析 16 个新键（防回潮）
+TypeError: Cannot read properties of undefined (reading 'loading')
+ ❯ frontend/app/treeview/treeview-i18n.test.ts:194:70
+    192|             // 解析结果必须等于 locale 值本身：missing key 会退回去前缀的键名（如 "tree.loadi…
+    193|             // 只断言「不等于全键名」拦不住，必须逐键比对。
+    194|             expect(i18n.t(`preview:tree.${key}`), key).toBe(zhSection[…
+       |                                                                      ^
+    195|         }
+    196|     });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/9]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  9 failed | 3 passed (12)
+   Start at  11:13:16
+   Duration  1.03s (transform 100ms, setup 10ms, collect 186ms, tests 13ms, environment 0ms, prepare 43ms)
+
+JUNIT report written to /Users/nita/Primary/projects/snorkeling/test-results.xml

@@ -230,5 +230,23 @@
         "revealFolder": "Reveal in Folder",
         "remoteDisabled": "Not available for remote connections",
         "forceText": "Open as plain text anyway (may be garbled)"
+    },
+    "tree": {
+        "loading": "Loading…",
+        "error": "Error: {{error}}",
+        "unableToLoadDirectory": "Unable to load directory",
+        "showingFirstEntries": "Showing first {{num}} entries",
+        "unknownError": "Unknown error",
+        "size": "Size",
+        "modified": "Modified",
+        "notFound": "Not found",
+        "folder": "Folder",
+        "file": "File",
+        "image": "Image",
+        "video": "Video",
+        "audio": "Audio",
+        "font": "Font",
+        "text": "Text",
+        "archive": "Archive"
     }
 }

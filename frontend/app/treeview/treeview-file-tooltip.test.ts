@@ -3,7 +3,14 @@
 
 import { FileTooltipHoverDelayMs } from "@/app/element/hover-timing";
 import { buildFileMetaRows, describeMimeType, type FileMetaNode } from "@/app/treeview/treeview-file-tooltip";
-import { describe, expect, it } from "vitest";
+import { initI18n } from "@/i18n/config";
+import { beforeEach, describe, expect, it } from "vitest";
+
+// 工厂文案改走 i18n 后必须先初始化实例（口径同 selection-copy-overlay.test.ts）；
+// 断言值不变，仍锁 en 行为。
+beforeEach(async () => {
+    await initI18n("en");
+});
 
 function makeNode(overrides: Partial<FileMetaNode> = {}): FileMetaNode {
     return {

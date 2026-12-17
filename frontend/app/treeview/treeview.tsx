@@ -3,6 +3,7 @@
 
 import { FileTooltipHoverDelayMs } from "@/app/element/hover-timing";
 import { InlineRenameInput } from "@/app/element/inline-rename-input";
+import { i18n } from "@/i18n/config";
 import { makeIconClass, naturalStringCompare } from "@/util/util";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import clsx from "clsx";
@@ -262,7 +263,7 @@ export function buildVisibleRows(
                 parentId: id,
                 depth: depth + 1,
                 kind: "loading",
-                label: "Loading…",
+                label: i18n.t("preview:tree.loading"),
             });
             return;
         }
@@ -272,7 +273,9 @@ export function buildVisibleRows(
                 parentId: id,
                 depth: depth + 1,
                 kind: "error",
-                label: node.staterror ? `Error: ${node.staterror}` : "Unable to load directory",
+                label: node.staterror
+                    ? i18n.t("preview:tree.error", { error: node.staterror })
+                    : i18n.t("preview:tree.unableToLoadDirectory"),
             });
             return;
         }
@@ -286,7 +289,7 @@ export function buildVisibleRows(
                 parentId: id,
                 depth: depth + 1,
                 kind: "capped",
-                label: `Showing first ${capMax} entries`,
+                label: i18n.t("preview:tree.showingFirstEntries", { num: capMax }),
             });
         }
     };
@@ -879,7 +882,7 @@ export const TreeView = forwardRef<TreeViewRef, TreeViewProps>((props, ref) => {
                     next.set(id, {
                         ...source,
                         childrenStatus: "error",
-                        staterror: error instanceof Error ? error.message : "Unknown error",
+                        staterror: error instanceof Error ? error.message : i18n.t("preview:tree.unknownError"),
                     });
                     return next;
                 });
