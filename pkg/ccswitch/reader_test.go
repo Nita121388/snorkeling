@@ -277,13 +277,17 @@ func TestMaterializePiConfigDirRejectsUnsafeVendorIDs(t *testing.T) {
 // withTestCcSwitchDB writes a cc-switch SQLite DB (mirroring the real schema) under
 // a temp HOME dir and returns that dir. DBPath() resolves ~/.cc-switch/cc-switch.db
 // against $HOME (via wavebase.ExpandHomeDir → os.UserHomeDir), so overriding HOME
-// in the test keeps the production API untouched.
+// in the test keeps the production API untouched. On Windows os.UserHomeDir() reads
+// USERPROFILE (HOME is ignored), so the fixture must override both — otherwise the
+// tests silently read the developer's real ~/.cc-switch/cc-switch.db (N44 红证：
+// 本机 10 条真实 vendor 漏进测试输出，2 例确定性失败）。
 func withTestCcSwitchDB(t *testing.T, rows []struct {
 	ID, AppType, Name, Settings string
 }) string {
 	t.Helper()
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
 	dbPath := filepath.Join(home, ".cc-switch", "cc-switch.db")
 	writeTestFile(t, dbPath, nil)
 	if err := os.WriteFile(dbPath, nil, 0o600); err != nil {

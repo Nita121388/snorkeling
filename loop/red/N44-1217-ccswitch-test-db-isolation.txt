@@ -1,0 +1,19 @@
+# N44 红证：pkg/ccswitch 测试夹具在 Windows 上不隔离真实用户 cc-switch 库
+# 基线：origin/main 7091ecc66（开工前已 fetch 确认未被并发推进）
+# 命令（Windows 本机，仓库根，go1.25.6）：
+#   powershell -NoProfile -ExecutionPolicy Bypass -Command ". .\scripts\use-local-env.ps1 -Quiet; go test ./pkg/ccswitch/ -count=1"
+# 期望：全部用例通过（ok github.com/wavetermdev/waveterm/pkg/ccswitch）
+# 实际：2 例确定性失败——夹具把 HOME 指向临时目录，但 os.UserHomeDir() 在 Windows 读
+#       USERPROFILE，生产 DBPath() 实际读取开发机真实的 ~/.cc-switch/cc-switch.db
+#       （10 个真实 vendor 被读进测试输出），夹具行根本没被读到。
+# 附注：全仓 go test ./... -count=1 另有 agentgate/clientservice/iochan/wshremote/wshserver
+#       5 处 Windows 环境性红（POSIX 硬编码 / .sh 直 exec / 10ms sleep flaky），与本缺陷无关，
+#       见 prove 段（修复后这些保持不变，作为“未引入新红”的对照）。
+--- FAIL: TestListWaveAIVendorsFiltersEligibleAppTypes (0.11s)
+    reader_test.go:334: expected 2 eligible vendors (pi+hermes), got 10: []ccswitch.WaveAIVendor{ccswitch.WaveAIVendor{ID:"cc-switch-open-code-go", Name:"OpenCode Go", AppType:"pi", Ca …<truncated: 落盘的是开发机真实 cc-switch vendor 列表，共 10 条，此处按隐私截断；完整串见本机重跑输出>
+
+--- FAIL: TestGetWaveAIImportDataDisambiguatesByAppType (0.03s)
+    reader_test.go:367: cc-switch provider not found
+FAIL
+FAIL	github.com/wavetermdev/waveterm/pkg/ccswitch	5.047s
+FAIL

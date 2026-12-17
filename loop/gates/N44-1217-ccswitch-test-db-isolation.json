@@ -1,0 +1,11 @@
+{
+  "g2": {
+    "redProof": "loop/red/N44-1217-ccswitch-test-db-isolation.txt：改前 go test ./pkg/ccswitch/ -count=1 → FAIL，2 例确定性失败（TestListWaveAIVendorsFiltersEligibleAppTypes 期望 2 条 eligible 实读 10 条真实 vendor；TestGetWaveAIImportDataDisambiguatesByAppType provider not found）；根因 os.UserHomeDir 在 Windows 读 USERPROFILE、夹具只改 HOME",
+    "at": "2026-12-17T04:56:24Z"
+  },
+  "g5": {
+    "ok": true,
+    "executedAt": "2026-12-17T04:56:25Z",
+    "by": "self"
+  }
+}

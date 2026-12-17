@@ -670,3 +670,17 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **数据**：本方 prove 采数真实有效（红证/消费面 791 passed 当时基线）；N40 工作项与 Trellis 任务随提交作废，不入台账。
 - **教训（给编排者）**：① 同仓接力必须**单实例**（12-16 双实例事故重演，本轮产出虽然真绿但整包作废）；② 主链路 git pull --rebase 要在**派轮前**先 fetch 看 origin/main 是否已被并发推进；③ worker 超时掐断点若恰在最后一步，改动已完整落盘，接手成本远低于重做。
 - **commit**：无（bf2576d63 已跳过；本条与补账见 chore 提交）。
+
+## 第 44 轮 · 2026-12-17（上午）
+
+- **选中项**：`pkg/ccswitch` 测试夹具 Windows 隔离缺陷——`withTestCcSwitchDB` 只 `t.Setenv("HOME", home)`，但 `DBPath() → wavebase.ExpandHomeDir → os.UserHomeDir()` 在 Windows 读 `USERPROFILE`（HOME 被忽略）→ 测试直读开发机真实 `~/.cc-switch/cc-switch.db`：10 条真实 vendor 漏进测试输出（隐私泄漏）+ 2 例确定性失败（`TestListWaveAIVendorsFiltersEligibleAppTypes` 期望 2 eligible 实读 10；`TestGetWaveAIImportDataDisambiguatesByAppType` provider not found）。Trellis `12-17-ccswitch-test-db-isolation`，loop `N44-1217-ccswitch-test-db-isolation`（G2 红证 clear，prove 3/3 判据绿）。
+- **理由（为什么有把握 + 换面说明）**：第 40–42 i18n、43 前端编辑器，本轮硬约束 Go 面；worker 全仓 `go test ./...` 普查在 ccswitch 包撞到本机确定性红（非 flaky），根因链一行可证（Go 官方文档：Windows 上 os.UserHomeDir 依 USERPROFILE）；修法纯测试侧一行。
+- **类型**：测试隔离 bug 修复（零产品代码）。
+- **改动文件**：`pkg/ccswitch/reader_test.go`（夹具补 `t.Setenv("USERPROFILE", home)` + 注释口径修正）、`loop/items/N44-*.md`、`loop/red/N44-*.txt`、`.trellis/tasks/archive/2026-12/12-17-ccswitch-test-db-isolation/**`、HANDOFF.md、本日志。
+- **验证数字**：红证改前 `go test ./pkg/ccswitch/ -count=1` → **FAIL（2 例）**；修后 prove 3/3：**ok 3.699s** / `-count=5` **ok 5.341s** / `go vet` **0 行（exit 0）**；另 `go build ./...` **exit 0**、tsc **62 = 基线 62**（零 frontend 改动兜底，主链路手跑 2m37s 不入判据）；`detect-changes --scope all` 1 文件 5 符号（全测试符号）0 流程 **low**。真机 ⏭ skipped，G7 留 nita。
+- **执行插曲**：① worker runner 进程因 pi 基础设施故障（control inbox EPERM 热循环）中途崩溃——worker 死前已完成选题+红证（含 5 处 Windows 环境性红对照），主链路接手修复+prove+落账（接手成本远低于重做，第 40 轮教训兑现）；② `go` 不在 cmd PATH，prove 判据套 `powershell -Command ". .\scripts\use-local-env.ps1 -Quiet; go test ..."` 包装（cmd.exe 直跑 `./node_modules/.bin/...` 同类坑第 40 轮已踩）。
+- **commit**：见 `git log`。
+- **下轮线索**（看到没做）：
+  1. 全仓 `go test ./...` 另有 5 处 Windows 环境性红（N44 红证附录：`agentgate`/`clientservice`/`iochan`/`wshremote`/`wshserver`——POSIX 硬编码路径、`.sh` 直 exec、10ms sleep flaky）——可单开「Windows 环境适配」轮（修法方向：平台构建标签/环境探测 t.Skip/跨平台重写），需逐个看失败原因定性「值得修」还是「标 skip」。
+  2. 引擎仓 `queue morning` 发版阻断误报 bug（报 8 实际 2，`lib/morning.mjs:36` 未用派生 runState，对比 `lib/board.mjs:146` 正确复用）+ L-0004 + `set-origin` 动词，均在 `Primary/projects/loop` 不在本 relay 范围。
+  3. `design/prototypes/__BOARD__.html` 归属仍不明（09:53 生成），未收录未删除，待 nita 定夺。
