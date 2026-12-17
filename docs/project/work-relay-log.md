@@ -663,3 +663,10 @@
 ### CI 复核补记（第 43 轮 commit `6f9293fff`，推送后实测）
 
 check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success**（「Build Docsite」failure 为存量——第 42 轮 commit `0c2236882` 同样挂，与本轮改动无关；CodeQL/TestDriver 在跑）。本轮改动面零回归。
+
+## 第 40 轮 · 2026-12-17（上午）— 判 duplicate 作废
+
+- **撞车实录**：本时段存在**两个并发 relay 实例**同仓工作（另一个实例完成第 41–43 轮并推送）。我方第 40 轮（async worker，deepseek-v4.1-flash 回退模型——OpenCode Go 订阅暂停至 2027-01-16）选题 `markdown.tsx` 三套内联面板「高亮索引与派生列表脱钩」，修法为新增 `markdown-transform/palette.ts` 纯策略（paletteQueryState/clampPaletteIndex/pickPaletteItem）+ 契约 6 条（改前红 4 failed | 2 passed）；worker 30 分钟超时被掐断后由主链路接手完成收尾（红证复采、prove 3/4 判据绿 + tsc 手跑 2m37s 实测 62=62、impact CRITICAL 9 上游/0 流程、verify green、Trellis 归档、commit bf2576d63）。**推送时 rebase 撞上并发实例第 43 轮**（`6f9293fff`，`nextTriggerPaletteState` + `resolvePaletteRowIndex`，契约 7 条/24 passed、消费面 804 passed、CI 绿）——同一缺陷同一修法口径、双实现不兼容，按「已落地者优先」判 duplicate：跳过 bf2576d63，N43 为准。
+- **数据**：本方 prove 采数真实有效（红证/消费面 791 passed 当时基线）；N40 工作项与 Trellis 任务随提交作废，不入台账。
+- **教训（给编排者）**：① 同仓接力必须**单实例**（12-16 双实例事故重演，本轮产出虽然真绿但整包作废）；② 主链路 git pull --rebase 要在**派轮前**先 fetch 看 origin/main 是否已被并发推进；③ worker 超时掐断点若恰在最后一步，改动已完整落盘，接手成本远低于重做。
+- **commit**：无（bf2576d63 已跳过；本条与补账见 chore 提交）。
