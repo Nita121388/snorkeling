@@ -15,25 +15,31 @@ import "./typeaheadmodal.scss";
 
 import "./typeaheadmodal.scss";
 
+type ConnSourceTitleKey =
+    | "modals:connTypeahead.sourceSettings"
+    | "modals:connTypeahead.sourceSshConfig"
+    | "modals:connTypeahead.sourceHistory";
+
 /**
  * Badge spec per connection source. Icons instead of words because the row is a dense list and
 the meaning belongs in the tooltip - the same rule the rest of this list follows.
+只存图标与 i18n 键：文案在渲染时取（模块级常量里的字面量英文会逃过 scan-hardcoded 闸门）。
  */
-const ConnectionSourceBadge: Record<string, { icon: string; solid: boolean; title: string }> = {
+const ConnectionSourceBadge: Record<string, { icon: string; solid: boolean; titleKey: ConnSourceTitleKey }> = {
     settings: {
         icon: "gear",
         solid: true,
-        title: "Configured in Snorkeling (settings.json)",
+        titleKey: "modals:connTypeahead.sourceSettings",
     },
     sshconfig: {
         icon: "file-lines",
         solid: false,
-        title: "From ~/.ssh/config",
+        titleKey: "modals:connTypeahead.sourceSshConfig",
     },
     history: {
         icon: "clock-rotate-left",
         solid: false,
-        title: "No current config; this machine connected to it before",
+        titleKey: "modals:connTypeahead.sourceHistory",
     },
 };
 
@@ -76,12 +82,13 @@ const Suggestions = forwardRef<HTMLDivElement, SuggestionsProps>(
                 <span className="typeahead-item-source" data-conn-sources={known.join(",")}>
                     {known.map((source) => {
                         const spec = ConnectionSourceBadge[source];
+                        const title = t(spec.titleKey);
                         return (
                             <i
                                 key={source}
                                 className={clsx(makeIconClass(spec.icon, spec.solid), "typeahead-source-icon")}
-                                title={spec.title}
-                                aria-label={spec.title}
+                                title={title}
+                                aria-label={title}
                                 data-conn-source={source}
                             />
                         );

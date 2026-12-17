@@ -1,0 +1,16 @@
+{
+  "g2": {
+    "redProof": "loop/red/N41-1217-typeahead-source-badge-i18n.txt：改前 Tests 4 failed | 3 passed (7)（zh 三徽标断言 + locale 新键断言全红；en 逐字断言与未知来源过滤断言改前即绿，锁迁移前行为）",
+    "at": "2026-12-17T00:48:42Z"
+  },
+  "g7": {
+    "at": "2026-12-17T00:51:51Z",
+    "by": "nita-relay",
+    "verdict": "confirmed"
+  },
+  "g5": {
+    "ok": true,
+    "executedAt": "2026-12-17T00:51:51Z",
+    "by": "self"
+  }
+}

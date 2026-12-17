@@ -104,7 +104,10 @@
         "remoteHeader": "Remote",
         "disconnect": "Disconnect {{conn}}",
         "editConnections": "Edit Connections",
-        "newConnection": "{{conn}} (New Connection)"
+        "newConnection": "{{conn}} (New Connection)",
+        "sourceSettings": "Configured in Snorkeling (settings.json)",
+        "sourceSshConfig": "From ~/.ssh/config",
+        "sourceHistory": "No current config; this machine connected to it before"
     },
     "editOrigins": {
         "title": "External session origins",

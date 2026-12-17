@@ -1,0 +1,152 @@
+(node:33944) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+ RUN  v3.2.4 /Users/nita/Primary/projects/snorkeling
+
+(node:33956) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+stderr | frontend/app/modals/typeahead-source-badge-i18n.test.tsx > en 文案：与迁移前逐字一致 > 三个来源徽标保持英文原文
+An update to ForwardRef inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ForwardRef inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ForwardRef inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+stderr | frontend/app/modals/typeahead-source-badge-i18n.test.tsx > locale 键集 parity：en/zh 各含 3 个新键 > en/zh 键集一致
+An update to ForwardRef inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ForwardRef inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ForwardRef inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+ × frontend/app/modals/typeahead-source-badge-i18n.test.tsx > zh 文案：来源徽标 title/aria-label 不再弹英文 > settings 徽标悬停标题为中文 21ms
+   → expected 'Configured in Snorkeling (settings.js…' to be '在 Snorkeling 中配置（settings.json）' // Object.is equality
+ × frontend/app/modals/typeahead-source-badge-i18n.test.tsx > zh 文案：来源徽标 title/aria-label 不再弹英文 > sshconfig 徽标悬停标题为中文 2ms
+   → expected 'From ~/.ssh/config' to be '来自 ~/.ssh/config' // Object.is equality
+ × frontend/app/modals/typeahead-source-badge-i18n.test.tsx > zh 文案：来源徽标 title/aria-label 不再弹英文 > history 徽标悬停标题为中文 1ms
+   → expected 'No current config; this machine conne…' to be '无当前配置；此机器此前连接过' // Object.is equality
+ ✓ frontend/app/modals/typeahead-source-badge-i18n.test.tsx > zh 文案：来源徽标 title/aria-label 不再弹英文 > 未知来源仍被过滤（基线不变） 2ms
+ ✓ frontend/app/modals/typeahead-source-badge-i18n.test.tsx > en 文案：与迁移前逐字一致 > 三个来源徽标保持英文原文 4ms
+ ✓ frontend/app/modals/typeahead-source-badge-i18n.test.tsx > locale 键集 parity：en/zh 各含 3 个新键 > en/zh 键集一致 1ms
+ × frontend/app/modals/typeahead-source-badge-i18n.test.tsx > locale 键集 parity：en/zh 各含 3 个新键 > 本轮 3 个新键都在（防回潮删键） 1ms
+   → expected [ 'connectPlaceholder', …(8) ] to include 'sourceSettings'
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  frontend/app/modals/typeahead-source-badge-i18n.test.tsx > zh 文案：来源徽标 title/aria-label 不再弹英文 > settings 徽标悬停标题为中文
+AssertionError: expected 'Configured in Snorkeling (settings.js…' to be '在 Snorkeling 中配置（settings.json）' // Object.is equality
+
+Expected: [32m"[7m在[27m Snorkeling [7m中配置（[27msettings.json[7m）[27m"[39m
+Received: [31m"[7mConfigured in[27m Snorkeling [7m([27msettings.json[7m)[27m"[39m
+
+ ❯ frontend/app/modals/typeahead-source-badge-i18n.test.tsx:70:33
+     68|         const { icons, unmount } = mountBadges();
+     69|         const settings = icons().find((i) => i.source === "settings");
+     70|         expect(settings?.title).toBe("在 Snorkeling 中配置（settings.json）"…
+       |                                 ^
+     71|         expect(settings?.ariaLabel).toBe("在 Snorkeling 中配置（settings.js…
+     72|         unmount();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  frontend/app/modals/typeahead-source-badge-i18n.test.tsx > zh 文案：来源徽标 title/aria-label 不再弹英文 > sshconfig 徽标悬停标题为中文
+AssertionError: expected 'From ~/.ssh/config' to be '来自 ~/.ssh/config' // Object.is equality
+
+Expected: [32m"[7m来自[27m ~/.ssh/config"[39m
+Received: [31m"[7mFrom[27m ~/.ssh/config"[39m
+
+ ❯ frontend/app/modals/typeahead-source-badge-i18n.test.tsx:77:70
+     75|     it("sshconfig 徽标悬停标题为中文", () => {
+     76|         const { icons, unmount } = mountBadges();
+     77|         expect(icons().find((i) => i.source === "sshconfig")?.title).t…
+       |                                                                      ^
+     78|         unmount();
+     79|     });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  frontend/app/modals/typeahead-source-badge-i18n.test.tsx > zh 文案：来源徽标 title/aria-label 不再弹英文 > history 徽标悬停标题为中文
+AssertionError: expected 'No current config; this machine conne…' to be '无当前配置；此机器此前连接过' // Object.is equality
+
+Expected: [32m"无当前配置；此机器此前连接过"[39m
+Received: [31m"No current config; this machine connected to it before"[39m
+
+ ❯ frontend/app/modals/typeahead-source-badge-i18n.test.tsx:83:68
+     81|     it("history 徽标悬停标题为中文", () => {
+     82|         const { icons, unmount } = mountBadges();
+     83|         expect(icons().find((i) => i.source === "history")?.title).toB…
+       |                                                                    ^
+     84|         unmount();
+     85|     });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  frontend/app/modals/typeahead-source-badge-i18n.test.tsx > locale 键集 parity：en/zh 各含 3 个新键 > 本轮 3 个新键都在（防回潮删键）
+AssertionError: expected [ 'connectPlaceholder', …(8) ] to include 'sourceSettings'
+ ❯ frontend/app/modals/typeahead-source-badge-i18n.test.tsx:118:28
+    116|     it("本轮 3 个新键都在（防回潮删键）", () => {
+    117|         for (const key of ["sourceSettings", "sourceSshConfig", "sourc…
+    118|             expect(enKeys).toContain(key);
+       |                            ^
+    119|             expect(zhKeys).toContain(key);
+    120|         }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  4 failed | 3 passed (7)
+   Start at  08:37:10
+   Duration  1.44s (transform 209ms, setup 16ms, collect 295ms, tests 33ms, environment 319ms, prepare 46ms)
+
+JUNIT report written to /Users/nita/Primary/projects/snorkeling/test-results.xml

@@ -104,7 +104,10 @@
         "remoteHeader": "远程",
         "disconnect": "断开 {{conn}}",
         "editConnections": "编辑连接",
-        "newConnection": "{{conn}}（新建连接）"
+        "newConnection": "{{conn}}（新建连接）",
+        "sourceSettings": "在 Snorkeling 中配置（settings.json）",
+        "sourceSshConfig": "来自 ~/.ssh/config",
+        "sourceHistory": "无当前配置；此机器此前连接过"
     },
     "editOrigins": {
         "title": "外部会话源",
