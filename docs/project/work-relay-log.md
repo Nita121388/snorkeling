@@ -801,3 +801,11 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **验证数字**：改前 2 FAIL；改后 sessionwatch count=2 ok 7.1s + 4 契约 + vet 0。
 - **commit**：见 git log。
 - **下轮线索**：#19 web 刷新 / 残余 argv flag 收尾 / #18。
+
+## 第 62 轮 · 2026-12-19（凌晨）
+
+- **选中项**：INBOX #19 webview 块刷新（loop `N61-1219-webview-block-refresh`，prove 判据绿）。
+- **改动文件**：webview.tsx（+25 行）、block-refresh.test.tsx（新契约 4 条）、loop/red/N61-1219-...txt。
+- **验证数字**：改前 2 FAIL→4/4；webview 7 绿；preview 558 绿；tsc 62=62。
+- **commit**：见 git log。
+- **下轮线索**：#18 建卡 / argv 收尾包 / README。

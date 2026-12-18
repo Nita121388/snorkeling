@@ -1,0 +1,48 @@
+# 红证 — N61-1219-webview-block-refresh（INBOX #19：web 块刷新重读同 URL）
+
+- 日期：2026-12-19；HEAD d7fa89e21（第 61 轮后未动本面产品代码）
+- 改动：仅新增测试文件 `frontend/app/view/webview/block-refresh.test.tsx`，产品代码零改动。
+
+## 普查结论（改前）
+
+block refresh 完整链路（现状）：
+
+1. CLI：`cmd/wsh/cmd/wshcmd-block-refresh.go:36`（`wsh block refresh [<block|this>]`）——
+   实现即 `wshclient.SetMetaCommand`（同文件 blockRefreshRun，约 :88）写 block meta
+   `preview:idxrefresh`（默认键，`BlockRefreshDefaultKey`，:24）= 当前 epoch ms。
+   **没有任何 view 类型白名单 / RPC 分支**——它是纯 meta 写，任何块都能写。
+2. RPC：复用既有 SetMetaCommand（无新 RPC）。
+3. 前端消费方（改前唯一）：`frontend/app/view/preview/folder-index/folder-index-meta.ts:10`
+   （IDX_REFRESH_META_KEY）→ `folder-index-hook.ts`（revision 变化 = 重算徽标）→
+   `preview-explorer.tsx:204`（treeRefreshKey）。**webview 视图完全没有该键的消费者。**
+
+webview 不通的根因：**不是被拦，是根本没接**——`wsh block refresh <webblock>` 会成功写入
+`preview:idxrefresh`，但 `frontend/app/view/webview/webview.tsx` 里没有任何代码读这个键，
+meta 落地后无事发生（这正是 INBOX 里 agent 只能 `setmeta url ?v=<ts>` 破缓存的反模式来源）。
+
+## 改前红（真实输出）
+
+```
+$ node_modules/.bin/vitest run frontend/app/view/webview/block-refresh.test.tsx
+
+ × web 块 block refresh（preview:idxrefresh → webview.reload） > refresh 标记变化 → reload 同一 URL：blockId / meta.url 均不变
+   → expected "spy" to be called 1 times, but got 0 times
+ × web 块 block refresh（preview:idxrefresh → webview.reload） > 重复 refresh（值不同）各触发一次 reload；删标记不触发
+   → expected "spy" to be called 1 times, but got 0 times
+ ✓ 挂载时不触发多余 reload（含 block 已带旧标记的情况）
+ ✓ preview 块回归：同一标记键仍喂 folder-index revision（原路径不动）
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 2 passed (4)
+```
+
+红的原因：标记变化后 `webview.reload()` 调用 0 次（webview 视图无该键消费方）——
+jsdom 渲染 `<WebView>` + mock webview 元素 reload，模拟 `wsh block refresh` = SetMetaCommand
+写 `preview:idxrefresh`。2 条主契约红，2 条守卫/回归绿（挂载不误触发 / preview revision 原路径不动）。
+
+## 修复方案（最小改动）
+
+`frontend/app/view/webview/webview.tsx` 的 `WebView` 组件订阅 block meta 上的
+`preview:idxrefresh`（复用 folder-index-meta.ts 的 IDX_REFRESH_META_KEY，与 CLI
+BlockRefreshDefaultKey 同键）：值变化（跳过挂载初始值与删除）→ `webviewRef.current.reload()`。
+不写 meta.url、不换 blockId、不碰 CLI/RPC。

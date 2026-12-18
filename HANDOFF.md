@@ -1,5 +1,9 @@
 # HANDOFF — 接手必读（2026-12-17 更新）
 
+## 2026-12-19（凌晨）：工作接力第 62 轮 — webview 块刷新接入 block refresh：preview:idxrefresh → reload 同 URL（loop `N61-1219-webview-block-refresh`，prove 判据绿；INBOX #19 兑现）
+
+> **根因**：`wsh block refresh <web块>` 复用 SetMetaCommand 写 `preview:idxrefresh` 成功，但 `webview.tsx` 没有任何代码读这个键——webview 不是被拦是根本没接（这正是 agent 只能 `setmeta url ?v=<ts>` 破缓存的反模式来源）。**修法**（+25 行）：`webview.tsx` 新增 `reloadForBlockRefresh()`（webview.reload）+ effect 订阅 `preview:idxrefresh`（与 folder-index 同键同链路）——值变化（跳过挂载初始值/删除）→ reload；**不写 meta.url、不换 blockId、不碰 CLI/RPC**。**prove**：契约改前 2 FAIL（reload 0 次）→ **4/4 绿**；webview 整面 7 tests 绿；preview 消费面 44 files/**558 tests** 绿；blockutil 4/4；eslint 0；tsc 62=62。红证 `loop/red/N61-1219-...txt`。真机 ⏭ skipped，G7 留 nita（右键 web 块刷新，URL 不变内容重载）。**下轮线索**：① #18 建卡入口（人批闸门）待排；② 残余 argv flag 收尾包；③ README 四语言。
+
 ## 2026-12-19（凌晨）：工作接力第 61 轮 — session watch 否定 selector `--session !<blockid>`（loop `N60-1219-watch-negation-selector`，prove 2/2 判据绿；INBOX #13② 兑现，①核验为过时报告）
 
 > ① `lastdeliveredat`/`lasteid` 已于 12-15 落地（deliver.go:390-398 + CLI --list 输出 + 既有测试改前即 PASS）——过时报告复核绿不重做。② 否定 selector：`!` 前缀贯穿现有 SessionIds 列表（无新 wire 字段）——`newWatch` 拆 include/exclude 双集、`matchesSession` 排除优先（同 id 否定胜出）、幂等键含原始串天然分键；CLI help 补 `!` 语法。**prove**：改前 2 FAIL（排除不生效/否定不胜出）；改后 sessionwatch 全包 ok（count=2 7.1s）+ 4 契约 + vet 0。**supervisor 裁决**：白名单扩 pkg/sessionwatch/**；最小改动不动 wshrpctypes 注释/gotypes.d.ts（只在 CLI help 写明）。红证 `loop/red/N60-1219-...txt`。真机 ⏭ skipped，G7 留 nita。**下轮线索**：① INBOX #13 至此①②已闭环、③④留观察；② #19 web 块刷新重读同 URL 待排；③ 残余 argv 文本 flag 收尾包（r59 helper 现成）。

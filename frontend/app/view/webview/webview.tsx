@@ -13,6 +13,7 @@ import {
     SuggestionControlNoData,
     SuggestionControlNoResults,
 } from "@/app/suggestion/suggestion";
+import { IDX_REFRESH_META_KEY as BLOCK_REFRESH_META_KEY } from "@/app/view/preview/folder-index/folder-index-meta";
 import { MockBoundary } from "@/app/waveenv/mockboundary";
 import { useWaveEnv } from "@/app/waveenv/waveenv";
 import { i18n } from "@/i18n/config";
@@ -331,6 +332,17 @@ export class WebViewModel implements ViewModel {
             e.stopPropagation();
         }
         this.webviewRef.current?.goForward();
+    }
+
+    /**
+     * block refresh 入口：重读当前 URL（Electron webview.reload），不碰 meta.url / blockId。
+     */
+    reloadForBlockRefresh() {
+        try {
+            this.webviewRef.current?.reload();
+        } catch (e) {
+            console.warn("reloadForBlockRefresh catch", e);
+        }
     }
 
     handleRefresh(e: React.MouseEvent<HTMLDivElement, MouseEvent>) {
@@ -996,6 +1008,19 @@ const WebView = memo(({ model, onFailLoad, blockRef, initialSrc }: WebViewProps)
             model.loadUrl(metaUrl, "meta");
         }
     }, [metaUrl, initialSrc]);
+
+    // block refresh（`wsh block refresh` 写 preview:idxrefresh，与 folder-index 同键）→ 重读同一 URL：
+    // reload 而非换 meta.url 破缓存；不换 blockId。挂载时的旧标记与删标记(null)不触发。
+    const blockRefreshMarker = (blockData?.meta as Record<string, unknown> | undefined)?.[BLOCK_REFRESH_META_KEY];
+    const prevBlockRefreshMarkerRef = useRef(blockRefreshMarker);
+    useEffect(() => {
+        const prev = prevBlockRefreshMarkerRef.current;
+        prevBlockRefreshMarkerRef.current = blockRefreshMarker;
+        if (prev === blockRefreshMarker || blockRefreshMarker == null || blockRefreshMarker === "") {
+            return;
+        }
+        model.reloadForBlockRefresh();
+    }, [blockRefreshMarker]);
 
     // Reload webview when user agent type changes
     useEffect(() => {

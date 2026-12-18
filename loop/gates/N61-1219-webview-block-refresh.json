@@ -1,0 +1,17 @@
+{
+  "g1": {
+    "at": "2026-12-18T20:55:15Z",
+    "by": "nita",
+    "verdict": "confirmed",
+    "prdHash": "a679e35ba3fa"
+  },
+  "g2": {
+    "redProof": "loop/red/N61-1219-webview-block-refresh.txt：改前 2 failed（reload 调用 0 次——refresh 标记变化不触发 reload）；改后 4/4 绿",
+    "at": "2026-12-18T20:55:16Z"
+  },
+  "g5": {
+    "ok": true,
+    "executedAt": "2026-12-18T20:55:16Z",
+    "by": "self"
+  }
+}
