@@ -817,3 +817,11 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **验证数字**：## 数 10/10/10/10（改前 10/10/7/8）；断链 1 删+锚点 3 修；Highlights 6 主题 23 条。
 - **commit**：见 git log。
 - **下轮线索**：#18 建卡 / w3-2 后续 / argv 收尾。
+
+## 第 64 轮 · 2026-12-19（凌晨）
+
+- **选中项**：残余 argv 文本 flag 收尾 + 指南同步 + r58 两处漂移（loop `N63-1219-residual-argv-flags`，prove 判据绿）。
+- **改动文件**：wshcmd-{session,hero,agentstatus,notify,agent-card,emoji}.go、agentguide.go、agentmcp/tools.go、agentskill content commands.md（生成器）、loop/red/N63-1219-...txt。
+- **验证数字**：prove cmd+agentskill ok；六入口 byte-exact 契约全绿；MatchGuide 绿；vet 0；tsc 62=62。
+- **commit**：见 git log。
+- **下轮线索**：#18 建卡 / w3-2b/c/d / 三方案待批。

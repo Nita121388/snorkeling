@@ -21,6 +21,7 @@ var (
 	agentCardJSON         bool
 	agentCardBlockId      string
 	agentCardNote         string
+	agentCardNoteFile     string
 	agentCardTitle        string
 	agentCardTagsSet      []string
 	agentCardTagsAdd      []string
@@ -112,6 +113,7 @@ func init() {
 	agentCardSetCmd.Flags().StringVar(&agentCardSetJSONFile, "json", "", "batch mode: read N sessions' operations from this JSON file, or '-' for stdin (a bare --json keeps the usual JSON-output meaning)")
 	agentCardSetCmd.Flags().Lookup("json").NoOptDefVal = "true"
 	agentCardSetCmd.Flags().StringVar(&agentCardNote, "note", "", "set the session note (use --note \"\" to clear)")
+	agentCardSetCmd.Flags().StringVar(&agentCardNoteFile, "note-file", "", "read the note from a UTF-8 file, or '-' for stdin (recommended on Windows, where argv can corrupt non-ASCII text)")
 	agentCardSetCmd.Flags().StringVar(&agentCardTitle, "title", "", "set the session title (marks titleSource=ai)")
 	agentCardSetCmd.Flags().StringSliceVar(&agentCardTagsSet, "tags-set", nil, "replace all tags")
 	agentCardSetCmd.Flags().StringSliceVar(&agentCardTagsAdd, "tags-add", nil, "add tags (idempotent)")
@@ -129,6 +131,26 @@ func init() {
 
 func agentCardRpcOpts() *wshrpc.RpcOpts {
 	return &wshrpc.RpcOpts{Timeout: agentCardTimeoutMs}
+}
+
+// resolveAgentCardNote reads --note-file (a UTF-8 file, or '-' for stdin)
+// into agentCardNote so the set path treats it as the --note value. Windows
+// note: see wshcmd-textinput.go — CJK in argv can arrive re-encoded, the file
+// path keeps the bytes intact. Only the single-card path calls it; batch mode
+// rejects --note-file in agentCardBatchConflictingFlags first.
+func resolveAgentCardNote() error {
+	if agentCardNoteFile == "" {
+		return nil
+	}
+	if agentCardNote != "" {
+		return fmt.Errorf("E_USAGE: --note and --note-file are mutually exclusive")
+	}
+	text, err := readTextPayloadFile(agentCardNoteFile)
+	if err != nil {
+		return err
+	}
+	agentCardNote = text
+	return nil
 }
 
 func agentCardGetRun(cmd *cobra.Command, args []string) (rtnErr error) {
@@ -197,6 +219,9 @@ func agentCardSetRun(cmd *cobra.Command, args []string) (rtnErr error) {
 	if len(args) != 1 {
 		return fmt.Errorf("expected exactly one session identifier (or --json <file|-> for a batch)")
 	}
+	if err := resolveAgentCardNote(); err != nil {
+		return err
+	}
 
 	req := wshrpc.AgentCardSetRequest{
 		Identifier:   args[0],
@@ -207,7 +232,7 @@ func agentCardSetRun(cmd *cobra.Command, args []string) (rtnErr error) {
 		Yes:          agentCardYes && !agentCardDryRun,
 	}
 
-	if cmd.Flags().Changed("note") {
+	if cmd.Flags().Changed("note") || cmd.Flags().Changed("note-file") {
 		note := agentCardNote
 		req.Note = &note
 	}
@@ -339,7 +364,7 @@ func parseAgentCardBatchInput(data []byte) (*wshrpc.AgentCardBatchSetRequest, er
 // mixed with batch mode. They would be ambiguous: does --note apply to every
 // operation, or none? Each operation in the file carries its own values.
 func agentCardBatchConflictingFlags(cmd *cobra.Command) []string {
-	names := []string{"note", "title", "tags-set", "tags-add", "tags-remove", "prop", "prop-add-option", "prop-scope", "force", "expected-hash", "block"}
+	names := []string{"note", "note-file", "title", "tags-set", "tags-add", "tags-remove", "prop", "prop-add-option", "prop-scope", "force", "expected-hash", "block"}
 	var conflicts []string
 	for _, name := range names {
 		if cmd.Flags().Changed(name) {

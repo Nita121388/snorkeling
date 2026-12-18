@@ -19,10 +19,11 @@ import (
 // it deliberately does not live under `wsh session emoji`.
 
 var (
-	emojiAliasJSON    bool
-	emojiAliasYes     bool
-	emojiAliasNote    string
-	emojiAliasAliases []string
+	emojiAliasJSON     bool
+	emojiAliasYes      bool
+	emojiAliasNote     string
+	emojiAliasNoteFile string
+	emojiAliasAliases  []string
 )
 
 var emojiCmd = &cobra.Command{
@@ -95,6 +96,7 @@ func init() {
 
 	emojiAliasSetCmd.Flags().StringSliceVar(&emojiAliasAliases, "alias", nil, "alias word; repeatable (max 12, each max 24 chars)")
 	emojiAliasSetCmd.Flags().StringVar(&emojiAliasNote, "note", "", "optional one-line explanation (max 80 chars)")
+	emojiAliasSetCmd.Flags().StringVar(&emojiAliasNoteFile, "note-file", "", "read the note from a UTF-8 file, or '-' for stdin (recommended on Windows, where argv can corrupt non-ASCII text)")
 	emojiAliasSetCmd.Flags().BoolVar(&emojiAliasYes, "yes", false, "confirm the real write (otherwise dry-run)")
 
 	emojiAliasRemoveCmd.Flags().BoolVar(&emojiAliasYes, "yes", false, "confirm the real removal (otherwise dry-run)")
@@ -133,7 +135,29 @@ func emojiAliasGetRun(cmd *cobra.Command, args []string) error {
 	return nil
 }
 
+// resolveEmojiAliasNote reads --note-file (a UTF-8 file, or '-' for stdin)
+// into emojiAliasNote so the set path treats it as the --note value.
+// Windows note: see wshcmd-textinput.go — CJK in argv can arrive re-encoded,
+// the file path keeps the bytes intact.
+func resolveEmojiAliasNote() error {
+	if emojiAliasNoteFile == "" {
+		return nil
+	}
+	if emojiAliasNote != "" {
+		return fmt.Errorf("E_USAGE: --note and --note-file are mutually exclusive")
+	}
+	text, err := readTextPayloadFile(emojiAliasNoteFile)
+	if err != nil {
+		return err
+	}
+	emojiAliasNote = text
+	return nil
+}
+
 func emojiAliasSetRun(cmd *cobra.Command, args []string) error {
+	if err := resolveEmojiAliasNote(); err != nil {
+		return err
+	}
 	result, err := wshclient.EmojiAliasSetCommand(RpcClient, wshrpc.EmojiAliasSetRequest{
 		Char:    args[0],
 		Aliases: emojiAliasAliases,

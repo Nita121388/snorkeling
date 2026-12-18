@@ -1,0 +1,17 @@
+{
+  "g1": {
+    "at": "2026-12-18T21:31:31Z",
+    "by": "nita",
+    "verdict": "confirmed",
+    "prdHash": "4bb2e3fd9099"
+  },
+  "g2": {
+    "redProof": "loop/red/N63-1219-residual-argv-flags.txt：改前 6 入口 -file flag 全缺（契约红）+ agentguide auth scope 旧列表 + agentmcp max 300000 过期文案",
+    "at": "2026-12-18T21:31:31Z"
+  },
+  "g5": {
+    "ok": true,
+    "executedAt": "2026-12-18T21:31:31Z",
+    "by": "self"
+  }
+}

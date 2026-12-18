@@ -234,17 +234,18 @@ Flags: `<tabid>`, `--wait`, `--json`
 
 Update a session card: title, note, tags, props.
 
-Flags: `--note`, `--title`, `--tags-add`, `--tags-set`, `--tags-remove`, `--prop k=type:v`, `--force`, `--dry-run`, `--yes`, `--expected-hash <h>`
+Flags: `--note`, `--note-file <path|->`, `--title`, `--tags-add`, `--tags-set`, `--tags-remove`, `--prop k=type:v`, `--force`, `--dry-run`, `--yes`, `--expected-hash <h>`
 
 - Dry-run unless --yes, and a real write needs --expected-hash from a fresh get.
 - E_CONFLICT means someone else edited: re-read, do not pass --force.
 - titleSource=user is refused without --force.
+- Non-ASCII text (CJK, emoji): pass the note with --note-file <path|-> (or '-' for stdin), not --note — Windows argv re-encoding can corrupt it.
 
 ### `wsh session annotate`
 
 Write one AI annotation draft onto a session timeline node (note/milestone/decision/question).
 
-Flags: `<key|id|this>`, `--anchor tail|<itemKey>`, `--kind note|milestone|decision|question`, `--title`, `--body`, `--tags a,b`, `--status draft|accepted`, `--force`, `--dry-run`, `--yes`, `--expected-hash <h>`, `--ai-model`, `--json`
+Flags: `<key|id|this>`, `--anchor tail|<itemKey>`, `--kind note|milestone|decision|question`, `--title`, `--body`, `--body-file <path|->`, `--tags a,b`, `--status draft|accepted`, `--force`, `--dry-run`, `--yes`, `--expected-hash <h>`, `--ai-model`, `--json`
 
 - source is always ai and status defaults to draft; accepted needs --force, so a machine cannot accept its own annotation.
 - Dry-run unless --yes; a real write needs --expected-hash from a fresh session get.
@@ -252,6 +253,7 @@ Flags: `<key|id|this>`, `--anchor tail|<itemKey>`, `--kind note|milestone|decisi
 - Repeating the same (session, kind, anchor) replaces the previous machine annotation; the count does not grow.
 - A human-authored or human-edited annotation is E_CONFLICT and is never overwritten, even with --force.
 - At most ~10 writes per shift: only annotate sessions whose phase clearly advanced.
+- Non-ASCII text (CJK, emoji): pass the body with --body-file <path|-> (or '-' for stdin), not --body — Windows argv re-encoding can corrupt it.
 
 ### `wsh hero create`
 
@@ -267,19 +269,21 @@ Flags: `--name`, `--emoji`, `--role`, `--provider`, `--model`, `--from-session <
 
 Append hero memory: journal directly, facts/lessons as inbox proposals.
 
-Flags: `<id>`, `--section facts|lessons|journal`, `--text`, `--from-session <key|this>`, `--agent-name`, `--yes`, `--json`
+Flags: `<id>`, `--section facts|lessons|journal`, `--text`, `--text-file <path|->`, `--from-session <key|this>`, `--agent-name`, `--yes`, `--json`
 
 - journal needs --yes; facts/lessons always land in MEMORY/inbox.md and exit 1 — --yes does not override that.
 - That exit 1 is BY DESIGN (a proposal was written, not an error): do not retry the same add in a loop — repeated calls create duplicate proposals.
 - Never write facts.md/lessons.md/CHARTER.md directly; propose through inbox.md.
+- Non-ASCII text (CJK, emoji): pass it with --text-file <path|-> (or '-' for stdin), not --text — Windows argv re-encoding can corrupt it.
 
 ### `wsh hero journal append`
 
 Append one shift-journal line (timestamp + state + summary + source).
 
-Flags: `<id>`, `--text`, `--state working|blocked|done|stale`, `--from-session <key|this>`, `--agent-name`, `--yes`, `--json`
+Flags: `<id>`, `--text`, `--text-file <path|->`, `--state working|blocked|done|stale`, `--from-session <key|this>`, `--agent-name`, `--yes`, `--json`
 
 - Dry-run unless --yes; the journal is the last-active proxy for the 💤 dormant marker.
+- Non-ASCII text (CJK, emoji): pass it with --text-file <path|-> (or '-' for stdin), not --text — Windows argv re-encoding can corrupt it.
 
 ### `wsh hero memory approve`
 
@@ -341,7 +345,7 @@ Flags: `<slug>`, `--yes`, `--json`
 
 Mint a short-lived scoped token for a process outside the app.
 
-Flags: `--name`, `--scope observe,navigate,data`, `--ttl 30m`, `--out <file>`
+Flags: `--name`, `--scope observe,navigate,data,launch`, `--ttl 30m`, `--out <file>`
 
 - Run inside a Snorkeling block: the app embeds your socket, so the token can only point back here.
 - The file is written 0600 and the token is never printed.

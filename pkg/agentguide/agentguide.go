@@ -191,12 +191,13 @@ func Commands() []Command {
 			Cmd:     "agent run start",
 			Scope:   "launch",
 			Summary: "Start one headless background agent run — no TUI block, no view; the agent keeps working after your command returns.",
-			Flags:   []string{"--profile <p>", "--model <m>", "--cwd <dir>", "--session <id>", "--prompt <text>|--stdin", "--timeout <dur>", "--wait", "--json"},
+			Flags:   []string{"--profile <p>", "--model <m>", "--cwd <dir>", "--session <id>", "--prompt <text>|--stdin", "--prompt-file <path|->", "--timeout <dur>", "--wait", "--json"},
 			Notes: []string{
 				"Returns immediately with runId/state/logPath. --wait blocks until the first turn leaves the active states (idle/aborted/error/closed).",
 				"Every event streams into a per-run JSONL log (~/.snorkeling/agent-runs/<runId>.jsonl) and the run shows in `session live` as a headless row.",
 				"Completion wake-ups ride `session watch --events state`: the run reports working→idle/error under pseudo block id run:<runId>.",
 				"Concurrent headless runs are capped (default 6); a run whose session stays in a project dir keeps one subprocess per session file.",
+				"Non-ASCII text (CJK, emoji): pass it with --prompt-file <path|-> (or '-' for stdin), not --prompt — Windows argv re-encoding can corrupt it.",
 			},
 		},
 		{
@@ -213,10 +214,11 @@ func Commands() []Command {
 			Cmd:     "agent run send|abort|close",
 			Scope:   "launch",
 			Summary: "Continue or stop a headless run: send another message (steer/follow-up), abort the current turn, or close the subprocess.",
-			Flags:   []string{"<runId>", "--text <text>|--stdin", "--steer", "--follow-up", "--wait", "--json"},
+			Flags:   []string{"<runId>", "--text <text>|--stdin", "--text-file <path|->", "--steer", "--follow-up", "--wait", "--json"},
 			Notes: []string{
 				"send without --steer/--follow-up while a turn is running fails with E_BUSY; abort only interrupts the current turn, close tears the whole run down.",
 				"Resuming the same session as a TUI block auto-closes the headless run first (one writer per session file).",
+				"Non-ASCII text (CJK, emoji): pass it with --text-file <path|-> (or '-' for stdin), not --text — Windows argv re-encoding can corrupt it.",
 			},
 		},
 		{
@@ -312,13 +314,14 @@ func Commands() []Command {
 			Scope:   "data",
 			Summary: "Update a session card: title, note, tags, props.",
 			Flags: []string{
-				"--note", "--title", "--tags-add", "--tags-set", "--tags-remove",
+				"--note", "--note-file <path|->", "--title", "--tags-add", "--tags-set", "--tags-remove",
 				"--prop k=type:v", "--force", "--dry-run", "--yes", "--expected-hash <h>",
 			},
 			Notes: []string{
 				"Dry-run unless --yes, and a real write needs --expected-hash from a fresh get.",
 				"E_CONFLICT means someone else edited: re-read, do not pass --force.",
 				"titleSource=user is refused without --force.",
+				"Non-ASCII text (CJK, emoji): pass the note with --note-file <path|-> (or '-' for stdin), not --note — Windows argv re-encoding can corrupt it.",
 			},
 		},
 		{
@@ -327,7 +330,7 @@ func Commands() []Command {
 			Summary: "Write one AI annotation draft onto a session timeline node (note/milestone/decision/question).",
 			Flags: []string{
 				"<key|id|this>", "--anchor tail|<itemKey>", "--kind note|milestone|decision|question",
-				"--title", "--body", "--tags a,b", "--status draft|accepted", "--force",
+				"--title", "--body", "--body-file <path|->", "--tags a,b", "--status draft|accepted", "--force",
 				"--dry-run", "--yes", "--expected-hash <h>", "--ai-model", "--json",
 			},
 			Notes: []string{
@@ -337,6 +340,7 @@ func Commands() []Command {
 				"Repeating the same (session, kind, anchor) replaces the previous machine annotation; the count does not grow.",
 				"A human-authored or human-edited annotation is E_CONFLICT and is never overwritten, even with --force.",
 				"At most ~10 writes per shift: only annotate sessions whose phase clearly advanced.",
+				"Non-ASCII text (CJK, emoji): pass the body with --body-file <path|-> (or '-' for stdin), not --body — Windows argv re-encoding can corrupt it.",
 			},
 		},
 		{
@@ -358,19 +362,20 @@ func Commands() []Command {
 			Cmd:     "hero memory add",
 			Scope:   "data",
 			Summary: "Append hero memory: journal directly, facts/lessons as inbox proposals.",
-			Flags:   []string{"<id>", "--section facts|lessons|journal", "--text", "--from-session <key|this>", "--agent-name", "--yes", "--json"},
+			Flags:   []string{"<id>", "--section facts|lessons|journal", "--text", "--text-file <path|->", "--from-session <key|this>", "--agent-name", "--yes", "--json"},
 			Notes: []string{
 				"journal needs --yes; facts/lessons always land in MEMORY/inbox.md and exit 1 — --yes does not override that.",
 				"That exit 1 is BY DESIGN (a proposal was written, not an error): do not retry the same add in a loop — repeated calls create duplicate proposals.",
 				"Never write facts.md/lessons.md/CHARTER.md directly; propose through inbox.md.",
+				"Non-ASCII text (CJK, emoji): pass it with --text-file <path|-> (or '-' for stdin), not --text — Windows argv re-encoding can corrupt it.",
 			},
 		},
 		{
 			Cmd:     "hero journal append",
 			Scope:   "data",
 			Summary: "Append one shift-journal line (timestamp + state + summary + source).",
-			Flags:   []string{"<id>", "--text", "--state working|blocked|done|stale", "--from-session <key|this>", "--agent-name", "--yes", "--json"},
-			Notes:   []string{"Dry-run unless --yes; the journal is the last-active proxy for the 💤 dormant marker."},
+			Flags:   []string{"<id>", "--text", "--text-file <path|->", "--state working|blocked|done|stale", "--from-session <key|this>", "--agent-name", "--yes", "--json"},
+			Notes:   []string{"Dry-run unless --yes; the journal is the last-active proxy for the 💤 dormant marker.", "Non-ASCII text (CJK, emoji): pass it with --text-file <path|-> (or '-' for stdin), not --text — Windows argv re-encoding can corrupt it."},
 		},
 		{
 			Cmd:     "hero memory approve",
@@ -421,7 +426,7 @@ func Commands() []Command {
 			Cmd:     "auth grant",
 			Scope:   "in-app only",
 			Summary: "Mint a short-lived scoped token for a process outside the app.",
-			Flags:   []string{"--name", "--scope observe,navigate,data", "--ttl 30m", "--out <file>"},
+			Flags:   []string{"--name", "--scope observe,navigate,data,launch", "--ttl 30m", "--out <file>"},
 			Notes: []string{
 				"Run inside a Snorkeling block: the app embeds your socket, so the token can only point back here.",
 				"The file is written 0600 and the token is never printed.",

@@ -1,0 +1,96 @@
+# N63-1219 · 残余 argv 文本 flag 收尾（第 64 轮）· 红证
+
+日期：2026-12-19 · 基线：main @ 0c7c00845（开工前 git fetch origin main 确认，无并发推进）
+
+## 一、普查表（container 级，逐条核实现状）
+
+| # | 入口 | 现状 file:line（改前） | 改前判定 |
+|---|------|----------------------|---------|
+| 1 | `wsh session annotate --body` | `cmd/wsh/cmd/wshcmd-session.go:288`（flag `--body`）；`sessionAnnotateRun`（:930）直读全局 `sessionAnnotateBody` | **缺 `--body-file`** |
+| 2a | `wsh hero memory add --text` | `cmd/wsh/cmd/wshcmd-hero.go:348`（!wshremote） | **缺 `--text-file`** |
+| 2b | `wsh hero journal append --text` | `cmd/wsh/cmd/wshcmd-hero.go:354`（与 2a 共享 `heroText` 全局） | **缺 `--text-file`** |
+| 3 | `wsh agentstatus --message` | `cmd/wsh/cmd/wshcmd-agentstatus.go:69`；`agentStatusRun`（:100）直读 `agentStatusMessage` | **缺 `--message-file`** |
+| 4 | `wsh notify <message>`（位置参数） | `cmd/wsh/cmd/wshcmd-notify.go:20-22`（`Args: cobra.ExactArgs(1)`，body 取 `args[0]`） | **缺 `--message-file`**（位置参数形态：改 `MaximumNArgs(1)` + 恰一消息源校验，最小方案） |
+| 5a | `wsh agent card set --note` | `cmd/wsh/cmd/wshcmd-agent-card.go:114`；run 内 `cmd.Flags().Changed("note")` 门控（:210） | **缺 `--note-file`**（batch 互斥名单 `agentCardBatchConflictingFlags` :342 也须加） |
+| 5b | `wsh emoji alias set --note` | `cmd/wsh/cmd/wshcmd-emoji.go:97`；`emojiAliasSetRun`（:135）直读 `emojiAliasNote` | **缺 `--note-file`** |
+| 6 | 外部 agent 指南补能力说明 | 指南正文**不在** `wshcmd-agent-guide.go`（那只是 cobra wiring），在 `pkg/agentguide/agentguide.go` 的 Commands() 表；文本入参命令（agent run start/send、session annotate、hero memory add/journal append、agent card set）的 Flags/Notes 均未写 file/stdin 通道 | **缺**（supervisor 裁决选 A：白名单扩 pkg/agentguide/** + pkg/agentskill/content/** + pkg/agentmcp/tools.go 单文件） |
+| +① | r58 遗留漂移：auth grant scope 列表 | `pkg/agentguide/agentguide.go:424` 写 `--scope observe,navigate,data`；实际 CLI 为 `observe,navigate,data,launch`（`wshcmd-auth.go:42/64`） | **漂移** |
+| +② | r58 遗留漂移：session wait 上限文案 | `pkg/agentmcp/tools.go:333` 写 `max 300000`；实际 cap=1800000（`pkg/wshrpc/wshserver/session_commands.go:93`，N57-1218 INBOX #29③ 提上限；CLI `wshcmd-session.go:301/766` 同步） | **漂移**（line 823 `replywaitms max 300000` 核实为正确（wshrpctypes.go:1848 cap 300000），不动） |
+
+已具备 file flag、本轮不重做（r59 已落地，红证 loop/red/N58-1218）：agent launch `--send-file`、agent send `--text-file`、agent resume `--send-file`、agent run start `--prompt-file`、agent run send `--text-file`、scheduledtask create/update `--prompt-file`、ai `--message-file`。
+
+复查未入清单的同族候选（如实记录，本轮不动）：`session annotate --title`（短标题，60 字符级，乱码风险同源但清单未点名）、`agent card set --title`、`hero create --charter-file`（已是 file 形态）、`agentstatus --reason/--phase`（枚举短值）。
+
+## 二、改前红（判据输出）
+
+### 1) `TestResidualUtf8TextFileFlagsRegistered`（cmd/wsh/cmd/wshcmd-utf8-residual_test.go）
+
+命令：`go test ./cmd/wsh/cmd/ -run TestResidualUtf8TextFileFlagsRegistered -count=1`
+
+```
+--- FAIL: TestResidualUtf8TextFileFlagsRegistered (0.00s)
+    --- FAIL: 7/7 子用例（session annotate --body-file / hero memory add --text-file /
+        hero journal append --text-file / agentstatus --message-file / notify --message-file /
+        agent card set --note-file / emoji alias set --note-file）
+        wshcmd-utf8-residual_test.go:38: --<flag> flag missing (CJK text via argv is corrupted
+        on Windows; the file/stdin entry is the fix)
+FAIL	github.com/wavetermdev/waveterm/cmd/wsh/cmd	2.636s
+```
+
+### 2) byte-exact / stdin / 互斥 / notify 语义断言（同文件）
+
+命令：`go vet ./cmd/wsh/cmd/`
+
+```
+vet.exe: cmd\wsh\cmd\wshcmd-utf8-residual_test.go:53:2: undefined: sessionAnnotateBodyFile
+```
+
+（改前编译红：7 个 file 全局 + 6 个 resolver 均未定义，即入口缺失的另一形态。）
+
+### 3) guide 侧契约（pkg/agentguide/agentguide_utf8_note_test.go）
+
+命令：`go test ./pkg/agentguide/ -run 'TestGuideTextEntry|TestGuideAuthGrant' -count=1`
+
+```
+--- FAIL: TestGuideTextEntryCommandsCarryFileFlagNote (0.00s)
+    6/6 命令双红：flags 未列 --prompt-file/--text-file/--body-file/--note-file；
+    Notes 无「argv 会被 Windows 重编码」说明
+    （agent run start / agent run send|abort|close / session annotate /
+     hero memory add / hero journal append / agent card set）
+--- FAIL: TestGuideAuthGrantScopeListsLaunch (0.00s)
+    agentguide_utf8_note_test.go:63: auth grant 的 --scope 列表必须含 launch
+    （与 wshcmd-auth.go 一致），实际: [--name --scope observe,navigate,data --ttl 30m --out <file>]
+FAIL	github.com/wavetermdev/waveterm/pkg/agentguide	1.739s
+```
+
+### 4) agentmcp session_wait 上限文案（无单测，grep 判据）
+
+命令：`grep -n "max 300000" pkg/agentmcp/tools.go`
+
+```
+pkg/agentmcp/tools.go:333:				"timeoutms":  num("wait budget (default 60000, max 300000)"),
+```
+
+实际 cap：`pkg/wshrpc/wshserver/session_commands.go:93: sessionWaitMaxTimeoutMs = 1800000`。
+
+## 三、修法（与第 59 轮同款）
+
+各入口接 `readTextPayloadFile`（`wshcmd-textinput.go` 复用，零新增读取逻辑）+ flag 注册 + usage 写明 "read the X from a UTF-8 file, or '-' for stdin (recommended on Windows, where argv can corrupt non-ASCII text)"；resolver 形态对齐 `resolveAiMessageFlag`/`resolveSchedTaskPrompt`（inline 非空与 file 互斥；旧路径零改动）。
+
+## 四、prove 数字（改后全绿）
+
+| # | 判据 | 命令 | 结果 |
+|---|------|------|------|
+| 1 | 新契约（cmd/wsh/cmd/wshcmd-utf8-residual_test.go） | `go test ./cmd/wsh/cmd/ -run 'TestResidualUtf8\|TestNotifyMessage' -count=1 -v` | **22 子用例全 PASS**（注册 7 + byte-exact 6 + stdin 3 + 互斥 6）+ TestNotifyMessageSourceRequirement PASS |
+| 2 | 既有 r59 套约回归 | 同命令含 `-run 'TestUtf8Text\|...'` | 全 PASS（12 个用例组，套约未回退） |
+| 3 | 整包 | `go test ./cmd/wsh/cmd/ -count=1` | **ok 4.624s** |
+| 4 | vet | `go vet ./cmd/wsh/cmd/ ./pkg/agentguide/ ./pkg/agentmcp/ ./pkg/agentskill/` | exit 0，0 行 |
+| 5 | guide 侧新契约 | `go test ./pkg/agentguide/ -run 'TestGuideTextEntry\|TestGuideAuthGrant' -count=1` | 2/2 PASS（改前双红，见上） |
+| 6 | guide/生成物/交又面 | `go test ./pkg/agentguide/ ./pkg/agentskill/ ./pkg/agentmcp/ -count=1` | 全 ok（0.185s / 2.381s / 2.730s）；含 **TestSkillCommandsMatchGuide 绿**（guide↔commands.md 同步硬判据）；`go test ./pkg/agentscope/ -count=1` ok 0.128s |
+| 7 | wshremote 构建 | `CGO_ENABLED=0 go build -tags wshremote cmd/wsh/main-wsh.go` | exit 0 |
+| 8 | tsc | `node scripts/check-tsc-baseline.mjs` | **62 = 基线 62**（零 frontend 改动） |
+| 9 | 实机 CLI 输出 | `go build ./cmd/wsh && wsh agent guide` | 6 处 Non-ASCII note + 6 处 -file flag + auth grant `--scope observe,navigate,data,launch`；7 个入口 --help 均显示新 flag |
+| 10 | GitNexus detect-changes | `node .gitnexus/run.cjs detect-changes --scope all` | **33 files / 199 symbols / 2 processes / medium**（注意：含工作区里约 35 个其他 agent 的未提交改动；受影响流 WorkspaceElem→ClampVTabWidth/ClampAIPanelWidth 与本轮无关） |
+| 11 | GitNexus impact（补记） | `impact notifyRun / sessionAnnotateRun --direction upstream` | 均 LOW / 0 上游（cobra RunE 叶子入口） |
+
+生成物 diff 核对：`pkg/agentskill/content/snorkeling-control/reference/commands.md` 由 `go run cmd/generatego/main-generatego.go` 再生，diff 仅含本轮 6 条 flags 行 + 6 条 note + auth grant scope 行，无无关漂移。

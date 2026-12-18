@@ -330,7 +330,7 @@ func toolSpecs() []toolSpec {
 				"identifier": str("session key / session id / block id / 'this'"),
 				"blockid":    str("block id for 'this' resolution"),
 				"until":      str("target state: idle | blocked | done | working (REQUIRED; done = idle)"),
-				"timeoutms":  num("wait budget (default 60000, max 300000)"),
+				"timeoutms":  num("wait budget (default 60000, max 1800000)"),
 				"pollms":     num("poll interval (default 250, range 100-2000)"),
 			}, "identifier", "until"),
 			Invoke: func(ctx context.Context, be Backend, args json.RawMessage) (any, error) {

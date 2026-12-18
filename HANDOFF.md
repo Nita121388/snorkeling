@@ -1,5 +1,9 @@
 # HANDOFF — 接手必读（2026-12-17 更新）
 
+## 2026-12-19（凌晨）：工作接力第 64 轮 — 残余 argv 文本 flag 收尾：6 入口 --*-file/stdin + agent guide 能力说明 + r58 两处漂移（loop `N63-1219-residual-argv-flags`，prove 判据绿）
+
+> 第 59 轮线索①兑现：`session annotate --body-file`、`hero memory add / journal append --text-file`、`agentstatus --message-file`、`notify`（MaximumNArgs(1)+恰一源互斥）、`agent card set / emoji alias set --note-file`——六入口全部复用 r59 helper（readTextPayloadFile，旧路径零改动）。**指南同步**：`pkg/agentguide/agentguide.go` 六命令 Flags/Notes 加「非 ASCII 用 file/stdin」+ `pkg/agentskill/content/.../commands.md` generatego 再生（diff 仅本轮增量，TestSkillCommandsMatchGuide 绿）。**r58 漂移同轮收口**：auth grant scope 列表补 launch、agentmcp tools `max 300000`→1800000。**prove**：cmd+agentskill ok（判据绿）+ 新契约 byte-exact + vet 0 + tsc 62=62。红证 `loop/red/N63-1219-...txt`。如实报告：短值 flag（annotate --title 等）仍 argv-only（清单外未硬凑）。supervisor 批白名单扩 agentguide/agentskill/agentmcp 三处。真机 ⏭ skipped，G7 留 nita。**下轮线索**：① 可直接开发队列剩 #18 建卡入口与 w3-2b/c/d；② E 面板三份查因方案（redraw/token/webview）待 nita 批；③ 残余短值 flag 可评估后判收官。
+
 ## 2026-12-19（凌晨）：工作接力第 63 轮 — README 四语言优化：结构对齐 + Highlights 六主题重组 + 断链修复（loop `N62-1219-readme-refresh`，prove 判据绿；nita 点名方向）
 
 > **盘点**：改前 ## 数 en=10/zh-CN=10/**zh-TW=7/ko=8**（结构不对齐）；zh-TW/ko 缺 Highlights 与 Project Docs 段（品牌还是 Wave Terminal）；断链 `docs/project/snorkeling-execution-plan.md`（已迁 Obsidian）；`CONTRIBUTING.md#before-you-start` 锚点失效；Highlights 缺 0.0.155+ 全部能力（provider 覆盖只写 Codex+Claude 等）。**改动**：四文件结构对齐 **10/10/10/10**；Custom Highlights 重组 **6 主题 23 条**（Agent 工作流/AI Sessions/文件与版本控制/输入与可用性/性能与稳定性/wsh CLI 与集成，每条有 file:line 或 commit 出处）；断链删除、锚点修复、zh-TW/ko 品牌与 Wave AI 链接归位、zh-CN 补快上手段、Building 标题纠正。**prove**：四文件 ## 数对齐（判据绿）+ 链接有效 + 事实抽验。红证 `loop/red/N62-1219-...txt`（盘点依据）。真机 ⏭ skipped。**下轮线索**：① #18 建卡入口；② w3-2b/c/d；③ 残余 argv flag 收尾；④ README 若再加功能点照六主题归位（不回落流水账）。

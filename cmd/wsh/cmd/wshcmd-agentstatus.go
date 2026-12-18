@@ -33,16 +33,17 @@ var agentStatusInstallHooksCmd = &cobra.Command{
 }
 
 var (
-	agentStatusProvider  string
-	agentStatusSessionId string
-	agentStatusSource    string
-	agentStatusPhase     string
-	agentStatusMessage   string
-	agentStatusReason    string
-	agentStatusToolName  string
-	agentStatusSeq       int64
-	agentStatusTtlMs     int64
-	agentStatusJSON      bool
+	agentStatusProvider    string
+	agentStatusSessionId   string
+	agentStatusSource      string
+	agentStatusPhase       string
+	agentStatusMessage     string
+	agentStatusMessageFile string
+	agentStatusReason      string
+	agentStatusToolName    string
+	agentStatusSeq         int64
+	agentStatusTtlMs       int64
+	agentStatusJSON        bool
 )
 
 func agentStatusDebugLog(format string, args ...any) {
@@ -67,6 +68,7 @@ func init() {
 	agentStatusCmd.Flags().StringVar(&agentStatusSource, "source", agentstatus.SourceHook, "status source")
 	agentStatusCmd.Flags().StringVar(&agentStatusPhase, "phase", "", "agent phase")
 	agentStatusCmd.Flags().StringVar(&agentStatusMessage, "message", "", "status message")
+	agentStatusCmd.Flags().StringVar(&agentStatusMessageFile, "message-file", "", "read the message from a UTF-8 file, or '-' for stdin (recommended on Windows, where argv can corrupt non-ASCII text)")
 	agentStatusCmd.Flags().StringVar(&agentStatusReason, "reason", "", "status reason (classification text, e.g. model-http-429)")
 	agentStatusCmd.Flags().StringVar(&agentStatusToolName, "tool", "", "tool name")
 	agentStatusCmd.Flags().Int64Var(&agentStatusSeq, "seq", 0, "monotonic sequence number")
@@ -98,10 +100,32 @@ func agentStatusInstallHooksRun(cmd *cobra.Command, args []string) error {
 	return nil
 }
 
+// resolveAgentStatusMessage reads --message-file (a UTF-8 file, or '-' for
+// stdin) into agentStatusMessage so the report treats it as the --message
+// value. Windows note: see wshcmd-textinput.go — CJK in argv can arrive
+// re-encoded, the file path keeps the bytes intact.
+func resolveAgentStatusMessage() error {
+	if agentStatusMessageFile == "" {
+		return nil
+	}
+	if agentStatusMessage != "" {
+		return fmt.Errorf("E_USAGE: --message and --message-file are mutually exclusive")
+	}
+	text, err := readTextPayloadFile(agentStatusMessageFile)
+	if err != nil {
+		return err
+	}
+	agentStatusMessage = text
+	return nil
+}
+
 func agentStatusRun(cmd *cobra.Command, args []string) (rtnErr error) {
 	defer func() {
 		sendActivity("agentstatus", rtnErr == nil)
 	}()
+	if err := resolveAgentStatusMessage(); err != nil {
+		return err
+	}
 
 	report := agentstatus.AgentStatusReport{
 		BlockId:    os.Getenv("WAVETERM_BLOCKID"),

@@ -55,6 +55,7 @@ var (
 	sessionAnnotateKind         string
 	sessionAnnotateTitle        string
 	sessionAnnotateBody         string
+	sessionAnnotateBodyFile     string
 	sessionAnnotateTags         []string
 	sessionAnnotateStatus       string
 	sessionAnnotateForce        bool
@@ -162,6 +163,9 @@ Examples:
       --yes --expected-hash <hash>
 
 Writes are dry-run unless --yes, and a real write requires --expected-hash.
+--body-file <path|-> reads the body from a UTF-8 file ('-' = stdin) so
+non-ASCII text never rides argv (recommended on Windows, where argv can
+corrupt it).
 Status defaults to draft; --status accepted additionally requires --force.
 A repeat write at the same (session, kind, anchor) replaces the previous
 machine annotation instead of adding another one. A human-authored or
@@ -286,6 +290,7 @@ func init() {
 	sessionAnnotateCmd.Flags().StringVar(&sessionAnnotateKind, "kind", "note", "annotation kind: note | milestone | decision | question")
 	sessionAnnotateCmd.Flags().StringVar(&sessionAnnotateTitle, "title", "", "short title")
 	sessionAnnotateCmd.Flags().StringVar(&sessionAnnotateBody, "body", "", "body text (truncated at the storage limit)")
+	sessionAnnotateCmd.Flags().StringVar(&sessionAnnotateBodyFile, "body-file", "", "read the body from a UTF-8 file, or '-' for stdin (recommended on Windows, where argv can corrupt non-ASCII text)")
 	sessionAnnotateCmd.Flags().StringSliceVar(&sessionAnnotateTags, "tags", nil, "comma-separated tags")
 	sessionAnnotateCmd.Flags().StringVar(&sessionAnnotateStatus, "status", "draft", "status: draft (default) | accepted (needs --force)")
 	sessionAnnotateCmd.Flags().BoolVar(&sessionAnnotateForce, "force", false, "allow --status accepted (a machine never accepts on its own otherwise)")
@@ -925,10 +930,32 @@ func sessionWatchRun(cmd *cobra.Command, args []string) (rtnErr error) {
 	return nil
 }
 
+// resolveSessionAnnotateBody reads --body-file (a UTF-8 file, or '-' for
+// stdin) into sessionAnnotateBody so the request builder treats it as the
+// --body value. Windows note: see wshcmd-textinput.go — CJK in argv can arrive
+// re-encoded, the file path keeps the bytes intact.
+func resolveSessionAnnotateBody() error {
+	if sessionAnnotateBodyFile == "" {
+		return nil
+	}
+	if sessionAnnotateBody != "" {
+		return fmt.Errorf("E_USAGE: --body and --body-file are mutually exclusive")
+	}
+	text, err := readTextPayloadFile(sessionAnnotateBodyFile)
+	if err != nil {
+		return err
+	}
+	sessionAnnotateBody = text
+	return nil
+}
+
 func sessionAnnotateRun(cmd *cobra.Command, args []string) (rtnErr error) {
 	defer func() { sendActivity("session annotate", rtnErr == nil) }()
 	if !cmd.Flags().Changed("anchor") {
 		return fmt.Errorf("E_USAGE: --anchor is required ('tail' or a message itemKey from 'wsh session turn')")
+	}
+	if err := resolveSessionAnnotateBody(); err != nil {
+		return err
 	}
 	req := wshrpc.SessionAnnotateRequest{
 		Identifier:   args[0],

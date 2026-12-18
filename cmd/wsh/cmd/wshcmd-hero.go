@@ -62,8 +62,9 @@ var (
 	heroCharterFile       string
 	heroMemoryFromSession bool
 
-	heroSection string
-	heroText    string
+	heroSection  string
+	heroText     string
+	heroTextFile string
 
 	heroJournalState     string
 	heroDistillUndo      bool
@@ -315,7 +316,10 @@ Memory discipline (design §4.5 / §6):
 
 Examples:
   wsh hero memory add smoke --section journal --text "完毕" --yes
-  wsh hero memory add smoke --section lessons --text "..." --from-session this`,
+  wsh hero memory add smoke --section lessons --text "..." --from-session this
+  wsh hero memory add smoke --section journal --text-file msg.txt --yes
+    (--text-file <path|-> reads a UTF-8 file or stdin; on Windows it is the
+    safe way to pass non-ASCII text, which argv can corrupt)`,
 	Args: cobra.ExactArgs(1),
 	RunE: heroMemoryAddRun,
 }
@@ -346,12 +350,14 @@ func init() {
 	heroRenameCmd.Flags().BoolVar(&heroDryRun, "dry-run", false, "explicitly force a preview (writes already default to dry-run)")
 	heroMemoryAddCmd.Flags().StringVar(&heroSection, "section", "", "memory section: facts | lessons | journal")
 	heroMemoryAddCmd.Flags().StringVar(&heroText, "text", "", "the memory text")
+	heroMemoryAddCmd.Flags().StringVar(&heroTextFile, "text-file", "", "read the text from a UTF-8 file, or '-' for stdin (recommended on Windows, where argv can corrupt non-ASCII text)")
 	heroMemoryAddCmd.Flags().StringVar(&heroFromSession, "from-session", "", "record this agent session as the source (or 'this')")
 	heroMemoryAddCmd.Flags().StringVar(&heroAgentName, "agent-name", "", "record this agent name as the source")
 	heroMemoryAddCmd.Flags().StringVar(&heroBlockFlag, "block", "", "block id for --from-session this (defaults to WAVETERM_BLOCKID)")
 	heroMemoryAddCmd.Flags().BoolVar(&heroDryRun, "dry-run", false, "explicitly force a preview and write nothing")
 	heroJournalAppendCmd.Flags().StringVar(&heroJournalState, "state", "done", "shift state: working|blocked|done|stale")
 	heroJournalAppendCmd.Flags().StringVar(&heroText, "text", "", "one-line shift summary")
+	heroJournalAppendCmd.Flags().StringVar(&heroTextFile, "text-file", "", "read the text from a UTF-8 file, or '-' for stdin (recommended on Windows, where argv can corrupt non-ASCII text)")
 	heroJournalAppendCmd.Flags().StringVar(&heroFromSession, "from-session", "", "record this agent session as the source (or 'this')")
 	heroJournalAppendCmd.Flags().StringVar(&heroAgentName, "agent-name", "", "record this agent name as the source")
 	heroJournalAppendCmd.Flags().StringVar(&heroBlockFlag, "block", "", "block id for --from-session this")
@@ -825,10 +831,32 @@ func heroRejectRun(cmd *cobra.Command, args []string) (rtnErr error) {
 	return nil
 }
 
+// resolveHeroText reads --text-file (a UTF-8 file, or '-' for stdin) into
+// heroText so both `hero memory add` and `hero journal append` treat it as
+// the --text value. Windows note: see wshcmd-textinput.go — CJK in argv can
+// arrive re-encoded, the file path keeps the bytes intact.
+func resolveHeroText() error {
+	if heroTextFile == "" {
+		return nil
+	}
+	if heroText != "" {
+		return fmt.Errorf("E_USAGE: --text and --text-file are mutually exclusive")
+	}
+	text, err := readTextPayloadFile(heroTextFile)
+	if err != nil {
+		return err
+	}
+	heroText = text
+	return nil
+}
+
 func heroMemoryAddRun(cmd *cobra.Command, args []string) (rtnErr error) {
 	defer func() {
 		sendActivity("hero memory add", rtnErr == nil)
 	}()
+	if err := resolveHeroText(); err != nil {
+		return err
+	}
 	id := args[0]
 	agent, err := heroResolveAgent()
 	if err != nil {
@@ -1143,6 +1171,9 @@ func heroJournalAppendRun(cmd *cobra.Command, args []string) (rtnErr error) {
 	defer func() {
 		sendActivity("hero journal append", rtnErr == nil)
 	}()
+	if err := resolveHeroText(); err != nil {
+		return err
+	}
 	root, err := heroSyncRoot()
 	if err != nil {
 		return err
