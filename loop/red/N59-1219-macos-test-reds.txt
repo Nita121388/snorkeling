@@ -1,0 +1,133 @@
+# 红证/现状核实：N59-1219 — INBOX #11/#12「macOS 既有红」在 Windows 侧的复现尝试（第 60 轮）
+# HEAD = b2c836d2b948f92284e16625e42b571d90f1484a（与 origin/main 一致，开工前 fetch 确认）
+# 结论先行：**两条 INBOX（12-08 报告）在当前 HEAD 的 Windows 上全部复现不出红——均为过时报告**。
+# 三例 / 两用例的真实失败都在 12-08 之后被后续提交修掉（见下逐例），且 mac 上当时的红在
+# loop/red/N5-1216-commontext-openfocus-race.txt 里留有完整原始输出可对账。
+# 本文件按「红证先行」纪律记录：① HEAD 现状真跑输出；② 逐例回溯到历史真实红与修复提交；
+# ③ macOS 复跑口径（留给验收）。
+
+═══════════════════════════════════════════════════════════════════
+A. INBOX #11 — commontext compose-modal 3 例
+═══════════════════════════════════════════════════════════════════
+
+[A.0] HEAD 现状（Windows，2026-12-19，本机实测，全部真实输出）
+
+$ node_modules/.bin/vitest run frontend/app/commontext/commontext-compose-modal.dom.test.tsx frontend/app/commontext/commontext-compose-modal.test.ts
+ Test Files  2 passed (2)
+      Tests  49 passed (49)
+（含「详情焦点保护 (11-23)」2 例 +「打开自动聚焦不偷焦点 (12-16)」3 例 + searchCommitTimerRef 契约断言，全绿）
+
+$ node_modules/.bin/vitest run frontend/app/commontext/          # 全目录回归
+ Test Files  17 passed (17)
+      Tests  231 passed (231)
+
+$ for i in 1 2 3; do vitest run …dom.test.tsx -t "焦点" …; done   # 间歇红排查（rAF 竞态曾为间歇性）
+ 3× [ Tests  6 passed  |  22 skipped (28) ]                        # 三轮全绿
+
+[A.1] 例 1+2（焦点保护 dom 测试 ×2）——定性修正：不是 electron mock 缺方法
+
+INBOX 原文把失败归因为「global-atoms/electron mock 漂移 isFullScreenChange/getZoomFactor/
+getUpdaterStatus undefined」。**此定性有误**：
+- `frontend/app/store/global-atoms.ts` 的 initGlobalAtoms 对这三个调用全程 try/catch 包裹
+  （12-08 时点 3459543c2 与 HEAD 相同，git show 逐行核对过），window.api 未定义时
+  `getApi().onFullScreenChange(...)` 抛 TypeError 被捕获、只 console.log 一行噪音——
+  **它出现在每一个用例（包括全绿用例）的 stdout 里**，不是失败原因。
+- 真实失败是 rAF 焦点竞态。macOS 当时（12-16 复跑）的原始失败输出在
+  loop/red/N5-1216-commontext-openfocus-race.txt（/Users/nita/Primary/projects/snorkeling 跑出）：
+    × 打开自动聚焦不偷焦点 (12-16) > rAF 到期时焦点已在弹窗内可编辑控件上：不抢回搜索框
+      → AssertionError: expected <input class="input" …> to be <textarea …>
+    × 打开自动聚焦不偷焦点 (12-16) > rAF 晚于『点进详情又点死区』：不把 body 焦点抢到搜索框
+      → AssertionError: expected <input class="input" …> to be <body>…</body>
+  （同一文件里同样打印了那三行 "failed to initialize …Atom" 噪音——被误读成根因）
+- 修复提交：cb5efaf5d（2026-12-16 02:13 +0800）
+  「fix(commontext): 打开自动聚焦不再抢焦点（rAF 竞态守卫，兼修 compose-modal 两条焦点保护用例间歇红）」
+  改 commontext-compose-modal.tsx +14 行；HEAD 上 Windows 三轮重复跑全绿（[A.0]）。
+- 12-08 报告时点（3459543c2）的「焦点保护 (11-23)」两例与「打开自动聚焦 (12-16)」用例族同源
+  （同一 open-search → rAF 自动聚焦链路），同为该竞态受害者。
+
+[A.2] 例 3（searchCommitTimerRef 源码契约断言）——断言脆弱，12-12 已修
+
+- 12-08 时点状态（git show 3459543c2 核对）：
+  - 源码 commontext-compose-modal.tsx:635 已是排版拆行：
+      `searchCommitTimerRef.current = window.setTimeout(`   ← 换行续 `() => {`
+  - 而测试 commontext-compose-modal.test.ts:249 断言单行字面量：
+      `expect(source).toContain("searchCommitTimerRef.current = window.setTimeout(() => {");`
+  → contains 匹配不到 → 红。**跨平台无差异**（纯文本匹配，Windows 同样红过；11-19 compose perf
+  重构 1d00cad12 引入该断言时源码是单行，后来排版化才失配）。
+- 修复提交：cfd757585（2026-12-12 18:05 +0800）
+  「test(commontext): 修脆弱源文本断言（改排版无关正则）」：
+      expect(source).toMatch(/searchCommitTimerRef\.current = window\.setTimeout\(\s*\(\) => \{/);
+- HEAD 现状：源码 :458 仍持有 searchCommitTimerRef（未随 11-19 重构消失——INBOX 的
+  「已消失」表述与事实不符，消失的是单行排版形态），断言与实现一致、全绿。
+
+═══════════════════════════════════════════════════════════════════
+B. INBOX #12 — pkg/agentcontrol 整包（单跑绿 / 全包跑红，3459543c2 上 macOS 复现）
+═══════════════════════════════════════════════════════════════════
+
+[B.0] HEAD 现状（Windows，本机实测）
+
+$ go test ./pkg/agentcontrol/ -count=5
+ok  github.com/wavetermdev/waveterm/pkg/agentcontrol  107.775s
+
+$ go test ./pkg/agentcontrol/ -run 'TestTabShotEmptyTabIdUsesActiveTab|TestBuildUIActiveSelfDistinct|TestBuildUIActiveFocusedUnavailableDegrades' -count=10
+ok  github.com/wavetermdev/waveterm/pkg/agentcontrol  2.443s
+（第 28 轮最小复现对拍：污染者 TestTabShotEmptyTabIdUsesActiveTab + 两个受害者一起跑，
+ 重复 10 轮全绿）
+
+$ go vet ./pkg/agentcontrol/       → 0 行输出，exit 0
+
+[B.1] 定性：第 28 轮修法已覆盖，macOS 报告早于修复
+
+- macOS 报告时点 = 3459543c2 = 2026-12-08 12:58 +0800（0.0.146 发版记录 commit）。
+- 第 28 轮修复提交 = ba8b3bd39 = 2026-12-17 01:00 +0800
+  「test(go): 收口 4 个确定性失败——withActiveWindow cleanup 删自建 client 行
+   （不再污染 DBGetSingleton LIMIT 1），两个旧库测试 reopen 前 evict 同进程 init 快路径缓存」
+  改 pkg/agentcontrol/tab_ops_test.go +9 行（cleanup 分支：created 时删自己插的 Client 行）。
+- 第 28 轮 G7 复核（HANDOFF 第 28 轮条目）：CI run 49853694447 实测 agentcontrol ok 1.364s。
+- 根因（withActiveWindow 残留 client 行 → DBGetSingletonByType LIMIT 1 拿到指向已删 window
+  的行 → BuildUIActive snap.Active nil）是**纯 Go 数据流问题，与平台无关**——Windows 修好
+  = macOS 同样修好，无「路径大小写 / GOMAXPROCS / DB 文件共享」等平台分叉参与该路径。
+
+[B.2] macOS 特有残余风险防御性排查（如实报告：未发现需要新增防御的点）
+
+- t.Parallel：全包零使用（grep 确认）——无并行调度分叉。
+- 路径分隔符/大小写：所有夹具走 t.TempDir + filepath.Join + UUID OID；golden_test 的
+  testdata 对比为纯 JSON。无硬编码 POSIX 路径参与判定。
+- HOME/USERPROFILE 双写：session_timestamp_test.go:43-44 两个都设（跨平台正确形态，
+  第 44 轮 N44 族教训已吸收）；card_e2e/annotate 夹具用显式 provider 目录，不依赖 home。
+- Manager 夹具：emoji/card/annotate/timestamp 用例全部 NewManagerWithOptions 显式
+  provider+路径 或经 WAVETERM_AI_SESSIONS_* env 指向临时目录；命令入口的
+  NewManager("", nil)（emoji.go:215 sessionSummaryForControl）靠 t.Setenv 的 env 落到
+  临时 index——与平台无关（本 Windows 开发机有真实 codex/opencode/pi 大目录，count=5
+  仍 107.8s ok，同一暴露面在 macOS 上无额外放大）。
+- 结论：无可防御的 macOS 特有点，不硬造。
+
+═══════════════════════════════════════════════════════════════════
+C. prove 汇总（全部真实输出，2026-12-19 Windows 本机）
+═══════════════════════════════════════════════════════════════════
+
+1. vitest run frontend/app/commontext/commontext-compose-modal.dom.test.tsx
+   frontend/app/commontext/commontext-compose-modal.test.ts → 2 files / 49 tests 全绿
+2. vitest run frontend/app/commontext/ → 17 files / 231 tests 全绿
+3. vitest run …dom.test.tsx -t "焦点" ×3 → 6 passed ×3（间歇红排查）
+4. go test ./pkg/agentcontrol/ -count=5 → ok 107.775s
+5. go test ./pkg/agentcontrol/ -run '<第 28 轮对拍三用例>' -count=10 → ok 2.443s
+6. go vet ./pkg/agentcontrol/ → 0 行
+7. node scripts/check-tsc-baseline.mjs → tsc 错误数 62 = 基线 62
+8. GitNexus detect-changes --scope all → 24 files / 74 symbols / 2 processes / medium
+   ——全部来自工作树里其他 agent 的未提交改动（emain tabview、frontend/app、
+   docs/verify-ledger 等），本轮零代码改动、未触碰任何文件（红证文件除外）。
+
+═══════════════════════════════════════════════════════════════════
+D. 本轮改动与 macOS 复跑口径
+═══════════════════════════════════════════════════════════════════
+
+- 本轮对产品/测试代码零改动（无可修之红：两条 INBOX 均为过时报告，修复已在 HEAD）。
+- 唯一落盘 = 本红证文件。
+- macOS 复跑（验收对照，留给 nita / macOS runner）：
+  1. npx vitest run frontend/app/commontext/commontext-compose-modal.dom.test.tsx \
+       frontend/app/commontext/commontext-compose-modal.test.ts   → 期望 49/49 绿
+  2. go test ./pkg/agentcontrol/ -count=5                          → 期望 ok
+  3. 若 macOS 仍红：抓完整失败输出对照本文件 [A.1]/[B.1] 的修复提交
+     （cb5efaf5d / cfd757585 / ba8b3bd39）之后的历史，再分诊——HEAD 已含全部三个修复。
+- 真机 ⏭ skipped；G7 人验收留 nita。
