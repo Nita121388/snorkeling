@@ -26,6 +26,7 @@ func restoreLaunchFlags() {
 	agentLaunchWaitMs = 0
 	agentLaunchSend = ""
 	agentLaunchSendStdin = false
+	agentLaunchSendFile = ""
 	agentLaunchEmoji = ""
 }
 

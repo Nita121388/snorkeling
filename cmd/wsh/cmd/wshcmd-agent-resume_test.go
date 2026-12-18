@@ -34,6 +34,7 @@ func TestAgentResumeFlagMapping(t *testing.T) {
 		agentResumeWaitMs = 0
 		agentResumeSend = ""
 		agentResumeSendStdin = false
+		agentResumeSendFile = ""
 		agentResumeNoSubmit = false
 		agentResumeNoSendWait = false
 		agentResumeSendWaitMs = 0

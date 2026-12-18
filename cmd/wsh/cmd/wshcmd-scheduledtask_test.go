@@ -107,6 +107,7 @@ func TestScheduledTaskDraftCarriesBlockFlag(t *testing.T) {
 	restore := func() {
 		schedTaskName = ""
 		schedTaskPrompt = ""
+		schedTaskPromptFile = ""
 		schedTaskSchedule = ""
 		schedTaskMode = ""
 		schedTaskAgent = ""

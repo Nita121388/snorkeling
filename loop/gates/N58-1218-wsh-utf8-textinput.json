@@ -1,0 +1,17 @@
+{
+  "g1": {
+    "at": "2026-12-18T20:03:49Z",
+    "by": "nita",
+    "verdict": "confirmed",
+    "prdHash": "3127ea37b71f"
+  },
+  "g2": {
+    "redProof": "loop/red/N58-1218-wsh-utf8-send.txt：改前新契约 8/8 红（-file 入口缺失）+ 12-11 实锤引证（argv 转码损坏 CJK）",
+    "at": "2026-12-18T20:03:49Z"
+  },
+  "g5": {
+    "ok": true,
+    "executedAt": "2026-12-18T20:03:50Z",
+    "by": "self"
+  }
+}

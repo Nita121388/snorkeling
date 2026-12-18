@@ -785,3 +785,11 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **验证数字**：改前 8 红；改后三包 ok + wshrpc/... 4 包 + vet 0 + tsc 62=62 + wshremote build 过。
 - **commit**：见 git log。
 - **下轮线索**：两处文案漂移（agentguide/agentmcp schema）；EC-TIME 未根治；nblk 仓外两条。
+
+## 第 59 轮 · 2026-12-19（凌晨）
+
+- **选中项**：INBOX #16 UTF-8 传参（loop `N58-1218-wsh-utf8-textinput`，prove 2/2）。
+- **改动文件**：wshcmd-textinput.go（新 helper）、agent-launch/resume/run/scheduledtask/ai 各入口+测试、loop/red/N58-1218-...txt。
+- **验证数字**：改前 8/8 红；改后 32 断言绿（byte-exact）、cmd 包 ok、wshrpc/scheduler ok、vet 0、wshremote build 过、tsc 62=62。
+- **commit**：见 git log。
+- **下轮线索**：残余同族 flag 一包收（helper 现成）/ wshremote 口径 / mcp schema 归总设计。

@@ -48,6 +48,7 @@ func TestAgentRunStartFlagMapping(t *testing.T) {
 		agentRunSession = ""
 		agentRunPrompt = ""
 		agentRunStdin = false
+		agentRunPromptFile = ""
 		agentRunTimeout = 0
 		agentRunWait = false
 	}
@@ -92,6 +93,7 @@ func TestAgentRunStartFlagMapping(t *testing.T) {
 func TestAgentRunSendFlagMapping(t *testing.T) {
 	restore := func() {
 		agentRunText = ""
+		agentRunTextFile = ""
 		agentRunStdin = false
 		agentRunSteer = false
 		agentRunFollowUp = false

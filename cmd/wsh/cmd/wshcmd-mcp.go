@@ -91,7 +91,7 @@ func (b rpcBackend) SessionTurn(ctx context.Context, req wshrpc.SessionTurnReque
 }
 
 func (b rpcBackend) SessionWait(ctx context.Context, req wshrpc.SessionWaitRequest) (*wshrpc.SessionWaitResult, error) {
-	// The wait window (default 60s, up to 300s) is far above the MCP default
+	// The wait window (default 60s, up to 30m) is far above the MCP default
 	// (15s): without a per-call timeout every non-instant wait would come back
 	// as a transport error instead of matched=false.
 	waitMs := req.TimeoutMs

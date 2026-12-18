@@ -20,23 +20,25 @@ import (
 const agentRunWaitFloorMs = 60 * 60 * 1000 // 1h
 
 var (
-	agentRunProfile  string
-	agentRunModel    string
-	agentRunCwd      string
-	agentRunSession  string
-	agentRunPrompt   string
-	agentRunStdin    bool
-	agentRunTimeout  time.Duration
-	agentRunWait     bool
-	agentRunJSON     bool
-	agentRunSource   string
-	agentRunState    string
-	agentRunAll      bool
-	agentRunLimit    int
-	agentRunSinceSeq uint64
-	agentRunText     string
-	agentRunSteer    bool
-	agentRunFollowUp bool
+	agentRunProfile    string
+	agentRunModel      string
+	agentRunCwd        string
+	agentRunSession    string
+	agentRunPrompt     string
+	agentRunStdin      bool
+	agentRunPromptFile string
+	agentRunTimeout    time.Duration
+	agentRunWait       bool
+	agentRunJSON       bool
+	agentRunSource     string
+	agentRunState      string
+	agentRunAll        bool
+	agentRunLimit      int
+	agentRunSinceSeq   uint64
+	agentRunText       string
+	agentRunTextFile   string
+	agentRunSteer      bool
+	agentRunFollowUp   bool
 )
 
 var agentRunCmd = &cobra.Command{
@@ -64,8 +66,10 @@ var agentRunStartCmd = &cobra.Command{
 	Long: `Start one headless agent run and return immediately with its run id.
 
 --profile is required (agent catalog name); --model validates against the
-profile's model list. --prompt or --stdin carries the first message.
---wait blocks until the first turn ends (idle/aborted/error/closed).`,
+profile's model list. --prompt or --stdin carries the first message; for
+non-ASCII text (CJK, emoji) on Windows pass a UTF-8 file with --prompt-file
+instead — argv can arrive re-encoded and corrupted. --wait blocks until the
+first turn ends (idle/aborted/error/closed).`,
 	Args:    cobra.NoArgs,
 	RunE:    agentRunStartRun,
 	PreRunE: preRunSetupRpcClient,
@@ -131,6 +135,7 @@ func init() {
 	agentRunStartCmd.Flags().StringVar(&agentRunSession, "session", "", "existing agent session id to resume")
 	agentRunStartCmd.Flags().StringVar(&agentRunPrompt, "prompt", "", "first message text")
 	agentRunStartCmd.Flags().BoolVar(&agentRunStdin, "stdin", false, "read the first message from stdin")
+	agentRunStartCmd.Flags().StringVar(&agentRunPromptFile, "prompt-file", "", "read the first message from a UTF-8 file, or '-' for stdin (recommended on Windows, where argv can corrupt non-ASCII text)")
 	agentRunStartCmd.Flags().DurationVar(&agentRunTimeout, "timeout", 0, "per-turn timeout (e.g. 30m, 90s); 0 = default 30m")
 	agentRunStartCmd.Flags().BoolVar(&agentRunWait, "wait", false, "wait until the first turn ends before returning")
 	agentRunStartCmd.Flags().BoolVar(&agentRunJSON, "json", false, "output the run snapshot as JSON")
@@ -149,6 +154,7 @@ func init() {
 
 	agentRunSendCmd.Flags().StringVar(&agentRunText, "text", "", "message text")
 	agentRunSendCmd.Flags().BoolVar(&agentRunStdin, "stdin", false, "read the message from stdin")
+	agentRunSendCmd.Flags().StringVar(&agentRunTextFile, "text-file", "", "read the message from a UTF-8 file, or '-' for stdin (recommended on Windows, where argv can corrupt non-ASCII text)")
 	agentRunSendCmd.Flags().BoolVar(&agentRunSteer, "steer", false, "steer the running turn (queue as steering input)")
 	agentRunSendCmd.Flags().BoolVar(&agentRunFollowUp, "follow-up", false, "queue as a follow-up message after the running turn")
 	agentRunSendCmd.Flags().DurationVar(&agentRunTimeout, "timeout", 0, "per-turn timeout for the new turn (only without --steer/--follow-up)")
@@ -182,13 +188,9 @@ func buildAgentRunStartRequest() (wshrpc.AgentRunStartRequest, error) {
 	if agentRunTimeout > 0 {
 		req.TimeoutMs = int64(agentRunTimeout / time.Millisecond)
 	}
-	prompt := agentRunPrompt
-	if agentRunStdin {
-		stdinText, err := readStdinText()
-		if err != nil {
-			return req, err
-		}
-		prompt = stdinText
+	prompt, err := resolveTextPayload(agentRunPrompt, agentRunStdin, agentRunPromptFile, "prompt", "stdin", "prompt-file")
+	if err != nil {
+		return req, err
 	}
 	// Prompt64 keeps newlines and very long prompts intact through the RPC
 	// layer (same convention as agent resume --send).
@@ -230,13 +232,9 @@ func buildAgentRunSendRequest(runId string) (wshrpc.AgentRunSendRequest, error) 
 	if agentRunTimeout > 0 {
 		req.TimeoutMs = int64(agentRunTimeout / time.Millisecond)
 	}
-	text := agentRunText
-	if agentRunStdin {
-		stdinText, err := readStdinText()
-		if err != nil {
-			return req, err
-		}
-		text = stdinText
+	text, err := resolveTextPayload(agentRunText, agentRunStdin, agentRunTextFile, "text", "stdin", "text-file")
+	if err != nil {
+		return req, err
 	}
 	req.Text64 = base64.StdEncoding.EncodeToString([]byte(text))
 	return req, nil

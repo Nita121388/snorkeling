@@ -1,0 +1,52 @@
+# 红证 — N58-1218-wsh-utf8-send（INBOX #16：Windows 中文参数乱码，wsh 新增 --*-file/stdin 传参入口）
+
+- 日期：2026-12-19
+- 基线：a94363179（第 58 轮后未动 cmd/wsh/cmd/ 产品文件）
+- 红证命令（改前，仅测试文件新落、产品代码零改动）：
+  `go test ./cmd/wsh/cmd/ -run TestUtf8TextFileFlagsRegistered -count=1 -v`
+
+## 改前红（8/8）
+
+```
+=== RUN   TestUtf8TextFileFlagsRegistered/agent_launch_--send-file
+    wshcmd-utf8-text_test.go:47: --send-file flag missing (CJK text via argv is corrupted on Windows; the file/stdin entry is the fix)
+=== RUN   TestUtf8TextFileFlagsRegistered/agent_send_--text-file
+    wshcmd-utf8-text_test.go:47: --text-file flag missing (...)
+=== RUN   TestUtf8TextFileFlagsRegistered/agent_resume_--send-file
+    wshcmd-utf8-text_test.go:47: --send-file flag missing (...)
+=== RUN   TestUtf8TextFileFlagsRegistered/agent_run_start_--prompt-file
+    wshcmd-utf8-text_test.go:47: --prompt-file flag missing (...)
+=== RUN   TestUtf8TextFileFlagsRegistered/agent_run_send_--text-file
+    wshcmd-utf8-text_test.go:47: --text-file flag missing (...)
+=== RUN   TestUtf8TextFileFlagsRegistered/scheduledtask_create_--prompt-file
+    wshcmd-utf8-text_test.go:47: --prompt-file flag missing (...)
+=== RUN   TestUtf8TextFileFlagsRegistered/scheduledtask_update_--prompt-file
+    wshcmd-utf8-text_test.go:47: --prompt-file flag missing (...)
+=== RUN   TestUtf8TextFileFlagsRegistered/ai_--message-file
+    wshcmd-utf8-text_test.go:47: --message-file flag missing (...)
+--- FAIL: TestUtf8TextFileFlagsRegistered (0.00s)  [8 子用例全 FAIL]
+FAIL    github.com/wavetermdev/waveterm/cmd/wsh/cmd    2.434s
+```
+
+## 红证形态说明（如实）
+
+本包是「新增入口」类：**argv 损坏本身在 Go 测试进程内不可复现**——损坏发生在
+Go 进程启动之前（Windows MSYS/git-bash shim 与 cmd.exe 对 CJK argv 的转码，
+12-07/12-11 steward 实锤：`agent launch --send` / `scheduledtask --prompt`
+存库即乱码；Go 拿到的 flag 值已是坏字节）。因此：
+
+1. **红证形态 = 新入口缺失红**：契约测试断言 8 个 `--<x>-file` flag 存在且
+   help 写明 UTF-8 文件路径推荐——改前 8/8 红（如上）。
+2. **byte-exact 契约锁新入口行为**：改后测试用真实临时文件写入
+   `你好🌊世界 𝒜𝒷𝒸\n第二行\ttab`（CJK+emoji+数学字母+换行+tab），经
+   `--send-file`/`--prompt-file`/`--text-file`/`--message-file` 与 `-`（stdin）
+   路径断言 payload 逐字节一致（base64 Text64 解码后与原文件内容全等）。
+3. **旧路径回归**：既有 `--send`/`--text`/`--prompt` 测试不改动、继续绿，
+   保证零回退。
+
+## prove（改后，见任务报告）
+
+- `go test ./cmd/wsh/cmd/ -count=1` → ok（含新契约 + 全部既有用例）
+- `go vet ./cmd/wsh/...` → 0 行
+- `go build -tags wshremote ./cmd/wsh` → 通过（新 helper 无 build tag，双构建可用）
+- tsc 62=62（零 frontend 改动预期）

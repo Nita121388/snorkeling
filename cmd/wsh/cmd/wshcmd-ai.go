@@ -41,12 +41,14 @@ Examples:
 }
 
 var aiMessageFlag string
+var aiMessageFileFlag string
 var aiSubmitFlag bool
 var aiNewBlockFlag bool
 
 func init() {
 	rootCmd.AddCommand(aiCmd)
 	aiCmd.Flags().StringVarP(&aiMessageFlag, "message", "m", "", "optional message/question to append after files")
+	aiCmd.Flags().StringVar(&aiMessageFileFlag, "message-file", "", "read the message from a UTF-8 file, or '-' for stdin (recommended on Windows, where argv can corrupt non-ASCII text)")
 	aiCmd.Flags().BoolVarP(&aiSubmitFlag, "submit", "s", false, "submit the prompt immediately after appending")
 	aiCmd.Flags().BoolVarP(&aiNewBlockFlag, "new", "n", false, "create a new AI chat instead of using existing")
 }
@@ -66,10 +68,33 @@ func getMaxFileSize(mimeType string) (int, string) {
 	return 200 * 1024, "200KB"
 }
 
+// resolveAiMessageFlag applies --message-file (a UTF-8 file, or '-' for
+// stdin) to the -m/--message payload. Windows note: see wshcmd-textinput.go —
+// CJK in argv can arrive re-encoded, the file path keeps the bytes intact.
+// Split out so the source resolution is unit-testable without an RPC client.
+func resolveAiMessageFlag() error {
+	if aiMessageFileFlag == "" {
+		return nil
+	}
+	if aiMessageFlag != "" {
+		return fmt.Errorf("E_USAGE: -m/--message and --message-file are mutually exclusive")
+	}
+	text, err := readTextPayloadFile(aiMessageFileFlag)
+	if err != nil {
+		return err
+	}
+	aiMessageFlag = text
+	return nil
+}
+
 func aiRun(cmd *cobra.Command, args []string) (rtnErr error) {
 	defer func() {
 		sendActivity("ai", rtnErr == nil)
 	}()
+
+	if err := resolveAiMessageFlag(); err != nil {
+		return err
+	}
 
 	if len(args) == 0 && aiMessageFlag == "" {
 		OutputHelpMessage(cmd)

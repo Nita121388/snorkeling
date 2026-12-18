@@ -31,6 +31,7 @@ var (
 	agentLaunchWaitMs    int
 	agentLaunchSend      string
 	agentLaunchSendStdin bool
+	agentLaunchSendFile  string
 	agentLaunchJSON      bool
 	agentLaunchHeadless  bool
 	agentLaunchEmoji     string
@@ -38,6 +39,7 @@ var (
 	agentSendBlock         string
 	agentSendText          string
 	agentSendStdin         bool
+	agentSendTextFile      string
 	agentSendNoSubmit      bool
 	agentSendNoWait        bool
 	agentSendWaitMs        int
@@ -65,7 +67,12 @@ same events and the block is an ordinary, visible block in the target tab.
   wsh agent launch --profile pi --wait --json
   wsh agent launch --profile claude --model claude-sonnet-4 --tab new
   wsh agent launch --profile pi --cwd ~/proj --send "summarize this repo" --json
-  wsh agent launch --profile pi --tab snorkeling --emoji 🧰   # --tab also takes a tab NAME`,
+  wsh agent launch --profile pi --send-file prompt.txt --json  # UTF-8 from file, no argv encoding
+  wsh agent launch --profile pi --tab snorkeling --emoji 🧰   # --tab also takes a tab NAME
+
+On Windows (MSYS / cmd.exe) CJK and emoji in argv can arrive re-encoded and
+corrupted: pass non-ASCII message text via --send-file <path> or stdin
+(--send-file - / --send-stdin) instead of --send.`,
 	RunE:    agentLaunchRun,
 	Args:    cobra.NoArgs,
 	PreRunE: preRunSetupRpcClient,
@@ -90,9 +97,14 @@ be mistaken for a done turn. A timeout is not an error: replied=false plus a
 
   wsh agent send --block this --text "run the tests"
   printf 'line1\nline2' | wsh agent send --block <id> --stdin
+  wsh agent send --block <id> --text-file prompt.txt   # UTF-8 from file, no argv encoding
   wsh agent send --block <id> --text "draft only" --no-submit
   wsh agent send --block <id> --text "reply with exactly: OK" --wait-reply --json
-  wsh agent send --block <id> --text "go on" --no-wait --json   # later: session turns --limit 1`,
+  wsh agent send --block <id> --text "go on" --no-wait --json   # later: session turns --limit 1
+
+On Windows (MSYS / cmd.exe) CJK and emoji in argv can arrive re-encoded and
+corrupted: pass non-ASCII message text via --text-file <path> or stdin
+(--text-file - / --stdin) instead of --text.`,
 	RunE:    agentSendRun,
 	Args:    cobra.NoArgs,
 	PreRunE: preRunSetupRpcClient,
@@ -113,6 +125,7 @@ func init() {
 	agentLaunchCmd.Flags().IntVar(&agentLaunchWaitMs, "wait-ms", 0, "layout wait budget in ms (default 5000)")
 	agentLaunchCmd.Flags().StringVar(&agentLaunchSend, "send", "", "text to deliver to the new block's TUI after launch")
 	agentLaunchCmd.Flags().BoolVar(&agentLaunchSendStdin, "send-stdin", false, "read the text to deliver from stdin")
+	agentLaunchCmd.Flags().StringVar(&agentLaunchSendFile, "send-file", "", "read the text to deliver from a UTF-8 file, or '-' for stdin (recommended on Windows, where argv can corrupt non-ASCII text)")
 	agentLaunchCmd.Flags().BoolVar(&agentLaunchJSON, "json", false, "output the result as JSON")
 	agentLaunchCmd.Flags().BoolVar(&agentLaunchHeadless, "headless", false, "run the agent CLI once without creating a block (one-shot, log under ~/.snorkeling/scheduledtask-runs/)")
 	agentLaunchCmd.Flags().StringVar(&agentLaunchEmoji, "emoji", "", "block header icon (single color emoji, written to block meta agent:emoji)")
@@ -122,6 +135,7 @@ func init() {
 	agentSendCmd.Flags().StringVar(&agentSendBlock, "block", "this", "block id, or 'this' for the calling block")
 	agentSendCmd.Flags().StringVar(&agentSendText, "text", "", "text to send")
 	agentSendCmd.Flags().BoolVar(&agentSendStdin, "stdin", false, "read the text from stdin")
+	agentSendCmd.Flags().StringVar(&agentSendTextFile, "text-file", "", "read the text from a UTF-8 file, or '-' for stdin (recommended on Windows, where argv can corrupt non-ASCII text)")
 	agentSendCmd.Flags().BoolVar(&agentSendNoSubmit, "no-submit", false, "paste without pressing Enter")
 	agentSendCmd.Flags().BoolVar(&agentSendNoWait, "no-wait", false, "do not wait for the TUI to be quiet")
 	agentSendCmd.Flags().IntVar(&agentSendWaitMs, "wait-ms", 0, "readiness deadline in ms (default 30000)")
@@ -204,17 +218,13 @@ func buildAgentLaunchRequest() (wshrpc.AgentLaunchRequest, error) {
 		WaitMs:      agentLaunchWaitMs,
 		Emoji:       strings.TrimSpace(agentLaunchEmoji),
 	}
-	if agentLaunchSend != "" || agentLaunchSendStdin {
-		text := agentLaunchSend
-		if agentLaunchSendStdin {
-			stdinText, err := readStdinText()
-			if err != nil {
-				return req, err
-			}
-			text = stdinText
+	if agentLaunchSend != "" || agentLaunchSendStdin || agentLaunchSendFile != "" {
+		text, err := resolveTextPayload(agentLaunchSend, agentLaunchSendStdin, agentLaunchSendFile, "send", "send-stdin", "send-file")
+		if err != nil {
+			return req, err
 		}
 		if strings.TrimSpace(text) == "" {
-			return req, fmt.Errorf("--send/--send-stdin produced no text")
+			return req, fmt.Errorf("--send/--send-stdin/--send-file produced no text")
 		}
 		// Text64 keeps the payload intact through the RPC layer (newlines, tabs,
 		// very long prompts). The backend still sanitizes it.
@@ -224,20 +234,16 @@ func buildAgentLaunchRequest() (wshrpc.AgentLaunchRequest, error) {
 }
 
 // agentLaunchHeadlessRun runs the profile's CLI once (no block). The prompt
-// comes from --send/--send-stdin exactly like the block path; the RPC result
-// carries exit code, duration and the log file path, and a non-zero exit
-// arrives as a structured E_AGENT_FAILED error (CLI exit 1).
+// comes from --send/--send-stdin/--send-file exactly like the block path; the
+// RPC result carries exit code, duration and the log file path, and a non-zero
+// exit arrives as a structured E_AGENT_FAILED error (CLI exit 1).
 func agentLaunchHeadlessRun(cmd *cobra.Command, args []string) error {
-	text := agentLaunchSend
-	if agentLaunchSendStdin {
-		stdinText, err := readStdinText()
-		if err != nil {
-			return err
-		}
-		text = stdinText
+	text, err := resolveTextPayload(agentLaunchSend, agentLaunchSendStdin, agentLaunchSendFile, "send", "send-stdin", "send-file")
+	if err != nil {
+		return err
 	}
 	if strings.TrimSpace(text) == "" {
-		return fmt.Errorf("E_USAGE: --send/--send-stdin text is required for --headless (the one-shot prompt)")
+		return fmt.Errorf("E_USAGE: --send/--send-stdin/--send-file text is required for --headless (the one-shot prompt)")
 	}
 	req := wshrpc.AgentLaunchRequest{
 		Profile: strings.TrimSpace(agentLaunchProfile),
@@ -274,16 +280,12 @@ func agentSendRun(cmd *cobra.Command, args []string) (rtnErr error) {
 		sendActivity("agent send", rtnErr == nil)
 	}()
 
-	text := agentSendText
-	if agentSendStdin {
-		stdinText, err := readStdinText()
-		if err != nil {
-			return err
-		}
-		text = stdinText
+	text, err := resolveAgentSendText()
+	if err != nil {
+		return err
 	}
 	if text == "" {
-		return fmt.Errorf("--text or --stdin is required")
+		return fmt.Errorf("--text/--stdin/--text-file is required")
 	}
 
 	// Mutual exclusions are validated here (better error) and again server-side
@@ -354,6 +356,13 @@ func agentSendRun(cmd *cobra.Command, args []string) (rtnErr error) {
 		WriteStdout("warning\t%s\n", warn)
 	}
 	return nil
+}
+
+// resolveAgentSendText picks the `wsh agent send` payload from --text,
+// --stdin or --text-file. Split out so the source resolution (and the argv
+// corruption workaround it documents) is unit-testable without an RPC client.
+func resolveAgentSendText() (string, error) {
+	return resolveTextPayload(agentSendText, agentSendStdin, agentSendTextFile, "text", "stdin", "text-file")
 }
 
 // agentSendRpcOpts sizes the RPC timeout for the actual server-side windows.

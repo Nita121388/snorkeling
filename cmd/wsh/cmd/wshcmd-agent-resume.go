@@ -23,6 +23,7 @@ var (
 	agentResumeWaitMs        int
 	agentResumeSend          string
 	agentResumeSendStdin     bool
+	agentResumeSendFile      string
 	agentResumeNoSubmit      bool
 	agentResumeNoSendWait    bool
 	agentResumeSendWaitMs    int
@@ -53,10 +54,15 @@ provider's real resume argument, so the conversation history comes back.
   wsh agent resume <key> --json
   wsh agent resume <key> --tab new --workspace <wsid>
   wsh agent resume <key> --send "continue from the last plan" --json
+  wsh agent resume <key> --send-file prompt.txt --json  # UTF-8 from file, no argv encoding
 
 --send delivers one message after the block exists (same pipeline as
 'wsh agent send': quiet wait, bracketed paste, submit confirmation). A delivery
 failure does not roll the block back; the block id is reported in the result.
+
+On Windows (MSYS / cmd.exe) CJK and emoji in argv can arrive re-encoded and
+corrupted: pass non-ASCII message text via --send-file <path> or stdin
+(--send-file - / --send-stdin) instead of --send.
 
 Only claude / codex / opencode / pi sessions are resumable. Unknown sources
 (e.g. gemini) are refused with E_USAGE instead of guessing a command.`,
@@ -75,6 +81,7 @@ func init() {
 	agentResumeCmd.Flags().IntVar(&agentResumeWaitMs, "wait-ms", 0, "layout wait budget in ms (default 5000)")
 	agentResumeCmd.Flags().StringVar(&agentResumeSend, "send", "", "text to deliver to the resumed TUI")
 	agentResumeCmd.Flags().BoolVar(&agentResumeSendStdin, "send-stdin", false, "read the text to deliver from stdin")
+	agentResumeCmd.Flags().StringVar(&agentResumeSendFile, "send-file", "", "read the text to deliver from a UTF-8 file, or '-' for stdin (recommended on Windows, where argv can corrupt non-ASCII text)")
 	agentResumeCmd.Flags().BoolVar(&agentResumeNoSubmit, "no-submit", false, "paste without pressing Enter")
 	agentResumeCmd.Flags().BoolVar(&agentResumeNoSendWait, "no-send-wait", false, "do not wait for the TUI to be quiet before injecting")
 	agentResumeCmd.Flags().IntVar(&agentResumeSendWaitMs, "send-wait-ms", 0, "delivery readiness deadline in ms (default 30000)")
@@ -100,17 +107,13 @@ func buildAgentResumeRequest(identifier string) (wshrpc.AgentResumeRequest, erro
 	if strings.TrimSpace(req.Identifier) == "" {
 		req.Identifier = "this"
 	}
-	if agentResumeSend != "" || agentResumeSendStdin {
-		text := agentResumeSend
-		if agentResumeSendStdin {
-			stdinText, err := readStdinText()
-			if err != nil {
-				return req, err
-			}
-			text = stdinText
+	if agentResumeSend != "" || agentResumeSendStdin || agentResumeSendFile != "" {
+		text, err := resolveTextPayload(agentResumeSend, agentResumeSendStdin, agentResumeSendFile, "send", "send-stdin", "send-file")
+		if err != nil {
+			return req, err
 		}
 		if strings.TrimSpace(text) == "" {
-			return req, fmt.Errorf("E_USAGE: --send/--send-stdin produced no text")
+			return req, fmt.Errorf("E_USAGE: --send/--send-stdin/--send-file produced no text")
 		}
 		// Text64 keeps the payload intact through the RPC layer (newlines, tabs,
 		// very long prompts). The backend still sanitizes it.

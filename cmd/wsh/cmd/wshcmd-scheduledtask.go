@@ -32,6 +32,7 @@ var (
 	schedTaskCreatedBy  string
 	schedTaskName       string
 	schedTaskPrompt     string
+	schedTaskPromptFile string
 	schedTaskSchedule   string
 	schedTaskMode       string
 	schedTaskAgent      string
@@ -101,7 +102,11 @@ var scheduledTaskCreateCmd = &cobra.Command{
 	Short: "Create a scheduled task (dry-run unless --yes)",
 	Long: `Create a scheduled task.
 
-Without --yes this prints a preview and does NOT write to settings.`,
+Without --yes this prints a preview and does NOT write to settings.
+
+--prompt-file <path> reads the prompt from a UTF-8 file ('-' = stdin).
+Recommended on Windows (MSYS / cmd.exe), where CJK and emoji in argv can
+arrive re-encoded and corrupted.`,
 	RunE: scheduledTaskCreateRun,
 	Args: cobra.NoArgs,
 }
@@ -112,7 +117,11 @@ var scheduledTaskUpdateCmd = &cobra.Command{
 	Long: `Update one scheduled task. Only the flags you pass are changed; the
 task is fetched first so untouched fields survive. Ownership (createdBy) and
 createdAt are immutable. Without --yes this prints a preview and does NOT
-write to settings.`,
+write to settings.
+
+--prompt-file <path> reads the prompt from a UTF-8 file ('-' = stdin).
+Recommended on Windows (MSYS / cmd.exe), where CJK and emoji in argv can
+arrive re-encoded and corrupted.`,
 	RunE: scheduledTaskUpdateRun,
 	Args: cobra.ExactArgs(1),
 }
@@ -141,6 +150,7 @@ func init() {
 
 	scheduledTaskCreateCmd.Flags().StringVar(&schedTaskName, "name", "", "task name (required)")
 	scheduledTaskCreateCmd.Flags().StringVar(&schedTaskPrompt, "prompt", "", "prompt delivered to the agent (required)")
+	scheduledTaskCreateCmd.Flags().StringVar(&schedTaskPromptFile, "prompt-file", "", "read the prompt from a UTF-8 file, or '-' for stdin (recommended on Windows, where argv can corrupt non-ASCII text)")
 	scheduledTaskCreateCmd.Flags().StringVar(&schedTaskSchedule, "schedule", "", "cron:<expr> | every:<n>s|m|h | once@<ISO> | daily@HH:MM | weekly@<0-6>@HH:MM (required)")
 	scheduledTaskCreateCmd.Flags().StringVar(&schedTaskMode, "mode", "headless", "headless | block | send")
 	scheduledTaskCreateCmd.Flags().StringVar(&schedTaskAgent, "agent", "pi", "agent profile from the catalog")
@@ -155,6 +165,7 @@ func init() {
 	scheduledTaskUpdateCmd.Flags().BoolVar(&schedTaskEnabled, "enabled", true, "task enabled (only applies with --enabled)")
 	scheduledTaskUpdateCmd.Flags().StringVar(&schedTaskName, "name", "", "task name")
 	scheduledTaskUpdateCmd.Flags().StringVar(&schedTaskPrompt, "prompt", "", "prompt delivered to the agent")
+	scheduledTaskUpdateCmd.Flags().StringVar(&schedTaskPromptFile, "prompt-file", "", "read the prompt from a UTF-8 file, or '-' for stdin (recommended on Windows, where argv can corrupt non-ASCII text)")
 	scheduledTaskUpdateCmd.Flags().StringVar(&schedTaskSchedule, "schedule", "", "cron:<expr> | every:<n>s|m|h | once@<ISO> | daily@HH:MM | weekly@<0-6>@HH:MM")
 	scheduledTaskUpdateCmd.Flags().StringVar(&schedTaskMode, "mode", "", "headless | block | send")
 	scheduledTaskUpdateCmd.Flags().StringVar(&schedTaskAgent, "agent", "", "agent profile from the catalog")
@@ -235,6 +246,9 @@ func scheduledTaskGetRun(cmd *cobra.Command, args []string) (rtnErr error) {
 
 func scheduledTaskCreateRun(cmd *cobra.Command, args []string) (rtnErr error) {
 	defer func() { sendActivity("scheduledtask create", rtnErr == nil) }()
+	if err := resolveSchedTaskPrompt(); err != nil {
+		return err
+	}
 	if strings.TrimSpace(schedTaskName) == "" {
 		return fmt.Errorf("E_USAGE: --name is required")
 	}
@@ -281,6 +295,9 @@ func scheduledTaskCreateRun(cmd *cobra.Command, args []string) (rtnErr error) {
 
 func scheduledTaskUpdateRun(cmd *cobra.Command, args []string) (rtnErr error) {
 	defer func() { sendActivity("scheduledtask update", rtnErr == nil) }()
+	if err := resolveSchedTaskPrompt(); err != nil {
+		return err
+	}
 	current, err := wshclient.ScheduledTaskGetCommand(RpcClient, args[0], schedTaskOpts())
 	if err != nil {
 		return fmt.Errorf("getting scheduled task: %w", err)
@@ -300,7 +317,7 @@ func scheduledTaskUpdateRun(cmd *cobra.Command, args []string) (rtnErr error) {
 	if cmd.Flags().Changed("name") {
 		merged.Name = schedTaskName
 	}
-	if cmd.Flags().Changed("prompt") {
+	if cmd.Flags().Changed("prompt") || cmd.Flags().Changed("prompt-file") {
 		merged.Prompt = schedTaskPrompt
 	}
 	if cmd.Flags().Changed("schedule") {
@@ -419,6 +436,25 @@ func qualifyTaskModel(task *wconfig.ScheduledTaskType) error {
 		return err
 	}
 	task.Model = qualified
+	return nil
+}
+
+// resolveSchedTaskPrompt reads --prompt-file (a UTF-8 file, or '-' for stdin)
+// into schedTaskPrompt so the draft builders and the update merge treat it as
+// the --prompt value. Windows note: see wshcmd-textinput.go — CJK in argv can
+// arrive re-encoded, the file path keeps the bytes intact.
+func resolveSchedTaskPrompt() error {
+	if schedTaskPromptFile == "" {
+		return nil
+	}
+	if schedTaskPrompt != "" {
+		return fmt.Errorf("E_USAGE: --prompt and --prompt-file are mutually exclusive")
+	}
+	text, err := readTextPayloadFile(schedTaskPromptFile)
+	if err != nil {
+		return err
+	}
+	schedTaskPrompt = text
 	return nil
 }
 
