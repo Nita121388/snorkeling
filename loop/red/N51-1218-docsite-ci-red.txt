@@ -1,0 +1,106 @@
+
+> snorkeling-docs@0.0.0 build
+> docusaurus build
+
+
+ ------------------------------------------------------------------------------                                                                                                         Update available 3.9.2 → 3.10.1                                                                                                                 To upgrade Docusaurus packages with the latest version, run the                                       following command:                                     `npm i @docusaurus/core@latest @docusaurus/plugin-content-docs@latest           @docusaurus/plugin-debug@latest @docusaurus/plugin-ideal-image@latest              @docusaurus/plugin-sitemap@latest @docusaurus/plugin-svgr@latest            @docusaurus/theme-classic@latest @docusaurus/theme-search-algolia@latest           @docusaurus/module-type-aliases@latest @docusaurus/tsconfig@latest                                  @docusaurus/types@latest`                                                                                                             ------------------------------------------------------------------------------ 
+
+[WARNING] The `siteConfig.onBrokenMarkdownLinks` config option is deprecated and will be removed in Docusaurus v4.
+Please migrate and move this option to `siteConfig.markdown.hooks.onBrokenMarkdownLinks` instead.
+[INFO] Website will be built for all these locales: 
+- en
+- zh-Hans
+[INFO] [en] Creating an optimized production build...
+[WARNING] The `siteConfig.onBrokenMarkdownLinks` config option is deprecated and will be removed in Docusaurus v4.
+Please migrate and move this option to `siteConfig.markdown.hooks.onBrokenMarkdownLinks` instead.
+Browserslist: browsers data (caniuse-lite) is 12 months old. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+[90m[[90mwebpackbar[90m][39m [36mℹ[39m Compiling Client
+[90m[[90mwebpackbar[90m][39m [36mℹ[39m Compiling Server
+[90m[[90mwebpackbar[90m][39m [32m✔[39m Server: Compiled successfully in 1.10m
+Browserslist: browsers data (caniuse-lite) is 12 months old. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+[90m[[90mwebpackbar[90m][39m [32m✔[39m Client: Compiled successfully in 1.78m
+
+[ERROR] Error: Unable to build website for locale en.
+    at tryToBuildLocale (E:\code\snorkeling\node_modules\@docusaurus\core\lib\commands\build\build.js:83:15)
+    at async E:\code\snorkeling\node_modules\@docusaurus\core\lib\commands\build\build.js:35:9
+    ... 4 lines matching cause stack trace ...
+    at async file:///E:/code/snorkeling/node_modules/@docusaurus/core/bin/docusaurus.mjs:44:3 {
+  [cause]: Error: Docusaurus static site generation failed for 1 paths:
+  - "/i18n"
+      at throwSSGError (E:\code\snorkeling\node_modules\@docusaurus\core\lib\ssg\ssgGlobalResult.js:56:11)
+      at createGlobalSSGResult (E:\code\snorkeling\node_modules\@docusaurus\core\lib\ssg\ssgGlobalResult.js:66:9)
+      ... 11 lines matching cause stack trace ...
+      at async file:///E:/code/snorkeling/node_modules/@docusaurus/core/bin/docusaurus.mjs:44:3 {
+    [cause]: AggregateError
+        at throwSSGError (E:\code\snorkeling\node_modules\@docusaurus\core\lib\ssg\ssgGlobalResult.js:57:16)
+        at createGlobalSSGResult (E:\code\snorkeling\node_modules\@docusaurus\core\lib\ssg\ssgGlobalResult.js:66:9)
+        at E:\code\snorkeling\node_modules\@docusaurus\core\lib\ssg\ssgExecutor.js:30:68
+        at async executeSSG (E:\code\snorkeling\node_modules\@docusaurus\core\lib\ssg\ssgExecutor.js:144:20)
+        at async buildLocale (E:\code\snorkeling\node_modules\@docusaurus\core\lib\commands\build\buildLocale.js:84:31)
+        at async runBuildLocaleTask (E:\code\snorkeling\node_modules\@docusaurus\core\lib\commands\build\build.js:98:5)
+        at async E:\code\snorkeling\node_modules\@docusaurus\core\lib\commands\build\build.js:79:13
+        at async tryToBuildLocale (E:\code\snorkeling\node_modules\@docusaurus\core\lib\commands\build\build.js:75:9)
+        at async E:\code\snorkeling\node_modules\@docusaurus\core\lib\commands\build\build.js:35:9
+        at async mapAsyncSequential (E:\code\snorkeling\node_modules\@docusaurus\utils\lib\jsUtils.js:21:24)
+        at async Command.build (E:\code\snorkeling\node_modules\@docusaurus\core\lib\commands\build\build.js:34:5)
+        at async Promise.all (index 0)
+        at async runCLI (E:\code\snorkeling\node_modules\@docusaurus\core\lib\commands\cli.js:56:5)
+        at async file:///E:/code/snorkeling/node_modules/@docusaurus/core/bin/docusaurus.mjs:44:3 {
+      [errors]: [
+        Error: Can't render static file for pathname "/i18n"
+            at generateStaticFile (E:\code\snorkeling\node_modules\@docusaurus\core\lib\ssg\ssgRenderer.js:131:20)
+            at processTicksAndRejections (node:internal/process/task_queues:105:5)
+            at runNextTicks (node:internal/process/task_queues:69:3)
+            at process.processImmediate (node:internal/timers:453:9)
+            at async E:\code\snorkeling\node_modules\p-map\index.js:57:22 {
+          [cause]: ReferenceError: error is not defined
+              at _createMdxContent (server.bundle.js:7931:15)
+              at MDXContent (server.bundle.js:8848:8)
+              at Uc (server.bundle.js:23612:44)
+              at Xc (server.bundle.js:23614:253)
+              at Z (server.bundle.js:23620:89)
+              at Xc (server.bundle.js:23618:231)
+              at Z (server.bundle.js:23620:89)
+              at Xc (server.bundle.js:23614:481)
+              at Z (server.bundle.js:23620:89)
+              at Xc (server.bundle.js:23614:481)
+        }
+      ]
+    }
+  }
+}
+[INFO] Docusaurus version: 3.9.2
+Node version: v22.18.0
+npm error Lifecycle script `build` failed with error:
+npm error code 1
+npm error path E:\code\snorkeling\docs
+npm error workspace snorkeling-docs@0.0.0
+npm error location E:\code\snorkeling\docs
+npm error command failed
+npm error command C:\Windows\system32\cmd.exe /d /s /c docusaurus build
+
+========================================================================
+修复过程（2026-12-18，worker 定位 + 主链路接手，共三处 MDX 层错误逐个揭开）
+========================================================================
+雷 1：docs/docs/i18n.mdx 表格内 保存失败：{{error}} —— MDX 把 {{error}} 当 JSX 表达式
+      （对象简写引用未定义 error 变量）→ ReferenceError: error is not defined。
+      修：改为 \{\{error\}\} 转义。
+雷 2（修 1 后下一个）：同页行 279 `type NameKey = \`waveconfig:files.${ConfigFileId}.name\``
+      与行 312 `placeholder={`Search in ${root}`}` —— 代码 span 内嵌转义反引号把 span
+      提前截断，${ConfigFileId}/${root} 落入 JSX 上下文 → ReferenceError: ConfigFileId
+      is not defined。修：改双反引号代码 span（``...``）。
+雷 3（修 2 后下一个）：broken links——/opencode-sessions 与 /pi-sessions 链到从未创建的
+      ./cc-switch 页（5154bf3b3 加页时链接指向计划页）。修：新建 docs/docs/cc-switch.mdx
+      （收拢两页已写明的集成事实：只读检测 ~/.cc-switch/cc-switch.db、per-vendor 目录
+      物化 pi-vendors//opencode-vendors/、pi_config_dir/opencode_config_dir 暴露）。
+另：docusaurus.config.ts staticDirectories 删除悬空 "storybook"（上游 1f4835643 移除
+      storybook 时漏删引用）。
+
+--- 修后 prove（2026-12-18 主链路实测）---
+$ cd docs && npx docusaurus build --no-minify  → REAL_EXIT=0
+$ cd docs && npm run build（= CI 的 task docsite:build:public 同款命令）
+  → PROD_EXIT=0，en + zh-Hans 双 locale Generated static files [SUCCESS]

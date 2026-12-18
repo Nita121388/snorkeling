@@ -753,3 +753,11 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **supervisor 裁决**：HOME/USERPROFILE 无条件重定向（if-unset 恒 no-op 实证）；child marker 豁免保诱饵契约性质。
 - **commit**：见 git log。
 - **下轮线索**：① pkg/aisessions 同款残余；② TestChatStreamHandler_AttachOnly fake pi；③ w3-2c/d+FTS5+VACUUM；④ 文档方向三包（docsite 红CI/README/storybook 评估）。
+
+## 第 52 轮 · 2026-12-18（午）
+
+- **选中项**：Docsite 红 CI 收口（loop `N51-1218-docsite-ci-red`，prove 判据绿）——nita 文档方向第一件。
+- **改动文件**：docs/docs/i18n.mdx（两处 MDX 雷）、docs/docs/cc-switch.mdx（新建）、docs/docusaurus.config.ts（悬空引用）、loop/red/N51-1218-...txt。
+- **验证数字**：红证改前三层失败堆栈；修后 npm run build（CI 同款）exit 0 双 locale SUCCESS；prove DOCSITE_OK。
+- **commit**：见 git log。
+- **下轮线索**：① CI 实测转绿；② N52/N53 待排；③ cc-switch.mdx 可扩写。

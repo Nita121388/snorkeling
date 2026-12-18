@@ -1,0 +1,33 @@
+---
+sidebar_position: 1.78
+id: "cc-switch"
+title: "cc-switch Vendor Setup"
+---
+
+# cc-switch Vendor Setup
+
+[cc-switch](https://github.com/farion1231/cc-switch) is an external provider manager that stores
+agent provider configurations (vendor id, app type, name, API key, base URL, model, and so on) in a
+SQLite database at `~/.cc-switch/cc-switch.db`. Snorkeling reads that database to offer cc-switch
+vendors as launch options for supported agents — without copying or modifying your configurations.
+
+## How Snorkeling uses cc-switch
+
+- **Vendor detection** — Snorkeling opens the cc-switch database read-only and lists vendors whose
+  `app_type` matches a supported agent (`pi`, `opencode`, `claude`, `codex`). When the database does
+  not exist, detection gracefully reports no vendors.
+- **Per-vendor directories** — For `pi` and `opencode` vendors, Snorkeling materializes an isolated
+  per-vendor configuration directory inside the wave data directory:
+  - `<waveDataDir>/pi-vendors/<vendor-id>/` (holding `config.json`) — exposed on the vendor entry as
+    `pi_config_dir`, and pointed at via `PI_CODING_AGENT_SESSION_DIR` before launch.
+  - `<waveDataDir>/opencode-vendors/<vendor-id>/` (holding `opencode.json`) — exposed on the
+    vendor entry as `opencode_config_dir`, and pointed at via `OPENCODE_HOME` before launch.
+- **Credentials stay out of your global config** — launching an agent with a cc-switch vendor sets
+  the vendor-specific environment variables for that process only, so your global agent
+  configurations are never touched.
+
+## Related
+
+- [Pi Sessions](./pi-sessions) — Pi agent session viewer and cc-switch `pi` vendor flow.
+- [OpenCode Sessions](./opencode-sessions) — OpenCode session viewer and cc-switch `opencode` vendor flow.
+- [Agent Workflow](./agent-workflow) — launching and resuming agents.

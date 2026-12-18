@@ -1,0 +1,11 @@
+{
+  "g2": {
+    "redProof": "loop/red/N51-1218-docsite-ci-red.txt：改前 docusaurus build 失败三层（/i18n SSG ReferenceError error is not defined → ConfigFileId is not defined → broken links ./cc-switch），与 CI run 50218081278 同源；修后 npm run build PROD_EXIT=0 双 locale SUCCESS",
+    "at": "2026-12-18T10:31:36Z"
+  },
+  "g5": {
+    "ok": true,
+    "executedAt": "2026-12-18T10:31:36Z",
+    "by": "self"
+  }
+}

@@ -180,7 +180,7 @@ const config: Config = {
         `${baseUrl}fontawesome/css/sharp-regular.min.css`,
         `${baseUrl}fontawesome/css/sharp-solid.min.css`,
     ],
-    staticDirectories: ["static", "storybook"],
+    staticDirectories: ["static"],
 };
 
 export default config;
