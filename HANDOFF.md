@@ -1,5 +1,9 @@
 # HANDOFF — 接手必读（2026-12-17 更新）
 
+## 2026-12-19（凌晨）：工作接力第 63 轮 — README 四语言优化：结构对齐 + Highlights 六主题重组 + 断链修复（loop `N62-1219-readme-refresh`，prove 判据绿；nita 点名方向）
+
+> **盘点**：改前 ## 数 en=10/zh-CN=10/**zh-TW=7/ko=8**（结构不对齐）；zh-TW/ko 缺 Highlights 与 Project Docs 段（品牌还是 Wave Terminal）；断链 `docs/project/snorkeling-execution-plan.md`（已迁 Obsidian）；`CONTRIBUTING.md#before-you-start` 锚点失效；Highlights 缺 0.0.155+ 全部能力（provider 覆盖只写 Codex+Claude 等）。**改动**：四文件结构对齐 **10/10/10/10**；Custom Highlights 重组 **6 主题 23 条**（Agent 工作流/AI Sessions/文件与版本控制/输入与可用性/性能与稳定性/wsh CLI 与集成，每条有 file:line 或 commit 出处）；断链删除、锚点修复、zh-TW/ko 品牌与 Wave AI 链接归位、zh-CN 补快上手段、Building 标题纠正。**prove**：四文件 ## 数对齐（判据绿）+ 链接有效 + 事实抽验。红证 `loop/red/N62-1219-...txt`（盘点依据）。真机 ⏭ skipped。**下轮线索**：① #18 建卡入口；② w3-2b/c/d；③ 残余 argv flag 收尾；④ README 若再加功能点照六主题归位（不回落流水账）。
+
 ## 2026-12-19（凌晨）：工作接力第 62 轮 — webview 块刷新接入 block refresh：preview:idxrefresh → reload 同 URL（loop `N61-1219-webview-block-refresh`，prove 判据绿；INBOX #19 兑现）
 
 > **根因**：`wsh block refresh <web块>` 复用 SetMetaCommand 写 `preview:idxrefresh` 成功，但 `webview.tsx` 没有任何代码读这个键——webview 不是被拦是根本没接（这正是 agent 只能 `setmeta url ?v=<ts>` 破缓存的反模式来源）。**修法**（+25 行）：`webview.tsx` 新增 `reloadForBlockRefresh()`（webview.reload）+ effect 订阅 `preview:idxrefresh`（与 folder-index 同键同链路）——值变化（跳过挂载初始值/删除）→ reload；**不写 meta.url、不换 blockId、不碰 CLI/RPC**。**prove**：契约改前 2 FAIL（reload 0 次）→ **4/4 绿**；webview 整面 7 tests 绿；preview 消费面 44 files/**558 tests** 绿；blockutil 4/4；eslint 0；tsc 62=62。红证 `loop/red/N61-1219-...txt`。真机 ⏭ skipped，G7 留 nita（右键 web 块刷新，URL 不变内容重载）。**下轮线索**：① #18 建卡入口（人批闸门）待排；② 残余 argv flag 收尾包；③ README 四语言。

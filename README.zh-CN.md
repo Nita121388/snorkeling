@@ -25,28 +25,45 @@
 
 - 本仓库基于官方 `wavetermdev/waveterm` 持续定制维护，主开发分支为 `main`（默认分支）；归档分支：`archive/upstream-main`（上游镜像）、`archive/refactor-snorkeling`（历史开发线）。上游同步通过 `upstream` remote。
 - 产品目标：尽可能让核心流程“足不出 Terminal”（打开、编辑、对比、提交、启动 Agent）。
-- Agent 工作流增强：
-  - 在右侧导航新增独立 `Agent` 入口。
-  - Agent 启动同时考虑终端上下文与当前聚焦的 Files 路径：
-    - SSH/路径一致时自动命中并直接启动。
-    - 上下文不一致时弹出选择器供用户选择。
-  - 支持 Agent Profile 配置（`agent:defaultprofile`、`agent:profiles`）与会话自动续接。
-- AI Sessions 工作流：
-  - 在右侧导航新增独立 `Sessions` 入口，用于浏览本机 Codex 与 Claude Code 会话历史。
-  - 支持搜索、来源筛选、新旧排序、对话大纲、备注、标记、删除二次确认与恢复会话。
-  - 当前范围是本机会话文件，远程主机会话浏览是后续扩展方向。
-- Files 工作流增强：
-  - 支持定向打开目标（`🧭`、`←`、`→`、`↑`、`↓`），文件/目录可在目标区块打开。
-  - 编辑器与 Diff 视图支持 `🪧 Copy Context`（绝对路径 + 行号 + 代码片段）。
-  - Files 右键菜单支持 `Open VS Code Here`（本地连接）。
-- 版本管理工作流增强：
-  - 新增独立 `VCS`、`File History`、`File Diff` 区块。
-  - 支持可视化 Diff（并排/内联）和从历史记录直接打开 Diff。
-  - 支持仓库路径/链接复制与跳转远程仓库。
-- 窗口与布局增强：
-  - 支持 `Move Tab to New Window`（将当前 Tab 弹出到新窗口）。
-- 品牌资源更新：
-  - Snorkeling 图标采用 Twemoji 潜水面镜（`🤿`，`1f93f`），仓库源文件为 [`assets/snorkeling-icon.svg`](./assets/snorkeling-icon.svg)。
+- 品牌资源：Snorkeling 图标采用 Twemoji 潜水面镜（`🤿`，`1f93f`），仓库源文件为 [`assets/snorkeling-icon.svg`](./assets/snorkeling-icon.svg)。
+
+**Agent 工作流**
+
+- 右侧导航独立 `Agent` 入口；启动同时考虑终端上下文与当前聚焦的 Files 路径——一致时自动命中直接启动，不一致时弹选择器供选择。
+- 支持 Agent Profile 配置（`agent:defaultprofile`、`agent:profiles`）与会话自动续接。
+- 外部 Agent 控制面：`wsh` CLI 与 MCP 工具可 launch/send/resume，observe/data scope 模型默认拒绝、显式白名单授权。
+
+**AI Sessions**
+
+- 右侧导航独立 `Sessions` 入口，浏览本机 Codex、Claude Code、OpenCode、Pi 会话历史，并支持配置声明的 SQLite provider。
+- 支持搜索、来源筛选、新旧排序、对话大纲、备注、标记、删除二次确认与恢复会话。
+- 搜索同时匹配时间戳（ISO 8601 / epoch 前缀）；会话概览时间线按阶段（思考 / 命令 / 待批准）给 working 段着色。
+- 当前范围是本机会话文件，远程主机会话浏览是后续扩展方向。
+
+**文件与版本控制**
+
+- 支持定向打开目标（`🧭`、`←`、`→`、`↑`、`↓`），文件/目录可在目标区块打开。
+- 编辑器与 Diff 视图支持 `🪧 Copy Context`（绝对路径 + 行号 + 代码片段）；Files 右键菜单支持 `Open VS Code Here`（本地连接）。
+- 独立 `VCS`、`File History`、`File Diff` 区块：并排/内联可视化 Diff、从历史记录直接打开 Diff、仓库路径/链接复制与跳转远程仓库。
+
+**输入与可用性**
+
+- IME 合成守卫收敛到 `keyutil` 并覆盖各输入面，合成期按键不再被吞。
+- 支持 `Move Tab to New Window`（将当前 Tab 弹出到新窗口）。
+
+**性能与稳定性**
+
+- 入口 chunk 布局治理：Monaco/shiki 脱离入口静态闭包（31.52MB → 10.62MB），重型视图懒加载。
+- 目录列表虚拟化、终端热更新路径缩窄、隐藏定时器休眠。
+- AI Sessions SQLite 索引整改：删重复索引、user 索引改部分索引（约 -95%），全文搜索流式判定命中即停。
+- 后端降 CPU：sysinfo 零订阅者停止采集、RPC 反射结果缓存。
+
+**wsh CLI 与集成**
+
+- UTF-8 文本参数 flag（`--send-file` / `--text-file` / `--prompt-file` / `--message-file`，`-`=stdin）覆盖 agent / run / scheduledtask / ai 入口，非 ASCII 文本不再受 Windows argv 乱码影响。
+- Session watch 支持 include / `!` 排除 selector 订阅进程级会话事件。
+- `wsh block refresh` 原地重载 web 块（blockId 与 URL 均不变）。
+- 外部 Agent 易用性：`wsh agent list --json`、`wsh session wait` 上限 30 分钟且退出码有文档说明。
 
 Wave 是一款开源、集成 AI 的终端应用，支持 macOS、Linux 和 Windows。它可与任意 AI 模型协作。你可以自行提供 OpenAI、Claude、Gemini 的 API Key，也可以通过 Ollama 与 LM Studio 运行本地模型，无需账号。
 
@@ -126,7 +143,6 @@ Wave 持续演进中。每个版本的目标会更新在 [ROADMAP](./ROADMAP.md)
 ## Snorkeling 项目文档
 
 - 项目章程（中文）：[docs/project/snorkeling-project-charter.md](./docs/project/snorkeling-project-charter.md)
-- 执行计划（中文）：[docs/project/snorkeling-execution-plan.md](./docs/project/snorkeling-execution-plan.md)
 - Agent 配置（中文）：[docs/project/agent-config.md](./docs/project/agent-config.md)
 - AI Sessions（中文）：[docs/project/ai-sessions.md](./docs/project/ai-sessions.md)
 - CI/CD 与发布（中文）：[docs/project/ci-cd-release.md](./docs/project/ci-cd-release.md)
@@ -142,7 +158,32 @@ Wave 持续演进中。每个版本的目标会更新在 [ROADMAP](./ROADMAP.md)
 
 ## 从源码构建
 
-请查看 [Building Wave Terminal](BUILD.md)。
+请查看 [Building Snorkeling](BUILD.md)。
+
+### 开发快速上手
+
+先安装 Git 与 Node.js 22.12 或更高版本，然后在仓库根目录执行：
+
+```sh
+npm run setup
+npm run dev
+```
+
+`npm run setup` 会把固定版本的 Task、Go 与 Zig 工具链安装到仓库 `.tools/` 目录，不修改系统 PATH。`npm run dev` 使用该工具链，并把开发数据保存在 `.runcfg/`。
+
+带显式 profile 与 Vite 端口再启动一个实例：
+
+```sh
+npm run dev -- --profile review --vite-port 51742
+```
+
+需要 Electron CDP 检视时使用预置调试入口：
+
+```sh
+npm run dev:cdp
+```
+
+它使用 `cdp` profile，并从 Vite 端口 `51742` 与 CDP 端口 `9222` 开始探测；启动器会自动跳过被占用的端口并打印实际地址，用打印出的值访问 `curl.exe .../json/version` 和 `inspect-electron-ui.mjs`。Profile 数据位于 `.runcfg/<profile>/`。加 `--strict-port` 可让端口冲突直接失败而不是自动切换。
 
 ## 贡献
 
@@ -151,7 +192,7 @@ Wave 使用 GitHub Issues 跟踪问题。
 更多内容见 [贡献指南](CONTRIBUTING.md)，包括：
 
 - [如何贡献](CONTRIBUTING.md#contributing-to-wave-terminal)
-- [提交前须知](CONTRIBUTING.md#before-you-start)
+- [贡献规范](CONTRIBUTING.md#high-level-expectations)
 
 ### 赞助 Wave
 

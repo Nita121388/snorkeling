@@ -1,15 +1,15 @@
 <p align="center">
-  <a href="https://www.waveterm.dev">
+  <a href="https://github.com/Nita121388/snorkeling">
 	<picture>
-		<source media="(prefers-color-scheme: dark)" srcset="./assets/wave-dark.png">
-		<source media="(prefers-color-scheme: light)" srcset="./assets/wave-light.png">
-		<img alt="Wave Terminal Logo" src="./assets/wave-light.png" width="240">
+		<source media="(prefers-color-scheme: dark)" srcset="./assets/snorkeling-icon.svg">
+		<source media="(prefers-color-scheme: light)" srcset="./assets/snorkeling-icon.svg">
+		<img alt="Snorkeling Logo" src="./assets/snorkeling-icon.svg" width="220">
 	</picture>
   </a>
   <br/>
 </p>
 
-# Wave Terminal
+# Snorkeling（基於 Wave）
 
 <div align="center">
 
@@ -20,7 +20,50 @@
 [![FOSSA Status](https://app.fossa.com/api/projects/git%2Bgithub.com%2Fwavetermdev%2Fwaveterm.svg?type=shield)](https://app.fossa.com/projects/git%2Bgithub.com%2Fwavetermdev%2Fwaveterm?ref=badge_shield)
 
 > 本文件為社群繁體中文翻譯版本。最新原文請參閱 [README.md](README.md)。
-> Snorkeling 定製目標：盡可能讓核心流程「足不出終端機」。
+
+## Snorkeling 定製開發重點
+
+- 本倉庫基於官方 `wavetermdev/waveterm` 持續定製維護，主開發分支為 `main`（預設分支）；歸檔分支：`archive/upstream-main`（上游鏡像）、`archive/refactor-snorkeling`（歷史開發線）。上游同步透過 `upstream` remote。
+- 產品目標：盡可能讓核心流程「足不出終端機」（開啟、編輯、對比、提交、啟動 Agent）。
+- 品牌資源：Snorkeling 圖示採用 Twemoji 潛水面鏡（`🤿`，`1f93f`），倉庫原始檔為 [`assets/snorkeling-icon.svg`](./assets/snorkeling-icon.svg)。
+
+**Agent 工作流**
+
+- 右側導航獨立 `Agent` 入口；啟動同時考慮終端機上下文與當前聚焦的 Files 路徑——一致時自動命中直接啟動，不一致時彈出選擇器供選擇。
+- 支援 Agent Profile 設定（`agent:defaultprofile`、`agent:profiles`）與會話自動續接。
+- 外部 Agent 控制面：`wsh` CLI 與 MCP 工具可 launch/send/resume，observe/data scope 模型預設拒絕、顯式白名單授權。
+
+**AI Sessions**
+
+- 右側導航獨立 `Sessions` 入口，瀏覽本機 Codex、Claude Code、OpenCode、Pi 會話歷史，並支援配置宣告的 SQLite provider。
+- 支援搜尋、來源篩選、新舊排序、對話大綱、備註、標記、刪除二次確認與恢復會話。
+- 搜尋同時匹配時間戳（ISO 8601 / epoch 前綴）；會話概覽時間線按階段（思考 / 命令 / 待批准）為 working 段著色。
+- 當前範圍是本機會話檔案，遠端主機會話瀏覽是後續擴充方向。
+
+**檔案與版本控制**
+
+- 支援定向開啟目標（`🧭`、`←`、`→`、`↑`、`↓`），檔案/目錄可在目標區塊開啟。
+- 編輯器與 Diff 檢視支援 `🪧 Copy Context`（絕對路徑 + 行號 + 程式碼片段）；Files 右鍵選單支援 `Open VS Code Here`（本地連線）。
+- 獨立 `VCS`、`File History`、`File Diff` 區塊：並排/內嵌視覺化 Diff、從歷史記錄直接開啟 Diff、倉庫路徑/連結複製與跳轉遠端倉庫。
+
+**輸入與可用性**
+
+- IME 合成守衛收斂到 `keyutil` 並覆蓋各輸入面，合成期按鍵不再被吞。
+- 支援 `Move Tab to New Window`（將當前 Tab 彈出到新視窗）。
+
+**效能與穩定性**
+
+- 入口 chunk 佈局治理：Monaco/shiki 脫離入口靜態閉包（31.52MB → 10.62MB），重型視圖懶載入。
+- 目錄列表虛擬化、終端機熱更新路徑縮窄、隱藏計時器休眠。
+- AI Sessions SQLite 索引整改：刪重複索引、user 索引改部分索引（約 -95%），全文搜尋串流判定命中即停。
+- 後端降 CPU：sysinfo 零訂閱者停止採集、RPC 反射結果快取。
+
+**wsh CLI 與整合**
+
+- UTF-8 文字參數 flag（`--send-file` / `--text-file` / `--prompt-file` / `--message-file`，`-`=stdin）覆蓋 agent / run / scheduledtask / ai 入口，非 ASCII 文字不再受 Windows argv 亂碼影響。
+- Session watch 支援 include / `!` 排除 selector 訂閱程序級會話事件。
+- `wsh block refresh` 原地重載 web 塊（blockId 與 URL 均不變）。
+- 外部 Agent 易用性：`wsh agent list --json`、`wsh session wait` 上限 30 分鐘且退出碼有文件說明。
 
 Wave 是一款開源、整合 AI 的終端機應用程式，支援 macOS、Linux 與 Windows。它可以搭配任何 AI 模型使用——自行提供 OpenAI、Claude 或 Gemini 的 API 金鑰，或透過 Ollama 與 LM Studio 執行本地模型，完全不需要註冊帳號。
 
@@ -38,84 +81,36 @@ Snorkeling 定製效果圖：
 
 ## 主要功能
 
-### 🤖 Wave AI — 情境感知終端機助手
+- Wave AI：可讀取終端機輸出、分析元件上下文並執行檔案操作的上下文感知助手
+- 持久化 SSH 連線：連線中斷、網路切換、Wave 重啟後自動重連並保留會話狀態
+- 靈活拖拽佈局：自由編排終端機塊、編輯器、網頁瀏覽器與 AI 助手
+- 內建編輯器：支援遠端檔案編輯、語法高亮和現代編輯能力
+- 豐富檔案預覽：支援 Markdown、圖片、影片、PDF、CSV、目錄等遠端檔案類型
+- 塊級全螢幕切換：任意塊可快速全螢幕並一鍵回到多塊佈局
+- 多模型 AI 聊天：支援 OpenAI、Claude、Azure、Perplexity、Ollama
+- Command Blocks：按命令隔離與追蹤輸出
+- 一鍵遠端連線：完整存取遠端終端機與檔案系統
+- 本地安全密鑰儲存：使用系統原生後端保存 API Key 與憑證
+- 高度自訂：標籤頁主題、終端機樣式、背景圖片
+- 強大的 `wsh` 命令系統：CLI 管理工作區並在會話間共享資料
+- `wsh file` 檔案互通：本地與遠端 SSH 主機間複製和同步檔案
+- 本機 AI 會話瀏覽：支援 Codex 與 Claude Code 對話歷史
 
-Wave AI 不只是一個聊天機器人——它能直接讀取你的終端機輸出、分析目前開啟的小工具（Widget），還能執行檔案操作。當你在 Debug 時，AI 能看到你的錯誤訊息並給予針對性的建議，而不是泛泛的回答。
+## Wave AI
 
-- **終端機情境感知**：自動讀取終端機輸出與捲動緩衝區（Scrollback），用於除錯與分析
-- **檔案操作**：可讀取、寫入、編輯檔案，搭配自動備份機制與使用者審核確認
-- **CLI 整合**：透過 `wsh ai` 命令，直接在命令列中將輸出導入 AI 或附加檔案
-- **BYOK（自帶金鑰）**：支援 OpenAI、Claude、Gemini、Azure 等多家供應商的 API 金鑰
-- **本地模型**：透過 Ollama、LM Studio 及其他 OpenAI 相容供應商執行本地模型，資料完全不離開你的電腦
-- **免費 Beta**：體驗優化期間提供免費 AI 額度
-- **即將推出**：命令執行功能（需使用者核准）
+Wave AI 是具備工作區上下文感知能力的終端機助手：
 
-詳細說明請參閱 [Wave AI 文件](https://nita121388.github.io/snorkeling/waveai) 與 [Wave AI Modes 文件](https://nita121388.github.io/snorkeling/waveai-modes)。
+- **終端機上下文**：讀取終端機輸出與捲動緩衝，用於分析與除錯
+- **檔案操作**：支援讀寫和編輯檔案，帶自動備份與使用者確認
+- **CLI 整合**：透過 `wsh ai` 在命令列中直接管道輸出或附加檔案
+- **BYOK 支援**：支援 OpenAI、Claude、Gemini、Azure 等多家模型提供方
+- **本地模型**：可使用 Ollama、LM Studio 及其他 OpenAI 相容介面
+- **免費 Beta**：體驗優化期間提供 AI 額度
+- **即將上線**：命令執行（需使用者授權）
+
+更多說明請參考 [Wave AI 文件](https://nita121388.github.io/snorkeling/waveai) 和 [Wave AI Modes 文件](https://nita121388.github.io/snorkeling/waveai-modes)。
 
 Snorkeling 專屬功能請見 [Snorkeling 文件站](https://nita121388.github.io/snorkeling/) 中的 [Snorkeling 功能](https://nita121388.github.io/snorkeling/snorkeling-features)、[Agent 工作流](https://nita121388.github.io/snorkeling/agent-workflow)、[AI 會話](https://nita121388.github.io/snorkeling/ai-sessions)、[版本控制](https://nita121388.github.io/snorkeling/version-control) 頁面。
-
-### 🔗 持久化 SSH 連線
-
-傳統的 SSH 連線在網路不穩時就會斷開，你得重新連線、重新切換目錄、重新啟動程式。Wave 的持久化 SSH 連線徹底解決了這個痛點——連線中斷後會自動重新建立，你的工作階段（Session）完整保留，就像什麼都沒發生過一樣。
-
-- 連線中斷、網路切換、Wave 重啟後自動重新連線
-- 工作階段狀態完整保留
-- 一鍵即可連線遠端伺服器，完整存取終端機與檔案系統
-
-### 🧩 彈性拖放介面
-
-Wave 的介面由可自由排列的「區塊（Block）」組成。你可以將終端機、編輯器、網頁瀏覽器、AI 助手像拼圖一樣排列在同一個畫面中，打造最適合你工作流程的佈局。每個區塊都能一鍵切換全螢幕，放大查看後立即回到多區塊視圖。
-
-### ✏️ 內建編輯器
-
-不需要額外開啟 VS Code 或 Vim——Wave 內建的圖形化編輯器支援語法高亮與現代編輯功能，可以直接編輯本地或遠端檔案。對於需要快速修改設定檔或程式碼的場景特別方便。
-
-### 📄 豐富的檔案預覽系統
-
-直接在終端機內預覽各種格式的遠端檔案，無需下載：
-
-- Markdown 文件（渲染後呈現）
-- 圖片、影片
-- PDF 文件
-- CSV 試算表
-- 目錄結構
-
-### 💬 AI 聊天小工具
-
-支援多種 AI 模型的聊天介面，可同時開啟多個 AI 對話視窗：
-
-- OpenAI（GPT 系列）
-- Anthropic Claude
-- Azure OpenAI
-- Perplexity
-- Ollama（本地模型）
-
-### 📦 Command Blocks（命令區塊）
-
-每個執行的命令都會被獨立封裝在一個區塊中，你可以：
-
-- 清楚分隔不同命令的輸出結果
-- 個別監控長時間執行的命令
-- 輕鬆回顧歷史命令的輸出
-
-### 🔐 安全的密鑰儲存
-
-使用作業系統原生的安全儲存後端（如 macOS Keychain、Windows Credential Manager）來保存 API 金鑰和登入憑證。密鑰儲存在本地，並可在不同的 SSH 連線間共享使用。
-
-### 🎨 豐富的自訂選項
-
-- 分頁主題配色
-- 終端機樣式調整
-- 背景圖片設定
-- 打造專屬於你的工作環境
-
-### 🛠️ `wsh` 命令系統
-
-`wsh` 是 Wave 提供的強大 CLI 工具，讓你從命令列管理整個工作空間：
-
-- 在不同終端機連線間共享資料
-- 透過 `wsh file` 在本地與遠端 SSH 主機之間無縫複製和同步檔案
-- 從命令列直接控制 Wave 的介面佈局
 
 ## 安裝
 
@@ -145,6 +140,14 @@ Wave 持續進化中！發展藍圖會隨每次發行版本持續更新，請至
 
 想為未來版本提供建議？歡迎加入 [Discord](https://discord.gg/XfvZ334gwU) 社群，或提交 [Feature Request](https://github.com/wavetermdev/waveterm/issues/new/choose)！
 
+## Snorkeling 專案文件
+
+- 專案章程（中文）：[docs/project/snorkeling-project-charter.md](./docs/project/snorkeling-project-charter.md)
+- Agent 設定（中文）：[docs/project/agent-config.md](./docs/project/agent-config.md)
+- AI Sessions（中文）：[docs/project/ai-sessions.md](./docs/project/ai-sessions.md)
+- CI/CD 與發布（中文）：[docs/project/ci-cd-release.md](./docs/project/ci-cd-release.md)
+- 上游同步手冊（中文）：[docs/project/upstream-sync-playbook.md](./docs/project/upstream-sync-playbook.md)
+
 ## 連結
 
 - 官方網站 &mdash; https://www.waveterm.dev
@@ -155,7 +158,32 @@ Wave 持續進化中！發展藍圖會隨每次發行版本持續更新，請至
 
 ## 從原始碼建置
 
-請參閱 [Building Wave Terminal](BUILD.md)。
+請參閱 [Building Snorkeling](BUILD.md)。
+
+### 開發快速上手
+
+先安裝 Git 與 Node.js 22.12 或更高版本，然後在倉庫根目錄執行：
+
+```sh
+npm run setup
+npm run dev
+```
+
+`npm run setup` 會把固定版本的 Task、Go 與 Zig 工具鏈安裝到倉庫 `.tools/` 目錄，不修改系統 PATH。`npm run dev` 使用該工具鏈，並把開發資料保存在 `.runcfg/`。
+
+帶顯式 profile 與 Vite 連接埠再啟動一個實例：
+
+```sh
+npm run dev -- --profile review --vite-port 51742
+```
+
+需要 Electron CDP 檢視時使用預置偵錯入口：
+
+```sh
+npm run dev:cdp
+```
+
+它使用 `cdp` profile，並從 Vite 連接埠 `51742` 與 CDP 連接埠 `9222` 開始探測；啟動器會自動跳過被佔用的連接埠並列印實際位址，用列印出的值存取 `curl.exe .../json/version` 和 `inspect-electron-ui.mjs`。Profile 資料位於 `.runcfg/<profile>/`。加 `--strict-port` 可讓連接埠衝突直接失敗而不是自動切換。
 
 ## 貢獻
 
@@ -164,7 +192,7 @@ Wave 使用 GitHub Issues 進行問題追蹤。
 更多資訊請參閱[貢獻指南](CONTRIBUTING.md)，其中包含：
 
 - [貢獻方式](CONTRIBUTING.md#contributing-to-wave-terminal)
-- [貢獻規範](CONTRIBUTING.md#before-you-start)
+- [貢獻規範](CONTRIBUTING.md#high-level-expectations)
 
 ### 贊助 Wave ❤️
 

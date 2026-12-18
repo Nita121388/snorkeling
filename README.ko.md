@@ -1,15 +1,15 @@
 <p align="center">
-  <a href="https://www.waveterm.dev">
+  <a href="https://github.com/Nita121388/snorkeling">
 	<picture>
-		<source media="(prefers-color-scheme: dark)" srcset="./assets/wave-dark.png">
-		<source media="(prefers-color-scheme: light)" srcset="./assets/wave-light.png">
-		<img alt="Wave Terminal Logo" src="./assets/wave-light.png" width="240">
+		<source media="(prefers-color-scheme: dark)" srcset="./assets/snorkeling-icon.svg">
+		<source media="(prefers-color-scheme: light)" srcset="./assets/snorkeling-icon.svg">
+		<img alt="Snorkeling Logo" src="./assets/snorkeling-icon.svg" width="220">
 	</picture>
   </a>
   <br/>
 </p>
 
-# Wave Terminal
+# Snorkeling (Wave 기반)
 
 <div align="center">
 
@@ -20,7 +20,50 @@
 [![FOSSA Status](https://app.fossa.com/api/projects/git%2Bgithub.com%2Fwavetermdev%2Fwaveterm.svg?type=shield)](https://app.fossa.com/projects/git%2Bgithub.com%2Fwavetermdev%2Fwaveterm?ref=badge_shield)
 
 > 이 문서는 커뮤니티 한국어 번역본입니다. 최신 원문은 [README.md](README.md)에서 확인하세요.
-> Snorkeling 커스텀 목표: 핵심 워크플로를 가능한 한 터미널 안에서 끝내기(Stay in Terminal).
+
+## Snorkeling 커스텀 개발 하이라이트
+
+- 이 저장소는 상류 `wavetermdev/waveterm`를 기반으로 지속 커스터마이징되며, 주 개발 브랜치는 `main`(기본 브랜치)입니다. 보관 브랜치: `archive/upstream-main`(상류 미러), `archive/refactor-snorkeling`(레거시 개발 라인). 상류 동기화는 `upstream` remote를 통해 이루어집니다.
+- 제품 목표: 핵심 워크플로(열기, 편집, 비교, 커밋, Agent 실행)는 가능한 한 터미널 안에서 끝내기.
+- 브랜드 리소스: Snorkeling 아이콘은 Twemoji 스노클(`🤿`, `1f93f`)을 사용하며, 저장소 원본은 [`assets/snorkeling-icon.svg`](./assets/snorkeling-icon.svg)입니다.
+
+**Agent 워크플로**
+
+- 오른쪽 사이드바의 독립 `Agent` 진입점. 실행은 터미널 컨텍스트와 포커스된 Files 경로를 함께 고려합니다 — 일치하면 자동 실행, 불일치하면 선택기를 엽니다.
+- Agent 프로필 설정(`agent:defaultprofile`, `agent:profiles`)과 세션 자동 재개 지원.
+- 외부 Agent 제어면: `wsh` CLI와 MCP 도구로 launch/send/resume이 가능하며, observe/data 스코프 모델이 기본 거부·명시적 화이트리스트 권한으로 제어합니다.
+
+**AI Sessions**
+
+- 오른쪽 사이드바의 독립 `Sessions` 진입점에서 로컬 Codex, Claude Code, OpenCode, Pi 대화 기록을 탐색하며, 설정으로 선언된 SQLite provider도 지원합니다.
+- 검색, 소스 필터, 최신/오래된순 정렬, 대화 아웃라인, 노트, 표시, 삭제 확인, 세션 재개 지원.
+- 검색은 타임스탬프(ISO 8601 / epoch 접두사)도 매칭하며, 세션 오버뷰 타임라인은 working 구간을 단계(사고 / 셸 명령 / 승인 대기)별로 색상화합니다.
+- 현재 범위는 로컬 세션 파일뿐이며, 원격 호스트 세션 탐색은 향후 확장 방향입니다.
+
+**파일 및 버전 관리**
+
+- 방향성 있는 열기 대상(`🧭`, `←`, `→`, `↑`, `↓`)으로 파일/폴더를 대상 블록에 열 수 있습니다.
+- 편집기와 Diff 뷰의 `🪧 Copy Context`(절대 경로 + 줄번호 + 스니펫); Files 컨텍스트 메뉴의 `Open VS Code Here`(로컬 연결).
+- 독립 `VCS`, `File History`, `File Diff` 블록: 나란히/인라인 시각 Diff, 히스토리에서 바로 Diff 열기, 저장소 경로/링크 복사 및 원격 저장소 열기.
+
+**입력 및 사용성**
+
+- IME 조합 가드가 `keyutil`로 통합되어 입력 전반에 적용되어, 조합 중 키 입력이 더 이상 무시되지 않습니다.
+- `Move Tab to New Window`(현재 탭을 새 창으로 분리) 지원.
+
+**성능 및 안정성**
+
+- 엔트리 청크 레이아웃: Monaco/shiki가 엔트리 정적 클로저에서 분리(31.52MB → 10.62MB), 무거운 뷰는 지연 로딩.
+- 디렉터리 목록 가상화, 터미널 핫 업데이트 경로 축소, 숨김 타이머 슬립.
+- AI Sessions SQLite 인덱스 재정비: 중복 인덱스 삭제, user 인덱스 부분 인덱스화(약 -95%), 전문 검색은 첫 히트에서 스캔 중단.
+- 백엔드 CPU 절감: 구독자가 없으면 sysinfo 수집 중단, RPC 리플렉션 결과 캐싱.
+
+**wsh CLI 및 통합**
+
+- UTF-8 텍스트 페이로드 플래그(`--send-file` / `--text-file` / `--prompt-file` / `--message-file`, `-`=stdin)가 agent / run / scheduledtask / ai 진입점에 적용되어, 비 ASCII 텍스트가 Windows argv 깨짐을 피합니다.
+- Session watch는 include / `!` 제외 셀렉터로 프로세스 수준 세션 이벤트를 구독합니다.
+- `wsh block refresh`는 web 블록을 그 자리에서 다시 로드합니다(blockId와 URL 모두 불변).
+- 외부 Agent 편의 기능: `wsh agent list --json`, 최대 30분의 `wsh session wait`와 문서화된 종료 코드.
 
 Wave는 macOS, Linux, Windows에서 동작하는 오픈소스 AI 통합 터미널입니다. 어떤 AI 모델과도 함께 사용할 수 있습니다. OpenAI, Claude, Gemini는 API 키를 직접 연결해 사용할 수 있고, Ollama 및 LM Studio를 통해 로컬 모델도 실행할 수 있습니다. 계정 생성은 필요하지 않습니다.
 
@@ -51,6 +94,7 @@ Snorkeling 커스텀 스크린샷:
 - 탭 테마, 터미널 스타일, 배경 이미지 등 폭넓은 커스터마이징
 - CLI에서 워크스페이스를 제어하고 세션 간 데이터를 공유하는 강력한 `wsh` 명령 시스템
 - `wsh file`을 통한 연결형 파일 관리 - 로컬과 원격 SSH 호스트 간 파일 복사/동기화
+- 로컬 AI 세션 브라우저 - Codex 및 Claude Code 대화 기록 탐색
 
 ## Wave AI
 
@@ -64,7 +108,9 @@ Wave AI는 워크스페이스 맥락을 이해하는 터미널 어시스턴트�
 - **무료 베타**: 경험 개선 기간 동안 AI 크레딧이 제공됩니다.
 - **곧 제공 예정**: 명령 실행 기능 (사용자 승인 기반)
 
-자세한 내용은 [Wave AI 문서](https://docs.waveterm.dev/waveai)와 [Wave AI Modes 문서](https://docs.waveterm.dev/waveai-modes)를 참고하세요.
+자세한 내용은 [Wave AI 문서](https://nita121388.github.io/snorkeling/waveai)와 [Wave AI Modes 문서](https://nita121388.github.io/snorkeling/waveai-modes)를 참고하세요.
+
+Snorkeling 전용 기능은 [Snorkeling 문서 사이트](https://nita121388.github.io/snorkeling/)의 [Snorkeling 기능](https://nita121388.github.io/snorkeling/snorkeling-features), [Agent 워크플로](https://nita121388.github.io/snorkeling/agent-workflow), [AI 세션](https://nita121388.github.io/snorkeling/ai-sessions), [버전 관리](https://nita121388.github.io/snorkeling/version-control) 페이지를 참고하세요.
 
 ## 설치
 
@@ -94,6 +140,14 @@ Wave는 계속 발전하고 있습니다. 로드맵은 릴리스 목표에 맞�
 
 향후 릴리스 방향에 의견을 주고 싶다면 [Discord](https://discord.gg/XfvZ334gwU)에 참여하거나 [Feature Request](https://github.com/wavetermdev/waveterm/issues/new/choose)를 등록해 주세요.
 
+## Snorkeling 프로젝트 문서
+
+- 프로젝트 헌장 (중국어): [docs/project/snorkeling-project-charter.md](./docs/project/snorkeling-project-charter.md)
+- Agent 설정 (중국어): [docs/project/agent-config.md](./docs/project/agent-config.md)
+- AI Sessions (중국어): [docs/project/ai-sessions.md](./docs/project/ai-sessions.md)
+- CI/CD 및 릴리스 (중국어): [docs/project/ci-cd-release.md](./docs/project/ci-cd-release.md)
+- 상류 동기화 가이드 (중국어): [docs/project/upstream-sync-playbook.md](./docs/project/upstream-sync-playbook.md)
+
 ## 링크
 
 - 홈페이지 &mdash; https://www.waveterm.dev
@@ -104,7 +158,32 @@ Wave는 계속 발전하고 있습니다. 로드맵은 릴리스 목표에 맞�
 
 ## 소스에서 빌드
 
-[Building Wave Terminal](BUILD.md)을 참고하세요.
+[Building Snorkeling](BUILD.md)을 참고하세요.
+
+### 개발 빠른 시작
+
+Git과 Node.js 22.12 이상을 설치한 뒤 저장소 루트에서 실행하세요:
+
+```sh
+npm run setup
+npm run dev
+```
+
+`npm run setup`은 고정된 Task, Go, Zig 툴체인을 저장소 `.tools/` 디렉터리에 설치하며 시스템 PATH를 변경하지 않습니다. `npm run dev`는 해당 툴체인을 사용하고 개발 데이터를 `.runcfg/` 아래에 유지합니다.
+
+명시적 profile과 Vite 포트로 두 번째 인스턴스를 실행하려면:
+
+```sh
+npm run dev -- --profile review --vite-port 51742
+```
+
+Electron CDP 검사가 필요하면 미리 정의된 디버그 진입점을 사용하세요:
+
+```sh
+npm run dev:cdp
+```
+
+이 진입점은 `cdp` profile을 사용하며 Vite 포트 `51742`와 CDP 포트 `9222`부터 탐색을 시작합니다. 런처는 점유된 포트를 자동으로 건너뛰고 실제 Vite/CDP URL을 출력합니다. 출력된 값을 `curl.exe .../json/version`과 `inspect-electron-ui.mjs`에 사용하세요. profile 데이터는 `.runcfg/<profile>/`에 있습니다. 포트 충돌 시 자동 전환 대신 실패하게 하려면 `--strict-port`를 추가하세요.
 
 ## 기여하기
 

@@ -23,28 +23,45 @@
 
 - This repo is based on upstream `wavetermdev/waveterm` and maintained on branch `main` (default branch); archived branches: `archive/upstream-main` (upstream mirror), `archive/refactor-snorkeling` (legacy dev line). Upstream sync via the `upstream` remote.
 - Product goal: stay in Terminal for core workflows (open, edit, compare, commit, and launch Agent) whenever possible.
-- Agent workflow enhancements:
-  - Dedicated `Agent` entry in the right sidebar.
-  - Agent launch now considers both terminal context and focused Files path:
-    - If SSH/path context matches, it auto-launches directly.
-    - If context differs, it opens a selector so users can choose.
-  - Agent profile support (`agent:defaultprofile`, `agent:profiles`) plus session auto-resume behavior.
-- AI Sessions workflow:
-  - Dedicated `Sessions` entry in the right sidebar for browsing local Codex and Claude Code conversation history.
-  - Supports search, source filters, newest/oldest sorting, outline navigation, notes, marks, delete confirmation, and resume actions.
-  - Current scope is local session files only; remote host session browsing is a planned extension.
-- Files workflow enhancements:
-  - Directional open target support (`🧭`, `←`, `→`, `↑`, `↓`) for opening files/folders into target blocks.
-  - `🪧 Copy Context` in editor and file diff views (absolute path + line + snippet).
-  - `Open VS Code Here` in Files context menu (local connection).
-- Version control workflow enhancements:
-  - Dedicated `VCS`, `File History`, and `File Diff` blocks.
-  - Visual diff viewer (side-by-side / inline), with direct diff open from history.
-  - Repository utilities: copy repository path/link and open remote repository.
-- Window/layout enhancements:
-  - `Move Tab to New Window` support.
-- Branding updates:
-  - Snorkeling icon pipeline uses Twemoji snorkel (`🤿`, `1f93f`) with SVG source at [`assets/snorkeling-icon.svg`](./assets/snorkeling-icon.svg).
+- Branding: Snorkeling icon pipeline uses Twemoji snorkel (`🤿`, `1f93f`) with SVG source at [`assets/snorkeling-icon.svg`](./assets/snorkeling-icon.svg).
+
+**Agent workflow**
+
+- Dedicated `Agent` entry in the right sidebar; launch considers both terminal context and the focused Files path — auto-launch on match, a selector on mismatch.
+- Agent profiles (`agent:defaultprofile`, `agent:profiles`) plus automatic session resume.
+- External-agent control surface: `wsh` CLI and MCP tools to launch/send/resume agents, gated by an observe/data scope model (default-deny with explicit whitelist grants).
+
+**AI Sessions**
+
+- Dedicated `Sessions` entry in the right sidebar for browsing local Codex, Claude Code, OpenCode, and Pi conversation history, plus config-declared SQLite providers.
+- Search, source filters, newest/oldest sorting, outline navigation, notes, marks, delete confirmation, and resume actions.
+- Search also matches timestamps (ISO 8601 or epoch prefix); the session overview timeline colors working segments by phase (thinking / shell command / approval).
+- Current scope is local session files only; remote host session browsing is a planned extension.
+
+**Files and version control**
+
+- Directional open targets (`🧭`, `←`, `→`, `↑`, `↓`) for opening files/folders into target blocks.
+- `🪧 Copy Context` in editor and diff views (absolute path + line + snippet); `Open VS Code Here` in the Files context menu (local connection).
+- Dedicated `VCS`, `File History`, and `File Diff` blocks: side-by-side / inline visual diffs, direct diff open from history, and repository path/link utilities.
+
+**Input and usability**
+
+- IME composition guards centralized in `keyutil` and applied across input surfaces, so composition keystrokes are no longer swallowed.
+- `Move Tab to New Window` support.
+
+**Performance and stability**
+
+- Entry chunk layout: Monaco/shiki moved out of the entry closure (31.52MB → 10.62MB) with heavy views lazy-loaded.
+- Virtualized directory listing, narrowed terminal hot-update paths, and hidden-timer sleep.
+- AI Sessions SQLite index rework: duplicate index dropped, user index made partial (~95% smaller), and full-text search streamed to stop at the first hit.
+- Backend CPU subsetting: sysinfo collection stops with zero subscribers, and RPC reflection results are cached.
+
+**wsh CLI and integration**
+
+- UTF-8 text payload flags (`--send-file` / `--text-file` / `--prompt-file` / `--message-file`, `-` = stdin) across agent / run / scheduledtask / ai entry points, so non-ASCII text avoids Windows argv corruption.
+- Session watch with include / `!`exclude selectors for process-level session events.
+- `wsh block refresh` reloads web blocks in place (same blockId, same URL).
+- External-agent ergonomics: `wsh agent list --json`, and `wsh session wait` with a 30-minute cap and documented exit codes.
 
 Wave is an open-source, AI-integrated terminal for macOS, Linux, and Windows. It works with any AI model. Bring your own API keys for OpenAI, Claude, or Gemini, or run local models via Ollama and LM Studio. No accounts required.
 
@@ -124,7 +141,6 @@ Want to provide input to our future releases? Connect with us on [Discord](https
 ## Snorkeling Project Docs
 
 - Project Charter (CN): [docs/project/snorkeling-project-charter.md](./docs/project/snorkeling-project-charter.md)
-- Execution Plan (CN): [docs/project/snorkeling-execution-plan.md](./docs/project/snorkeling-execution-plan.md)
 - Agent Config (CN): [docs/project/agent-config.md](./docs/project/agent-config.md)
 - AI Sessions (CN): [docs/project/ai-sessions.md](./docs/project/ai-sessions.md)
 - CI/CD & Release (CN): [docs/project/ci-cd-release.md](./docs/project/ci-cd-release.md)
@@ -174,7 +190,7 @@ Wave uses GitHub Issues for issue tracking.
 Find more information in our [Contributions Guide](CONTRIBUTING.md), which includes:
 
 - [Ways to contribute](CONTRIBUTING.md#contributing-to-wave-terminal)
-- [Contribution guidelines](CONTRIBUTING.md#before-you-start)
+- [Contribution guidelines](CONTRIBUTING.md#high-level-expectations)
 
 ### Sponsoring Wave ❤️
 

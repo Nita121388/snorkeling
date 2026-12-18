@@ -1,0 +1,11 @@
+{
+  "g2": {
+    "redProof": "loop/red/N62-1219-readme-refresh.txt：改前实测——## 数 en=10/zh-CN=10/zh-TW=7/ko=8（结构不对齐）；zh-TW/ko 缺 Highlights 与 Project Docs 段、品牌仍是 Wave Terminal；断链 docs/project/snorkeling-execution-plan.md 不存在；CONTRIBUTING.md#before-you-start 锚点失效；Highlights 缺 0.0.155+ 能力",
+    "at": "2026-12-18T21:10:15Z"
+  },
+  "g5": {
+    "ok": true,
+    "executedAt": "2026-12-18T21:10:15Z",
+    "by": "self"
+  }
+}
