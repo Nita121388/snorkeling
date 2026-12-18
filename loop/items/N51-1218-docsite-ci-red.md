@@ -40,4 +40,4 @@ createdAt: "2026-12-18T03:52:46Z"
 - 红证：`loop/red/N51-1218-docsite-ci-red.txt`（改前完整失败堆栈 + 修复三连雷过程 + 修后 prove）。
 - prove：`npx docusaurus build --no-minify` REAL_EXIT=0；**与 CI 同款命令** `cd docs && npm run build`（= `task docsite:build:public`）→ **PROD_EXIT=0**，en + zh-Hans 双 locale `Generated static files [SUCCESS]`（2026-12-18 主链路实测）。
 - 执行模式：async worker（runner 进程消失，红证与改动已落盘）+ 主链路接手定位后两处残余 MDX 雷并完成全部 prove——第 40/44/45/49 轮同款「产物完整即接手不重做」。
-- 真机 ⏭ skipped；G7 留 nita（CI 推送后实测 Docsite workflow 转绿即闭环）。
+- **CI 实测（run 50277259061，推送后）**：Build docsite 步骤 ✓（构建修复闭环）；剩余红在 Deploy to GitHub Pages——`HttpError: Not Found`「Ensure GitHub Pages has been enabled: https://github.com/Nita121388/snorkeling/settings/pages`——**本 fork 未启用 GitHub Pages，属仓库设置人类墙**，两个解法等 nita 拍板：① 设置里开 Pages（Source=GitHub Actions）② 若不需要站点部署则该 workflow 改为构建校验-only（去掉 deploy 步骤）。
