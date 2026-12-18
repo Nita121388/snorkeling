@@ -6,9 +6,11 @@ paths:
   - .trellis/tasks/**
 ---
 
-# 昼夜循环工作流（loop 台账）— 执行契约
+# 人机交接工作流（loop 台账）— 执行契约
 
-> 操作手册在 `loop/RUNBOOK.md`（每天读的那份）。本文件只记**不可协商的契约**，供改 `loop/` 代码时对照。
+> 历史名「昼夜循环」：交接是事件不是钟点，规则不分时段（DECISIONS 2026-11-17；2026-12-18 教材收口）。
+
+> 操作手册在 `loop/RUNBOOK.md`（每次接手读的那份）。本文件只记**不可协商的契约**，供改 `loop/` 代码时对照。
 
 ## 三条硬契约
 
@@ -83,7 +85,7 @@ node loop/queue.mjs verify-ledger                     # 台账可解析
 三条硬规则：
 
 1. **只读预检只许用 `queue list / show / derive / board --json`。** `gate / add / run --emit-pick / accept / drop / lead` 全是写操作，不要带猜测性 flag 去"试一下"。
-2. **`gate` 的 `--by` 必须是人手给出的那一刻**；agent 只有在用户当次对话里明确说过「可以/开工/签字」时才能代录，且必须在验收记录写清来源原话。夜里没有这句话 → 包保持 `blocked:g1`，不是「想办法让它 clear」。
+2. **`gate` 的 `--by` 必须是人手给出的那一刻**；agent 只有在用户当次对话里明确说过「可以/开工/签字」时才能代录，且必须在验收记录写清来源原话。取件时没有这句话 → 包保持 `blocked:g1`，不是「想办法让它 clear」。
 3. **误签的补救路径 = `queue drop` + 重建新 id**（`gates.json` / ledger 不手改）。drop 理由必须写清误签原因；被写进 prd.md 的 `Confirmed:` 行要一并删除（它不在 hash 区间内，删了不改 hash）。
 
 ### L-0006 prove 判据的期望值只认三种形态，且命令在 Windows 上跑的是 cmd.exe
@@ -183,7 +185,7 @@ powershell 包装在 macOS 无此命令、`cmd /c ... >nul` 在 POSIX 下不成�
 
 ### L-0013 遇人墙（human-wall）：park + 结构化 ask，绝不代签 H 门（2026-12-08 重复 4 次）
 
-夜间遇到 G1/G6 签字、G7 验收、真机点击、凭据缺失这类只能人做的事，反复出现同一处置错误：
+遇到 G1/G6 签字、G7 验收、真机点击、凭据缺失这类只能人做的事，反复出现同一处置错误：
 要么把包挂着不动（`running` 永不收口），要么想「顺手」替人签。
 
 - 处置唯一正确路径：`queue run --emit-pick` 后 `park --verdict human-wall`，并在同一条 park 事件里带

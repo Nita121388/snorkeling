@@ -1,0 +1,20 @@
+== 红证 N-1217-agent-text-denoight（改前 2026-12-18T02:51:21Z）==
+
+-- 判据5：RUNBOOK/SKILL 指令句残留（改前必红）--
+E:/primary/projects/loop/RUNBOOK.md:68:分类在入队时冻结；夜里 agent **不得**改类，改类 = park。
+E:/primary/projects/loop/RUNBOOK.md:191:| 二 · 四面巡检（对外） | GitHub issues、PR、社区、社媒 | 白天分诊，夜里执行 | 每条有归宿：修 / 回信 / 记录后忽略 |
+E:/primary/projects/loop/RUNBOOK.md:241:分诊时机：每天晨会后的 10 分钟，或睡前排夜班队列时。绝不能攒过三天。
+E:/primary/projects/loop/RUNBOOK.md:302:node bin/loop.mjs queue lesson add --key park:human-wall   --title "夜间遇到登录墙必须 park" --trigger "需要验证码或真机点击"   --spec .trellis/spec/guides/day-night-loop-contract.md
+E:/primary/projects/loop/skills/loop/SKILL.md:30:### ① 值班开场（每天第一件事，不许沉默）
+E:/primary/projects/loop/skills/loop/SKILL.md:33:node <engine>/bin/loop.mjs queue morning --root <仓库>   # 3 行：昨夜产出 / 等你几件 / 今晚队列
+E:/primary/projects/loop/skills/loop/SKILL.md:133:G7 不参与「能否开工」判定。H 门的凭据必须落盘含 hash（夜里 agent 上下文里没有白天的对话，口头「可以」传不过去）。
+E:/primary/projects/loop/skills/loop/SKILL.md:141:| 夜班三条铁律、发版 gate | `RUNBOOK.md §5 §6` |
+-- 判据6：昼夜定位与废弃 shift 值（改前必红）--
+3:description: 昼夜循环工作流引擎（台账 / 7 道门 / 值班取件 / 验收打分 / 教训沉淀）。当用户提到 loop、台账、队列、取件、夜班、门、G1-G7、验收打分、看板数据、工作项包、park、教训沉淀时使用。
+6:# loop — 昼夜循环工作流引擎
+70:[pick]   ledger add --id X --action pick   --to running --shift night
+-- 判据7：taskSlug 兼容（改前必红：前缀泄漏进 slug）--
+N-1105-night-runner -> 12-18-night-runner
+F-1123-agentsend-submit-budget -> 12-18-f-1123-agentsend-submit-budget
+N43-1217-inline-palette -> 12-18-n43-1217-inline-palette
+N28b-1217-go-unit-tests -> 12-18-n28b-1217-go-unit-tests

@@ -66,6 +66,6 @@
 | 轮次接力记录 | `docs/project/work-relay-log.md` |
 | 仓库当前状态页 | `HANDOFF.md` |
 | loop 值班手册 | `loop/RUNBOOK.md`、`.agents/skills/loop/SKILL.md` |
-| 昼夜循环契约 | `.trellis/spec/guides/day-night-loop-contract.md` |
+| 人机交接契约（历史名「昼夜循环」） | `.trellis/spec/guides/day-night-loop-contract.md` |
 | 前端原型归档路由 | `design/DESIGN-GOVERNANCE.md`、`design/prototypes/` |
 | 真机验证 | `scripts/verify/index.mjs`、`docs/project/verify-ledger.md` |

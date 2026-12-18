@@ -1,13 +1,15 @@
 ---
 name: loop
-description: 昼夜循环工作流引擎（台账 / 7 道门 / 值班取件 / 验收打分 / 教训沉淀）。当用户提到 loop、台账、队列、取件、夜班、门、G1-G7、验收打分、看板数据、工作项包、park、教训沉淀时使用。
+description: 人机交接循环工作流引擎（台账 / 7 道门 / 取件 / 验收打分 / 教训沉淀）。当用户提到 loop、台账、队列、取件、交接、门、G1-G7、验收打分、看板数据、工作项包、park、教训沉淀时使用。
 ---
-
 > 安装来源：`E:/primary/projects/loop/skills/loop/SKILL.md`（引擎自带，勿在此手改）。
 > 引擎升级后重新拷贝一次即可（没有专门的同步命令）：
 > `cp E:/primary/projects/loop/skills/loop/SKILL.md .agents/skills/loop/SKILL.md`
 
-# loop — 昼夜循环工作流引擎
+
+# loop — 人机交接循环工作流引擎
+
+> 历史名「昼夜循环」已改语义：交接是事件不是钟点，规则不分时段（见 `DECISIONS.md` 2026-11-17 定位更新）。
 
 引擎只有一份，数据每个仓库一份。**不许自己解释「该干什么」——契约由引擎给。**
 
@@ -15,9 +17,11 @@ description: 昼夜循环工作流引擎（台账 / 7 道门 / 值班取件 / �
 
 | 是什么 | 在哪 | 谁能改 |
 |---|---|---|
-| 引擎（代码/规则/迁移） | `/Users/nita/Primary/projects/loop` | 引擎自己的测试门（`node --test "lib/*.test.mjs"`，必须全绿） |
+| 引擎（代码/规则/迁移） | `<loop 仓>` 的**仓库根**（本机 `/Users/nita/Primary/projects/loop`；Windows `E:/primary/projects/loop`） | 引擎自己的测试门（`npm run verify`，必须全绿） |
+| 视图（看板） | 同一个仓的 `board/`，`http://127.0.0.1:7799` | 只读 `.trellis/**`，只写 `loop/**` |
 | 数据（台账） | `<仓库>/loop/`，本机消费者 = `projects/snorkeling` | 只由 `queue.mjs` / `ledger.mjs` 写 |
-| 视图（看板） | `loop-board`，`http://127.0.0.1:7799` | 只读 `.trellis/**`，只写 `loop/**` |
+
+> 引擎与看板是同一个仓（2026-11-06 合并）：**引擎路径没变**，所以下面的 `<engine>` 仍指仓库根。
 
 命令一律走统一入口，**`--root` 只被 `bin/loop.mjs` 认**：
 
@@ -25,14 +29,14 @@ description: 昼夜循环工作流引擎（台账 / 7 道门 / 值班取件 / �
 node /Users/nita/Primary/projects/loop/bin/loop.mjs <queue|ledger|hook-bridge> <动词> --root <仓库>
 ```
 
-> 坑：直调 `node queue.mjs` **不支持** `--root`（会 exit 2 报错，不再静默返回空）。永远用 `bin/loop.mjs`。
+> 坑：直调 `node bin/queue.mjs` **不支持** `--root`（会 exit 2 报错，不再静默返回空）。永远用 `bin/loop.mjs`。
 
 ## 1. 三个高频动作（照抄，别自己发明流程）
 
-### ① 值班开场（每天第一件事，不许沉默）
+### ① 接手开场（每次接手第一件事，不许沉默）
 
 ```bash
-node <engine>/bin/loop.mjs queue morning --root <仓库>   # 3 行：昨夜产出 / 等你几件 / 今晚队列
+node <engine>/bin/loop.mjs queue morning --root <仓库>   # 3 行：上一段产出 / 等你几件 / 可取件队列
 ```
 
 ```bash
@@ -69,7 +73,7 @@ queue run --id X --emit-pick  --root <仓库>   # 落 pick 事件，看板转「
 契约首行固定 `Active task: <task>`，正文含判据/白名单/预算/重试/回滚/四条铁律，末尾给主 agent 的执行序列：
 
 ```
-[pick]   ledger add --id X --action pick   --to running --shift night
+[pick]   ledger add --id X --action pick   --to running --shift agent
 [prove]  <每条判据>
 [scope]  git diff --name-only
 [verify] ledger add --id X --action verify --to green --evidence <probe>
@@ -132,18 +136,18 @@ queue g8 --json --root <仓库>                  # 沉淀门：同类问题第�
 | `redesign` / `new-surface` | g1(H) → g2(H) → g3(H) → g4(H) → g5(A) → g7(H) |
 | `arch` | g1(H) → g2(H) → g5(A) → g6(H) → g7(H) |
 
-G7 不参与「能否开工」判定。H 门的凭据必须落盘含 hash（夜里 agent 上下文里没有白天的对话，口头「可以」传不过去）。
+G7 不参与「能否开工」判定。H 门的凭据必须落盘含 hash（取件的 agent 上下文里没有此前对话，口头「可以」传不过去）。
 
 ## 5. 规则的正文在哪（本 skill 只给索引，不复制正文）
 
 | 想查什么 | 读哪 |
 |---|---|
-| 班次/时间盒、每日命令 | `RUNBOOK.md §1 §8` |
+| 通道与节奏、交接报与每日命令 | `RUNBOOK.md §1 §8` |
 | 8 类分类、门链、证据阶梯 | `RUNBOOK.md §2 §3 §4` |
-| 夜班三条铁律、发版 gate | `RUNBOOK.md §5 §6` |
+| agent 值班三条铁律（谁执笔就适用，不分时段）、发版 gate | `RUNBOOK.md §5 §6` |
 | 教训三档、自升级、框架自省 | `RUNBOOK.md §12 §13 §14` |
 | 引擎与数据分离 | `RUNBOOK.md §15` |
-| 值班取件准入与契约 | `RUNBOOK.md §17` |
+| 取件准入与契约（主 agent 怎么拿到活） | `RUNBOOK.md §17` |
 | 人的批注怎么被接住 | `RUNBOOK.md §18` |
 | 为什么这么定（append-only） | `DECISIONS.md` |
 | 能力清单（机器可读） | `node <engine>/bin/loop.mjs capabilities --json`（命令数以它的输出为准，别记数字） |
