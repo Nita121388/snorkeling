@@ -51,6 +51,11 @@ export type CommonTextItem = {
     /** Tombstone: non-zero means deleted. */
     deletedat?: number;
     /**
+     * 人批闸门（INBOX #18）：外部 agent 通过 `wsh data create` 建的卡默认落此态，
+     * 人在 CommonText UI 批准后才转正。写路径只会透传/清除（批准动作），不会凭空置位。
+     */
+    pendingreview?: boolean;
+    /**
      * 同步状态："pending" = 云端还没收到这一份内容，"synced" = 已确认。
      * 只读投影：由后端按 db_common_text_sync 的水位算出，保存时不回写（写路径会丢弃它）。
      */
@@ -177,6 +182,9 @@ export function normalizeCommonTextItem(value: unknown): CommonTextItem | null {
     const origin = normalizeCommonTextOrigin(raw.origin);
     const rev = typeof raw.rev === "number" && Number.isFinite(raw.rev) ? raw.rev : 0;
     const deletedat = typeof raw.deletedat === "number" && Number.isFinite(raw.deletedat) ? raw.deletedat : undefined;
+    // 人批闸门：逐字段重建必须透传，否则任何一次整表保存都会把待批准卡洗成正卡
+    // ——这正是闸门要拦的路径。默认（缺字段/旧数据）= 正卡，与后端读路径口径一致。
+    const pendingreview = raw.pendingreview === true;
     // 同步状态只认后端给出的两个值；其它（含缺失）一律按 pending —— 宁可多推一次，
     // 也不能把没上传的条目谎报成已同步。
     const syncstate: CommonTextSyncState = raw.syncstate === "synced" ? "synced" : "pending";
@@ -197,6 +205,7 @@ export function normalizeCommonTextItem(value: unknown): CommonTextItem | null {
         origin,
         rev,
         deletedat,
+        pendingreview,
         syncstate,
         syncedrev,
     };
@@ -742,6 +751,8 @@ export async function upsertCommonTextItem(draft: CommonTextDraft, existingId?: 
         origin: existing?.origin ?? currentOrigin(),
         rev: existing?.rev ?? 0,
         deletedat: existing?.deletedat,
+        // 人批闸门：编辑保存不洗白待批准状态——批准只有 approveCommonTextItem 一条路。
+        pendingreview: existing?.pendingreview ?? false,
         // syncstate / syncedrev 刻意不拷：它们是后端投影，写路径会丢掉；带上只会让本地对象
         // 看起来“刚同步过”，而实际并没有。
     };
@@ -766,6 +777,39 @@ export async function deleteCommonTextItem(id: string): Promise<void> {
         item.id === id ? { ...item, deletedat: deletedAt, updatedat: deletedAt } : item
     );
     await saveCommonTextItems(nextItems, { allowEmpty: nextItems.length === 0 });
+}
+
+/** 人批闸门判定：agent 建的卡在批准前处于「待批准」态。 */
+export function isPendingCommonTextReview(item: CommonTextItem): boolean {
+    return item.pendingreview === true;
+}
+
+/** 拒绝一张待批准卡 = 现有墓碑删除路径，不另开写法。 */
+export function rejectPendingCommonTextItem(id: string): Promise<void> {
+    return deleteCommonTextItem(id);
+}
+
+/**
+ * 批准一张待批准卡：清 pendingreview、剩 lastusedat 排前排（与新建同口径：不算一次使用）。
+ * 这是整库唯一把 pendingreview 置 false 的前端写法——编辑/插用等路径都只能透传。
+ */
+export async function approveCommonTextItem(id: string): Promise<CommonTextItem | null> {
+    const now = Date.now();
+    const items = getCommonTextItems();
+    let approved: CommonTextItem | undefined;
+    const nextItems = items.map((item): CommonTextItem => {
+        if (item.id !== id || !isPendingCommonTextReview(item)) {
+            return item;
+        }
+        const next: CommonTextItem = { ...item, pendingreview: false, updatedat: now, lastusedat: now };
+        approved = next;
+        return next;
+    });
+    if (approved == null) {
+        return null;
+    }
+    await saveCommonTextItems(nextItems);
+    return approved;
 }
 
 export type RecordCommonTextUseOptions = {

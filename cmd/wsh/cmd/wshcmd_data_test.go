@@ -98,3 +98,35 @@ func TestDataPromptRunWritesExternalAgentPrompt(t *testing.T) {
 		t.Fatalf("unexpected prompt output:\n%s", got)
 	}
 }
+
+func TestDataCreateRejectsConflictingTextSources(t *testing.T) {
+	dataCreateText = "inline body"
+	dataCreateTextFile = "some-file.txt"
+	defer func() {
+		dataCreateText = ""
+		dataCreateTextFile = ""
+	}()
+	err := dataCreateRun(dataCreateCmd, nil)
+	if err == nil || !strings.Contains(err.Error(), "mutually exclusive") {
+		t.Fatalf("expected E_USAGE mutual exclusion error, got %v", err)
+	}
+
+	dataCreateText = ""
+	dataCreateTextFile = ""
+	err = dataCreateRun(dataCreateCmd, nil)
+	if err == nil || !strings.Contains(err.Error(), "required") {
+		t.Fatalf("expected E_USAGE required error for empty sources, got %v", err)
+	}
+}
+
+func TestDataCreateCmdFlagsRegistered(t *testing.T) {
+	flags := dataCreateCmd.Flags()
+	for _, expected := range []string{"title", "text", "text-file", "tags", "agent-name", "format"} {
+		if flags.Lookup(expected) == nil {
+			t.Fatalf("expected --%s flag on `wsh data create`", expected)
+		}
+	}
+	if dataCreateCmd.Parent() != dataCmd {
+		t.Fatal("expected `wsh data create` registered under `wsh data`")
+	}
+}

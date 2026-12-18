@@ -825,3 +825,11 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **验证数字**：prove cmd+agentskill ok；六入口 byte-exact 契约全绿；MatchGuide 绿；vet 0；tsc 62=62。
 - **commit**：见 git log。
 - **下轮线索**：#18 建卡 / w3-2b/c/d / 三方案待批。
+
+## 第 65 轮 · 2026-12-19（凌晨）
+
+- **选中项**：INBOX #18 CommonText 建卡入口（loop `N64-1219-commontext-create-gate`，prove 2/2）。
+- **改动文件**：migrations 000015（新）、settingsconfig.go、commontext_store.go、wshcmd-data.go(+test)、commontext-model.ts(+test)、commontext-compose-modal.tsx、commontext-pending-review.dom.test.tsx（新）、loop/red/N64-1219-...txt。
+- **验证数字**：commontextstore/agentdata/commontextservice/syncmanager/cmd 5 包 ok；前端 236 全绿；tsc 62=62；i18n 0/0。
+- **commit**：见 git log。
+- **下轮线索**：agentcap 发现面 2-3 行 / Insert pending 感知 / jsdom 补断言。

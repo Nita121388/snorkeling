@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"runtime"
 	"sort"
 	"strings"
 	"time"
@@ -41,6 +42,10 @@ type commonTextDBRow struct {
 	LastUsedAt *int64  `db:"lastusedat"`
 	UsageCount int64   `db:"usagecount"`
 	Emoji      *string `db:"emoji"`
+	// PendingReview is the human-approval gate column (migration 000015). NULL on
+	// pre-gate rows reads as false, mirroring the 000013 nullable-column pattern
+	// (no full table rewrite on upgrade). Always written as an explicit 0/1.
+	PendingReview *bool `db:"pendingreview"`
 
 	// Sync metadata columns. All nullable: rows written before sync existed keep NULL
 	// and the read path fills defaults (see commonTextItemFromRow).
@@ -55,7 +60,7 @@ type commonTextDBRow struct {
 
 // commonTextRowColumns is the single column list for every SELECT. Keeping it in one place
 // means adding a column cannot silently desync the three read sites.
-const commonTextRowColumns = `id, title, text, shortcut, tags, pinned, createdat, updatedat, lastusedat, usagecount, emoji,
+const commonTextRowColumns = `id, title, text, shortcut, tags, pinned, createdat, updatedat, lastusedat, usagecount, emoji, pendingreview,
 	createdby_kind, createdby_name, origin_deviceid, origin_devicename, origin_platform, rev, deletedat`
 
 // Per-item sync state. `pending` means the remote has not confirmed this exact content yet.
@@ -86,6 +91,11 @@ type ListOptions struct {
 	// IncludeDeleted returns tombstones too. The default list hides them, because a
 	// tombstone only exists to stop the other machine from resurrecting an item.
 	IncludeDeleted bool
+	// IncludePending returns cards awaiting human approval (created by `wsh data
+	// create`) too. The default hides them: a pending card is not a formal card
+	// yet, so every "normal list" surface (UI list RPC, tag summaries, sync push)
+	// reads formal cards only. Only export / inspection paths opt in.
+	IncludePending bool
 }
 
 type TagSummary struct {
@@ -185,6 +195,10 @@ func normalizeCommonTextItem(item commonTextItem, nowMs int64) (commonTextItem, 
 		Origin:    item.Origin,
 		Rev:       item.Rev,
 		DeletedAt: item.DeletedAt,
+		// PendingReview must survive every normalize too: a pending card that lost
+		// the flag on a whole-array settings save would silently become a formal
+		// card, which is exactly what the human-approval gate exists to prevent.
+		PendingReview: item.PendingReview,
 	}
 	if normalized.Id == "" {
 		normalized.Id = uuid.NewString()
@@ -267,6 +281,7 @@ func commonTextItemEqual(left commonTextItem, right commonTextItem) bool {
 		int64(left.UpdatedAt) == int64(right.UpdatedAt) &&
 		int64(left.LastUsedAt) == int64(right.LastUsedAt) &&
 		int64(left.UsageCount) == int64(right.UsageCount) &&
+		left.PendingReview == right.PendingReview &&
 		stringSlicesEqual(left.Tags, right.Tags)
 }
 
@@ -295,6 +310,10 @@ func commonTextItemsToDBRows(items []commonTextItem) []commonTextDBRow {
 			UpdatedAt:  int64(item.UpdatedAt),
 			UsageCount: int64(item.UsageCount),
 			Rev:        item.Rev,
+		}
+		if item.PendingReview {
+			pending := true
+			row.PendingReview = &pending
 		}
 		if item.Shortcut != "" {
 			shortcut := item.Shortcut
@@ -392,6 +411,11 @@ func commonTextItemFromRow(row commonTextDBRow, watermark *commonTextSyncRow) co
 	if row.DeletedAt != nil {
 		item.DeletedAt = *row.DeletedAt
 	}
+	// NULL on pre-gate rows (the 000015 column is nullable on purpose) means a
+	// formal card, same as an explicit false.
+	if row.PendingReview != nil && *row.PendingReview {
+		item.PendingReview = true
+	}
 	// The watermark is a projection, never stored on the item row: a renderer that saves the whole
 	// item array back must not be able to overwrite sync bookkeeping.
 	if watermark != nil {
@@ -447,6 +471,9 @@ func List(ctx context.Context, opts ListOptions) ([]commonTextItem, error) {
 			return filtered, ctx.Err()
 		}
 		if !opts.IncludeDeleted && item.DeletedAt > 0 {
+			continue
+		}
+		if !opts.IncludePending && item.PendingReview {
 			continue
 		}
 		if !commonTextItemMatchesCreator(item, opts.CreatorFilter) {
@@ -565,6 +592,88 @@ func Update(ctx context.Context, request UpdateRequest) (commonTextItem, error) 
 		}
 		return item, nil
 	})
+}
+
+// CreatePendingRequest is the agent-side card creation entry (INBOX #18).
+//
+// The gate is one-way: CreatePending always sets PendingReview=true, and no
+// exported store or patch operation can write the field except the renderer's
+// whole-array settings save (the human's own session, i.e. the UI approve
+// action). An external agent therefore can never mint a formal card.
+type CreatePendingRequest struct {
+	Title string
+	Text  string
+	Tags  []string
+	// AgentName is the provenance shown on the card's creator badge. Empty
+	// falls back to "wsh".
+	AgentName string
+}
+
+// currentOriginGo mirrors the renderer's currentOrigin(): the stable legacy
+// device identity until the sync transport mints real device ids.
+func currentOriginGo() *wconfig.CommonTextOriginType {
+	platform := ""
+	switch runtime.GOOS {
+	case "windows":
+		platform = "win32"
+	case "darwin":
+		platform = "darwin"
+	case "linux":
+		platform = "linux"
+	}
+	return &wconfig.CommonTextOriginType{
+		DeviceId:   legacyOriginDeviceID,
+		DeviceName: legacyOriginDeviceName,
+		Platform:   platform,
+	}
+}
+
+// CreatePending writes a new Common Text card in the pending-review state. It
+// is the only creation path exposed to external agents (`wsh data create`), and
+// a pending card is invisible to every normal list surface until a human
+// approves it in the UI (which clears PendingReview through the settings write).
+// Pending cards are deliberately NOT pushed by sync (the default List excludes
+// them): approval is a local human action, and an approved card syncs as a new
+// formal card on its next push.
+func CreatePending(ctx context.Context, req CreatePendingRequest) (commonTextItem, error) {
+	text := strings.TrimSpace(req.Text)
+	if text == "" {
+		return commonTextItem{}, fmt.Errorf("common text content cannot be empty")
+	}
+	agentName := strings.TrimSpace(req.AgentName)
+	if agentName == "" {
+		agentName = "wsh"
+	}
+	nowMs := time.Now().UnixMilli()
+	item := commonTextItem{
+		Id:        uuid.NewString(),
+		Title:     normalizeCommonTextTitle(req.Title, text),
+		Text:      req.Text,
+		Tags:      normalizeCommonTextTags(req.Tags),
+		CreatedBy: &wconfig.CommonTextCreatedByType{Kind: "agent", Name: agentName},
+		Origin:    currentOriginGo(),
+		// The gate itself: this is the one place in the store that sets the flag,
+		// and it only ever sets it to true.
+		PendingReview: true,
+	}
+	normalized, ok := normalizeCommonTextItem(item, nowMs)
+	if !ok {
+		return commonTextItem{}, fmt.Errorf("common text content cannot be empty")
+	}
+	if !wstore.IsInitialized() {
+		return commonTextItem{}, fmt.Errorf("wstore is not initialized")
+	}
+	row := commonTextItemsToDBRows([]commonTextItem{normalized})[0]
+	err := wstore.WithTx(ctx, func(tx *wstore.TxWrap) error {
+		// Single-row insert inside one transaction: unlike the whole-array saves
+		// it cannot race a concurrent renderer write into dropping rows.
+		upsertCommonTextRowTx(tx, row)
+		return nil
+	})
+	if err != nil {
+		return commonTextItem{}, err
+	}
+	return normalized, nil
 }
 
 func RenameTag(ctx context.Context, from string, to string) (int, error) {
@@ -705,6 +814,15 @@ func commonTextNullableFloat64(val *float64) any {
 	return *val
 }
 
+// commonTextNullableBool writes NULL only for the zero *bool; false is stored
+// explicitly as 0 so a pending->formal approval always leaves a real value.
+func commonTextNullableBool(val *bool) any {
+	if val == nil {
+		return false
+	}
+	return *val
+}
+
 func commonTextNullableInt64(val *int64) any {
 	if val == nil {
 		return nil
@@ -798,48 +916,7 @@ func saveCommonTextItemsToDB(items []commonTextItem) error {
 		ids := make([]string, 0, len(normalizedRows))
 		for _, row := range normalizedRows {
 			ids = append(ids, row.ID)
-			tx.Exec(
-				`INSERT INTO db_common_text (
-					id, title, text, shortcut, tags, pinned, createdat, updatedat, lastusedat, usagecount, emoji,
-					createdby_kind, createdby_name, origin_deviceid, origin_devicename, origin_platform, rev, deletedat
-				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-				ON CONFLICT(id) DO UPDATE SET
-					title = excluded.title,
-					text = excluded.text,
-					shortcut = excluded.shortcut,
-					tags = excluded.tags,
-					pinned = excluded.pinned,
-					createdat = excluded.createdat,
-					updatedat = excluded.updatedat,
-					lastusedat = excluded.lastusedat,
-					usagecount = excluded.usagecount,
-					emoji = excluded.emoji,
-					createdby_kind = excluded.createdby_kind,
-					createdby_name = excluded.createdby_name,
-					origin_deviceid = excluded.origin_deviceid,
-					origin_devicename = excluded.origin_devicename,
-					origin_platform = excluded.origin_platform,
-					rev = excluded.rev,
-					deletedat = excluded.deletedat`,
-				row.ID,
-				row.Title,
-				row.Text,
-				commonTextNullableString(row.Shortcut),
-				row.Tags,
-				row.Pinned,
-				row.CreatedAt,
-				row.UpdatedAt,
-				commonTextNullableInt64(row.LastUsedAt),
-				row.UsageCount,
-				commonTextNullableString(row.Emoji),
-				commonTextNullableString(row.CreatedByKind),
-				commonTextNullableString(row.CreatedByName),
-				commonTextNullableString(row.OriginDeviceID),
-				commonTextNullableString(row.OriginDeviceName),
-				commonTextNullableString(row.OriginPlatform),
-				row.Rev,
-				commonTextNullableFloat64(row.DeletedAt),
-			)
+			upsertCommonTextRowTx(tx, row)
 		}
 		tx.Exec(`DELETE FROM db_common_text WHERE id NOT IN (SELECT value FROM json_each(?))`, dbutil.QuickJsonArr(ids))
 		// Watermarks follow the main table: an id that no longer exists (not even as a tombstone)
@@ -848,6 +925,55 @@ func saveCommonTextItemsToDB(items []commonTextItem) error {
 		tx.Exec(`DELETE FROM db_common_text_sync WHERE id NOT IN (SELECT id FROM db_common_text)`)
 		return nil
 	})
+}
+
+// upsertCommonTextRowTx writes one card row. Shared by the whole-array saves and
+// CreatePending so the column list lives in exactly one statement.
+func upsertCommonTextRowTx(tx *wstore.TxWrap, row commonTextDBRow) {
+	tx.Exec(
+		`INSERT INTO db_common_text (
+			id, title, text, shortcut, tags, pinned, createdat, updatedat, lastusedat, usagecount, emoji, pendingreview,
+			createdby_kind, createdby_name, origin_deviceid, origin_devicename, origin_platform, rev, deletedat
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT(id) DO UPDATE SET
+			title = excluded.title,
+			text = excluded.text,
+			shortcut = excluded.shortcut,
+			tags = excluded.tags,
+			pinned = excluded.pinned,
+			createdat = excluded.createdat,
+			updatedat = excluded.updatedat,
+			lastusedat = excluded.lastusedat,
+			usagecount = excluded.usagecount,
+			emoji = excluded.emoji,
+			pendingreview = excluded.pendingreview,
+			createdby_kind = excluded.createdby_kind,
+			createdby_name = excluded.createdby_name,
+			origin_deviceid = excluded.origin_deviceid,
+			origin_devicename = excluded.origin_devicename,
+			origin_platform = excluded.origin_platform,
+			rev = excluded.rev,
+			deletedat = excluded.deletedat`,
+		row.ID,
+		row.Title,
+		row.Text,
+		commonTextNullableString(row.Shortcut),
+		row.Tags,
+		row.Pinned,
+		row.CreatedAt,
+		row.UpdatedAt,
+		commonTextNullableInt64(row.LastUsedAt),
+		row.UsageCount,
+		commonTextNullableString(row.Emoji),
+		row.PendingReview,
+		commonTextNullableString(row.CreatedByKind),
+		commonTextNullableString(row.CreatedByName),
+		commonTextNullableString(row.OriginDeviceID),
+		commonTextNullableString(row.OriginDeviceName),
+		commonTextNullableString(row.OriginPlatform),
+		row.Rev,
+		commonTextNullableFloat64(row.DeletedAt),
+	)
 }
 
 // SaveAll replaces the whole item table with the given list.

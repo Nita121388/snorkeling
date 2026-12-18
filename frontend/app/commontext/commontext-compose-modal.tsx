@@ -32,6 +32,7 @@ import { CommonTextFreshnessSquare } from "./commontext-freshness-square";
 import { copyCommonText } from "./commontext-insert";
 import {
     DefaultCommonTextSortKey,
+    approveCommonTextItem,
     caretContextSignature,
     commonTextItemMatchesCreator,
     commonTextItemMatchesDevice,
@@ -45,8 +46,10 @@ import {
     getCommonTextOriginDeviceName,
     getCommonTextTagSummaries,
     getLiveCommonTextItems,
+    isPendingCommonTextReview,
     normalizeCommonTextTags,
     recordCommonTextUse,
+    rejectPendingCommonTextItem,
     searchCommonTextComposeItemsFromBase,
     sortCommonTextItemsBy,
     upsertCommonTextItem,
@@ -165,6 +168,8 @@ type CommonTextRowProps = {
     nowMinute: number;
     language: string;
     onSelect: (item: CommonTextItem) => void;
+    onApprove: (item: CommonTextItem) => void;
+    onReject: (item: CommonTextItem) => void;
 };
 
 /**
@@ -181,6 +186,8 @@ const CommonTextRow = memo(function CommonTextRowImpl({
     nowMinute,
     language,
     onSelect,
+    onApprove,
+    onReject,
 }: CommonTextRowProps) {
     const metaTooltip = useMemo(() => describeCommonTextTime(item, nowMinute), [item, nowMinute, language]);
     const sourceTooltip = useMemo(() => describeCommonTextSource(item, nowMinute), [item, nowMinute, language]);
@@ -190,11 +197,13 @@ const CommonTextRow = memo(function CommonTextRowImpl({
     const rowTags = item.tags ?? [];
     const shownTags = rowTags.slice(0, ROW_TAGS_MAX);
     const hiddenTagCount = rowTags.length - shownTags.length;
+    const pending = isPendingCommonTextReview(item);
 
     return (
         <div
             data-common-text-index={index}
             data-commontext-title={item.title}
+            data-commontext-pending={pending ? "1" : undefined}
             style={{ height: ROW_HEIGHT }}
             className={
                 "flex items-start gap-1.5 overflow-hidden border-l-2 px-3 py-2 cursor-pointer transition-colors " +
@@ -203,7 +212,11 @@ const CommonTextRow = memo(function CommonTextRowImpl({
                 // 少了它，N 行 52px 会被 flex 收缩按比例摊薄成十几像素一行，行内容被裁掉大半 ——
                 // 真机表现为「列表字缩成一条细线、行叠在一起、底部凭空多出空白」。
                 "shrink-0 " +
-                (selected ? "border-actionsoftborder bg-actionsoft" : "border-transparent hover:bg-hoverbg")
+                (selected
+                    ? "border-actionsoftborder bg-actionsoft"
+                    : pending
+                      ? "border-warn/50 bg-warn/5 hover:bg-hoverbg"
+                      : "border-transparent hover:bg-hoverbg")
             }
             // hover 仅高亮行、不联动右侧详情：避免鼠标在列表里扫过时右侧
             // 详情随每一行跳变。这里绝不能 setState：每次 setState 触发整弹窗重渲染。
@@ -228,6 +241,47 @@ const CommonTextRow = memo(function CommonTextRowImpl({
                         <span className="min-w-0 truncate text-xs font-medium">{item.title}</span>
                         <CommonTextSyncDot item={item} />
                     </span>
+                    {/* 人批闸门（INBOX #18）：待批准卡带明确标记 + 批准/拒绝两个动作。
+                        只有这里（用户自己的渲染进程）能清 pendingreview，外部 agent 的
+                        patch 面没有该字段。按钮 stopPropagation：不触发选中/进详情。 */}
+                    {isPendingCommonTextReview(item) && (
+                        <span className="flex shrink-0 items-center gap-1" data-commontext-pending-actions="">
+                            <span
+                                data-commontext-pending-badge=""
+                                title={i18n.t("commontext:compose.pendingReviewTitle")}
+                                className="inline-flex shrink-0 items-center gap-1 rounded-sm border border-warn/40 bg-warn/10 px-1 py-px text-[9.5px] leading-none text-warn"
+                            >
+                                <i className="fa-solid fa-hourglass-half text-[8px]" />
+                                <span className="truncate">{i18n.t("commontext:compose.pendingReview")}</span>
+                            </span>
+                            <button
+                                type="button"
+                                data-commontext-approve=""
+                                title={i18n.t("commontext:compose.approvePending")}
+                                aria-label={i18n.t("commontext:compose.approvePending")}
+                                className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-sm border border-success/40 bg-success/10 text-success hover:bg-success/20"
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    onApprove(item);
+                                }}
+                            >
+                                <i className="fa-solid fa-check text-[8px]" />
+                            </button>
+                            <button
+                                type="button"
+                                data-commontext-reject=""
+                                title={i18n.t("commontext:compose.rejectPending")}
+                                aria-label={i18n.t("commontext:compose.rejectPending")}
+                                className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-sm border border-error/40 bg-error/10 text-error hover:bg-error/20"
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    onReject(item);
+                                }}
+                            >
+                                <i className="fa-solid fa-xmark text-[8px]" />
+                            </button>
+                        </span>
+                    )}
                     <span
                         data-commontext-creator-badge={creatorKind}
                         title={sourceTooltip}
@@ -1475,6 +1529,36 @@ const CommonTextComposeModal = memo(() => {
         }
     };
 
+    // 人批闸门的确认动作：批准/拒绝待批准卡。两者都只改目标行，不触详情区选中态。
+    const handleApprovePendingItem = async (item: CommonTextItem) => {
+        try {
+            await approveCommonTextItem(item.id);
+            setStatus(i18n.t("commontext:status.approved"), "ok");
+        } catch (err) {
+            setStatus(
+                i18n.t("commontext:status.approveFailed", {
+                    error: (err as Error).message ?? i18n.t("commontext:status.unknown"),
+                }),
+                "err"
+            );
+        }
+    };
+
+    const handleRejectPendingItem = async (item: CommonTextItem) => {
+        // 拒绝不再二次 confirm：点拒绝的是明确的卡片动作，且墓碑可由后端备份找回。
+        try {
+            await rejectPendingCommonTextItem(item.id);
+            setStatus(i18n.t("commontext:status.rejected"), "ok");
+        } catch (err) {
+            setStatus(
+                i18n.t("commontext:status.rejectFailed", {
+                    error: (err as Error).message ?? i18n.t("commontext:status.unknown"),
+                }),
+                "err"
+            );
+        }
+    };
+
     // 详情区自动保存：草稿态没有手动 Save/Cancel——typed 停手 800ms 后落盘。flushDetailSave 既是
     // 防抖到点的执行器，也是切项/关闭/卸载前的强制兜底，避免最后一次编辑丢失。
     // 空纯空白草稿跳过存储（当空草稿就意味着"清掉本文"会被显式点 Delete 处理），避免一改空就误空写。
@@ -2364,6 +2448,8 @@ const CommonTextComposeModal = memo(() => {
                                                     nowMinute={nowMinute}
                                                     language={i18n.language}
                                                     onSelect={handleRowSelect}
+                                                    onApprove={handleApprovePendingItem}
+                                                    onReject={handleRejectPendingItem}
                                                 />
                                             );
                                         }

@@ -1,0 +1,51 @@
+INBOX #18 CommonText agent 建卡入口（带人批闸门）— 第 65 轮改前红证
+日期: 2026-12-19 | HEAD: 052f1d0a4
+（命令均通过 scripts/use-local-env.ps1 本地工具链执行；PowerShell NativeCommandError 包装行已省略）
+
+【红证 1】wsh data create 命令不存在（agent 无法建卡，只能 patch）
+命令: go run ./cmd/wsh data create --title x --text y
+--- 改前实际输出 ---
+Error: unknown flag: --title
+
+【红证 2】agentdata patch 无 create 操作（common_text.* 只有 update；prefs-auditor 12-10 实锤根因）
+命令: go run ./cmd/wsh data apply tmp/n64-red2.json  其中 {"version":1,"operations":[{"type":"common_text.create","title":"x","text":"y"}]}
+--- 改前实际输出 ---
+Error: unknown field "title" for operation "common_text.create"
+(exit 1) —— allowedFieldsForOperation 无 common_text.create 分支，create 不是合法 patch 操作。
+
+【红证 3】存储模型无「待批准」态字段
+- pkg/wconfig/settingsconfig.go:174 CommonTextItemType 全字段 = id/title/text/shortcut/tags/pinned/createdat/
+  updatedat/lastusedat/usagecount/emoji/createdby/origin/rev/deletedat/syncedrev/syncedat/syncstate —— 无审批态字段。
+- frontend/app/commontext/commontext-model.ts:145 normalizeCommonTextItem 逐字段重建，无 pendingreview 透传。
+- db/migrations-wstore/ 最新 000014，db_common_text 无审批态列。
+结论: agent 造不出卡（红证 1/2），人也没有批准面（红证 3）——「要人先手动建空卡再填」有据。
+
+================ 改后验证（第 65 轮实现完成）================
+
+【绿证 1】wsh data create 端到端（真实 CLI 进程，临时 WAVETERM_CONFIG_HOME/DATA_HOME）
+命令: echo "model preference card body" | go run ./cmd/wsh data create --title "Prefs quick reference" --text-file - --tags "prefs,quick" --agent-name prefs-auditor
+输出（节选）: item.pendingreview=true, createdby={kind:"agent",name:"prefs-auditor"}, approvalNotice 提示需人在 UI 批准。
+
+【绿证 2】后端契约（go test）
+- pkg/commontextstore 7 个新用例（commontext_pending_review_test.go）：
+  建卡即待批准 / 空文本拒绝 / 默认 List+ListTags 不见、IncludePending 才见、Get 可读 /
+  PendingItems 不推待批准卡（同步前闸门）/ Update+整表保存不洗白 / 批准（整表写清位）转正 /
+  NULL 旧行读作正卡。全包 ok。
+- pkg/agentdata TestPatchCannotTouchPendingReviewFlag：patch 带 pendingreview 字段
+  在 unmarshal 即被拒（unknown field）；合法 patch 改待批准卡后仍 pending。
+- cmd/wsh/cmd TestDataCreate*：--text/--text-file 互斥 + 六 flag 注册。ok。
+
+【绿证 3】前端契约（vitest，jsdom）
+- commontext-pending-review.dom.test.tsx 3 用例：待批准卡带「Pending review」标记（仅此行）/
+  approve 后标记消失且 pendingreview 清位 / reject 走墓碑且正式卡不牵连。
+- commontext-model.test.ts +2：normalize 透传 pendingreview、待批准卡保持可见可批。
+- frontend/app/commontext 整面 18 files / 236 tests 全绿。
+
+【绿证 4】prove 数字
+- go vet 0；go build -tags wshremote 0
+- 涉及包 Go 测试 ok：commontextstore / agentdata / commontextservice / syncmanager / cmd
+- eslint 改动文件 0 errors（1 条既有 warning COMMONTEXT_PERF_CACHE_ENABLED，非本轮引入）
+- node scripts/check-tsc-baseline.mjs → 62 = 62
+- npm run i18n:check → allowlist 外 0、parity 0
+- GitNexus impact：normalizeCommonTextItem(Go) HIGH（写路径全链，additive 字段透传 +
+  commontextstore 全量回归背书）；upsertCommonTextItem CRITICAL（同上，commontext 整面回归背书）

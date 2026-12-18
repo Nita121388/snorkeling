@@ -11,6 +11,7 @@ import {
     getCommonTextTagSummaries,
     getLiveCommonTextItems,
     isCommonTextTombstone,
+    isPendingCommonTextReview,
     markCommonTextUsed,
     normalizeCommonTextItem,
     normalizeCommonTextSortKey,
@@ -734,6 +735,37 @@ describe("commontext-model", () => {
         it("keeps a tombstone out of duplicate detection so the same text can be re-added", () => {
             const gone = makeItem({ id: "gone", text: "refund policy", deletedat: 4000 });
             expect(findDuplicateCommonText(getLiveCommonTextItems([gone]), "refund policy")).toBeNull();
+        });
+    });
+
+    describe("pending-review gate", () => {
+        it("normalizeCommonTextItem preserves the pendingreview flag", () => {
+            const pending = normalizeCommonTextItem({
+                id: "ct-pending",
+                title: "Agent card",
+                text: "Agent card body",
+                pendingreview: true,
+                createdby: { kind: "agent", name: "prefs-auditor" },
+            });
+            expect(pending).not.toBeNull();
+            expect(pending!.pendingreview).toBe(true);
+            expect(isPendingCommonTextReview(pending!)).toBe(true);
+
+            // 缺字段 / 旧数据 = 正式卡（与后端读路径口径一致）
+            const formal = normalizeCommonTextItem({ id: "ct-formal", text: "formal body" });
+            expect(formal!.pendingreview).toBe(false);
+            expect(isPendingCommonTextReview(formal!)).toBe(false);
+        });
+
+        it("keeps pending cards visible so a human can approve them", () => {
+            const pending = makeItem({ id: "ct-pending", text: "agent draft", pendingreview: true });
+            const formal = makeItem({ id: "ct-formal", text: "formal" });
+            // 待批准卡不是墓碑：UI 必须看得到它才能给出批准入口
+            expect(isCommonTextTombstone(pending)).toBe(false);
+            expect(getLiveCommonTextItems([pending, formal]).map((item) => item.id)).toEqual([
+                "ct-pending",
+                "ct-formal",
+            ]);
         });
     });
 });

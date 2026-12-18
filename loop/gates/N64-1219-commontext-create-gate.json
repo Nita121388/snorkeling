@@ -1,0 +1,17 @@
+{
+  "g1": {
+    "at": "2026-12-18T22:04:27Z",
+    "by": "nita",
+    "verdict": "confirmed",
+    "prdHash": "3b6d79700d67"
+  },
+  "g2": {
+    "redProof": "loop/red/N64-1219-commontext-create.txt：改前① wsh data create 命令不存在② patch common_text.create unknown field③存储无审批态字段（grep 证据）；改后 pendingreview:true 端到端 + 236 tests 全绿",
+    "at": "2026-12-18T22:04:28Z"
+  },
+  "g5": {
+    "ok": true,
+    "executedAt": "2026-12-18T22:04:28Z",
+    "by": "self"
+  }
+}

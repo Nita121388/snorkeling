@@ -73,6 +73,12 @@ var dataApplyCmd = &cobra.Command{
 	RunE:  dataApplyRun,
 }
 
+var dataCreateCmd = &cobra.Command{
+	Use:   "create",
+	Short: "Create a Common Text card in the pending-review state (a human approves it in the UI)",
+	RunE:  dataCreateRun,
+}
+
 var dataBackupCmd = &cobra.Command{
 	Use:   "backup",
 	Short: "Manage Snorkeling data backups",
@@ -104,6 +110,12 @@ var dataBackupPrunePermanent bool
 var dataBackupPruneFormat string
 var dataImportAISubmit bool
 var dataImportAINew bool
+var dataCreateTitle string
+var dataCreateText string
+var dataCreateTextFile string
+var dataCreateTags string
+var dataCreateAgentName string
+var dataCreateFormat string
 
 func init() {
 	rootCmd.AddCommand(dataCmd)
@@ -114,6 +126,7 @@ func init() {
 	dataCmd.AddCommand(dataPromptCmd)
 	dataCmd.AddCommand(dataImportAICmd)
 	dataCmd.AddCommand(dataApplyCmd)
+	dataCmd.AddCommand(dataCreateCmd)
 	dataCmd.AddCommand(dataBackupCmd)
 	dataBackupCmd.AddCommand(dataBackupListCmd)
 	dataBackupCmd.AddCommand(dataBackupPruneCmd)
@@ -132,6 +145,12 @@ func init() {
 	dataBackupPruneCmd.Flags().StringVar(&dataBackupPruneFormat, "format", "json", "output format: json or summary")
 	dataImportAICmd.Flags().BoolVar(&dataImportAISubmit, "submit", false, "submit the prompt immediately after importing")
 	dataImportAICmd.Flags().BoolVar(&dataImportAINew, "new", false, "create a new AI chat before importing")
+	dataCreateCmd.Flags().StringVar(&dataCreateTitle, "title", "", "card title (defaults to the first line of the text)")
+	dataCreateCmd.Flags().StringVar(&dataCreateText, "text", "", "card body text (prefer --text-file for non-ASCII on Windows)")
+	dataCreateCmd.Flags().StringVar(&dataCreateTextFile, "text-file", "", "read the card body from a UTF-8 file, or '-' for stdin (recommended on Windows, where argv can corrupt non-ASCII text)")
+	dataCreateCmd.Flags().StringVar(&dataCreateTags, "tags", "", "comma-separated tags")
+	dataCreateCmd.Flags().StringVar(&dataCreateAgentName, "agent-name", "", "name shown on the card's creator badge (default: wsh)")
+	dataCreateCmd.Flags().StringVar(&dataCreateFormat, "format", "json", "output format: json or summary")
 }
 
 func dataExportRun(cmd *cobra.Command, args []string) error {
@@ -209,6 +228,59 @@ func dataApplyRun(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	return nil
+}
+
+// dataCreateRun is the agent-side Common Text creation entry (INBOX #18).
+//
+// The human-approval gate is the whole point: the card is always written in the
+// pending-review state, invisible to normal lists until a human approves it in
+// the UI. `wsh data apply` cannot flip the flag (common_text.update has no such
+// field), so an external agent can never mint a formal card.
+func dataCreateRun(cmd *cobra.Command, args []string) error {
+	if dataCreateTextFile == "" && strings.TrimSpace(dataCreateText) == "" {
+		return fmt.Errorf("E_USAGE: --text or --text-file is required")
+	}
+	if dataCreateTextFile != "" && strings.TrimSpace(dataCreateText) != "" {
+		return fmt.Errorf("E_USAGE: --text and --text-file are mutually exclusive")
+	}
+	var text string
+	var err error
+	if dataCreateTextFile != "" {
+		text, err = readTextPayloadFile(dataCreateTextFile)
+	} else {
+		text = dataCreateText
+	}
+	if err != nil {
+		return err
+	}
+	if err := agentdata.EnsureCommonTextRuntime(); err != nil {
+		return err
+	}
+	var tags []string
+	if strings.TrimSpace(dataCreateTags) != "" {
+		tags = strings.Split(dataCreateTags, ",")
+	}
+	item, err := commontextstore.CreatePending(context.Background(), commontextstore.CreatePendingRequest{
+		Title:     dataCreateTitle,
+		Text:      text,
+		Tags:      tags,
+		AgentName: dataCreateAgentName,
+	})
+	if err != nil {
+		return err
+	}
+	payload := map[string]any{
+		"item":           item,
+		"pendingReview":  true,
+		"approvalNotice": "card created in pending-review state: a human must approve it in the Common Text UI (CommonText 列表内批准) before it becomes a formal card",
+	}
+	return writeFormatted(dataCreateFormat, payload, func() string {
+		var builder strings.Builder
+		fmt.Fprintf(&builder, "data create: pending-review common text created\n")
+		fmt.Fprintf(&builder, "- id %s title %s tags %d\n", item.Id, item.Title, len(item.Tags))
+		fmt.Fprintf(&builder, "- pending approval: true (approve it in the Common Text UI)\n")
+		return builder.String()
+	})
 }
 
 func dataBackupListRun(cmd *cobra.Command, args []string) error {
@@ -387,7 +459,9 @@ func buildDataExport(ctx context.Context, domain string) (map[string]any, error)
 		if err := agentdata.EnsureCommonTextRuntime(); err != nil {
 			return nil, err
 		}
-		items, err := commontextstore.List(ctx, commontextstore.ListOptions{})
+		// IncludePending: an export must not silently drop cards that are only
+		// waiting for approval — they are user data too.
+		items, err := commontextstore.List(ctx, commontextstore.ListOptions{IncludePending: true})
 		if err != nil {
 			return nil, err
 		}

@@ -195,6 +195,12 @@ type CommonTextItemType struct {
 	// other machine would resurrect the item.
 	DeletedAt float64 `json:"deletedat,omitempty"`
 
+	// PendingReview marks a card created by an external agent via `wsh data create`
+	// that a human has not approved yet. It is the human-approval gate (INBOX #18):
+	// the agent patch schema (common_text.update) cannot touch this field, so only
+	// the UI (the user's own renderer session) can approve a card by clearing it.
+	PendingReview bool `json:"pendingreview,omitempty"`
+
 	// Sync watermark projection. Read-only: filled by the store from db_common_text_sync on
 	// every read and dropped on every write (normalizeCommonTextItem rebuilds the struct field
 	// by field), because a renderer's stale copy must never be able to write a watermark.
