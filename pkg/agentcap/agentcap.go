@@ -51,6 +51,10 @@ Supported Operations
 - session_prop.update: set custom session properties (map of key -> {type, value}).
   Built-in keys (note/tags/starred/title_source/created_at/updated_at) are refused;
   values whose source is "user" are skipped unless "force": true.
+- common_text.create: create a Common Text card through the human-approval gate. Use the CLI
+  shortcut: wsh data create --title "..." --text "..." (or --text-file <path|-> for non-ASCII
+  text on Windows). New cards start in pending-review state and are hidden until a human
+  approves them in the Common Text UI; the patch surface cannot set or clear that flag.
 - common_text.update: update Common Text title, text/content, and/or tags.
 - tag.rename: rename a tag in sessions, common_text, or all.
 
