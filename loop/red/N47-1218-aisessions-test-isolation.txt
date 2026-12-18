@@ -1,0 +1,126 @@
+N47-1218-aisessions-test-isolation.txt
+工作接力第 47 轮 — pkg/aisessions 测试隔离缺陷（默认路径测试碰真实 3.7GB 库）红证
+采集时间 2026-12-18 08:44–08:58（本机，基线 e61175e56，改前/改后同机实测）
+========================================================================
+
+一、为什么不用真实库 mtime 直接做归因（环境事实）
+------------------------------------------------------------------------
+本机 Snorkeling app 正在运行（5 个 Snorkeling.exe 进程），运行中的 app 持续
+触碰真实库 ~/.snorkeling/ai-sessions/index-v2.sqlite。空闲期观测（未跑任何测试）：
+  08:39:16  1797554236  3728519168
+  08:40:01  1797554396  3728519168
+  08:40:47  1797554443  3728519168
+  08:41:32  1797554486  3728519168
+=> mtime 每 45–90s 前进一次（app 自身），size 恒定 3728519168。
+结论：真实库 mtime 快照无法区分「app 触碰」与「测试触碰」。改用
+【诱饵 home 子进程法】：把 HOME/USERPROFILE 指向 tmp 诱饵目录，诱饵
+  <decoy>/.snorkeling/ai-sessions/
+即默认库路径（paths.go: DefaultSQLiteIndexPath = Dir(DefaultIndexPath)/index-v2.sqlite，
+DefaultIndexPath 无 env 时 = $HOME/.snorkeling/ai-sessions/index.json）。
+改前跑测试 → 诱饵库被创建/写入 = 同一代码路径在开发机上打开的就是真实 3.7GB 库。
+确定性、可机器判定，且不依赖 app 触碰节拍。
+
+二、改前（无 TestMain）实测 —— 红
+------------------------------------------------------------------------
+环境：WAVETERM_AI_SESSIONS_* 未设（实测 env 无残留），HOME/USERPROFILE=诱饵。
+命令均套 . ./scripts/use-local-env.ps1 -Quiet（go 不在 cmd PATH）。
+
+[红 1] 对照组（诱饵机制本身干净）：
+  go test ./pkg/aisessions/ -count=1 -run TestNothingZZZ
+  ok github.com/wavetermdev/waveterm/pkg/aisessions 5.685s [no tests to run]
+  诱饵目录：空（total 0）→ 无测试时不产生触碰。
+
+[红 2] 归因（第 46 轮肇事用例）：
+  go test ./pkg/aisessions/ -count=1 -run 'TestAnnotationAssistEventStates|TestAnnotationAssistCancel' -v
+  === RUN   TestAnnotationAssistEventStates
+  --- PASS: TestAnnotationAssistEventStates (0.08s)
+  === RUN   TestAnnotationAssistCancel
+  --- PASS: TestAnnotationAssistCancel (0.02s)
+  PASS
+  ok github.com/wavetermdev/waveterm/pkg/aisessions 6.189s
+  诱饵目录：出现 .snorkeling/ai-sessions/index-v2.sqlite（159744 字节）
+  sqlite 内容（ai_audit_log 2 行，逐字节对应两个用例的 session_key）：
+    count(*)=2
+    k1|annotation-timeline|done
+    k2|annotation-timeline|queued
+  路径链：startAnnotationAssist → annotation_assist_jobs.go:143 beginAssistAudit
+    → NewManager("", nil) → DefaultIndexPath/DefaultMetaPath/DefaultSQLiteIndexPath
+    → AuditBegin 打开并写入（finishAssistAudit 同款，:163）。
+  开发机上同一路径 = 真实 3.7GB 库 → 第 46 轮 prove 首跑在真库执行 v4→v5 迁移。
+  注：诱饵干净库上 TestAnnotationAssistEventStates 0.08s 即绿；第 46 轮 5s 固定
+  超时假红的根因是真库竞争（app 持续写入 + 迁移重建），隔离后不再复现。
+
+[红 3] 全包（pkg/aisessions 全部用例）：
+  go test ./pkg/aisessions/ -count=1
+  ok github.com/wavetermdev/waveterm/pkg/aisessions 27.288s
+  诱饵目录：index-v2.sqlite（159744 字节）——与归因用例同源（audit 表 k1/k2）。
+  全包其余 48 个测试文件均显式 t.TempDir / t.Setenv，不触默认路径。
+
+[红 4] 同族第二处 —— pkg/service/aisessionsservice（此前未被记录）：
+  go test ./pkg/service/aisessionsservice/ -count=1
+  ok github.com/wavetermdev/waveterm/pkg/service/aisessionsservice 15.340s
+  诱饵目录：
+    .snorkeling/ai-sessions/index-v2.sqlite（212992 字节，schema 建表）
+    .snorkeling/ai-sessions/origins/dump-1b01878b0bae-index-v2.sqlite（155648）
+    .snorkeling/ai-sessions/origins/dump-1be4d045568b-index-v2.sqlite
+    .snorkeling/ai-sessions/origins/dump-1e8f91093047-index-v2.sqlite
+    .snorkeling/ai-sessions/origins/dump-7d47b2a57529-index-v2.sqlite
+    .snorkeling/ai-sessions/origins/dump-9faca12823cf-index-v2.sqlite
+  路径链（product code，非测试夹具）：
+    aisessionsservice.go:645 newLocalManager() = NewManagerWithOptions(ManagerOptions{})（零显式路径）
+    → 服务端 List/Origins/Stat/Detail 等经 managerForIdentifier → newLocalManager()
+    → 默认库 $HOME/.snorkeling/ai-sessions/index-v2.sqlite；
+    origin.go:84 originIndexPath → Dir(DefaultIndexPath())/origins/<origin>-index-v2.sqlite
+    → 每个 env 外部 origin 在真实 home origins/ 下落一个 155KB sqlite。
+  触发入口：origin_service_test.go（TestManagerForOrigin_LocalDefault /
+    TestOrigins_* / TestListAllOrigins_* / TestDetail_* / TestStat_ExternalOriginById
+    等，仅 t.Setenv EXTRA_ROOTS 不设 WAVETERM_AI_SESSIONS_*）、generation_test.go 等
+    走 svc 方法的用例组。全包 27 个 _test.go 中 9 个未设 WAVETERM_AI_SESSIONS_*。
+  开发机上同一路径 = 真实 home origins/ 目录被写入 dump sqlite。
+
+三、改后（TestMain 隔离 + 子进程契约）实测 —— 绿
+------------------------------------------------------------------------
+改动文件：
+  pkg/aisessions/main_test.go            （新增：TestMain + 诱饵 home 子进程契约）
+  pkg/service/aisessionsservice/main_test.go（新增：TestMain + 同款子进程契约）
+
+[绿 1] 端到端诱饵对照（无 TestMain 时同命令必写诱饵）：
+  HOME/USERPROFILE=新诱饵 + go test ./pkg/aisessions/ -count=1
+    -run 'TestAnnotationAssistEventStates|TestAnnotationAssistCancel'
+  ok ... 11.551s；诱饵目录 total 0（零触碰）
+  HOME/USERPROFILE=新诱饵 + go test ./pkg/service/aisessionsservice/ -count=1
+    -run 'TestManagerForOrigin_LocalDefault|TestOrigins_CountsWhenRequested'
+  ok ... 6.417s；诱饵目录 total 0（零触碰）
+
+[绿 2] 新契约（子进程诱饵法，包内固化）：
+  go test ./pkg/aisessions/ -count=1 -run TestIsolationContract -v
+    --- PASS: TestIsolationContract_DefaultPathEntryNeverTouchesHomeLibrary (0.17s)
+    ok ... 11.509s
+  go test ./pkg/service/aisessionsservice/ -count=1 -run TestIsolationContract -v
+    --- PASS: TestIsolationContract_LocalManagerNeverTouchesHomeLibrary (0.23s)
+    ok ... 6.416s
+
+[绿 3] 契约红方向灵敏度（临时禁用 TestMain 的 setIsolationEnv 调用后跑契约）：
+  --- FAIL: TestIsolationContract_DefaultPathEntryNeverTouchesHomeLibrary (0.01s)
+      main_test.go:129: manager resolved a home-library path:
+      "E:\code\snorkeling\.cache\tmp\TestIsolationContract_DefaultPathEntryNeverTouchesHomeLibrary1141879128\001\.snorkeling\ai-sessions\index-v2.sqlite"
+  FAIL github.com/wavetermdev/waveterm/pkg/aisessions 5.942s
+  （突变已还原，setIsolationEnv(dir) 在位）
+
+[绿 4] 判据（plain 跑，无环境变量前置）：
+  go test ./pkg/aisessions/ -count=1                 → ok 48.511s
+  go test ./pkg/aisessions/ -count=3                 → ok 144.182s
+  go test ./pkg/service/aisessionsservice/ -count=1  → ok 80.839s
+  go vet ./pkg/aisessions/ ./pkg/service/aisessionsservice/ → 0 行
+
+四、真实库快照（只读观测；归因以第二节诱饵法为准）
+------------------------------------------------------------------------
+改前(08:45)与判据运行前后 ~/.snorkeling/ai-sessions/index-v2.sqlite：
+  08:50:21  1797555021  3728519168  (count=1 前)
+  08:53:25  1797555189  3728519168  (count=1 后)
+  08:53:25  1797555189  3728519168  (count=3 前)
+  08:56:09  1797555259  3728519168  (count=3 后)
+  08:56:09  1797555189→1797555259（同上） (service count=1 前)
+  08:57:57  1797555467  3728519168  (service count=1 后)
+  size 全程恒定 3728519168；mtime 前进节拍与空闲期 app 自身节拍一致（45–90s/次），
+  「测试额外触碰」的判定由第二节诱饵法 + 第 3 节绿 1/绿 2 承担。

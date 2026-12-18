@@ -710,3 +710,12 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **执行模式**：async worker 执行（中段发回 supervisor 决策：真库维持现状/判据改隔离环境/副本演练照做），主链路决策+复核+落账+提交。
 - **commit**：见 git log。
 - **下轮线索**：① pkg/aisessions 测试隔离缺陷单开一轮（TestMain 设 WAVETERM_AI_SESSIONS_* 或夹具化）；② VACUUM 维护窗口待 nita（终态 freelist ~589MB）；③ w3-2b（搜索流式）/c（sidecar）/d（SaveMessages 增量）三包待排。
+
+## 第 47 轮 · 2026-12-18（早）
+
+- **选中项**：第 46 轮头号线索——aisessions 两包测试默认路径隔离（loop `N47-1218-aisessions-test-isolation`，prove 2/2）。TestMain 重定向 WAVETERM_AI_SESSIONS_* + 诱饵 home 零触碰契约；普查发现 service 包同族第二处（newLocalManager 默认库 + origins dump）。
+- **理由**：第 46 轮 prove 在真实 3.7GB 库误执行迁移事件的根因；N44/N45 测试碰生产数据族第三例；诱饵 home 子进程法提供确定性红证（真实库 mtime 被 app 持续推进无法直接归因）。
+- **改动文件**：pkg/aisessions/main_test.go、pkg/service/aisessionsservice/main_test.go（均新增）、loop/red/N47-1218-...txt。
+- **验证数字**：红证（改前诱饵 159744B 库+audit 2 行 / service 诱饵 212992B+dump×5 → 改后 total 0）；prove 2/2（plain count=1 ok 50.4s / vet 0 行）；手跑 service 3 绿 + worker count=3 ok 144.2s；既有 flaky TestLiveSessionStateCurrentModel 4/20 定性记录（与本轮无关）。
+- **commit**：见 git log。
+- **下轮线索**：① TestLiveSessionStateCurrentModel flaky（10s 预算 vs 8s 同步扫描真实目录）；② HOME 级隔离轮（DefaultProviders 仍扫真实 claude/codex）；③ VACUUM 窗口 + w3-2b/c/d 待排。

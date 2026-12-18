@@ -1,0 +1,11 @@
+{
+  "g2": {
+    "redProof": "loop/red/N47-1218-aisessions-test-isolation.txt：诱饵 home 子进程法——改前仅跑 TestAnnotationAssistEventStates|Cancel 即创建诱饵 index-v2.sqlite（159744B）含 audit 2 行；service 全跑创建 212992B 主库 + origins/dump-*.sqlite×5；改后诱饵目录 total 0；真实库 mtime/size 快照零触碰",
+    "at": "2026-12-18T01:28:24Z"
+  },
+  "g5": {
+    "ok": true,
+    "executedAt": "2026-12-18T01:28:25Z",
+    "by": "self"
+  }
+}
