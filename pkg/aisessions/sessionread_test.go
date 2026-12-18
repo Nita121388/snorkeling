@@ -607,7 +607,8 @@ func TestUserRowsSQLFilterMatchesTrimSpace(t *testing.T) {
 	}
 }
 
-// 步骤 1 判据：新索引随建表块一起创建（只加索引，不改表结构）。
+// 步骤 1 判据（W3-2 阶段 A 后形态）：建库时只建 user 部分索引，不再建与
+// PK 自动索引重复的 session 全量索引；索引列序保持 (session_key, role, seq)。
 func TestSessionMessagesUserIndexExists(t *testing.T) {
 	dir := t.TempDir()
 	idx, err := OpenSQLiteIndex(filepath.Join(dir, "idx.sqlite"), filepath.Join(dir, "meta.json"))
@@ -623,10 +624,13 @@ func TestSessionMessagesUserIndexExists(t *testing.T) {
 	for _, name := range names {
 		found[name] = true
 	}
-	for _, want := range []string{"idx_ai_session_messages_session", "idx_ai_session_messages_user"} {
+	for _, want := range []string{"idx_ai_session_messages_user"} {
 		if !found[want] {
 			t.Fatalf("index %q missing, have %v", want, names)
 		}
+	}
+	if found["idx_ai_session_messages_session"] {
+		t.Fatal("idx_ai_session_messages_session must not exist: it duplicates the (session_key, seq) PK autoindex")
 	}
 	// 索引列顺序必须是 (session_key, role, seq)：角色过滤在前、游标在后。
 	var columns []struct {

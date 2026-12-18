@@ -1,0 +1,96 @@
+# N-1127-perf-w3-2-index-rework 阶段 A 红证（2026-12-17）
+# 基线：origin/main cdcdbeeeb（开工前 git fetch origin main 确认未被并发推进）
+# 依据：.trellis/tasks/11-25-aisessions-index-perf-plan/phase-a-execution-plan.md §2/§6
+# 命令（Windows 本机 go1.25.6，仓库根，go 不在 PATH）：
+#   powershell -NoProfile -ExecutionPolicy Bypass -Command ". .\scripts\use-local-env.ps1 -Quiet; go test ./pkg/aisessions/ -run 'TestW32' -count=1 -v"
+# 状态：产品代码零改动，仅新增契约文件 pkg/aisessions/w3_2_index_test.go
+
+## 改前真实输出（3 例契约红 + 3 例查询计划红）
+
+=== RUN   TestW32FreshDatabaseMessageIndexShape
+    w3_2_index_test.go:96: idx_ai_session_messages_session must not exist: it duplicates the (session_key, seq) PK autoindex
+--- FAIL: TestW32FreshDatabaseMessageIndexShape (0.04s)
+=== RUN   TestW32OldDatabaseMigratesMessageIndexes
+    w3_2_index_test.go:160: idx_ai_session_messages_session must not exist: it duplicates the (session_key, seq) PK autoindex
+--- FAIL: TestW32OldDatabaseMigratesMessageIndexes (0.04s)
+=== RUN   TestW32ConsumerQueryPlans
+=== RUN   TestW32ConsumerQueryPlans/count_user_messages
+=== RUN   TestW32ConsumerQueryPlans/user_rows_page
+=== RUN   TestW32ConsumerQueryPlans/user_outline_rows
+=== RUN   TestW32ConsumerQueryPlans/turn_starts
+    w3_2_index_test.go:321: plan must use sqlite_autoindex_ai_session_messages_1, got CO-ROUTINE (subquery-1) | CO-ROUTINE (subquery-3) | SEARCH ai_session_messages USING INDEX idx_ai_session_messages_session (session_key=?) | SCAN (subquery-3) | SCAN (subquery-1) | USE TEMP B-TREE FOR ORDER BY
+=== RUN   TestW32ConsumerQueryPlans/iterate_turn_messages
+    w3_2_index_test.go:321: plan must use sqlite_autoindex_ai_session_messages_1, got SEARCH ai_session_messages USING INDEX idx_ai_session_messages_session (session_key=? AND seq>? AND seq<?)
+=== RUN   TestW32ConsumerQueryPlans/count_messages
+    w3_2_index_test.go:321: plan must use sqlite_autoindex_ai_session_messages_1, got SEARCH ai_session_messages USING COVERING INDEX idx_ai_session_messages_session (session_key=?)
+--- FAIL: TestW32ConsumerQueryPlans (0.03s)
+    --- PASS: TestW32ConsumerQueryPlans/count_user_messages (0.00s)
+    --- PASS: TestW32ConsumerQueryPlans/user_rows_page (0.00s)
+    --- PASS: TestW32ConsumerQueryPlans/user_outline_rows (0.00s)
+    --- FAIL: TestW32ConsumerQueryPlans/turn_starts (0.00s)
+    --- FAIL: TestW32ConsumerQueryPlans/iterate_turn_messages (0.00s)
+    --- FAIL: TestW32ConsumerQueryPlans/count_messages (0.00s)
+=== RUN   TestW32MigratedDatabaseKeepsUserIndexPlan
+--- PASS: TestW32MigratedDatabaseKeepsUserIndexPlan (0.04s)
+FAIL
+FAIL	github.com/wavetermdev/waveterm/pkg/aisessions	3.511s
+
+## 定性
+
+1) 契约红（确定性）：
+   - 建表 DDL 仍写 `idx_ai_session_messages_session`（与消息表 PK 自动索引 `sqlite_autoindex_ai_session_messages_1`
+     列序逐字节重复），`idx_ai_session_messages_user` 仍是全角色索引（partial=0）→ 两条结构断言红。
+   - 存量库无迁移：旧形态 fixture（两条全量索引 + schema_version=4）重开后仍是旧形态 → 迁移断言红。
+
+2) 查询计划红（这正是阶段 A 的 parity 论证素材，非产品缺陷）：
+   - 改前 seq 顺序读 / COUNT(*) / turn 窗口扫描全部落在**待删重复索引** `idx_ai_session_messages_session`
+     （`SEARCH ... USING INDEX` 与 `USING COVERING INDEX` 两种扫描形态）。
+   - 该索引与 PK 自动索引同列同序，删除后同一查询由 `sqlite_autoindex_ai_session_messages_1` 承担，
+     扫描形态等价、扫描量不变 —— 契约把「必须落自动索引」写成可判定断言，改后即绿。
+
+3) 改前即绿的 4 例是「保持」类断言，不是假绿：
+   - 3 个 user 查询子例改前走全角色索引 `idx_ai_session_messages_user (session_key, role, seq)`，
+     改后同名部分索引 `... WHERE role = 'user'` 承载同一查询 → 索引名不变，parity 直接可验。
+   - TestW32MigratedDatabaseKeepsUserIndexPlan 断言的是「迁移后 user 计数仍走该索引」，改前库本就如此。
+
+## 附：第一跑的两处测试侧自伤（不是产品行为，已在契约内修正）
+- rewind 夹具用无条件 `CREATE INDEX`：改前库里重复索引已存在 → `index ... already exists`，改 `IF NOT EXISTS`。
+- EXPLAIN QUERY PLAN 是 4 列（id, parent, notused, detail），sqlx StructScan 单列映射报
+  `missing destination name id`，改按位扫描第 4 列。
+
+## 附：真实库被 prove 意外触发迁移 + 旧版 app 共存乒乓（实测佐证 plan §5）
+
+1) 机制：pkg/aisessions 无 TestMain；TestAnnotationAssistEventStates 等用例经
+   NewManager("", nil) → beginAssistAudit → DefaultSQLiteIndexPath() 打开真实库
+   C:\Users\chemclin\.snorkeling\ai-sessions\index-v2.sqlite（先于本轮就存在的测试隔离缺陷）。
+   本轮 prove `go test ./pkg/aisessions/ -count=1`（120s）在该库上执行了新迁移。
+2) 机器上 13:43 起常驻安装版 Snorkeling app（旧二进制，D:\Apps\Snorkeling-win32-x64-0.14.6-beta.0...）：
+   它按旧 DDL `CREATE INDEX IF NOT EXISTS idx_ai_session_messages_session` 把重复索引重建回来，
+   并把 schema_version 重置回 '4' —— plan §5「旧版本共存」预言实测成立。
+3) 事件后真库实测（只读）：schema_version='4'、autoindex 309.9MB、app 重建的 session 索引 278.7MB、
+   user 部分索引 14.6MB（新形态已落库）、freelist 310MB、行数据未动。
+   决策（主链路）：维持现状不干预；新二进制上线后 version 4<5 再迁移一次即终态，库自愈。
+4) 竞争后果：app 运行期间 plain 全量测试会触发「真库迁移 ↔ app 重建索引」4↔5 乒乓，
+   TestAnnotationAssistEventStates 的 5s 固定超时必红（实测两次：job never completed /
+   context deadline exceeded@96s），定性=真库竞争（同 N45 固定超时族），非产品缺陷。
+   prove 改为环境隔离跑（WAVETERM_AI_SESSIONS_SQLITE_INDEX/META 指向 tmp 临时库）后稳定全绿。
+
+## 附：真实库副本演练（plan §6 判据 4 实测数字）
+
+副本：python sqlite3 backup API 在线快照（只读源库），112.5s，3,728,519,168 B（3.47 GiB，page_size 4096）。
+为忠实重演最坏形态，先在副本上把 user 索引恢复成全量版（288.58MB，71.9s），保留重复 session 索引。
+
+迁移执行：tmp 下 Go 程序调真实 `aisessions.OpenSQLiteIndex`（meta 指向不存在路径，排除 meta 迁移干扰）
+  → open+migrate = **44.6876562s**（plan §5 预估 30s~2min 之内），schema_version 4 → 5。
+
+| 指标 | 迁移前 | 迁移后 | 变化 |
+|---|---|---|---|
+| idx_ai_session_messages_session | 278.66 MB / 71338 页 | **0 行（已删除）** | -278.66 MB |
+| idx_ai_session_messages_user | 288.58 MB / 73877 页（全量） | **14.54 MB / 3723 页（部分，WHERE role='user'）** | **-95.0%** |
+| sqlite_autoindex_ai_session_messages_1 | 309.89 MB | 309.89 MB | 不变（承接全部 seq 顺序读） |
+| freelist | 9211 页 / 36.0 MB | 150703 页 / **588.7 MB** | **+141,492 页 = +564.9 MB**（≈plan 预估 600MB 量级） |
+| 文件大小 / page_count | 910283 页 / 3.47 GiB | 910283 页 / 3.47 GiB | 不变（无 VACUUM，符合红线） |
+| ai_session_messages 行数 | 1,302,261 | 1,302,261 | 行数据零触碰 |
+| role='user' 行数 | 68,729 | 68,729 | 部分索引覆盖集 = 5.3% 行 |
+
+副本演练完成后已删除（E 盘仅余 15G，不保留 3.7GB 副本）。

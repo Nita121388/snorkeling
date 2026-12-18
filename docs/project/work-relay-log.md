@@ -698,3 +698,15 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
   1. 全仓 go test 的 Windows 环境性红至此清零——可评估给 CI 补 Windows Go 单测步骤（目前 Go unit tests 只在 Linux 跑，本次修复的价值只在本地；需要先看 workflow 结构与 runner 成本）。
   2. W3-2 索引整改阶段 A 计划已核证（`.trellis/tasks/11-25-aisessions-index-perf-plan/phase-a-execution-plan.md`），nita 已同意方向，待开工轮。
   3. 引擎仓 `queue morning` 发版阻断误报（8 vs 2）+ L-0004 + set-origin 动词仍在 `Primary/projects/loop` 不在本 relay 范围。
+
+## 第 46 轮 · 2026-12-17（晚）
+
+- **选中项**：W3-2 索引整改阶段 A（loop `N-1127-perf-w3-2-index-rework`，prove 2/2 判据绿）。删 `idx_ai_session_messages_session`（与 PK 自动索引逐字节重复）+ user 索引改 `WHERE role='user'` 部分索引；schema_version 4→5 挂 init() 幂等迁移；契约 5 条。
+- **理由**：nita 批准方向 + plan 已核证（phase-a-execution-plan.md）；实测数字：重复 278.66/309MB + user 288.58→14.54MB (-95%)；数据风险≈0；一次启动迁移 44.7s（副本演练）。
+- **类型**：后端索引优化（bug P1）。
+- **改动文件**：pkg/aisessions/sqlite_index.go、sqlite_read.go（仅注释）、sessionread_test.go（断言同步）、w3_2_index_test.go（新契约 5 条）、loop/red/N-1127-...phase-a.txt。
+- **验证数字**：红证改前 3 契约红+3 计划红；prove 2/2（隔离环境 aisessions count=1 ok / vet 0 行）；手跑 count=3 ok 122.3s、消费面 58 例 ok 82.0s；副本演练 3.47GiB→迁移 44.69s、freelist +564.9MB、130 万行零触碰；detect-changes 聚合 medium（混入并发 agent 改动）。
+- **重大发现**：pkg/aisessions 无 TestMain，测试默认路径打开真实 3.7GB 库（本轮 prove 首跑在真库执行了迁移；运行中旧版 app 重建索引+重置 v4——plan §5 旧版共存预言实测成立；混合态自愈，不手动干预）。
+- **执行模式**：async worker 执行（中段发回 supervisor 决策：真库维持现状/判据改隔离环境/副本演练照做），主链路决策+复核+落账+提交。
+- **commit**：见 git log。
+- **下轮线索**：① pkg/aisessions 测试隔离缺陷单开一轮（TestMain 设 WAVETERM_AI_SESSIONS_* 或夹具化）；② VACUUM 维护窗口待 nita（终态 freelist ~589MB）；③ w3-2b（搜索流式）/c（sidecar）/d（SaveMessages 增量）三包待排。

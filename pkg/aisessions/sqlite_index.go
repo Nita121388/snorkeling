@@ -24,7 +24,7 @@ import (
 )
 
 const (
-	sqliteIndexSchemaVersion = "4"
+	sqliteIndexSchemaVersion = "5"
 	summaryParserVersionKey  = "summary_parser_version"
 	summaryParserVersion     = "3"
 )
@@ -295,11 +295,14 @@ func (idx *SQLiteIndex) init(ctx context.Context, existedBeforeOpen bool) error 
 		)`,
 		`CREATE INDEX IF NOT EXISTS idx_ai_sessions_source_id ON ai_sessions(source, id)`,
 		`CREATE INDEX IF NOT EXISTS idx_ai_sessions_updated ON ai_sessions(updated_at)`,
-		`CREATE INDEX IF NOT EXISTS idx_ai_session_messages_session ON ai_session_messages(session_key, seq)`,
-		// (session_key, role, seq) serves the progressive read entry points:
-		// user-outline pagination, user-message counting and turn-start discovery.
-		// Additive only — the table shape is untouched.
-		`CREATE INDEX IF NOT EXISTS idx_ai_session_messages_user ON ai_session_messages(session_key, role, seq)`,
+		// (session_key, role, seq) WHERE role = 'user' serves the progressive read
+		// entry points: user-outline pagination and user-message counting. Partial
+		// on 'user' only — every consumer filters role = 'user' (sqlite_read.go), and
+		// the seq-ordered reads are covered by the table's PK autoindex
+		// (session_key, seq), so a full-role index is pure duplication
+		// (W3-2 phase A; ~295MB full index shrank to ~14MB partial on the
+		// 2026-12 baseline library).
+		`CREATE INDEX IF NOT EXISTS idx_ai_session_messages_user ON ai_session_messages(session_key, role, seq) WHERE role = 'user'`,
 		`CREATE INDEX IF NOT EXISTS idx_ai_session_tags_tag ON ai_session_tags(tag)`,
 		// Composite indexes for ListWithDistribution / Search hot paths
 		`CREATE INDEX IF NOT EXISTS idx_ai_sessions_list ON ai_sessions(missing, source, updated_at DESC, project_path)`,
@@ -376,6 +379,9 @@ func (idx *SQLiteIndex) init(ctx context.Context, existedBeforeOpen bool) error 
 		return err
 	}
 	if err := idx.migrateThinkingMessageCache(ctx, existingSchemaVersion); err != nil {
+		return err
+	}
+	if err := idx.migrateMessageIndexes(ctx, existingSchemaVersion); err != nil {
 		return err
 	}
 	if err := idx.MigrateMetaJSON(ctx); err != nil {
@@ -657,6 +663,36 @@ func (idx *SQLiteIndex) migrateThinkingMessageCache(ctx context.Context, existin
 	}
 	_, err = idx.db.ExecContext(ctx, `UPDATE ai_files SET message_indexed = 0`)
 	return err
+}
+
+// migrateMessageIndexes (schema v5, W3-2 phase A) drops the two full-table
+// message indexes older binaries write and recreates the user index in its
+// partial form. idx_ai_session_messages_session duplicated the message table's
+// PK autoindex (session_key, seq) column-for-column; the full-role user index
+// shrank to a role='user' partial index (~295MB to ~14MB on the 2026-12
+// baseline library). DROP INDEX moves the freed pages to the freelist — the
+// file only shrinks in a maintenance-window VACUUM, which never runs in any
+// startup path. Idempotent: the schema_version guard plus IF EXISTS / IF NOT
+// EXISTS; a mid-migration crash leaves the old indexes in place and the next
+// open retries (indexes are rebuildable, no message row is touched).
+func (idx *SQLiteIndex) migrateMessageIndexes(ctx context.Context, existingSchemaVersion string) error {
+	version, err := strconv.Atoi(strings.TrimSpace(existingSchemaVersion))
+	if err != nil {
+		version = 0
+	}
+	if version >= 5 {
+		return nil
+	}
+	for _, stmt := range []string{
+		`DROP INDEX IF EXISTS idx_ai_session_messages_session`,
+		`DROP INDEX IF EXISTS idx_ai_session_messages_user`,
+		`CREATE INDEX IF NOT EXISTS idx_ai_session_messages_user ON ai_session_messages(session_key, role, seq) WHERE role = 'user'`,
+	} {
+		if _, err := idx.db.ExecContext(ctx, stmt); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (idx *SQLiteIndex) migrateSessionTags(ctx context.Context, existingSchemaVersion string) (bool, error) {

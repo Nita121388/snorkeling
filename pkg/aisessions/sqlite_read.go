@@ -63,7 +63,8 @@ func (idx *SQLiteIndex) CountUserMessages(ctx context.Context, key string) (int,
 }
 
 // CountMessages counts the indexed messages of one session (index-only walk of
-// idx_ai_session_messages_session, no text materialisation).
+// the message table's PK autoindex on (session_key, seq), no text
+// materialisation).
 func (idx *SQLiteIndex) CountMessages(ctx context.Context, key string) (int, error) {
 	var count int
 	err := idx.db.GetContext(ctx, &count, `SELECT COUNT(*) FROM ai_session_messages WHERE session_key = ?`, key)
