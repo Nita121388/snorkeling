@@ -791,6 +791,15 @@ type SessionLiveRecord struct {
 	// RunId is set when this session is owned by a headless agentrun run
 	// (Pack 3); empty for plain GUI chats.
 	RunId string `json:"runid,omitempty"`
+	// CreatedAt/UpdatedAt are the index row's ai_sessions.created_at/
+	// updated_at instants (epoch milliseconds) rendered as ISO 8601 with
+	// timezone (N56-1218, INBOX #17+#20): `session list/get --json` consumers
+	// get a sortable, human-readable timestamp without a sqlite join. The
+	// epoch-millisecond values stay authoritative in the index DB, and the
+	// existing epoch fields (issue.updatedat, chat.lastusedat, ...) are
+	// unchanged. Empty when the underlying instant is unknown.
+	CreatedAt string `json:"createdAt,omitempty"`
+	UpdatedAt string `json:"updatedAt,omitempty"`
 }
 
 type SessionLiveResult struct {

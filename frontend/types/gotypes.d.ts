@@ -4136,6 +4136,8 @@ declare global {
         card: SessionLiveCard;
         warnings?: string[];
         runid?: string;
+        createdAt?: string;
+        updatedAt?: string;
     };
 
     // wshrpc.SessionLiveRequest
@@ -4459,6 +4461,7 @@ declare global {
         notifyfailures: number;
         throttled?: boolean;
         lastdeliveredat?: number;
+        lasteid?: number;
         lasterror?: string;
     };
 

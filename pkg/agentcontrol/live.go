@@ -372,6 +372,10 @@ func applySummary(rec *wshrpc.SessionLiveRecord, summary aisessions.SessionSumma
 	rec.SessionKey = summary.Key
 	rec.Title = summary.Title
 	rec.TitleSource = summary.TitleSource
+	// ai_sessions.created_at/updated_at 是 epoch 毫秒；对外输出 ISO 8601 带
+	// 时区（N56-1218，INBOX #17+#20），索引库内存储口径不变。
+	rec.CreatedAt = isoTimestampFromMillis(summary.CreatedAt)
+	rec.UpdatedAt = isoTimestampFromMillis(summary.UpdatedAt)
 	if rec.Provider == "" {
 		rec.Provider = summary.Source
 	}
@@ -401,6 +405,15 @@ func applySummary(rec *wshrpc.SessionLiveRecord, summary aisessions.SessionSumma
 		}
 	}
 	rec.Card = card
+}
+
+// isoTimestampFromMillis 把索引库的 epoch 毫秒时间戳渲染成 ISO 8601 带时
+// 区（RFC 3339，本地时区），未知（<=0）返回空。
+func isoTimestampFromMillis(ms int64) string {
+	if ms <= 0 {
+		return ""
+	}
+	return time.UnixMilli(ms).Format(time.RFC3339)
 }
 
 func dedupeRecords(records []wshrpc.SessionLiveRecord) []wshrpc.SessionLiveRecord {

@@ -1,0 +1,56 @@
+# N56-1218 session 时间戳口径统一（#17+#20）改前红证
+# 日期: 2026-12-19  基线 HEAD: 68015a591 (工作树含本包未提交红测)
+# 命令: powershell -NoProfile -ExecutionPolicy Bypass -Command ". .\scripts\use-local-env.ps1 -Quiet; go test <pkg> -run <regex> -count=1"
+
+=== 1) pkg/aisessions 查询双轨契约（改前：ISO/epoch 前缀均静默 0 行） ===
+=== RUN   TestTimestampQuerySQLiteSearchPath
+    timestamp_query_test.go:128: Search("2026-12-10") keys=[], want [codex:tsq-day10:/tmp/tsq-day10.jsonl] (ISO prefix must match the day's sessions, not silently return 0 rows)
+--- FAIL: TestTimestampQuerySQLiteSearchPath (0.05s)
+=== RUN   TestTimestampQueryManagerScanPath
+    timestamp_query_test.go:182: ScanList("2026-12-10") keys=[], want [codex:tsq-day10:/tmp/tsq-day10.jsonl] (scan path must accept ISO prefixes)
+--- FAIL: TestTimestampQueryManagerScanPath (0.05s)
+=== RUN   TestTimestampQuerySummaryMatches
+    timestamp_query_test.go:200: summaryMatchesQuery must match an ISO day prefix against createdAt/updatedAt
+--- FAIL: TestTimestampQuerySummaryMatches (0.00s)
+FAIL
+FAIL	github.com/wavetermdev/waveterm/pkg/aisessions	3.020s
+FAIL
+
+=== 2) pkg/agentcontrol session list --json 时间戳契约（改前：record 无 createdAt/updatedAt；ISO 查询 0 行） ===
+=== RUN   TestBuildSessionListTimestampsJSON
+    session_timestamp_test.go:137: record for tsunit2 has no createdAt field; --json must carry ISO 8601 timestamps (json=map[blockid: card:map[hash:66242946bc3f1f31cf7156647a08b84735fc4e1316df5e6d0e4a621bf7925a61] chat:<nil> issue:<nil> projectpath:/tmp/tsunit provider:codex sessionid:tsunit2 sessionkey:codex:tsunit2:E:\code\snorkeling\.cache\tmp\TestBuildSessionListTimestampsJSON3013445967\001\codex\sessions\rollout-2026-06-16T00-00-00-tsunit2.jsonl title:first request of tsunit2 titlesource:first_user_message view:session])
+--- FAIL: TestBuildSessionListTimestampsJSON (0.09s)
+=== RUN   TestBuildSessionListTimestampQuery
+    session_timestamp_test.go:184: query "2026-12-10" returned 0 records, want exactly tsunit1 (ISO prefix silently returning 0 rows is the #20 bug)
+--- FAIL: TestBuildSessionListTimestampQuery (0.04s)
+FAIL
+FAIL	github.com/wavetermdev/waveterm/pkg/agentcontrol	2.796s
+FAIL
+
+================================================================================
+改后全绿（prove，2026-12-19）
+================================================================================
+改动文件：
+  pkg/aisessions/timestamp_query.go            (新增：ISO/epoch 双轨匹配)
+  pkg/aisessions/index.go                      (summaryMatchesQuery 接时间戳分轨，追加语义)
+  pkg/wshrpc/wshrpctypes.go                    (SessionLiveRecord + createdAt/updatedAt ISO 字段，纯 additive)
+  pkg/agentcontrol/live.go                     (applySummary 填充 + isoTimestampFromMillis)
+  cmd/wsh/cmd/wshcmd-session.go                (list help 字段映射/双轨文档化 + get 文本输出补两行)
+  frontend/types/gotypes.d.ts                  (生成器重生成：+createdAt/+updatedAt；另有 1 行既有漂移 lasteid，
+                                               HEAD 的 wshrpctypes.go 已有该字段而旧生成物落后，机械性补齐)
+  测试：pkg/aisessions/timestamp_query_test.go、pkg/agentcontrol/session_timestamp_test.go、
+        cmd/wsh/cmd/wshcmd-session_test.go(+22 行，原有 2 测试原样保留)
+
+prove（powershell -NoProfile ... use-local-env.ps1 ... 包装）：
+  go test ./pkg/aisessions/  -count=1   ok 36.134s  （新契约 5/5 绿：SQLiteSearchPath / ManagerScanPath / SummaryMatches / ParseISOPrefixWindow / MatchesEdges）
+  go test ./pkg/agentcontrol/ -count=1  ok 23.048s  （新契约 3/3 绿：TimestampsJSON / TimestampQuery / ApplySummaryTimestampFields）
+  go test ./pkg/service/aisessionsservice/ ./pkg/agentmcp/ -count=1  ok 8.554s / 2.762s
+  go test ./cmd/wsh/cmd/ -count=1        ok 2.337s   （含新文档契约 + 原有 wiring 测试）
+  go vet ./pkg/aisessions/ ./pkg/agentcontrol/ ./pkg/wshrpc/ ./cmd/wsh/cmd/   0 输出，exit 0
+  npx tsc --noEmit                        62 errors = 基线 62，零新增（gotypes 增量为可选字段）
+  GitNexus impact（改前）：summaryMatchesQuery HIGH（14 上游/4 直接/3 模块：Aisessions/Aisessionsservice/Agentcontrol）
+                          —— 四处调用点（sqlite_index.go:2075/2116、manager.go:296/399）全部由上述包回归背书；
+                          applySummary LOW（12 上游）；timestampQueryMatches/isoTimestampFromMillis 为新符号（索引未收录，
+                          文本搜索收口：前者唯一调用点 index.go:564，后者唯一调用点 live.go:377-378）。
+  GitNexus detect-changes --scope all：27 文件 86 符号（工作树含其他 agent 并发改动）；
+                          本包相关符号（sessionGetRun/sessionListRun/sessionListCmd 等）无执行流受影响。

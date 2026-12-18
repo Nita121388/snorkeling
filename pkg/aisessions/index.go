@@ -531,6 +531,10 @@ func trimSessionIDQueryPrefix(query string) (string, bool) {
 // 搜索框（Session 菜单“Session ID” / 批量栏“Copy session IDs”都产出这个值），
 // 只搜标题和备注会让这个动作看起来失灵。key 是 `source:id:filePath`，把它一并
 // 纳入后整条 key 也能命中。
+//
+// 时间戳分轨（N56-1218，INBOX #17+#20）：查询是 ISO 8601 前缀或 epoch 毫秒
+// 数字前缀时，createdAt/updatedAt 也参与匹配（见 timestamp_query.go）；SQLite
+// 与全量扫描两条 Search 路径都汇到这个函数，语义保持一致。
 func summaryMatchesQuery(summary SessionSummary, query string) bool {
 	query = strings.ToLower(strings.TrimSpace(query))
 	if query == "" {
@@ -552,10 +556,12 @@ func summaryMatchesQuery(summary SessionSummary, query string) bool {
 	}
 	// `session:<id>` / `id:<id>` / 整条 key 形式：去前缀后再比一次。
 	if stripped, changed := trimSessionIDQueryPrefix(query); changed {
-		return strings.Contains(strings.ToLower(summary.ID), stripped) ||
-			strings.Contains(strings.ToLower(summary.Key), stripped)
+		if strings.Contains(strings.ToLower(summary.ID), stripped) ||
+			strings.Contains(strings.ToLower(summary.Key), stripped) {
+			return true
+		}
 	}
-	return false
+	return timestampQueryMatches(summary.CreatedAt, summary.UpdatedAt, query)
 }
 
 func textForSearch(message Message) string {

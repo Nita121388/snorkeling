@@ -89,8 +89,22 @@ var sessionGetCmd = &cobra.Command{
 }
 
 var sessionListCmd = &cobra.Command{
-	Use:     "list",
-	Short:   "List indexed AI sessions with filters",
+	Use:   "list",
+	Short: "List indexed AI sessions with filters",
+	Long: `List indexed AI sessions with filters.
+
+Field/timestamp mapping (N56-1218):
+  - --json records carry "createdAt"/"updatedAt" as ISO 8601 with timezone,
+    rendered from the sqlite index's ai_sessions.created_at/updated_at
+    columns (epoch milliseconds, the authoritative store).
+  - The JSON "sessionkey" field is the same value as the sqlite ai_sessions.key
+    column (StableKey = source:id:filePath); the DB column is named "key" for
+    historical reasons, the JSON field keeps "sessionkey" for compatibility.
+  - --query accepts timestamps in both forms in addition to free text: an ISO
+    8601 prefix ("2026-12-10", "2026-12-10T14") opens an epoch-millisecond
+    window in the local timezone (trailing Z = UTC); a pure-digit prefix
+    (4-13 digits) matches the epoch-millisecond values themselves ("1766"
+    hits sessions whose created/updated epoch ms starts with those digits).`,
 	Args:    cobra.NoArgs,
 	RunE:    sessionListRun,
 	PreRunE: preRunSetupRpcClient,
@@ -369,6 +383,12 @@ func sessionGetRun(cmd *cobra.Command, args []string) (rtnErr error) {
 	fmt.Fprintf(WrappedStdout, "id:      %s\n", orDash(rec.SessionId))
 	fmt.Fprintf(WrappedStdout, "key:     %s\n", orDash(rec.SessionKey))
 	fmt.Fprintf(WrappedStdout, "provider:%s\n", orDash(rec.Provider))
+	if rec.CreatedAt != "" {
+		fmt.Fprintf(WrappedStdout, "created: %s\n", rec.CreatedAt)
+	}
+	if rec.UpdatedAt != "" {
+		fmt.Fprintf(WrappedStdout, "updated: %s\n", rec.UpdatedAt)
+	}
 	fmt.Fprintf(WrappedStdout, "title:   %s\n", orDash(rec.Title))
 	if rec.Issue != nil {
 		fmt.Fprintf(WrappedStdout, "state:   %s (%s, %s)\n", rec.Issue.State, rec.Issue.Freshness, orDash(rec.Issue.Phase))

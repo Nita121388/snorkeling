@@ -1,0 +1,17 @@
+{
+  "g1": {
+    "at": "2026-12-18T19:11:39Z",
+    "by": "nita",
+    "verdict": "confirmed",
+    "prdHash": "3c33bb753c92"
+  },
+  "g2": {
+    "redProof": "loop/red/N56-1218-session-timestamp-unify.txt：改前 ISO 前缀（如 2026-12-10）与 epoch 前缀查询均静默 0 行（summaryMatchesQuery 完全不匹配时间戳）；JSON 输出无 created/updated 字段——契约 9 条改前红",
+    "at": "2026-12-18T19:11:39Z"
+  },
+  "g5": {
+    "ok": true,
+    "executedAt": "2026-12-18T19:11:40Z",
+    "by": "self"
+  }
+}

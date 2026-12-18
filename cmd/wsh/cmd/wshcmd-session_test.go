@@ -4,6 +4,7 @@
 package cmd
 
 import (
+	"strings"
 	"testing"
 )
 
@@ -45,6 +46,27 @@ func TestSessionEmojiCmdSubcommandsRegistered(t *testing.T) {
 		}
 		if !found {
 			t.Errorf("sessionEmojiCmd is missing subcommand %q", name)
+		}
+	}
+}
+
+// TestSessionListCmdDocumentsTimestampMapping pins the #17/#20 field mapping
+// documentation (N56-1218): the JSON "sessionkey" is the sqlite ai_sessions.key
+// column (unchanged for compatibility), createdAt/updatedAt are ISO 8601, and
+// --query accepts both ISO prefixes and epoch-millisecond digit prefixes.
+func TestSessionListCmdDocumentsTimestampMapping(t *testing.T) {
+	long := sessionListCmd.Long
+	for _, needle := range []string{
+		"createdAt",
+		"updatedAt",
+		"ISO 8601",
+		"sessionkey",
+		"ai_sessions.key",
+		"epoch milliseconds",
+		"pure-digit prefix",
+	} {
+		if !strings.Contains(long, needle) {
+			t.Fatalf("sessionListCmd.Long must document %q (field/timestamp mapping); got:\n%s", needle, long)
 		}
 	}
 }

@@ -769,3 +769,11 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **验证数字**：契约 5/5（改前红在档）；整面 441 全绿；tsc 62=62；i18n 0/0。
 - **commit**：见 git log。
 - **下轮线索**：当前开段 phase / 紫色相邻 / error 空类三件。
+
+## 第 57 轮 · 2026-12-19（凌晨）
+
+- **选中项**：INBOX #17+#20 时间戳口径统一（loop `N56-1218-session-timestamp-unify`，prove 3/3）。
+- **改动文件**：timestamp_query.go（新）、index.go、wshrpctypes.go、live.go、wshcmd-session.go(+test)、session_timestamp_test.go（新）、timestamp_query_test.go（新）、gotypes.d.ts（生成器）、loop/red/N56-1218-...txt。
+- **验证数字**：契约 9/9（改前红在档）；aisessions ok 36.1s、agentcontrol ok 23.0s、aisessionsservice+agentmcp ok、cmd/wsh/cmd ok；vet 0；tsc 62=62。
+- **commit**：见 git log。
+- **下轮线索**：时间单位表文档包 / live 空值语义 / gotypes staleness。

@@ -1,5 +1,9 @@
 # HANDOFF — 接手必读（2026-12-17 更新）
 
+## 2026-12-19（凌晨）：工作接力第 57 轮 — session 时间戳口径统一：list/get JSON 补 createdAt/updatedAt ISO + 查询 ISO/epoch 前缀双轨（loop `N56-1218-session-timestamp-unify`，prove 3/3 判据绿；INBOX #17+#20 兑现）
+
+> **根因**：`summaryMatchesQuery`（index.go:534）完全不匹配时间戳（sqlite 与 in-memory 两条 Search 路径四处调用点共享此缝）→ ISO/epoch 前缀均静默 0 行（12-10 实锤 38→0）；DTO `SessionLiveRecord` 无时间字段且 `applySummary` 漏拷 `summary.CreatedAt/UpdatedAt`。**实现**：`timestamp_query.go` 新增（ISO 前缀→epoch 窗口多粒度 + epoch 数字前缀）；`summaryMatchesQuery` 追加时间戳分轨（只增不减）；DTO +createdAt/updatedAt（ISO 8601 带时区纯 additive）；applySummary 填充（live 自然生效）；sessionkey↔key 映射文档化；`gotypes.d.ts` 生成器重出（+2 字段；另 lasteid 一行既有漂移机械补齐，如实报告——**漂移模式值得 CI staleness 检查**）。**prove 3/3 + 新契约 9/9 + 四包全量回归 ok + vet 0 + tsc 62=62**。红证 `loop/red/N56-1218-...txt`。summaryMatchesQuery impact HIGH（14 上游）由四处调用点全回归背书。supervisor 裁决：白名单扩 wshrpctypes/agentcontrol/gotypes.d.ts，三条纪律（gotypes 仅生成器、HIGH 全回归、兼容红线 sessionkey 保留）全遵守。真机 ⏭ skipped，G7 留 nita。**下轮线索**：① docs/ 数据源时间单位表小包（session info/turns 仍只显 age）；② live 无索引行时 createdAt 空值语义；③ gotypes.d.ts CI staleness 检查。
+
 ## 2026-12-19（凌晨）：工作接力第 53 轮 — P8 时间线细分配色落地：working 段按 phase 区分思考紫/命令青/待批准黄，工具与空 phase 保持现行蓝（loop `N52-1218-timeline-phase-colors`，prove 判据绿）
 
 > nita 2026-12-17 拍板方向 A 兑现（INBOX #24/#25，方案 `docs/project/inbox-analysis-design-2026-12-18.md` §P8）。**实现**：模型层 `overview-timeline-model.ts` 透传 phase；渲染层 `segmentClass(state, phase)`（thinking→is-working-thinking / shell-command→is-working-shell-command / approval→is-working-approval，tool/none/unknown/空 phase→现行蓝，非 working 分支零改动）；scss 三新色 token + approval 轻脉冲（prefers-reduced-motion 关闭）；legend 补四项 + i18n 双语（session-overview:timeline.*）。**prove**：新契约 5/5；整面 441 tests 全绿；eslint 0；tsc 62=62；i18n allowlist 外 0/parity 0。红证 `loop/red/N52-1218-...txt`。真机 ⏭ skipped，G7 留 nita（一眼分辨思考/工具时段）。**下轮线索**：① 当前开段无 phase 回退蓝（细分需 OverviewTimelineRow 加 phase）；② thinking 紫与 stale 紫色相近，真机若混淆可调深；③ segmentClass 对 error/rate-limited 空类不可达，可建小包。
