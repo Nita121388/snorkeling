@@ -1,0 +1,119 @@
+# N50-1218 — service 包 provider 根隔离推广（HOME 级 hermetic 化）
+
+- 轮次：工作接力第 51 轮（承接第 47 轮线索 2 / 第 50 轮修法推广）
+- 范围：`pkg/service/aisessionsservice`（唯一改动文件 `main_test.go` 的 TestMain + 隔离契约子进程）
+- 机器：Windows（真实 HOME=C:\Users\chemclin），go1.25.6，HEAD=5bae43add（= origin/main）
+- 时间：2026-12-18
+
+## 一、provider 普查（DefaultProviders() 注册链，`pkg/aisessions/paths.go`）
+
+| provider | 注册条件 | env 覆盖 | 默认路径（本机实测） | 测试冲突面 |
+|---|---|---|---|---|
+| codex | 无条件（只取目录字符串） | `CODEX_HOME` | `$CODEX_HOME/sessions`，否则 `~/.codex/sessions`（**180 文件 152MB**） | 7 个测试文件完全不设 HOME/CODEX_HOME（chatsse*3、generation、getsource_list、sessions_watcher、w1_2_budget），任何走 `newLocalManager()` 的 List/refresh 全量扫真实 codex 目录 |
+| claude | 无条件 | `CLAUDE_CONFIG_DIR` | `$CLAUDE_CONFIG_DIR/projects` **加上** `~/.claude/projects`（env 只增不减）+ ccswitch vendor dirs + 非 Windows `~/.cache/claude/projects` | 同上；且 HOME 派生项无独立 env，必须重定向 HOME/USERPROFILE 才能切掉 |
+| opencode | `os.Stat` 门控 | `OPENCODE_DB`（authoritative，即使缺失也返回，再被 stat 门挡掉） | env 未设时按序探测 XDG_DATA_HOME / `~/.local/share/opencode/opencode.db`（**711MB**）/ 旧 cache dir | 同上；设 `OPENCODE_DB` 指向不存在文件即可保证不注册 |
+| pi | `os.Stat(IsDir)` 门控 | `PI_CODING_AGENT_SESSION_DIR` | env 未设 → `~/.pi/agent/sessions`（**3354 文件 2.6GB**） | chatcontrol/sessionannotate 测试已自设 pi env（t.Setenv 可覆盖）；未设的用例注册真实 2.6GB 目录 |
+| antigravity（builtin 声明式） | `os.Stat` 门控 | 无（db 固定 `~/.gemini/antigravity-cli/conversation_summaries.db`，901KB） | `~` 展开 → HOME 派生 | 只能靠 HOME 重定向 |
+| 用户声明式 provider | settings.json `agent:sessionproviders` + stat | settings 路径 | wconfig → `EnsureConfigHomeSet`：WAVETERM_CONFIG_HOME > legacy `~/.snorkeling/config` > XDG_CONFIG_HOME > `~/.config/snorkeling`（真实 settings.json 45KB） | HOME 重定向后 settings 解析到空临时 home → 声明式只剩各测试显式注入的 fixture |
+| ccswitch claude-vendors | `os.Lstat` 目录存在 | 无（`wavebase.GetWaveDataDir()`，测试二进制中 VarCache 为空 → 相对路径，不存在） | claude-vendors 根 | 无独立 env，但测试进程本就不命中；vendor 测试自设 DataHome_VarCache |
+
+结论：**HOME/USERPROFILE + CODEX_HOME + CLAUDE_CONFIG_DIR + OPENCODE_DB + PI_CODING_AGENT_SESSION_DIR 六个 env 即覆盖全部注册面**（OPENCODE_DB authoritative 压掉 opencode 候选探测，pi/opencode/antigravity 的 stat 门自然不注册；codex/claude 注册到空根）。第 50 轮 fixture 级同款五 env 修法在整包 TestMain 复用。
+
+## 二、红证（改前，全部真实输出，`tmp/n51/` 留档副本见下）
+
+### 改前基线（真实 env，全包）
+
+```
+$ go test ./pkg/service/aisessionsservice/ -count=1
+ok  github.com/wavetermdev/waveterm/pkg/service/aisessionsservice  82.520s
+```
+
+逐用例慢点（-v，全 PASS，59 用例）：
+
+```
+--- PASS: TestUserOutlineFindsUserMessagesOutsideRecentTail (16.82s)   ← 只设 CODEX_HOME，HOME 真实
+--- PASS: TestOrigins_CountsWhenRequested (10.61s)                      ← 只设 EXTRA_ROOTS
+--- PASS: TestListAllOrigins_DeduplicatesByKey (10.40s)
+--- PASS: TestListAllOrigins_MergesAndTagsOrigin (10.26s)
+--- PASS: TestChatStreamHandler_AttachOnly (4.69s)
+--- PASS: TestLiveSessionStateCurrentModel (3.50s)                      ← 第 50 轮修过的 flaky 同族
+--- PASS: TestAnnotationsCursorPaging (3.29s)
+--- PASS: TestSessionAnnotateDryRunAndWrite (2.95s)
+```
+
+### 改前诱饵 home 对照（HOME/USERPROFILE + 五 provider env 全指诱饵，其余同生产）
+
+```
+DECOY=<temp>/n51-decoy-home-47ce30212e274ee5bc3deed3ac58ce45
+$ go test ./pkg/service/aisessionsservice/ -count=1
+ok  github.com/wavetermdev/waveterm/pkg/service/aisessionsservice  16.144s
+```
+
+**差值 82.5s − 16.1s ≈ 66s = DefaultProviders 只读扫描真实 codex(152MB)/claude/opencode(711MB)/pi(2.6GB)/antigravity + 真实 settings.json 声明式 provider 的成本**（第 47 轮 80.8s vs 15.3s 的差值复现，且诱饵跑全 PASS 证明整包无任何用例依赖真实 HOME）。
+
+## 三、修法
+
+`pkg/service/aisessionsservice/main_test.go` TestMain 追加（`setEnvIfUnset` 保留外部显式值，测试内 t.Setenv 仍可覆盖，与第 47/50 轮同语义）：
+
+```go
+setEnvIfUnset("HOME", filepath.Join(dir, "home"))
+setEnvIfUnset("USERPROFILE", filepath.Join(dir, "home"))
+setEnvIfUnset("CODEX_HOME", filepath.Join(dir, "codex-home"))
+setEnvIfUnset("CLAUDE_CONFIG_DIR", filepath.Join(dir, "claude-config"))
+setEnvIfUnset("OPENCODE_DB", filepath.Join(dir, "missing-opencode.db"))
+setEnvIfUnset("PI_CODING_AGENT_SESSION_DIR", filepath.Join(dir, "pi-sessions"))
+```
+
+同时隔离契约子进程（TestIsolationContract_LocalManagerNeverTouchesHomeLibrary）升级：
+- `isolationContractChildEnv` 追加剥离 5 个 provider env（子进程只靠自己的 TestMain 重定向）；
+- 子进程在 List 后逐一断言 `DefaultCodexSessionsDir()/DefaultPiSessionsDir()/DefaultOpenCodeDBPath()/DefaultClaudeProjectDirs()` 全部落诱饵 home 或隔离临时目录内（两者都是新造目录，越界即真实 home 泄漏）；
+- 原诱饵库零写入断言保留。
+
+## 四、修后诱饵证据（外部诱饵 home 跑全包后逐条列出）
+
+```
+$ go test ./pkg/service/aisessionsservice/ -count=1   (HOME/USERPROFILE=decoy)
+ok  github.com/wavetermdev/waveterm/pkg/service/aisessionsservice  18.389s
+
+--- decoy entries ---（完整清单，共 4 条）
+.pi
+.pi\agent
+.pi\agent\auth.json
+.pi\agent\models-store.json
+```
+
+- aisessions 库/provider 工件（`.snorkeling/.codex/.claude/.gemini/.config`）在诱饵中 **0 条**；
+- 仅剩 4 条是 `TestChatStreamHandler_AttachOnly`（真实 `pi` CLI 集成用例）里 **pi 子进程写自己 HOME 缓存**——改前基线同样发生但落在开发者真实 `~/.pi`，改后默认跑落在 TestMain 隔离 home 内随进程清理（附带消除一处真实 HOME 污染）。
+
+## 五、prove 数字（全部真实输出；本轮机器有并发 agent 负载，重复跑的方差如实并列）
+
+| 命令 | 结果 | 数字 |
+|---|---|---|
+| `go test ./pkg/service/aisessionsservice/ -count=1`（改前真实 env，-v） | ok 59/59 PASS | **82.520s** |
+| 同上（改后终版，-v） | ok 60/60 PASS（+1 新契约用例） | **14.833s**（**-82%**；同日另轮 16.2/18.2/35.9s，负载方差） |
+| 同上改前诱饵对照 | ok | 16.144s |
+| 同上改后诱饵 home | ok，诱饵 total 0 | 19.845s（wall 34.7s 含编译） |
+| `go test ./pkg/service/aisessionsservice/ -count=2`（改后） | ok exit 0 | 24.413s（安静时段）/ 61.893s（并发负载时段），两轮均全绿 |
+| `go test ./pkg/aisessions/ -count=1`（本轮未改此包） | ok | 44.591s / 62.068s（负载时段），第 47 轮 50.4s 同量级 |
+| `go vet ./pkg/aisessions/ ./pkg/service/aisessionsservice/` | 0 行 | exit 0 |
+
+逐用例前后对比（同一测试名，基线 -v vs 改后 -v）：
+
+```
+TestUserOutlineFindsUserMessagesOutsideRecentTail  16.82s → 0.28s
+TestOrigins_CountsWhenRequested                   10.61s → 0.69s
+TestListAllOrigins_DeduplicatesByKey              10.40s → 0.33s
+TestListAllOrigins_MergesAndTagsOrigin            10.26s → 0.43s
+TestChatStreamHandler_AttachOnly                   4.69s → 3.83s（真实 pi CLI 子进程为主，非扫描）
+TestLiveSessionStateCurrentModel                   3.50s → 0.10s
+TestAnnotationsCursorPaging                        3.29s → 0.74s
+TestSessionAnnotateDryRunAndWrite                  2.95s → 0.68s
+```
+
+## 六、GitNexus
+
+detect-changes --scope all（工作树含并发 agent 改动，聚合值如实记）：**22 files / 73 symbols / 2 execution flows / risk medium**；受影响流程 2 条均为其他 agent 的 WorkspaceElem→ClampVTabWidth/ClampAIPanelWidth（前端改动），本轮自贡献仅 1 个测试文件 `main_test.go`（TestMain + 契约助手），零产品代码、零受影响流程。
+
+## 七、留档副本
+
+原始输出副本在本轮工作区 `tmp/n51/`（gitignored）：`baseline-real-verbose.txt`、`pre-fix-decoy-run.txt`、`post-fix-run1.txt`、`post-fix-verbose.txt`、`post-fix-count2.txt`、`aisessions-count1.txt`、`vet-both.txt`、`post-fix-decoy-run.txt`、`post-fix-decoy-chatsse.txt`、`post-fix-decoy-full.txt`（收尾清理，关键数字已全部誊入本文件）。

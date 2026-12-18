@@ -744,3 +744,12 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **验证数字**：改前 -count=20 5/20 FAIL 195.5s → 改后 20/20 PASS 9.1s（0.10–0.33s/次）；整包 ok 69.6s；vet 0 行。
 - **commit**：见 git log。
 - **下轮线索**：① HOME 级隔离推广（第 47 轮线索 2）；② w3-2c/d + FTS5 待排；③ VACUUM 窗口。
+
+## 第 51 轮 · 2026-12-18（午）
+
+- **选中项**：第 47 轮线索 2——service 包 HOME 级隔离（loop `N50-1218-service-home-isolation`，prove 3/3）。
+- **改动文件**：pkg/service/aisessionsservice/main_test.go（91+/7-，唯一文件）、loop/red/N50-1218-...txt。
+- **验证数字**：套件 82.5s→14.8s（-82%）；诱饵 home total 0；突变红契约；prove 3/3（count=1 ok 16.3s/count=2 ok/vet 0 行）。
+- **supervisor 裁决**：HOME/USERPROFILE 无条件重定向（if-unset 恒 no-op 实证）；child marker 豁免保诱饵契约性质。
+- **commit**：见 git log。
+- **下轮线索**：① pkg/aisessions 同款残余；② TestChatStreamHandler_AttachOnly fake pi；③ w3-2c/d+FTS5+VACUUM；④ 文档方向三包（docsite 红CI/README/storybook 评估）。

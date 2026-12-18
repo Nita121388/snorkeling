@@ -1,0 +1,11 @@
+{
+  "g2": {
+    "redProof": "loop/red/N50-1218-service-home-isolation.txt：改前真实 env 全包 82.520s vs 诱饵 home 16.144s（差值 ~66s=扫描真实目录：TestUserOutline 16.8s、TestOrigins×3 各 ~10.5s）；DefaultClaudeProjectDirs 改前仍返回 C:\\Users\\chemclin\\.claude\\projects（HOME 派生面 setEnvIfUnset 恒 no-op 实证）；provider 普查表：codex 152MB/opencode 711MB/pi 2.6GB/antigravity/settings.json 声明式全走 HOME 派生或独立 env",
+    "at": "2026-12-18T04:40:19Z"
+  },
+  "g5": {
+    "ok": true,
+    "executedAt": "2026-12-18T04:40:20Z",
+    "by": "self"
+  }
+}
