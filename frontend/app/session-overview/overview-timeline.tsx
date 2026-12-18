@@ -4,7 +4,8 @@
 // Overview 时间线视图（Gantt · G1 会话寿命条）。
 //
 // 每行 = 一个 agent 会话；条 = createdAt → (live ? now : updatedAt)；
-// 尾巴一小段用当前状态色（与列头色点 / 卡片 chip 同一套 token），历史段斜纹表示「状态未知」。
+// 段 = 真实状态区间（N-1211 环形历史），working 段再按 phase 细分（P8：
+// 思考紫 / 命令青 / 待批准黄，工具与空 phase 保持现行蓝）；历史段斜纹表示「状态未知」。
 // 位置/刻度全部来自 `overview-timeline-model.ts`（纯函数），这里只管渲染。
 
 import { peekAgentStatusHistory } from "@/app/agent-status/agent-status-history-cache";
@@ -27,10 +28,28 @@ export type OverviewTimelineProps = {
     onOpenSession: (row: OverviewTimelineRow) => void;
 };
 
-/** 状态 → 尾巴配色类名。未知状态不给颜色（只画斜纹历史段）。 */
-function stateClass(state: string | null): string {
+/**
+ * 状态(+phase) → 段配色类名（P8 N52-1218）。
+ *
+ * working 按 phase 细分：thinking 紫 / shell-command 青 / approval 黄；
+ * tool 与空 / none / unknown phase 回退现行蓝 is-working（旧数据视觉不变）。
+ * 非 working 状态完全不看 phase。未知状态不给颜色（只画斜纹历史段）。
+ */
+function segmentClass(state: string | null, phase?: string | null): string {
+    if (state === "working") {
+        switch (phase) {
+            case "thinking":
+                return "is-working-thinking";
+            case "shell-command":
+                return "is-working-shell-command";
+            case "approval":
+                return "is-working-approval";
+            default:
+                // tool / none / unknown / 空 phase：现行蓝（phase 未落库的旧数据视觉不变）。
+                return "is-working";
+        }
+    }
     switch (state) {
-        case "working":
         case "blocked":
         case "done":
         case "idle":
@@ -191,7 +210,7 @@ export function OverviewTimeline({ rows, range, now, onOpenSession }: OverviewTi
                                                 key={`${segment.state}-${index}`}
                                                 className={cn(
                                                     "session-overview-timeline-bar-seg",
-                                                    stateClass(segment.state)
+                                                    segmentClass(segment.state, segment.phase)
                                                 )}
                                                 style={{ width: `${segment.widthPct}%` }}
                                                 aria-hidden="true"
@@ -223,6 +242,23 @@ export function OverviewTimeline({ rows, range, now, onOpenSession }: OverviewTi
                 <span>
                     <i className="session-overview-timeline-legend-swatch is-working" />
                     {i18n.t("session-overview:timeline.legendWorking")}
+                </span>
+                {/* P8：working 细分相位（与上面「运行」并列，图例色样与条上段色一套 token）。 */}
+                <span>
+                    <i className="session-overview-timeline-legend-swatch is-working-thinking" />
+                    {i18n.t("session-overview:timeline.legendThinking")}
+                </span>
+                <span>
+                    <i className="session-overview-timeline-legend-swatch is-working-tool" />
+                    {i18n.t("session-overview:timeline.legendTool")}
+                </span>
+                <span>
+                    <i className="session-overview-timeline-legend-swatch is-working-shell-command" />
+                    {i18n.t("session-overview:timeline.legendShellCommand")}
+                </span>
+                <span>
+                    <i className="session-overview-timeline-legend-swatch is-working-approval" />
+                    {i18n.t("session-overview:timeline.legendApproval")}
                 </span>
                 <span>
                     <i className="session-overview-timeline-legend-swatch is-idle" />

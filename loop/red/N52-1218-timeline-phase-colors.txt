@@ -1,0 +1,32 @@
+# 红证：N52-1218-timeline-phase-colors — Overview 时间线 working 段按 phase 细分配色（改动前 HEAD 64d3c9308）
+# 命令：node_modules\.bin\vitest.cmd run frontend/app/session-overview/overview-timeline-phase-colors.dom.test.tsx --reporter=verbose
+# 期望：旧实现上 3 红 2 绿（现行 stateClass 只看 state，phase 不进渲染层；
+#       「空 phase 回退蓝」「非 working 不受 phase 影响」两用例为回退路径零改动契约，改前本就绿）
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 2 passed (5)
+
+ FAIL  ... > 同 state=working 下，thinking 与 tool 渲染的 segment 类名不同
+AssertionError: expected 'is-working' to be 'is-working-thinking' // Object.is equality
+Expected: "is-working-thinking"
+Received: "is-working"
+
+ FAIL  ... > shell-command / approval 各有独立类名
+AssertionError: expected 'is-working' to be 'is-working-shell-command' // Object.is equality
+Expected: "is-working-shell-command"
+Received: "is-working"
+
+ FAIL  ... > 图例补「思考 / 工具 / 命令 / 待批准」四项且文案互不相同
+AssertionError: expected null not to be null
+  at legend.querySelector(".session-overview-timeline-legend-swatch.is-working-thinking")
+
+ PASS  ... > phase 为空 / none / unknown 的 working 段回退现行蓝色类 is-working
+ PASS  ... > 非 working 状态（done/idle/stale/error/unknown）完全不受 phase 影响
+
+# 修后（同测试）：见本文件尾部追加的绿证。
+
+
+# 修后（同测试）：Test Files 1 passed (1) | Tests 5 passed (5) — 全绿
+# 改动：overview-timeline-model.ts（phase 透传）+ overview-timeline.tsx（segmentClass）
+#       + session-overview.scss（is-working-thinking/-shell-command/-approval + 图例色样 + 脉冲）
+#       + i18n locales en/zh（legendThinking/legendTool/legendShellCommand/legendApproval）

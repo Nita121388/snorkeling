@@ -105,6 +105,8 @@ export type OverviewTimelineRow = {
  */
 export type OverviewTimelineSegmentPct = {
     state: string;
+    /** working 细分相位（P8 N52-1218）：来自 AgentStatusSegment.Phase，非 working / 合成段不带。 */
+    phase?: string;
     widthPct: number;
 };
 
@@ -124,9 +126,11 @@ export type OverviewTimelineBar = {
  * 毫秒区间的状态段。
  *
  * `state` 为 `"unknown"` 表示「当时在干什么不知道」——画成斜纹，不谎报状态。
+ * `phase` 只对 working 段有意义（思考/工具/命令/待批准细分），透传自后端环形历史。
  */
 export type OverviewTimelineSegment = {
     state: string;
+    phase?: string;
     fromMs: number;
     toMs: number;
 };
@@ -288,7 +292,7 @@ export function buildTimelineSegments(
             const segFrom = Math.max(segment.fromMs, from);
             const segTo = Math.min(segment.toMs, to);
             if (segTo <= segFrom) continue;
-            clipped.push({ state: segment.state, fromMs: segFrom, toMs: segTo });
+            clipped.push({ state: segment.state, phase: segment.phase, fromMs: segFrom, toMs: segTo });
         }
         if (clipped.length > 0) {
             // 历史首段之前若有空洞，补 unknown（宁可斜纹，也不谎报状态）。
@@ -347,9 +351,16 @@ export function buildTimelineBar(
     const totalMs = spanMs > 0 ? spanMs : 0;
     const segmentPct: OverviewTimelineSegmentPct[] =
         totalMs === 0
-            ? [{ state: segments[0]?.state ?? row.state ?? "unknown", widthPct: 100 }]
+            ? [
+                  {
+                      state: segments[0]?.state ?? row.state ?? "unknown",
+                      phase: segments[0]?.phase,
+                      widthPct: 100,
+                  },
+              ]
             : segments.map((segment) => ({
                   state: segment.state,
+                  phase: segment.phase,
                   widthPct: clampPct(((segment.toMs - segment.fromMs) / totalMs) * 100),
               }));
 

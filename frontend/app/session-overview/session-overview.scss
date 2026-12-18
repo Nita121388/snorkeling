@@ -1684,10 +1684,11 @@
     }
 }
 
-/* JS 动效层在 reduced motion 下已经直接 return；这两条覆盖纯 CSS 的两个脉冲。 */
+/* JS 动效层在 reduced motion 下已经直接 return；这里覆盖纯 CSS 的几个脉冲。 */
 @media (prefers-reduced-motion: reduce) {
     .session-overview-board-column-dot.is-landing,
-    .session-overview-board-column-count.is-bumping {
+    .session-overview-board-column-count.is-bumping,
+    .session-overview-timeline-bar-seg.is-working-approval {
         animation: none;
     }
 }
@@ -2577,6 +2578,24 @@
         background: var(--agent-working-color);
     }
 
+    /* working 细分（P8 N52-1218「思考 vs 工具」）：thinking 紫 / shell-command 蓝
+       偏青 / approval 黄（轻微脉冲提示「在等人」）。token 形态与既有段色一致
+       （var(--agent-*-color, #hex)）；theme.scss 尚未提供 token 时用回退值，
+       四主题均为中等明度可辨。tool 与空 / none / unknown phase 走上面的
+       is-working 蓝（phase 未落库的旧数据视觉不变）。 */
+    &.is-working-thinking {
+        background: var(--agent-thinking-color, #8b5cf6);
+    }
+
+    &.is-working-shell-command {
+        background: var(--agent-shell-command-color, #06b6d4);
+    }
+
+    &.is-working-approval {
+        background: var(--agent-approval-color, #f59e0b);
+        animation: session-overview-timeline-approval-pulse 1.6s ease-in-out infinite;
+    }
+
     &.is-blocked,
     &.is-error,
     &.is-rate-limited {
@@ -2603,6 +2622,17 @@
             rgb(from var(--main-text-color) r g b / 0.16) 0 6px,
             rgb(from var(--main-text-color) r g b / 0.07) 6px 12px
         );
+    }
+}
+
+@keyframes session-overview-timeline-approval-pulse {
+    0%,
+    100% {
+        opacity: 0.62;
+    }
+
+    50% {
+        opacity: 1;
     }
 }
 
@@ -2765,6 +2795,23 @@
 
     &.is-working {
         background: var(--agent-working-color);
+    }
+
+    /* P8 working 细分相位色样：与条上同名段色共用 token。 */
+    &.is-working-thinking {
+        background: var(--agent-thinking-color, #8b5cf6);
+    }
+
+    &.is-working-tool {
+        background: var(--agent-working-color);
+    }
+
+    &.is-working-shell-command {
+        background: var(--agent-shell-command-color, #06b6d4);
+    }
+
+    &.is-working-approval {
+        background: var(--agent-approval-color, #f59e0b);
     }
 
     /* 空闲：中性灰实心（与条上的 idle 段同一色阶）。 */

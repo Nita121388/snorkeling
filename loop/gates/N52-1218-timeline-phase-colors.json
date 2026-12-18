@@ -1,0 +1,17 @@
+{
+  "g2": {
+    "redProof": "loop/red/N52-1218-timeline-phase-colors.txt：改前 stateClass 只看 state 全蓝；新契约 5 条改前红；改后 5/5 绿",
+    "at": "2026-12-18T17:51:20Z"
+  },
+  "g5": {
+    "ok": true,
+    "executedAt": "2026-12-18T17:51:21Z",
+    "by": "self"
+  },
+  "g1": {
+    "at": "2026-12-18T17:51:20Z",
+    "by": "nita",
+    "verdict": "confirmed",
+    "prdHash": "7046e24d9980"
+  }
+}
