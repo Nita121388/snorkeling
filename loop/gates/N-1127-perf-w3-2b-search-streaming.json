@@ -1,0 +1,11 @@
+{
+  "g2": {
+    "redProof": "loop/red/N-1127-perf-w3-2b-search-streaming.txt：14 形态 parity 改前全 PASS（vs bulk shadow DeepEqual）；流式上限契约改前 FAIL（TotalAlloc 49.08MB cap 12.58 / AllocsPerRun 13407 cap 1500）；改后扫描行 2400→24、分配 -99.7%、耗时 93.95→0.615ms",
+    "at": "2026-12-18T02:35:14Z"
+  },
+  "g5": {
+    "ok": true,
+    "executedAt": "2026-12-18T02:35:15Z",
+    "by": "self"
+  }
+}

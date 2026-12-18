@@ -719,3 +719,11 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **验证数字**：红证（改前诱饵 159744B 库+audit 2 行 / service 诱饵 212992B+dump×5 → 改后 total 0）；prove 2/2（plain count=1 ok 50.4s / vet 0 行）；手跑 service 3 绿 + worker count=3 ok 144.2s；既有 flaky TestLiveSessionStateCurrentModel 4/20 定性记录（与本轮无关）。
 - **commit**：见 git log。
 - **下轮线索**：① TestLiveSessionStateCurrentModel flaky（10s 预算 vs 8s 同步扫描真实目录）；② HOME 级隔离轮（DefaultProviders 仍扫真实 claude/codex）；③ VACUUM 窗口 + w3-2b/c/d 待排。
+
+## 第 48 轮 · 2026-12-18（早）
+
+- **选中项**：W3-2 阶段 C 搜索流式化（loop `N-1127-perf-w3-2b-search-streaming`，prove 2/2）。
+- **改动文件**：pkg/aisessions/sqlite_index.go（Search 内层改 sessionTextMatches）、pkg/aisessions/search_test.go（新契约 2 条）、loop/red/N-1127-perf-w3-2b-...txt。
+- **验证数字**：红证 14 形态 parity 改前 PASS + 流式上限改前 FAIL（49.08MB/13407）；prove 2/2（TestW32b ok / vet 0）；整包 count=1 ok 41.1s、count=3 ok 120.5s；基准 扫描行 -99.0%/TotalAlloc -99.7%/耗时 -99.3%（高命中语料）。
+- **commit**：见 git log。
+- **下轮线索**：① FTS5 trigram 预筛选包（无命中仍全扫）；② 内存/SQLite 两后端 tool text 截断不对称；③ GitNexus 索引重建计数不可比。

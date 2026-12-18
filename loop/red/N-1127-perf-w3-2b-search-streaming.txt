@@ -1,0 +1,90 @@
+# N-1127-perf-w3-2b-search-streaming 红证（W3-2 阶段 C：全文搜索流式 rows.Next()）
+
+- 工作项：loop/items/N-1127-perf-w3-2b-search-streaming.md
+- 裁决依据：.trellis/tasks/11-25-aisessions-index-perf-plan/design.md §3 阶段 C（三策略实测，策略 1 胜出）
+- 环境：Windows 11 / go1.25.6（.tools 本地工具链）/ mattn go-sqlite3 CGO
+- HEAD 起点：775996475（开工前 git fetch origin main 确认无并发推进）
+- 改动路径：pkg/aisessions/sqlite_index.go `SQLiteIndex.Search` 正文扫描（唯一目标；
+  三路径边界：thinking 不搜 / GUI List 不搜正文 / 详情内搜索是前端子串，均未触碰）
+
+## 一、契约定义（契约先行，改产品代码前落 pkg/aisessions/search_test.go）
+
+1. `TestW32bSearchStreamingParity`：14 查询形态（CJK 子串/大小写混合/NAÏVE 变音符
+   /土耳其 İ 点/希腊重音/超 4000 rune 的 tool text/前后空白+大写查询/thinking 不搜/
+   元数据 title 命中/元数据+正文双命中/无命中/空查询）——
+   `idx.Search` 必须与改前 bulk 实现（测试内 `w32bBulkSearchShadow`，逐字节拷贝旧
+   Search 函数体）产出 `reflect.DeepEqual` 逐字段一致的结果（含顺序）。
+2. `TestW32bSearchStreamingAllocBound`（流式上限，改前必红）：24 会话 × 100 行 ×
+   ~20KB 纯小写 ASCII 填充（~47.5MB 语料），needle 在每会话第 1 行——
+   断言单次 `idx.Search` 的 `runtime.MemStats.TotalAlloc` 增量 ≤ 12.58MB 且
+   `testing.AllocsPerRun(3)` ≤ 1500。语料构造保证改前 bulk 路径必须整会话物化全部
+   2400 行（工具计数器 w32bBulkRowsScanned=2400），流式策略只需扫 24 行
+   （w32bStreamRowsScanned=24）。
+
+## 二、改前真实输出（红证，2026-12-18，产品代码未动）
+
+命令：`go test ./pkg/aisessions/ -run 'TestW32bSearch' -count=1 -v`（TestMain 隔离环境自动生效）
+
+```
+=== RUN   TestW32bSearchStreamingParity
+--- PASS: TestW32bSearchStreamingParity (0.06s)          <- 14 子用例全 PASS（parity 基线：新旧同实现）
+    --- PASS: TestW32bSearchStreamingParity/cjk_substring (0.00s)
+    --- PASS: TestW32bSearchStreamingParity/cjk_high-hit_term (0.00s)
+    --- PASS: TestW32bSearchStreamingParity/case-insensitive (0.00s)
+    --- PASS: TestW32bSearchStreamingParity/naive_diacritic (0.00s)
+    --- PASS: TestW32bSearchStreamingParity/naive_uppercase_diacritic (0.00s)
+    --- PASS: TestW32bSearchStreamingParity/turkish_dotted_I (0.00s)
+    --- PASS: TestW32bSearchStreamingParity/greek_accented (0.00s)
+    --- PASS: TestW32bSearchStreamingParity/long_tool_text_past_4000_runes (0.00s)
+    --- PASS: TestW32bSearchStreamingParity/query_with_padding_and_case (0.00s)
+    --- PASS: TestW32bSearchStreamingParity/thinking_is_not_searched (0.00s)
+    --- PASS: TestW32bSearchStreamingParity/metadata_title_hit (0.00s)
+    --- PASS: TestW32bSearchStreamingParity/metadata_hit_plus_body_hit (0.00s)
+    --- PASS: TestW32bSearchStreamingParity/no_hit (0.00s)
+    --- PASS: TestW32bSearchStreamingParity/empty_query_lists_all (0.00s)
+=== RUN   TestW32bSearchStreamingAllocBound
+    search_test.go:323: W32b bench: sessions=24 rows/session=100 totalRows=2400 bulkRowsScanned=2400 streamRowsScanned=24
+    search_test.go:325: W32b product Search: totalAlloc=49.08 MB allocsPerRun=13407 timeRun1=83.1366ms timeMedian=93.9465ms
+    search_test.go:337: Search allocated 49.08 MB for one query, cap is 12.58 MB (bulk materialization not eliminated)
+    search_test.go:341: Search allocations per run = 13407, cap is 1500 (bulk materialization not eliminated)
+--- FAIL: TestW32bSearchStreamingAllocBound (2.03s)     <- 流式上限契约红：必红确认
+FAIL    github.com/wavetermdev/waveterm/pkg/aisessions 6.975s
+```
+
+## 三、实现
+
+pkg/aisessions/sqlite_index.go：`SQLiteIndex.Search` 内层块改为调新增方法
+`sessionTextMatches`（`rows.Next()` 逐行 + 命中即 return（defer rows.Close 立即停扫）+
+`rows.Err()` 检查 + ctx 经 QueryxContext 传递取消）。SQL 字符串与
+`strings.Contains(strings.ToLower(text), query)` 判定逐字保留（无 FTS5、无 SQL lower()、
+无截断）。
+
+## 四、改后真实输出（同一命令）
+
+```
+=== RUN   TestW32bSearchStreamingAllocBound
+    search_test.go:323: W32b bench: sessions=24 rows/session=100 totalRows=2400 bulkRowsScanned=2400 streamRowsScanned=24
+    search_test.go:325: W32b product Search: totalAlloc=0.14 MB allocsPerRun=1215 timeRun1=610.2µs timeMedian=615.4µs
+--- PASS: TestW32bSearchStreamingAllocBound (1.00s)
+PASS    github.com/wavetermdev/waveterm/pkg/aisessions 4.634s
+```
+
+`-count=3` 稳定性（同一命令 + `-count=3`）：3 轮全绿，allocsPerRun 稳定 1215
+（另一轮 timeMedian=1.0213ms）；parity 14 子用例 3 轮全绿。
+
+## 五、改前/改后基准对比（同语料：24 会话 × 100 行 × ~20KB，needle 在每会话第 1 行）
+
+| 指标 | 改前（bulk SelectContext） | 改后（rows.Next() 流式） | 变化 |
+|---|---|---|---|
+| 正文扫描行数（工具计数器实测） | 2400（整会话物化，无提前停） | 24（每会话第 1 行即停） | -99.0% |
+| 单次 Search TotalAlloc | 49.08 MB | 0.14 MB | -99.7% |
+| AllocsPerRun(3) 分配次数 | 13407 | 1215 | -90.9% |
+| 单次 Search 耗时（中位） | 93.95ms | 0.615ms | -99.3% |
+
+与 design §3.C 在 3.7GB 真库副本上的实测方向一致（该环境为高命中 P50 4789.5→3062.5ms
+-36.1%、总分配 -55.5%；本语料命中行固定在第 1 行，早停效果取上限）。无命中查询仍需
+全扫正文（866MB 级），FTS5 trigram 预筛选另立项，未在本轮触碰。
+
+## 六、prove（隔离环境由 TestMain 自动生效，plain 跑）
+
+见工作项「记录」段（count=1 ok / count=3 ok / vet 0 行，数字以实际执行输出为准）。

@@ -2117,16 +2117,12 @@ func (idx *SQLiteIndex) Search(ctx context.Context, opts SearchOptions) ([]Sessi
 			filtered = append(filtered, summary)
 			continue
 		}
-		var texts []string
-		err := idx.db.SelectContext(ctx, &texts, `SELECT text FROM ai_session_messages WHERE session_key = ?`, summary.Key)
+		matched, err := idx.sessionTextMatches(ctx, summary.Key, query)
 		if err != nil {
 			return filtered, err
 		}
-		for _, text := range texts {
-			if strings.Contains(strings.ToLower(text), query) {
-				filtered = append(filtered, summary)
-				break
-			}
+		if matched {
+			filtered = append(filtered, summary)
 		}
 	}
 	sortSummariesBy(filtered, opts.SortField, opts.SortDesc)
@@ -2136,6 +2132,35 @@ func (idx *SQLiteIndex) Search(ctx context.Context, opts SearchOptions) ([]Sessi
 		AttachMode:      opts.AttachMode,
 		AttachMaxRows:   opts.AttachMaxRows,
 	}), nil
+}
+
+// sessionTextMatches 流式判定一个会话的消息正文里是否包含 query（W3-2 阶段 C，
+// design .trellis/tasks/11-25-aisessions-index-perf-plan §3 阶段 C）。
+//
+// 逐行 rows.Next() 而不是把整会话正文 SelectContext 物化成 []string：命中第一行即
+// 返回并关闭 rows，跳过该会话剩余的正文行（高命中查询因此少扫大量行、少分配）。
+// 语义红线：SQL 与字符判定保持改前原样——逐行 strings.Contains(strings.ToLower(text), query)
+// 的 Go Unicode 子串判定，只读 text 列（thinking 不参与搜索）；不得改成 SQLite
+// lower() 或加截断（那与原路径不等价，见 design §3.C 10 例对拍与三路径边界）。
+func (idx *SQLiteIndex) sessionTextMatches(ctx context.Context, sessionKey, query string) (bool, error) {
+	rows, err := idx.db.QueryxContext(ctx, `SELECT text FROM ai_session_messages WHERE session_key = ?`, sessionKey)
+	if err != nil {
+		return false, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var text string
+		if err := rows.Scan(&text); err != nil {
+			return false, err
+		}
+		if strings.Contains(strings.ToLower(text), query) {
+			return true, nil
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return false, err
+	}
+	return false, nil
 }
 
 func (idx *SQLiteIndex) GetSession(ctx context.Context, identifier string) (SessionSummary, error) {
