@@ -777,3 +777,11 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **验证数字**：契约 9/9（改前红在档）；aisessions ok 36.1s、agentcontrol ok 23.0s、aisessionsservice+agentmcp ok、cmd/wsh/cmd ok；vet 0；tsc 62=62。
 - **commit**：见 git log。
 - **下轮线索**：时间单位表文档包 / live 空值语义 / gotypes staleness。
+
+## 第 58 轮 · 2026-12-19（凌晨）
+
+- **选中项**：INBOX #29 wsh CLI 四点（loop `N57-1218-wsh-cli-four`，prove 2/2）。
+- **改动文件**：agentscope/scope.go（+测试）、wshcmd-auth.go、wshcmd-session.go(+test)、wshserver/session_commands.go、wshcmd-root.go、loop/red/N57-1218-...txt。
+- **验证数字**：改前 8 红；改后三包 ok + wshrpc/... 4 包 + vet 0 + tsc 62=62 + wshremote build 过。
+- **commit**：见 git log。
+- **下轮线索**：两处文案漂移（agentguide/agentmcp schema）；EC-TIME 未根治；nblk 仓外两条。

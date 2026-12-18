@@ -1,0 +1,17 @@
+{
+  "g1": {
+    "at": "2026-12-18T19:41:25Z",
+    "by": "nita",
+    "verdict": "confirmed",
+    "prdHash": "5fad2876d0e6"
+  },
+  "g2": {
+    "redProof": "loop/red/N57-1218-wsh-cli-four.txt：改前 agentscope 3 FAIL / wshserver cap FAIL / cmd 3 FAIL + 0.0.150 二进制 help 原文（②③ 改前形态）+ TestSessionWaitTimeoutExitsCode3 改前即绿的根因判定（实测 exit 1 来自 E_USAGE/EC-TIME 错误路径非真超时）",
+    "at": "2026-12-18T19:41:26Z"
+  },
+  "g5": {
+    "ok": true,
+    "executedAt": "2026-12-18T19:41:26Z",
+    "by": "self"
+  }
+}

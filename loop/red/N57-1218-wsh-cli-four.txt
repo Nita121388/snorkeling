@@ -1,0 +1,120 @@
+# N57-1218 红证：wsh CLI 四点不便（INBOX #29，agent-antigravity 12-17 实测投递）
+
+基线 HEAD = dd1d63505（开工前 git fetch origin main 核对一致，未被并发推进）。
+四点判据全部落在 CLI/白名单层；按任务约定真机 ⏭ skipped（CLI 层单测即真机行为），G7 人验收留 nita。
+
+红证采集方式：
+- ①③④ 改前红测试（`go test -count=1`，改前真实输出，见下）
+- ② ③ 的 help 文案用仓内 dist 既有产物实跑取真输出：
+  `E:/code/snorkeling/dist/bin/wsh-0.14.6-beta.0.snorkeling.0.0.150-windows.x64.exe auth grant --help / session wait --help`
+
+---
+
+## ① `wsh agent list --json` 报 E_FORBIDDEN（agentprofilelist 未入 scope 白名单）
+
+机制：`wsh agent list` 经 RPC 命令 `agentprofilelist`（pkg/wshrpc/wshclient/wshclient.go:108-110），
+外部 token 走 default-deny 门（pkg/wshutil/wshadapter.go:146-148：未注册命令 →
+`E_FORBIDDEN: command ... is not registered in agentscope`）。
+改前 `pkg/agentscope/scope.go` 的 commandScopes 无 `agentprofilelist` 条目。
+
+改前红测试输出（go test ./pkg/agentscope/ -run 'TestRequiredForCommand|TestAgentSurfaceRegistrationComplete'）：
+
+    --- FAIL: TestAgentSurfaceRegistrationComplete (0.00s)
+        scope_test.go:113: command "agentprofilelist" is reachable but not registered in commandScopes (want "observe")
+    --- FAIL: TestRequiredForCommand (0.00s)
+        scope_test.go:144: agentprofilelist scope = ("", false), want (observe, true) — `wsh agent list --json` is otherwise E_FORBIDDEN
+
+决策：agentprofilelist 是只读目录（内置 profiles + 用户 agent:profiles 设置 + 模型表，
+wshcmd-agent.go agentListRun 只读），最小档位 = **observe**。
+
+## ② `wsh auth grant --help` 漏写 launch scope
+
+改前真实 help 输出（dist 内 0.0.150 二进制实跑）：
+
+    $ wsh auth grant --help
+    ...
+    The token is written 0600. Default scope is observe; data writes need --scope data.
+    Usage:
+      wsh auth grant --name <n> [--scope observe,navigate] [--ttl 30m] --out <file> [flags]
+    Flags:
+          --scope strings   scopes: observe,navigate,data (default [observe])
+
+→ Use 行连 data 都没写、flag usage 停在 data、Long 正文没有 launch。
+实际存在 launch 档（agentlaunch/agentsend/sessionwatch 均 = Launch，scope.go），
+外部 agent 拿 observe/data token 调 `wsh agent launch/send` 会 E_FORBIDDEN，help 无提示。
+
+红测试（cmd/wsh/cmd）：
+
+    --- FAIL: TestAuthGrantHelpDocumentsLaunchScope (0.00s)
+        scope flag usage / Long 均不含 "launch"
+
+## ③ `wsh session wait` 超时退出码实测 1 ≠ help 所写 3；上限 300000ms 偏短
+
+改前真实 help 输出（同一二进制实跑）：
+
+    $ wsh session wait --help
+    A timeout is NOT an error: matched=false comes back as JSON and the command
+    exits with code 3, so a caller can tell "still working" from "broken". An
+    unknown session fails immediately with E_NOT_FOUND.
+          --timeout-ms int   wait budget in ms (default 60000, max 300000)
+
+关键发现（改前闭环验证）：**matched=false（真超时）路径的实现就是 3**。
+改前 CLI 层 loopback 测试（cmd/wsh/cmd/wshcmd-session_test.go TestSessionWaitTimeoutExitsCode3，
+模拟 server 在 deadline 回 matched=false）在 HEAD 上就是**绿**的：
+WshExitCode=3 → wshutil.DoShutdown("",3) → os.Exit(3)。
+
+实测=1 的来源是错误路径（wshcmd-session.go:734 `if err != nil { return err }` → exit 1）：
+- `--timeout-ms` 超过 300000 上限 → CLI 改前直接 E_USAGE 报错退出 1
+  （与"上限偏短"同源：agent 想等更久 → 撞上限 → 报错码被当成"超时退出码"）；
+- worker 忙时客户端 RPC deadline 先到 → "EC-TIME: timeout waiting for response"（wshrpc.go:391）→ exit 1
+  （INBOX #29 同条也报"worker 忙时 session wait/session get 偶发 EC-TIME"）。
+
+对齐决策（选改动小的一边）：**实现保持 help=3 不动**（本来就是 3，改 help=1 反而要
+废掉机器可判定的"still working vs broken"契约且改动更大）；把 help 补成两个码都写清楚
+（3=matched=false 真超时；1=命令错误：E_NOT_FOUND/E_USAGE 超上限/EC-TIME 传输失败），
+同时把上限 300000 → 1800000（CLI+server 两侧 + RPC deadline 同步放宽），
+消掉"撞上限报错"这条最容易踩的 exit-1 路径。
+
+改前红测试输出（cmd/wsh/cmd + wshserver）：
+
+    --- FAIL: TestSessionWaitHelpAndCapDocumented
+        sessionWaitMaxTimeoutMs = 300000, want 1800000 / Long 缺 "1800000"
+    --- FAIL: TestSessionWaitOverCapUsageError
+        over-cap error should name the cap: E_USAGE: --timeout-ms 2000000 over the 300000 ms cap
+    --- PASS: TestSessionWaitTimeoutExitsCode3   ← matched=false 路径改前即 3（根因判定依据）
+    --- FAIL: TestSessionWaitCapRaised (wshserver)
+        sessionWaitMaxTimeoutMs = 300000, want 1800000
+
+## ④ nblk.mjs 外部 token 下补调 setmeta 不在白名单
+
+nblk.mjs（C:/Users/chemclin/bin/nblk.mjs:114-120）在 agent launch 建块后补块图标：
+
+    wsh setmeta -b <blockid> agent:emoji=<emoji>   ← 写
+    wsh getmeta -b <blockid> agent:emoji            ← 回读验证（同样未注册，也会 E_FORBIDDEN）
+
+改前红测试输出：
+
+    --- FAIL: TestAgentSurfaceRegistrationComplete
+        scope_test.go:113: command "setmeta" is reachable but not registered in commandScopes (want "data")
+        scope_test.go:113: command "getmeta" is reachable but not registered in commandScopes (want "observe")
+    --- FAIL: TestRequiredForCommand
+        setmeta scope = ("", false), want (data, true)
+        getmeta scope = ("", false), want (observe, true)
+
+决策：setmeta = **data**（写用户可见块状态，与 agentcardset 同档；observe-only token
+不放开——断言 Allows(observe, setmeta)=false）；getmeta = **observe**（纯读，uistate
+已是 observe 的同口径）。getmeta 必须一起补，否则 nblk 回读验证一步仍 E_FORBIDDEN，
+#4 没有真正闭环。
+与「改走 agent launch --emoji」的取舍：`wsh agent launch --emoji` 只覆盖建块时定 emoji，
+改不了已有块的图标，且 nblk 的回读验证仍需 getmeta；把通用原语 setmeta/getmeta 入表
+是最小且通用的修法（nblk.mjs 不在本轮白名单，不改脚本本身）。
+
+---
+
+## 改后 prove（全绿数字见交接报告）
+
+- go test ./pkg/agentscope/ ./pkg/wshrpc/wshserver/ ./cmd/wsh/cmd/ -count=1 → ok（含四点新断言）
+- go test ./pkg/wshrpc/... -count=1 → ok（4 包）
+- go vet ./... → 0 行
+- tsc 基线 62 = 62（frontend 零改动）
+- gofmt 改动文件已格式化；wshremote 构建（-tags wshremote ./cmd/wsh/ ./pkg/wshrpc/...）通过

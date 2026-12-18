@@ -78,10 +78,20 @@ var commandScopes = map[string]string{
 	"sessionwait":     Observe,
 	"sessionforblock": Observe,
 	"agentcardget":    Observe,
-	"uiactive":        Observe,
-	"uistate":         Observe,
-	"blockread":       Observe,
-	"tablist":         Observe,
+	// `wsh agent list --json` reads the agent profiles + models catalog
+	// (agentcatalog); read-only, so observe is the minimum that works.
+	"agentprofilelist": Observe,
+	"uiactive":         Observe,
+	"uistate":          Observe,
+	"blockread":        Observe,
+	"tablist":          Observe,
+
+	// Block metadata: reading it is a data read; writing it is a
+	// user-visible state write (nblk.mjs sets the block header emoji with
+	// setmeta and verifies with getmeta), so it rides on data like
+	// agentcardset. Deletes of whole blocks stay outside the surface.
+	"getmeta": Observe,
+	"setmeta": Data,
 
 	// Inventory: the plain CLI path (wsh blocks list) and the plumbing that
 	// turns a short id into a block reference. Both are read-only.

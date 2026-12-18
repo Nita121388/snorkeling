@@ -138,17 +138,23 @@ func quoteCompact(value string) string {
 // rpcWaitTimeout sizes an RPC deadline above a server-side wait window.
 // It is shared by `wsh mcp serve` (stripped in wshremote builds) and the
 // block/tab wait commands (kept everywhere).
+//
+// The 1800000/1815000 caps track the `session wait` budget (N57-1218: raised
+// from 300000ms); the other callers (block/tab waits, agent send reply wait)
+// cap their own waitMs well below this, so the raised clamp only unlocks the
+// long session waits that reach it through MCP.
 func rpcWaitTimeout(waitMs int) int64 {
 	const baseTimeoutMs = 90000
-	if waitMs > 300000 {
-		waitMs = 300000
+	const maxWaitMs = 1800000
+	if waitMs > maxWaitMs {
+		waitMs = maxWaitMs
 	}
 	timeoutMs := int64(waitMs) + 15000
 	if timeoutMs < baseTimeoutMs {
 		timeoutMs = baseTimeoutMs
 	}
-	if timeoutMs > 320000 {
-		timeoutMs = 320000
+	if timeoutMs > maxWaitMs+15000 {
+		timeoutMs = maxWaitMs + 15000
 	}
 	return timeoutMs
 }

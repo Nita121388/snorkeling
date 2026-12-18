@@ -39,7 +39,7 @@ var authCmd = &cobra.Command{
 }
 
 var authGrantCmd = &cobra.Command{
-	Use:   "grant --name <n> [--scope observe,navigate] [--ttl 30m] --out <file>",
+	Use:   "grant --name <n> [--scope observe,navigate,data,launch] [--ttl 30m] --out <file>",
 	Short: "Mint a scoped token for a process outside the app",
 	Long: `Mints a short-lived token that lets an agent outside Snorkeling use the
 control surface (wsh --token-file, or wsh mcp serve --stdio).
@@ -47,7 +47,9 @@ control surface (wsh --token-file, or wsh mcp serve --stdio).
 Run it from inside a Snorkeling block: the app signs the token and embeds the
 socket name from your own session, so it can only point back at this app.
 
-The token is written 0600. Default scope is observe; data writes need --scope data.`,
+The token is written 0600. Default scope is observe; data writes need
+--scope data; starting or messaging an agent block (wsh agent launch/send,
+agent run, session watch) needs --scope launch.`,
 	Args:    cobra.NoArgs,
 	RunE:    authGrantRun,
 	PreRunE: preRunSetupRpcClient,
@@ -59,7 +61,7 @@ func init() {
 	authCmd.AddCommand(authGrantCmd, authListCmd, authRevokeCmd)
 
 	authGrantCmd.Flags().StringVar(&authName, "name", "", "agent name (used in the route id and audit)")
-	authGrantCmd.Flags().StringSliceVar(&authScopes, "scope", []string{"observe"}, "scopes: observe,navigate,data")
+	authGrantCmd.Flags().StringSliceVar(&authScopes, "scope", []string{"observe"}, "scopes: observe,navigate,data,launch")
 	authGrantCmd.Flags().StringVar(&authTTL, "ttl", "30m", "token lifetime, e.g. 30m, 8h, or plain seconds (max 24h)")
 	authGrantCmd.Flags().StringVar(&authOut, "out", "", "output file (default ~/.config/snorkeling/agent-token.json)")
 

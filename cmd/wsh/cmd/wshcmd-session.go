@@ -182,8 +182,10 @@ never disagree about what "idle" means. 'done' is the same state as 'idle'
 (the agents' own 'done' report normalizes to idle).
 
 A timeout is NOT an error: matched=false comes back as JSON and the command
-exits with code 3, so a caller can tell "still working" from "broken". An
-unknown session fails immediately with E_NOT_FOUND.
+exits with code 3, so a caller can tell "still working" from "broken". Exit
+code 1 means the command itself failed: an unknown session (E_NOT_FOUND), a
+--timeout-ms over the 1800000 max (E_USAGE), or a transport failure such as
+EC-TIME when the app is busy — those never come back as matched=false.
 
   wsh session wait <blockId> --until idle --timeout-ms 120000
   wsh session wait this --until blocked --json`,
@@ -295,7 +297,7 @@ func init() {
 	sessionMarkCmd.Flags().BoolVar(&sessionMarkUnmark, "unmark", false, "clear the star instead of setting it")
 
 	sessionWaitCmd.Flags().StringVar(&sessionWaitUntil, "until", "", "target state: idle | blocked | done | working (required; done = idle)")
-	sessionWaitCmd.Flags().IntVar(&sessionWaitTimeoutMs, "timeout-ms", 0, "wait budget in ms (default 60000, max 300000)")
+	sessionWaitCmd.Flags().IntVar(&sessionWaitTimeoutMs, "timeout-ms", 0, "wait budget in ms (default 60000, max 1800000)")
 
 	sessionWatchCmd.Flags().StringVar(&sessionWatchEvents, "events", "state", "comma-separated event kinds: state | block-closed | session-created")
 	sessionWatchCmd.Flags().StringSliceVar(&sessionWatchSessions, "session", nil, "session key / id / block id selector (repeatable; empty = all sessions)")
@@ -716,14 +718,14 @@ func sessionWaitRun(cmd *cobra.Command, args []string) (rtnErr error) {
 		return fmt.Errorf("E_USAGE: --timeout-ms %d over the %d ms cap", timeoutMs, sessionWaitMaxTimeoutMs)
 	}
 	// The RPC socket deadline must outlive the wait window, otherwise a slow
-	// wait comes back as a transport error instead of matched=false (the same
-	// pitfall as agent send --wait-reply).
-	rpcTimeout := int64(timeoutMs) + 15000
+	// wait comes back as a transport error (exit 1) instead of matched=false
+	// (exit 3) — the same pitfall as agent send --wait-reply.
+	rpcTimeout := int64(timeoutMs) + sessionWaitRpcSlackMs
 	if rpcTimeout < sessionTimeoutMs {
 		rpcTimeout = sessionTimeoutMs
 	}
-	if rpcTimeout > 320000 {
-		rpcTimeout = 320000
+	if maxRpc := int64(sessionWaitMaxTimeoutMs + sessionWaitRpcSlackMs); rpcTimeout > maxRpc {
+		rpcTimeout = maxRpc
 	}
 	res, err := wshclient.SessionWaitCommand(RpcClient, wshrpc.SessionWaitRequest{
 		Identifier: args[0],
@@ -756,7 +758,13 @@ func sessionWaitRun(cmd *cobra.Command, args []string) (rtnErr error) {
 
 const (
 	sessionWaitDefaultTimeoutMs = 60000
-	sessionWaitMaxTimeoutMs     = 300000
+	// N57-1218 (INBOX #29 ③): 300000 was too short for long agent turns;
+	// 1800000 (30m) matches wshserver.sessionWaitMaxTimeoutMs — mirror of
+	// wshcmd-agent-launch.go's agentMaxReplyWaitMs convention (cmd must not
+	// import the server package; when one changes, change both).
+	sessionWaitMaxTimeoutMs = 1800000
+	// slack added on top of the wait budget for the RPC socket deadline.
+	sessionWaitRpcSlackMs = 15000
 )
 
 // parseWatchLeaseMs parses a Go duration and clamps it into the registry's

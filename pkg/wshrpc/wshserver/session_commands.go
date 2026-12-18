@@ -88,10 +88,12 @@ func (ws *WshServer) SessionTurnCommand(ctx context.Context, data wshrpc.Session
 
 const (
 	sessionWaitDefaultTimeoutMs = 60000
-	sessionWaitMaxTimeoutMs     = 300000
-	sessionWaitDefaultPollMs    = 250
-	sessionWaitMinPollMs        = 100
-	sessionWaitMaxPollMs        = 2000
+	// N57-1218 (INBOX #29 ③): 300000 was too short for long agent turns; the
+	// CLI mirrors this cap (cmd must not import the server package).
+	sessionWaitMaxTimeoutMs  = 1800000
+	sessionWaitDefaultPollMs = 250
+	sessionWaitMinPollMs     = 100
+	sessionWaitMaxPollMs     = 2000
 )
 
 // SessionWaitCommand blocks until one live session reaches a state
