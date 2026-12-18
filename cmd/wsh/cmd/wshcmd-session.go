@@ -219,6 +219,7 @@ watches; every successful delivery implicitly renews it.
 Examples:
   wsh session watch --events state,block-closed --json
   wsh session watch --session this --notify this
+  wsh session watch --session '!block-abcd1234'    # every session except that block
   wsh session watch --list --json
   wsh session watch --cancel sw_ab12cd34
   wsh session watch --cancel-all --owner this
@@ -300,7 +301,7 @@ func init() {
 	sessionWaitCmd.Flags().IntVar(&sessionWaitTimeoutMs, "timeout-ms", 0, "wait budget in ms (default 60000, max 1800000)")
 
 	sessionWatchCmd.Flags().StringVar(&sessionWatchEvents, "events", "state", "comma-separated event kinds: state | block-closed | session-created")
-	sessionWatchCmd.Flags().StringSliceVar(&sessionWatchSessions, "session", nil, "session key / id / block id selector (repeatable; empty = all sessions)")
+	sessionWatchCmd.Flags().StringSliceVar(&sessionWatchSessions, "session", nil, "session key / id / block id selector (repeatable; '!' prefix excludes that id, e.g. '!block-id'; empty = all sessions)")
 	sessionWatchCmd.Flags().StringVar(&sessionWatchLease, "lease", "30m", "lease duration (range 1m..7d); successful deliveries renew it")
 	sessionWatchCmd.Flags().StringVar(&sessionWatchNotify, "notify", "", "block to wake (defaults to the owner; 'this' = the calling block)")
 	sessionWatchCmd.Flags().BoolVar(&sessionWatchIncludeSelf, "include-self", false, "also deliver events produced by the notify block itself (default: skipped, prevents a patrol agent from waking itself)")

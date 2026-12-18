@@ -1,0 +1,17 @@
+{
+  "g1": {
+    "at": "2026-12-18T20:37:52Z",
+    "by": "nita",
+    "verdict": "confirmed",
+    "prdHash": "acfd38461af9"
+  },
+  "g2": {
+    "redProof": "loop/red/N60-1219-watch-observability.txt：②改前 2 FAIL（排除不生效 timed out + 否定不胜出 1 deliveries）；①TestDeliveredStatsExposeLastEidAndTimestamp 改前即 PASS（过时报告复核绿在档）",
+    "at": "2026-12-18T20:37:52Z"
+  },
+  "g5": {
+    "ok": true,
+    "executedAt": "2026-12-18T20:37:53Z",
+    "by": "self"
+  }
+}

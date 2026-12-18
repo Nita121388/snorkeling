@@ -32,7 +32,10 @@ type Watch struct {
 	owner    string
 	notify   string
 	events   map[string]bool
-	sessions map[string]bool // empty = all sessions
+	// sessions is the positive --session selector set; empty means every
+	// session not hit by excludedSessions (a '!'-prefixed selector excludes).
+	sessions         map[string]bool
+	excludedSessions map[string]bool
 	// includeSelf delivers events produced by the notify block itself.
 	// Immutable after construction (part of the idempotency key).
 	includeSelf bool
@@ -57,35 +60,60 @@ func newWatch(r *Registry, id, owner, notify string, events, sessions []string, 
 	for _, e := range events {
 		evSet[e] = true
 	}
+	// Session selectors keep the '!' prefix in the request (and therefore in
+	// the idempotency key); only the watch splits them into include / exclude
+	// sets: `--session !block` = everything except that block (INBOX #13 ②,
+	// the dual-subscribe pattern).
 	sessSet := make(map[string]bool, len(sessions))
+	exclSet := make(map[string]bool, len(sessions))
 	for _, s := range sessions {
+		if id, ok := strings.CutPrefix(s, "!"); ok {
+			if id != "" {
+				exclSet[id] = true
+			}
+			continue
+		}
 		sessSet[s] = true
 	}
 	return &Watch{
-		registry:        r,
-		id:              id,
-		idemKey:         watchIdempotencyKey(owner, notify, events, sessions, includeSelf),
-		owner:           owner,
-		notify:          notify,
-		includeSelf:     includeSelf,
-		events:          evSet,
-		sessions:        sessSet,
-		state:           WatchStateActive,
-		leaseDeadlineMs: now + int64(leaseMs),
-		wake:            make(chan struct{}, 1),
-		pending:         make(map[string]*pending),
-		stopCh:          make(chan struct{}),
-		workerDone:      make(chan struct{}),
+		registry:         r,
+		id:               id,
+		idemKey:          watchIdempotencyKey(owner, notify, events, sessions, includeSelf),
+		owner:            owner,
+		notify:           notify,
+		includeSelf:      includeSelf,
+		events:           evSet,
+		sessions:         sessSet,
+		excludedSessions: exclSet,
+		state:            WatchStateActive,
+		leaseDeadlineMs:  now + int64(leaseMs),
+		wake:             make(chan struct{}, 1),
+		pending:          make(map[string]*pending),
+		stopCh:           make(chan struct{}),
+		workerDone:       make(chan struct{}),
 	}
 }
 
 func (w *Watch) wants(kind string) bool { return w.events[kind] }
 
 // matchesSession applies the --session selector: empty means every session;
-// otherwise any of sessionKey / sessionId / blockId may match.
+// otherwise any of sessionKey / sessionId / blockId may match. A '!'-prefixed
+// selector excludes: the exclude set is checked first, so negation wins over
+// a positive match on the same id.
 func (w *Watch) matchesSession(ev *wshrpc.SessionWatchEvent) bool {
 	w.mu.Lock()
 	defer w.mu.Unlock()
+	if len(w.excludedSessions) > 0 {
+		if ev.SessionKey != "" && w.excludedSessions[ev.SessionKey] {
+			return false
+		}
+		if ev.SessionId != "" && w.excludedSessions[ev.SessionId] {
+			return false
+		}
+		if ev.BlockId != "" && w.excludedSessions[ev.BlockId] {
+			return false
+		}
+	}
 	if len(w.sessions) == 0 {
 		return true
 	}

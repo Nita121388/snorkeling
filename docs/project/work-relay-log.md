@@ -793,3 +793,11 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **验证数字**：改前 8/8 红；改后 32 断言绿（byte-exact）、cmd 包 ok、wshrpc/scheduler ok、vet 0、wshremote build 过、tsc 62=62。
 - **commit**：见 git log。
 - **下轮线索**：残余同族 flag 一包收（helper 现成）/ wshremote 口径 / mcp schema 归总设计。
+
+## 第 61 轮 · 2026-12-19（凌晨）
+
+- **选中项**：INBOX #13② 否定 selector（loop `N60-1219-watch-negation-selector`，prove 2/2）；①核验过时。
+- **改动文件**：pkg/sessionwatch/deliver.go、sessionwatch_test.go、cmd/wsh/cmd/wshcmd-session.go、loop/red/N60-1219-...txt。
+- **验证数字**：改前 2 FAIL；改后 sessionwatch count=2 ok 7.1s + 4 契约 + vet 0。
+- **commit**：见 git log。
+- **下轮线索**：#19 web 刷新 / 残余 argv flag 收尾 / #18。

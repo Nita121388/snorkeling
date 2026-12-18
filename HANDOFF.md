@@ -1,5 +1,9 @@
 # HANDOFF — 接手必读（2026-12-17 更新）
 
+## 2026-12-19（凌晨）：工作接力第 61 轮 — session watch 否定 selector `--session !<blockid>`（loop `N60-1219-watch-negation-selector`，prove 2/2 判据绿；INBOX #13② 兑现，①核验为过时报告）
+
+> ① `lastdeliveredat`/`lasteid` 已于 12-15 落地（deliver.go:390-398 + CLI --list 输出 + 既有测试改前即 PASS）——过时报告复核绿不重做。② 否定 selector：`!` 前缀贯穿现有 SessionIds 列表（无新 wire 字段）——`newWatch` 拆 include/exclude 双集、`matchesSession` 排除优先（同 id 否定胜出）、幂等键含原始串天然分键；CLI help 补 `!` 语法。**prove**：改前 2 FAIL（排除不生效/否定不胜出）；改后 sessionwatch 全包 ok（count=2 7.1s）+ 4 契约 + vet 0。**supervisor 裁决**：白名单扩 pkg/sessionwatch/**；最小改动不动 wshrpctypes 注释/gotypes.d.ts（只在 CLI help 写明）。红证 `loop/red/N60-1219-...txt`。真机 ⏭ skipped，G7 留 nita。**下轮线索**：① INBOX #13 至此①②已闭环、③④留观察；② #19 web 块刷新重读同 URL 待排；③ 残余 argv 文本 flag 收尾包（r59 helper 现成）。
+
 ## 2026-12-19（凌晨）：工作接力第 59 轮 — wsh CLI 文本参数防 Windows argv 乱码：八入口 --send-file/--text-file/--prompt-file/--message-file（'-'=stdin）（loop `N58-1218-wsh-utf8-textinput`，prove 2/2 判据绿；INBOX #16 兑现）
 
 > **根因**：MSYS/cmd.exe 在 Go 进程前转码损坏 CJK argv（12-11 实锤）。**实现**：新共享 helper `wshcmd-textinput.go`（readTextPayloadFile + resolveTextPayload 三源互斥）——agent launch/send/resume、run start/send、scheduledtask create/update、ai **八入口**各接 `-file <path|->` flag（读 UTF-8 文件/stdin 不经 argv），usage 写明 Windows 推荐；旧 --send/--text/--prompt 路径零改动。**prove**：新契约 32 断言全绿（CJK+emoji byte-exact、文件/stdin 双路径、三源互斥）；cmd 包 ok、wshrpc/scheduler 回归 ok、vet 0、wshremote build 过、tsc 62=62。红证 `loop/red/N58-1218-...txt`（改前 8/8 红：新入口缺失）。impact 全 LOW。真机 ⏭ skipped，G7 留 nita。**下轮线索**：① 残余同族 flag（session annotate --body / hero memory add --text / agentstatus --message / notify / agent card set --note）可直接复用 helper 一包收完 + agent-guide 补「非 ASCII 用 --send-file」条目；② wshremote 精简构建含 helper 但 scheduledtask !wshremote——远端中文 prompt 只能走 agent run start --prompt-file，文档注明；③ agentmcp send/launch schema 是否加 file 入口归 #28 总设计轮裁决。

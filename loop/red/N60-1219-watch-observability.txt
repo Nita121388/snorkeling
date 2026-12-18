@@ -1,0 +1,75 @@
+# N60-1219-watch-observability — INBOX #13①② session watch 观测性（第 61 轮）
+
+日期：2026-12-19（凌晨）；HEAD f818085af；wsh 观察版本 0.0.150（INBOX 报告，12-11 提出）。
+
+## ① lastdeliveredat / lasteid —— 改前复核：已落地（过时报告，N59 轮同款）
+
+INBOX #13① 报「--list 只有 delivered/coalesced/dropped/notifyfailures 四计数」——**该报告已过时**：
+2026-12-15 INBOX #17①③ 批次（`.trellis/tasks/12-15-inbox-batch-1215`）已实现：
+
+- `pkg/sessionwatch/deliver.go:390-398`：`w.stats.LastDeliveredAt = deliveredAt`；批内 `ev.EventId > w.stats.LastEid` 取最大；
+- `cmd/wsh/cmd/wshcmd-session.go:812-820`：`--list` 非文本模式输出 `lasteid=<n>` / `lastdeliveredat=<RFC3339 UTC>`（LastError 非空另出 `lasterror=`）；
+- 既有测试 `TestDeliveredStatsExposeLastEidAndTimestamp`（sessionwatch_test.go:626）改前实跑 PASS：
+
+```
+=== RUN   TestDeliveredStatsExposeLastEidAndTimestamp
+--- PASS: TestDeliveredStatsExposeLastEidAndTimestamp (0.05s)
+PASS
+ok      github.com/wavetermdev/waveterm/pkg/sessionwatch 1.986s
+```
+
+（该测试断言投递后 LastEid>0、LastDeliveredAt>=订阅时刻、消息行携带同 eid——即「投递一条后两者更新」契约。）
+结论：①不重做；红证文件如实记录「复核绿」。
+
+## ② --session !<blockid> 否定 selector —— 改前红（真实失败输出）
+
+新增 3 条契约测试（TestNegated 前缀），改前真实输出：
+
+```
+$ go test ./pkg/sessionwatch/ -run 'TestNegated' -count=1 -v
+
+=== RUN   TestNegatedSessionSelectorExcludesBlock
+2026/12/19 04:26:52 [sessionwatch] subscribe sw_8cc47bfd owner=block-a notify=block-a events=state sessions=1 lease=1800000ms includeSelf=false
+    sessionwatch_test.go:541: timed out waiting for non-excluded delivery
+--- FAIL: TestNegatedSessionSelectorExcludesBlock (2.26s)
+=== RUN   TestNegatedSessionSelectorBeatsPositiveMatch
+2026/12/19 04:26:55 [sessionwatch] subscribe sw_d8fd88b5 owner=block-a notify=block-a events=state sessions=2 lease=1800000ms includeSelf=false
+    sessionwatch_test.go:567: negation must beat the positive selector (1 deliveries): "[sessionwatch wid=sw_d8fd88b5 eid=2] state sess-b working→idle provider=pi"
+--- FAIL: TestNegatedSessionSelectorBeatsPositiveMatch (0.25s)
+=== RUN   TestNegatedSessionSelectorDistinctIdempotencyKey
+2026/12/19 04:26:55 [sessionwatch] subscribe sw_77d93420 owner=block-a notify=block-a events=state sessions=0 lease=1800000ms includeSelf=false
+2026/12/19 04:26:55 [sessionwatch] subscribe sw_54e18037 owner=block-a notify=block-a events=state sessions=2 lease=1800000ms includeSelf=false
+--- PASS: TestNegatedSessionSelectorDistinctIdempotencyKey (0.00s)
+FAIL
+FAIL    github.com/wavetermdev/waveterm/pkg/sessionwatch 4.415s
+FAIL
+```
+
+红因（改前代码行为）：`newWatch`（deliver.go:50-58）把 `"!block-b"` 原样放进正向 set，
+`matchesSession`（deliver.go:86-103）对 blockId/sessionKey/sessionId 三字段做正向匹配——
+字面 `"!block-b"` 永不命中事件字段 → 否定语法不存在：
+- ExcludesBlock：排除块半段「意外通过」（负 selector 变成只订阅它自己），非排除块 sess-c 的投递永远等不到 → timed out 红；
+- BeatsPositiveMatch：`block-b` 正向命中照常投递 → 1 deliveries 红；
+- DistinctIdempotencyKey：幂等键本就用原始 selector 串（含 `!`）拼 hash，改前即绿——该条为契约锁（非红），如实记录。
+
+附 CLI 改前 help 原文（`--session` 无否定语法说明）：
+
+```
+sessionWatchCmd.Flags().StringSliceVar(&sessionWatchSessions, "session", nil, "session key / id / block id selector (repeatable; empty = all sessions)")
+```
+
+## ② 改后（N60 实现）
+
+实现：`newWatch`（deliver.go）拆 include/exclude 双集（selector 串保留 `!` 前缀贯穿 RPC 与幂等键，无新 wire 字段）；`matchesSession` 排除集先于正向集判定（否定胜出）；CLI `--session` flag help 与 Long example 写明 `!` 语法。
+改后（含后补的改前无覆盖的正向契约 TestPositiveSessionSelectorStillDelivers）：
+
+```
+$ go test ./pkg/sessionwatch/ -run "TestNegated|TestPositiveSessionSelector" -count=1 -v
+--- PASS: TestNegatedSessionSelectorExcludesBlock (0.31s)
+--- PASS: TestPositiveSessionSelectorStillDelivers (0.30s)
+--- PASS: TestNegatedSessionSelectorBeatsPositiveMatch (0.25s)
+--- PASS: TestNegatedSessionSelectorDistinctIdempotencyKey (0.00s)
+ok      github.com/wavetermdev/waveterm/pkg/sessionwatch 2.837s
+```
+
+（TestNegatedSessionSelectorDistinctIdempotencyKey 改前即绿：幂等键本就用含 `!` 的原始 selector 串拼 hash，此条为契约锁，非红证。）

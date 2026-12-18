@@ -505,6 +505,141 @@ func TestSelfWakeIncludeSelfDistinctWatchId(t *testing.T) {
 	}
 }
 
+// A '!'-prefixed selector excludes that session while everything else
+// still matches (INBOX 2026-12-11 #13 ②): the dual-subscribe pattern — one
+// full diagnostic watch plus a single-session urgent watch on the same
+// block — needs `--session !<blockid>`.
+func TestNegatedSessionSelectorExcludesBlock(t *testing.T) {
+	notifier := &fakeNotifier{}
+	r, _ := newTestRegistry(t, notifier)
+
+	res, err := r.Subscribe(wshrpc.SessionWatchRequest{
+		OwnerBlockId:  "block-a",
+		NotifyBlockId: "block-a",
+		Events:        []string{WatchEventState},
+		SessionIds:    []string{"!block-b"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The excluded block's transition must not wake the watch.
+	pushStatus(r, "block-b", "sess-b", "pi", agentstatus.StateWorking, "")
+	pushStatus(r, "block-b", "sess-b", "pi", agentstatus.StateIdle, agentstatus.StateWorking)
+	time.Sleep(250 * time.Millisecond)
+	if got := notifier.count(); got != 0 {
+		t.Fatalf("excluded block woke the subscriber %d time(s): %q", got, notifier.all())
+	}
+	info := findWatchInfo(t, r, res.WatchId)
+	if info.Stats.Delivered != 0 || info.Stats.Dropped != 0 {
+		t.Fatalf("excluded block must be filtered, not delivered/dropped (Delivered=%d Dropped=%d)", info.Stats.Delivered, info.Stats.Dropped)
+	}
+
+	// Every other session still matches: exclusion-only selectors mean "all
+	// sessions except".
+	pushStatus(r, "block-c", "sess-c", "pi", agentstatus.StateWorking, "")
+	pushStatus(r, "block-c", "sess-c", "pi", agentstatus.StateIdle, agentstatus.StateWorking)
+	waitUntil(t, func() bool { return notifier.count() > 0 }, 2*time.Second, "non-excluded delivery")
+	if !strings.Contains(notifier.all(), "sess-c") {
+		t.Fatalf("delivery lost the non-excluded block's identity: %q", notifier.all())
+	}
+}
+
+// A plain positive selector keeps matching exactly that session: the
+// negation syntax must not regress the positive path.
+func TestPositiveSessionSelectorStillDelivers(t *testing.T) {
+	notifier := &fakeNotifier{}
+	r, _ := newTestRegistry(t, notifier)
+
+	_, err := r.Subscribe(wshrpc.SessionWatchRequest{
+		OwnerBlockId:  "block-a",
+		NotifyBlockId: "block-a",
+		Events:        []string{WatchEventState},
+		SessionIds:    []string{"block-b"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pushStatus(r, "block-b", "sess-b", "pi", agentstatus.StateWorking, "")
+	pushStatus(r, "block-b", "sess-b", "pi", agentstatus.StateIdle, agentstatus.StateWorking)
+	waitUntil(t, func() bool { return notifier.count() > 0 }, 2*time.Second, "positive-selector delivery")
+	if !strings.Contains(notifier.all(), "sess-b") {
+		t.Fatalf("delivery lost the selected block's identity: %q", notifier.all())
+	}
+	// An unselected session stays silent.
+	pushStatus(r, "block-c", "sess-c", "pi", agentstatus.StateWorking, "")
+	pushStatus(r, "block-c", "sess-c", "pi", agentstatus.StateIdle, agentstatus.StateWorking)
+	time.Sleep(250 * time.Millisecond)
+	if got := notifier.count(); got != 1 {
+		t.Fatalf("unselected session delivered %d extra wake-up(s): %q", got-1, notifier.all())
+	}
+}
+
+// Negation wins over a positive match on the same id: the exclude set is
+// checked before the include set, so `--session block-b --session !block-b`
+// never delivers block-b.
+func TestNegatedSessionSelectorBeatsPositiveMatch(t *testing.T) {
+	notifier := &fakeNotifier{}
+	r, _ := newTestRegistry(t, notifier)
+
+	_, err := r.Subscribe(wshrpc.SessionWatchRequest{
+		OwnerBlockId:  "block-a",
+		NotifyBlockId: "block-a",
+		Events:        []string{WatchEventState},
+		SessionIds:    []string{"block-b", "!block-b"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pushStatus(r, "block-b", "sess-b", "pi", agentstatus.StateWorking, "")
+	pushStatus(r, "block-b", "sess-b", "pi", agentstatus.StateIdle, agentstatus.StateWorking)
+	time.Sleep(250 * time.Millisecond)
+	if got := notifier.count(); got != 0 {
+		t.Fatalf("negation must beat the positive selector (%d deliveries): %q", got, notifier.all())
+	}
+}
+
+// Negated selectors participate in the idempotency key: `--session a` and
+// `--session a --session !b` are two distinct watches (otherwise the second
+// subscribe would silently return the wider/narrower watch), while a
+// reordered identical set stays idempotent.
+func TestNegatedSessionSelectorDistinctIdempotencyKey(t *testing.T) {
+	notifier := &fakeNotifier{}
+	r, _ := newTestRegistry(t, notifier)
+
+	base := wshrpc.SessionWatchRequest{
+		OwnerBlockId:  "block-a",
+		NotifyBlockId: "block-a",
+		Events:        []string{WatchEventState},
+	}
+	positive, err := r.Subscribe(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	base.SessionIds = []string{"a", "!b"}
+	narrowed, err := r.Subscribe(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if positive.WatchId == narrowed.WatchId {
+		t.Fatalf("negation reused watch %q; the selector set must change the idempotency key", narrowed.WatchId)
+	}
+	if !narrowed.Created {
+		t.Fatal("negated subscribe must create a new watch")
+	}
+	if got := len(r.List("").Watches); got != 2 {
+		t.Fatalf("registry holds %d watches, want 2", got)
+	}
+	// Reordered negated selectors stay idempotent.
+	base.SessionIds = []string{"!b", "a"}
+	again, err := r.Subscribe(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again.WatchId != narrowed.WatchId || again.Created {
+		t.Fatalf("reordered re-subscribe must be idempotent (got %q created=%v)", again.WatchId, again.Created)
+	}
+}
+
 // findWatchInfo returns the active watch info from --list.
 func findWatchInfo(t *testing.T, r *Registry, watchId string) wshrpc.SessionWatchInfo {
 	t.Helper()
