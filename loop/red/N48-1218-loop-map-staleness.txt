@@ -1,0 +1,27 @@
+# N48 红证：loop map 过时审计 + README --root 静默失败（2026-12-18 实测）
+
+## 一、README 旧文档命令静默失败复现（在 loop/ 里 --root .）
+{
+  "project": null,
+  "today": "2026-12-18",
+  "counts": {
+    "features": 0,
+    "planned": 0,
+    "changes": 0,
+    "openChanges": 0,
+## 二、修正后命令（--root 仓库根）
+{
+  "project": "Snorkeling",
+  "today": "2026-12-18",
+  "counts": {
+    "features": 157,
+    "planned": 0,
+    "changes": 207,
+    "openChanges": 98,
+    "orphans": 163,
+    "blockers": 2,
+    "openNotes": 0
+  },
+
+## 三、五条信号实测（详见报告 docs/project/loop-map-staleness-2026-12-18.md）
+orphans 163/207 (78.7%) / map.html build 2026-11-28 mtime 11-30 / 落后 354 提交 / releases 缺 0.0.140-0.0.155 共 16 条 / features mtime 11-30

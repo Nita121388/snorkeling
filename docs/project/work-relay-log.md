@@ -727,3 +727,11 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **验证数字**：红证 14 形态 parity 改前 PASS + 流式上限改前 FAIL（49.08MB/13407）；prove 2/2（TestW32b ok / vet 0）；整包 count=1 ok 41.1s、count=3 ok 120.5s；基准 扫描行 -99.0%/TotalAlloc -99.7%/耗时 -99.3%（高命中语料）。
 - **commit**：见 git log。
 - **下轮线索**：① FTS5 trigram 预筛选包（无命中仍全扫）；② 内存/SQLite 两后端 tool text 截断不对称；③ GitNexus 索引重建计数不可比。
+
+## 第 49 轮 · 2026-12-18（早）
+
+- **选中项**：INBOX 12-12 任务书——loop map 过时审计（loop `N48-1218-loop-map-staleness`，prove 2/2）。
+- **改动文件**：loop/README.md（--root 修复+静默失败警告）、loop/map.html（重建）、docs/project/loop-map-staleness-2026-12-18.md（新报告）、loop/red/N48-1218-...txt。
+- **验证数字**：五信号实测全成立（orphans 163/207 在恶化）；prove 2/2（features:157 / map.html build 2026-12-18）；重建前后 counts 一致（重建只改渲染物）；README 旧命令实测静默失败复现。
+- **commit**：见 git log。
+- **下轮线索**：① 数据补齐轮（等 nita 批 §6 清单：releases 16+节点 6+归位 163→orphans 个位数）；② 引擎 --root 静默失败应报错 + L-0004 + 22 包 rebuild；③ 口径修正落档（project:null 非「引擎自身项目」）。

@@ -1,0 +1,11 @@
+{
+  "g2": {
+    "redProof": "loop/red/N48-1218-loop-map-staleness.txt：旧 README 命令（loop/ 里 --root .）实测 project:null/features:0/errors 空（静默失败）；修正后 --root 仓库根 features:157；五信号实测全成立（orphans 163/207、map.html 11-28、落后 354 提交、缺 16 版 release、features 11-30）",
+    "at": "2026-12-18T02:56:55Z"
+  },
+  "g5": {
+    "ok": true,
+    "executedAt": "2026-12-18T02:56:55Z",
+    "by": "self"
+  }
+}

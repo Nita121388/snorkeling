@@ -13,6 +13,10 @@
 | `REPORTS/` | 晨报 |
 
 ```bash
-node E:/primary/projects/loop/bin/loop.mjs queue list --root .
-node E:/primary/projects/loop/bin/loop.mjs queue introspect --root .
+node E:/primary/projects/loop/bin/loop.mjs queue list --root E:/code/snorkeling
+node E:/primary/projects/loop/bin/loop.mjs queue introspect --root E:/code/snorkeling
 ```
+
+`--root` 必须是**仓库根**（含 `loop/` 的那一层），不是 `loop/` 目录。
+在 `loop/` 里用 `--root .` 或把 `--root` 指到 `loop/` 目录，会读到不存在的 `<loop>/loop` 数据目录：
+`project: null`、features 全 0、且 `errors`/`warnings` 皆为空的**静默失败**（不报错但什么都没读到）。
