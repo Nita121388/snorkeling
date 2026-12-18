@@ -1,0 +1,51 @@
+# N49-1218 — TestLiveSessionStateCurrentModel 既有 flaky 红证（改前真实输出）
+
+日期：2026-12-18 · 机器：DESKTOP-36AHUML（Windows, go1.25.6）· 基线：57b61ee1b（未含修复）
+命令：
+  go test ./pkg/service/aisessionsservice -run '^TestLiveSessionStateCurrentModel$' -count=20 -v -timeout 30m
+
+结果：5/20 FAIL，总耗时 195.48s。
+
+逐次耗时（PASS 8.1–9.9s ≈ 8s 同步 scan 预算每次耗尽；FAIL 10.0–13.0s ≈ 顶破 LiveSessionState 10s 预算）：
+
+  PASS  8.64s   PASS  8.21s   PASS  9.18s   FAIL 12.96s   PASS  9.67s
+  PASS  9.28s   PASS  8.12s   PASS  9.88s   PASS  8.18s   PASS  8.22s
+  FAIL 10.50s   PASS  9.69s   PASS  8.29s   PASS  8.16s   FAIL 10.31s
+  FAIL 10.02s   PASS  8.83s   PASS  8.54s   FAIL 12.12s   PASS  8.25s
+
+失败断言（每次同一条）：
+  chatcontrol_test.go:77: expected current model kimi-k3 from the latest model_change, got ""
+
+## 根因实测（WAVETERM_AI_SESSIONS_DEBUG=1 单跑，改前，15.54s 失败）
+
+  Manager.refreshAllSummaries sqlite save path="...TestLiveSessionStateCurrentModel.../index.sqlite" errors=1 firstErr=context deadline exceeded
+  Manager.resolveSession partial scan id="pi-live-model-fresh" scanned=3 duration=15.4814044s
+  chatcontrol_test.go:77: expected current model kimi-k3 from the latest model_change, got ""
+  --- FAIL: TestLiveSessionStateCurrentModel (15.54s)
+
+失败链路：空 index → resolveSession → refreshAllSummaries → ScanAllSummaries（单飞、
+8s summary 预算、后台 ctx）→ DefaultProviders 在开发机上注册了真实 provider 集：
+codex（~/.codex/sessions，180 文件 152MB）、claude（~/.claude/projects 13 项目目录 +
+ccswitch vendor 目录）、opencode（~/.local/share/opencode/opencode.db，711MB sqlite）。
+测试此前只隔离了 pi 目录 + 三个 index env。scan 烧穿 8s 预算后 boundedCtx（10s）到点，
+Summary 返回 ctx.Err() → CurrentModelState ok=false → Load 亦超时 → resp.ModelID ""。
+
+## 分 provider 隔离实测（定位大头）
+
+  Run A 仅 OPENCODE_DB→不存在路径：  仍 FAIL（10.75s / PASS 8.81s / FAIL 11.82s）→ opencode 非主因
+  Run B + CODEX_HOME→空临时目录：    3/3 PASS，单次 0.27–0.54s              → codex 是主因
+  Run C 仅 CODEX_HOME→空临时目录：   5/5 PASS，单次 1.63–3.30s              → opencode 为次因（711MB db）
+
+## 修复（仅测试侧，pkg/service/aisessionsservice/chatcontrol_test.go）
+
+setupPiModelFixture（只被 TestLiveSessionStateCurrentModel 使用）补设：
+  HOME / USERPROFILE → base/home（隔离 ~/.claude/projects、~/.cache/claude/projects 等无独立 env 的 home 派生目录）
+  CODEX_HOME → base/codex-home（空目录，codex provider 扫不到任何文件）
+  CLAUDE_CONFIG_DIR → base/claude-config
+  OPENCODE_DB → base/missing-opencode.db（authoritative-even-if-missing，os.Stat 门禁→不注册）
+
+## 改后 prove 数字
+
+  -count=20：20/20 PASS，单次 0.10–0.33s，总 9.79s（<120s，可入 queue prove）
+  整包 -count=1：ok github.com/wavetermdev/waveterm/pkg/service/aisessionsservice 69.555s
+  go vet ./pkg/service/aisessionsservice ./pkg/aisessions：0 行输出，exit 0

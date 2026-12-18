@@ -1,0 +1,11 @@
+{
+  "g2": {
+    "redProof": "loop/red/N49-1218-live-session-flake.txt：改前 -count=20 → 5/20 FAIL（195.5s，PASS 8.1-9.9s/FAIL 10.0-13.0s 逐次耗时在档）；根因实测（DEBUG 日志+逐个隔离实验）：LiveSessionState 磁盘回退 refreshAllSummaries 同步扫真实 provider——codex 180 文件 152MB 是主因（仅 CODEX_HOME 隔离即 5/5 PASS）、opencode 711MB db 次因（隔离后 3/3 PASS 0.27-0.54s）、claude 一并隔离",
+    "at": "2026-12-18T03:29:02Z"
+  },
+  "g5": {
+    "ok": true,
+    "executedAt": "2026-12-18T03:29:06Z",
+    "by": "self"
+  }
+}

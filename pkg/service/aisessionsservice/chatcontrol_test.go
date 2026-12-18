@@ -48,6 +48,24 @@ func setupPiModelFixture(t *testing.T, sessionID string, content string) string 
 	t.Setenv("WAVETERM_AI_SESSIONS_INDEX", filepath.Join(base, "index.json"))
 	t.Setenv("WAVETERM_AI_SESSIONS_META", filepath.Join(base, "meta.json"))
 	t.Setenv("WAVETERM_AI_SESSIONS_SQLITE_INDEX", filepath.Join(base, "index.sqlite"))
+	// The disk fallback behind LiveSessionState scans every registered default
+	// provider synchronously before the pi fixture lands in the (fresh) index.
+	// Without these overrides the developer's real machine registers codex
+	// (~/.codex/sessions), claude (~/.claude/projects), and opencode
+	// (~/.local/share/opencode/opencode.db) too: that scan burned the whole
+	// 8s summary budget on every run and, under load, exceeded the 10s
+	// LiveSessionState budget — the test flaked (5/20, ModelID "") while
+	// burning 8-13s per run. Redirect every default-provider root to empty
+	// scratch paths so only the pi fixture is scanned (measured ~0.1-0.5s/run).
+	// HOME/USERPROFILE cover the home-derived claude dirs that have no env of
+	// their own; OPENCODE_DB is authoritative even when missing, so the stat
+	// gate leaves opencode unregistered.
+	home := filepath.Join(base, "home")
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("CODEX_HOME", filepath.Join(base, "codex-home"))
+	t.Setenv("CLAUDE_CONFIG_DIR", filepath.Join(base, "claude-config"))
+	t.Setenv("OPENCODE_DB", filepath.Join(base, "missing-opencode.db"))
 	return path
 }
 

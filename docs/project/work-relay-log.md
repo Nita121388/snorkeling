@@ -735,3 +735,12 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **验证数字**：五信号实测全成立（orphans 163/207 在恶化）；prove 2/2（features:157 / map.html build 2026-12-18）；重建前后 counts 一致（重建只改渲染物）；README 旧命令实测静默失败复现。
 - **commit**：见 git log。
 - **下轮线索**：① 数据补齐轮（等 nita 批 §6 清单：releases 16+节点 6+归位 163→orphans 个位数）；② 引擎 --root 静默失败应报错 + L-0004 + 22 包 rebuild；③ 口径修正落档（project:null 非「引擎自身项目」）。
+
+## 第 50 轮 · 2026-12-18（早）
+
+- **选中项**：第 47 轮既有 flaky 线索——TestLiveSessionStateCurrentModel（loop `N49-1218-live-session-flake`，prove 3/3）。
+- **根因**：codex 152MB（主）+ opencode 711MB（次）真实目录同步扫描烧穿 8s 预算 → 10s bounded 超时 → ModelID ""（5/20 假红）。
+- **改动文件**：pkg/service/aisessionsservice/chatcontrol_test.go（setupPiModelFixture +5 t.Setenv）、loop/red/N49-1218-...txt。
+- **验证数字**：改前 -count=20 5/20 FAIL 195.5s → 改后 20/20 PASS 9.1s（0.10–0.33s/次）；整包 ok 69.6s；vet 0 行。
+- **commit**：见 git log。
+- **下轮线索**：① HOME 级隔离推广（第 47 轮线索 2）；② w3-2c/d + FTS5 待排；③ VACUUM 窗口。
