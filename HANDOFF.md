@@ -1,5 +1,9 @@
 # HANDOFF — 接手必读（2026-12-17 更新）
 
+## 2026-12-19（早）：工作接力第 67 轮 — wsh token 严格度修复：socket 解绑（发现文件）+ TTL 全档位放长（loop `N66-1219-wsh-token-fix`，prove 判据绿；nita 逐批审批第 2 步）
+
+> **② socket 解绑（治 Windows 重启全灭）**：wavesrv `MakeWshRpcListener` 写发现文件 `~/.config/snorkeling/agent-rpc-sock`（0600、temp+rename 原子、**不含凭据**、OOM respawn 路径同样覆盖）；token claims 不再嵌死签发时刻 socket（`buildAgentTokenClaims`，签发/jti/限速/requireInApp 一字未动）；wsh 拨号 `agentTokenDialCandidates`=[发现文件, token 内嵌 sock] 逐个尝试——**活端点认证拒绝优先上报**（吊销语义保留），发现文件失败回落 token 内嵌（多实例不劣化）。**① TTL 全档位放长（nita 修订：不分 scope）**：默认 30m→**7d**、上限 24h→**30d**（E_USAGE 文案同步）；CLI --ttl 默认 168h + help；面板补 7d/30d 档、默认选 7d（en/zh i18n）。**prove**：模拟重启 token 存活 **4/4** + TTL 契约 4/4；wshserver ok 75.8s、web ok、cmd ok；vet 0；tsc 62=62；i18n 0。红证 `loop/red/N66-1219-...txt`。真机 ⏭ skipped，G7 留 nita（**重启 Snorkeling 后旧 token 仍可用**）。**下轮线索**：① 发现文件留存不清理（若要清理挂 doShutdown 需另批白名单）；② 多实例发现文件 per-instance 化归 #28 总设计；③ 旧 wsh 二进制+新 token 的回落路径（wshremote 部署场景）。
+
 ## 2026-12-19（早）：工作接力第 66 轮 — agent TUI 块头按钮未知态标本兼治（nita 逐批审批第 1 步）：中性展示+有限重试+resync 补偿拉取（loop `N65-1219-term-header-status-fix`，prove 判据绿）
 
 > **三补丁**：① 初始拉取 reject/resolve-null → 1.5s×3 有限延迟重试（拿到即停、dispose 清理、无轮询）；② TermWrap `onControllerResynced` 回调——状态已知零 RPC 短路、未知才补拉（结构性堵「VM 先于 controller 注册」窗口）；③ 未知态渲染 refresh+「Checking Controller Status…」，仅确认 init 显示 Start（`decideHeaderStatusButton` 纯函数）。**性能红线实测**：成功路径 GetControllerStatus 调用数=1（契约断言，与改前一致）；eslint 0；tsc 62=62；term 整面 233 tests 全绿（新契约 16）。红证 `loop/red/N65-1219-...txt`。真机 ⏭ skipped，G7 留 nita（挂载起显示中性态→2s 内稳定 Redraw，切 Tab 不再误导 Start）。**下轮线索**：① 确认 init 稳态仍显示 Start（预期）——若要收口到 ⋯ 菜单=方案 B 需另批；② dispose 后 resync 在途的极端残余（最多 3 次补拉，非永久，后续 disposed 闸门 2 行可收）；③ 第 2 步=wsh token（方案②+①，等 nita 大白话方案确认）。

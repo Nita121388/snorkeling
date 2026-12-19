@@ -841,3 +841,11 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **验证数字**：契约 16/16；term 整面 233；成功路径 RPC=1 断言；tsc 62=62；eslint 0。
 - **commit**：见 git log。
 - **下轮线索**：方案 B 选项 / disposed 闸门 / 第 2 步 wsh token。
+
+## 第 67 轮 · 2026-12-19（早）
+
+- **选中项**：nita 逐批审批第 2 步——wsh token 修复（loop `N66-1219-wsh-token-fix`，prove 判据绿）。
+- **改动文件**：agentrpcdiscovery.go（新）、auth_commands.go、web.go、wshcmd-root.go、agentaccesssettings.tsx、i18n waveconfig en/zh、loop/red/N66-1219-...txt + 测试若干。
+- **验证数字**：模拟重启 4/4、TTL 4/4；三包 ok（wshserver 75.8s）；vet 0；tsc 62=62；i18n 0。
+- **commit**：见 git log。
+- **下轮线索**：发现文件清理/多实例 per-instance/旧 wsh 回落。

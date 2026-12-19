@@ -1,0 +1,110 @@
+N66-1219 wsh token 严格度修复 — 改前红证（真实输出）
+=====================================================
+
+基线：97627f4ff（git fetch origin main 核对一致）
+日期：2026-12-19
+红线：本文件不含任何真实 token 值；测试中签发的 token 为测试进程内随机密钥临时签发，未落盘、已随进程消亡。
+
+一、TTL 现状（① 改前红）
+------------------------
+
+1) 常量现状（pkg/wshrpc/wshserver/auth_commands.go:27-28）：
+   defaultAgentTokenTTL = 30 * time.Minute
+   maxAgentTokenTTL     = 24 * time.Hour
+
+2) 改前真实输出（新契约测试 TestAgentTokenTTLConstants / TestAgentGrantTTLAccepts30Days /
+   TestAgentGrantTTLRejectsAboveCap，改前代码上运行）：
+
+   $ go test ./pkg/wshrpc/wshserver/ -run 'TestAgentTokenTTL|TestAgentGrantTTL' -count=1
+
+   --- FAIL: TestAgentTokenTTLConstants (0.00s)
+       auth_commands_test.go:20: defaultAgentTokenTTL = 30m0s, want 7d
+       auth_commands_test.go:23: maxAgentTokenTTL = 24h0s, want 30d
+   --- FAIL: TestAgentGrantTTLAccepts30Days (0.00s)
+       auth_commands_test.go:41: 30d TTL must pass the tier check, got E_USAGE: --ttl must be <= 24h (got 720h0m0s)
+   --- FAIL: TestAgentGrantTTLRejectsAboveCap (0.00s)
+       auth_commands_test.go:55: over-cap error must name the 30d cap, got E_USAGE: --ttl must be <= 24h (got 720h0m1s)
+   FAIL    github.com/wavetermdev/waveterm/pkg/wshrpc/wshserver    3.429s
+
+   即等价于 CLI `wsh auth grant --ttl 25h`（25h=90000s > 24h 上限）在改前必然被拒：
+   `E_USAGE: --ttl must be <= 24h`（TTL 校验在 requireInApp/rpc-context 校验之前，auth_commands.go:45-50，
+   直接调用命令即可命中同一条错误路径，无需起 app）。
+
+3) CLI 默认档现状：cmd/wsh/cmd/wshcmd-auth.go:62-66
+   --ttl flag 默认 "30m"，parseTTL("") 返回 1800（cmd/wsh/cmd/wshcmd-auth.go:88-90）。
+
+4) 面板 TTL 预设现状：frontend/app/view/waveconfig/agentaccesssettings.tsx:30-38
+   仅 15m/30m/1h/8h（900/1800/3600/28800s），无 7d/30d 档。
+   前端红证（vitest，改前代码上运行，node node_modules/vitest/vitest.mjs run
+   "frontend\app\view\waveconfig\agentaccesssettings.test.ts"）：
+
+   FAIL .../agentaccesssettings.test.ts > TTLS presets > keeps the short tiers and adds the N66 long tiers (7d / 30d)
+   FAIL .../agentaccesssettings.test.ts > TTLS presets > defaults the panel selection to the server default (7d)
+       AssertionError: expected undefined to be 604800
+   Test Files  1 failed (1)
+        Tests  2 failed | 10 passed (12)
+
+二、socket 绑定现状（② 改前红——本轮核心契约）
+----------------------------------------------
+
+1) 代码证据：签发时把「签发时刻」的 socket 地址嵌进 token claims
+   - pkg/wshrpc/wshserver/auth_commands.go:63-74：
+       sockName := wavebase.GetMainRpcSocketName()      // :63 服务器自身 socket
+       ...
+       claims := &wavejwt.WaveJwtClaims{                 // :68-72
+           AgentName: name,
+           Scope:     scopes,
+           Sock:      sockName,                           // :71 嵌死签发时刻地址
+           RouteId:   routeId,
+       }
+   - Windows 上该地址是随机端口 TCP：pkg/web/web.go:495-503
+       MakeTCPListener("wsh-rpc") → net.Listen("tcp", "127.0.0.1:") 端口 0
+     启动后 wavebase.SetMainRpcSocketName(wshListener.Addr().String())（cmd/server/main-server.go:641）。
+   - wsh 拨号只认 token 里的 sock：cmd/wsh/cmd/wshcmd-root.go:255-263
+       rpcCtx.SockName == "" → "token has no sockname"；
+       否则 SetupDomainSocketRpcClient(rpcCtx.SockName)，无任何回落。
+
+2) 机制说明（报告 §1.4）：Windows 每次 app/wavesrv 重启（含 OOM respawn）随机端口都会变，
+   而已发 token 的 Sock claim 仍指向旧端口 → TTL 未到即全部失效。Unix/macOS 是固定路径
+   domain socket（pkg/wavebase/wavebase.go:263-265），无此问题。
+
+3) 改前真实输出（新契约测试模拟重启：token 嵌 127.0.0.1:1（死端口），
+   发现文件写入新端口，改前代码上运行）：
+
+   $ go test ./cmd/wsh/cmd/ -run 'TestAgentToken' -count=1 -v
+
+   --- FAIL: TestAgentTokenSurvivesRestartWithDiscoveryFile (0.02s)
+       wshcmd-agenttoken-restart_test.go:134: token with a dead embedded socket must survive
+       the simulated restart via the discovery file: error setting up domain socket rpc client:
+       failed to connect to tcp endpoint 127.0.0.1:1: dial tcp 127.0.0.1:1: connectex:
+       No connection could be made because the target machine actively refused it.
+   --- FAIL: TestAgentTokenWithoutSockClaimUsesDiscoveryFile (0.01s)
+       wshcmd-agenttoken-restart_test.go:155: token without a sock claim must dial via the
+       discovery file: token has no sockname
+   --- PASS: TestAgentTokenWithoutDiscoveryFileStillUsesEmbeddedSock (0.01s)   [兼容性对照：现状可用的路径不劣化]
+   --- FAIL: TestAgentTokenRevocationStillRejectedWithDiscoveryFile (0.01s)
+       wshcmd-agenttoken-restart_test.go:198: revoked token must be rejected (and the rejection
+       must say so), got error setting up domain socket rpc client: failed to connect to tcp
+       endpoint 127.0.0.1:1: ...
+   FAIL    github.com/wavetermdev/waveterm/cmd/wsh/cmd    3.212s
+
+4) 服务端写发现文件现状：pkg/web/web.go:517-522 MakeWshRpcListener 只建 listener，
+   从不写任何发现文件。红证：
+
+   $ go test ./pkg/web/ -run 'TestMakeWshRpcListenerWritesDiscoveryFile' -count=1
+
+   2026/12/19 17:02:16 Server [wsh-rpc] listening on 127.0.0.1:51258
+   --- FAIL: TestMakeWshRpcListenerWritesDiscoveryFile (0.02s)
+       web_agentdiscovery_test.go:42: wsh rpc discovery file ...\.config\snorkeling\agent-rpc-sock
+       was not written: ... The system cannot find the path specified.
+   FAIL    github.com/wavetermdev/waveterm/pkg/web    3.283s
+
+三、判据（改后期望，全部为改前红）
+----------------------------------
+
+1. 端口变化后 token 仍有效（模拟重启，TestAgentTokenSurvivesRestartWithDiscoveryFile）→ 绿
+2. 无 sock claim 的新 token 经发现文件拨号可用（TestAgentTokenWithoutSockClaimUsesDiscoveryFile）→ 绿
+3. 无发现文件时按 token 内嵌地址拨号不变（TestAgentTokenWithoutDiscoveryFileStillUsesEmbeddedSock）→ 保持绿
+4. 吊销不回退（TestAgentTokenRevocationStillRejectedWithDiscoveryFile）→ 绿
+5. TTL：默认 7d、上限 30d、30d 可签、31d 拒（wshserver 三测）→ 绿
+6. 面板预设含 7d/30d、默认选 7d（agentaccesssettings.test.ts 两测）→ 绿

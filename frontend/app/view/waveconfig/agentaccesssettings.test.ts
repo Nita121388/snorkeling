@@ -3,7 +3,7 @@
 
 import { beforeAll, describe, expect, it } from "vitest";
 import { i18n, initI18n } from "@/i18n/config";
-import { formatExpiry, scopeSummary, tokenState } from "./agentaccesssettings";
+import { DEFAULT_TTL_SECONDS, TTLS, formatExpiry, scopeSummary, tokenState } from "./agentaccesssettings";
 
 // i18n 资源为 en 真源：迁移后 formatExpiry 由 i18n.t 产出，先把实例初始化到 en（Pattern I）。
 beforeAll(async () => {
@@ -54,6 +54,22 @@ describe("formatExpiry", () => {
 
     it("says expired for a past timestamp", () => {
         expect(formatExpiry(now - 1, now)).toBe(i18n.t("waveconfig:agentAccess.expiryExpired"));
+    });
+});
+
+describe("TTLS presets", () => {
+    it("keeps the short tiers and adds the N66 long tiers (7d / 30d)", () => {
+        // N66-1219 ①: the panel must be able to express the raised server
+        // tiers (default 7d, max 30d); otherwise the grant silently falls back
+        // to whatever the last short preset was.
+        const seconds = TTLS.map((ttl) => ttl.seconds);
+        for (const want of [900, 1800, 3600, 28800, 604800, 2592000]) {
+            expect(seconds).toContain(want);
+        }
+    });
+
+    it("defaults the panel selection to the server default (7d)", () => {
+        expect(DEFAULT_TTL_SECONDS).toBe(604800);
     });
 });
 

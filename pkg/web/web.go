@@ -515,10 +515,35 @@ func MakeUnixListener() (net.Listener, error) {
 }
 
 func MakeWshRpcListener() (net.Listener, error) {
+	var rtn net.Listener
+	var err error
 	if runtime.GOOS == "windows" {
-		return MakeTCPListener("wsh-rpc")
+		rtn, err = MakeTCPListener("wsh-rpc")
+	} else {
+		rtn, err = MakeUnixListener()
 	}
-	return MakeUnixListener()
+	if err != nil {
+		return nil, err
+	}
+	writeAgentRpcDiscoveryFile(rtn.Addr().String())
+	return rtn, nil
+}
+
+// writeAgentRpcDiscoveryFile publishes the wsh RPC listen address for
+// external-agent tokens (N66-1219): wavesrv rewrites the discovery file at
+// every startup, so a Windows restart that rebinds the random port no longer
+// kills every minted token. Failure is logged, never fatal: without the
+// file, wsh falls back to the token's own socket, which is exactly the
+// pre-N66 behavior.
+func writeAgentRpcDiscoveryFile(sockName string) {
+	path := wshrpc.AgentRpcSockDiscoveryPath()
+	if path == "" {
+		log.Printf("cannot determine wsh rpc discovery file path (no home dir)\n")
+		return
+	}
+	if err := wshrpc.WriteAgentRpcSockDiscovery(path, sockName); err != nil {
+		log.Printf("error writing wsh rpc discovery file: %v\n", err)
+	}
 }
 
 const schemaPrefix = "/schema/"

@@ -24,15 +24,19 @@ import (
 )
 
 const (
-	defaultAgentTokenTTL = 30 * time.Minute
-	maxAgentTokenTTL     = 24 * time.Hour
+	// TTL tiers for external-agent tokens (N66-1219 ①, nita revision:
+	// uniform across scopes, not scope-tiered): a long-lived external agent
+	// must not have to be re-minted in the app every day. Revocation is lazy
+	// per call, so a raised tier never delays a kill switch.
+	defaultAgentTokenTTL = 7 * 24 * time.Hour
+	maxAgentTokenTTL     = 30 * 24 * time.Hour
 )
 
 // AgentAuthGrantCommand mints a scoped token for a process outside the app.
 //
-// It only works from inside a block: the socket name is taken from the caller's
-// own authenticated context, so the token can only point back at the app that
-// issued it. Design §10.5.3 — the app signs, the caller never mints for itself.
+// It only works from inside a block: only the app signs tokens, so an agent
+// can never mint one for itself. Design §10.5.3 — the app signs, the caller
+// never mints for itself.
 func (ws *WshServer) AgentAuthGrantCommand(ctx context.Context, data wshrpc.AgentAuthGrantRequest) (*wshrpc.AgentAuthGrantResult, error) {
 	name := strings.TrimSpace(data.Name)
 	if name == "" {
@@ -47,19 +51,20 @@ func (ws *WshServer) AgentAuthGrantCommand(ctx context.Context, data wshrpc.Agen
 		ttl = time.Duration(data.TTLSeconds) * time.Second
 	}
 	if ttl > maxAgentTokenTTL {
-		return nil, fmt.Errorf("E_USAGE: --ttl must be <= 24h (got %s)", ttl)
+		return nil, fmt.Errorf("E_USAGE: --ttl must be <= 30d (720h) (got %s)", ttl)
 	}
 
-	// The socket to embed is the *server's* own socket, not anything the caller
-	// declares: SockName is a client-side dial hint and is not populated on the
-	// server's link context. Taking it from the caller would also let a caller
-	// point the token at a different app.
 	if err := requireInApp(ctx); err != nil {
 		return nil, err
 	}
 	if wshutil.GetWshRpcFromContext(ctx) == nil {
 		return nil, fmt.Errorf("E_NO_ROUTE: no rpc context (run this inside a Snorkeling block)")
 	}
+	// The socket name is informational (the token file, the grant result): the
+	// dial endpoint is NOT embedded in the claims. wavesrv republishes the
+	// current address to the discovery file at every startup (N66-1219 ②), and
+	// wsh dials that first, so a Windows restart that rebinds the random TCP
+	// port no longer invalidates every minted token.
 	sockName := wavebase.GetMainRpcSocketName()
 	if sockName == "" {
 		return nil, fmt.Errorf("E_NO_ROUTE: the app has no socket name")
@@ -68,15 +73,7 @@ func (ws *WshServer) AgentAuthGrantCommand(ctx context.Context, data wshrpc.Agen
 	jti := uuid.New().String()
 	now := time.Now()
 	routeId := fmt.Sprintf("agent:%s:%s", sanitizeRouteSegment(name), jti[:8])
-	claims := &wavejwt.WaveJwtClaims{
-		AgentName: name,
-		Scope:     scopes,
-		Sock:      sockName,
-		RouteId:   routeId,
-	}
-	claims.ID = jti
-	claims.IssuedAt = jwt.NewNumericDate(now)
-	claims.ExpiresAt = jwt.NewNumericDate(now.Add(ttl))
+	claims := buildAgentTokenClaims(name, scopes, routeId, jti, now, ttl)
 
 	token, err := wavejwt.Sign(claims)
 	if err != nil {
@@ -124,6 +121,22 @@ func (ws *WshServer) AgentAuthGrantCommand(ctx context.Context, data wshrpc.Agen
 		rtn.OutPath = writtenPath
 	}
 	return rtn, nil
+}
+
+// buildAgentTokenClaims builds the JWT claims for a scoped agent token. The
+// claims deliberately carry no socket address (N66-1219 ②): the dial endpoint
+// comes from the discovery file wavesrv rewrites at every startup, so a
+// restart with a new random port no longer invalidates minted tokens.
+func buildAgentTokenClaims(name string, scopes []string, routeId string, jti string, now time.Time, ttl time.Duration) *wavejwt.WaveJwtClaims {
+	claims := &wavejwt.WaveJwtClaims{
+		AgentName: name,
+		Scope:     scopes,
+		RouteId:   routeId,
+	}
+	claims.ID = jti
+	claims.IssuedAt = jwt.NewNumericDate(now)
+	claims.ExpiresAt = jwt.NewNumericDate(now.Add(ttl))
+	return claims
 }
 
 // normalizeScopes validates requested scopes. Unknown names are refused rather

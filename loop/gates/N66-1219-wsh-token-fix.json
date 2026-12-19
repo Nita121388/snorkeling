@@ -1,0 +1,17 @@
+{
+  "g1": {
+    "at": "2026-12-19T09:41:32Z",
+    "by": "nita",
+    "verdict": "confirmed",
+    "prdHash": "cccd1c239188"
+  },
+  "g2": {
+    "redProof": "loop/red/N66-1219-wsh-token-fix.txt：改前① claims 嵌死签发时刻 socket（端口变化 token 失效——模拟重启契约红）② --ttl 25h 报 E_USAGE ≤24h ③ 默认 30m 常量现状",
+    "at": "2026-12-19T09:41:32Z"
+  },
+  "g5": {
+    "ok": true,
+    "executedAt": "2026-12-19T09:41:33Z",
+    "by": "self"
+  }
+}

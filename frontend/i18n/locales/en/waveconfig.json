@@ -225,6 +225,8 @@
         "ttl30m": "30 minutes",
         "ttl1h": "1 hour",
         "ttl8h": "8 hours",
+        "ttl7d": "7 days",
+        "ttl30d": "30 days",
         "saveToTitle": "Save to",
         "saveToDescription": "Written 0600, never displayed. Point your host's env var here.",
         "saveToAria": "Token file path",

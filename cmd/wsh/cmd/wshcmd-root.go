@@ -250,6 +250,28 @@ func setupRpcClientFromTokenFile(path string) error {
 	return err
 }
 
+// agentTokenDialCandidates returns the addresses wsh should try when dialing
+// with an external-agent token (N66-1219): the discovery file first — wavesrv
+// rewrites it at every startup, so a Windows restart that rebinds the random
+// port no longer invalidates minted tokens — then the token's own sock claim,
+// which older tokens still carry. Missing or malformed discovery simply
+// leaves the embedded claim, i.e. the pre-N66 behavior.
+func agentTokenDialCandidates(tokenSock string) []string {
+	var candidates []string
+	seen := make(map[string]bool)
+	add := func(sock string) {
+		sock = strings.TrimSpace(sock)
+		if sock == "" || seen[sock] {
+			return
+		}
+		seen[sock] = true
+		candidates = append(candidates, sock)
+	}
+	add(wshrpc.ReadAgentRpcSockDiscovery(wshrpc.AgentRpcSockDiscoveryPath()))
+	add(tokenSock)
+	return candidates
+}
+
 // setupRpcClientWithRawToken is setupRpcClientWithToken without the swap-token
 // unwrapping: the value IS the JWT.
 func setupRpcClientWithRawToken(tokenStr string) (wshrpc.CommandAuthenticateRtnData, error) {
@@ -258,20 +280,39 @@ func setupRpcClientWithRawToken(tokenStr string) (wshrpc.CommandAuthenticateRtnD
 	if err != nil {
 		return rtn, fmt.Errorf("cannot parse token: %w", err)
 	}
-	if rpcCtx.SockName == "" {
-		return rtn, fmt.Errorf("token has no sockname")
+	candidates := agentTokenDialCandidates(rpcCtx.SockName)
+	if len(candidates) == 0 {
+		return rtn, fmt.Errorf("token has no sockname and no rpc discovery file")
 	}
-	RpcContext = *rpcCtx
-	RpcClient, err = wshutil.SetupDomainSocketRpcClient(rpcCtx.SockName, nil, "wshcmd")
-	if err != nil {
-		return rtn, fmt.Errorf("error setting up domain socket rpc client: %w", err)
+	// Try every candidate; an authentication rejection from a live endpoint
+	// (bad signature, expired, revoked) is reported over a later dial failure,
+	// so a definitive rejection never hides behind a dead-port dial error.
+	var authErr error
+	var lastErr error
+	for _, sock := range candidates {
+		client, dialErr := wshutil.SetupDomainSocketRpcClient(sock, nil, "wshcmd")
+		if dialErr != nil {
+			lastErr = fmt.Errorf("error setting up domain socket rpc client: %w", dialErr)
+			continue
+		}
+		authRtn, authErr2 := wshclient.AuthenticateTokenCommand(client, wshrpc.CommandAuthenticateTokenData{Token: tokenStr}, &wshrpc.RpcOpts{Route: wshutil.ControlRoute})
+		if authErr2 == nil {
+			dialedCtx := *rpcCtx
+			dialedCtx.SockName = sock
+			RpcContext = dialedCtx
+			RpcClient = client
+			RpcClientRouteId = authRtn.RouteId
+			return authRtn, nil
+		}
+		if authErr == nil {
+			authErr = authErr2
+		}
+		lastErr = authErr2
 	}
-	rtn, err = wshclient.AuthenticateTokenCommand(RpcClient, wshrpc.CommandAuthenticateTokenData{Token: tokenStr}, &wshrpc.RpcOpts{Route: wshutil.ControlRoute})
-	if err != nil {
-		return rtn, err
+	if authErr != nil {
+		return rtn, authErr
 	}
-	RpcClientRouteId = rtn.RouteId
-	return rtn, nil
+	return rtn, lastErr
 }
 
 func setupRpcClientWithToken(swapTokenStr string) (wshrpc.CommandAuthenticateRtnData, error) {

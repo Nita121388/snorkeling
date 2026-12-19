@@ -34,12 +34,21 @@ const SCOPES = [
     { id: "data", labelKey: "waveconfig:agentAccess.scopeData", hintKey: "waveconfig:agentAccess.scopeHintData" },
 ] as const;
 
+// TTL presets for the grant panel. N66-1219 ①: the long tiers (7d default,
+// 30d cap) must be expressible here, or a raised server tier silently does
+// nothing for panel users.
 const TTLS = [
     { seconds: 900, labelKey: "waveconfig:agentAccess.ttl15m" },
     { seconds: 1800, labelKey: "waveconfig:agentAccess.ttl30m" },
     { seconds: 3600, labelKey: "waveconfig:agentAccess.ttl1h" },
     { seconds: 28800, labelKey: "waveconfig:agentAccess.ttl8h" },
+    { seconds: 604800, labelKey: "waveconfig:agentAccess.ttl7d" },
+    { seconds: 2592000, labelKey: "waveconfig:agentAccess.ttl30d" },
 ] as const;
+
+// Mirrors the server default tier (defaultAgentTokenTTL = 7d), so the panel's
+// preselection and `wsh auth grant` with no --ttl agree.
+const DEFAULT_TTL_SECONDS = 604800;
 
 const DEFAULT_TOKEN_PATH = "~/.config/snorkeling/agent-token.json";
 
@@ -103,7 +112,7 @@ const AgentAccessSettingsContent = memo(() => {
     const [notice, setNotice] = useState<Notice>(null);
     const [name, setName] = useState("external-agent");
     const [scopes, setScopes] = useState<string[]>(["observe"]);
-    const [ttl, setTtl] = useState<number>(1800);
+    const [ttl, setTtl] = useState<number>(DEFAULT_TTL_SECONDS);
     const [outPath, setOutPath] = useState(DEFAULT_TOKEN_PATH);
     const [mcpHost, setMcpHost] = useState("claude");
     const [mcpConfig, setMcpConfig] = useState("");
@@ -501,3 +510,4 @@ const AgentAccessSettingsContent = memo(() => {
 AgentAccessSettingsContent.displayName = "AgentAccessSettingsContent";
 
 export { AgentAccessSettingsContent };
+export { TTLS, DEFAULT_TTL_SECONDS };
