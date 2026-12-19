@@ -2,7 +2,7 @@
 
 # QUEUE
 
-> 生成于 2026-12-16T17:00:28Z · 真相源 `loop/queue.json`（人/看板经 `bin/queue.mjs` 写）
+> 生成于 2026-12-19T19:40:40Z · 真相源 `loop/queue.json`（人/看板经 `bin/queue.mjs` 写）
 
 | 包 | 优先级 | 类型 | 门 | 门状态 | 运行 | 说明 |
 |---|---|---|---|---|---|---|
@@ -33,6 +33,7 @@
 | `F-1106-agent-card-chip-title` | P1 | feature | 3/3 | clear | green | Agent 卡片统一：状态 chip 收口 + 运行时长 + 标题编辑 |
 | `N-1105-cleanup-46to22` | P1 | arch | 1/4 | blocked:g2 | idle | 器具（G2）：no-red-proof |
 | `F-1106-move-block-tab-menu` | P1 | feature | 2/3 | blocked:g5 | released | 合规（G5）：not-run |
+| `N68-1219-datadir-migration` | P1 | feature | 3/3 | clear | green | 数据目录可迁移：设置 app:datadir + env 注入 + 一键安全迁移（C 盘救急） |
 | `N-1210-sessionwatch-core` | P1 | feature | 2/3 | blocked:g1 ⚠drift | green | 需求（G1）：drift |
 | `N-1211-sessionwatch-self-wake-guard` | P1 | bug | 1/1 | clear | green | session watch 自身事件回灌：订阅者块自己的状态跳变会投递给订阅者自身（巡检模式自唤醒闭环） |
 | `N-1124-agentsend-false-fail` | P1 | bug | 1/1 | clear | released | Overview 发送已成功却显示发送失败（客户端超时预算 + 超时误映射 + 重复投递） |
@@ -48,7 +49,7 @@
 | `N-1124-hero-restore-header` | P1 | bug | 1/1 | clear | released | 恢复的 hero 会话块 header 走通用显示逻辑：恢复时补盖章 hero 身份 meta |
 | `N-1125-commontext-paste-default-writer-v2` | P1 | fix-small | 1/1 | clear | released | CommonText 图片粘贴默认 writer 未生效 |
 | `N-1127-perf-w3-1-backend-cpu-subset` | P1 | bug | 1/1 | clear | released | Wave 3-1（子集）: sysinfo 零订阅者门控 + RPC 反射缓存 |
-| `N-1127-perf-w3-2-index-rework` | P1 | bug | 0/1 | blocked:g2 | idle | 器具（G2）：no-red-proof |
+| `N-1127-perf-w3-2-index-rework` | P1 | bug | 1/1 | clear | green | W3-2 阶段 A：删重复索引 idx_ai_session_messages_session + user 部分索引 WHERE role='user'（拆包后范围；B/C/D 见 w3-2b/c/d 包） |
 | `N-1203-antigravity-hooks-format-logo-v2` | P1 | bug | 1/1 | clear | released | Antigravity 状态 hook 从未生效（hooks.json 结构错：非工具事件不能套 matcher/hooks 包装）+ Logo 仍是通用字母 A |
 | `N-1205-wsh-proto-decouple` | P1 | bug | 1/1 | clear | released | SSH wsh 安装提速 Phase 1b：WshRemoteProtocolVersion 双向兼容协议解耦（裸 wsh version 2-token 契约零改动，新增 --proto 探测） |
 | `N-1205-wsh-sftp-pipeline` | P1 | bug | 1/1 | clear | released | SSH wsh 安装提速 Phase 1a：SFTP 并发流水线 + 全平台 gzip 流式传输 + 去重复探测/冗余 PowerShell 会话 |
@@ -75,6 +76,21 @@
 | `N25-1216-keyutil-react-native-event-unwrap` | P1 | bug | 1/1 | clear | green | keyutil 解包 React 合成事件：adaptFromReactOrNativeKeyEvent 记录真原生事件（修复 isComposingEvent/isInputEvent 在 React 处理器路径漏看 IME 合成期） |
 | `N27-1216-eslint-react-hooks-stale-directive` | P1 | fix-small | 1/1 | clear | green | 修掉 Frontend lint 死指令：5 处 react-hooks/exhaustive-deps eslint-disable 指向未配置规则（CI Lint 步骤连续红 ≥120 次） |
 | `N28b-1217-go-unit-tests-red-closeout` | P1 | bug | 1/1 | clear | green | Go 单测 4 红收口：agentcontrol client 残留污染 + aisessions 快路径遮蔽旧库模拟 |
+| `N29-1217-ci-linux-go-env-failures` | P1 | bug | 1/1 | clear | released | CI Linux Go 环境性失败收尾：secretstore nil-router panic + sync git 身份 + sessionwatch flood 时序 |
+| `N30-1217-markdown-link-editor-ime-keyguard` | P1 | bug | 1/1 | clear | green | Markdown 链接编辑器补 IME 合成守卫（合成期 Enter 不把半成品拼音写成链接落盘） |
+| `N31-1217-codex-second-turn-idle-race` | P1 | bug | 1/1 | clear | released | TestCodexSecondTurnResumesThread 竞态收口（Close stdout 后立即 Prompt 与 bridge EOF 观察/清 curActive 竞态，25% 概率红） |
+| `N32-1217-suggestion-control-ime-keyguard` | P1 | bug | 1/1 | clear | accepted | SuggestionControl 文件/书签 typeahead 补 IME 合成守卫（合成期 Enter 不误开文件/书签、Esc 不误关面板、↑↓ 不吞候选导航） |
+| `N33-1217-aisessions-worker-pool-lifecycle` | P1 | bug | 1/1 | clear | released | pkg/aisessions autoTitleQueue worker 池生命周期收口：TestQueueStartsBoundedPool 不再泄漏 goroutine 写 TempDir / 污染 sqliteFullInitCount |
+| `N34-1217-ime-remaining-input-faces` | P1 | bug | 1/1 | clear | released | IME 剩余输入面收口：连接 typeahead 与 Files 面板路径搜索补合成守卫 |
+| `N35-1217-secretstore-decrypt-nil-router` | P1 | bug | 1/1 | clear | released | secretstore 解密/加密路径无 wsh router 任意平台 nil-deref panic 守卫（第 29/31/32/33/34 轮连续挂账线索） |
+| `N36-1217-preview-new-files-active-index` | P1 | bug | 1/1 | clear | accepted | Files 路径面板高亮索引与过滤结果脱钩：改词/收缩后 activeIndex 越界或指向错行，Enter 静默失效或打开错行 |
+| `N37-1217-agentrun-crash-stderr-drain-race` | P1 | bug | 1/1 | clear | running | agentrun 崩溃测试 CI-only flaky 根因收口：TurnFailed 错误组装与 stderr 排干竞态，handleProcessExit 组装错误前有界等待排干完成 |
+| `N38-1217-commontext-page-icon-active-index` | P1 | bug | 1/1 | clear | green | Common Text 页面图标 emoji picker 高亮索引不随搜索词回落：过滤后高亮停在错行，Enter 选中无可见高亮的末项 |
+| `N43-1217-inline-palette-active-index` | P1 | bug | 1/1 | clear | green | 块编辑器内联 slash 与 emoji 调色板改词后 activeIndex 不重置：Enter 选中错行或与显示高亮不一致 |
+| `N47-1218-aisessions-test-isolation` | P1 | bug | 1/1 | clear | green | aisessions 两包测试默认路径隔离：TestMain 重定向 WAVETERM_AI_SESSIONS_* + 诱饵 home 零触碰契约（不再打开开发机真实 3.7GB 库） |
+| `N51-1218-docsite-ci-red` | P1 | bug | 1/1 | clear | green | Docsite CI 红收口：i18n.mdx 三处 MDX 层错误（{{error}} 表达式/嵌套反引号 span/断链 cc-switch 页）+ 悬空 storybook 引用 |
+| `N65-1219-term-header-status-fix` | P1 | bug | 1/1 | clear | green | agent TUI 块头按钮未知态标本兼治：中性展示+有限重试+resync 补偿拉取（成功路径零额外 RPC） |
+| `N66-1219-wsh-token-fix` | P1 | bug | 1/1 | clear | green | wsh token 严格度修复：socket 解绑（发现文件）+ TTL 全档位放长（默认 7d 上限 30d）——治 Windows 重启全灭 + 每日过期 |
 | `N8c-1216-block-header-tooltip-i18n` | P1 | bug | 1/1 | clear | green | Block 头部图标按钮 tooltip i18n 化（9 处硬编码英文，zh 界面弹英文 tooltip） |
 | `F-1107-commontext-sync-meta` | P1 | feature | 0/3 | blocked:g1 | idle | 需求（G1）：unsigned |
 | `F-1109-commontext-sync-watermark` | P1 | arch | 3/4 | blocked:g6 | green | 方案（G6）：expired |
@@ -116,6 +132,8 @@
 | `N-1130-antigravity-cli-parity` | P1 | feature | 3/3 | clear | released | Antigravity CLI (agy) 升格一等公民（启动/模型/hooks.json 状态/--conversation 恢复/Logo） |
 | `N-1130-opencode-status-model` | P1 | feature | 3/3 | clear | released | OpenCode 实时状态 Hook（Windows 路径与事件补齐）+ 模型识别（model.json + 运行态模型） |
 | `N-1207-tab-content-width` | P1 | bug | 1/1 | clear | green | Tab 宽度按内容分档：无 Agent 内容的 Tab 不再占满档位宽 |
+| `N52-1218-timeline-phase-colors` | P1 | feature | 3/3 | clear | green | P8：Overview 时间线 working 段按 phase 细分——思考紫/命令青/待批准黄，工具与空 phase 保持现行蓝（方向 A 已拍板） |
+| `N54-1218-wsh-token-strictness-report` | P1 | question | 1/1 | clear | green | wsh token 严格度查因报告：三套凭据链 + 四因根因（Windows 随机端口 socket 嵌 token 致重启全灭），推荐方案②socket 解绑+①observe 长效档（待批） |
 | `N-1207-newtab-black-boot-v2` | P1 | bug | 1/1 | clear | released | 新开/冷 Tab 黑屏：前端初始化容错（字体去阻塞 + 可见性先于 wave-ready + BadgeAutoClearing 判空 + 后端读取超时） |
 | `N-1120-property-status-to-select` | P1 | bug | 1/1 | clear | released | 属性 status 类型彻底退役（数据迁移 status→select + 改类型浮层修复） |
 | `N-1201-term-header-init-start` | P1 | bug | 1/1 | clear | released | agent 块 header 图标 init 态退化为重启入口：点击前复核 controller 状态 + 首次拉取补 catch + 重连补拉 |
@@ -138,10 +156,18 @@
 | `N-1127-perf-tab-queue-decouple` | P2 | bug | 1/1 | clear | released | 冷切 Tab 队列解耦：先锁 6 项竞态单测，再开 action-queue / wave-ready 解耦开关（可回滚） |
 | `N-1127-perf-vcs-git-fanout` | P2 | bug | 1/1 | clear | released | Wave 3-1e: VCS 单仓 5-8 次串行 git 进程 + .git 内试探 svn info → 合并 porcelain=2 --branch + 并发池 + 跳过 svn |
 | `N-1127-perf-w3-1b-remote-sysinfo` | P2 | bug | 1/1 | clear | released | Wave 3-1b: 远端 sysinfo 订阅状态转发 RPC（main → connserver，砍掉远端每秒无条件采集） |
+| `N-1127-perf-w3-2b-search-streaming` | P2 | bug | 1/1 | clear | green | W3-2 阶段 C：全文搜索流式 rows.Next()——高命中 P50 -36%、峰值堆 -39%、总分配 -55%（design §3.C 已三策略实测裁决，保持 Unicode 子串语义 0 语义漂移） |
+| `N-1127-perf-w3-2c-sidecar-meta` | P2 | bug | 0/1 | blocked:g2 | idle | 器具（G2）：no-red-proof |
+| `N-1127-perf-w3-2d-save-messages-incremental` | P2 | bug | 0/1 | blocked:g2 | idle | 器具（G2）：no-red-proof |
 | `N-1206-connmonitor-activity-clock` | P2 | bug | 1/1 | clear | released | 修复既有红：MakeConnMonitor 创建时不初始化活动时钟（测试契约与实现不一致） |
 | `N-1210-tab-agent-entries-subscribe-gap` | P2 | bug | 1/1 | clear | green | Tab 头像/状态轨缺员：聚合 atom 只 peek 不订阅，后 acquire 的 Agent 永远不唤醒 |
 | `N-1212-tool-row-compact` | P2 | bug | 0/1 | blocked:g2 | green | 器具（G2）：no-red-proof |
 | `N13-1216-overview-scrollbar-remaining-sites` | P2 | bug | 1/1 | clear | green | Overview 剩余两处滚动条收口：甘特 timeline 与定时任务条去 scrollbar-width 接统一自绘 |
+| `N40-1217-conntypeahead-actions-i18n` | P2 | bug | 1/1 | clear | accepted | 连接 typeahead 弹窗 6 处动作行/组头硬编码英文 i18n 化：zh 界面不再弹英文（Reconnect to X / Disconnect X / Edit Connections / X (New Connection) / Local / Remote） |
+| `N44-1217-ccswitch-test-db-isolation` | P2 | bug | 1/1 | clear | green | pkg/ccswitch 测试夹具 Windows HOME/USERPROFILE 双写隔离：不再读开发机真实 cc-switch 库（隐私泄漏进测试输出 + 2 例确定性失败） |
+| `N45-1217-windows-go-test-env-failures` | P2 | bug | 1/1 | clear | green | 5 处 Windows 环境性 Go 测试红收口：夹具跨平台化（.cmd 垫片/USERPROFILE/事件同步/无 sleep/PATHEXT 后缀） |
+| `N49-1218-live-session-flake` | P2 | bug | 1/1 | clear | green | TestLiveSessionStateCurrentModel 既有 flaky 收口：fixture 隔离默认 provider 根（codex 152MB/opencode 711MB 同步扫描烧穿 8s 预算） |
+| `N50-1218-service-home-isolation` | P2 | bug | 1/1 | clear | green | service 包 provider 根 HOME 级隔离：DefaultProviders 不再注册/扫描开发机真实 agent 数据（codex 152MB/opencode 711MB/pi 2.6GB），套件 82.5s→14.8s |
 | `F-1118-hero-header-display` | P2 | bug | 1/1 | clear | released | Hero Block Header 显示 Hero 名而非据点哈希路径 |
 | `F-1118-tab-collapse-active` | P2 | feature | 3/3 | clear | green | Tab 收起激活 Tab：收起并切走 |
 | `F-1122-overview-new-tab` | P2 | feature | 3/3 | clear | green | Overview 新建 Tab：工具栏 + 组尾入口 + 三选一弹窗 |
@@ -181,15 +207,32 @@
 | `N11b-1216-vitest-setup-api-stub` | P2 | fix-small | 1/1 | clear | green | vitest 全局 setup 装最小 window.api 桩：消除 DOM 测试 initGlobalAtoms 90+ 行 stderr 噪音 |
 | `N12-1216-overview-scrollbar-aesthetics` | P2 | bug | 1/1 | clear | green | 看板滚动条美化：横/纵统一细轨+圆角+低对比+空闲隐藏（board 的 scrollbar-width:thin 在 Chromium≥121 禁用 4px 自绘滚条，回退原生粗长条） |
 | `N14-1216-overview-add-agent-modal-act-flush` | P2 | bug | 1/1 | clear | green | OverviewAddAgentModal 测试 5 条 act 警告收口（挂载期目录微任务 flush，第 11/12/13 轮顺延线索） |
-| `N26-1216-loop-origin-enum` | P2 | chore | 1/1 | clear | idle | 台账卫生：loop 两条包 origin:user → self 修正（queue doctor 数据错 2→0）+ 归档两个已修未归档 12-07 Trellis 任务 |
+| `N26-1216-loop-origin-enum` | P2 | chore | 1/1 | clear | green | 台账卫生：loop 两条包 origin:user → self 修正（queue doctor 数据错 2→0）+ 归档两个已修未归档 12-07 Trellis 任务 |
 | `N3-1216-preview-error-i18n` | P2 | bug | 1/1 | clear | green | Preview 专视图错误文案 i18n 化（getSpecializedView 9 处硬编码英文 → preview:loadError.*） |
+| `N39-1217-verify-onboarding-i18n` | P2 | chore | 1/1 | clear | green | overview-refresh 验证台对齐产品行为：共享探针向导白名单补中文 + tabB 先激活一次（惰性 renderer + F-1205 collected 口径），台子从 4/12 修回 12/12 全绿 |
 | `N4-1216-preview-load-error-card` | P2 | bug | 1/1 | clear | green | Preview 专视图错误页升级为可复制错误卡片（CenteredDiv 纯文本 → select-text + 复制/重试） |
+| `N41-1217-typeahead-source-badge-i18n` | P2 | bug | 1/1 | clear | accepted | 连接 typeahead 来源徽标 title/aria-label i18n 化：zh 界面悬停徽标不再弹英文（Configured in Snorkeling / From ~/.ssh/config / No current config...） |
+| `N42-1217-selection-copy-overlay-i18n` | P2 | bug | 1/1 | clear | accepted | 选区复制工具条文案 i18n 化：zh 界面快捷操作/右键菜单/反馈气泡不再弹英文（Copy Context / Copy / Search In Files / Add Selection to Common Text / Find Related Common Text / 三反馈气泡 / 无引用 alert） |
+| `N48-1218-loop-map-staleness` | P2 | docs | 1/1 | clear | green | loop map 过时审计：五信号实测全成立（三重过时）+ README --root 静默失败修复 + map.html 重建（数据补齐清单待 nita 批） |
 | `N5-1216-commontext-openfocus-race-v2` | P2 | bug | 1/1 | clear | green | CommonText 打开自动聚焦抢焦点竞态修复（弹窗 rAF 偷焦点，兼修 compose-modal 既有红抖动） |
+| `N52-1218-readme-refresh` | P2 | docs | 0/1 | blocked:g5 | idle | 合规（G5）：not-run |
+| `N53-1218-redraw-button-report` | P2 | question | 1/1 | clear | green | agent TUI 块右上角按钮总变 Start Command：查因报告（三层补给缺口）+ 修改方案（A 未知态中立化 推荐，待批） |
+| `N55-1218-webview-icon-title-report` | P2 | question | 1/1 | clear | green | webview Block 固定 logo+视图名查因报告：page-title/favicon 事件全仓零监听+viewIcon 静态化；推荐方向 A 渲染层直连（~60 行，F-1209 素材，待批） |
+| `N56-1218-session-timestamp-unify` | P2 | feature | 3/3 | clear | green | session 时间戳口径统一：list/get JSON 补 createdAt/updatedAt ISO + 查询 ISO/epoch 前缀双轨（INBOX #17+#20） |
+| `N57-1218-wsh-cli-four` | P2 | feature | 3/3 | clear | green | wsh CLI 外部 agent 四点：agentprofilelist 入 Observe 白名单 + auth grant help 补 launch + session wait 上限 1800000ms/退出码显性化 + setmeta=Data/getmeta=Observe（INBOX #29） |
+| `N58-1218-wsh-utf8-textinput` | P2 | feature | 3/3 | clear | green | wsh CLI 文本参数防 Windows argv 乱码：八入口 --send-file/--text-file/--prompt-file/--message-file（'='=stdin）（INBOX #16） |
+| `N59-1219-macos-test-reds-verified` | P2 | question | 1/1 | clear | green | INBOX #11/#12 macOS 既有红核验：均为过时报告（真修复已在 HEAD），12-08 定性部分有误（electron mock 缺方法实为 stdout 噪音） |
+| `N61-1219-webview-block-refresh` | P2 | feature | 3/3 | clear | green | webview 块刷新接入 block refresh：preview:idxrefresh → reload 同一 URL（INBOX #19；不再 setmeta url ?v= 破缓存） |
+| `N62-1219-readme-refresh` | P2 | docs | 1/1 | clear | green | README 四语言优化：结构对齐（10/10/10/10）+ Custom Highlights 六主题重组（23 条含出处）+ 断链/锚点修复（INBOX N52 方向） |
+| `N64-1219-commontext-create-gate` | P2 | feature | 3/3 | clear | green | CommonText agent 建卡入口带人批闸门：wsh data create 落待批准卡 + UI 行内批准/拒绝（INBOX #18） |
+| `N67-1219-webview-icon-title` | P2 | feature | 3/3 | clear | green | webview Block 显示网页自身 favicon 与标签页标题（方向 A：渲染层直连两事件，~90 行，F-1209 素材兑现） |
 | `N7-1216-i18n-scan-gate-green` | P2 | bug | 0/1 | blocked:g2 | green | 器具（G2）：no-red-proof |
 | `N9-1216-tab-agent-avatar-no-border` | P2 | bug | 0/1 | blocked:g2 | committed | 器具（G2）：no-red-proof |
 | `F-1109-agent-block-launch` | P2 | feature | 0/3 | blocked:g1 | idle | 需求（G1）：unsigned |
 | `F-1118-agent-block-send` | P2 | feature | 0/3 | blocked:g1 | idle | 需求（G1）：unsigned |
-| `N-1119-emoji-p0` | P2 | arch | 1/4 | blocked:g2 | idle | 器具（G2）：no-red-proof |
 | `N-1124-agentsend-image-paste` | P3 | feature | 3/3 | clear | green | Overview composer 支持粘贴图片（落盘 + markdown 引用） |
 | `N-1207-block-shot-single-rect` | P3 | bug | 1/1 | clear | released | block shot：单块 Tab 截图回退整容器矩形的 bug 修复 |
 | `N-1208-pi-error-hook-polish` | P3 | fix-small | 1/1 | clear | released | pi 报错扩展：修复多轮 Turn 1 成功后 Turn 2 报错且缺 outcome 的漏报，以及早返回日志耗时 |
+| `N53-1218-storybook-eval` | P3 | arch | 0/4 | blocked:g1 | idle | 需求（G1）：unsigned |
+| `N60-1219-watch-negation-selector` | P3 | feature | 3/3 | clear | green | session watch 否定 selector --session !<blockid>（INBOX #13②；①lasteid/lastdeliveredat 核验为过时报告已于 12-15 落地） |
+| `N63-1219-residual-argv-flags` | P3 | feature | 3/3 | clear | green | 残余 argv 文本 flag 收尾：6 入口 --*-file/stdin + agent guide 能力说明 + r58 两处漂移（helper 复用） |

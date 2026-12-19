@@ -2,7 +2,7 @@
 
 # LEDGER 视图
 
-> 生成于 2026-12-16T15:20:16Z · 源：LEDGER-2026-11.jsonl, LEDGER-2026-12.jsonl
+> 生成于 2026-12-19T19:40:40Z · 源：LEDGER-2026-11.jsonl, LEDGER-2026-12.jsonl
 
 ## 进行中
 
@@ -84,11 +84,55 @@
 | N23-1216-notedirectorymodal-ime-keyguard | green | - | - | 2026-12-16T07:07:49Z |
 | N24-1216-tab-rename-ime-keyguard | green | - | - | 2026-12-16T07:35:17Z |
 | N25-1216-keyutil-react-native-event-unwrap | green | - | - | 2026-12-16T11:47:14Z |
+| N27-1216-eslint-react-hooks-stale-directive | green | - | - | 2026-12-16T16:13:48Z |
+| N28b-1217-go-unit-tests-red-closeout | green | - | - | 2026-12-16T16:57:32Z |
+| N30-1217-markdown-link-editor-ime-keyguard | green | - | - | 2026-12-16T18:02:21Z |
+| N32-1217-suggestion-control-ime-keyguard | accepted | - | - | 2026-12-16T18:57:31Z |
+| N36-1217-preview-new-files-active-index | accepted | - | - | 2026-12-16T21:06:34Z |
+| N37-1217-agentrun-crash-stderr-drain-race | running | - | - | 2026-12-16T21:28:05Z |
+| N40-1217-conntypeahead-actions-i18n | accepted | - | - | 2026-12-17T00:23:33Z |
+| N41-1217-typeahead-source-badge-i18n | accepted | - | - | 2026-12-17T00:51:51Z |
+| N42-1217-selection-copy-overlay-i18n | accepted | - | - | 2026-12-17T01:35:50Z |
+| N43-1217-inline-palette-active-index | green | - | - | 2026-12-17T02:22:25Z |
+| N38-1217-commontext-page-icon-active-index | green | - | 07d2f98e8 | 2026-12-17T02:53:33Z |
+| N39-1217-verify-onboarding-i18n | green | - | a1b9a5697 | 2026-12-17T02:53:34Z |
+| N26-1216-loop-origin-enum | green | - | 1f2415919 | 2026-12-17T02:53:35Z |
+| N44-1217-ccswitch-test-db-isolation | green | - | - | 2026-12-17T04:58:51Z |
+| N45-1217-windows-go-test-env-failures | green | - | - | 2026-12-17T06:44:41Z |
+| N-1127-perf-w3-2-index-rework | green | - | - | 2026-12-18T00:09:54Z |
+| N47-1218-aisessions-test-isolation | green | - | - | 2026-12-18T01:30:39Z |
+| N-1127-perf-w3-2b-search-streaming | green | - | - | 2026-12-18T02:35:56Z |
+| N48-1218-loop-map-staleness | green | - | - | 2026-12-18T02:58:31Z |
+| N49-1218-live-session-flake | green | - | - | 2026-12-18T03:32:58Z |
+| N50-1218-service-home-isolation | green | - | - | 2026-12-18T04:42:09Z |
+| N51-1218-docsite-ci-red | green | - | - | 2026-12-18T10:32:40Z |
+| N52-1218-timeline-phase-colors | green | - | - | 2026-12-18T17:51:42Z |
+| N53-1218-redraw-button-report | green | - | - | 2026-12-18T18:07:20Z |
+| N54-1218-wsh-token-strictness-report | green | - | - | 2026-12-18T18:20:40Z |
+| N55-1218-webview-icon-title-report | green | - | - | 2026-12-18T18:33:24Z |
+| N56-1218-session-timestamp-unify | green | - | - | 2026-12-18T19:13:21Z |
+| N57-1218-wsh-cli-four | green | - | - | 2026-12-18T19:41:49Z |
+| N58-1218-wsh-utf8-textinput | green | - | - | 2026-12-18T20:04:21Z |
+| N59-1219-macos-test-reds-verified | green | - | - | 2026-12-18T20:20:53Z |
+| N60-1219-watch-negation-selector | green | - | - | 2026-12-18T20:38:20Z |
+| N61-1219-webview-block-refresh | green | - | - | 2026-12-18T20:55:17Z |
+| N62-1219-readme-refresh | green | - | - | 2026-12-18T21:10:16Z |
+| N63-1219-residual-argv-flags | green | - | - | 2026-12-18T21:32:32Z |
+| N64-1219-commontext-create-gate | green | - | - | 2026-12-18T22:05:04Z |
+| N65-1219-term-header-status-fix | green | - | - | 2026-12-19T07:14:39Z |
+| N66-1219-wsh-token-fix | green | - | - | 2026-12-19T09:42:52Z |
+| N67-1219-webview-icon-title | green | - | - | 2026-12-19T12:19:41Z |
+| N68-1219-datadir-migration | green | - | 4224a640c | 2026-12-19T19:40:39Z |
 
 ## 近 14 天已发布
 
 | 包 | commit | 时间 |
 |---|---|---|
+| N35-1217-secretstore-decrypt-nil-router | - | 2026-12-16T20:40:24Z |
+| N34-1217-ime-remaining-input-faces | - | 2026-12-16T20:18:59Z |
+| N33-1217-aisessions-worker-pool-lifecycle | - | 2026-12-16T19:27:59Z |
+| N31-1217-codex-second-turn-idle-race | - | 2026-12-16T18:27:38Z |
+| N29-1217-ci-linux-go-env-failures | - | 2026-12-16T17:40:24Z |
 | N-1207-block-shot-single-rect | 33b2cee36 | 2026-12-08T15:47:54Z |
 | N-1208-tab-fit-height | - | 2026-12-08T15:47:54Z |
 | N-1208-agent-error-message-ui | - | 2026-12-08T15:47:54Z |

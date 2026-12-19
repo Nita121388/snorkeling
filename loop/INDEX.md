@@ -2,7 +2,7 @@
 
 # 工作项索引
 
-> 生成于 2026-12-16T17:00:28Z · 真相源 `loop/items/*.md`（人写）+ `loop/gates.json`（机器写）
+> 生成于 2026-12-19T19:40:40Z · 真相源 `loop/items/*.md`（人写）+ `loop/gates.json`（机器写）
 
 ## P0（18）
 
@@ -25,7 +25,7 @@
 - [ ] `N-1212-wsh-remote-install-fix` — 修复远程 wsh 每次触发重装与升级慢（Windows gzip 脚本语法错 / PS 5.1 stderr 误杀 / POSIX 升级 gzip & 共享缓存 / 去冗余 SSH 探测 / 消 3s 盲等 / WSL & 路径补齐） · bug · self · 门已清
 - [x] `N-1109-agent-chip-conditional-hook` — Agent 状态 chip 条件调用 hook 导致整窗白屏（React #310） · bug · self · 门已清
 
-## P1（103）
+## P1（121）
 
 - [ ] `F-1211-turn-duration-legibility-v2` — 轮内时长段条不可读：同色相低透明度 + 4px 高度 → 分色 / 加高 / 段级 title · bug · self · 门已清
 - [ ] `F-1210-aisessions-turn-duration-v2` — AI 会话详情：轮内运行时长段 think/tool/reply/idle + 头部时长三元组 · feature · self · 门已清
@@ -36,6 +36,7 @@
 - [ ] `F-1106-agent-card-chip-title` — Agent 卡片统一：状态 chip 收口 + 运行时长 + 标题编辑 · feature · self · 门已清
 - [ ] `N-1105-cleanup-46to22` — 清账：活跃任务 46 → ≤22（归档清单须人工过） · arch · internal · 器具（G2）待办
 - [x] `F-1106-move-block-tab-menu` — Move Block to Tab：菜单 4→1 条 + 弹窗内新建 / 每行双图标动作 · feature · self · 合规（G5）待办
+- [ ] `N68-1219-datadir-migration` — 数据目录可迁移：设置 app:datadir + env 注入 + 一键安全迁移（C 盘救急） · feature · internal · 门已清
 - [ ] `N-1210-sessionwatch-core` — session watch P0：进程级事件订阅注册表（租约 TTL / 幂等取消 / 三层死亡回收 / wsh agent send 唤醒 / state+block-closed+session-created 三类事件） · feature · internal · 需求（G1）待办
 - [ ] `N-1211-sessionwatch-self-wake-guard` — session watch 自身事件回灌：订阅者块自己的状态跳变会投递给订阅者自身（巡检模式自唤醒闭环） · bug · internal · 门已清
 - [x] `N-1124-agentsend-false-fail` — Overview 发送已成功却显示发送失败（客户端超时预算 + 超时误映射 + 重复投递） · bug · internal · 门已清
@@ -51,7 +52,7 @@
 - [x] `N-1124-hero-restore-header` — 恢复的 hero 会话块 header 走通用显示逻辑：恢复时补盖章 hero 身份 meta · bug · self · 门已清
 - [x] `N-1125-commontext-paste-default-writer-v2` — CommonText 图片粘贴默认 writer 未生效 · fix-small · self · 门已清
 - [x] `N-1127-perf-w3-1-backend-cpu-subset` — Wave 3-1（子集）: sysinfo 零订阅者门控 + RPC 反射缓存 · bug · self · 门已清
-- [ ] `N-1127-perf-w3-2-index-rework` — Wave 3-2: AI Sessions 索引 P1-A/P1-B/P2-A/P2-B（删重复索引+部分索引+VACUUM → -595MB、整数 session_fk sidecar、搜索流式、SaveMessages 增量） · bug · self · 器具（G2）待办
+- [ ] `N-1127-perf-w3-2-index-rework` — W3-2 阶段 A：删重复索引 idx_ai_session_messages_session + user 部分索引 WHERE role='user'（拆包后范围；B/C/D 见 w3-2b/c/d 包） · bug · self · 门已清
 - [x] `N-1203-antigravity-hooks-format-logo-v2` — Antigravity 状态 hook 从未生效（hooks.json 结构错：非工具事件不能套 matcher/hooks 包装）+ Logo 仍是通用字母 A · bug · self · 门已清
 - [x] `N-1205-wsh-proto-decouple` — SSH wsh 安装提速 Phase 1b：WshRemoteProtocolVersion 双向兼容协议解耦（裸 wsh version 2-token 契约零改动，新增 --proto 探测） · bug · self · 门已清
 - [x] `N-1205-wsh-sftp-pipeline` — SSH wsh 安装提速 Phase 1a：SFTP 并发流水线 + 全平台 gzip 流式传输 + 去重复探测/冗余 PowerShell 会话 · bug · self · 门已清
@@ -78,6 +79,21 @@
 - [ ] `N25-1216-keyutil-react-native-event-unwrap` — keyutil 解包 React 合成事件：adaptFromReactOrNativeKeyEvent 记录真原生事件（修复 isComposingEvent/isInputEvent 在 React 处理器路径漏看 IME 合成期） · bug · internal · 门已清
 - [ ] `N27-1216-eslint-react-hooks-stale-directive` — 修掉 Frontend lint 死指令：5 处 react-hooks/exhaustive-deps eslint-disable 指向未配置规则（CI Lint 步骤连续红 ≥120 次） · fix-small · self · 门已清
 - [ ] `N28b-1217-go-unit-tests-red-closeout` — Go 单测 4 红收口：agentcontrol client 残留污染 + aisessions 快路径遮蔽旧库模拟 · bug · self · 门已清
+- [x] `N29-1217-ci-linux-go-env-failures` — CI Linux Go 环境性失败收尾：secretstore nil-router panic + sync git 身份 + sessionwatch flood 时序 · bug · self · 门已清
+- [ ] `N30-1217-markdown-link-editor-ime-keyguard` — Markdown 链接编辑器补 IME 合成守卫（合成期 Enter 不把半成品拼音写成链接落盘） · bug · self · 门已清
+- [x] `N31-1217-codex-second-turn-idle-race` — TestCodexSecondTurnResumesThread 竞态收口（Close stdout 后立即 Prompt 与 bridge EOF 观察/清 curActive 竞态，25% 概率红） · bug · self · 门已清
+- [ ] `N32-1217-suggestion-control-ime-keyguard` — SuggestionControl 文件/书签 typeahead 补 IME 合成守卫（合成期 Enter 不误开文件/书签、Esc 不误关面板、↑↓ 不吞候选导航） · bug · self · 门已清
+- [x] `N33-1217-aisessions-worker-pool-lifecycle` — pkg/aisessions autoTitleQueue worker 池生命周期收口：TestQueueStartsBoundedPool 不再泄漏 goroutine 写 TempDir / 污染 sqliteFullInitCount · bug · self · 门已清
+- [x] `N34-1217-ime-remaining-input-faces` — IME 剩余输入面收口：连接 typeahead 与 Files 面板路径搜索补合成守卫 · bug · self · 门已清
+- [x] `N35-1217-secretstore-decrypt-nil-router` — secretstore 解密/加密路径无 wsh router 任意平台 nil-deref panic 守卫（第 29/31/32/33/34 轮连续挂账线索） · bug · self · 门已清
+- [ ] `N36-1217-preview-new-files-active-index` — Files 路径面板高亮索引与过滤结果脱钩：改词/收缩后 activeIndex 越界或指向错行，Enter 静默失效或打开错行 · bug · self · 门已清
+- [ ] `N37-1217-agentrun-crash-stderr-drain-race` — agentrun 崩溃测试 CI-only flaky 根因收口：TurnFailed 错误组装与 stderr 排干竞态，handleProcessExit 组装错误前有界等待排干完成 · bug · self · 门已清
+- [ ] `N38-1217-commontext-page-icon-active-index` — Common Text 页面图标 emoji picker 高亮索引不随搜索词回落：过滤后高亮停在错行，Enter 选中无可见高亮的末项 · bug · self · 门已清
+- [ ] `N43-1217-inline-palette-active-index` — 块编辑器内联 slash 与 emoji 调色板改词后 activeIndex 不重置：Enter 选中错行或与显示高亮不一致 · bug · self · 门已清
+- [ ] `N47-1218-aisessions-test-isolation` — aisessions 两包测试默认路径隔离：TestMain 重定向 WAVETERM_AI_SESSIONS_* + 诱饵 home 零触碰契约（不再打开开发机真实 3.7GB 库） · bug · self · 门已清
+- [ ] `N51-1218-docsite-ci-red` — Docsite CI 红收口：i18n.mdx 三处 MDX 层错误（{{error}} 表达式/嵌套反引号 span/断链 cc-switch 页）+ 悬空 storybook 引用 · bug · self · 门已清
+- [ ] `N65-1219-term-header-status-fix` — agent TUI 块头按钮未知态标本兼治：中性展示+有限重试+resync 补偿拉取（成功路径零额外 RPC） · bug · self · 门已清
+- [ ] `N66-1219-wsh-token-fix` — wsh token 严格度修复：socket 解绑（发现文件）+ TTL 全档位放长（默认 7d 上限 30d）——治 Windows 重启全灭 + 每日过期 · bug · self · 门已清
 - [ ] `N8c-1216-block-header-tooltip-i18n` — Block 头部图标按钮 tooltip i18n 化（9 处硬编码英文，zh 界面弹英文 tooltip） · bug · self · 门已清
 - [ ] `F-1107-commontext-sync-meta` — Common Text 同步元数据：createdBy/origin/rev/deletedat + 迁移 + 过滤 · feature · self · 需求（G1）待办
 - [ ] `F-1109-commontext-sync-watermark` — Common Text 条目级同步水位：区分已同步/待上传 + 增量推送 + 墓碑 · arch · self · 方案（G6）待办
@@ -119,6 +135,8 @@
 - [x] `N-1130-antigravity-cli-parity` — Antigravity CLI (agy) 升格一等公民（启动/模型/hooks.json 状态/--conversation 恢复/Logo） · feature · self · 门已清
 - [x] `N-1130-opencode-status-model` — OpenCode 实时状态 Hook（Windows 路径与事件补齐）+ 模型识别（model.json + 运行态模型） · feature · self · 门已清
 - [ ] `N-1207-tab-content-width` — Tab 宽度按内容分档：无 Agent 内容的 Tab 不再占满档位宽 · bug · self · 门已清
+- [ ] `N52-1218-timeline-phase-colors` — P8：Overview 时间线 working 段按 phase 细分——思考紫/命令青/待批准黄，工具与空 phase 保持现行蓝（方向 A 已拍板） · feature · self · 门已清
+- [ ] `N54-1218-wsh-token-strictness-report` — wsh token 严格度查因报告：三套凭据链 + 四因根因（Windows 随机端口 socket 嵌 token 致重启全灭），推荐方案②socket 解绑+①observe 长效档（待批） · question · self · 门已清
 - [x] `N-1207-newtab-black-boot-v2` — 新开/冷 Tab 黑屏：前端初始化容错（字体去阻塞 + 可见性先于 wave-ready + BadgeAutoClearing 判空 + 后端读取超时） · bug · self · 门已清
 - [x] `N-1120-property-status-to-select` — 属性 status 类型彻底退役（数据迁移 status→select + 改类型浮层修复） · bug · self · 门已清
 - [x] `N-1201-term-header-init-start` — agent 块 header 图标 init 态退化为重启入口：点击前复核 controller 状态 + 首次拉取补 catch + 重连补拉 · bug · self · 门已清
@@ -131,7 +149,7 @@
 - [ ] `N-1119-scheduled-task-agent` — 定时任务 agent 化：CLI/MCP 创建 + headless/建块双模式 + 启动补跑 · feature · self · 合规（G5）待办
 - [x] `F-1113-persona-create-ui-r2` — A2 创建向导：两步向导 + 三入口 + 同源文件树预览 · feature · self · 门已清
 
-## P2（63）
+## P2（85）
 
 - [x] `N-1105-queue-failopen` — queue.json 解析失败不再静默清空（回退 last-good 快照） · bug · internal · 门已清
 - [x] `N-1106-agent-tag-catalog` — Agent 卡片标签候选：全局清单 + 计数 · feature · self · 门已清
@@ -144,10 +162,18 @@
 - [x] `N-1127-perf-tab-queue-decouple` — 冷切 Tab 队列解耦：先锁 6 项竞态单测，再开 action-queue / wave-ready 解耦开关（可回滚） · bug · self · 门已清
 - [x] `N-1127-perf-vcs-git-fanout` — Wave 3-1e: VCS 单仓 5-8 次串行 git 进程 + .git 内试探 svn info → 合并 porcelain=2 --branch + 并发池 + 跳过 svn · bug · self · 门已清
 - [x] `N-1127-perf-w3-1b-remote-sysinfo` — Wave 3-1b: 远端 sysinfo 订阅状态转发 RPC（main → connserver，砍掉远端每秒无条件采集） · bug · self · 门已清
+- [ ] `N-1127-perf-w3-2b-search-streaming` — W3-2 阶段 C：全文搜索流式 rows.Next()——高命中 P50 -36%、峰值堆 -39%、总分配 -55%（design §3.C 已三策略实测裁决，保持 Unicode 子串语义 0 语义漂移） · bug · self · 门已清
+- [ ] `N-1127-perf-w3-2c-sidecar-meta` — W3-2 阶段 B：整数 session_fk 窄元数据 sidecar（dual-read/dual-write + generation 新鲜度；turn 扫描基线 30.3ms→9.2ms） · bug · self · 器具（G2）待办
+- [ ] `N-1127-perf-w3-2d-save-messages-incremental` — W3-2 阶段 D：SaveMessages 增量写入（canonical prefix diff 后替换；前置=loadAll freshness 修复落地，design §2.3/§3-D） · bug · self · 器具（G2）待办
 - [x] `N-1206-connmonitor-activity-clock` — 修复既有红：MakeConnMonitor 创建时不初始化活动时钟（测试契约与实现不一致） · bug · self · 门已清
 - [ ] `N-1210-tab-agent-entries-subscribe-gap` — Tab 头像/状态轨缺员：聚合 atom 只 peek 不订阅，后 acquire 的 Agent 永远不唤醒 · bug · internal · 门已清
 - [ ] `N-1212-tool-row-compact` — 2026-12-12 agent GUI Block 工具执行行排版过松：每条工具消息固定 mt-4 且脚下垫一行始终占高的页脚（#消息ID badge + 复制/批注按钮，仅 opacity-0 隐藏），两条工具执行之间间距翻倍、编号悬在每条工具行下；建议工具类消息做紧凑模式（收紧连续工具间距 + ID/按钮改 hover 浮层不占高或折进标题行），正式消息排版不变 @任务调度 Hero（task-dispatcher 会话 26a68e13） · bug · self · 器具（G2）待办
 - [ ] `N13-1216-overview-scrollbar-remaining-sites` — Overview 剩余两处滚动条收口：甘特 timeline 与定时任务条去 scrollbar-width 接统一自绘 · bug · self · 门已清
+- [ ] `N40-1217-conntypeahead-actions-i18n` — 连接 typeahead 弹窗 6 处动作行/组头硬编码英文 i18n 化：zh 界面不再弹英文（Reconnect to X / Disconnect X / Edit Connections / X (New Connection) / Local / Remote） · bug · self · 门已清
+- [ ] `N44-1217-ccswitch-test-db-isolation` — pkg/ccswitch 测试夹具 Windows HOME/USERPROFILE 双写隔离：不再读开发机真实 cc-switch 库（隐私泄漏进测试输出 + 2 例确定性失败） · bug · self · 门已清
+- [ ] `N45-1217-windows-go-test-env-failures` — 5 处 Windows 环境性 Go 测试红收口：夹具跨平台化（.cmd 垫片/USERPROFILE/事件同步/无 sleep/PATHEXT 后缀） · bug · self · 门已清
+- [ ] `N49-1218-live-session-flake` — TestLiveSessionStateCurrentModel 既有 flaky 收口：fixture 隔离默认 provider 根（codex 152MB/opencode 711MB 同步扫描烧穿 8s 预算） · bug · self · 门已清
+- [ ] `N50-1218-service-home-isolation` — service 包 provider 根 HOME 级隔离：DefaultProviders 不再注册/扫描开发机真实 agent 数据（codex 152MB/opencode 711MB/pi 2.6GB），套件 82.5s→14.8s · bug · self · 门已清
 - [x] `F-1118-hero-header-display` — Hero Block Header 显示 Hero 名而非据点哈希路径 · bug · self · 门已清
 - [ ] `F-1118-tab-collapse-active` — Tab 收起激活 Tab：收起并切走 · feature · internal · 门已清
 - [ ] `F-1122-overview-new-tab` — Overview 新建 Tab：工具栏 + 组尾入口 + 三选一弹窗 · feature · self · 门已清
@@ -189,16 +215,33 @@
 - [ ] `N14-1216-overview-add-agent-modal-act-flush` — OverviewAddAgentModal 测试 5 条 act 警告收口（挂载期目录微任务 flush，第 11/12/13 轮顺延线索） · bug · internal · 门已清
 - [ ] `N26-1216-loop-origin-enum` — 台账卫生：loop 两条包 origin:user → self 修正（queue doctor 数据错 2→0）+ 归档两个已修未归档 12-07 Trellis 任务 · chore · internal · 门已清
 - [ ] `N3-1216-preview-error-i18n` — Preview 专视图错误文案 i18n 化（getSpecializedView 9 处硬编码英文 → preview:loadError.*） · bug · self · 门已清
+- [ ] `N39-1217-verify-onboarding-i18n` — overview-refresh 验证台对齐产品行为：共享探针向导白名单补中文 + tabB 先激活一次（惰性 renderer + F-1205 collected 口径），台子从 4/12 修回 12/12 全绿 · chore · self · 门已清
 - [ ] `N4-1216-preview-load-error-card` — Preview 专视图错误页升级为可复制错误卡片（CenteredDiv 纯文本 → select-text + 复制/重试） · bug · self · 门已清
+- [ ] `N41-1217-typeahead-source-badge-i18n` — 连接 typeahead 来源徽标 title/aria-label i18n 化：zh 界面悬停徽标不再弹英文（Configured in Snorkeling / From ~/.ssh/config / No current config...） · bug · self · 门已清
+- [ ] `N42-1217-selection-copy-overlay-i18n` — 选区复制工具条文案 i18n 化：zh 界面快捷操作/右键菜单/反馈气泡不再弹英文（Copy Context / Copy / Search In Files / Add Selection to Common Text / Find Related Common Text / 三反馈气泡 / 无引用 alert） · bug · self · 门已清
+- [ ] `N48-1218-loop-map-staleness` — loop map 过时审计：五信号实测全成立（三重过时）+ README --root 静默失败修复 + map.html 重建（数据补齐清单待 nita 批） · docs · self · 门已清
 - [ ] `N5-1216-commontext-openfocus-race-v2` — CommonText 打开自动聚焦抢焦点竞态修复（弹窗 rAF 偷焦点，兼修 compose-modal 既有红抖动） · bug · self · 门已清
+- [ ] `N52-1218-readme-refresh` — README 四语言优化：Custom Highlights 与产品现状同步 + 结构化（189 行、en/zh-CN/zh-TW/ko 四文件对齐） · docs · self · 合规（G5）待办
+- [ ] `N53-1218-redraw-button-report` — agent TUI 块右上角按钮总变 Start Command：查因报告（三层补给缺口）+ 修改方案（A 未知态中立化 推荐，待批） · question · self · 门已清
+- [ ] `N55-1218-webview-icon-title-report` — webview Block 固定 logo+视图名查因报告：page-title/favicon 事件全仓零监听+viewIcon 静态化；推荐方向 A 渲染层直连（~60 行，F-1209 素材，待批） · question · self · 门已清
+- [ ] `N56-1218-session-timestamp-unify` — session 时间戳口径统一：list/get JSON 补 createdAt/updatedAt ISO + 查询 ISO/epoch 前缀双轨（INBOX #17+#20） · feature · self · 门已清
+- [ ] `N57-1218-wsh-cli-four` — wsh CLI 外部 agent 四点：agentprofilelist 入 Observe 白名单 + auth grant help 补 launch + session wait 上限 1800000ms/退出码显性化 + setmeta=Data/getmeta=Observe（INBOX #29） · feature · self · 门已清
+- [ ] `N58-1218-wsh-utf8-textinput` — wsh CLI 文本参数防 Windows argv 乱码：八入口 --send-file/--text-file/--prompt-file/--message-file（'='=stdin）（INBOX #16） · feature · self · 门已清
+- [ ] `N59-1219-macos-test-reds-verified` — INBOX #11/#12 macOS 既有红核验：均为过时报告（真修复已在 HEAD），12-08 定性部分有误（electron mock 缺方法实为 stdout 噪音） · question · self · 门已清
+- [ ] `N61-1219-webview-block-refresh` — webview 块刷新接入 block refresh：preview:idxrefresh → reload 同一 URL（INBOX #19；不再 setmeta url ?v= 破缓存） · feature · self · 门已清
+- [ ] `N62-1219-readme-refresh` — README 四语言优化：结构对齐（10/10/10/10）+ Custom Highlights 六主题重组（23 条含出处）+ 断链/锚点修复（INBOX N52 方向） · docs · self · 门已清
+- [ ] `N64-1219-commontext-create-gate` — CommonText agent 建卡入口带人批闸门：wsh data create 落待批准卡 + UI 行内批准/拒绝（INBOX #18） · feature · self · 门已清
+- [ ] `N67-1219-webview-icon-title` — webview Block 显示网页自身 favicon 与标签页标题（方向 A：渲染层直连两事件，~90 行，F-1209 素材兑现） · feature · self · 门已清
 - [ ] `N7-1216-i18n-scan-gate-green` — i18n 硬编码扫描闸门收口：三处用户可见文案 i18n 化 + 非 UI 条目补 allowlist，scan 由红转绿 · bug · self · 器具（G2）待办
 - [ ] `N9-1216-tab-agent-avatar-no-border` — App Tab 栏 agent 头像去掉边框与底色（用户 2026-12-10 原话需求，Trellis 任务悬置未落地） · bug · self · 器具（G2）待办
 - [ ] `F-1109-agent-block-launch` — Agent Block 程序化创建：wsh agent launch + MCP 工具 · feature · internal · 需求（G1）待办
 - [ ] `F-1118-agent-block-send` — Agent Block 发送文本：wsh agent send + launch --send + TUI 就绪判定 · feature · internal · 需求（G1）待办
-- [ ] `N-1119-emoji-p0` — Emoji 偏好 P0：后端地基（NormalizeEmoji + 两表 + 偏好 UPSERT + 推荐器纯函数） · arch · self · 器具（G2）待办
 
-## P3（3）
+## P3（6）
 
 - [ ] `N-1124-agentsend-image-paste` — Overview composer 支持粘贴图片（落盘 + markdown 引用） · feature · internal · 门已清
 - [x] `N-1207-block-shot-single-rect` — block shot：单块 Tab 截图回退整容器矩形的 bug 修复 · bug · self · 门已清
 - [x] `N-1208-pi-error-hook-polish` — pi 报错扩展：修复多轮 Turn 1 成功后 Turn 2 报错且缺 outcome 的漏报，以及早返回日志耗时 · fix-small · self · 门已清
+- [ ] `N53-1218-storybook-eval` — Storybook 可行性评估（可选项）：上游已移除过一次（1f4835643 remove storybook）——deps-policy 成本、416 组件规模、替代方案=docusaurus 页面丰富化 · arch · self · 需求（G1）待办
+- [ ] `N60-1219-watch-negation-selector` — session watch 否定 selector --session !<blockid>（INBOX #13②；①lasteid/lastdeliveredat 核验为过时报告已于 12-15 落地） · feature · self · 门已清
+- [ ] `N63-1219-residual-argv-flags` — 残余 argv 文本 flag 收尾：6 入口 --*-file/stdin + agent guide 能力说明 + r58 两处漂移（helper 复用） · feature · self · 门已清
