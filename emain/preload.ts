@@ -15,6 +15,16 @@ contextBridge.exposeInMainWorld("api", {
     getDataDir: () => ipcRenderer.sendSync("get-data-dir"),
     getConfigDir: () => ipcRenderer.sendSync("get-config-dir"),
     getHomeDir: () => ipcRenderer.sendSync("get-home-dir"),
+    getDataDirStatus: () => ipcRenderer.invoke("datadir:status"),
+    pickDataDir: () => ipcRenderer.invoke("datadir:pick"),
+    beginDataDirMigration: (target) => ipcRenderer.invoke("datadir:begin", target),
+    cancelDataDirMigration: () => ipcRenderer.invoke("datadir:cancel"),
+    restartAppAfterMigration: () => ipcRenderer.invoke("datadir:restart-app"),
+    onDataDirProgress: (callback) => {
+        const listener = (_event, evt: DataDirProgressEvent) => callback(evt);
+        ipcRenderer.on("datadir:progress", listener);
+        return () => ipcRenderer.removeListener("datadir:progress", listener);
+    },
     getAboutModalDetails: () => ipcRenderer.sendSync("get-about-modal-details"),
     getAppDebugInfo: () => ipcRenderer.invoke("get-app-debug-info"),
     getDevRuntimeInfo: () => ipcRenderer.sendSync("get-dev-runtime-info"),

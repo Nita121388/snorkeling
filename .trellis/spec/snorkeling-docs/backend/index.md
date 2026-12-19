@@ -24,6 +24,7 @@
 | [Persona 存储契约](./hero-store-contract.md) | 目录名=id 写死；CHARTER+MEMORY 单一真源、agents/AGENTS 是生成物；记忆纯 Markdown 不进 DB；写命令默认 dry-run + 幂等；名册是注入面；scope 门在 A2.5 | 有效 |
 | [CommonText 同步实时推送契约](./commontext-sync-realtime-contract.md) | WS 只发 rev 信号不带数据；协议不因新端点 bump；timer 永远在、watcher 只是加速器；`ErrAlreadyRunning` 一律良性；`Realtime` 只在握手成功后置真 | 有效 |
 | [Session Watch 订阅契约](./sessionwatch-contract.md) | 唤醒复用 agent send 异步 dispatch；at-least-once+eid；取消/租约/回收一等公民；不持久化；5s debounce 只对 state、紧急沿直发；队列用 mutex slice 不用 channel（锁序 registry→watch）；behavior 白名单与 agentscope 同 commit | 有效 |
+| [数据目录 Env 注入契约](./datadir-env-contract.md) | `app:datadir` → 七个 env 键只填空位；`WAVETERM_SNORKELING_HOME` 统一口禁止新硬编码 home；优先级总序 用户 env > E_USER_DATA > legacy waveHome > dataDir > 默认；回滚先停新 env 后端；datamigrate 防御（AI 路径在根外拒迁） | 有效 |
 
 ---
 

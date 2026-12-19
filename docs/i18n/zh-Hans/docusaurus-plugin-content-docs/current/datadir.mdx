@@ -1,0 +1,108 @@
+---
+sidebar_position: 3.46
+id: "datadir"
+title: "数据目录与迁移"
+---
+
+# 数据目录与迁移 {#data-directory-migration}
+
+Snorkeling 默认把数据存在两处：
+
+- **Snorkeling 主目录（home）** — 所有平台都是 `~/.snorkeling`。这里放着 AI 会话索引（`ai-sessions/index-v2.sqlite`）、Agent 运行日志（`agent-runs/`）、定时任务运行记录（`scheduledtask-runs/`）、heroes（`heroes/`）以及其它 Snorkeling 自有的状态。
+- **应用数据目录（app data home）** — 操作系统各自的应用数据目录（例如 Windows 的 `%LocalAppData%\snorkeling\Data`、macOS 的 `~/Library/Application Support/snorkeling/Data`、Linux 的 XDG data 目录）。这里放着工作区数据库（`db/filestore.db`）、缓存、日志和本地后端 socket。
+
+Electron 的 `userData` 目录（窗口状态、缓存）也落在操作系统的 Electron 默认位置。
+
+这些默认目录长期使用后会涨到数 GB。`app:datadir` 设置和内置迁移向导可以把它们整体搬到别的磁盘——比如系统盘快满的时候——不需要 junction、符号链接或手工 robocopy。
+
+## `app:datadir` 设置 {#app-datadir-setting}
+
+`app:datadir` 是存在 `~/.config/snorkeling/settings.json` 里的字符串设置：
+
+| 取值     | 行为                                                                                              |
+| -------- | ------------------------------------------------------------------------------------------------- |
+| 留空     | （默认）一切仍在默认位置，行为与之前版本逐字节一致。                                              |
+| 一个路径 | 所有数据目录（见[目录布局](#directory-layout)）都从该根目录派生。                                  |
+
+说明：
+
+- 该设置**重启应用后生效**——数据目录在启动时解析。
+- 你显式设置的环境变量永远优先于 `app:datadir`；该设置只填空位（见[环境变量](#environment-variables)）。
+
+最方便的修改方式是 **设置 → 数据位置** 面板：
+
+- 显示 AI 会话数据、应用数据、Electron 用户数据当前的目录，各自带磁盘占用大小和「默认 / 自定义」标签。
+- **更改数据位置** 会打开系统目录选择框、写入 `app:datadir`，并提示需要重启应用。
+- **迁移数据到新位置** 启动一键迁移向导（见下文）。
+
+也可以直接编辑配置（`wsh editconfig`）：
+
+```json
+{
+    "app:datadir": "E:/snorkeling-data"
+}
+```
+
+## 目录布局 {#directory-layout}
+
+设置 `app:datadir` 后，整个 `~/.snorkeling` 目录原样平移（不做子目录挑选），其它数据根也搬到同一个根下：
+
+```
+<dataDir>/
+  ai-sessions/            ← 会话索引（index.json、index-v2.sqlite）、meta、删除暂存
+  agent-runs/             ← Agent 运行日志
+  scheduledtask-runs/     ← 定时任务运行记录
+  heroes/                 ← hero 状态
+  db/, agent-data/, personas/, …  ← 原先在 ~/.snorkeling 的其余全部内容
+  data/                   ← 应用数据目录（filestore.db、vendors、缓存、socket）
+  electron/               ← Electron userData
+```
+
+启动时主进程会为后端以及终端块里运行的 `wsh` 命令注入对应的环境变量，因此迁移后 GUI 和 CLI 看到的是同一份数据。
+
+## 一键迁移 {#migration}
+
+设置 → 数据位置 里的 **迁移数据到新位置** 向导会帮你把全部数据搬走：
+
+1. **预检** — 目标必须可写、为空（或尚不存在）、与源路径不同（既不是同一目录也不互为父子），且目标磁盘剩余空间足够。预检失败会在任何改动发生前中止。
+2. **暂停写入** — 停止本地后端，确保没有进程持有数据库句柄。迁移期间界面显示全屏进度遮罩，应用不可用。
+3. **快照 + 复制** — 每个 SQLite 数据库（`index-v2.sqlite`、`filestore.db`）都用 `VACUUM INTO` 复制，在不停库的情况下得到一致快照；其余文件流式复制。所有内容先写到目标下的临时暂存目录。
+4. **校验** — 每个复制后的数据库必须通过 `PRAGMA integrity_check`，关键表行数必须与源一致，每个文件按数量和字节比对。
+5. **切换** — 暂存目录原子改名到位，每个旧源根改名为 `<root>.old`，写入 `app:datadir` 设置，然后用新环境重启后端。
+6. **自检** — 重启后的后端必须能响应 RPC，迁移后的索引库必须存在且非空，会话条数会与迁移报告对拍。自检通过后会提示重启应用，让 Electron userData 也切到新目录。
+
+中断的迁移可以安全重跑：上一次残留的暂存目录会被清理后重新开始。
+
+## 失败与回滚 {#rollback}
+
+- 切换**之前**任何失败（目标不可写、空间不足、完整性校验失败、复制中断）都不会碰源数据——临时暂存目录被删除，其余不变。这就是自动回滚：不会留下半迁移状态。
+- 切换**之后**自检失败时，应用会还原旧设置、把每个 `.old` 目录改回原名，并用旧环境重启后端。
+- 迁移成功后，旧目录保留为 `.old`（例如 `~/.snorkeling.old`），**不再读写**。留一轮作为保险，确认新位置没问题后再手工删除。
+
+### 搬回默认位置
+
+迁移后想回到默认位置：
+
+1. 关闭 Snorkeling。
+2. 从 `~/.config/snorkeling/settings.json` 删除 `app:datadir` 键。
+3. 把 `.old` 目录改回原名（例如 `~/.snorkeling.old` 改回 `~/.snorkeling`，被改名的应用数据目录改回默认位置）。
+4. 重新启动 Snorkeling。
+
+## 环境变量 {#environment-variables}
+
+高级用户可以用环境变量分别指定各个根目录，而不使用 `app:datadir`。显式设置的环境变量永远优先于 `app:datadir`——该设置只填未设置的变量。
+
+| 变量                                 | 作用                                            | 未设置且未配 `app:datadir` 时的默认值                    |
+| ------------------------------------ | ----------------------------------------------- | -------------------------------------------------------- |
+| `WAVETERM_AI_SESSIONS_INDEX`         | AI 会话索引文件                                 | `~/.snorkeling/ai-sessions/index.json`                    |
+| `WAVETERM_AI_SESSIONS_SQLITE_INDEX`  | AI 会话 SQLite 索引                             | `~/.snorkeling/ai-sessions/index-v2.sqlite`               |
+| `WAVETERM_AI_SESSIONS_META`         | AI 会话元数据文件                               | `~/.snorkeling/ai-sessions/meta.json`                    |
+| `WAVETERM_AI_SESSIONS_DELETED_DIR`  | 已删除会话暂存目录                              | `~/.snorkeling/ai-sessions/deleted`                      |
+| `WAVETERM_SNORKELING_HOME`          | Snorkeling 主目录根（agent runs、task runs、heroes） | `~/.snorkeling`                                     |
+| `WAVETERM_DATA_HOME`                | 应用数据目录（filestore.db、缓存）              | 各操作系统的应用数据目录                                 |
+| `HERO_ROOT`                          | heroes 根目录                                   | `~/.snorkeling/heroes`                                    |
+| `WAVETERM_ELECTRON_USER_DATA_HOME`   | Electron userData 目录                          | 操作系统各自的 Electron 默认目录                          |
+
+## 外部工具
+
+任何直接读 `~/.snorkeling`（或默认应用数据目录）的东西——脚本、shell 别名、以及 journal 工具这类 AI Agent skill——迁移后仍然读**旧**位置。迁移完成后请把这些工具指向新的 `dataDir`（或上面的对应环境变量）。

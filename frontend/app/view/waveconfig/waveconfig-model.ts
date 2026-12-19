@@ -8,6 +8,7 @@ import { makeORef } from "@/app/store/wos";
 import { TabRpcClient } from "@/app/store/wshrpcutil";
 import { AgentAccessSettingsContent } from "@/app/view/waveconfig/agentaccesssettings";
 import { AgentNotifySettingsContent } from "@/app/view/waveconfig/agentnotifysettings";
+import { DataDirSettingsContent } from "@/app/view/waveconfig/datadirsettings";
 import { AIPromptsVisualContent } from "@/app/view/waveconfig/aipromptsettings";
 import { HeroSettingsContent } from "@/app/view/waveconfig/herosettings";
 import { LocalePickerContent } from "@/app/view/waveconfig/localepicker";
@@ -45,6 +46,7 @@ export const ConfigFileIds = [
     "agentAccess",
     "sync",
     "hero",
+    "datadir",
     "connections",
     "sidebarWidgets",
     "waveAiModes",
@@ -64,6 +66,7 @@ export const ConfigFileDescribedIds = [
     "agentAccess",
     "sync",
     "hero",
+    "datadir",
     "connections",
     "waveAiModes",
     "aiPrompts",
@@ -167,6 +170,15 @@ function makeConfigFiles(isWindows: boolean): ConfigFile[] {
             descKey: "waveconfig:files.hero.description",
             hasJsonView: false,
             visualComponent: HeroSettingsContent,
+        },
+        {
+            // Data-location panel (task 12-19-datadir-migration): where the app's data lives,
+            // how much of the disk it occupies, and the one-click safe relocation wizard.
+            nameKey: "waveconfig:files.datadir.name",
+            path: "datadir",
+            descKey: "waveconfig:files.datadir.description",
+            hasJsonView: false,
+            visualComponent: DataDirSettingsContent,
         },
         {
             nameKey: "waveconfig:files.connections.name",

@@ -14,6 +14,42 @@ declare global {
         error: string | null;
     };
 
+    // Data-directory relocation (task 12-19-datadir-migration) — main↔renderer contract.
+    // Declared as globals so emain-datadir-migration.ts (main) and the waveconfig
+    // settings panel (renderer) share one definition of the IPC payloads.
+    type DataDirMigrationResultSummary = {
+        sessionCount: number;
+        fileCount: number;
+        totalBytes: number;
+        renamedOld?: string[];
+        warnings?: string[];
+    };
+
+    type DataDirStatus = {
+        datadirSet: boolean;
+        configuredDataDir: string | null;
+        paths: {
+            aiSessions: string;
+            data: string;
+            userData: string;
+            /** [aiSessions, data, userData] — true while the path is at its default location. */
+            defaults: boolean[];
+        };
+        sizes: {
+            aiSessions?: number;
+            data?: number;
+            userData?: number;
+        };
+    };
+
+    type DataDirProgressEvent =
+        | { phase: "stopping" }
+        | { phase: "migrating"; toolPhase?: string; file?: string; bytesDone?: number; bytesTotal?: number }
+        | { phase: "restarting" }
+        | { phase: "selfcheck" }
+        | { phase: "migrated"; result: DataDirMigrationResultSummary }
+        | { phase: "migration-failed"; err: string };
+
     type GlobalAtomsType = {
         builderId: jotai.Atom<string>; // readonly (for builder mode)
         builderAppId: jotai.PrimitiveAtom<string>; // app being edited in builder mode
@@ -103,6 +139,12 @@ declare global {
         getDataDir: () => string; // get-data-dir
         getConfigDir: () => string; // get-config-dir
         getHomeDir: () => string; // get-home-dir
+        getDataDirStatus: () => Promise<DataDirStatus>; // datadir:status
+        pickDataDir: () => Promise<string | null>; // datadir:pick
+        beginDataDirMigration: (target: string) => Promise<{ started: boolean; error?: string }>; // datadir:begin
+        cancelDataDirMigration: () => Promise<boolean>; // datadir:cancel
+        restartAppAfterMigration: () => Promise<boolean>; // datadir:restart-app
+        onDataDirProgress: (callback: (event: DataDirProgressEvent) => void) => () => void; // datadir:progress
         getWebviewPreload: () => string; // get-webview-preload
         getAboutModalDetails: () => AboutModalDetails; // get-about-modal-details
         getAppDebugInfo: () => Promise<AppDebugInfo>; // get-app-debug-info

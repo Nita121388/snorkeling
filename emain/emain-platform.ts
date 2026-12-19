@@ -4,11 +4,12 @@
 import { fireAndForget } from "@/util/util";
 import { app, dialog, ipcMain, shell } from "electron";
 import envPaths from "env-paths";
-import { existsSync, mkdirSync } from "fs";
+import { existsSync, mkdirSync, readFileSync } from "fs";
 import os from "os";
 import path from "path";
 import { WaveDevVarName, WaveDevViteVarName } from "../frontend/util/isdev";
 import * as keyutil from "../frontend/util/keyutil";
+import { resolveDataDirLaunch } from "./emain-datadir";
 import { tmew } from "./emain-i18n";
 
 // This is a little trick to ensure that Electron puts all its runtime data into a subdirectory to avoid conflicts with our own data.
@@ -64,6 +65,36 @@ keyutil.setKeyUtilPlatform(unamePlatform);
 const WaveConfigHomeVarName = "WAVETERM_CONFIG_HOME";
 const WaveDataHomeVarName = "WAVETERM_DATA_HOME";
 const WaveHomeVarName = "WAVETERM_HOME";
+
+// Data-directory relocation (task 12-19-datadir-migration). When the
+// `app:datadir` setting is present in settings.json, fill the derived env vars
+// (only where unset — an explicit user env var always wins) and redirect
+// Electron userData before app.whenReady(). Must run after `waveDirName` is
+// initialized (getWaveConfigDir depends on it) and before any wavesrv launch
+// (which inherits process.env). Absent/blank setting = complete no-op, keeping
+// default-path behavior byte-identical.
+function readLaunchSettingsForDataDir(): { "app:datadir"?: string } | undefined {
+    try {
+        const settingsPath = path.join(getWaveConfigDir(), "settings.json");
+        return JSON.parse(readFileSync(settingsPath, "utf8"));
+    } catch (_) {
+        // settings.json missing or unreadable at boot → default locations
+        return undefined;
+    }
+}
+
+const dataDirLaunch = resolveDataDirLaunch(readLaunchSettingsForDataDir(), process.env);
+if (dataDirLaunch) {
+    for (const [key, value] of Object.entries(dataDirLaunch.env)) {
+        process.env[key] = value;
+    }
+    if (dataDirLaunch.userDataDir) {
+        if (!existsSync(dataDirLaunch.userDataDir)) {
+            mkdirSync(dataDirLaunch.userDataDir, { recursive: true });
+        }
+        app.setPath("userData", dataDirLaunch.userDataDir);
+    }
+}
 
 export function checkIfRunningUnderARM64Translation(fullConfig: FullConfigType) {
     if (!fullConfig.settings["app:dismissarchitecturewarning"] && app.runningUnderARM64Translation) {

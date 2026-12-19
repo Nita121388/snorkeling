@@ -376,6 +376,10 @@
         },
         "aiPresets": {
             "name": "AI 预设"
+        },
+        "datadir": {
+            "name": "数据位置",
+            "description": "AI 会话、应用数据与状态在磁盘上的存放位置，支持一键安全迁移。"
         }
     },
     "view": {
@@ -575,5 +579,50 @@
     },
     "header": {
         "viewName": "Wave 配置"
+    },
+    "datadir": {
+        "group": {
+            "locations": "数据位置",
+            "migration": "迁移数据"
+        },
+        "row": {
+            "aiSessions": "AI 会话数据",
+            "data": "应用数据",
+            "userData": "Electron 用户数据",
+            "sizeUnknown": "大小未知",
+            "changeLocation": "数据位置"
+        },
+        "chip": {
+            "default": "默认"
+        },
+        "action": {
+            "change": "更改数据位置",
+            "migrate": "迁移数据到新位置"
+        },
+        "notice": {
+            "restartRequired": "已保存。重启应用后新位置生效。"
+        },
+        "migration": {
+            "label": "一键迁移",
+            "description": "自动停止后端、做一致性快照（VACUUM INTO）、校验完整性与行数后切换。旧目录会保留为 .old 一轮，任何失败自动回滚。"
+        },
+        "wizard": {
+            "confirmTitle": "把全部数据迁移到这个位置？",
+            "confirmBody": "当前数据根目录下的所有内容会被复制、校验，然后应用切换到新位置。任何失败都会自动回滚，现有数据不受影响。",
+            "cancel": "取消",
+            "confirm": "开始迁移",
+            "migratingTitle": "正在迁移数据…",
+            "unavailable": "迁移期间应用不可用。",
+            "cancelMigration": "取消迁移",
+            "doneTitle": "迁移完成",
+            "doneBody": "已迁移 {{sessions}} 个会话 / {{files}} 个文件（{{size}}）。重启应用以完成 Electron 用户数据的切换。",
+            "restartApp": "重启应用",
+            "failedTitle": "迁移失败",
+            "unknownError": "未知错误",
+            "retry": "返回"
+        },
+        "error": {
+            "beginRefused": "迁移无法启动。"
+        }
     }
 }

@@ -14,6 +14,10 @@ The feature set behind recent Snorkeling releases is described in [Snorkeling Fe
 
 Snorkeling's release line follows the fork's own development branch (`main`). The sections below list user-facing highlights for each Snorkeling release, newest first. Releases before `0.0.36` are grouped by feature area because their per-version commit boundaries were merged/replayed and are not reliably separable in this repository.
 
+### Unreleased
+
+- **Data location** – new `app:datadir` setting and a “Data Location” panel in Settings showing current data directories with their on-disk sizes; at launch the main process injects the AI sessions, app data, and Electron userData environment variables (user-set env always wins). One-click safe migration stops the backend, takes consistent SQLite snapshots with `VACUUM INTO`, verifies integrity and row counts, then switches atomically — any failure rolls back automatically and old directories are kept as `.old` for one round. See [Data Directory & Migration](./datadir).
+
 ### v0.0.68 &mdash; Aug 1, 2026
 
 - **Markdown** – inline editing polish and `remark` blank-line spacer handling; more stable editing of ordered lists and blank-line separation.

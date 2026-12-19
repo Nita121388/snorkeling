@@ -1,0 +1,51 @@
+# 红证 — N68-1219-datadir-migration 批 1（设置项 app:datadir + 启动注入 + WAVETERM_SNORKELING_HOME env 口）
+
+- 日期：2026-12-19；仅新增测试文件，产品代码零改动（红证形态：契约先行）。
+- 新增测试文件：
+  - emain/emain-datadir.test.ts（resolveDataDirLaunch 纯函数契约：空值零注入 / 7 键注入 / 用户 env 优先 / WAVETERM_ELECTRON_USER_DATA_HOME > dataDir / 尾斜杠归一）
+  - pkg/wavebase/wavebase_snorkelinghome_test.go（SnorkelingHome env 覆盖 / 默认 ~/.snorkeling）
+  - pkg/agentrun/datadir_test.go（defaultLogDir → SnorkelingHome()/agent-runs）
+  - pkg/scheduler/datadir_test.go（writeRunLog → SnorkelingHome()/scheduledtask-runs）
+  - pkg/hero/hero_datadir_test.go（DefaultRootDir → SnorkelingHome()/heroes；HERO_ROOT 优先级）
+  - pkg/agentdata/datadir_test.go（defaultAgentDataDir 回落分支 → SnorkelingHome()/agent-data）
+  - pkg/agentaccess/datadir_test.go（dataDir 回落分支 → SnorkelingHome()/agent-data/agent-access）
+  - pkg/wconfig/settingsconfig_test.go（追加 app:datadir 键类型 + JSON round-trip + omitempty）
+
+## 命令 1（Go，本地工具链 env 注入后）
+
+```
+go test ./pkg/wavebase/ ./pkg/agentrun/ ./pkg/scheduler/ ./pkg/hero/ ./pkg/agentdata/ ./pkg/agentaccess/ ./pkg/wconfig/ -count=1
+```
+
+输出（节选，全部 [build failed]）：
+
+```
+pkg\wavebase\wavebase_snorkelinghome_test.go:32:11: undefined: WaveSnorkelingHomeEnvVar
+pkg\wavebase\wavebase_snorkelinghome_test.go:38:12: undefined: SnorkelingHome
+FAIL github.com/wavetermdev/waveterm/pkg/wavebase [build failed]
+pkg\agentaccess\datadir_test.go:20:20: undefined: wavebase.WaveSnorkelingHomeEnvVar
+pkg\agentdata\datadir_test.go:20:20: undefined: wavebase.WaveSnorkelingHomeEnvVar
+pkg\agentrun\datadir_test.go:15:20: undefined: wavebase.WaveSnorkelingHomeEnvVar
+pkg\scheduler\datadir_test.go:17:20: undefined: wavebase.WaveSnorkelingHomeEnvVar
+pkg\hero\hero_datadir_test.go:15:20: undefined: wavebase.WaveSnorkelingHomeEnvVar
+pkg\wconfig\settingsconfig_test.go:248:40: unknown field AppDataDir in struct literal of type SettingsType
+pkg\wconfig\settingsconfig_test.go:263:10: back.AppDataDir undefined (type SettingsType has no field or method AppDataDir)
+FAIL github.com/wavetermdev/waveterm/pkg/wconfig [build failed]
+```
+
+## 命令 2（vitest）
+
+```
+npx vitest run emain/emain-datadir.test.ts
+```
+
+输出：
+
+```
+Serialized Error: { code: 'ERR_MODULE_NOT_FOUND' }
+Caused by: Error: Failed to load url ./emain-datadir (resolved id: ./emain-datadir)
+ Test Files  1 failed (1)
+      Tests  no tests
+```
+
+结论：批 1 判据改前全红（7 个 Go 包 build failed + vitest 模块不存在），红证成立。

@@ -15,6 +15,12 @@ import * as keyutil from "../frontend/util/keyutil";
 import { fireAndForget, parseDataUrl } from "../frontend/util/util";
 import { resolveGitBranch } from "./dev-git";
 import {
+    beginDataDirMigration,
+    cancelDataDirMigration,
+    getDataDirStatus,
+    restartAppAfterMigration,
+} from "./emain-datadir-migration";
+import {
     incrementTermCommandsDurable,
     incrementTermCommandsRemote,
     incrementTermCommandsRun,
@@ -964,4 +970,27 @@ export function initIpcHandlers() {
             printWin.destroy();
         }
     });
+
+    // Data-directory relocation (12-19-datadir-migration): the settings panel's
+    // IPC surface. Progress is pushed from the main-process orchestrator over
+    // "datadir:progress" (the backend is stopped during a migration, so this
+    // cannot go through the wsh RPC channels).
+    electron.ipcMain.handle("datadir:status", async () => getDataDirStatus());
+    electron.ipcMain.handle("datadir:pick", async (event) => {
+        const win = getWaveWindowByWebContentsId(event.sender.id);
+        if (win == null) {
+            console.error("datadir:pick: no parent window for webContents", event.sender.id);
+            return null;
+        }
+        const result = await electron.dialog.showOpenDialog(win, {
+            properties: ["openDirectory", "createDirectory"],
+        });
+        if (result.canceled || result.filePaths.length === 0) {
+            return null;
+        }
+        return result.filePaths[0];
+    });
+    electron.ipcMain.handle("datadir:begin", async (_event, target: string) => beginDataDirMigration(target));
+    electron.ipcMain.handle("datadir:cancel", async () => cancelDataDirMigration());
+    electron.ipcMain.handle("datadir:restart-app", async () => restartAppAfterMigration());
 }

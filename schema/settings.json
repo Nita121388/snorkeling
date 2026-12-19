@@ -540,6 +540,9 @@
             "left"
           ]
         },
+        "app:datadir": {
+          "type": "string"
+        },
         "tab:agent-status-mode": {
           "type": "string",
           "enum": [

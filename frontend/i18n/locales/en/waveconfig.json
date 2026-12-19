@@ -376,6 +376,10 @@
         },
         "aiPresets": {
             "name": "AI Presets"
+        },
+        "datadir": {
+            "name": "Data Location",
+            "description": "Where AI sessions, app data, and settings state live on disk, with one-click safe relocation."
         }
     },
     "view": {
@@ -575,5 +579,50 @@
     },
     "header": {
         "viewName": "Wave Config"
+    },
+    "datadir": {
+        "group": {
+            "locations": "Data locations",
+            "migration": "Migrate data"
+        },
+        "row": {
+            "aiSessions": "AI Sessions",
+            "data": "App data",
+            "userData": "Electron user data",
+            "sizeUnknown": "size unknown",
+            "changeLocation": "Data location"
+        },
+        "chip": {
+            "default": "default"
+        },
+        "action": {
+            "change": "Change Data Location",
+            "migrate": "Migrate Data to a New Location"
+        },
+        "notice": {
+            "restartRequired": "Saved. Restart the app for the new location to take effect."
+        },
+        "migration": {
+            "label": "One-click migration",
+            "description": "Stops the backend, takes a consistent snapshot (VACUUM INTO), verifies integrity and row counts, then switches. The old directories are kept as .old for one round."
+        },
+        "wizard": {
+            "confirmTitle": "Migrate all data to this location?",
+            "confirmBody": "Everything under the current data roots will be copied, verified, and the app switched over. Any failure rolls back automatically and leaves your current data untouched.",
+            "cancel": "Cancel",
+            "confirm": "Migrate",
+            "migratingTitle": "Migrating data…",
+            "unavailable": "The app is unavailable during migration.",
+            "cancelMigration": "Cancel migration",
+            "doneTitle": "Migration complete",
+            "doneBody": "Migrated {{sessions}} sessions / {{files}} files ({{size}}). Restart the app to finish switching the Electron user data.",
+            "restartApp": "Restart app",
+            "failedTitle": "Migration failed",
+            "unknownError": "unknown error",
+            "retry": "Back"
+        },
+        "error": {
+            "beginRefused": "The migration could not be started."
+        }
     }
 }

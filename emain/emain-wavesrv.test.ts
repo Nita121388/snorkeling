@@ -1,14 +1,18 @@
 import { afterEach, beforeEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { initI18nMain } from "./emain-i18n";
+import * as child_process from "node:child_process";
 import {
     getRespawnLimitsForTest,
     getRespawnStatsForTest,
+    relaunchWaveSrv,
     reloadAllWaveWindows,
     resetRespawnStateForTest,
     runWaveSrv,
     setRespawnReloadHook,
+    setSrvMigrationMode,
     triggerSrvExitForTest,
 } from "./emain-wavesrv";
+import { getWaveDataDir } from "./emain-platform";
 
 // emain-wavesrv at import time wires child_process/readline/electron; stub all
 // side-effectful modules so the module under test stays pure for respawn logic.
@@ -339,5 +343,88 @@ describe("wavesrv respawn recovery chain (缺陷 2/3)", () => {
         expect(windowTab.webContents.reload).toHaveBeenCalledTimes(1);
         expect(cachedTab.webContents.reload).toHaveBeenCalledTimes(1);
         expect(hoisted.callOrder.filter((c) => c.startsWith("reload:")).length).toBe(2);
+    });
+});
+
+describe("datadir migration: WAVETERM_DATA_HOME passthrough (task 12-19)", () => {
+    // the mocked emain-platform exports WaveDataHomeVarName under this name
+    const WaveDataHomeTestVar = "WAVE_DATA_HOME";
+    let savedEnv: string | undefined;
+
+    beforeEach(() => {
+        resetRespawnStateForTest();
+        vi.clearAllMocks();
+        savedEnv = process.env[WaveDataHomeTestVar];
+        delete process.env[WaveDataHomeTestVar];
+    });
+    afterEach(() => {
+        if (savedEnv !== undefined) process.env[WaveDataHomeTestVar] = savedEnv;
+        else delete process.env[WaveDataHomeTestVar];
+        vi.useRealTimers();
+    });
+
+    function spawnedEnv(): Record<string, string> {
+        const calls = (child_process.spawn as any).mock.calls;
+        return calls[calls.length - 1][1].env;
+    }
+
+    it("keeps a pre-set WAVETERM_DATA_HOME instead of overriding it", async () => {
+        process.env[WaveDataHomeTestVar] = "/user/data-home";
+        (getWaveDataDir as any).mockReturnValue("/legacy/detected/home");
+        await boot();
+        expect(spawnedEnv()[WaveDataHomeTestVar]).toBe("/user/data-home");
+    });
+
+    it("falls back to getWaveDataDir() when the env slot is unset (legacy behavior)", async () => {
+        (getWaveDataDir as any).mockReturnValue("/mock/data/dir");
+        await boot();
+        expect(spawnedEnv()[WaveDataHomeTestVar]).toBe("/mock/data/dir");
+    });
+
+    it("treats an empty-string env slot as unset", async () => {
+        process.env[WaveDataHomeTestVar] = "";
+        (getWaveDataDir as any).mockReturnValue("/mock/data/dir");
+        await boot();
+        expect(spawnedEnv()[WaveDataHomeTestVar]).toBe("/mock/data/dir");
+    });
+});
+
+describe("datadir migration mode (task 12-19)", () => {
+    beforeEach(() => {
+        resetRespawnStateForTest();
+        vi.clearAllMocks();
+        // earlier describes share the hoisted proc/rl arrays; start from a
+        // clean slate so the spawn counts below are absolute.
+        hoisted.procs.length = 0;
+        hoisted.rlHandlers.length = 0;
+        hoisted.windows.length = 0;
+    });
+    afterEach(() => {
+        setSrvMigrationMode(false);
+        vi.useRealTimers();
+    });
+
+    it("suppresses respawn, the limit dialog, and app quit while on", async () => {
+        await boot();
+        setSrvMigrationMode(true);
+        triggerSrvExitForTest();
+        await flush();
+        expect(getRespawnStatsForTest().inWindow).toBe(0);
+        const { dialog, app } = await import("electron");
+        expect(dialog.showMessageBox).not.toHaveBeenCalled();
+        expect(app.quit).not.toHaveBeenCalled();
+        expect(hoisted.procs.length).toBe(1);
+    });
+
+    it("relaunchWaveSrv spawns a fresh backend and resolves once spawned", async () => {
+        await boot();
+        const before = hoisted.procs.length;
+        setSrvMigrationMode(true);
+        const p = relaunchWaveSrv();
+        await flush();
+        expect(hoisted.procs.length).toBe(before + 1);
+        const proc = hoisted.procs[hoisted.procs.length - 1];
+        proc.handlers.spawn();
+        await expect(p).resolves.toBe(true);
     });
 });

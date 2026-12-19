@@ -28,6 +28,7 @@ var BuildTime = "0"
 const (
 	WaveConfigHomeEnvVar           = "WAVETERM_CONFIG_HOME"
 	WaveDataHomeEnvVar             = "WAVETERM_DATA_HOME"
+	WaveSnorkelingHomeEnvVar       = "WAVETERM_SNORKELING_HOME"
 	WaveAppPathVarName             = "WAVETERM_APP_PATH"
 	WaveAppResourcesPathVarName    = "WAVETERM_RESOURCES_PATH"
 	WaveAppElectronExecPathVarName = "WAVETERM_ELECTRONEXECPATH"
@@ -225,6 +226,25 @@ func GetHomeDir() string {
 		return "/"
 	}
 	return homeVar
+}
+
+// SnorkelingHome returns the snorkeling home directory (default
+// ~/.snorkeling), the root for agent-runs, scheduledtask-runs, heroes and the
+// agent-data fallback branches. It is overridable via WAVETERM_SNORKELING_HOME
+// so the data-directory migration feature (settings "app:datadir", injected by
+// the Electron main process before wavesrv launches) can relocate all of
+// them in one shot. Unlike the *_VarCache vars this is resolved per call so a
+// standalone `wsh` (which inherits the app env through terminal blocks) sees
+// the same root as wavesrv.
+func SnorkelingHome() string {
+	if envHome := strings.TrimSpace(os.Getenv(WaveSnorkelingHomeEnvVar)); envHome != "" {
+		return filepath.Clean(envHome)
+	}
+	home, err := os.UserHomeDir()
+	if err != nil || home == "" {
+		return filepath.Join(os.TempDir(), "snorkeling-home")
+	}
+	return filepath.Join(home, RemoteWaveHomeDirName)
 }
 
 func ExpandHomeDir(pathStr string) (string, error) {

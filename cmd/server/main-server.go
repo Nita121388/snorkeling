@@ -20,6 +20,7 @@ import (
 	"github.com/wavetermdev/waveterm/pkg/blockcontroller"
 	"github.com/wavetermdev/waveterm/pkg/blocklogger"
 	"github.com/wavetermdev/waveterm/pkg/commontextstore"
+	"github.com/wavetermdev/waveterm/pkg/datamigrate"
 	"github.com/wavetermdev/waveterm/pkg/filebackup"
 	"github.com/wavetermdev/waveterm/pkg/filestore"
 	"github.com/wavetermdev/waveterm/pkg/jobcontroller"
@@ -526,6 +527,13 @@ func maybeStartPprofServer() {
 }
 
 func main() {
+	// One-shot data-directory migration mode (task 12-19-datadir-migration):
+	// wavesrv --migratedatadir <target> [--electron-userdata <path>]
+	// Streams JSON lines on stdout and exits; never starts the server. The
+	// normal path is untouched when the flag is absent.
+	if datamigrate.IsMigrateCLI(os.Args) {
+		os.Exit(datamigrate.RunMigrateCLI(os.Args, os.Stdout))
+	}
 	log.SetFlags(0) // disable timestamp since electron's winston logger already wraps with timestamp
 	log.SetPrefix("[wavesrv] ")
 	wavebase.WaveVersion = WaveVersion

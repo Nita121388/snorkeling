@@ -1,0 +1,45 @@
+# 红证 — N68-1219-datadir-migration 批 3（主进程迁移编排 + 设置 UI + migration 模式）
+
+- 日期：2026-12-19；仅新增测试文件（产品代码零改动，红证形态：契约先行）。
+- 新增/扩展测试：
+  - emain/emain-datadir-migration.test.ts（编排契约：成功流 / 工具失败 / 自检失败全量回滚 /
+    在飞互斥 / env 优先级与重迁移 / datadir:status）
+  - emain/emain-wavesrv.test.ts（追加：WAVETERM_DATA_HOME 透传 3 例 + migration 模式 2 例）
+  - frontend/app/view/waveconfig/datadirsettings.test.tsx（jsdom 组件契约：三行渲染 /
+    更改数据位置写设置 / 向导态机 idle→confirming→migrating→done/failed / 失败原因原样）
+
+## 命令
+
+```
+npx vitest run emain/emain-datadir-migration.test.ts emain/emain-wavesrv.test.ts frontend/app/view/waveconfig/datadirsettings.test.tsx
+```
+
+## 改前输出（节选，红）
+
+```
+ FAIL  emain/emain-datadir-migration.test.ts [ emain/emain-datadir-migration.test.ts ]
+Error: Cannot find module './emain-datadir-migration' imported from 'E:/code/snorkeling/emain/emain-datadir-migration.test.ts'
+
+ FAIL  frontend/app/view/waveconfig/datadirsettings.test.tsx [ frontend/app/view/waveconfig/datadirsettings.test.tsx ]
+Error: Failed to resolve import "./datadirsettings" from "frontend/app/view/waveconfig/datadirsettings.test.tsx". Does the file exist?
+
+ × emain/emain-wavesrv.test.ts > datadir migration: WAVETERM_DATA_HOME passthrough (task 12-19) > keeps a pre-set WAVETERM_DATA_HOME instead of overriding it
+   → expected '/legacy/detected/home' to be '/user/data-home' // Object.is equality
+ × emain/emain-wavesrv.test.ts > datadir migration mode (task 12-19) > suppresses respawn, the limit dialog, and app quit while on
+   → setSrvMigrationMode is not a function
+ × emain/emain-wavesrv.test.ts > datadir migration mode (task 12-19) > relaunchWaveSrv spawns a fresh backend and resolves once spawned
+   → setSrvMigrationMode is not a function
+
+ Test Files  3 failed (3)
+      Tests  3 failed | 10 passed (13)
+```
+
+批 3 完成后判据（绿）：
+
+```
+npx vitest run emain/emain-datadir-migration.test.ts emain/emain-wavesrv.test.ts
+npx vitest run frontend/app/view/waveconfig/
+npx eslint emain/emain-datadir.ts emain/emain-datadir-migration.ts frontend/app/view/waveconfig/datadirsettings.tsx
+npx tsc --noEmit        （基线 62，不新增）
+npm run i18n:check      （allowlist 外 0 + parity 0）
+```

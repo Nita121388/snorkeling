@@ -228,3 +228,51 @@ func TestMigrateAgentPropertySchemaStatusNoopWithoutStatus(t *testing.T) {
 		t.Fatalf("no-status settings must stay byte-identical:\n%s\n---\n%s", before, after)
 	}
 }
+
+// app:datadir is the data-directory migration setting. The settings UI and
+// the Electron boot-time env injection both key off the exact json name
+// "app:datadir", so a typo would silently break both the config write path
+// (unknown keys are rejected by SetBaseConfigValue) and the launch injection.
+func TestAppDataDirConfigKeyType(t *testing.T) {
+	got := getConfigKeyType("app:datadir")
+	if got == nil {
+		t.Fatal("config key app:datadir is not registered in SettingsType")
+	}
+	if got != reflect.TypeOf("") {
+		t.Fatalf("config key app:datadir has type %v, want string", got)
+	}
+}
+
+func TestAppDataDirJSONRoundTrip(t *testing.T) {
+	want := filepath.Join("E:", "snorkeling-data")
+	raw, err := json.Marshal(SettingsType{AppDataDir: want})
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	var m map[string]any
+	if err := json.Unmarshal(raw, &m); err != nil {
+		t.Fatalf("unmarshal map: %v", err)
+	}
+	if m["app:datadir"] != want {
+		t.Fatalf("marshaled app:datadir = %v, want %q", m["app:datadir"], want)
+	}
+	var back SettingsType
+	if err := json.Unmarshal(raw, &back); err != nil {
+		t.Fatalf("unmarshal settings: %v", err)
+	}
+	if back.AppDataDir != want {
+		t.Fatalf("round-trip AppDataDir = %q, want %q", back.AppDataDir, want)
+	}
+	// omitempty: unset dataDir must not emit the key (default behavior byte-identical)
+	emptyRaw, err := json.Marshal(SettingsType{})
+	if err != nil {
+		t.Fatalf("marshal empty: %v", err)
+	}
+	var emptyMap map[string]any
+	if err := json.Unmarshal(emptyRaw, &emptyMap); err != nil {
+		t.Fatalf("unmarshal empty: %v", err)
+	}
+	if _, present := emptyMap["app:datadir"]; present {
+		t.Fatalf("unset AppDataDir must be omitted from JSON, got %s", string(emptyRaw))
+	}
+}

@@ -321,6 +321,12 @@ type SettingsType struct {
 	AppDisableCtrlShiftDisplay    bool   `json:"app:disablectrlshiftdisplay,omitempty"`
 	AppFocusFollowsCursor         string `json:"app:focusfollowscursor,omitempty" jsonschema:"enum=off,enum=on,enum=term"`
 	AppTabBar                     string `json:"app:tabbar,omitempty" jsonschema:"enum=top,enum=left"`
+	// AppDataDir relocates the app's data directories (AI sessions index,
+	// agent runs, scheduled task runs, heroes, wavesrv data, Electron
+	// userData). Empty = default locations, byte-identical legacy behavior.
+	// Takes effect on restart; the Electron main process injects the derived
+	// env vars before wavesrv launches.
+	AppDataDir                    string `json:"app:datadir,omitempty"`
 	TabAgentStatusMode            string `json:"tab:agent-status-mode,omitempty" jsonschema:"enum=avatars,enum=rail,enum=hybrid"`
 	TabWidth                      string `json:"tab:width,omitempty" jsonschema:"enum=narrow,enum=standard,enum=wide"`
 	UiLocale                      string `json:"ui:locale,omitempty" jsonschema:"enum=auto,enum=en,enum=zh"`

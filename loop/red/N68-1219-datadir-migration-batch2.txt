@@ -1,0 +1,37 @@
+# 红证 — N68-1219-datadir-migration 批 2（pkg/datamigrate Go 迁移引擎）
+
+- 日期：2026-12-19；仅新增测试文件 `pkg/datamigrate/datamigrate_test.go`，产品代码零改动（红证形态：契约先行，包尚不存在）。
+- 测试覆盖设计 §7 失败矩阵全量 + 成功路径 + WAL 快照 + CLI 分流 + 优先级单测（详见 `pkg/datamigrate/datamigrate_test.go`）。
+
+## 命令（本地工具链 env 注入后）
+
+```
+go test ./pkg/datamigrate/ -count=1
+```
+
+输出（全部为 undefined: * 的 [build failed]，即改前红）：
+
+```
+# github.com/wavetermdev/waveterm/pkg/datamigrate [github.com/wavetermdev/waveterm/pkg/datamigrate.test]
+pkg\datamigrate\datamigrate_test.go:87:17: undefined: statDiskFree
+pkg\datamigrate\datamigrate_test.go:88:2: undefined: statDiskFree
+pkg\datamigrate\datamigrate_test.go:89:21: undefined: statDiskFree
+pkg\datamigrate\datamigrate_test.go:248:15: undefined: Event
+pkg\datamigrate\datamigrate_test.go:249:14: undefined: Run
+pkg\datamigrate\datamigrate_test.go:249:40: undefined: Options
+pkg\datamigrate\datamigrate_test.go:252:23: undefined: Event
+pkg\datamigrate\datamigrate_test.go:381:12: undefined: sqliteSnapshot
+pkg\datamigrate\datamigrate_test.go:399:12: undefined: Run
+pkg\datamigrate\datamigrate_test.go:399:38: undefined: Options
+pkg\datamigrate\datamigrate_test.go:399:38: too many errors
+FAIL	github.com/wavetermdev/waveterm/pkg/datamigrate [build failed]
+FAIL
+```
+
+批 2 完成后判据（绿）：
+
+```
+go test ./pkg/datamigrate/ -count=1   → ok
+go vet ./pkg/datamigrate/ ./cmd/server/ → 0 输出
+go build ./cmd/server/                 → 通过
+```

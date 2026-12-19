@@ -440,9 +440,10 @@ func RunHeadlessOnce(task *wconfig.ScheduledTaskType, label string) *RunResult {
 // taskTimeout bounds every headless exec (30 minutes), matching the original runner.
 const taskTimeout = 30 * time.Minute
 
-// writeRunLog writes the run output to ~/.snorkeling/scheduledtask-runs/<label>-<ts>.log.
+// writeRunLog writes the run output to <snorkeling home>/scheduledtask-runs/<label>-<ts>.log
+// (wavebase.SnorkelingHome(): WAVETERM_SNORKELING_HOME > ~/.snorkeling).
 func writeRunLog(label string, output string) (string, error) {
-	logDir := filepath.Join(wavebase.GetHomeDir(), ".snorkeling", "scheduledtask-runs")
+	logDir := filepath.Join(wavebase.SnorkelingHome(), "scheduledtask-runs")
 	if err := os.MkdirAll(logDir, 0700); err != nil {
 		return "", err
 	}

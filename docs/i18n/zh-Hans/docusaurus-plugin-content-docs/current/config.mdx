@@ -36,6 +36,7 @@ wsh editconfig
 | app:globalhotkey                     | string   | 系统级快捷键，用于打开最近使用的 Snorkeling 窗口。这是一组以 `:` 分隔的按键名称。更多信息参见[可自定义的系统级全局热键](#customizable-systemwide-global-hotkey)                                      |
 | app:dismissarchitecturewarning       | bool     | 当你使用非原生架构运行 Snorkeling 时，禁用应用启动警告。更多信息参见[为什么 Snorkeling 启动时会提醒我 ARM64 转译？](./faq#why-does-snorkeling-warn-me-about-arm64-translation-when-it-launches)。                |
 | app:defaultnewblock                  | string   | 设置默认新块（Cmd:n、Cmd:d）。"term" 表示终端块，"launcher" 表示启动器块（默认 = "term"）                                                                                                       |
+| app:datadir                          | string   | 应用全部数据（AI 会话、应用数据、Electron userData）的根目录。留空 = 默认位置。需重启应用生效；用户显式设置的环境变量优先。更多信息参见[数据目录与迁移](./datadir)。                                        |
 | app:showoverlayblocknums             | bool     | 设为 false 会禁用按住 Ctrl+Shift 时显示的 Ctrl+Shift 块编号叠加层（默认为 true）                                                                                                                |
 | app:ctrlvpaste                       | bool     | 在 Windows/Linux 上，为 null（默认）时仅在 Windows 使用 Control+V。设为 true 可在所有非 macOS 平台强制使用 Control+V，设为 false 可禁用此快捷键。无论该设置如何，macOS 始终使用 Command+V     |
 | app:confirmquit <VersionBadge version="v0.14" />                     | bool     | 设为 false 会在关闭 Snorkeling 时禁用退出确认对话框（默认为 true，需要重启应用）                                                                                                             |

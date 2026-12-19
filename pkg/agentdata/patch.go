@@ -2217,10 +2217,7 @@ func defaultAgentDataDir() string {
 	if env := os.Getenv(wavebase.WaveDataHomeEnvVar); env != "" {
 		return filepath.Join(env, "agent-data")
 	}
-	if home, err := os.UserHomeDir(); err == nil {
-		return filepath.Join(home, ".snorkeling", "agent-data")
-	}
-	return filepath.Join(os.TempDir(), "snorkeling-agent-data")
+	return filepath.Join(wavebase.SnorkelingHome(), "agent-data")
 }
 
 func moveBackupToTrash(path string) error {

@@ -51,6 +51,21 @@ let respawnTimestamps: number[] = [];
 let respawnTotal = 0;
 let respawnInFlight = false;
 
+// 12-19 (datadir migration): while on, a wavesrv exit is *expected* (the migration
+// orchestrator stopped it on purpose). handleSrvExit must not respawn, show the
+// respawn-limit dialog, or quit the app — the orchestrator relaunches the
+// backend itself once the migration settles (see emain-datadir-migration.ts).
+let srvMigrationMode = false;
+
+export function setSrvMigrationMode(on: boolean): void {
+    srvMigrationMode = on;
+}
+
+/** @internal testing hook: read the migration-mode flag. */
+export function getSrvMigrationModeForTest(): boolean {
+    return srvMigrationMode;
+}
+
 export function getWaveVersion(): { version: string; buildTime: number } {
     return { version: WaveVersion, buildTime: WaveBuildTime };
 }
@@ -88,6 +103,10 @@ function handleSrvExit() {
     // concurrent launchWaveSrv.
     if (respawnInFlight) {
         console.log("wavesrv exit ignored: respawn already in flight");
+        return;
+    }
+    if (srvMigrationMode) {
+        console.log("wavesrv exit during data-dir migration: expected, no respawn");
         return;
     }
     if (updater?.status == "installing" || isQuittingForUpdate()) {
@@ -173,7 +192,13 @@ function launchWaveSrv(opts: { isRespawn?: boolean } = {}): Promise<boolean> {
     envCopy[WaveAppResourcesPathVarName] = getElectronAppResourcesPath();
     envCopy[WaveAppElectronExecPath] = getElectronExecPath();
     envCopy[WaveAuthKeyEnv] = AuthKey;
-    envCopy[WaveDataHomeVarName] = getWaveDataDir();
+    // 12-19 (datadir migration): a pre-set WAVETERM_DATA_HOME (user shell env or
+    // the app:datadir boot injection) must win over getWaveDataDir()'s legacy
+    // waveHome detection — without this guard, an injected data home would be
+    // silently overridden on legacy installs (batch-1 known gap, part A).
+    if (!envCopy[WaveDataHomeVarName]) {
+        envCopy[WaveDataHomeVarName] = getWaveDataDir();
+    }
     envCopy[WaveConfigHomeVarName] = getWaveConfigDir();
     // D-B (wavesrv OOM 修复): GOMEMLIMIT 让 Go GC 提前激进回收，避免 wavesrv 在
     // 系统 commit 内存紧张时把自身 heap 扩张到 GB 级（真机 OOM 闪退根因之一：
@@ -291,6 +316,16 @@ export function runWaveSrv(handleWSEvent: (evtMsg: WSEventType) => void): Promis
  */
 export function setRespawnReloadHook(hook: () => void): void {
     onSrvStartHook = hook;
+}
+
+/**
+ * relaunchWaveSrv spawns the backend again after an intentional stop (the
+ * data-dir migration flow). Unlike runWaveSrv it keeps the WSEvent handler
+ * wired by the app boot, and unlike a respawn it does not fire the reload
+ * hook — the caller owns the window-reload timing.
+ */
+export function relaunchWaveSrv(): Promise<boolean> {
+    return launchWaveSrv({ isRespawn: false });
 }
 
 /** @internal testing hook: reset the respawn rate-limit state. */

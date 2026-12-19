@@ -12,6 +12,18 @@ const previewElectronApi: ElectronApi = {
     getDataDir: () => "",
     getConfigDir: () => "",
     getHomeDir: () => "",
+    getDataDirStatus: () =>
+        Promise.resolve({
+            datadirSet: false,
+            configuredDataDir: null,
+            paths: { aiSessions: "/preview/ai-sessions", data: "/preview/data", userData: "/preview/electron", defaults: [true, true, true] },
+            sizes: {},
+        } as DataDirStatus),
+    pickDataDir: () => Promise.resolve(null),
+    beginDataDirMigration: (_target: string) => Promise.resolve({ started: false, error: "preview mode" }),
+    cancelDataDirMigration: () => Promise.resolve(false),
+    restartAppAfterMigration: () => Promise.resolve(false),
+    onDataDirProgress: (_callback: (event: DataDirProgressEvent) => void) => () => {},
     getWebviewPreload: () => "",
     getAboutModalDetails: () => ({}) as AboutModalDetails,
     getDevRuntimeInfo: () => null,

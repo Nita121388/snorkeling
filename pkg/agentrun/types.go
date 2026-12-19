@@ -189,7 +189,9 @@ type ManagerConfig struct {
 	NowFn func() time.Time
 }
 
-// defaultLogDir is the production run-log directory.
+// defaultLogDir is the production run-log directory. It derives from
+// wavebase.SnorkelingHome() (WAVETERM_SNORKELING_HOME > ~/.snorkeling) so the
+// data-directory migration setting relocates run logs with everything else.
 func defaultLogDir() string {
-	return filepath.Join(wavebase.GetHomeDir(), ".snorkeling", "agent-runs")
+	return filepath.Join(wavebase.SnorkelingHome(), "agent-runs")
 }

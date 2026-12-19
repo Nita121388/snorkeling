@@ -1,0 +1,108 @@
+---
+sidebar_position: 3.46
+id: "datadir"
+title: "Data Directory & Migration"
+---
+
+# Data Directory & Migration
+
+By default, Snorkeling stores its data in two places:
+
+- **Snorkeling home** — `~/.snorkeling` on every platform. This holds the AI sessions index (`ai-sessions/index-v2.sqlite`), agent run logs (`agent-runs/`), scheduled task runs (`scheduledtask-runs/`), heroes (`heroes/`), and other Snorkeling-owned state.
+- **App data home** — the OS-specific application data directory (for example `%LocalAppData%\snorkeling\Data` on Windows, `~/Library/Application Support/snorkeling/Data` on macOS, or the XDG data dir on Linux). This holds the workspace database (`db/filestore.db`), caches, logs, and the local backend socket.
+
+The Electron `userData` directory (window state, caches) lives in the OS-specific Electron default as well.
+
+These defaults can grow to multiple gigabytes over time. The `app:datadir` setting and the built-in migration wizard let you relocate all of them to another drive — for example when your system drive is running out of space — without junctions, symlinks, or manual `robocopy` sessions.
+
+## The `app:datadir` setting {#app-datadir-setting}
+
+`app:datadir` is a string setting stored in `~/.config/snorkeling/settings.json`:
+
+| Value   | Behavior                                                                                              |
+| ------- | ---------------------------------------------------------------------------------------------------- |
+| empty   | (default) Everything stays at the default locations. Behavior is byte-identical to previous releases. |
+| a path  | All data directories (see [layout](#directory-layout)) are derived from this root.                   |
+
+Notes:
+
+- The setting takes effect after **an app restart** — the directories are resolved at launch time.
+- Environment variables that you have set explicitly always win over `app:datadir`; the setting only fills in slots that are not already set (see [environment variables](#environment-variables)).
+
+The easiest way to change it is the **Settings → Data Location** panel:
+
+- It shows the current directories for AI sessions data, app data, and Electron user data, each with its on-disk size and a `default` / custom badge.
+- **Change data location** opens a system directory picker, saves `app:datadir`, and reminds you to restart the app.
+- **Migrate data to a new location** starts the one-click migration wizard (below).
+
+You can also edit the key directly with `wsh editconfig`:
+
+```json
+{
+    "app:datadir": "E:/snorkeling-data"
+}
+```
+
+## Directory layout {#directory-layout}
+
+When `app:datadir` is set, the whole `~/.snorkeling` directory is relocated as-is (no per-subdirectory picking), and the other data roots move under the same root:
+
+```
+<dataDir>/
+  ai-sessions/            ← sessions index (index.json, index-v2.sqlite), meta, deleted staging
+  agent-runs/             ← agent run logs
+  scheduledtask-runs/     ← scheduled task run records
+  heroes/                 ← hero state
+  db/, agent-data/, personas/, …  ← everything else that lived in ~/.snorkeling
+  data/                   ← app data home (filestore.db, vendors, caches, socket)
+  electron/               ← Electron userData
+```
+
+At launch, the main process injects the corresponding environment variables for the backend and for `wsh` commands run inside terminal blocks, so the GUI and the CLI see the same data after a migration.
+
+## One-click migration {#migration}
+
+The **Migrate data to a new location** wizard in Settings → Data Location moves everything for you:
+
+1. **Precheck** — the target must be writable, empty (or not yet existing), on a different path (not the same directory and not a parent/child of a source directory), and the target volume must have enough free space. A failed precheck stops the migration before anything happens.
+2. **Quiesce** — the local backend is stopped so no process holds the databases open. The UI shows a full-screen progress overlay and the app is unavailable during the migration.
+3. **Snapshot + copy** — each SQLite database (`index-v2.sqlite`, `filestore.db`) is copied with `VACUUM INTO`, which produces a consistent snapshot of a live database without taking it offline first. All other files are stream-copied. Everything is written to a temporary staging directory under the target.
+4. **Verify** — each copied database must pass `PRAGMA integrity_check`, key table row counts must match the source, and every file is compared by count and size.
+5. **Switch** — the staging directory is atomically renamed into place, each old source root is renamed to `<root>.old`, the `app:datadir` setting is written, and the backend is restarted with the new environment.
+6. **Self-check** — the restarted backend must answer RPC calls, the migrated index db must exist and be non-empty, and the session count is compared against the migration report. When this passes, the app offers to relaunch so Electron userData switches to the new directory too.
+
+Interrupted migrations are safe to re-run: a leftover staging directory from a previous attempt is cleaned up and the migration starts over.
+
+## Failure and rollback {#rollback}
+
+- Any failure **before the switch** (unwritable target, out of space, failed integrity check, interrupted copy) leaves the source completely untouched — the temporary staging directory is removed and nothing else changes. This is the automatic rollback: there is never a half-migrated state.
+- If the **self-check after the switch** fails, the app restores the previous setting, renames every `.old` directory back, and restarts the backend with the old environment.
+- After a successful migration, the old directories remain as `.old` (for example `~/.snorkeling.old`) and are **not read or written** anymore. Keep them for a round as a safety net, then delete them manually once you are confident in the new location.
+
+### Moving back
+
+To return to the default locations after a migration:
+
+1. Close Snorkeling.
+2. Remove the `app:datadir` key from `~/.config/snorkeling/settings.json`.
+3. Rename the `.old` directories back to their live names (for example `~/.snorkeling.old` back to `~/.snorkeling`, and the renamed app data directory back to its default location).
+4. Start Snorkeling again.
+
+## Environment variables {#environment-variables}
+
+Advanced users can point individual roots at environment variables instead of using `app:datadir`. A variable that is explicitly set always takes precedence over `app:datadir` — the setting only fills in variables that are unset.
+
+| Variable                             | Controls                                        | Default when unset and no `app:datadir`                  |
+| ------------------------------------ | ----------------------------------------------- | --------------------------------------------------------- |
+| `WAVETERM_AI_SESSIONS_INDEX`         | AI sessions index file                          | `~/.snorkeling/ai-sessions/index.json`                    |
+| `WAVETERM_AI_SESSIONS_SQLITE_INDEX`  | AI sessions SQLite index                       | `~/.snorkeling/ai-sessions/index-v2.sqlite`               |
+| `WAVETERM_AI_SESSIONS_META`         | AI sessions metadata file                      | `~/.snorkeling/ai-sessions/meta.json`                    |
+| `WAVETERM_AI_SESSIONS_DELETED_DIR`  | Deleted-session staging directory              | `~/.snorkeling/ai-sessions/deleted`                      |
+| `WAVETERM_SNORKELING_HOME`          | Snorkeling home root (agent runs, task runs, heroes) | `~/.snorkeling`                                     |
+| `WAVETERM_DATA_HOME`                | App data home (filestore.db, caches)           | OS-specific app data directory                            |
+| `HERO_ROOT`                          | Heroes root                                     | `~/.snorkeling/heroes`                                    |
+| `WAVETERM_ELECTRON_USER_DATA_HOME`   | Electron userData directory                     | OS-specific Electron default                              |
+
+## External tools
+
+Anything that reads `~/.snorkeling` (or the default app data directory) directly — scripts, shell aliases, or AI agent skills such as journal tooling — keeps reading the **old** location after a migration. Point such tools at the new `dataDir` (or the matching environment variables above) after you migrate.

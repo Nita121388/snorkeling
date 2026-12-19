@@ -4486,6 +4486,7 @@ declare global {
         "app:disablectrlshiftdisplay"?: boolean;
         "app:focusfollowscursor"?: string;
         "app:tabbar"?: string;
+        "app:datadir"?: string;
         "tab:agent-status-mode"?: string;
         "tab:width"?: string;
         "ui:locale"?: string;

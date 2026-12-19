@@ -10,7 +10,8 @@
 //   - CHARTER.md + MEMORY/ are the single source of truth; agents/*.md and the
 //     root AGENTS.md are generated and rebuilt idempotently
 //
-// The package deliberately imports only the standard library so the CLI and
+// The package keeps its dependencies minimal (standard library plus the
+// leaf util pkg/wavebase for the relocatable snorkeling home) so the CLI and
 // (later, A2.5) the MCP tools share one write path without dragging in the app.
 package hero
 
@@ -23,6 +24,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+
+	"github.com/wavetermdev/waveterm/pkg/wavebase"
 )
 
 // SchemaVersion tracks the shape of hero.json / hero.local.json.
@@ -36,8 +39,8 @@ const Scope = "data"
 // EnvRoot lets tests and agents override the hero root directory.
 const EnvRoot = "HERO_ROOT"
 
-// defaultRootDirTemplate is design §3.5 L0: ~/.snorkeling/heroes/.
-const defaultRootDirTemplate = "~/.snorkeling/heroes"
+// defaultRootDir is design §3.5 L0: <snorkeling home>/heroes (wavebase.SnorkelingHome(),
+// i.e. WAVETERM_SNORKELING_HOME > ~/.snorkeling).
 
 // ErrNotFound is returned by Get/Rename when the id does not exist.
 var ErrNotFound = errors.New("hero not found")
@@ -93,7 +96,7 @@ type SyncConfig struct {
 
 // DefaultRootDir returns the expanded default hero root.
 func DefaultRootDir() (string, error) {
-	return expandHome(defaultRootDirTemplate)
+	return filepath.Join(wavebase.SnorkelingHome(), "heroes"), nil
 }
 
 // ResolveRoot resolves the hero root: explicit argument wins, then the

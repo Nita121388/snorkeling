@@ -50,10 +50,7 @@ func dataDir() string {
 	if env := os.Getenv(wavebase.WaveDataHomeEnvVar); env != "" {
 		return filepath.Join(env, "agent-data", "agent-access")
 	}
-	if home, err := os.UserHomeDir(); err == nil {
-		return filepath.Join(home, ".snorkeling", "agent-data", "agent-access")
-	}
-	return filepath.Join(os.TempDir(), "snorkeling-agent-access")
+	return filepath.Join(wavebase.SnorkelingHome(), "agent-data", "agent-access")
 }
 
 func registryPath() string { return filepath.Join(dataDir(), "tokens.json") }
