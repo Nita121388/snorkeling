@@ -849,3 +849,11 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **验证数字**：模拟重启 4/4、TTL 4/4；三包 ok（wshserver 75.8s）；vet 0；tsc 62=62；i18n 0。
 - **commit**：见 git log。
 - **下轮线索**：发现文件清理/多实例 per-instance/旧 wsh 回落。
+
+## 第 68 轮 · 2026-12-19（午）
+
+- **选中项**：nita 逐批审批第 3 步——webview favicon/标题（loop `N67-1219-webview-icon-title`，prove 判据绿；前 worker V8 OOM 崩溃后重派，产物从零完成）。
+- **改动文件**：webview.tsx、block-title.ts(+test)、block.tsx、block-sidebar.tsx、minimized-blocks-float.tsx、block.scss、session-overview.tsx、page-title-favicon.test.tsx（新）、loop/red/N67-1219-...txt。
+- **验证数字**：契约 5/5；消费面全绿；tsc 62=62。
+- **commit**：见 git log。
+- **下轮线索**：发版 vs w3-2 / F-1209 部分销账 / 主题适配观察。

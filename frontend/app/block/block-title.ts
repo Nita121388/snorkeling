@@ -22,3 +22,14 @@ export function heroHeaderName(meta: Record<string, unknown> | null | undefined)
     const prefix = `${blockEmoji.trim()} `;
     return name.startsWith(prefix) ? name.slice(prefix.length).trim() : name;
 }
+
+/**
+ * web 块：页面自身声明的标题（webview `page-title-updated` 事件写入的
+ * `web:pagetitle`，见 frontend/app/view/webview/webview.tsx）。
+ * 消费面优先级链：用户手改 frame:title / display:name > 本值 > meta.url > 视图名；
+ * 没有页面声明（非 web 块 / 未触发事件 / 空白）时返回空串，各面回退原链。
+ */
+export function webPageTitleFromMeta(meta: Record<string, unknown> | null | undefined): string {
+    const raw = meta?.["web:pagetitle"];
+    return typeof raw === "string" ? raw.trim() : "";
+}

@@ -14,6 +14,7 @@ import { isAgentDoneUnread } from "@/app/agent-status/agent-status-done-unread";
 import { AgentStatusStore } from "@/app/agent-status/agent-status-store";
 import type { AgentStatus } from "@/app/agent-status/agent-status-types";
 import { isAgentStatusUnread } from "@/app/agent-status/agent-status-unread";
+import { webPageTitleFromMeta } from "@/app/block/block-title";
 import { blockViewToIcon, blockViewToName } from "@/app/block/blockutil";
 import { AppSelect } from "@/app/element/select";
 import { Tooltip } from "@/app/element/tooltip";
@@ -206,7 +207,15 @@ function blockTitle(block: Block, view: string): string {
     // cwd basename 兜底：agent/term 块通常没有 frame:title，直接回退 blockViewToName 会让
     // Overview 卡片显示成裸 "Terminal"（用户 2026-11-05 反馈）。有 cwd 时用目录名更可辨识。
     const cwd = typeof meta["cmd:cwd"] === "string" ? basename(meta["cmd:cwd"] as string) : "";
-    return meta["frame:title"] || meta["display:name"] || meta.file || meta.url || cwd || blockViewToName(view);
+    return (
+        meta["frame:title"] ||
+        meta["display:name"] ||
+        meta.file ||
+        webPageTitleFromMeta(meta) ||
+        meta.url ||
+        cwd ||
+        blockViewToName(view)
+    );
 }
 
 function isAgentMeta(meta: Record<string, unknown>, view: string): boolean {

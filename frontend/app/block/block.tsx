@@ -11,7 +11,7 @@ import { AgentStatusStore } from "@/app/agent-status/agent-status-store";
 import type { AgentStatus } from "@/app/agent-status/agent-status-types";
 import { BlockInfoCard } from "@/app/block/block-info-card";
 import { isChatBlockMeta, isSessionDetailBlockMeta } from "@/app/block/block-info-card-meta";
-import { heroHeaderName } from "@/app/block/block-title";
+import { heroHeaderName, webPageTitleFromMeta } from "@/app/block/block-title";
 import {
     BlockComponentModel2,
     BlockProps,
@@ -341,6 +341,14 @@ const InlineTabLabel = memo(
             if (blockView === "vcs") {
                 const vcsPath = typeof blockData?.meta?.["vcs:path"] === "string" ? blockData.meta["vcs:path"] : "";
                 return isBlank(vcsPath) ? "" : basename(vcsPath);
+            }
+            // web 块：页面自身声明的标题（webview page-title-updated 写入的 web:pagetitle）；
+            // 用户手改 frame:title 已在上方提前返回，无声明时回退视图名。
+            if (blockView === "web") {
+                const pageTitle = webPageTitleFromMeta(blockData?.meta);
+                if (pageTitle !== "") {
+                    return pageTitle;
+                }
             }
             return blockViewToName(blockView) || blockId.slice(0, 8);
         }, [

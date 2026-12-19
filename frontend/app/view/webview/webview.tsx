@@ -37,6 +37,13 @@ const USER_AGENT_ANDROID =
 
 let webviewPreloadUrl = null;
 
+// web 块页面声明信息写 meta 的上限（防恶意页把块 meta 撑爆；超长丢弃回退 globe/旧标题）
+const MAX_PAGETITLE_LEN = 512;
+const MAX_FAVICON_LEN = 128 * 1024;
+// 前端自有 meta 键（与 web:hidenav 等不同，未进 Go BlockMeta 生成体，写时仿块锁/agent 视图先例 cast）
+const WEB_PAGETITLE_META_KEY = "web:pagetitle";
+const WEB_FAVICON_META_KEY = "web:favicon";
+
 function getWebviewPreloadUrl(env: WebViewEnv) {
     if (webviewPreloadUrl == null) {
         webviewPreloadUrl = env.electron.getWebviewPreload();
@@ -58,6 +65,7 @@ export class WebViewModel implements ViewModel {
     viewName: Atom<string>;
     viewText: Atom<HeaderElem[]>;
     hideViewName: Atom<boolean>;
+    pageFavicon: PrimitiveAtom<string | null>;
     url: PrimitiveAtom<string>;
     homepageUrl: Atom<string>;
     urlInputFocused: PrimitiveAtom<boolean>;
@@ -99,7 +107,24 @@ export class WebViewModel implements ViewModel {
         this.urlInputFocused = atom(false);
         this.isLoading = atom(false);
         this.refreshIcon = atom("rotate-right");
-        this.viewIcon = atom("globe");
+        this.pageFavicon = atom(null) as PrimitiveAtom<string | null>;
+        // favicon 优先级链：用户手改 frame:icon（blockframe-header 里 metaFrameIcon 覆盖 viewIconUnion）
+        // > web:favicon（本派生，页面声明）> globe。冷恢复（Tab 化后重挂载）读 meta 持久值，无需等事件。
+        this.viewIcon = atom((get) => {
+            const favicon =
+                get(this.pageFavicon) ?? (get(this.blockAtom)?.meta as Record<string, unknown> | undefined)?.[
+                    WEB_FAVICON_META_KEY
+                ];
+            if (typeof favicon === "string" && favicon !== "") {
+                return {
+                    elemtype: "iconbutton",
+                    icon: <img src={favicon} className="block-view-favicon" alt="" />,
+                    noAction: true,
+                    className: "has-favicon",
+                } as IconButtonDecl;
+            }
+            return "globe";
+        });
         this.viewName = localeTextAtom(() => i18n.t("webview:viewName"));
         this.hideViewName = atom(true);
         this.urlInputRef = createRef<HTMLInputElement>();
@@ -388,6 +413,51 @@ export class WebViewModel implements ViewModel {
     handleBlur(event: React.FocusEvent<HTMLInputElement>) {
         globalStore.set(this.urlWrapperClassName, "");
         globalStore.set(this.urlInputFocused, false);
+    }
+
+    /**
+     * 页面声明标题更新（webview page-title-updated）。只收 explicitSet 的标题（file URL
+     * 合成标题不收），写块 meta `web:pagetitle` 供 Tab/Overview/侧栏显示；不碰
+     * frame:title —— 用户手改名优先级更高（各消费面 frame:title 均在本值之前）。
+     * 同值去重（meta 持久值为基准）不重写，防事件风暴 pump。
+     */
+    handlePageTitleUpdated(title: unknown) {
+        const trimmed = typeof title === "string" ? title.trim() : "";
+        if (trimmed === "" || trimmed.length > MAX_PAGETITLE_LEN) {
+            return;
+        }
+        const meta = (globalStore.get(this.blockAtom)?.meta ?? {}) as Record<string, unknown>;
+        if (meta[WEB_PAGETITLE_META_KEY] === trimmed) {
+            return;
+        }
+        fireAndForget(() =>
+            this.env.rpc.SetMetaCommand(TabRpcClient, {
+                oref: makeORef("block", this.blockId),
+                meta: { [WEB_PAGETITLE_META_KEY]: trimmed } as unknown as MetaType,
+            })
+        );
+    }
+
+    /**
+     * 页面 favicon 更新（webview page-favicon-updated，取 favicons 末位 —— Chromium
+     * 通常把最优候选放末位，data: URI 优先）。写块 meta `web:favicon` 并更新本地派生
+     * atom；超长 data URI 丢弃回退 globe，防块 meta 被撑爆。同值去重不重写。
+     */
+    handlePageFaviconUpdated(faviconUrl: unknown) {
+        if (typeof faviconUrl !== "string" || faviconUrl === "" || faviconUrl.length > MAX_FAVICON_LEN) {
+            return;
+        }
+        const meta = (globalStore.get(this.blockAtom)?.meta ?? {}) as Record<string, unknown>;
+        if (meta[WEB_FAVICON_META_KEY] === faviconUrl || globalStore.get(this.pageFavicon) === faviconUrl) {
+            return;
+        }
+        globalStore.set(this.pageFavicon, faviconUrl);
+        fireAndForget(() =>
+            this.env.rpc.SetMetaCommand(TabRpcClient, {
+                oref: makeORef("block", this.blockId),
+                meta: { [WEB_FAVICON_META_KEY]: faviconUrl } as unknown as MetaType,
+            })
+        );
     }
 
     /**
@@ -1098,6 +1168,20 @@ const WebView = memo(({ model, onFailLoad, blockRef, initialSrc }: WebViewProps)
         const handleMediaPaused = () => {
             model.setMediaPlaying(false);
         };
+        // 页面声明标题：只收 explicitSet（file URL 合成标题不收，不覆盖用户手改 frame:title）
+        const pageTitleUpdatedHandler = (e: any) => {
+            if (!e?.explicitSet) {
+                return;
+            }
+            model.handlePageTitleUpdated(e.title);
+        };
+        const pageFaviconUpdatedHandler = (e: any) => {
+            const favicons = e?.favicons;
+            if (!Array.isArray(favicons) || favicons.length === 0) {
+                return;
+            }
+            model.handlePageFaviconUpdated(favicons[favicons.length - 1]);
+        };
 
         webview.addEventListener("did-frame-navigate", navigateListener);
         webview.addEventListener("did-navigate-in-page", navigateListener);
@@ -1111,6 +1195,8 @@ const WebView = memo(({ model, onFailLoad, blockRef, initialSrc }: WebViewProps)
         webview.addEventListener("dom-ready", handleDomReady);
         webview.addEventListener("media-started-playing", handleMediaPlaying);
         webview.addEventListener("media-paused", handleMediaPaused);
+        webview.addEventListener("page-title-updated", pageTitleUpdatedHandler);
+        webview.addEventListener("page-favicon-updated", pageFaviconUpdatedHandler);
         webview.addEventListener("found-in-page", onFoundInPage);
 
         // Clean up event listeners on component unmount
@@ -1127,6 +1213,8 @@ const WebView = memo(({ model, onFailLoad, blockRef, initialSrc }: WebViewProps)
             webview.removeEventListener("dom-ready", handleDomReady);
             webview.removeEventListener("media-started-playing", handleMediaPlaying);
             webview.removeEventListener("media-paused", handleMediaPaused);
+            webview.removeEventListener("page-title-updated", pageTitleUpdatedHandler);
+            webview.removeEventListener("page-favicon-updated", pageFaviconUpdatedHandler);
             webview.removeEventListener("found-in-page", onFoundInPage);
         };
     }, []);

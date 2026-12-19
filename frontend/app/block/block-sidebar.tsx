@@ -20,6 +20,7 @@ import {
     restoreMinimizedBlockToLayout,
     restoreMinimizedGroupToLayout,
 } from "./block-minimize";
+import { webPageTitleFromMeta } from "./block-title";
 import { blockViewToIcon } from "./blockutil";
 
 // ── constants ──
@@ -59,6 +60,7 @@ function getBlockTitle(block: Block | null | undefined): string {
         m["frame:text"] ||
         m["display:name"] ||
         m.file ||
+        webPageTitleFromMeta(m) ||
         m.url ||
         m.cmd ||
         m.view ||

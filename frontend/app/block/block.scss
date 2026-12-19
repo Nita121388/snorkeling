@@ -225,6 +225,16 @@
                         i {
                             margin-right: 0;
                         }
+                        // web 块 favicon（<img>）：原色渲染，不受本槽 0.5 透明度影响，尺寸对齐图标槽
+                        &.has-favicon {
+                            opacity: 1;
+                        }
+                        .block-view-favicon {
+                            width: var(--header-icon-width);
+                            height: var(--header-icon-width);
+                            object-fit: contain;
+                            display: block;
+                        }
                         &.agent-brand-icon {
                             opacity: 1;
                             // 放大的 emoji 字形会溢出 13px 盒子；

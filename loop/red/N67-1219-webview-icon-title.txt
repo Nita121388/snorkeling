@@ -1,0 +1,44 @@
+# 红证 — N67-1219-webview-icon-title（webview Block 显示网页自身 favicon 与标签页标题；方向 A，nita 逐批审批第 3 步）
+
+- 日期：2026-12-19；HEAD `7f10d1c7f`（`git fetch origin main` 后 origin/main == 7f10d1c7f，无并发推进）
+- 改前：仅新增测试文件 `frontend/app/view/webview/page-title-favicon.test.tsx`，产品代码零改动。
+- 执行依据：`docs/project/webview-block-icon-title-report.md`（第 56 轮查因）方案 A + nita 批准。
+
+## 改前普查（真实输出）
+
+```
+$ grep -c "web:pagetitle\|web:favicon" frontend/app/block/block.tsx frontend/app/session-overview/session-overview.tsx frontend/app/block/block-sidebar.tsx frontend/app/block/minimized-blocks-float.tsx frontend/app/view/webview/webview.tsx
+frontend/app/block/block.tsx:0
+frontend/app/session-overview/session-overview.tsx:0
+frontend/app/block/block-sidebar.tsx:0
+frontend/app/block/minimized-blocks-float.tsx:0
+frontend/app/view/webview/webview.tsx:0
+（即：全仓任何消费面/监听处均无 web:pagetitle / web:favicon 档位——标题链无档实证）
+```
+
+改前 webview.tsx 事件批（:1077-1093）：did-frame-navigate / did-navigate / did-start-loading /
+did-stop-loading / new-window / did-fail-load / focus / blur / dom-ready / media-* / found-in-page
+——**没有** `page-title-updated` / `page-favicon-updated`（查因报告 §三.1 同结论）。
+
+## 改前红（真实输出）
+
+```
+$ node_modules/.bin/vitest.cmd run frontend/app/view/webview/page-title-favicon.test.tsx
+
+ ✓ web 块 favicon + 页面标题 > 无 favicon 事件时 viewIcon 恒为 globe（字符串回退）
+ × web 块 favicon + 页面标题 > page-title-updated（explicitSet）→ 写 meta web:pagetitle；同值去重；explicitSet=false 不写
+   → expected 1 received 0（meta web:pagetitle 写入 0 次：事件无监听）
+ × web 块 favicon + 页面标题 > page-favicon-updated → 写 meta web:favicon（取 favicons 末位）且 viewIcon 派生 <img>（非 globe）
+   → meta web:favicon 写入 0 次（事件无监听）
+ × web 块 favicon + 页面标题 > 冷恢复：meta 已持久化 web:favicon / web:pagetitle 时无需事件即可派生（Tab 化后重挂载）
+   → expected 'data:image/png;base64,iVBORw0KGgoAAAANS…' received null（viewIcon 恒静态 atom("globe")，不读 meta）
+ ✓ web 块 favicon + 页面标题 > 超长 favicon 不入 meta（防 pump：恶意页超大 data URI 不撑爆块 meta）
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 2 passed (5)
+```
+
+红的三条即新契约主断言（无监听→meta 未写 / viewIcon 恒 globe 不派生 / 冷恢复无档）；
+绿的 2 条是回退行为基线（改前恒 globe、无写入天然满足超长不写），改后必须保持绿。
+
+改前另跑 `frontend/app/block/block-title.test.ts` 全绿（hero 分支不动，回归基线）。

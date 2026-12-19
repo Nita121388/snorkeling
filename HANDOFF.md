@@ -1,5 +1,9 @@
 # HANDOFF — 接手必读（2026-12-17 更新）
 
+## 2026-12-19（午）：工作接力第 68 轮 — webview Block 显示网页自身 favicon 与标签页标题（loop `N67-1219-webview-icon-title`，prove 判据绿；nita 逐批审批第 3 步，第 56 轮查因兑现）
+
+> **根因**：`<webview>` 的 page-title-updated/page-favicon-updated 两原生 DOM 事件全仓零监听 + viewIcon 构造期静态 globe + 四面标题链只认静态 meta。**修法**（~90 行零主进程/IPC）：事件批补两监听（explicitSet 才收/favicons 末位）→ 写 meta `web:pagetitle`/`web:favicon`（与 handleNavigate 同型，同值去重，防撑爆上限 512/128KB）→ `viewIcon` 改派生 atom（favicon ReactNode img，`frame:icon` 仍最高，冷恢复直接读 meta）；四面标题链（Tab/Overview/侧栏/最小化浮层）在 url 前插 web:pagetitle——优先级**手改 > 网页声明 > url > 视图名**。**prove**：契约 5/5；webview+preview 消费面全绿；tsc 62=62。红证 `loop/red/N67-1219-...txt`。真机 ⏭ skipped，G7 留 nita（打开几个网站看各自 favicon+标题，Tab/Overview 同步）。**F-1209 销账评估**：本轮兑现了 F-1209 的「显示网页 Logo+标题」面；F-1209 剩余「Tab 化」部分仍待做——建议 nita 验收后按 F-1209 台账部分销账。**下轮线索**：① 三步全部收口——下一决策点：发版 0.0.156（40+ 未发布提交）或 w3-2 大件；② favicon img 的四主题适配观察；③ 冷恢复路径 meta 读取若时序不齐可再补。
+
 ## 2026-12-19（早）：工作接力第 67 轮 — wsh token 严格度修复：socket 解绑（发现文件）+ TTL 全档位放长（loop `N66-1219-wsh-token-fix`，prove 判据绿；nita 逐批审批第 2 步）
 
 > **② socket 解绑（治 Windows 重启全灭）**：wavesrv `MakeWshRpcListener` 写发现文件 `~/.config/snorkeling/agent-rpc-sock`（0600、temp+rename 原子、**不含凭据**、OOM respawn 路径同样覆盖）；token claims 不再嵌死签发时刻 socket（`buildAgentTokenClaims`，签发/jti/限速/requireInApp 一字未动）；wsh 拨号 `agentTokenDialCandidates`=[发现文件, token 内嵌 sock] 逐个尝试——**活端点认证拒绝优先上报**（吊销语义保留），发现文件失败回落 token 内嵌（多实例不劣化）。**① TTL 全档位放长（nita 修订：不分 scope）**：默认 30m→**7d**、上限 24h→**30d**（E_USAGE 文案同步）；CLI --ttl 默认 168h + help；面板补 7d/30d 档、默认选 7d（en/zh i18n）。**prove**：模拟重启 token 存活 **4/4** + TTL 契约 4/4；wshserver ok 75.8s、web ok、cmd ok；vet 0；tsc 62=62；i18n 0。红证 `loop/red/N66-1219-...txt`。真机 ⏭ skipped，G7 留 nita（**重启 Snorkeling 后旧 token 仍可用**）。**下轮线索**：① 发现文件留存不清理（若要清理挂 doShutdown 需另批白名单）；② 多实例发现文件 per-instance 化归 #28 总设计；③ 旧 wsh 二进制+新 token 的回落路径（wshremote 部署场景）。

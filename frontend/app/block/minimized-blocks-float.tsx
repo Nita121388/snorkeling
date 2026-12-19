@@ -27,6 +27,7 @@ import {
     restoreMinimizedBlockToLayout,
     restoreMinimizedGroupToLayout,
 } from "./block-minimize";
+import { webPageTitleFromMeta } from "./block-title";
 import { resolveBlockIcon } from "./block-sidebar";
 
 const FloatPositionStoragePrefix = "snorkeling:minimized-blocks-float-position:";
@@ -113,6 +114,7 @@ function getBlockTitle(block: Block | null | undefined): string {
         meta["frame:text"] ||
         meta["display:name"] ||
         meta.file ||
+        webPageTitleFromMeta(meta) ||
         meta.url ||
         meta.cmd ||
         meta.view ||

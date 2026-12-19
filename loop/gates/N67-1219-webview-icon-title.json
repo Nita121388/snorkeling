@@ -1,0 +1,17 @@
+{
+  "g1": {
+    "at": "2026-12-19T12:19:23Z",
+    "by": "nita",
+    "verdict": "confirmed",
+    "prdHash": "0708c8260698"
+  },
+  "g2": {
+    "redProof": "loop/red/N67-1219-webview-icon-title.txt：改前 webview.tsx 无 page-title/favicon 两监听（全仓零消费）+ viewIcon 恒 globe + 四面标题链无 web:pagetitle 档——契约 5 条改前红",
+    "at": "2026-12-19T12:19:23Z"
+  },
+  "g5": {
+    "ok": true,
+    "executedAt": "2026-12-19T12:19:24Z",
+    "by": "self"
+  }
+}
