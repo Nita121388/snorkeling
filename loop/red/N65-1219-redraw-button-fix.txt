@@ -1,0 +1,43 @@
+=== N65 红证：agent TUI 块右上角按钮「总变 Start Command」标本兼治（改前真实输出） ===
+日期: 2026-12-19 | 基线: 50db4f833 (fetch 确认与 origin/main 一致) | 测试文件: frontend/app/view/term/term-header-status-button.test.ts (新契约, 改前运行)
+
+命令: node_modules/.bin/vitest.cmd run frontend/app/view/term/term-header-status-button.test.ts
+
+ [31m×[39m frontend/app/view/term/term-header-status-button.test.ts[2m > [22mdecideHeaderStatusButton（补丁 3：未知态中性形态）[2m > [22m未知态（fullStatus == null）渲染 refresh + 查询中 title，绝不冒充 Click to Start Command[32m 15[2mms[22m[39m
+ [31m×[39m frontend/app/view/term/term-header-status-button.test.ts[2m > [22mdecideHeaderStatusButton（补丁 3：未知态中性形态）[2m > [22m确认态 init 才显示 ▶ Click to Start Command[32m 2[2mms[22m[39m
+ [31m×[39m frontend/app/view/term/term-header-status-button.test.ts[2m > [22mdecideHeaderStatusButton（补丁 3：未知态中性形态）[2m > [22m非 cmd 块确认态 init 显示 Click to Start Shell（noun 跟随 isCmd）[32m 1[2mms[22m[39m
+ [31m×[39m frontend/app/view/term/term-header-status-button.test.ts[2m > [22mdecideHeaderStatusButton（补丁 3：未知态中性形态）[2m > [22mrunning / done 显示 Redraw TUI（防回归，与改前一致）[32m 2[2mms[22m[39m
+ [31m×[39m frontend/app/view/term/term-header-status-button.test.ts[2m > [22mdecideHeaderStatusButton（补丁 3：未知态中性形态）[2m > [22m其他确定态（如空 status）不渲染按钮（与改前一致）[32m 2[2mms[22m[39m
+ [31m×[39m frontend/app/view/term/term-header-status-button.test.ts[2m > [22mendIconButtons 接线（未知态与确认 init 在渲染层分离）[2m > [22mendIconButtons 直接读 shellProcFullStatus 判定按钮形态（null 不再被抹平成 init）[32m 12[2mms[22m[39m
+ [31m×[39m frontend/app/view/term/term-header-status-button.test.ts[2m > [22m初始拉取与延迟重试（补丁 1）[2m > [22m成功路径：首次拉取拿到状态后只调用 1 次 GetControllerStatus，零额外 RPC[32m 5[2mms[22m[39m
+ [31m×[39m frontend/app/view/term/term-header-status-button.test.ts[2m > [22m初始拉取与延迟重试（补丁 1）[2m > [22mresolve-null（controller 未注册）后走延迟重试，拿到即停[32m 3[2mms[22m[39m
+ [31m×[39m frontend/app/view/term/term-header-status-button.test.ts[2m > [22m初始拉取与延迟重试（补丁 1）[2m > [22mreject（transport 竞态）后同样走延迟重试，不产生 unhandled rejection[32m 5[2mms[22m[39m
+ [31m×[39m frontend/app/view/term/term-header-status-button.test.ts[2m > [22m初始拉取与延迟重试（补丁 1）[2m > [22m重试有上限：持续 null 时总共只有 1（初始）+ 3（重试）次调用，无常驻轮询[32m 3[2mms[22m[39m
+ [31m×[39m frontend/app/view/term/term-header-status-button.test.ts[2m > [22m初始拉取与延迟重试（补丁 1）[2m > [22m拿到即停：重试挂起期间事件流先送达状态，定时器被取消[32m 1[2mms[22m[39m
+ [31m×[39m frontend/app/view/term/term-header-status-button.test.ts[2m > [22m初始拉取与延迟重试（补丁 1）[2m > [22mdispose 清理挂起的重试定时器（防泄漏）[32m 2[2mms[22m[39m
+ [31m×[39m frontend/app/view/term/term-header-status-button.test.ts[2m > [22mresync 完成后的补拉钩子（补丁 2）[2m > [22m状态已知时（成功路径）零额外 GetControllerStatus 调用[32m 2[2mms[22m[39m
+ [31m×[39m frontend/app/view/term/term-header-status-button.test.ts[2m > [22mresync 完成后的补拉钩子（补丁 2）[2m > [22m状态仍未知时 resync 后主动补拉一次并采纳真值[32m 1[2mms[22m[39m
+ [31m×[39m frontend/app/view/term/term-header-status-button.test.ts[2m > [22mresync 回调接线（termwrap / term.tsx）[2m > [22mTermWrap.resyncController 在 RPC settle 后通知 onControllerResynced[32m 2[2mms[22m[39m
+ [31m×[39m frontend/app/view/term/term-header-status-button.test.ts[2m > [22mresync 回调接线（termwrap / term.tsx）[2m > [22mterm.tsx 构造 TermWrap 时把 model.handleControllerResynced 接到回调[32m 2[2mms[22m[39m
+[31m⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 16 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+[41m[1m FAIL [22m[49m frontend/app/view/term/term-header-status-button.test.ts[2m > [22mdecideHeaderStatusButton（补丁 3：未知态中性形态）[2m > [22m未知态（fullStatus == null）渲染 refresh + 查询中 title，绝不冒充 Click to Start Command
+[41m[1m FAIL [22m[49m frontend/app/view/term/term-header-status-button.test.ts[2m > [22mdecideHeaderStatusButton（补丁 3：未知态中性形态）[2m > [22m确认态 init 才显示 ▶ Click to Start Command
+[41m[1m FAIL [22m[49m frontend/app/view/term/term-header-status-button.test.ts[2m > [22mdecideHeaderStatusButton（补丁 3：未知态中性形态）[2m > [22m非 cmd 块确认态 init 显示 Click to Start Shell（noun 跟随 isCmd）
+[41m[1m FAIL [22m[49m frontend/app/view/term/term-header-status-button.test.ts[2m > [22mdecideHeaderStatusButton（补丁 3：未知态中性形态）[2m > [22mrunning / done 显示 Redraw TUI（防回归，与改前一致）
+[41m[1m FAIL [22m[49m frontend/app/view/term/term-header-status-button.test.ts[2m > [22mdecideHeaderStatusButton（补丁 3：未知态中性形态）[2m > [22m其他确定态（如空 status）不渲染按钮（与改前一致）
+[41m[1m FAIL [22m[49m frontend/app/view/term/term-header-status-button.test.ts[2m > [22mendIconButtons 接线（未知态与确认 init 在渲染层分离）[2m > [22mendIconButtons 直接读 shellProcFullStatus 判定按钮形态（null 不再被抹平成 init）
+                console.warn(`initial controller status failed (${blockId})`, error);
+            console.warn(`probe controller status failed (${this.blockId})`, error);
+[41m[1m FAIL [22m[49m frontend/app/view/term/term-header-status-button.test.ts[2m > [22m初始拉取与延迟重试（补丁 1）[2m > [22m成功路径：首次拉取拿到状态后只调用 1 次 GetControllerStatus，零额外 RPC
+[41m[1m FAIL [22m[49m frontend/app/view/term/term-header-status-button.test.ts[2m > [22m初始拉取与延迟重试（补丁 1）[2m > [22mresolve-null（controller 未注册）后走延迟重试，拿到即停
+[41m[1m FAIL [22m[49m frontend/app/view/term/term-header-status-button.test.ts[2m > [22m初始拉取与延迟重试（补丁 1）[2m > [22mreject（transport 竞态）后同样走延迟重试，不产生 unhandled rejection
+[41m[1m FAIL [22m[49m frontend/app/view/term/term-header-status-button.test.ts[2m > [22m初始拉取与延迟重试（补丁 1）[2m > [22m重试有上限：持续 null 时总共只有 1（初始）+ 3（重试）次调用，无常驻轮询
+[41m[1m FAIL [22m[49m frontend/app/view/term/term-header-status-button.test.ts[2m > [22m初始拉取与延迟重试（补丁 1）[2m > [22m拿到即停：重试挂起期间事件流先送达状态，定时器被取消
+[41m[1m FAIL [22m[49m frontend/app/view/term/term-header-status-button.test.ts[2m > [22m初始拉取与延迟重试（补丁 1）[2m > [22mdispose 清理挂起的重试定时器（防泄漏）
+[41m[1m FAIL [22m[49m frontend/app/view/term/term-header-status-button.test.ts[2m > [22mresync 完成后的补拉钩子（补丁 2）[2m > [22m状态已知时（成功路径）零额外 GetControllerStatus 调用
+[41m[1m FAIL [22m[49m frontend/app/view/term/term-header-status-button.test.ts[2m > [22mresync 完成后的补拉钩子（补丁 2）[2m > [22m状态仍未知时 resync 后主动补拉一次并采纳真值
+[41m[1m FAIL [22m[49m frontend/app/view/term/term-header-status-button.test.ts[2m > [22mresync 回调接线（termwrap / term.tsx）[2m > [22mTermWrap.resyncController 在 RPC settle 后通知 onControllerResynced
+            dlog(\"getBlockMeta failed\", this.blockId, err);
+[41m[1m FAIL [22m[49m frontend/app/view/term/term-header-status-button.test.ts[2m > [22mresync 回调接线（termwrap / term.tsx）[2m > [22mterm.tsx 构造 TermWrap 时把 model.handleControllerResynced 接到回调
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m16 failed[39m[22m[90m (16)[39m

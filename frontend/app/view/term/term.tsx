@@ -507,6 +507,9 @@ const TerminalView = ({ blockId, model }: ViewComponentProps<TermViewModel>) => 
                 useWebGl,
                 sendDataHandler: model.sendDataToController.bind(model),
                 nodeModel: model.nodeModel,
+                // N65 补丁 2：resync（initial resize / 重连）完成后补偿拉取 controller 状态
+                //（仅前端状态仍未知时，成功路径零额外 RPC）。
+                onControllerResynced: model.handleControllerResynced.bind(model),
             }
         );
         // 后台发送（CommonText Send）的隐藏挂载块：非本 Tab 的块不应写这个调试全局，

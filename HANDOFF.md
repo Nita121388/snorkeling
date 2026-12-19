@@ -1,5 +1,9 @@
 # HANDOFF — 接手必读（2026-12-17 更新）
 
+## 2026-12-19（早）：工作接力第 66 轮 — agent TUI 块头按钮未知态标本兼治（nita 逐批审批第 1 步）：中性展示+有限重试+resync 补偿拉取（loop `N65-1219-term-header-status-fix`，prove 判据绿）
+
+> **三补丁**：① 初始拉取 reject/resolve-null → 1.5s×3 有限延迟重试（拿到即停、dispose 清理、无轮询）；② TermWrap `onControllerResynced` 回调——状态已知零 RPC 短路、未知才补拉（结构性堵「VM 先于 controller 注册」窗口）；③ 未知态渲染 refresh+「Checking Controller Status…」，仅确认 init 显示 Start（`decideHeaderStatusButton` 纯函数）。**性能红线实测**：成功路径 GetControllerStatus 调用数=1（契约断言，与改前一致）；eslint 0；tsc 62=62；term 整面 233 tests 全绿（新契约 16）。红证 `loop/red/N65-1219-...txt`。真机 ⏭ skipped，G7 留 nita（挂载起显示中性态→2s 内稳定 Redraw，切 Tab 不再误导 Start）。**下轮线索**：① 确认 init 稳态仍显示 Start（预期）——若要收口到 ⋯ 菜单=方案 B 需另批；② dispose 后 resync 在途的极端残余（最多 3 次补拉，非永久，后续 disposed 闸门 2 行可收）；③ 第 2 步=wsh token（方案②+①，等 nita 大白话方案确认）。
+
 ## 2026-12-19（凌晨）：工作接力第 65 轮 — CommonText agent 建卡入口带人批闸门：wsh data create 落「待批准」卡 + UI 行内批准/拒绝（loop `N64-1219-commontext-create-gate`，prove 2/2 判据绿；INBOX #18 兑现）
 
 > **设计**：`PendingReview` 独立 bool 字段 + migration 000015（nullable 列仿 000013 先例）——**patch 面结构性锁死**（common_text.update allowed fields 无该字段，agent 不能自行洗掉）；待批准卡默认不出列表主渲染（带标记）、**不推送同步**（批准是人类动作，批准后按新正卡同步）；UI 行内 warn 边框+Pending review 徽章+✓/✗ 按钮；`wsh data create --title/--text/--text-file(复用 r59 helper)/--tags/--agent-name`。**prove**：commontextstore 7/7+全包 ok、agentdata 锁死用例 ok、5 Go 包 ok；前端 commontext 18 files/**236 tests** 全绿（新契约 5）；eslint 0、tsc 62=62、i18n 0/0、vet 0、wshremote build 过；CLI 端到端 pendingreview:true+createdby.kind=agent。红证 `loop/red/N64-1219-...txt`（改前：命令不存在/patch unknown field/无审批字段）。impact normalize HIGH / upsertCommonTextItem CRITICAL 由全量回归背书（additive 透传）。**白名单补签**：pkg/wconfig/settingsconfig.go（类型唯一宿主）。真机 ⏭ skipped，G7 留 nita（wsh data create 后开 CommonText 弹窗看徽章+批准/拒绝，批准后其他设备可同步）。**下轮线索**：① pkg/agentcap 的 guide/schema/prompt 未提 data create——agent 发现面缺口 2-3 行（需白名单批）；② 详情区 Insert 未加 pending 感知（插用待批准卡无害可评估）；③ 编辑保持 pending 只有 Go 契约可补 jsdom。

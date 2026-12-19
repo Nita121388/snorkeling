@@ -68,7 +68,7 @@ import { getAgentIcon } from "./agent-logo";
 import { isAgentTerminalMeta, normalizeAgentProvider } from "./agent-meta";
 import { extractAgentCommandFromTerminalText, resolveAgentSessionId } from "./agent-session";
 import { shouldRestartControllerOnEnter } from "./term-enter-restart";
-import { decideInitStart } from "./term-init-start";
+import { decideHeaderStatusButton, decideInitStart } from "./term-init-start";
 import {
     formatTerminalSessionDebugInfo,
     runAISessionsRpcProbe,
@@ -207,6 +207,9 @@ export class TermViewModel implements ViewModel {
     shellProcFullStatus: jotai.PrimitiveAtom<BlockControllerRuntimeStatus>;
     shellProcStatus: jotai.Atom<string>;
     shellProcStatusUnsubFn: () => void;
+    /** N65 补丁 1：未知态（shellProcFullStatus == null）延迟重试的挂起定时器与已用重试次数。 */
+    shellProcStatusRetryTimer: ReturnType<typeof setTimeout> | null;
+    controllerStatusRetries: number;
     /** connStatus 订阅退订函数（重连补拉 controller 状态用）。 */
     connStatusUnsubFn: () => void;
     /** 上一次连接的 connected 判定，用于只吃 false → true 跃迁。 */
@@ -557,35 +560,21 @@ export class TermViewModel implements ViewModel {
             if (connStatus?.status != "connected") {
                 return rtn;
             }
-            let iconName: string = null;
-            let title: string = null;
-            let click: () => void = null;
-            const noun = isCmd ? "Command" : "Shell";
-            if (shellProcStatus == "init") {
-                // init 既可能是「真的没起来」，也可能是「前端状态未知」。旧实现直接
-                // forceRestartController，会把正在跑的 agent SIGTERM 掉（nita 报障
-                // 「redraw 图标变 restart」）。点击后先向后端复核（term-init-start）。
-                iconName = "play";
-                title = "Click to Start " + noun;
-                click = () => fireAndForget(() => this.startControllerIfAbsent());
-            } else if (shellProcStatus == "running") {
-                // Redraw TUI: repaint the terminal buffer and nudge the running
-                // TUI process to redraw itself via SIGWINCH. Never restarts the
-                // controller or changes session state.
-                iconName = "refresh";
-                title = "Redraw TUI";
-                click = () => this.redrawTUI();
-            } else if (shellProcStatus == "done") {
-                iconName = "refresh";
-                title = "Redraw TUI";
-                click = () => this.redrawTUI();
-            }
-            if (iconName != null) {
+            // N65 补丁 3：按钮形态判定收口到 term-init-start 的纯函数——「从未拿到
+            // 任何状态」（shellProcFullStatus == null）渲染中性查询形态，只有后端
+            // 确认 init 才显示 ▶ Click to Start；不再把未知态抹平成 Start。
+            // 未知态点击沿用 startControllerIfAbsent 的安全 probe→adopt 决策。
+            const buttonSpec = decideHeaderStatusButton(get(this.shellProcFullStatus), isCmd);
+            if (buttonSpec != null) {
+                const click =
+                    buttonSpec.action == "redraw"
+                        ? () => this.redrawTUI()
+                        : () => fireAndForget(() => this.startControllerIfAbsent());
                 const buttonDecl: IconButtonDecl = {
                     elemtype: "iconbutton",
-                    icon: iconName,
+                    icon: buttonSpec.icon,
                     click: click,
-                    title: title,
+                    title: buttonSpec.title,
                 };
                 rtn.push(buttonDecl);
             }
@@ -596,16 +585,12 @@ export class TermViewModel implements ViewModel {
             return get(controllerMetaAtom) == "cmd";
         });
         this.shellProcFullStatus = jotai.atom(null) as jotai.PrimitiveAtom<BlockControllerRuntimeStatus>;
-        const initialShellProcStatus = services.BlockService.GetControllerStatus(blockId);
-        initialShellProcStatus
-            .then((rts) => {
-                this.updateShellProcStatus(rts);
-            })
-            // 不补 catch 的话，一次启动竞态（wavesrv 刚 ready / 块尚未恢复）就会让
-            // shellProcFullStatus 停在 null → header 永远显示 ▶ Start（见 term-init-start.ts）。
-            .catch((error) => {
-                console.warn(`initial controller status failed (${blockId})`, error);
-            });
+        this.shellProcStatusRetryTimer = null;
+        this.controllerStatusRetries = 0;
+        // N65 补丁 1：初始拉取 reject / resolve-null（controller 尚未注册，渲染端
+        // initial resize 的 resync 之前是常态）时安排有限延迟重试；成功路径拿到
+        // 状态后零额外 RPC，与改前完全相同（见 loadInitialControllerStatus）。
+        fireAndForget(() => this.loadInitialControllerStatus());
         // 连接从非 connected 变 connected（重连 / wavesrv respawn 恢复）时补拉一次
         // 后端真值：长驻 renderer 的 version 单调守卫会拒绝采纳重置过的 version，
         // 于是状态可能永远卡在旧值或 init。
@@ -920,8 +905,91 @@ export class TermViewModel implements ViewModel {
         // force：只有「主动向后端复核拿到的真值」才允许无条件采纳（version 可能因
         // wavesrv respawn 重置而比本地旧）。事件流仍走 version 单调守卫。
         if (opts?.force === true || curStatus == null || curStatus.version < fullStatus.version) {
+            if (curStatus == null) {
+                // N65 拿到即停：首个真值到达（初始拉取 / 延迟重试 / 事件流任一来源），
+                // 取消挂起的未知态补拉定时器。
+                this.cancelControllerStatusRetry();
+            }
             globalStore.set(this.shellProcFullStatus, fullStatus);
         }
+    }
+
+    /** 未知态延迟重试参数：间隔 1.5s、上限 3 次，拿到即停、dispose 清理。 */
+    private static readonly ControllerStatusRetryDelayMs = 1500;
+    private static readonly ControllerStatusRetryMax = 3;
+
+    /**
+     * N65 补丁 1：初始 controller 状态拉取。reject 或 resolve-null（controller
+     * 尚未注册——渲染端 resync 之前这是常态）时安排有限延迟重试；成功路径
+     * （拿到状态）不多打任何一次 RPC，与改前完全相同。
+     */
+    private async loadInitialControllerStatus() {
+        try {
+            const rts = await services.BlockService.GetControllerStatus(this.blockId);
+            this.updateShellProcStatus(rts);
+            if (rts == null) {
+                this.scheduleControllerStatusRetry("initial fetch: no controller yet");
+            }
+        } catch (error) {
+            // 一次启动竞态（wavesrv 刚 ready / 块尚未恢复）只留痕不够——旧实现
+            // 停在 null 会让 header 永远显示 ▶ Start，这里补上有限重试。
+            console.warn(`initial controller status failed (${this.blockId})`, error);
+            this.scheduleControllerStatusRetry("initial fetch rejected");
+        }
+    }
+
+    /** 安排一次未知态补拉（已有挂起重试 / 超上限时 no-op）。 */
+    private scheduleControllerStatusRetry(reason: string) {
+        if (this.shellProcStatusRetryTimer != null) {
+            return;
+        }
+        if (this.controllerStatusRetries >= TermViewModel.ControllerStatusRetryMax) {
+            return;
+        }
+        this.controllerStatusRetries++;
+        this.shellProcStatusRetryTimer = setTimeout(() => {
+            this.shellProcStatusRetryTimer = null;
+            fireAndForget(() => this.retryControllerStatusFetch(reason));
+        }, TermViewModel.ControllerStatusRetryDelayMs);
+    }
+
+    /** 取消挂起的未知态补拉定时器（dispose / 拿到真值时调用）。 */
+    private cancelControllerStatusRetry() {
+        if (this.shellProcStatusRetryTimer != null) {
+            clearTimeout(this.shellProcStatusRetryTimer);
+            this.shellProcStatusRetryTimer = null;
+        }
+    }
+
+    /** 未知态补拉一次：拿到真值即采纳（force），否则继续有限重试。 */
+    private async retryControllerStatusFetch(reason: string) {
+        if (globalStore.get(this.shellProcFullStatus) != null) {
+            return;
+        }
+        const probe = await this.probeControllerStatus();
+        if (probe.raw != null) {
+            this.updateShellProcStatus(probe.raw, { force: true });
+            return;
+        }
+        // 仍无 controller（或探测失败）：继续有限重试，预算耗尽即停（无常驻轮询）。
+        this.scheduleControllerStatusRetry(reason);
+    }
+
+    /**
+     * N65 补丁 2：渲染端 resyncController（initial resize / 重连 resync handler）
+     * 完成后的回调（termwrap 回调接线）。controller 由 resync 才注册，VM 构造先于
+     * resync 时初始拉取必然 resolve-null——这里对「状态仍未知」的块补拉一次，
+     * 结构性堵住每次挂载必现的窗口期。状态已知（成功路径）直接短路，零额外 RPC。
+     */
+    handleControllerResynced(reason: string) {
+        if (globalStore.get(this.shellProcFullStatus) != null) {
+            return;
+        }
+        // resync 是新的生命周期事件（controller 刚注册 / 刚重连），重置未知态
+        // 重试预算，并复用同一补拉路径。
+        this.controllerStatusRetries = 0;
+        this.cancelControllerStatusRetry();
+        fireAndForget(() => this.retryControllerStatusFetch(`resync(${reason})`));
     }
 
     /** 向后端复核 controller 状态；不抛异常（失败即「状态未知」）。 */
@@ -998,6 +1066,8 @@ export class TermViewModel implements ViewModel {
 
     dispose() {
         DefaultRouter.unregisterRoute(makeFeBlockRouteId(this.blockId));
+        // N65：未知态补拉定时器随块销毁清理，防泄漏。
+        this.cancelControllerStatusRetry();
         this.shellProcStatusUnsubFn?.();
         this.connStatusUnsubFn?.();
         AgentStatusStore.getInstance().release(this.blockId);

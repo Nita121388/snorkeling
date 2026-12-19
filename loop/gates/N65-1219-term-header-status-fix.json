@@ -1,0 +1,17 @@
+{
+  "g1": {
+    "at": "2026-12-19T07:13:08Z",
+    "by": "nita",
+    "verdict": "confirmed",
+    "prdHash": "7a13ecf6f87e"
+  },
+  "g2": {
+    "redProof": "loop/red/N65-1219-redraw-button-fix.txt：改前 null 状态渲染 Click to Start Command（未知态冒充 init）+ 初始拉取无重试 + resync 后不补拉；契约 16 条改前红",
+    "at": "2026-12-19T07:13:09Z"
+  },
+  "g5": {
+    "ok": true,
+    "executedAt": "2026-12-19T07:13:10Z",
+    "by": "self"
+  }
+}

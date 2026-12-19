@@ -107,6 +107,9 @@ type TermWrapOptions = {
     useWebGl?: boolean;
     sendDataHandler?: (data: string) => void;
     nodeModel?: BlockNodeModel;
+    /** N65：resyncController（initial resize / 重连）RPC settle 后回调 view model，
+     * 对「状态仍未知」的块补拉 controller 真值（成功路径零额外 RPC）。 */
+    onControllerResynced?: (reason: string) => void;
 };
 
 export class TermWrap {
@@ -148,6 +151,8 @@ export class TermWrap {
     hoveredLinkUri: string | null = null;
     onLinkHover?: (uri: string | null, mouseX: number, mouseY: number) => void;
     onSelectionTextChange?: (selectionText: string | null) => void;
+    /** 由 waveOptions 注入：resync 完成后的补偿拉取钩子（N65 补丁 2）。 */
+    onControllerResynced?: (reason: string) => void;
     lastResizeDebugTs: number = 0;
 
     // Paste deduplication
@@ -182,6 +187,7 @@ export class TermWrap {
         this.blockId = blockId;
         this.sendDataHandler = waveOptions.sendDataHandler;
         this.nodeModel = waveOptions.nodeModel;
+        this.onControllerResynced = waveOptions.onControllerResynced;
         this.ptyOffset = 0;
         this.dataBytesProcessed = 0;
         this.hasResized = false;
@@ -692,6 +698,11 @@ export class TermWrap {
             });
         } catch (e) {
             console.log(`error controller resync (${reason})`, this.blockId, e);
+        } finally {
+            // N65 补丁 2：resync settle（无论成败）后通知 view model。controller 由
+            // 这次 resync 才注册，若前端状态仍未知（VM 构造先于 resync 的窗口期），
+            // view model 会补拉一次真值。
+            this.onControllerResynced?.(reason);
         }
     }
 

@@ -45,3 +45,48 @@ export function decideInitStart(probe: InitStartProbe): InitStartDecision {
     }
     return isAbsentStatus(probe.status) ? "start" : "adopt";
 }
+
+// ---- N65（2026-12-19）：header 右上角状态按钮的形态判定（显示层，补丁 3）----
+
+/**
+ * 未知态（shellProcFullStatus == null，从未拿到任何状态）的按钮 title。
+ * 中性语义：只声明「查询中」，不冒充「未启动」（Click to Start）。
+ */
+export const UnknownControllerStatusTitle = "Checking Controller Status…";
+
+export type HeaderStatusButtonSpec = {
+    icon: "play" | "refresh";
+    title: string;
+    action: "start-if-absent" | "redraw";
+};
+
+/**
+ * header 右上角状态按钮形态的唯一判定入口（与 decideInitStart 同源原则：
+ * 「前端状态未知」≠「确认未启动」）。
+ *   未知态（fullStatus == null）      → refresh 同形 + 查询中 title；点击沿用
+ *     startControllerIfAbsent 的安全 probe→adopt 决策，绝不冒充确定语气的 Start。
+ *   确认 init                          → ▶ Click to Start Command/Shell。
+ *   running / done                     → Redraw TUI（repaint + SIGWINCH，不动
+ *     controller，与改前一致）。
+ *   其他确定态                         → 不渲染按钮（与改前一致）。
+ */
+export function decideHeaderStatusButton(
+    fullStatus: { shellprocstatus?: string | null } | null | undefined,
+    isCmd: boolean
+): HeaderStatusButtonSpec | null {
+    if (fullStatus == null) {
+        return { icon: "refresh", title: UnknownControllerStatusTitle, action: "start-if-absent" };
+    }
+    const status = fullStatus.shellprocstatus;
+    if (status == null || status == "init") {
+        return {
+            icon: "play",
+            title: "Click to Start " + (isCmd ? "Command" : "Shell"),
+            action: "start-if-absent",
+        };
+    }
+    if (status == "running" || status == "done") {
+        return { icon: "refresh", title: "Redraw TUI", action: "redraw" };
+    }
+    return null;
+}

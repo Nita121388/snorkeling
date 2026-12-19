@@ -833,3 +833,11 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **验证数字**：commontextstore/agentdata/commontextservice/syncmanager/cmd 5 包 ok；前端 236 全绿；tsc 62=62；i18n 0/0。
 - **commit**：见 git log。
 - **下轮线索**：agentcap 发现面 2-3 行 / Insert pending 感知 / jsdom 补断言。
+
+## 第 66 轮 · 2026-12-19（早）
+
+- **选中项**：nita 逐批审批第 1 步——redraw 按钮三补丁（loop `N65-1219-term-header-status-fix`，prove 判据绿）。
+- **改动文件**：term-model.ts、term-init-start.ts、termwrap.ts、term.tsx、term-header-status-button.test.ts（新 16 契约）、loop/red/N65-1219-...txt。
+- **验证数字**：契约 16/16；term 整面 233；成功路径 RPC=1 断言；tsc 62=62；eslint 0。
+- **commit**：见 git log。
+- **下轮线索**：方案 B 选项 / disposed 闸门 / 第 2 步 wsh token。
