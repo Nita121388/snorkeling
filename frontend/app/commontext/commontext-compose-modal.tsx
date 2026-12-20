@@ -66,6 +66,8 @@ import {
 } from "./commontext-paste-image";
 import { CommontextSendButton } from "./commontext-send-button";
 import { loadCommonTextSortKey, saveCommonTextSortKey } from "./commontext-sort-preference";
+import type { HubViewId } from "./hub/hub-model";
+import { HubViewSwitcherBar, HubWorkspace } from "./hub/hub-views";
 
 const LIST_LIMIT = 500;
 const MAX_TAG_CHIPS = 16;
@@ -504,6 +506,8 @@ function computeFilteredItems(
 const CommonTextComposeModal = memo(() => {
     const { t } = useTranslation("commontext");
     const [state, setState] = useState<ComposeState>(() => ({ ...initialOpenState(), open: false }));
+    const [activeHubView, setActiveHubView] = useState<HubViewId>("text");
+    const [hubPendingCount, setHubPendingCount] = useState(0);
     // 最新 state 镜像：卸载清理闭包里拿不到最新 state，草稿兜底落盘用它。
     const stateRef = useRef(state);
     stateRef.current = state;
@@ -906,6 +910,7 @@ const CommonTextComposeModal = memo(() => {
                 }
             }
             setState(next);
+            setActiveHubView(detail.hubView ?? "text");
             // 新一轮打开：上次会话留在 lastEditableRef 里的可编辑控件已随卸载断连，
             // 清掉它，否则「不偷焦点」守卫会把这次打开的自动聚焦误判成「用户已聚焦」。
             lastEditableRef.current = null;
@@ -2015,9 +2020,19 @@ const CommonTextComposeModal = memo(() => {
             >
                 {/* Header —— 副标题已于 11-20（compose-polish R1）移除：弹窗自身的
                     交互已是自解释的，常驻教程文案只占纵向空间。 */}
-                <div className="shrink-0">
+                <div className="shrink-0 flex flex-wrap items-center justify-between gap-2">
                     <div className="text-base font-semibold">{t("commontext:compose.title")}</div>
+                    <HubViewSwitcherBar
+                        activeView={activeHubView}
+                        pendingCount={hubPendingCount}
+                        onSelectView={setActiveHubView}
+                    />
                 </div>
+
+                {activeHubView !== "text" ? (
+                    <HubWorkspace view={activeHubView} onPendingCountChange={setHubPendingCount} />
+                ) : (
+                    <>
 
                 {/* Editor 包裹层：收起/展开按钮贴右上角，不占正文布局；点击不抢 editor 焦点。 */}
                 <div className="relative shrink-0" data-commontext-editor-wrap="">
@@ -2932,6 +2947,8 @@ const CommonTextComposeModal = memo(() => {
                         )}
                     </div>
                 </div>
+                    </>
+                )}
             </div>
         </Modal>
     );
