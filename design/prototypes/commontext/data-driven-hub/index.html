@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#1a1a1a" />
+  <title>PROTOTYPE · Hero × CommonText 联邦数据驱动中枢</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- 线形图标库（对齐 Snorkeling WidgetsBar） -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-term" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7.5 9.5l3 2.5-3 2.5M13 14.5h4"/></symbol>
+    <symbol id="i-robot" viewBox="0 0 24 24"><rect x="5" y="8" width="14" height="10" rx="2"/><path d="M12 8V5M10 12.5h.01M14 12.5h.01M9.5 15.5h5"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7 2.8v5.4c0 4.4-2.9 7.9-7 9.8-4.1-1.9-7-5.4-7-9.8V5.8z"/><circle cx="12" cy="10" r="2.1"/><path d="M8.8 16.4c.6-1.7 1.8-2.7 3.2-2.7s2.6 1 3.2 2.7"/></symbol>
+    <symbol id="i-hub" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></symbol>
+    <symbol id="i-quote" viewBox="0 0 24 24"><path d="M10 8c-2.8 0-5 2-5 5v3h5v-5H7.2c0-1.5 1.1-2.6 2.8-2.6zM19 8c-2.8 0-5 2-5 5v3h5v-5h-2.8c0-1.5 1.1-2.6 2.8-2.6z"/></symbol>
+    <symbol id="i-note" viewBox="0 0 24 24"><path d="M5 4h14v10l-5 6H5z"/><path d="M19 14h-5v6"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+    <symbol id="i-comments" viewBox="0 0 24 24"><path d="M21 11.5a2.5 2.5 0 0 1-2.5 2.5H15l-4 3.5V14H5.5A2.5 2.5 0 0 1 3 11.5v-6A2.5 2.5 0 0 1 5.5 3h13A2.5 2.5 0 0 1 21 5.5z"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  </svg>
+
+  <div id="app">
+    <!-- 原型引导与一键演示脚本条（单行紧凑） -->
+    <div class="proto-bar" role="region" aria-label="原型演示控制栏">
+      <span class="proto-tag">PROTOTYPE</span>
+      <span class="proto-title"><b>Hero × CommonText</b> 联邦数据驱动中枢</span>
+      <span class="proto-sub">不接管项目原文件 · 统一审批与数据反驱 Hero</span>
+      <div class="proto-demos">
+        <button type="button" class="demo-btn hl" id="demoMountBtn" data-act="demo-mount">🤖 Agent 挂载源+建视图</button>
+        <button type="button" class="demo-btn" id="demoTextBtn" data-act="demo-text">📝 新建待批 Text 卡</button>
+        <button type="button" class="demo-btn" id="demoGateBtn" data-act="demo-gate">⚡ 触发推送门禁</button>
+        <button type="button" class="demo-btn ghost" id="demoResetBtn" data-act="demo-reset" title="重置全部演示数据">↺ 重置</button>
+      </div>
+    </div>
+
+    <!-- Snorkeling 顶部窗口栏 -->
+    <header class="winbar" id="winbar"></header>
+
+    <!-- 主舞台：左侧主内容（数据中枢 / 工作区） + 右侧 WidgetsBar + 浮层 -->
+    <div id="stage">
+      <main class="main-area" id="mainArea"></main>
+      <aside class="widgetsbar" id="widgetsBar" aria-label="右侧快捷工具条"></aside>
+      <div id="layers"></div>
+    </div>
+  </div>
+
+  <!-- 模态层（详情 / 新建视图 / 审计链 / Toast） -->
+  <div id="modalHost"></div>
+  <div id="auditHost"></div>
+  <div id="toastHost" aria-live="polite" aria-atomic="true"></div>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

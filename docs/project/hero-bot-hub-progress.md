@@ -1,0 +1,21 @@
+# Hero × CommonText 联邦数据驱动中枢 — 实施进度与交接账本
+
+> 分支：`feat/hero-bot-hub`（worktree：`E:\code\snorkeling-hero-hub`）
+> 设计总纲：[hero-bot-federated-hub-2026-12-20.md](file:///E:/code/snorkeling-hero-hub/design/plans/hero-bot-federated-hub-2026-12-20.md)
+> 交互原型：[data-driven-hub](file:///E:/code/snorkeling-hero-hub/design/prototypes/commontext/data-driven-hub/index.html)
+
+## 阶段总览
+
+| 阶段 | 包 / 范围 | 状态 | 关键产出与验证 |
+|---|---|---|---|
+| 原型定型 | `design/prototypes/commontext/data-driven-hub/` | ✅ 完成 | 19/19 Playwright 断言全绿（含围桌牌桌拖拽盖印、联邦 Inbox、Bot+TUI 双模式、Agent 扩展视图） |
+| **Phase 0** | `design/plans/hero-bot-federated-hub-2026-12-20.md` | ✅ 完成 | 锁定 Record Schema、SourceAdapter、Hero Thread 续接与防乒乓契约 |
+| **Phase 1A** | `F-1220-hub-core` (`pkg/hub/**`) | 🔄 进行中 | 联邦聚合内核、Markdown INBOX 原地回写、Hero 档案适配器、CommonText 桥接接口、JSONL 审计 |
+| **Phase 1B** | `F-1220-hub-cli-rpc` (`wsh hub`, RPC, Scope) | ⏳ 待开工 | `wconfig` `hub:sources`、`wshrpc`/`wshserver`、`wsh hub` CLI、`agentscope`/`agentguide`/`gotypes.d.ts` |
+| **Phase 2** | Hero Bot + TUI 双模式 | ⏳ 待Phase 1 | `pkg/agentrun` Hero Thread 续接 + 右侧 `hero` 抽屉改造 |
+| **Phase 3** | CommonText 多视图中枢 UI | ⏳ 待Phase 2 | 升级 `hero://` 为联邦数据中枢（审批中心列表+牌桌 / 跨项目 Inbox / 角色总览 / Note / 数据源） |
+| **Phase 4** | 数据反驱 Hero + Agent 自建/挂载 | ⏳ 待Phase 3 | Action→Trigger 绑定 + `schema_mount` 审批启用流 |
+
+## 接手与验证记录
+
+- 2026-12-20：在 `feat/hero-bot-hub` 启动实施；完成原型牌桌升级（19/19 probe 绿）与 Phase 0 定稿文档。接下来在独立分支落地 Phase 1A (`pkg/hub`)。

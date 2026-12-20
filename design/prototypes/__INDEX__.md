@@ -30,6 +30,7 @@
 ## hero
 - `hero/heroes-v2.html` — 同步状态：▲ 设计活跃（2026-12-10 评审后优化版：信箱默认入口 + 统一 inbox 条目模型 + 批量审批门槛 + charter 折叠 + 存储内联）
 - `hero/heroes-a-c.html` — 初稿对照（A+C 版，保留原样）
+- `hero/hero-hover-ux/` — 同步状态：▲ 设计活跃（未实现；悬浮 hero 触发点 → 选人 → 左缘展开 对话/批准/通知 面板，A 级联飞出 / B 头像网格整卡 / C rail 停靠抽屉 三结构变体；2026-12-18 归位自 task-dispatcher，同日按实拍界面重做视觉：WidgetsBar 触发 + 选择弹窗复刻 HeroLaunchFloatingWindow + theme.scss token）
 
 ## collab
 - `collab/ui-prototypes/` — 同步状态：（待确认）
@@ -46,6 +47,7 @@
 - `commontext/notebook-unify/` — 同步状态：▲ 设计活跃（2026-11-30，未实现）｜CommonText × Session Note 融合为「随手记」。**F 一框流**为唯一用户面（一个捕获框 + 时间流，零决策捕获、归属自动盖章、`#` 自动成标签、未整理弱计数、回顾抽屉）；A–E（统一 scope / 收件箱 / 双轨桥接 / 便笺贴纸 / AI 备忘流）退为内部决策参考；`smoke.mjs` 入库（24 项断言，当前 20 PASS / 4 待修，见 README 进度快照）｜跨域：aisessions note（见该域 `session-note-*` 镜像源）
 - `commontext/commontext-emoji-select/` — 同步状态：▲ 设计活跃（2026-11-30，等 nita 拍板 Q1）｜CommonText 三个 emoji 入口候选：列表行 emoji 槽（Q1a 主推荐，写 `CommonTextItem.emoji`）+ 详情头 PageIconSlot 对照（已实现）+ 发送目标卡 emoji（Q1b，读会话 emoji 同源显示面）；picker 与右键搜索词编辑器 1:1 镜像真实组件；关联任务 .trellis/tasks/11-30-emoji-external-surface｜镜像源：commontext-compose-modal.tsx, commontext-page-icon.tsx, commontext-send-button.tsx, emoji-picker.tsx
 - `commontext/commontext-search-virtual.html` — （单文件原型）
+- `commontext/data-driven-hub/` — 同步状态：▲ 设计活跃（2026-12-19，未实现）｜Hero（Bot + TUI 双模式）× CommonText（联邦数据驱动中枢）一体化原型：不接管项目原文件，通过联邦数据源挂载聚合跨项目 INBOX.md 与 Hero Markdown，统一驱动审批中心/跨项目 Inbox/角色总览/Note/Text/数据与 Schema 视角，演示 Agent 提议挂载源与建视图、动作反驱 Hero 与右侧 Hero/Text 极速入口联动｜镜像源：commontext-compose-modal.tsx, commontext_store.go, patch.go, hero.tsx, hero-launch-window.tsx, pkg/agentrun/types.go
 
 ## connections-settings
 - `connections-settings/ssh-config-edit/` — 同步状态：▲ 设计活跃（未实现）
@@ -62,6 +64,7 @@
 - `editor-block-ux/message-queue-redesign/` — 同步状态：▲ 设计活跃（未实现）
 
 ## files-preview
+- `files-preview/files-block-media-view/` — 同步状态：▲ 设计活跃（未实现）｜Files Block 目录浏览第三视图「媒体」：画廊式素材浏览（类型过滤/三态分组/降噪默认开）、多选 + 待剪辑队列（可导出清单）、底部预览 Sheet；面向视频剪辑工作流
 - `files-preview/files-block-favorites/` — 同步状态：▲ 设计活跃（未实现）
 - `files-preview/folder-index-badges/` — 同步状态：▲ 设计活跃（未实现）｜文件夹索引徽标：index.md 状态表 + badges.js 用户脚本 + Agent 定向刷新 Block；判据与待拍板 D1-D5 见 README
 - `files-preview/files-header-split-reveal/` — 同步状态：● 已落地（2026-11-07，task 11-07-files-header-hover-latch）
