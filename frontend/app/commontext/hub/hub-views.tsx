@@ -4,9 +4,11 @@
 // Federated Hub Workspace Views (Phase 3): Deck, Approval List, Cross-Project Inbox,
 // Note/Journal projection, Hero Studio, and Federated Sources inspector.
 
+import { i18n } from "@/i18n/config";
 import { fireAndForget } from "@/util/util";
 import clsx from "clsx";
 import * as React from "react";
+import { useTranslation } from "react-i18next";
 import { HubDeck } from "./hub-deck";
 import {
     DefaultHubClient,
@@ -32,6 +34,7 @@ export function HubViewSwitcherBar({
     pendingCount,
     onSelectView,
 }: HubViewSwitcherBarProps): React.JSX.Element {
+    useTranslation("commontext");
     return (
         <div className="flex flex-wrap items-center gap-1" data-testid="hub-view-switcher">
             {HubViewDefs.map((def) => {
@@ -41,7 +44,7 @@ export function HubViewSwitcherBar({
                     <button
                         key={def.id}
                         type="button"
-                        title={def.description}
+                        title={i18n.t(def.descKey)}
                         onClick={() => onSelectView(def.id)}
                         className={clsx(
                             "flex cursor-pointer items-center gap-1 rounded px-2 py-0.5 text-[11px] transition-colors",
@@ -51,7 +54,7 @@ export function HubViewSwitcherBar({
                         )}
                     >
                         <span>{def.icon}</span>
-                        <span>{def.label}</span>
+                        <span>{i18n.t(def.labelKey)}</span>
                         {showBadge && (
                             <span className="rounded-full bg-warning/20 px-1.5 text-[10px] text-warning">
                                 {pendingCount}
@@ -75,6 +78,7 @@ export function HubWorkspace({
     client = DefaultHubClient,
     onPendingCountChange,
 }: HubWorkspaceProps): React.JSX.Element {
+    useTranslation("commontext");
     const [sources, setSources] = React.useState<HubSourceSpec[]>([]);
     const [records, setRecords] = React.useState<HubRecord[]>([]);
     const [heroes, setHeroes] = React.useState<HeroOverviewEntry[]>([]);
@@ -202,11 +206,11 @@ export function HubWorkspace({
                     kind: "project-inbox",
                     project: mountProject.trim() || id,
                     path,
-                    reason: mountReason.trim() || "通过 Hub 数据源面板提交挂载",
+                    reason: mountReason.trim() || i18n.t("commontext:hub.mountDefaultReason"),
                     actor: "human",
                 });
                 setStatusBanner({
-                    text: `已提交挂载提案「${id}」，请在审批牌桌或审批列表确认后写入 hub:sources`,
+                    text: i18n.t("commontext:hub.mountProposedMsg", { id }),
                     kind: "ok",
                 });
                 setMountId("");
@@ -260,13 +264,12 @@ export function HubWorkspace({
 
     return (
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden" data-testid={`hub-view-${view}`}>
-            {/* Top Filter & Status Bar */}
             <div className="flex flex-wrap items-center gap-2 border-b border-border/60 bg-surface-soft px-3 py-2">
                 <input
                     type="text"
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
-                    placeholder="过滤标题、路径、#标签…"
+                    placeholder={i18n.t("commontext:hub.filterPlaceholder")}
                     className="min-w-[180px] flex-1 rounded border border-border bg-surface px-2 py-1 text-xs text-primary outline-none focus:border-accent"
                 />
                 {projects.length > 0 && view !== "sources" && view !== "studio" && (
@@ -275,7 +278,7 @@ export function HubWorkspace({
                         onChange={(e) => setSelectedProject(e.target.value)}
                         className="rounded border border-border bg-surface px-2 py-1 text-xs text-primary"
                     >
-                        <option value="">全部项目 ({projects.length})</option>
+                        <option value="">{i18n.t("commontext:hub.allProjects", { count: projects.length })}</option>
                         {projects.map((p) => (
                             <option key={p} value={p}>
                                 {p}
@@ -289,7 +292,9 @@ export function HubWorkspace({
                         onClick={() => fireAndForget(handleBatchLowRiskApprove)}
                         className="cursor-pointer rounded border border-success/40 bg-success/10 px-2.5 py-1 text-[11px] text-success hover:bg-success/20"
                     >
-                        ✓ 批量放行低风险 ({pendingCards.filter((c) => c.risk !== "high").length})
+                        {i18n.t("commontext:hub.batchApproveLowRisk", {
+                            count: pendingCards.filter((c) => c.risk !== "high").length,
+                        })}
                     </button>
                 )}
                 <button
@@ -298,7 +303,7 @@ export function HubWorkspace({
                     disabled={loading}
                     className="cursor-pointer rounded border border-border/70 px-2 py-1 text-[11px] text-secondary hover:text-primary disabled:opacity-50"
                 >
-                    {loading ? "刷新中…" : "刷新"}
+                    {loading ? i18n.t("commontext:hub.refreshing") : i18n.t("commontext:hub.refresh")}
                 </button>
             </div>
 
@@ -318,15 +323,15 @@ export function HubWorkspace({
             {view === "sources" ? (
                 <div className="min-h-0 flex-1 overflow-y-auto p-3">
                     <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                        <div className="text-[11px] text-secondary">
-                            外部项目文件留在各自仓库，Hub 仅做实时索引并在确认后执行行 Hash 校验原地回写。可在 `settings.json` 配置 `"hub:sources"`。
-                        </div>
+                        <div className="text-[11px] text-secondary">{i18n.t("commontext:hub.sourcesIntro")}</div>
                         <button
                             type="button"
                             onClick={() => setMountOpen((v) => !v)}
                             className="cursor-pointer rounded border border-accent/40 bg-accentbg px-2.5 py-1 text-[11px] text-accent hover:bg-hoverbg"
                         >
-                            {mountOpen ? "收起挂载表单" : "➕ 提议挂载外部项目 INBOX"}
+                            {mountOpen
+                                ? i18n.t("commontext:hub.closeMountForm")
+                                : i18n.t("commontext:hub.openMountForm")}
                         </button>
                     </div>
                     {mountOpen && (
@@ -338,14 +343,14 @@ export function HubWorkspace({
                             <input
                                 type="text"
                                 required
-                                placeholder="源 ID（如 proj-snorkeling）"
+                                placeholder={i18n.t("commontext:hub.mountIdPlaceholder")}
                                 value={mountId}
                                 onChange={(e) => setMountId(e.target.value)}
                                 className="rounded border border-border bg-surface px-2 py-1 text-xs text-primary outline-none focus:border-accent"
                             />
                             <input
                                 type="text"
-                                placeholder="项目名称（如 snorkeling）"
+                                placeholder={i18n.t("commontext:hub.mountProjectPlaceholder")}
                                 value={mountProject}
                                 onChange={(e) => setMountProject(e.target.value)}
                                 className="rounded border border-border bg-surface px-2 py-1 text-xs text-primary outline-none focus:border-accent"
@@ -353,35 +358,37 @@ export function HubWorkspace({
                             <input
                                 type="text"
                                 required
-                                placeholder="外部 INBOX.md 路径（如 E:/code/proj/INBOX.md）"
+                                placeholder={i18n.t("commontext:hub.mountPathPlaceholder")}
                                 value={mountPath}
                                 onChange={(e) => setMountPath(e.target.value)}
                                 className="rounded border border-border bg-surface px-2 py-1 text-xs text-primary outline-none focus:border-accent md:col-span-2"
                             />
                             <input
                                 type="text"
-                                placeholder="展示名称（可选）"
+                                placeholder={i18n.t("commontext:hub.mountNamePlaceholder")}
                                 value={mountName}
                                 onChange={(e) => setMountName(e.target.value)}
                                 className="rounded border border-border bg-surface px-2 py-1 text-xs text-primary outline-none focus:border-accent"
                             />
                             <input
                                 type="text"
-                                placeholder="挂载说明（可选）"
+                                placeholder={i18n.t("commontext:hub.mountReasonPlaceholder")}
                                 value={mountReason}
                                 onChange={(e) => setMountReason(e.target.value)}
                                 className="rounded border border-border bg-surface px-2 py-1 text-xs text-primary outline-none focus:border-accent"
                             />
                             <div className="flex items-center justify-end gap-2 md:col-span-2">
                                 <span className="mr-auto text-[10px] text-muted">
-                                    遵循先审后挂：提交后生成 schema_mount 待批卡，批准后写入 hub:sources
+                                    {i18n.t("commontext:hub.mountGateHint")}
                                 </span>
                                 <button
                                     type="submit"
                                     disabled={mountSubmitting || !mountId.trim() || !mountPath.trim()}
                                     className="cursor-pointer rounded bg-action px-3 py-1 text-xs text-actiontext hover:bg-actionhover disabled:opacity-40"
                                 >
-                                    {mountSubmitting ? "提交中…" : "提交挂载提案"}
+                                    {mountSubmitting
+                                        ? i18n.t("commontext:hub.mountSubmitting")
+                                        : i18n.t("commontext:hub.mountSubmit")}
                                 </button>
                             </div>
                         </form>
@@ -402,17 +409,22 @@ export function HubWorkspace({
                                                 : "bg-accentbg text-accent"
                                         )}
                                     >
-                                        {src.ownership === "external" ? "外部文件·不接管" : "中枢托管"}
+                                        {src.ownership === "external"
+                                            ? i18n.t("commontext:hub.ownershipExternal")
+                                            : i18n.t("commontext:hub.ownershipManaged")}
                                     </span>
                                     <span className="ml-auto font-mono text-[10px] text-secondary">
-                                        {src.count ?? 0} 条
+                                        {i18n.t("commontext:hub.countRecords", { count: src.count ?? 0 })}
                                     </span>
                                 </div>
                                 <div className="truncate font-mono text-[10px] text-muted" title={src.path}>
                                     {src.path}
                                 </div>
                                 <div className="text-[10px] text-secondary">
-                                    解析器：{src.parser} · 写回：{src.writeback}
+                                    {i18n.t("commontext:hub.sourceMeta", {
+                                        parser: src.parser,
+                                        writeback: src.writeback,
+                                    })}
                                 </div>
                             </div>
                         ))}
@@ -435,7 +447,7 @@ export function HubWorkspace({
                                             <span className="text-xs font-semibold text-primary">{h.name}</span>
                                             <span className="font-mono text-[10px] text-muted">{h.id}</span>
                                             <span className="ml-auto rounded bg-surface-soft px-1.5 py-0.5 text-[10px] text-secondary">
-                                                关联 {boundCount} 条
+                                                {i18n.t("commontext:hub.boundRecords", { count: boundCount })}
                                             </span>
                                         </div>
                                         <div className="mt-1 text-[11px] text-secondary">{h.role || h.provider || "—"}</div>
@@ -451,7 +463,7 @@ export function HubWorkspace({
                                             onClick={() => client.openHeroBot(h.id)}
                                             className="cursor-pointer rounded border border-accent/40 bg-accentbg px-2.5 py-1 text-[11px] text-accent hover:bg-hoverbg"
                                         >
-                                            💬 打开 Bot 对话
+                                            {i18n.t("commontext:hub.openBotChat")}
                                         </button>
                                     </div>
                                 </div>
@@ -460,11 +472,12 @@ export function HubWorkspace({
                     </div>
                 </div>
             ) : (
-                /* Two-column record list + inspector for approval / inbox / note */
                 <div className="flex min-h-0 flex-1 overflow-hidden">
                     <div className="flex w-[44%] min-w-[240px] flex-col overflow-y-auto border-r border-border/60 bg-surface-soft">
                         {activeList.length === 0 ? (
-                            <div className="p-6 text-center text-xs text-secondary">当前视图下暂无记录</div>
+                            <div className="p-6 text-center text-xs text-secondary">
+                                {i18n.t("commontext:hub.emptyView")}
+                            </div>
                         ) : (
                             activeList.map((r) => {
                                 const isSel = selectedRec?.id === r.id;
@@ -511,20 +524,24 @@ export function HubWorkspace({
 
                     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-3">
                         {selectedRec == null ? (
-                            <div className="my-auto text-center text-xs text-secondary">选择左侧记录查看详情与动作</div>
+                            <div className="my-auto text-center text-xs text-secondary">
+                                {i18n.t("commontext:hub.selectHint")}
+                            </div>
                         ) : (
                             <div className="flex flex-col gap-3">
                                 <div>
                                     <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
                                         <span className="rounded bg-accentbg px-1.5 py-0.5 text-accent">
-                                            {selectedRec.type === "schema_mount" ? "🔌 扩展挂载" : selectedRec.type}
+                                            {selectedRec.type === "schema_mount"
+                                                ? i18n.t("commontext:hub.badgeSchemaMount")
+                                                : selectedRec.type}
                                         </span>
                                         <span className="rounded border border-border px-1.5 py-0.5 text-secondary">
                                             {selectedRec.status}
                                         </span>
                                         {selectedRec.project && (
                                             <span className="rounded bg-surface-soft px-1.5 py-0.5 font-mono text-secondary">
-                                                项目 {selectedRec.project}
+                                                {i18n.t("commontext:hub.projectTag", { project: selectedRec.project })}
                                             </span>
                                         )}
                                         {selectedRec.heroId && (
@@ -533,7 +550,7 @@ export function HubWorkspace({
                                                 onClick={() => client.openHeroBot(selectedRec.heroId)}
                                                 className="cursor-pointer rounded border border-accent/40 bg-accentbg px-1.5 py-0.5 text-accent hover:bg-hoverbg"
                                             >
-                                                💬 打开 @{selectedRec.heroId} Bot
+                                                {i18n.t("commontext:hub.openHeroBot", { hero: selectedRec.heroId })}
                                             </button>
                                         )}
                                     </div>
@@ -559,7 +576,7 @@ export function HubWorkspace({
                                         }
                                         className="cursor-pointer rounded border border-border bg-surface px-2.5 py-1 text-[11px] text-secondary hover:text-primary"
                                     >
-                                        👁 预览 Diff (Dry-Run)
+                                        {i18n.t("commontext:hub.previewDiffDryRun")}
                                     </button>
                                     <button
                                         type="button"
@@ -570,7 +587,7 @@ export function HubWorkspace({
                                         }
                                         className="cursor-pointer rounded border border-success/50 bg-success/15 px-2.5 py-1 text-[11px] font-medium text-success hover:bg-success/25"
                                     >
-                                        ✓ 确认放行 / 完成
+                                        {i18n.t("commontext:hub.confirmApprove")}
                                     </button>
                                     <button
                                         type="button"
@@ -581,7 +598,7 @@ export function HubWorkspace({
                                         }
                                         className="cursor-pointer rounded border border-error/50 bg-error/10 px-2.5 py-1 text-[11px] text-error hover:bg-error/20"
                                     >
-                                        ✗ 驳回
+                                        {i18n.t("commontext:hub.confirmReject")}
                                     </button>
                                 </div>
 

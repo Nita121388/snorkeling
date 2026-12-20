@@ -5,8 +5,10 @@
 // ported from design/prototypes/commontext/data-driven-hub. Supports drag-to-stamp,
 // keyboard/button stamps, high-risk double confirmation, and dry-run diff preview.
 
+import { i18n } from "@/i18n/config";
 import clsx from "clsx";
 import * as React from "react";
+import { useTranslation } from "react-i18next";
 import { primaryApproveActionKey, rejectActionKey } from "./hub-model";
 
 export type HubDeckProps = {
@@ -35,6 +37,7 @@ export function HubDeck({
     onAct,
     onOpenHeroBot,
 }: HubDeckProps): React.JSX.Element {
+    useTranslation("commontext");
     const [dragX, setDragX] = React.useState(0);
     const [dragging, setDragging] = React.useState(false);
     const [flight, setFlight] = React.useState<StampEffect>(null);
@@ -129,7 +132,6 @@ export function HubDeck({
 
     return (
         <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3" data-testid="hub-deck-view">
-            {/* Hero Seats Arc */}
             {heroes.length > 0 && (
                 <div className="flex flex-wrap items-center justify-center gap-2 rounded-lg border border-border/60 bg-surface-soft px-3 py-2">
                     <button
@@ -142,7 +144,7 @@ export function HubDeck({
                                 : "border-border/70 bg-surface text-secondary hover:text-primary"
                         )}
                     >
-                        全部席位 ({cards.length})
+                        {i18n.t("commontext:hub.allSeats", { count: cards.length })}
                     </button>
                     {heroes.map((entry) => {
                         const h = entry.hero;
@@ -166,7 +168,9 @@ export function HubDeck({
                                 <span>{h.emoji || "🦸"}</span>
                                 <span className="font-medium">{h.name}</span>
                                 {activeOwner && (
-                                    <span className="rounded bg-warning/20 px-1 text-[9px] text-warning">出牌中</span>
+                                    <span className="rounded bg-warning/20 px-1 text-[9px] text-warning">
+                                        {i18n.t("commontext:hub.playing")}
+                                    </span>
                                 )}
                             </button>
                         );
@@ -174,7 +178,6 @@ export function HubDeck({
                 </div>
             )}
 
-            {/* Oval Wooden Felt Table */}
             <div
                 className="relative flex min-h-[340px] flex-1 flex-col items-center justify-center overflow-hidden rounded-2xl border border-amber-500/20 px-6 py-5"
                 style={{
@@ -185,19 +188,17 @@ export function HubDeck({
                 {topCard == null ? (
                     <div className="flex flex-col items-center gap-2 text-center" data-testid="hub-deck-empty">
                         <div className="text-3xl">🍵</div>
-                        <div className="text-sm font-medium text-primary">桌清茶暖 · 待批牌组已全部批完</div>
-                        <div className="text-[11px] text-secondary">
-                            跨项目 Inbox 与 CommonText 已同步无待裁决项
-                        </div>
+                        <div className="text-sm font-medium text-primary">{i18n.t("commontext:hub.deckEmptyTitle")}</div>
+                        <div className="text-[11px] text-secondary">{i18n.t("commontext:hub.deckEmptySub")}</div>
                     </div>
                 ) : (
                     <>
                         <div className="mb-3 flex items-center gap-2 text-[11px] text-secondary">
-                            <span>左划 / 点驳回 ←</span>
+                            <span>{i18n.t("commontext:hub.swipeLeftHint")}</span>
                             <span className="rounded-full border border-border/60 bg-surface px-2 py-0.5 font-mono text-[10px] text-primary">
-                                剩余 {cards.length} 张
+                                {i18n.t("commontext:hub.remainingCards", { count: cards.length })}
                             </span>
-                            <span>→ 右划 / 点准了</span>
+                            <span>{i18n.t("commontext:hub.swipeRightHint")}</span>
                         </div>
 
                         <div className="relative h-[228px] w-full max-w-[440px]">
@@ -239,7 +240,6 @@ export function HubDeck({
                                                 card.risk === "high" && isTop && "border-error/60"
                                             )}
                                         >
-                                            {/* Stamp watermark */}
                                             {isTop && swipeStamp != null && (
                                                 <div
                                                     className={clsx(
@@ -249,7 +249,9 @@ export function HubDeck({
                                                             : "right-4 rotate-12 border-error text-error"
                                                     )}
                                                 >
-                                                    {swipeStamp === "approve" ? "✓ 准了" : "✗ 驳回"}
+                                                    {swipeStamp === "approve"
+                                                        ? i18n.t("commontext:hub.stampApprove")
+                                                        : i18n.t("commontext:hub.stampReject")}
                                                 </div>
                                             )}
 
@@ -259,11 +261,13 @@ export function HubDeck({
                                                         {card.project || card.sourceId}
                                                     </span>
                                                     <span className="rounded bg-accentbg px-1.5 py-0.5 text-accent">
-                                                        {card.type === "schema_mount" ? "🔌 扩展挂载" : card.type}
+                                                        {card.type === "schema_mount"
+                                                            ? i18n.t("commontext:hub.badgeSchemaMount")
+                                                            : card.type}
                                                     </span>
                                                     {card.risk === "high" && (
                                                         <span className="rounded bg-error/15 px-1.5 py-0.5 font-medium text-error">
-                                                            🔒 高风险
+                                                            {i18n.t("commontext:hub.badgeHighRisk")}
                                                         </span>
                                                     )}
                                                     {owner != null && (
@@ -272,7 +276,7 @@ export function HubDeck({
                                                             onClick={() => onOpenHeroBot(owner.hero.id)}
                                                             className="ml-auto cursor-pointer rounded border border-border/70 px-1.5 py-0.5 text-[10px] text-primary hover:border-accent hover:text-accent"
                                                         >
-                                                            {owner.hero.emoji || "🦸"} {owner.hero.name} · 问Bot
+                                                            {owner.hero.emoji || "🦸"} {owner.hero.name} {i18n.t("commontext:hub.askBot")}
                                                         </button>
                                                     )}
                                                 </div>
@@ -292,13 +296,13 @@ export function HubDeck({
                                                 </div>
                                                 {highRiskConfirmId === card.id && (
                                                     <div className="flex items-center justify-between rounded border border-error/50 bg-error/10 px-2 py-1 text-[11px] text-error">
-                                                        <span>⚠️ 高风险操作，确认原地写回？</span>
+                                                        <span>{i18n.t("commontext:hub.highRiskPrompt")}</span>
                                                         <button
                                                             type="button"
                                                             onClick={() => void triggerStamp("approve")}
                                                             className="cursor-pointer rounded bg-error px-2 py-0.5 text-[10px] font-medium text-white"
                                                         >
-                                                            确认盖印准了
+                                                            {i18n.t("commontext:hub.highRiskConfirm")}
                                                         </button>
                                                     </div>
                                                 )}
@@ -308,7 +312,6 @@ export function HubDeck({
                                 })}
                         </div>
 
-                        {/* Action Bar */}
                         <div className="mt-4 flex items-center gap-3">
                             <button
                                 type="button"
@@ -316,7 +319,7 @@ export function HubDeck({
                                 onClick={() => void triggerStamp("reject")}
                                 className="cursor-pointer rounded-full border border-error/50 bg-error/10 px-4 py-1.5 text-xs font-medium text-error hover:bg-error/20 disabled:opacity-50"
                             >
-                                ✗ 驳回
+                                {i18n.t("commontext:hub.stampReject")}
                             </button>
                             <button
                                 type="button"
@@ -324,7 +327,7 @@ export function HubDeck({
                                 onClick={() => void handlePreviewDiff()}
                                 className="cursor-pointer rounded-full border border-border bg-surface px-3 py-1.5 text-xs text-secondary hover:text-primary disabled:opacity-50"
                             >
-                                👁 预览 Diff
+                                {i18n.t("commontext:hub.previewDiff")}
                             </button>
                             <button
                                 type="button"
@@ -332,7 +335,7 @@ export function HubDeck({
                                 onClick={() => void triggerStamp("approve")}
                                 className="cursor-pointer rounded-full border border-success/50 bg-success/15 px-4 py-1.5 text-xs font-medium text-success hover:bg-success/25 disabled:opacity-50"
                             >
-                                ✓ 准了
+                                {i18n.t("commontext:hub.stampApprove")}
                             </button>
                         </div>
 

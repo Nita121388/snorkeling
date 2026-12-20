@@ -10,24 +10,39 @@ import { modalsModel } from "@/app/store/modalmodel";
 import { AISessionsService } from "@/app/store/services";
 import { RpcApi } from "@/app/store/wshclientapi";
 import { TabRpcClient } from "@/app/store/wshrpcutil";
+import { i18n } from "@/i18n/config";
 
 export type HubViewId = "text" | "deck" | "approval" | "inbox" | "note" | "studio" | "sources";
 
 export type HubViewDef = {
     id: HubViewId;
     icon: string;
-    label: string;
-    description: string;
+    labelKey:
+        | "commontext:hub.viewText"
+        | "commontext:hub.viewDeck"
+        | "commontext:hub.viewApproval"
+        | "commontext:hub.viewInbox"
+        | "commontext:hub.viewNote"
+        | "commontext:hub.viewStudio"
+        | "commontext:hub.viewSources";
+    descKey:
+        | "commontext:hub.viewTextDesc"
+        | "commontext:hub.viewDeckDesc"
+        | "commontext:hub.viewApprovalDesc"
+        | "commontext:hub.viewInboxDesc"
+        | "commontext:hub.viewNoteDesc"
+        | "commontext:hub.viewStudioDesc"
+        | "commontext:hub.viewSourcesDesc";
 };
 
 export const HubViewDefs: HubViewDef[] = [
-    { id: "text", icon: "📝", label: "常用文本", description: "快捷文本与剪贴板复用" },
-    { id: "deck", icon: "🃏", label: "审批牌桌", description: "围桌推牌划卡审批" },
-    { id: "approval", icon: "⚖️", label: "审批列表", description: "待批门禁、Diff 与低风险批处理" },
-    { id: "inbox", icon: "📥", label: "跨项目 Inbox", description: "各仓库 INBOX.md 联邦直查与原地回写" },
-    { id: "note", icon: "📒", label: "Note", description: "Hero 记忆与工作日志聚合" },
-    { id: "studio", icon: "🦸", label: "角色总览", description: "Hero 工作室 · 随时进 Bot 对话" },
-    { id: "sources", icon: "🔌", label: "数据源", description: "已挂载只接查询、不迁文件的联邦源" },
+    { id: "text", icon: "📝", labelKey: "commontext:hub.viewText", descKey: "commontext:hub.viewTextDesc" },
+    { id: "deck", icon: "🃏", labelKey: "commontext:hub.viewDeck", descKey: "commontext:hub.viewDeckDesc" },
+    { id: "approval", icon: "⚖️", labelKey: "commontext:hub.viewApproval", descKey: "commontext:hub.viewApprovalDesc" },
+    { id: "inbox", icon: "📥", labelKey: "commontext:hub.viewInbox", descKey: "commontext:hub.viewInboxDesc" },
+    { id: "note", icon: "📒", labelKey: "commontext:hub.viewNote", descKey: "commontext:hub.viewNoteDesc" },
+    { id: "studio", icon: "🦸", labelKey: "commontext:hub.viewStudio", descKey: "commontext:hub.viewStudioDesc" },
+    { id: "sources", icon: "🔌", labelKey: "commontext:hub.viewSources", descKey: "commontext:hub.viewSourcesDesc" },
 ];
 
 export type HubClient = {
@@ -126,13 +141,6 @@ export function rejectActionKey(r: HubRecord): string {
     return "reject";
 }
 
-/**
- * Execute an approval or writeback action against the right authority:
- * - Native CommonText pending cards MUST clear PendingReview through the
- *   existing UI whole-array save path (Round 65 invariant).
- * - External project Markdown / Hero memory go through HubActCommand with
- *   hash/rev optimistic locking.
- */
 export async function executeHubRecordAction(
     client: HubClient,
     rec: HubRecord,
@@ -142,7 +150,7 @@ export async function executeHubRecordAction(
     if (rec.sourceId === "commontext" && rec.pendingReview) {
         if (!opts.confirm) {
             return {
-                message: "预览：将正式录入 CommonText 并移除待批标记",
+                message: i18n.t("commontext:hub.previewCommonText"),
                 diff: {
                     file: "db_common_text",
                     before: `${rec.title} [pendingReview=true]`,
@@ -155,10 +163,10 @@ export async function executeHubRecordAction(
         }
         if (actionKey === "reject" || actionKey === "dismiss") {
             await client.rejectCommonText(rec.id);
-            return { message: `已驳回：${rec.title}` };
+            return { message: i18n.t("commontext:hub.rejectedMsg", { title: rec.title }) };
         }
         await client.approveCommonText(rec.id);
-        return { message: `已批准录入 CommonText：${rec.title}` };
+        return { message: i18n.t("commontext:hub.approvedMsg", { title: rec.title }) };
     }
 
     const res = await client.applyAction({
@@ -172,12 +180,12 @@ export async function executeHubRecordAction(
     });
     if (res.dryRun) {
         return {
-            message: `Dry-Run 预览完成（源文件未改动）`,
+            message: i18n.t("commontext:hub.dryRunDone"),
             diff: res.diff,
         };
     }
     return {
-        message: `已原地写回 ${rec.sourceUri}`,
+        message: i18n.t("commontext:hub.writebackDone", { uri: rec.sourceUri }),
         diff: res.diff,
     };
 }

@@ -48,6 +48,16 @@
   - **Pi Worker #2（`r-c54e746a2bf272dc`）** 独立完成四语言 README（`README.md` / `README.zh-CN.md` / `README.zh-TW.md` / `README.ko.md`）更新，精准保持 `10/10/10/10` 个 `##` 章节结构，一次过审。
   - **实战踩坑已沉淀进 INBOX 审计报告**：调度 Pi Worker #1（`r-8b829e0e459297e3`）时捕捉到 `wsh 0.0.155` 在多工具调用间隙会短暂报 `state: "idle"`（`turn_end`）随后立刻续跑的现象，已在 `docs/project/inbox-triage-audit-2026-12-21.md` §3 完整记录并提出 `turn_idle` vs `agent_idle` 修复建议。
 
+### 5. 发版前全量验证门禁证据
+| 门禁 | 执行命令 / 覆盖面 | 结果 |
+|---|---|---|
+| Go 全包单测 | `pkg/hub`, `pkg/hero`, `pkg/agentrun`, `pkg/scheduler`, `pkg/aisessions/...`, `pkg/agentcontrol`, `pkg/wshutil`, `pkg/wconfig`, `pkg/agentscope`, `pkg/agentguide`, `pkg/agentskill`, `cmd/wsh/cmd`, `pkg/wshrpc/wshserver` | **ALL PASS** |
+| Go 三平台编译 | Windows (`cmd/server`, `cmd/wsh`, `wshremote`) + `GOOS=linux/amd64` + `GOOS=darwin/arm64` | **0 errors** |
+| 前端 Vitest 套件 | Hub / CommonText / Hero 共 9 个测试文件 | **74/74 PASS** |
+| 前端 TypeScript 检查 | `npx tsc --noEmit` 扫描全部触及前端模块（含 `hub/`、`hero/`、`commontext`、`wshrpcutil`） | **0 errors** |
+| 前端生产构建 | `electron-vite build`（main + preload + 7521 modules renderer） | **EXIT 0** |
+| i18n 双语门禁 | `npm run i18n:check`（672 文件扫描 + en/zh 键对齐） | **0 allowlist 外硬编码 / 0 parity diff** |
+
 ---
 
 ## 二、早起 3 步快速核验建议

@@ -3,9 +3,10 @@
 
 // @vitest-environment jsdom
 
+import { initI18n } from "@/i18n/config";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { HubClient } from "./hub-model";
 import { HubWorkspace } from "./hub-views";
 
@@ -13,6 +14,10 @@ import { HubWorkspace } from "./hub-views";
 
 let container: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
+
+beforeAll(async () => {
+    await initI18n("zh");
+});
 
 async function flush() {
     for (let i = 0; i < 6; i++) {
@@ -38,6 +43,7 @@ afterEach(() => {
 function makeStubClient(): {
     client: HubClient;
     applyMock: ReturnType<typeof vi.fn>;
+    proposeMountMock: ReturnType<typeof vi.fn>;
     approveCTMock: ReturnType<typeof vi.fn>;
     openBotMock: ReturnType<typeof vi.fn>;
 } {
