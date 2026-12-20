@@ -535,29 +535,112 @@ func trimSessionIDQueryPrefix(query string) (string, bool) {
 // 时间戳分轨（N56-1218，INBOX #17+#20）：查询是 ISO 8601 前缀或 epoch 毫秒
 // 数字前缀时，createdAt/updatedAt 也参与匹配（见 timestamp_query.go）；SQLite
 // 与全量扫描两条 Search 路径都汇到这个函数，语义保持一致。
+func isPureASCII(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] >= 0x80 {
+			return false
+		}
+	}
+	return true
+}
+
+// asciiContainsLower reports whether pure-ASCII haystack contains pure-ASCII
+// already-lowercased needle, with zero heap allocations.
+func asciiContainsLower(haystack, needleLower string) bool {
+	n := len(needleLower)
+	if n == 0 {
+		return true
+	}
+	if n > len(haystack) {
+		return false
+	}
+	first := needleLower[0]
+	limit := len(haystack) - n
+	for i := 0; i <= limit; i++ {
+		c := haystack[i]
+		if c >= 'A' && c <= 'Z' {
+			c += 'a' - 'A'
+		}
+		if c != first {
+			continue
+		}
+		matched := true
+		for j := 1; j < n; j++ {
+			hc := haystack[i+j]
+			if hc >= 'A' && hc <= 'Z' {
+				hc += 'a' - 'A'
+			}
+			if hc != needleLower[j] {
+				matched = false
+				break
+			}
+		}
+		if matched {
+			return true
+		}
+	}
+	return false
+}
+
+// fieldContainsLower is mathematically equivalent to
+// strings.Contains(strings.ToLower(field), queryLower), taking a zero-alloc
+// fast path when both field and queryLower are pure ASCII.
+func fieldContainsLower(field, queryLower string, queryASCII bool) bool {
+	if field == "" {
+		return false
+	}
+	if queryASCII && isPureASCII(field) {
+		return asciiContainsLower(field, queryLower)
+	}
+	return strings.Contains(strings.ToLower(field), queryLower)
+}
+
 func summaryMatchesQuery(summary SessionSummary, query string) bool {
 	query = strings.ToLower(strings.TrimSpace(query))
 	if query == "" {
 		return true
 	}
-	text := strings.ToLower(strings.Join([]string{
-		summary.Key,
-		summary.ID,
-		summary.Source,
-		summary.Title,
-		summary.Snippet,
-		summary.ProjectPath,
-		summary.FilePath,
-		summary.Note,
-		strings.Join(summary.Tags, " "),
-	}, " "))
-	if strings.Contains(text, query) {
-		return true
+	queryASCII := isPureASCII(query)
+	if !strings.ContainsRune(query, ' ') {
+		// Single-token query cannot span the space separator between fields, so
+		// field-by-field short-circuit matching avoids strings.Join + full-string
+		// lowercase allocations while preserving exact Unicode semantics.
+		if fieldContainsLower(summary.Title, query, queryASCII) ||
+			fieldContainsLower(summary.ID, query, queryASCII) ||
+			fieldContainsLower(summary.Key, query, queryASCII) ||
+			fieldContainsLower(summary.Source, query, queryASCII) ||
+			fieldContainsLower(summary.Snippet, query, queryASCII) ||
+			fieldContainsLower(summary.ProjectPath, query, queryASCII) ||
+			fieldContainsLower(summary.FilePath, query, queryASCII) ||
+			fieldContainsLower(summary.Note, query, queryASCII) {
+			return true
+		}
+		for _, tag := range summary.Tags {
+			if fieldContainsLower(tag, query, queryASCII) {
+				return true
+			}
+		}
+	} else {
+		text := strings.ToLower(strings.Join([]string{
+			summary.Key,
+			summary.ID,
+			summary.Source,
+			summary.Title,
+			summary.Snippet,
+			summary.ProjectPath,
+			summary.FilePath,
+			summary.Note,
+			strings.Join(summary.Tags, " "),
+		}, " "))
+		if strings.Contains(text, query) {
+			return true
+		}
 	}
 	// `session:<id>` / `id:<id>` / 整条 key 形式：去前缀后再比一次。
 	if stripped, changed := trimSessionIDQueryPrefix(query); changed {
-		if strings.Contains(strings.ToLower(summary.ID), stripped) ||
-			strings.Contains(strings.ToLower(summary.Key), stripped) {
+		strippedASCII := isPureASCII(stripped)
+		if fieldContainsLower(summary.ID, stripped, strippedASCII) ||
+			fieldContainsLower(summary.Key, stripped, strippedASCII) {
 			return true
 		}
 	}
