@@ -95,6 +95,11 @@ var CanonicalizeModelArg = func(profile agentcatalog.ProfileInfo, model string) 
 	return model
 }
 
+// HeadlessEnvProvider optionally mints per-run environment variables (such as
+// SNORKELING_AGENT_TOKEN_FILE scoped to observe+data) and a cleanup callback
+// invoked when the headless subprocess exits. Wired by wshserver.InitScheduledTasks.
+var HeadlessEnvProvider func(label string) (env []string, cleanup func())
+
 // DefaultTaskRunner runs a scheduled task either headlessly (invoking the
 // agent CLI once, capturing output into a log file) or by creating an agent
 // block (Mode=block), and records the outcome.
@@ -412,6 +417,14 @@ func RunHeadlessOnce(task *wconfig.ScheduledTaskType, label string) *RunResult {
 		cmd.Dir = expandHome(task.Workdir)
 	}
 	cmd.Env = os.Environ()
+	if HeadlessEnvProvider != nil {
+		if extraEnv, cleanup := HeadlessEnvProvider(label); len(extraEnv) > 0 || cleanup != nil {
+			if cleanup != nil {
+				defer cleanup()
+			}
+			cmd.Env = mergeEnvSlice(cmd.Env, extraEnv)
+		}
+	}
 	out, err := cmd.CombinedOutput()
 	res.Output = string(out)
 	if ctx.Err() == context.DeadlineExceeded {
@@ -483,6 +496,33 @@ func maybeTaskID(task *wconfig.ScheduledTaskType) string {
 		return ""
 	}
 	return task.Id
+}
+
+func mergeEnvSlice(base, extra []string) []string {
+	if len(extra) == 0 {
+		return base
+	}
+	out := append([]string(nil), base...)
+	idx := make(map[string]int, len(out))
+	for i, kv := range out {
+		if k, _, ok := strings.Cut(kv, "="); ok {
+			idx[strings.ToUpper(k)] = i
+		}
+	}
+	for _, kv := range extra {
+		k, _, ok := strings.Cut(kv, "=")
+		if !ok || strings.TrimSpace(k) == "" {
+			continue
+		}
+		uk := strings.ToUpper(k)
+		if pos, exists := idx[uk]; exists {
+			out[pos] = kv
+		} else {
+			idx[uk] = len(out)
+			out = append(out, kv)
+		}
+	}
+	return out
 }
 
 func expandHome(p string) string {

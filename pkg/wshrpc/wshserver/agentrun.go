@@ -31,7 +31,9 @@ var agentRunBridgeOnce sync.Once
 // sessionwatch init so the broker never depends on process startup order.
 func ensureAgentRunEventBridge() {
 	agentRunBridgeOnce.Do(func() {
-		agentrun.DefaultManager().SetOnStateChange(func(snap agentrun.RunSnapshot) {
+		mgr := agentrun.DefaultManager()
+		mgr.SetEnvProvider(headlessAgentRunEnvProvider)
+		mgr.SetOnStateChange(func(snap agentrun.RunSnapshot) {
 			syncHeroBotRunSnapshot(snap)
 			wps.Broker.Publish(wps.WaveEvent{Event: wps.Event_AgentRun, Data: snap})
 		})

@@ -60,7 +60,7 @@ func (a *piAdapter) Start(ctx context.Context, opts StartOptions) (*Session, err
 	if opts.ProjectPath != "" {
 		cmd.Dir = opts.ProjectPath
 	}
-	cmd.Env = os.Environ()
+	cmd.Env = MergeProcessEnv(os.Environ(), opts.Env)
 	return NewSession("pi", opts, cmd)
 }
 

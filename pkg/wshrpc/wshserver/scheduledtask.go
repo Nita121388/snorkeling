@@ -67,6 +67,10 @@ func InitScheduledTasks() {
 	scheduler.CanonicalizeModelArg = func(profile agentcatalog.ProfileInfo, model string) string {
 		return canonicalizeModelArg(profile, model)
 	}
+	// Inject a short-lived least-privilege scoped wsh token (observe+data) into
+	// one-shot headless runs so scheduled tasks can call `wsh hub`/`wsh data`.
+	scheduler.HeadlessEnvProvider = buildHeadlessWshEnv
+	ensureAgentRunEventBridge()
 	schedScheduler = scheduler.NewInProcessScheduler(schedRunner)
 	_ = schedScheduler.Start()
 	// Load persisted tasks and add them to scheduler

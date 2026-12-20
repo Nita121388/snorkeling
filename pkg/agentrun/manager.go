@@ -71,6 +71,7 @@ type agentRun struct {
 	session   *chat.Session
 	unsub     func()
 	logWriter *runLogWriter
+	cleanupFn func()
 
 	timeoutTimer *time.Timer
 	turnTimeout  time.Duration
@@ -86,6 +87,7 @@ type Manager struct {
 	runs          map[string]*agentRun
 	order         []string // runIds in creation order (eviction scans front first)
 	onStateChange func(RunSnapshot)
+	envProvider   func(StartRequest) ([]string, func())
 }
 
 var (
@@ -129,7 +131,16 @@ func NewManager(cfg ManagerConfig) *Manager {
 		cfg:           cfg,
 		runs:          map[string]*agentRun{},
 		onStateChange: cfg.OnStateChange,
+		envProvider:   cfg.EnvProvider,
 	}
+}
+
+// SetEnvProvider installs a per-run environment hook (used by wshserver to
+// inject least-privilege scoped wsh token files into headless subprocesses).
+func (m *Manager) SetEnvProvider(fn func(StartRequest) ([]string, func())) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.envProvider = fn
 }
 
 // SetOnStateChange replaces the state-change observer (tests and Pack 3
@@ -211,6 +222,22 @@ func (m *Manager) Start(ctx context.Context, req StartRequest) (RunSnapshot, err
 	if err != nil {
 		return RunSnapshot{}, err
 	}
+	m.mu.Lock()
+	envProv := m.envProvider
+	m.mu.Unlock()
+	var extraEnv []string
+	var cleanupFn func()
+	if envProv != nil {
+		extraEnv, cleanupFn = envProv(req)
+	}
+	releaseCleanup := func() {
+		if cleanupFn != nil {
+			fn := cleanupFn
+			cleanupFn = nil
+			fn()
+		}
+	}
+
 	opts := chat.StartOptions{
 		SessionID:    req.SessionID,
 		ProjectPath:  projectPath,
@@ -218,9 +245,11 @@ func (m *Manager) Start(ctx context.Context, req StartRequest) (RunSnapshot, err
 		Model:        req.Model,
 		SessionDir:   sessionDir,
 		NoExtensions: req.NoExtensions,
+		Env:          extraEnv,
 	}
 	session, _, sessionKey, err := m.cfg.ChatManager.Ensure(ctx, provider, opts)
 	if err != nil {
+		releaseCleanup()
 		return RunSnapshot{}, err
 	}
 
@@ -261,6 +290,7 @@ func (m *Manager) Start(ctx context.Context, req StartRequest) (RunSnapshot, err
 	runId := newRunId()
 	writer, err := newRunLogWriter(m.cfg.LogDir, runId)
 	if err != nil {
+		releaseCleanup()
 		return RunSnapshot{}, err
 	}
 	nowMS := m.now().UnixMilli()
@@ -282,6 +312,7 @@ func (m *Manager) Start(ctx context.Context, req StartRequest) (RunSnapshot, err
 		turnTimeout: m.cfg.DefaultTimeout,
 		session:     session,
 		logWriter:   writer,
+		cleanupFn:   cleanupFn,
 		LogPath:     writer.Path(),
 	}
 	if req.Timeout > 0 {
@@ -705,6 +736,8 @@ func (m *Manager) Close(runId string) (RunSnapshot, error) {
 	unsub := run.unsub
 	run.unsub = nil
 	writer := run.logWriter
+	cleanupFn := run.cleanupFn
+	run.cleanupFn = nil
 	sess := run.session
 	mgrKey := run.mgrKey
 	if run.EndedAt == 0 {
@@ -732,6 +765,9 @@ func (m *Manager) Close(runId string) (RunSnapshot, error) {
 	}
 	if sess != nil {
 		_ = sess.Close()
+	}
+	if cleanupFn != nil {
+		cleanupFn()
 	}
 	return snap, nil
 }

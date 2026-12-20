@@ -72,7 +72,7 @@ func (a *antigravityAdapter) Start(ctx context.Context, opts StartOptions) (*Ses
 	if opts.ProjectPath != "" {
 		cmd.Dir = opts.ProjectPath
 	}
-	cmd.Env = os.Environ()
+	cmd.Env = MergeProcessEnv(os.Environ(), opts.Env)
 	return newStreamCmdSession(SourceAntigravity, opts, cmd, &agyDialect{})
 }
 

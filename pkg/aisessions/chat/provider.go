@@ -3,7 +3,11 @@
 
 package chat
 
-import "context"
+import (
+	"context"
+	"runtime"
+	"strings"
+)
 
 // SourcePi is the chat-layer source identifier for the pi agent (matches
 // aisessions.SessionSummary.Source values so the two layers key on the same
@@ -42,7 +46,43 @@ type StartOptions struct {
 	FilePath     string // session file path (diagnostics only; never written)
 	Provider     string // model provider (e.g. "openai"); optional
 	Model        string // model id (e.g. "deepseek-v4-pro"); optional
-	SessionDir   string // override the agent session storage dir; optional
-	NoExtensions bool   // suppress extension loading (skips noisy extension UI events)
+	SessionDir   string   // override the agent session storage dir; optional
+	NoExtensions bool     // suppress extension loading (skips noisy extension UI events)
+	Env          []string // optional KEY=VALUE entries merged over os.Environ()
 	Extra        map[string]any
+}
+
+// MergeProcessEnv merges extra KEY=VALUE pairs onto base without mutating base,
+// replacing any existing key (case-insensitively on Windows).
+func MergeProcessEnv(base, extra []string) []string {
+	if len(extra) == 0 {
+		return base
+	}
+	out := append([]string(nil), base...)
+	normKey := func(k string) string {
+		if runtime.GOOS == "windows" {
+			return strings.ToUpper(k)
+		}
+		return k
+	}
+	index := make(map[string]int, len(out))
+	for i, kv := range out {
+		if k, _, ok := strings.Cut(kv, "="); ok {
+			index[normKey(k)] = i
+		}
+	}
+	for _, kv := range extra {
+		k, _, ok := strings.Cut(kv, "=")
+		if !ok || strings.TrimSpace(k) == "" {
+			continue
+		}
+		nk := normKey(k)
+		if pos, exists := index[nk]; exists {
+			out[pos] = kv
+		} else {
+			index[nk] = len(out)
+			out = append(out, kv)
+		}
+	}
+	return out
 }

@@ -188,6 +188,10 @@ type ManagerConfig struct {
 	AbortGrace time.Duration
 	// NowFn is the clock (deterministic tests).
 	NowFn func() time.Time
+	// EnvProvider optionally mints per-run subprocess environment variables
+	// (such as a short-lived scoped SNORKELING_AGENT_TOKEN_FILE) plus a cleanup
+	// callback invoked on Close() or Start failure.
+	EnvProvider func(req StartRequest) (env []string, cleanup func())
 }
 
 // defaultLogDir is the production run-log directory. It derives from

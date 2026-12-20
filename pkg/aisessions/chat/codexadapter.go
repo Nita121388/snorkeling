@@ -101,7 +101,7 @@ func codexSpawnTurn(s *Session, opts StartOptions, currentThread func() string) 
 		if opts.ProjectPath != "" {
 			cmd.Dir = opts.ProjectPath
 		}
-		cmd.Env = os.Environ()
+		cmd.Env = MergeProcessEnv(os.Environ(), opts.Env)
 		stdout, err := cmd.StdoutPipe()
 		if err != nil {
 			return nil, err
