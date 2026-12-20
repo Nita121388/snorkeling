@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 )
 
 var (
@@ -32,7 +33,12 @@ type ProjectSourceConfig struct {
 // copying or migrating its contents. Queries scan the file directly and
 // writebacks perform hash-checked single-line in-place updates.
 type ProjectMarkdownAdapter struct {
-	cfg ProjectSourceConfig
+	cfg           ProjectSourceConfig
+	cacheMu       sync.Mutex
+	cachedModNano int64
+	cachedSize    int64
+	cachedRecords []Record
+	cacheValid    bool
 }
 
 // NewProjectMarkdownAdapter creates a federated adapter for a project INBOX file.
@@ -62,19 +68,63 @@ func (a *ProjectMarkdownAdapter) Spec() SourceSpec {
 	}
 }
 
+func (a *ProjectMarkdownAdapter) invalidateCache() {
+	a.cacheMu.Lock()
+	a.cacheValid = false
+	a.cachedRecords = nil
+	a.cacheMu.Unlock()
+}
+
+func cloneRecords(src []Record) []Record {
+	if len(src) == 0 {
+		return nil
+	}
+	out := make([]Record, len(src))
+	for i, r := range src {
+		if len(r.Tags) > 0 {
+			r.Tags = append([]string(nil), r.Tags...)
+		}
+		if len(r.Actions) > 0 {
+			r.Actions = append([]ActionDef(nil), r.Actions...)
+		}
+		out[i] = r
+	}
+	return out
+}
+
 func (a *ProjectMarkdownAdapter) List(ctx context.Context) ([]Record, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	raw, err := os.ReadFile(a.cfg.Path)
+	fi, err := os.Stat(a.cfg.Path)
 	if err != nil {
 		if os.IsNotExist(err) {
+			a.invalidateCache()
 			return nil, nil // graceful degrade when mounted path doesn't exist yet
 		}
 		return nil, err
 	}
+	modNano := fi.ModTime().UnixNano()
+	size := fi.Size()
+
+	a.cacheMu.Lock()
+	if a.cacheValid && a.cachedModNano == modNano && a.cachedSize == size {
+		cached := cloneRecords(a.cachedRecords)
+		a.cacheMu.Unlock()
+		return cached, nil
+	}
+	a.cacheMu.Unlock()
+
+	raw, err := os.ReadFile(a.cfg.Path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			a.invalidateCache()
+			return nil, nil
+		}
+		return nil, err
+	}
 	lines, _ := splitLines(string(raw))
-	var out []Record
+	out := make([]Record, 0, len(lines)/2+1)
 	for idx, line := range lines {
 		rec, ok := parseProjectInboxLine(a.cfg, idx+1, line)
 		if !ok {
@@ -83,6 +133,13 @@ func (a *ProjectMarkdownAdapter) List(ctx context.Context) ([]Record, error) {
 		rec.Actions = ActionsFor(rec)
 		out = append(out, rec)
 	}
+
+	a.cacheMu.Lock()
+	a.cachedModNano = modNano
+	a.cachedSize = size
+	a.cachedRecords = cloneRecords(out)
+	a.cacheValid = true
+	a.cacheMu.Unlock()
 	return out, nil
 }
 
@@ -127,6 +184,7 @@ func (a *ProjectMarkdownAdapter) Apply(ctx context.Context, rec Record, req Appl
 	if err := writeFileAtomic(a.cfg.Path, []byte(updated)); err != nil {
 		return nil, err
 	}
+	a.invalidateCache()
 	return res, nil
 }
 

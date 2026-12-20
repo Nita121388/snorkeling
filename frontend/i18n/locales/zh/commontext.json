@@ -53,7 +53,11 @@
     "deleteThis": "删除这条文本",
     "usedTimes": "使用 {{count}} 次",
     "updatedTitle": "更新于 {{time}}",
-    "updatedAria": "更新于 {{time}}"
+    "updatedAria": "更新于 {{time}}",
+    "pendingReview": "待批准",
+    "pendingReviewTitle": "由 Agent 创建，批准后正式生效并参与同步",
+    "approvePending": "批准",
+    "rejectPending": "拒绝"
   },
   "meta": {
     "creatorAll": "全部创建者",
@@ -107,7 +111,11 @@
     "pastedImage": "已粘贴图片",
     "pastedImages": "已粘贴 {{count}} 张图片",
     "inserted": "已插入",
-    "copiedNoTarget": "已复制（无插入目标）"
+    "copiedNoTarget": "已复制（无插入目标）",
+    "approved": "已批准",
+    "approveFailed": "批准失败：{{error}}",
+    "rejected": "已拒绝",
+    "rejectFailed": "拒绝失败：{{error}}"
   },
   "send": {
     "nothingToSend": "没有可发送的内容",

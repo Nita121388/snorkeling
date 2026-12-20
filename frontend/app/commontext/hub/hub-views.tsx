@@ -85,6 +85,13 @@ export function HubWorkspace({
     const [selectedRecordId, setSelectedRecordId] = React.useState("");
     const [statusBanner, setStatusBanner] = React.useState<{ text: string; kind: "ok" | "err" } | null>(null);
     const [diffPreview, setDiffPreview] = React.useState<HubWritebackDiff | null>(null);
+    const [mountOpen, setMountOpen] = React.useState(false);
+    const [mountId, setMountId] = React.useState("");
+    const [mountName, setMountName] = React.useState("");
+    const [mountProject, setMountProject] = React.useState("");
+    const [mountPath, setMountPath] = React.useState("");
+    const [mountReason, setMountReason] = React.useState("");
+    const [mountSubmitting, setMountSubmitting] = React.useState(false);
 
     const refresh = React.useCallback(async () => {
         setLoading(true);
@@ -179,6 +186,48 @@ export function HubWorkspace({
         }
     }, [handleAct, pendingCards]);
 
+    const handleSubmitMountProposal = React.useCallback(
+        async (e: React.FormEvent) => {
+            e.preventDefault();
+            const id = mountId.trim();
+            const path = mountPath.trim();
+            if (!id || !path || mountSubmitting) {
+                return;
+            }
+            setMountSubmitting(true);
+            try {
+                await client.proposeMount({
+                    id,
+                    name: mountName.trim() || id,
+                    kind: "project-inbox",
+                    project: mountProject.trim() || id,
+                    path,
+                    reason: mountReason.trim() || "通过 Hub 数据源面板提交挂载",
+                    actor: "human",
+                });
+                setStatusBanner({
+                    text: `已提交挂载提案「${id}」，请在审批牌桌或审批列表确认后写入 hub:sources`,
+                    kind: "ok",
+                });
+                setMountId("");
+                setMountName("");
+                setMountProject("");
+                setMountPath("");
+                setMountReason("");
+                setMountOpen(false);
+                await refresh();
+            } catch (err) {
+                setStatusBanner({
+                    text: err instanceof Error ? err.message : String(err),
+                    kind: "err",
+                });
+            } finally {
+                setMountSubmitting(false);
+            }
+        },
+        [client, mountId, mountName, mountPath, mountProject, mountReason, mountSubmitting, refresh]
+    );
+
     if (view === "deck") {
         return (
             <div className="flex min-h-0 flex-1 flex-col">
@@ -268,9 +317,75 @@ export function HubWorkspace({
 
             {view === "sources" ? (
                 <div className="min-h-0 flex-1 overflow-y-auto p-3">
-                    <div className="mb-2 text-[11px] text-secondary">
-                        外部项目文件留在各自仓库，Hub 仅做实时索引并在确认后执行行 Hash 校验原地回写。可在 `settings.json` 配置 `"hub:sources"`。
+                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                        <div className="text-[11px] text-secondary">
+                            外部项目文件留在各自仓库，Hub 仅做实时索引并在确认后执行行 Hash 校验原地回写。可在 `settings.json` 配置 `"hub:sources"`。
+                        </div>
+                        <button
+                            type="button"
+                            onClick={() => setMountOpen((v) => !v)}
+                            className="cursor-pointer rounded border border-accent/40 bg-accentbg px-2.5 py-1 text-[11px] text-accent hover:bg-hoverbg"
+                        >
+                            {mountOpen ? "收起挂载表单" : "➕ 提议挂载外部项目 INBOX"}
+                        </button>
                     </div>
+                    {mountOpen && (
+                        <form
+                            onSubmit={(e) => fireAndForget(() => handleSubmitMountProposal(e))}
+                            data-testid="hub-propose-mount-form"
+                            className="mb-3 grid grid-cols-1 gap-2 rounded-lg border border-accent/30 bg-surface-soft p-3 md:grid-cols-2"
+                        >
+                            <input
+                                type="text"
+                                required
+                                placeholder="源 ID（如 proj-snorkeling）"
+                                value={mountId}
+                                onChange={(e) => setMountId(e.target.value)}
+                                className="rounded border border-border bg-surface px-2 py-1 text-xs text-primary outline-none focus:border-accent"
+                            />
+                            <input
+                                type="text"
+                                placeholder="项目名称（如 snorkeling）"
+                                value={mountProject}
+                                onChange={(e) => setMountProject(e.target.value)}
+                                className="rounded border border-border bg-surface px-2 py-1 text-xs text-primary outline-none focus:border-accent"
+                            />
+                            <input
+                                type="text"
+                                required
+                                placeholder="外部 INBOX.md 路径（如 E:/code/proj/INBOX.md）"
+                                value={mountPath}
+                                onChange={(e) => setMountPath(e.target.value)}
+                                className="rounded border border-border bg-surface px-2 py-1 text-xs text-primary outline-none focus:border-accent md:col-span-2"
+                            />
+                            <input
+                                type="text"
+                                placeholder="展示名称（可选）"
+                                value={mountName}
+                                onChange={(e) => setMountName(e.target.value)}
+                                className="rounded border border-border bg-surface px-2 py-1 text-xs text-primary outline-none focus:border-accent"
+                            />
+                            <input
+                                type="text"
+                                placeholder="挂载说明（可选）"
+                                value={mountReason}
+                                onChange={(e) => setMountReason(e.target.value)}
+                                className="rounded border border-border bg-surface px-2 py-1 text-xs text-primary outline-none focus:border-accent"
+                            />
+                            <div className="flex items-center justify-end gap-2 md:col-span-2">
+                                <span className="mr-auto text-[10px] text-muted">
+                                    遵循先审后挂：提交后生成 schema_mount 待批卡，批准后写入 hub:sources
+                                </span>
+                                <button
+                                    type="submit"
+                                    disabled={mountSubmitting || !mountId.trim() || !mountPath.trim()}
+                                    className="cursor-pointer rounded bg-action px-3 py-1 text-xs text-actiontext hover:bg-actionhover disabled:opacity-40"
+                                >
+                                    {mountSubmitting ? "提交中…" : "提交挂载提案"}
+                                </button>
+                            </div>
+                        </form>
+                    )}
                     <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
                         {sources.map((src) => (
                             <div
@@ -402,7 +517,7 @@ export function HubWorkspace({
                                 <div>
                                     <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
                                         <span className="rounded bg-accentbg px-1.5 py-0.5 text-accent">
-                                            {selectedRec.type}
+                                            {selectedRec.type === "schema_mount" ? "🔌 扩展挂载" : selectedRec.type}
                                         </span>
                                         <span className="rounded border border-border px-1.5 py-0.5 text-secondary">
                                             {selectedRec.status}

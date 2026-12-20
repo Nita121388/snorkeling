@@ -43,40 +43,99 @@ func DefaultAuditPath() string {
 }
 
 // Sources returns every mounted source spec along with its current record count.
+// Scans adapters in parallel while preserving registration order.
 func (m *Manager) Sources(ctx context.Context) ([]SourceSpec, error) {
-	specs := make([]SourceSpec, 0, len(m.adapters))
-	for _, ad := range m.adapters {
-		spec := ad.Spec()
-		recs, err := ad.List(ctx)
-		if err == nil {
+	n := len(m.adapters)
+	if n == 0 {
+		return nil, nil
+	}
+	specs := make([]SourceSpec, n)
+	if n == 1 {
+		spec := m.adapters[0].Spec()
+		if recs, err := m.adapters[0].List(ctx); err == nil {
 			spec.Count = len(recs)
 		}
-		specs = append(specs, spec)
+		specs[0] = spec
+		return specs, nil
 	}
+	var wg sync.WaitGroup
+	wg.Add(n)
+	for i, ad := range m.adapters {
+		go func(idx int, adapter SourceAdapter) {
+			defer wg.Done()
+			spec := adapter.Spec()
+			if recs, err := adapter.List(ctx); err == nil {
+				spec.Count = len(recs)
+			}
+			specs[idx] = spec
+		}(i, ad)
+	}
+	wg.Wait()
 	return specs, nil
 }
 
-// List aggregates records from matching adapters and applies the filter.
+// List aggregates records from matching adapters in parallel (preserving
+// deterministic adapter order) and applies the filter.
 func (m *Manager) List(ctx context.Context, filter ListFilter) ([]Record, error) {
-	var out []Record
 	q := strings.ToLower(strings.TrimSpace(filter.Query))
+	matched := make([]SourceAdapter, 0, len(m.adapters))
 	for _, ad := range m.adapters {
 		if filter.SourceID != "" && ad.Spec().ID != filter.SourceID {
 			continue
 		}
-		recs, err := ad.List(ctx)
-		if err != nil {
-			return nil, fmt.Errorf("listing source %s: %w", ad.Spec().ID, err)
+		matched = append(matched, ad)
+	}
+	if len(matched) == 0 {
+		return nil, nil
+	}
+	if len(matched) == 1 {
+		return listAndFilterAdapter(ctx, matched[0], filter, q)
+	}
+
+	type slotResult struct {
+		recs []Record
+		err  error
+	}
+	results := make([]slotResult, len(matched))
+	var wg sync.WaitGroup
+	wg.Add(len(matched))
+	for i, ad := range matched {
+		go func(idx int, adapter SourceAdapter) {
+			defer wg.Done()
+			recs, err := listAndFilterAdapter(ctx, adapter, filter, q)
+			results[idx] = slotResult{recs: recs, err: err}
+		}(i, ad)
+	}
+	wg.Wait()
+
+	total := 0
+	for _, r := range results {
+		if r.err != nil {
+			return nil, r.err
 		}
-		for _, r := range recs {
-			if len(r.Actions) == 0 {
-				r.Actions = ActionsFor(r)
-			}
-			if !matchesFilter(r, filter, q) {
-				continue
-			}
-			out = append(out, r)
+		total += len(r.recs)
+	}
+	out := make([]Record, 0, total)
+	for _, r := range results {
+		out = append(out, r.recs...)
+	}
+	return out, nil
+}
+
+func listAndFilterAdapter(ctx context.Context, ad SourceAdapter, filter ListFilter, q string) ([]Record, error) {
+	recs, err := ad.List(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("listing source %s: %w", ad.Spec().ID, err)
+	}
+	out := make([]Record, 0, len(recs))
+	for _, r := range recs {
+		if len(r.Actions) == 0 {
+			r.Actions = ActionsFor(r)
 		}
+		if !matchesFilter(r, filter, q) {
+			continue
+		}
+		out = append(out, r)
 	}
 	return out, nil
 }

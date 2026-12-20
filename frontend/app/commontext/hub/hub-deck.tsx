@@ -259,7 +259,7 @@ export function HubDeck({
                                                         {card.project || card.sourceId}
                                                     </span>
                                                     <span className="rounded bg-accentbg px-1.5 py-0.5 text-accent">
-                                                        {card.type}
+                                                        {card.type === "schema_mount" ? "🔌 扩展挂载" : card.type}
                                                     </span>
                                                     {card.risk === "high" && (
                                                         <span className="rounded bg-error/15 px-1.5 py-0.5 font-medium text-error">

@@ -53,7 +53,11 @@
     "deleteThis": "Delete this text",
     "usedTimes": "Used {{count}} time(s)",
     "updatedTitle": "Updated {{time}}",
-    "updatedAria": "Updated {{time}}"
+    "updatedAria": "Updated {{time}}",
+    "pendingReview": "Pending review",
+    "pendingReviewTitle": "Created by an agent — approve before syncing",
+    "approvePending": "Approve",
+    "rejectPending": "Reject"
   },
   "meta": {
     "creatorAll": "All creators",
@@ -107,7 +111,11 @@
     "pastedImage": "Pasted image",
     "pastedImages": "Pasted {{count}} images",
     "inserted": "Inserted",
-    "copiedNoTarget": "Copied (no target)"
+    "copiedNoTarget": "Copied (no target)",
+    "approved": "Approved",
+    "approveFailed": "Approve failed: {{error}}",
+    "rejected": "Rejected",
+    "rejectFailed": "Reject failed: {{error}}"
   },
   "send": {
     "nothingToSend": "Nothing to send",

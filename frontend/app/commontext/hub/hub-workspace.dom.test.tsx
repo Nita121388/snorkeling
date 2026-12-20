@@ -146,6 +146,16 @@ function makeStubClient(): {
             after: "- [x] [GATE] Ship telemetry release gate",
         },
     }));
+    const proposeMountMock = vi.fn(async (req: HubProposeMountRequest): Promise<HubRecord> => ({
+        id: "hub-proposals:mount:" + req.id,
+        title: `挂载项目源：${req.name || req.id}`,
+        type: "schema_mount",
+        sourceId: "hub-proposals",
+        project: req.project,
+        status: "pending",
+        sourceUri: req.path,
+        rev: 1,
+    }));
     const approveCTMock = vi.fn(async () => undefined);
     const openBotMock = vi.fn();
 
@@ -153,13 +163,14 @@ function makeStubClient(): {
         listSources: vi.fn(async () => sources),
         listRecords: vi.fn(async () => records),
         applyAction: applyMock,
+        proposeMount: proposeMountMock,
         approveCommonText: approveCTMock,
         rejectCommonText: vi.fn(async () => undefined),
         listHeroes: vi.fn(async () => heroes),
         openHeroBot: openBotMock,
     };
 
-    return { client, applyMock, approveCTMock, openBotMock };
+    return { client, applyMock, proposeMountMock, approveCTMock, openBotMock };
 }
 
 describe("HubWorkspace", () => {
@@ -241,8 +252,8 @@ describe("HubWorkspace", () => {
         expect(applyMock).not.toHaveBeenCalled();
     });
 
-    it("renders Federated Sources view showing external ownership without taking over files", async () => {
-        const { client } = makeStubClient();
+    it("renders Federated Sources view and submits a schema_mount proposal cleanly", async () => {
+        const { client, proposeMountMock } = makeStubClient();
 
         await act(async () => {
             root.render(<HubWorkspace view="sources" client={client} />);
@@ -252,5 +263,42 @@ describe("HubWorkspace", () => {
         expect(container.textContent).toContain("Snorkeling INBOX");
         expect(container.textContent).toContain("外部文件·不接管");
         expect(container.textContent).toContain("E:/code/snorkeling/INBOX.md");
+
+        const openFormBtn = Array.from(container.querySelectorAll("button")).find((b) =>
+            b.textContent?.includes("提议挂载")
+        );
+        expect(openFormBtn).toBeDefined();
+        act(() => {
+            openFormBtn.click();
+        });
+
+        const inputs = Array.from(container.querySelectorAll<HTMLInputElement>("form input"));
+        expect(inputs.length).toBeGreaterThanOrEqual(3);
+        const setVal = (el: HTMLInputElement, val: string) => {
+            const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")?.set;
+            setter?.call(el, val);
+            el.dispatchEvent(new Event("input", { bubbles: true }));
+        };
+        act(() => {
+            setVal(inputs[0], "proj-loop");
+            setVal(inputs[1], "loop");
+            setVal(inputs[2], "E:/code/snorkeling/loop/INBOX.md");
+        });
+
+        const submitBtn = container.querySelector<HTMLButtonElement>('button[type="submit"]');
+        expect(submitBtn).not.toBeNull();
+        await act(async () => {
+            submitBtn.click();
+            await flush();
+        });
+
+        expect(proposeMountMock).toHaveBeenCalledWith(
+            expect.objectContaining({
+                id: "proj-loop",
+                project: "loop",
+                path: "E:/code/snorkeling/loop/INBOX.md",
+            })
+        );
+        expect(container.textContent).toContain("已提交挂载提案");
     });
 });

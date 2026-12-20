@@ -34,6 +34,7 @@ export type HubClient = {
     listSources: () => Promise<HubSourceSpec[]>;
     listRecords: (req: HubListRequest) => Promise<HubRecord[]>;
     applyAction: (req: HubApplyRequest) => Promise<HubApplyResult>;
+    proposeMount: (req: HubProposeMountRequest) => Promise<HubRecord>;
     approveCommonText: (id: string) => Promise<void>;
     rejectCommonText: (id: string) => Promise<void>;
     listHeroes: () => Promise<HeroOverviewEntry[]>;
@@ -48,6 +49,10 @@ export const DefaultHubClient: HubClient = {
     applyAction: (req) =>
         TabRpcClient != null
             ? RpcApi.HubActCommand(TabRpcClient, req)
+            : Promise.reject(new Error("RPC client unavailable")),
+    proposeMount: (req) =>
+        TabRpcClient != null
+            ? RpcApi.HubProposeMountCommand(TabRpcClient, req)
             : Promise.reject(new Error("RPC client unavailable")),
     approveCommonText: async (id) => {
         await approveCommonTextItem(id);
@@ -94,6 +99,9 @@ export function primaryApproveActionKey(r: HubRecord): string {
     const primary = r.actions?.find((a) => a.primary && !a.danger);
     if (primary != null) {
         return primary.key;
+    }
+    if (r.type === "schema_mount") {
+        return "approve";
     }
     if (r.type === "gate" || r.type === "approval") {
         return "authorize";
