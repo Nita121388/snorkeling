@@ -72,6 +72,8 @@ func surfaceCommands() map[string]string {
 		"emojialiasget":               Observe,
 		"emojialiaslist":              Observe,
 		"scheduledtasklist":           Observe,
+		"hubsources":                  Observe,
+		"hublist":                     Observe,
 
 		// navigate: change what is on screen
 		"blockopen":   Navigate,
@@ -90,6 +92,7 @@ func surfaceCommands() map[string]string {
 		"emojialiaset":           Data,
 		"emojialiasremove":       Data,
 		"scheduledtaskcreate":    Data,
+		"hubact":                 Data,
 
 		// launch: start a process the user has to see
 		"agentlaunch":      Launch,

@@ -1,0 +1,191 @@
+//go:build !wshremote
+
+// Copyright 2026, Command Line Inc.
+// SPDX-License-Identifier: Apache-2.0
+
+package cmd
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/spf13/cobra"
+	"github.com/wavetermdev/waveterm/pkg/wshrpc"
+	"github.com/wavetermdev/waveterm/pkg/wshrpc/wshclient"
+)
+
+var (
+	hubJSON        bool
+	hubSource      string
+	hubProject     string
+	hubType        string
+	hubStatus      string
+	hubHero        string
+	hubPendingOnly bool
+	hubQuery       string
+
+	hubEditText string
+	hubHash     string
+	hubRev      int64
+	hubActor    string
+	hubYes      bool
+	hubDryRun   bool
+)
+
+var hubCmd = &cobra.Command{
+	Use:   "hub",
+	Short: "Query and act on federated Hub records (CommonText, Hero Memory, project INBOX.md)",
+	Long: `Federated data-driven Hub: project CommonText, Hero MEMORY/inbox, and
+external project Markdown files into unified records without moving or taking
+over the source files.
+
+Mutating actions (` + "`wsh hub act`" + `) default to dry-run preview; pass --yes to commit
+the in-place writeback.`,
+}
+
+var hubSourcesCmd = &cobra.Command{
+	Use:     "sources",
+	Short:   "List mounted federated Hub sources",
+	Args:    cobra.NoArgs,
+	PreRunE: preRunSetupRpcClient,
+	RunE:    hubSourcesRun,
+}
+
+var hubListCmd = &cobra.Command{
+	Use:     "list",
+	Short:   "Query Hub records across mounted sources",
+	Args:    cobra.NoArgs,
+	PreRunE: preRunSetupRpcClient,
+	RunE:    hubListRun,
+}
+
+var hubActCmd = &cobra.Command{
+	Use:     "act <recordId> <actionKey>",
+	Short:   "Preview or apply a writeback action on a Hub record (dry-run unless --yes)",
+	Args:    cobra.ExactArgs(2),
+	PreRunE: preRunSetupRpcClient,
+	RunE:    hubActRun,
+}
+
+func init() {
+	hubSourcesCmd.Flags().BoolVar(&hubJSON, "json", false, "output mounted sources as JSON")
+
+	hubListCmd.Flags().StringVar(&hubSource, "source", "", "filter by source id")
+	hubListCmd.Flags().StringVar(&hubProject, "project", "", "filter by project name")
+	hubListCmd.Flags().StringVar(&hubType, "type", "", "filter by record type (approval|task|inbox|note|memory|...) ")
+	hubListCmd.Flags().StringVar(&hubStatus, "status", "", "filter by status (pending|open|approved|rejected|done)")
+	hubListCmd.Flags().StringVar(&hubHero, "hero", "", "filter by bound hero id")
+	hubListCmd.Flags().BoolVar(&hubPendingOnly, "pending", false, "only return records pending human action/review")
+	hubListCmd.Flags().StringVar(&hubQuery, "query", "", "case-insensitive substring match against title/summary/tags")
+	hubListCmd.Flags().BoolVar(&hubJSON, "json", false, "output matching records as JSON")
+
+	hubActCmd.Flags().StringVar(&hubHero, "hero", "", "target hero id (e.g. for assign-hero actions)")
+	hubActCmd.Flags().StringVar(&hubEditText, "edit", "", "replacement text when action is edit")
+	hubActCmd.Flags().StringVar(&hubHash, "hash", "", "expected lineHash for optimistic lock")
+	hubActCmd.Flags().Int64Var(&hubRev, "rev", 0, "expected rev for optimistic lock")
+	hubActCmd.Flags().StringVar(&hubActor, "actor", "", "actor label recorded in audit log / stamp")
+	hubActCmd.Flags().BoolVar(&hubYes, "yes", false, "commit the writeback (default: dry-run preview)")
+	hubActCmd.Flags().BoolVar(&hubDryRun, "dry-run", false, "force dry-run preview even if --yes is set")
+	hubActCmd.Flags().BoolVar(&hubJSON, "json", false, "output apply result as JSON")
+
+	hubCmd.AddCommand(hubSourcesCmd)
+	hubCmd.AddCommand(hubListCmd)
+	hubCmd.AddCommand(hubActCmd)
+	rootCmd.AddCommand(hubCmd)
+}
+
+func buildHubListRequest() wshrpc.HubListRequest {
+	return wshrpc.HubListRequest{
+		SourceId:    strings.TrimSpace(hubSource),
+		Project:     strings.TrimSpace(hubProject),
+		Type:        strings.TrimSpace(hubType),
+		Status:      strings.TrimSpace(hubStatus),
+		HeroId:      strings.TrimSpace(hubHero),
+		PendingOnly: hubPendingOnly,
+		Query:       strings.TrimSpace(hubQuery),
+	}
+}
+
+func buildHubApplyRequest(recordId, actionKey string) (wshrpc.HubApplyRequest, error) {
+	rid := strings.TrimSpace(recordId)
+	act := strings.TrimSpace(actionKey)
+	if rid == "" || act == "" {
+		return wshrpc.HubApplyRequest{}, fmt.Errorf("recordId and actionKey are required")
+	}
+	return wshrpc.HubApplyRequest{
+		RecordId:     rid,
+		ActionKey:    act,
+		HeroId:       strings.TrimSpace(hubHero),
+		EditText:     hubEditText,
+		ExpectedHash: strings.TrimSpace(hubHash),
+		ExpectedRev:  hubRev,
+		Actor:        strings.TrimSpace(hubActor),
+		Confirm:      hubYes && !hubDryRun,
+	}, nil
+}
+
+func hubSourcesRun(cmd *cobra.Command, args []string) (rtnErr error) {
+	defer func() {
+		sendActivity("hub sources", rtnErr == nil)
+	}()
+	res, err := wshclient.HubSourcesCommand(RpcClient, &wshrpc.RpcOpts{Timeout: 30000})
+	if err != nil {
+		return err
+	}
+	if hubJSON {
+		return writeJSONResult(res)
+	}
+	for _, s := range res {
+		WriteStdout("%s\t%s\t%s\t%s\t%d\t%s\n", s.Id, s.Kind, s.Ownership, s.Name, s.Count, s.Path)
+	}
+	return nil
+}
+
+func hubListRun(cmd *cobra.Command, args []string) (rtnErr error) {
+	defer func() {
+		sendActivity("hub list", rtnErr == nil)
+	}()
+	req := buildHubListRequest()
+	res, err := wshclient.HubListCommand(RpcClient, req, &wshrpc.RpcOpts{Timeout: 30000})
+	if err != nil {
+		return err
+	}
+	if hubJSON {
+		return writeJSONResult(res)
+	}
+	for _, r := range res {
+		WriteStdout("%s\t%s\t%s\t%s\t%s\n", r.Id, r.SourceId, r.Type, r.Status, r.Title)
+	}
+	return nil
+}
+
+func hubActRun(cmd *cobra.Command, args []string) (rtnErr error) {
+	defer func() {
+		sendActivity("hub act", rtnErr == nil)
+	}()
+	req, err := buildHubApplyRequest(args[0], args[1])
+	if err != nil {
+		return err
+	}
+	res, err := wshclient.HubActCommand(RpcClient, req, &wshrpc.RpcOpts{Timeout: 30000})
+	if err != nil {
+		return err
+	}
+	if hubJSON {
+		return writeJSONResult(res)
+	}
+	mode := "applied"
+	if res.DryRun {
+		mode = "dry-run"
+	}
+	WriteStdout("%s\t%s\t%s\t%s\tchanged=%v\n", mode, res.RecordId, res.ActionKey, res.Status, res.Changed)
+	if res.Diff != nil {
+		if res.Diff.Before != "" {
+			WriteStdout("- %s\n", res.Diff.Before)
+		}
+		if res.Diff.After != "" {
+			WriteStdout("+ %s\n", res.Diff.After)
+		}
+	}
+	return nil
+}

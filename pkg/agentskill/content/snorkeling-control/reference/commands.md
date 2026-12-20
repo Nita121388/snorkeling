@@ -181,6 +181,18 @@ Flags: `<tabid|active>`, `--out <name>.png`, `--max-bytes <n>`, `--json`
 - The command is observe-scope, so outfile cannot leave the agent-shots directory.
 - A single-block tab shot is visually the same as that block's shot; use block shot when one block is all you need.
 
+### `wsh hub sources`
+
+List mounted federated Hub sources (CommonText, Hero Memory, project Markdown).
+
+Flags: `--json`
+
+### `wsh hub list`
+
+Query federated Hub records across all mounted sources.
+
+Flags: `--source <id>`, `--project <name>`, `--type <type>`, `--status <status>`, `--hero <id>`, `--pending`, `--query <text>`, `--json`
+
 
 ## Navigate
 
@@ -337,6 +349,14 @@ Flags: `<slug>`, `--yes`, `--json`
 
 - --yes is mandatory: approval is a human decision.
 - createdBy keeps the agent identity; approvedBy records the human.
+
+### `wsh hub act`
+
+Preview (dry-run) or execute a writeback action on a Hub record.
+
+Flags: `<recordId>`, `<actionKey>`, `--hero <id>`, `--edit <text>`, `--hash <sha>`, `--rev <n>`, `--actor <name>`, `--yes`, `--json`
+
+- Dry-run by default: pass --yes to write back to external files or Hero inbox.
 
 
 ## Inside the app only

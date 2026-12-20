@@ -159,6 +159,12 @@ var commandScopes = map[string]string{
 	"sessionwatchrenew":  Observe,
 
 	"sessionmark": Data,
+
+	// Federated Hub: listing sources/records is observe; applying an action
+	// writes back to an external file or hero inbox, so it requires data.
+	"hubsources": Observe,
+	"hublist":    Observe,
+	"hubact":     Data,
 }
 
 // connectionCommands are transport plumbing, not capabilities: they carry no

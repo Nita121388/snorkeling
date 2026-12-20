@@ -798,6 +798,24 @@ export class RpcApiType {
         return client.wshRpcCall("getwaveairatelimit", null, opts);
     }
 
+    // command "hubact" [call]
+    HubActCommand(client: WshClient, data: HubApplyRequest, opts?: RpcOpts): Promise<HubApplyResult> {
+        if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "hubact", data, opts);
+        return client.wshRpcCall("hubact", data, opts);
+    }
+
+    // command "hublist" [call]
+    HubListCommand(client: WshClient, data: HubListRequest, opts?: RpcOpts): Promise<HubRecord[]> {
+        if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "hublist", data, opts);
+        return client.wshRpcCall("hublist", data, opts);
+    }
+
+    // command "hubsources" [call]
+    HubSourcesCommand(client: WshClient, opts?: RpcOpts): Promise<HubSourceSpec[]> {
+        if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "hubsources", null, opts);
+        return client.wshRpcCall("hubsources", null, opts);
+    }
+
     // command "jobcmdexited" [call]
     JobCmdExitedCommand(client: WshClient, data: CommandJobCmdExitedData, opts?: RpcOpts): Promise<void> {
         if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "jobcmdexited", data, opts);

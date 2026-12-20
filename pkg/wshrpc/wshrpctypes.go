@@ -175,6 +175,10 @@ type WshRpcInterface interface {
 	AgentRunSendCommand(ctx context.Context, data AgentRunSendRequest) (*AgentRunSnapshot, error)
 	AgentRunAbortCommand(ctx context.Context, data AgentRunAbortRequest) (*AgentRunSnapshot, error)
 	AgentRunCloseCommand(ctx context.Context, data AgentRunCloseRequest) (*AgentRunSnapshot, error)
+	// Federated data-driven Hub (CommonText + Hero Memory + Project Markdown).
+	HubSourcesCommand(ctx context.Context) ([]HubSourceSpec, error)
+	HubListCommand(ctx context.Context, data HubListRequest) ([]HubRecord, error)
+	HubActCommand(ctx context.Context, data HubApplyRequest) (*HubApplyResult, error)
 	// SessionMarkCommand stars/unstars a session (view state, design D5).
 	SessionMarkCommand(ctx context.Context, data SessionMarkRequest) (*SessionMarkResult, error)
 	// agent dispatch queue (server-held delivery state; consumed by desktop UI,
@@ -3047,4 +3051,89 @@ type RemoteVcsStatRtnData struct {
 	Removed int    `json:"removed"`
 	Files   int    `json:"files"`
 	Error   string `json:"error,omitempty"`
+}
+
+// ---------------------------------------------------------------------------
+// Federated Hub (CommonText + Hero Memory + Project Markdown)
+// ---------------------------------------------------------------------------
+
+type HubSourceSpec struct {
+	Id        string `json:"id"`
+	Name      string `json:"name"`
+	Short     string `json:"short"`
+	Kind      string `json:"kind"`      // native | project-file | hero-file
+	Ownership string `json:"ownership"` // managed | external
+	Project   string `json:"project,omitempty"`
+	Path      string `json:"path"`
+	Parser    string `json:"parser"`
+	Writeback string `json:"writeback"`
+	Count     int    `json:"count,omitempty"`
+}
+
+type HubWritebackDiff struct {
+	File   string `json:"file"`
+	Before string `json:"before"`
+	After  string `json:"after"`
+}
+
+type HubActionDef struct {
+	Key          string `json:"key"`
+	Label        string `json:"label"`
+	Primary      bool   `json:"primary,omitempty"`
+	Danger       bool   `json:"danger,omitempty"`
+	NextStatus   string `json:"nextStatus,omitempty"`
+	TriggersHero bool   `json:"triggersHero,omitempty"`
+}
+
+type HubRecord struct {
+	Id            string            `json:"id"`
+	Title         string            `json:"title"`
+	Type          string            `json:"type"`
+	SourceId      string            `json:"sourceId"`
+	Project       string            `json:"project,omitempty"`
+	HeroId        string            `json:"heroId,omitempty"`
+	Status        string            `json:"status"`
+	Risk          string            `json:"risk,omitempty"`
+	PendingReview bool              `json:"pendingReview,omitempty"`
+	SourceUri     string            `json:"sourceUri"`
+	LineHash      string            `json:"lineHash,omitempty"`
+	Rev           int64             `json:"rev"`
+	Summary       string            `json:"summary,omitempty"`
+	Body          string            `json:"body,omitempty"`
+	Diff          *HubWritebackDiff `json:"diff,omitempty"`
+	Tags          []string          `json:"tags,omitempty"`
+	UpdatedAt     string            `json:"updatedAt,omitempty"`
+	Actions       []HubActionDef    `json:"actions,omitempty"`
+}
+
+type HubListRequest struct {
+	SourceId    string `json:"sourceId,omitempty"`
+	Project     string `json:"project,omitempty"`
+	Type        string `json:"type,omitempty"`
+	Status      string `json:"status,omitempty"`
+	HeroId      string `json:"heroId,omitempty"`
+	PendingOnly bool   `json:"pendingOnly,omitempty"`
+	Query       string `json:"query,omitempty"`
+}
+
+type HubApplyRequest struct {
+	RecordId     string `json:"recordId"`
+	ActionKey    string `json:"actionKey"`
+	HeroId       string `json:"heroId,omitempty"`
+	EditText     string `json:"editText,omitempty"`
+	ExpectedHash string `json:"expectedHash,omitempty"`
+	ExpectedRev  int64  `json:"expectedRev,omitempty"`
+	Actor        string `json:"actor,omitempty"`
+	Confirm      bool   `json:"confirm,omitempty"`
+}
+
+type HubApplyResult struct {
+	RecordId  string            `json:"recordId"`
+	SourceId  string            `json:"sourceId"`
+	ActionKey string            `json:"actionKey"`
+	DryRun    bool              `json:"dryRun"`
+	Changed   bool              `json:"changed"`
+	Status    string            `json:"status"`
+	SourceUri string            `json:"sourceUri"`
+	Diff      *HubWritebackDiff `json:"diff,omitempty"`
 }

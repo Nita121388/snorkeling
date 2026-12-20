@@ -1,0 +1,119 @@
+// Copyright 2026, Command Line Inc.
+// SPDX-License-Identifier: Apache-2.0
+
+package wshserver
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/wavetermdev/waveterm/pkg/hub"
+	"github.com/wavetermdev/waveterm/pkg/wshrpc"
+)
+
+type stubCommonTextStore struct {
+	cards []hub.CommonTextCard
+}
+
+func (s *stubCommonTextStore) ListCards(_ context.Context) ([]hub.CommonTextCard, error) {
+	return append([]hub.CommonTextCard(nil), s.cards...), nil
+}
+
+func (s *stubCommonTextStore) ApprovePending(_ context.Context, _ string) error {
+	return (&commonTextStoreBridge{}).ApprovePending(context.Background(), "")
+}
+
+func (s *stubCommonTextStore) RejectPending(_ context.Context, _ string) error {
+	return (&commonTextStoreBridge{}).RejectPending(context.Background(), "")
+}
+
+func TestWshServerHubRPCFlow(t *testing.T) {
+	tmp := t.TempDir()
+	inboxPath := filepath.Join(tmp, "INBOX.md")
+	initial := "# Project Inbox\n\n- [ ] [GATE] Build federated hub CLI\n"
+	if err := os.WriteFile(inboxPath, []byte(initial), 0644); err != nil {
+		t.Fatal(err)
+	}
+	auditPath := filepath.Join(tmp, "audit.jsonl")
+
+	mgr := hub.NewManager(
+		auditPath,
+		hub.NewCommonTextBridge(&stubCommonTextStore{
+			cards: []hub.CommonTextCard{
+				{ID: "card-1", Title: "Prompt A", Text: "Use strict checks", PendingReview: false},
+			},
+		}),
+		hub.NewProjectMarkdownAdapter(hub.ProjectSourceConfig{
+			ID:      "proj-snorkeling",
+			Name:    "Snorkeling",
+			Project: "snorkeling",
+			Path:    inboxPath,
+		}),
+	)
+
+	origFn := hubManagerFn
+	hubManagerFn = func() (*hub.Manager, error) { return mgr, nil }
+	t.Cleanup(func() { hubManagerFn = origFn })
+
+	ws := &WshServer{}
+	ctx := context.Background()
+
+	sources, err := ws.HubSourcesCommand(ctx)
+	if err != nil {
+		t.Fatalf("HubSourcesCommand failed: %v", err)
+	}
+	if len(sources) != 2 {
+		t.Fatalf("expected 2 sources, got %d", len(sources))
+	}
+
+	recs, err := ws.HubListCommand(ctx, wshrpc.HubListRequest{PendingOnly: true})
+	if err != nil {
+		t.Fatalf("HubListCommand failed: %v", err)
+	}
+	if len(recs) != 1 || recs[0].SourceId != "proj-snorkeling" {
+		t.Fatalf("unexpected pending records: %+v", recs)
+	}
+
+	// Default dry-run must leave file intact.
+	dryRes, err := ws.HubActCommand(ctx, wshrpc.HubApplyRequest{
+		RecordId:  recs[0].Id,
+		ActionKey: "authorize",
+	})
+	if err != nil {
+		t.Fatalf("dry-run HubActCommand failed: %v", err)
+	}
+	if !dryRes.DryRun || dryRes.Diff == nil {
+		t.Fatalf("expected dryRun=true with preview diff, got %+v", dryRes)
+	}
+	afterDry, _ := os.ReadFile(inboxPath)
+	if string(afterDry) != initial {
+		t.Fatalf("dry-run mutated file: %q", string(afterDry))
+	}
+
+	// Confirmed writeback mutates external file in place.
+	applyRes, err := ws.HubActCommand(ctx, wshrpc.HubApplyRequest{
+		RecordId:     recs[0].Id,
+		ActionKey:    "authorize",
+		ExpectedHash: recs[0].LineHash,
+		Actor:        "tester",
+		Confirm:      true,
+	})
+	if err != nil {
+		t.Fatalf("confirmed HubActCommand failed: %v", err)
+	}
+	if applyRes.DryRun || !applyRes.Changed || applyRes.Status != hub.StatusDone {
+		t.Fatalf("unexpected apply result: %+v", applyRes)
+	}
+	afterApply, _ := os.ReadFile(inboxPath)
+	if !strings.Contains(string(afterApply), "- [x] [GATE] Build federated hub CLI") {
+		t.Fatalf("expected in-place writeback in %q", string(afterApply))
+	}
+
+	// Usage error check.
+	if _, err := ws.HubActCommand(ctx, wshrpc.HubApplyRequest{}); err == nil {
+		t.Fatal("expected usage error when recordId is missing")
+	}
+}

@@ -423,6 +423,27 @@ func Commands() []Command {
 			},
 		},
 		{
+			Cmd:     "hub sources",
+			Scope:   "observe",
+			Summary: "List mounted federated Hub sources (CommonText, Hero Memory, project Markdown).",
+			Flags:   []string{"--json"},
+		},
+		{
+			Cmd:     "hub list",
+			Scope:   "observe",
+			Summary: "Query federated Hub records across all mounted sources.",
+			Flags:   []string{"--source <id>", "--project <name>", "--type <type>", "--status <status>", "--hero <id>", "--pending", "--query <text>", "--json"},
+		},
+		{
+			Cmd:     "hub act",
+			Scope:   "data",
+			Summary: "Preview (dry-run) or execute a writeback action on a Hub record.",
+			Flags:   []string{"<recordId>", "<actionKey>", "--hero <id>", "--edit <text>", "--hash <sha>", "--rev <n>", "--actor <name>", "--yes", "--json"},
+			Notes: []string{
+				"Dry-run by default: pass --yes to write back to external files or Hero inbox.",
+			},
+		},
+		{
 			Cmd:     "auth grant",
 			Scope:   "in-app only",
 			Summary: "Mint a short-lived scoped token for a process outside the app.",

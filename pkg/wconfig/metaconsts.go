@@ -18,6 +18,7 @@ const (
 	ConfigKey_AppDisableCtrlShiftDisplay     = "app:disablectrlshiftdisplay"
 	ConfigKey_AppFocusFollowsCursor          = "app:focusfollowscursor"
 	ConfigKey_AppTabBar                      = "app:tabbar"
+	ConfigKey_AppDataDir                     = "app:datadir"
 
 	ConfigKey_TabAgentStatusMode             = "tab:agent-status-mode"
 	ConfigKey_TabWidth                       = "tab:width"
@@ -49,6 +50,9 @@ const (
 	ConfigKey_HeroDormantDays                = "hero:dormantdays"
 	ConfigKey_HeroSoftLimitMb                = "hero:softlimitmb"
 	ConfigKey_HeroSoftLimitAction            = "hero:softlimitaction"
+
+	ConfigKey_HubClear                       = "hub:*"
+	ConfigKey_HubSources                     = "hub:sources"
 
 	ConfigKey_AgentClear                     = "agent:*"
 	ConfigKey_AgentDefaultProfile            = "agent:defaultprofile"

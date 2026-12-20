@@ -279,6 +279,9 @@
         "deletedat": {
           "type": "number"
         },
+        "pendingreview": {
+          "type": "boolean"
+        },
         "syncedrev": {
           "type": "number"
         },
@@ -311,6 +314,39 @@
       },
       "additionalProperties": false,
       "type": "object"
+    },
+    "HubSourceConfigType": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "project-inbox",
+            "project-md",
+            "hero-memory",
+            "commontext"
+          ]
+        },
+        "project": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "disabled": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "id"
+      ]
     },
     "PathUsageEntryType": {
       "properties": {
@@ -657,6 +693,15 @@
             "warn-distill",
             "readonly"
           ]
+        },
+        "hub:*": {
+          "type": "boolean"
+        },
+        "hub:sources": {
+          "items": {
+            "$ref": "#/$defs/HubSourceConfigType"
+          },
+          "type": "array"
         },
         "agent:*": {
           "type": "boolean"

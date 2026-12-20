@@ -11,11 +11,12 @@
 | 原型定型 | `design/prototypes/commontext/data-driven-hub/` | ✅ 完成 | 19/19 Playwright 断言全绿（含围桌牌桌拖拽盖印、联邦 Inbox、Bot+TUI 双模式、Agent 扩展视图） |
 | **Phase 0** | `design/plans/hero-bot-federated-hub-2026-12-20.md` | ✅ 完成 | 锁定 Record Schema、SourceAdapter、Hero Thread 续接与防乒乓契约 |
 | **Phase 1A** | `F-1220-hub-core` (`pkg/hub/**`) | ✅ 完成 | `pkg/hub` 联邦聚合、Markdown 原地回写（乐观锁）、Hero 档案桥接、CommonText 接口、JSONL 审计；`go test ./pkg/hub/...` 3/3 PASS、`go vet` 0 |
-| **Phase 1B** | `F-1220-hub-cli-rpc` (`wsh hub`, RPC, Scope) | 🔄 进行中 | `wconfig` `hub:sources`、`wshrpc`/`wshserver`、`wsh hub` CLI、`agentscope`/`agentguide`/`gotypes.d.ts` |
-| **Phase 2** | Hero Bot + TUI 双模式 | ⏳ 待Phase 1 | `pkg/agentrun` Hero Thread 续接 + 右侧 `hero` 抽屉改造 |
+| **Phase 1B** | `F-1220-hub-cli-rpc` (`wsh hub`, RPC, Scope) | ✅ 完成 | `wconfig` `hub:sources`、`wshrpc`/`wshserver`、`wsh hub sources\|list\|act`（默认 dry-run / `--yes` 写回）、`agentscope`/`agentguide`/skill 文档与 TS 绑定生成；7 个 Go 包单测全绿 + `go vet` 0 + 双模式 `wsh` build 0 |
+| **Phase 2** | Hero Bot + TUI 双模式 | 🔄 进行中 | `pkg/agentrun` Hero Thread 续接 + 右侧 `hero` 抽屉改造 |
 | **Phase 3** | CommonText 多视图中枢 UI | ⏳ 待Phase 2 | 升级 `hero://` 为联邦数据中枢（审批中心列表+牌桌 / 跨项目 Inbox / 角色总览 / Note / 数据源） |
 | **Phase 4** | 数据反驱 Hero + Agent 自建/挂载 | ⏳ 待Phase 3 | Action→Trigger 绑定 + `schema_mount` 审批启用流 |
 
 ## 接手与验证记录
 
 - 2026-12-20：在 `feat/hero-bot-hub` 启动实施；完成原型牌桌升级（19/19 probe 绿）与 Phase 0 定稿文档。接下来在独立分支落地 Phase 1A (`pkg/hub`)。
+- 2026-12-20：Phase 1A (`pkg/hub`) 完成并提交（`22fbc1401`）；Phase 1B (`hub:sources` 配置、RPC、CLI `wsh hub`、`agentscope`/`agentguide`、codegen) 验证通过（`pkg/hub`, `pkg/wconfig`, `pkg/wshrpc/...`, `pkg/agentscope`, `pkg/agentguide`, `pkg/agentskill`, `cmd/wsh/cmd` 全绿；标准版与 `wshremote` 版 `cmd/wsh` 编译通过；`Hub*` 生成 TS 类型 0 报错）。下一步进入 **Phase 2（Hero Bot + TUI 双模式）**。

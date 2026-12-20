@@ -2478,6 +2478,7 @@ declare global {
         origin?: CommonTextOriginType;
         rev?: number;
         deletedat?: number;
+        pendingreview?: boolean;
         syncedrev?: number;
         syncedat?: number;
         syncstate?: string;
@@ -3040,6 +3041,104 @@ declare global {
     // agentstatus.HookStatusResult
     type HookStatusResult = {
         statuses: HookStatus[];
+    };
+
+    // wshrpc.HubActionDef
+    type HubActionDef = {
+        key: string;
+        label: string;
+        primary?: boolean;
+        danger?: boolean;
+        nextStatus?: string;
+        triggersHero?: boolean;
+    };
+
+    // wshrpc.HubApplyRequest
+    type HubApplyRequest = {
+        recordId: string;
+        actionKey: string;
+        heroId?: string;
+        editText?: string;
+        expectedHash?: string;
+        expectedRev?: number;
+        actor?: string;
+        confirm?: boolean;
+    };
+
+    // wshrpc.HubApplyResult
+    type HubApplyResult = {
+        recordId: string;
+        sourceId: string;
+        actionKey: string;
+        dryRun: boolean;
+        changed: boolean;
+        status: string;
+        sourceUri: string;
+        diff?: HubWritebackDiff;
+    };
+
+    // wshrpc.HubListRequest
+    type HubListRequest = {
+        sourceId?: string;
+        project?: string;
+        type?: string;
+        status?: string;
+        heroId?: string;
+        pendingOnly?: boolean;
+        query?: string;
+    };
+
+    // wshrpc.HubRecord
+    type HubRecord = {
+        id: string;
+        title: string;
+        type: string;
+        sourceId: string;
+        project?: string;
+        heroId?: string;
+        status: string;
+        risk?: string;
+        pendingReview?: boolean;
+        sourceUri: string;
+        lineHash?: string;
+        rev: number;
+        summary?: string;
+        body?: string;
+        diff?: HubWritebackDiff;
+        tags?: string[];
+        updatedAt?: string;
+        actions?: HubActionDef[];
+    };
+
+    // wconfig.HubSourceConfigType
+    type HubSourceConfigType = {
+        id: string;
+        name?: string;
+        kind?: string;
+        project?: string;
+        path?: string;
+        disabled?: boolean;
+    };
+
+    // wshrpc.HubSourceSpec
+    type HubSourceSpec = {
+        id: string;
+        name: string;
+        short: string;
+        kind: string;
+        ownership: string;
+        project?: string;
+        path: string;
+        parser: string;
+        writeback: string;
+        count?: number;
+    };
+
+    // wshrpc.HubWritebackDiff
+    type HubWritebackDiff = {
+        file: string;
+        before: string;
+        after: string;
     };
 
     // ccswitchservice.ImportWaveAIRequest
@@ -4512,6 +4611,8 @@ declare global {
         "hero:dormantdays"?: number;
         "hero:softlimitmb"?: number;
         "hero:softlimitaction"?: string;
+        "hub:*"?: boolean;
+        "hub:sources"?: HubSourceConfigType[];
         "agent:*"?: boolean;
         "agent:defaultprofile"?: string;
         "agent:profiles"?: {[key: string]: AgentProfileConfigType};

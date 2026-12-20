@@ -800,6 +800,24 @@ func GetWaveAIRateLimitCommand(w *wshutil.WshRpc, opts *wshrpc.RpcOpts) (*uctype
 	return resp, err
 }
 
+// command "hubact", wshserver.HubActCommand
+func HubActCommand(w *wshutil.WshRpc, data wshrpc.HubApplyRequest, opts *wshrpc.RpcOpts) (*wshrpc.HubApplyResult, error) {
+	resp, err := sendRpcRequestCallHelper[*wshrpc.HubApplyResult](w, "hubact", data, opts)
+	return resp, err
+}
+
+// command "hublist", wshserver.HubListCommand
+func HubListCommand(w *wshutil.WshRpc, data wshrpc.HubListRequest, opts *wshrpc.RpcOpts) ([]wshrpc.HubRecord, error) {
+	resp, err := sendRpcRequestCallHelper[[]wshrpc.HubRecord](w, "hublist", data, opts)
+	return resp, err
+}
+
+// command "hubsources", wshserver.HubSourcesCommand
+func HubSourcesCommand(w *wshutil.WshRpc, opts *wshrpc.RpcOpts) ([]wshrpc.HubSourceSpec, error) {
+	resp, err := sendRpcRequestCallHelper[[]wshrpc.HubSourceSpec](w, "hubsources", nil, opts)
+	return resp, err
+}
+
 // command "jobcmdexited", wshserver.JobCmdExitedCommand
 func JobCmdExitedCommand(w *wshutil.WshRpc, data wshrpc.CommandJobCmdExitedData, opts *wshrpc.RpcOpts) error {
 	_, err := sendRpcRequestCallHelper[any](w, "jobcmdexited", data, opts)

@@ -362,6 +362,10 @@ type SettingsType struct {
 	HeroSoftLimitMb     int    `json:"hero:softlimitmb,omitempty"`
 	HeroSoftLimitAction string `json:"hero:softlimitaction,omitempty" jsonschema:"enum=warn,enum=warn-distill,enum=readonly"`
 
+	// Federated Hub external Markdown sources (design/plans/hero-bot-federated-hub-2026-12-20.md).
+	HubClear   bool                  `json:"hub:*,omitempty"`
+	HubSources []HubSourceConfigType `json:"hub:sources,omitempty"`
+
 	AgentClear          bool                              `json:"agent:*,omitempty"`
 	AgentDefaultProfile string                            `json:"agent:defaultprofile,omitempty"`
 	AgentProfiles       map[string]AgentProfileConfigType `json:"agent:profiles,omitempty"`
@@ -742,6 +746,17 @@ type BackgroundConfigType struct {
 type MimeTypeConfigType struct {
 	Icon  string `json:"icon"`
 	Color string `json:"color"`
+}
+
+// HubSourceConfigType declares an external Markdown source mounted into the
+// federated Hub engine without taking ownership of the file.
+type HubSourceConfigType struct {
+	ID       string `json:"id"`
+	Name     string `json:"name,omitempty"`
+	Kind     string `json:"kind,omitempty" jsonschema:"enum=project-inbox,enum=project-md,enum=hero-memory,enum=commontext"`
+	Project  string `json:"project,omitempty"`
+	Path     string `json:"path,omitempty"`
+	Disabled bool   `json:"disabled,omitempty"`
 }
 
 type TermThemeType struct {
