@@ -124,6 +124,7 @@ type SendRequest struct {
 // ListFilter narrows List results.
 type ListFilter struct {
 	Source     string   `json:"source,omitempty"`
+	HeroID     string   `json:"heroId,omitempty"`
 	State      RunState `json:"state,omitempty"`
 	ActiveOnly bool     `json:"activeOnly,omitempty"` // drops StateClosed
 	// Limit bounds the result count (newest first); <= 0 = no bound.

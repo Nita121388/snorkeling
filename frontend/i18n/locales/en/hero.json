@@ -35,7 +35,25 @@
         "noPendingProposals": "No pending memory proposals.",
         "readOnly": "Read-only in v1: copy a stamp from the proposals list and approve it via the CLI (writes stay in the CLI).",
         "charter": "CHARTER",
-        "openCharter": "Open .hero/CHARTER.md"
+        "openCharter": "Open .hero/CHARTER.md",
+        "resumeTui": "Open TUI",
+        "resumeTuiTitle": "Hand off the current Bot session cleanly into an interactive TUI block"
+    },
+    "bot": {
+        "title": "Bot Thread",
+        "subtitle": "Headless agentrun · No terminal block needed",
+        "placeholder": "Message {{name}} directly (Enter to send, Shift+Enter for newline)…",
+        "send": "Send",
+        "sending": "Sending…",
+        "stop": "Stop",
+        "reset": "New Thread",
+        "empty": "Chat directly like an always-on Bot. Upgrade anytime with \"Open TUI\" or \"Confirm\" in the header.",
+        "statusWarm": "Warm Thread",
+        "statusResumed": "Resumed",
+        "statusDigest": "Digest Restored",
+        "statusFresh": "Fresh",
+        "streaming": "Running",
+        "tool": "Tool {{tool}}"
     },
     "wizard": {
         "title": "🦸 Set as New Hero",

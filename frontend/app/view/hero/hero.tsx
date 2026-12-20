@@ -15,11 +15,14 @@
 // (buildHeroLaunchBlockDef) and deliberately does NOT inject a main workdir:
 // the roster has no "today's project" semantics.
 
+import { RpcApi } from "@/app/store/wshclientapi";
+import { TabRpcClient } from "@/app/store/wshrpcutil";
 import { globalStore } from "@/app/store/jotaiStore";
 import type { WaveEnv, WaveEnvSubset } from "@/app/waveenv/waveenv";
 import { buildHeroLaunchBlockDef } from "@/app/workspace/hero-launch";
 import { i18n } from "@/i18n/config";
 import { localeTextAtom } from "@/i18n/i18nmodel";
+import { HeroBotChatPanel, type HeroBotSessionInfo } from "./hero-bot-chat";
 import { copyText } from "@/util/clipboard";
 import { displayPath, fireAndForget, isBlank } from "@/util/util";
 import clsx from "clsx";
@@ -70,7 +73,7 @@ export class HeroViewModel implements ViewModel {
 
     disposed = false;
 
-    constructor({ blockId, waveEnv }: ViewModelInitType) {
+    constructor({ blockId, waveEnv, initialHeroId }: ViewModelInitType & { initialHeroId?: string }) {
         this.viewType = "hero";
         this.blockId = blockId;
         this.env = waveEnv as HeroEnv;
@@ -80,7 +83,7 @@ export class HeroViewModel implements ViewModel {
         ) as jotai.PrimitiveAtom<AISessionsHeroOverviewResponse>;
         this.loadingAtom = jotai.atom<boolean>(true);
         this.errorAtom = jotai.atom<string>("");
-        this.selectedIdAtom = jotai.atom<string>("");
+        this.selectedIdAtom = jotai.atom<string>(initialHeroId ?? "");
         this.rowsAtom = jotai.atom((get) => deriveRosterRows(get(this.overviewAtom)));
         this.selectedRowAtom = jotai.atom((get) => {
             const rows = get(this.rowsAtom);
@@ -242,6 +245,30 @@ function HeroDetail({
     // 展示用平台化路径（`E:\heros\hero-x`），打开/复制仍用原值。
     const homeBaseDisplay = displayPath(homeBase);
     const charter = isBlank(row.charter) ? "" : row.charter;
+    const [botSession, setBotSession] = React.useState<HeroBotSessionInfo | null>(null);
+    const [resumingTui, setResumingTui] = React.useState(false);
+
+    const onResumeTui = React.useCallback(() => {
+        if (botSession == null || resumingTui || TabRpcClient == null) {
+            onLaunch(row);
+            return;
+        }
+        setResumingTui(true);
+        fireAndForget(async () => {
+            try {
+                await RpcApi.AgentResumeCommand(TabRpcClient, {
+                    identifier: `${botSession.source}:${botSession.sessionId}`,
+                    cwd: homeBase,
+                });
+            } catch (e) {
+                console.warn("hero bot resume to TUI failed, falling back to fresh launch", e);
+                onLaunch(row);
+            } finally {
+                setResumingTui(false);
+            }
+        });
+    }, [botSession, homeBase, onLaunch, resumingTui, row]);
+
     return (
         <div className="flex min-h-0 flex-1 flex-col">
             <div className="flex items-start gap-2 border-b border-border/60 px-4 py-2.5">
@@ -268,16 +295,35 @@ function HeroDetail({
                         </div>
                     )}
                 </div>
-                <button
-                    type="button"
-                    onClick={() => onLaunch(row)}
-                    className="shrink-0 rounded border border-accent/40 bg-accentbg px-2.5 py-1 text-[11px] text-accent hover:bg-hover"
-                >
-                    {i18n.t("hero:detail.confirm")}
-                </button>
+                <div className="flex shrink-0 items-center gap-1.5">
+                    {botSession?.sessionId && (
+                        <button
+                            type="button"
+                            disabled={resumingTui}
+                            title={i18n.t("hero:detail.resumeTuiTitle")}
+                            onClick={onResumeTui}
+                            className="shrink-0 cursor-pointer rounded border border-border/80 bg-surface px-2.5 py-1 text-[11px] text-primary hover:border-accent hover:text-accent disabled:opacity-50"
+                        >
+                            🖥 {i18n.t("hero:detail.resumeTui")}
+                        </button>
+                    )}
+                    <button
+                        type="button"
+                        onClick={() => onLaunch(row)}
+                        className="shrink-0 cursor-pointer rounded border border-accent/40 bg-accentbg px-2.5 py-1 text-[11px] text-accent hover:bg-hover"
+                    >
+                        {i18n.t("hero:detail.confirm")}
+                    </button>
+                </div>
             </div>
 
             <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
+                <HeroBotChatPanel
+                    heroId={row.id}
+                    heroName={row.name}
+                    heroEmoji={row.emoji}
+                    onSessionChange={setBotSession}
+                />
                 <section className="mb-4">
                     <div className="mb-1.5 text-[10px] uppercase tracking-wide text-secondary">
                         {i18n.t("hero:detail.capacity")}

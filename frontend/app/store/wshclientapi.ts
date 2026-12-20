@@ -798,6 +798,24 @@ export class RpcApiType {
         return client.wshRpcCall("getwaveairatelimit", null, opts);
     }
 
+    // command "herochatget" [call]
+    HeroChatGetCommand(client: WshClient, data: HeroChatGetRequest, opts?: RpcOpts): Promise<HeroChatState> {
+        if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "herochatget", data, opts);
+        return client.wshRpcCall("herochatget", data, opts);
+    }
+
+    // command "herochatreset" [call]
+    HeroChatResetCommand(client: WshClient, data: HeroChatGetRequest, opts?: RpcOpts): Promise<HeroChatState> {
+        if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "herochatreset", data, opts);
+        return client.wshRpcCall("herochatreset", data, opts);
+    }
+
+    // command "herochatsend" [call]
+    HeroChatSendCommand(client: WshClient, data: HeroChatSendRequest, opts?: RpcOpts): Promise<HeroChatState> {
+        if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "herochatsend", data, opts);
+        return client.wshRpcCall("herochatsend", data, opts);
+    }
+
     // command "hubact" [call]
     HubActCommand(client: WshClient, data: HubApplyRequest, opts?: RpcOpts): Promise<HubApplyResult> {
         if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "hubact", data, opts);

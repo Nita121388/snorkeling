@@ -2993,6 +2993,46 @@ declare global {
         origin?: Origin;
     };
 
+    // wshrpc.HeroChatGetRequest
+    type HeroChatGetRequest = {
+        heroId: string;
+    };
+
+    // wshrpc.HeroChatSendRequest
+    type HeroChatSendRequest = {
+        heroId: string;
+        message: string;
+        source?: string;
+        provider?: string;
+        model?: string;
+        projectPath?: string;
+        resetSession?: boolean;
+    };
+
+    // wshrpc.HeroChatState
+    type HeroChatState = {
+        heroId: string;
+        activeRun?: AgentRunSnapshot;
+        lastSessionId?: string;
+        source?: string;
+        provider?: string;
+        model?: string;
+        continued?: string;
+        turns?: HeroChatTurn[];
+        streamingText?: string;
+        updatedAt?: number;
+    };
+
+    // wshrpc.HeroChatTurn
+    type HeroChatTurn = {
+        role: string;
+        text: string;
+        timestamp: number;
+        sessionId?: string;
+        runId?: string;
+        turnCount?: number;
+    };
+
     // aisessionsservice.HeroOverviewEntry
     type HeroOverviewEntry = {
         hero: Hero;

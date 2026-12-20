@@ -74,6 +74,7 @@ func surfaceCommands() map[string]string {
 		"scheduledtasklist":           Observe,
 		"hubsources":                  Observe,
 		"hublist":                     Observe,
+		"herochatget":                 Observe,
 
 		// navigate: change what is on screen
 		"blockopen":   Navigate,
@@ -93,12 +94,14 @@ func surfaceCommands() map[string]string {
 		"emojialiasremove":       Data,
 		"scheduledtaskcreate":    Data,
 		"hubact":                 Data,
+		"herochatreset":          Data,
 
 		// launch: start a process the user has to see
 		"agentlaunch":      Launch,
 		"agentsend":        Launch,
 		"agentresume":      Launch,
 		"scheduledtaskrun": Launch,
+		"herochatsend":     Launch,
 	}
 }
 

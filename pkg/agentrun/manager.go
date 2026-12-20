@@ -550,6 +550,9 @@ func (m *Manager) List(filter ListFilter) []RunSnapshot {
 		if filter.Source != "" && run.Source != filter.Source {
 			continue
 		}
+		if filter.HeroID != "" && run.HeroID != filter.HeroID {
+			continue
+		}
 		if filter.State != "" && run.State != filter.State {
 			continue
 		}

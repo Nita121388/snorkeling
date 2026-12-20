@@ -7,6 +7,7 @@
 // hero-launch.ts (pure); this component only renders and routes.
 
 import { useAgentPersonas } from "@/app/agent-persona/use-agent-personas";
+import { modalsModel } from "@/app/store/modalmodel";
 import { openHeroCreateWizard } from "@/app/view/hero/hero-create-wizard";
 import { getAgentIcon } from "@/app/view/term/agent-logo";
 import type { AgentProfileOption } from "@/app/workspace/agent-launch";
@@ -441,6 +442,25 @@ export const HeroLaunchFloatingWindow = memo(function HeroLaunchFloatingWindow({
                         </span>
                     </label>
                     <div className="mt-3 flex justify-end gap-2">
+                        <button
+                            type="button"
+                            disabled={selectedHero == null}
+                            className={clsx(
+                                "mr-auto rounded border border-border/70 bg-surface px-2.5 py-1 text-xs transition-colors",
+                                selectedHero == null
+                                    ? "cursor-not-allowed text-muted/50"
+                                    : "cursor-pointer text-primary hover:border-accent hover:text-accent"
+                            )}
+                            onClick={() => {
+                                if (selectedHero == null) {
+                                    return;
+                                }
+                                modalsModel.pushModal("HeroRosterModal", { initialHeroId: selectedHero.id });
+                                onClose();
+                            }}
+                        >
+                            💬 {i18n.t("hero:bot.title")}
+                        </button>
                         <button
                             type="button"
                             className="cursor-pointer rounded border border-border/70 bg-surface px-3 py-1 text-xs text-secondary transition-colors hover:border-accent hover:text-accent"

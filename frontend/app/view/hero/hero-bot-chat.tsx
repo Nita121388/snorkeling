@@ -1,0 +1,330 @@
+// Copyright 2026, Command Line Inc.
+// SPDX-License-Identifier: Apache-2.0
+
+// Hero Bot Conversation Panel (Phase 2): always-on headless conversation backed
+// by pkg/agentrun and HeroThreadStore, eliminating the need to spawn a PTY/TUI
+// block for routine Q&A or status checks while allowing one-click TUI handoff.
+
+import { RpcApi } from "@/app/store/wshclientapi";
+import { waveEventSubscribeSingle } from "@/app/store/wps";
+import { TabRpcClient } from "@/app/store/wshrpcutil";
+import { i18n } from "@/i18n/config";
+import { fireAndForget } from "@/util/util";
+import clsx from "clsx";
+import * as React from "react";
+import { useTranslation } from "react-i18next";
+
+export type HeroBotClient = {
+    get: (heroId: string) => Promise<HeroChatState>;
+    send: (req: HeroChatSendRequest) => Promise<HeroChatState>;
+    reset: (heroId: string) => Promise<HeroChatState>;
+    abortRun: (runId: string) => Promise<unknown>;
+};
+
+const DefaultHeroBotClient: HeroBotClient = {
+    get: (heroId) => RpcApi.HeroChatGetCommand(TabRpcClient, { heroId }),
+    send: (req) => RpcApi.HeroChatSendCommand(TabRpcClient, req, { timeout: 60000 }),
+    reset: (heroId) => RpcApi.HeroChatResetCommand(TabRpcClient, { heroId }),
+    abortRun: (runId) => RpcApi.AgentRunAbortCommand(TabRpcClient, { runId }),
+};
+
+export type HeroBotSessionInfo = {
+    sessionId: string;
+    source: string;
+    runId?: string;
+};
+
+export type HeroBotChatPanelProps = {
+    heroId: string;
+    heroName: string;
+    heroEmoji?: string;
+    client?: HeroBotClient;
+    onSessionChange?: (info: HeroBotSessionInfo | null) => void;
+};
+
+function continuedBadgeText(continued: string | undefined): string {
+    switch (continued) {
+        case "warm-run":
+            return i18n.t("hero:bot.statusWarm");
+        case "resumed-session":
+            return i18n.t("hero:bot.statusResumed");
+        case "fresh-with-digest":
+            return i18n.t("hero:bot.statusDigest");
+        case "fresh":
+            return i18n.t("hero:bot.statusFresh");
+        default:
+            return "";
+    }
+}
+
+export function HeroBotChatPanel({
+    heroId,
+    heroName,
+    heroEmoji,
+    client,
+    onSessionChange,
+}: HeroBotChatPanelProps): React.JSX.Element {
+    useTranslation("hero");
+    const activeClient = client ?? (TabRpcClient != null ? DefaultHeroBotClient : null);
+    const [chatState, setChatState] = React.useState<HeroChatState | null>(null);
+    const [draft, setDraft] = React.useState("");
+    const [sending, setSending] = React.useState(false);
+    const [errMsg, setErrMsg] = React.useState("");
+    const [streamingSnapshot, setStreamingSnapshot] = React.useState<AgentRunSnapshot | null>(null);
+    const scrollRef = React.useRef<HTMLDivElement>(null);
+
+    const refreshThread = React.useCallback(async () => {
+        if (activeClient == null || heroId === "") {
+            return;
+        }
+        try {
+            const state = await activeClient.get(heroId);
+            setChatState(state ?? null);
+            setStreamingSnapshot(state?.activeRun ?? null);
+            setErrMsg("");
+        } catch (e) {
+            setErrMsg(e instanceof Error ? e.message : String(e));
+        }
+    }, [activeClient, heroId]);
+
+    React.useEffect(() => {
+        setChatState(null);
+        setStreamingSnapshot(null);
+        setErrMsg("");
+        fireAndForget(refreshThread);
+    }, [heroId, refreshThread]);
+
+    // Propagate resumable session info so Header's "Open TUI" can hand off seamlessly.
+    React.useEffect(() => {
+        if (onSessionChange == null) {
+            return;
+        }
+        const sessionId = chatState?.lastSessionId || chatState?.activeRun?.sessionId || "";
+        const source = chatState?.source || chatState?.activeRun?.source || "pi";
+        if (sessionId !== "") {
+            onSessionChange({
+                sessionId,
+                source,
+                runId: chatState?.activeRun?.runId,
+            });
+        } else {
+            onSessionChange(null);
+        }
+    }, [chatState, onSessionChange]);
+
+    // Subscribe to live Event_AgentRun state changes when running inside live Electron app.
+    React.useEffect(() => {
+        if (activeClient == null || heroId === "" || (client == null && TabRpcClient == null)) {
+            return;
+        }
+        let unsub: (() => void) | null = null;
+        try {
+            unsub = waveEventSubscribeSingle({
+                eventType: "agentrun",
+                handler: (ev) => {
+                    const snap = ev?.data as AgentRunSnapshot | undefined;
+                    if (snap == null || snap.heroId !== heroId) {
+                        return;
+                    }
+                    setStreamingSnapshot(snap);
+                    if (snap.state === "idle" || snap.state === "error" || snap.state === "aborted" || snap.state === "closed") {
+                        fireAndForget(refreshThread);
+                    }
+                },
+            });
+        } catch {
+            // Ignored inside headless vitest environments without WPS client.
+        }
+        return () => {
+            try {
+                unsub?.();
+            } catch {
+                // Ignore cleanup in test environments.
+            }
+        };
+    }, [activeClient, client, heroId, refreshThread]);
+
+    const effectiveRun = streamingSnapshot ?? chatState?.activeRun ?? null;
+    const isRunning = effectiveRun?.state === "sending" || effectiveRun?.state === "streaming" || effectiveRun?.state === "queued";
+    const liveStreamText = isRunning
+        ? effectiveRun?.lastAssistantText || chatState?.streamingText || ""
+        : "";
+
+    React.useEffect(() => {
+        if (scrollRef.current != null) {
+            scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+        }
+    }, [chatState?.turns?.length, liveStreamText]);
+
+    const handleSend = React.useCallback(async () => {
+        const msg = draft.trim();
+        if (msg === "" || activeClient == null || sending) {
+            return;
+        }
+        setSending(true);
+        setErrMsg("");
+        try {
+            const nextState = await activeClient.send({ heroId, message: msg });
+            setChatState(nextState ?? null);
+            setStreamingSnapshot(nextState?.activeRun ?? null);
+            setDraft("");
+        } catch (e) {
+            setErrMsg(e instanceof Error ? e.message : String(e));
+        } finally {
+            setSending(false);
+        }
+    }, [activeClient, draft, heroId, sending]);
+
+    const handleReset = React.useCallback(async () => {
+        if (activeClient == null || sending) {
+            return;
+        }
+        try {
+            const nextState = await activeClient.reset(heroId);
+            setChatState(nextState ?? null);
+            setStreamingSnapshot(null);
+            setErrMsg("");
+        } catch (e) {
+            setErrMsg(e instanceof Error ? e.message : String(e));
+        }
+    }, [activeClient, heroId, sending]);
+
+    const handleAbort = React.useCallback(async () => {
+        const runId = effectiveRun?.runId;
+        if (activeClient == null || !runId) {
+            return;
+        }
+        try {
+            await activeClient.abortRun(runId);
+            await refreshThread();
+        } catch (e) {
+            setErrMsg(e instanceof Error ? e.message : String(e));
+        }
+    }, [activeClient, effectiveRun?.runId, refreshThread]);
+
+    const turns = chatState?.turns ?? [];
+    const continuedLabel = continuedBadgeText(chatState?.continued);
+    const shortSession = (chatState?.lastSessionId || effectiveRun?.sessionId || "").slice(0, 8);
+
+    return (
+        <section
+            className="mb-4 flex flex-col overflow-hidden rounded-md border border-border bg-surface"
+            data-testid="hero-bot-chat-panel"
+        >
+            <div className="flex flex-wrap items-center gap-2 border-b border-border/60 bg-surface-soft px-3 py-2">
+                <span className="text-[12px] font-medium text-primary">
+                    🤖 {i18n.t("hero:bot.title")}
+                </span>
+                <span className="text-[10px] text-secondary">{i18n.t("hero:bot.subtitle")}</span>
+                {continuedLabel !== "" && (
+                    <span className="rounded bg-accentbg px-1.5 py-0.5 text-[10px] text-accent">
+                        {continuedLabel}
+                    </span>
+                )}
+                {shortSession !== "" && (
+                    <span className="rounded border border-border/70 px-1.5 py-0.5 font-mono text-[10px] text-muted">
+                        #{shortSession}
+                    </span>
+                )}
+                {isRunning && (
+                    <span className="rounded bg-warning/15 px-1.5 py-0.5 text-[10px] text-warning">
+                        {effectiveRun?.toolName
+                            ? i18n.t("hero:bot.tool", { tool: effectiveRun.toolName })
+                            : i18n.t("hero:bot.streaming")}
+                    </span>
+                )}
+                <div className="ml-auto flex items-center gap-1.5">
+                    {isRunning && effectiveRun?.runId && (
+                        <button
+                            type="button"
+                            onClick={() => fireAndForget(handleAbort)}
+                            className="cursor-pointer rounded border border-error/40 bg-error/10 px-2 py-0.5 text-[10px] text-error hover:bg-error/20"
+                        >
+                            {i18n.t("hero:bot.stop")}
+                        </button>
+                    )}
+                    <button
+                        type="button"
+                        onClick={() => fireAndForget(handleReset)}
+                        disabled={activeClient == null || sending}
+                        className="cursor-pointer rounded border border-border/70 px-2 py-0.5 text-[10px] text-secondary hover:bg-hover hover:text-primary disabled:opacity-40"
+                    >
+                        {i18n.t("hero:bot.reset")}
+                    </button>
+                </div>
+            </div>
+
+            <div ref={scrollRef} className="flex max-h-[220px] min-h-[110px] flex-col gap-2 overflow-y-auto px-3 py-2.5">
+                {turns.length === 0 && liveStreamText === "" ? (
+                    <div className="my-auto text-center text-[11px] leading-relaxed text-secondary">
+                        {i18n.t("hero:bot.empty")}
+                    </div>
+                ) : (
+                    <>
+                        {turns.map((turn, idx) => {
+                            const isUser = turn.role === "user";
+                            return (
+                                <div
+                                    key={`${turn.timestamp}-${idx}`}
+                                    className={clsx(
+                                        "max-w-[88%] whitespace-pre-wrap break-words rounded-md px-2.5 py-1.5 text-[12px] leading-relaxed",
+                                        isUser
+                                            ? "self-end border border-accent/30 bg-accentbg text-primary"
+                                            : "self-start border border-border/70 bg-surface-soft text-primary"
+                                    )}
+                                >
+                                    {!isUser && heroEmoji && (
+                                        <span className="mr-1.5 text-[11px]">{heroEmoji}</span>
+                                    )}
+                                    {turn.text}
+                                </div>
+                            );
+                        })}
+                        {liveStreamText !== "" && (
+                            <div className="max-w-[88%] self-start whitespace-pre-wrap break-words rounded-md border border-accent/40 bg-surface-soft px-2.5 py-1.5 text-[12px] leading-relaxed text-primary">
+                                {heroEmoji && <span className="mr-1.5 text-[11px]">{heroEmoji}</span>}
+                                {liveStreamText}
+                            </div>
+                        )}
+                    </>
+                )}
+            </div>
+
+            {errMsg !== "" && (
+                <div className="border-t border-error/30 bg-error/10 px-3 py-1 text-[11px] text-error">
+                    {errMsg}
+                </div>
+            )}
+
+            <div className="flex items-end gap-2 border-t border-border/60 bg-surface-soft px-3 py-2">
+                <textarea
+                    rows={2}
+                    value={draft}
+                    disabled={activeClient == null}
+                    placeholder={i18n.t("hero:bot.placeholder", { name: heroName })}
+                    onChange={(e) => setDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                        if (e.key === "Enter" && !e.shiftKey) {
+                            e.preventDefault();
+                            fireAndForget(handleSend);
+                        }
+                    }}
+                    className="min-h-[42px] flex-1 resize-none rounded border border-border bg-surface px-2.5 py-1.5 text-[12px] text-primary outline-none focus:border-accent"
+                />
+                <button
+                    type="button"
+                    disabled={activeClient == null || sending || draft.trim() === ""}
+                    onClick={() => fireAndForget(handleSend)}
+                    className={clsx(
+                        "shrink-0 rounded px-3 py-1.5 text-[11px] font-medium transition-opacity",
+                        activeClient == null || sending || draft.trim() === ""
+                            ? "cursor-not-allowed bg-action/40 text-actiontext/70"
+                            : "cursor-pointer bg-action text-actiontext hover:bg-actionhover"
+                    )}
+                >
+                    {sending ? i18n.t("hero:bot.sending") : i18n.t("hero:bot.send")}
+                </button>
+            </div>
+        </section>
+    );
+}

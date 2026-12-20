@@ -35,7 +35,25 @@
         "noPendingProposals": "没有待批的记忆提案。",
         "readOnly": "v1 只读：从提案列表复制 stamp，再用 CLI 审批（写入始终留在 CLI 侧）。",
         "charter": "CHARTER",
-        "openCharter": "打开 .hero/CHARTER.md"
+        "openCharter": "打开 .hero/CHARTER.md",
+        "resumeTui": "续接到 TUI",
+        "resumeTuiTitle": "把当前 Bot 会话无缝切入独立 TUI 终端块"
+    },
+    "bot": {
+        "title": "Bot 常驻对话",
+        "subtitle": "无头后台线程 · 无需开终端块",
+        "placeholder": "直接给 {{name}} 发指令或提问（Enter 发送，Shift+Enter 换行）…",
+        "send": "发送",
+        "sending": "发送中…",
+        "stop": "中断",
+        "reset": "新对话",
+        "empty": "可以直接像常见 Bot 一样对话；需要全功能终端控制时可随时右上角「续接到 TUI」或点「确定」。",
+        "statusWarm": "热线程",
+        "statusResumed": "断点续接",
+        "statusDigest": "摘要重建",
+        "statusFresh": "新会话",
+        "streaming": "思考/输出中",
+        "tool": "调用工具 {{tool}}"
     },
     "wizard": {
         "title": "🦸 设为新 Hero",

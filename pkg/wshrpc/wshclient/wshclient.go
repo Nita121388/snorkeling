@@ -800,6 +800,24 @@ func GetWaveAIRateLimitCommand(w *wshutil.WshRpc, opts *wshrpc.RpcOpts) (*uctype
 	return resp, err
 }
 
+// command "herochatget", wshserver.HeroChatGetCommand
+func HeroChatGetCommand(w *wshutil.WshRpc, data wshrpc.HeroChatGetRequest, opts *wshrpc.RpcOpts) (*wshrpc.HeroChatState, error) {
+	resp, err := sendRpcRequestCallHelper[*wshrpc.HeroChatState](w, "herochatget", data, opts)
+	return resp, err
+}
+
+// command "herochatreset", wshserver.HeroChatResetCommand
+func HeroChatResetCommand(w *wshutil.WshRpc, data wshrpc.HeroChatGetRequest, opts *wshrpc.RpcOpts) (*wshrpc.HeroChatState, error) {
+	resp, err := sendRpcRequestCallHelper[*wshrpc.HeroChatState](w, "herochatreset", data, opts)
+	return resp, err
+}
+
+// command "herochatsend", wshserver.HeroChatSendCommand
+func HeroChatSendCommand(w *wshutil.WshRpc, data wshrpc.HeroChatSendRequest, opts *wshrpc.RpcOpts) (*wshrpc.HeroChatState, error) {
+	resp, err := sendRpcRequestCallHelper[*wshrpc.HeroChatState](w, "herochatsend", data, opts)
+	return resp, err
+}
+
 // command "hubact", wshserver.HubActCommand
 func HubActCommand(w *wshutil.WshRpc, data wshrpc.HubApplyRequest, opts *wshrpc.RpcOpts) (*wshrpc.HubApplyResult, error) {
 	resp, err := sendRpcRequestCallHelper[*wshrpc.HubApplyResult](w, "hubact", data, opts)

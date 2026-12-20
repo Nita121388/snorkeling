@@ -165,6 +165,12 @@ var commandScopes = map[string]string{
 	"hubsources": Observe,
 	"hublist":    Observe,
 	"hubact":     Data,
+
+	// Hero Bot headless conversation thread: read is observe, reset is data,
+	// send starts or drives an agent process so it requires launch.
+	"herochatget":   Observe,
+	"herochatsend":  Launch,
+	"herochatreset": Data,
 }
 
 // connectionCommands are transport plumbing, not capabilities: they carry no

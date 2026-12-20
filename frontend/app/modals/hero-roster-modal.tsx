@@ -31,6 +31,8 @@ import { useTranslation } from "react-i18next";
 export const HeroRosterModalName = "HeroRosterModal";
 
 export type HeroRosterModalProps = {
+    /** 打开时预选的 Hero ID（供 Bot 对话快捷跳转）。 */
+    initialHeroId?: string;
     /** 关闭回调。默认 pop 栈顶（经 modalsModel 打开时无需传）。 */
     onClose?: () => void;
 };
@@ -54,7 +56,7 @@ const HeroRosterBlockId = "hero-roster-modal";
  *     所以给 null。这是「弹窗不是 block」的直接后果，集中在这一个函数里，
  *     避免每处调用自己 cast。
  */
-function buildHeroModel(): HeroViewModel {
+function buildHeroModel(initialHeroId?: string): HeroViewModel {
     const waveEnv = {
         services: { aisessions: AISessionsService },
         atoms: { fullConfigAtom: atoms.fullConfigAtom },
@@ -65,16 +67,17 @@ function buildHeroModel(): HeroViewModel {
         waveEnv,
         nodeModel: null,
         tabModel: null,
-    } as unknown as ViewModelInitType;
+        initialHeroId,
+    } as unknown as ViewModelInitType & { initialHeroId?: string };
     return new HeroViewModel(init);
 }
 
-export function HeroRosterModal({ onClose }: HeroRosterModalProps): React.JSX.Element {
+export function HeroRosterModal({ initialHeroId, onClose }: HeroRosterModalProps): React.JSX.Element {
     // 订阅文案（标题 / 空态 / 详情）：locale 切换时整个弹窗跟着重渲染。
     const { t } = useTranslation("hero");
     const [{ model }] = useState(() => ({
         // blockId 只是 HeroViewModel 的必填字段，弹窗里不参与任何渲染判定。
-        model: buildHeroModel(),
+        model: buildHeroModel(initialHeroId),
     }));
     const { size, modalRef, commitNow } = usePersistedModalSize(
         HeroRosterModalSizeKey,

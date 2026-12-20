@@ -179,6 +179,10 @@ type WshRpcInterface interface {
 	HubSourcesCommand(ctx context.Context) ([]HubSourceSpec, error)
 	HubListCommand(ctx context.Context, data HubListRequest) ([]HubRecord, error)
 	HubActCommand(ctx context.Context, data HubApplyRequest) (*HubApplyResult, error)
+	// Hero Bot headless conversation thread (Phase 2 dual-mode: Bot + TUI).
+	HeroChatGetCommand(ctx context.Context, data HeroChatGetRequest) (*HeroChatState, error)
+	HeroChatSendCommand(ctx context.Context, data HeroChatSendRequest) (*HeroChatState, error)
+	HeroChatResetCommand(ctx context.Context, data HeroChatGetRequest) (*HeroChatState, error)
 	// SessionMarkCommand stars/unstars a session (view state, design D5).
 	SessionMarkCommand(ctx context.Context, data SessionMarkRequest) (*SessionMarkResult, error)
 	// agent dispatch queue (server-held delivery state; consumed by desktop UI,
@@ -3136,4 +3140,44 @@ type HubApplyResult struct {
 	Status    string            `json:"status"`
 	SourceUri string            `json:"sourceUri"`
 	Diff      *HubWritebackDiff `json:"diff,omitempty"`
+}
+
+// ---------------------------------------------------------------------------
+// Hero Bot dual-mode conversation thread (Phase 2)
+// ---------------------------------------------------------------------------
+
+type HeroChatTurn struct {
+	Role      string `json:"role"`
+	Text      string `json:"text"`
+	Timestamp int64  `json:"timestamp"`
+	SessionId string `json:"sessionId,omitempty"`
+	RunId     string `json:"runId,omitempty"`
+	TurnCount int    `json:"turnCount,omitempty"`
+}
+
+type HeroChatGetRequest struct {
+	HeroId string `json:"heroId"`
+}
+
+type HeroChatSendRequest struct {
+	HeroId       string `json:"heroId"`
+	Message      string `json:"message"`
+	Source       string `json:"source,omitempty"`
+	Provider     string `json:"provider,omitempty"`
+	Model        string `json:"model,omitempty"`
+	ProjectPath  string `json:"projectPath,omitempty"`
+	ResetSession bool   `json:"resetSession,omitempty"`
+}
+
+type HeroChatState struct {
+	HeroId        string            `json:"heroId"`
+	ActiveRun     *AgentRunSnapshot `json:"activeRun,omitempty"`
+	LastSessionId string            `json:"lastSessionId,omitempty"`
+	Source        string            `json:"source,omitempty"`
+	Provider      string            `json:"provider,omitempty"`
+	Model         string            `json:"model,omitempty"`
+	Continued     string            `json:"continued,omitempty"` // warm-run | resumed-session | fresh-with-digest | fresh | reset
+	Turns         []HeroChatTurn    `json:"turns,omitempty"`
+	StreamingText string            `json:"streamingText,omitempty"`
+	UpdatedAt     int64             `json:"updatedAt,omitempty"`
 }
