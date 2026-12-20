@@ -54,6 +54,7 @@ func surfaceCommands() map[string]string {
 		"sessionusers":                Observe,
 		"sessionturns":                Observe,
 		"sessionturn":                 Observe,
+		"sessiontail":                 Observe,
 		"sessionwait":                 Observe,
 		"sessionwatch":                Launch,
 		"sessionwatchlist":            Observe,
@@ -75,6 +76,7 @@ func surfaceCommands() map[string]string {
 		"hubsources":                  Observe,
 		"hublist":                     Observe,
 		"herochatget":                 Observe,
+		"agentrunwait":                Observe,
 
 		// navigate: change what is on screen
 		"blockopen":   Navigate,

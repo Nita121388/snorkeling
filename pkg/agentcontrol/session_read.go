@@ -139,3 +139,29 @@ func GetSessionTurn(ctx context.Context, req wshrpc.SessionTurnRequest) (*wshrpc
 	}
 	return result, nil
 }
+
+// GetSessionTail reads the trailing messages directly from the backing JSONL
+// file in O(maxBytes), avoiding full index rebuilds / EC-TIME on active sessions.
+func GetSessionTail(ctx context.Context, req wshrpc.SessionTailRequest) (*wshrpc.SessionTailResult, error) {
+	tail, err := sessionReadManager().ReadTail(ctx, req.Identifier, req.Limit, req.MaxBytes)
+	if err != nil {
+		return nil, sessionReadError(err)
+	}
+	result := &wshrpc.SessionTailResult{
+		SessionKey:   tail.SessionKey,
+		FilePath:     tail.FilePath,
+		FileBytes:    tail.FileBytes,
+		ScannedBytes: tail.ScannedBytes,
+		Truncated:    tail.Truncated,
+		Rows:         make([]wshrpc.SessionTailRow, 0, len(tail.Rows)),
+	}
+	for _, row := range tail.Rows {
+		result.Rows = append(result.Rows, wshrpc.SessionTailRow{
+			Role:      row.Role,
+			Text:      row.Text,
+			At:        row.At,
+			Truncated: row.Truncated,
+		})
+	}
+	return result, nil
+}

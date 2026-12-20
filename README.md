@@ -30,6 +30,8 @@
 - Dedicated `Agent` entry in the right sidebar; launch considers both terminal context and the focused Files path — auto-launch on match, a selector on mismatch.
 - Agent profiles (`agent:defaultprofile`, `agent:profiles`) plus automatic session resume.
 - External-agent control surface: `wsh` CLI and MCP tools to launch/send/resume agents, gated by an observe/data scope model (default-deny with explicit whitelist grants).
+- Hero Bot (dual-mode): always-on headless conversation drawer backed by `pkg/agentrun` with 3-stage continuity (warm reuse -> cold session resume -> CHARTER+digest restore) and one-click upgrade to an interactive TUI block via `AgentResumeCommand` (`pkg/hero/thread.go`, `frontend/app/view/hero/hero-bot-chat.tsx`).
+- Federated data-driven Hub: multi-view hub inside CommonText (Round-Table Approval Deck, Approval List, Cross-Project Inbox, Note, Hero Studio, Sources) that queries external project `INBOX.md` files without taking ownership, performs hash-locked in-place writebacks, enforces `schema_mount` approval gates, and triggers Hero wakeups with anti-ping-pong cooldowns (`pkg/hub`, `frontend/app/commontext/hub/`).
 
 **AI Sessions**
 
@@ -62,6 +64,7 @@
 - Session watch with include / `!`exclude selectors for process-level session events.
 - `wsh block refresh` reloads web blocks in place (same blockId, same URL).
 - External-agent ergonomics: `wsh agent list --json`, and `wsh session wait` with a 30-minute cap and documented exit codes.
+- `wsh hub sources|list|act|propose-mount` with dry-run by default, plus automatic ephemeral `observe+data` `SNORKELING_AGENT_TOKEN_FILE` injection for headless Hero Bot and ScheduledTask runs (`cmd/wsh/cmd/wshcmd-hub.go`, `pkg/wshrpc/wshserver/headless_auth.go`).
 
 Wave is an open-source, AI-integrated terminal for macOS, Linux, and Windows. It works with any AI model. Bring your own API keys for OpenAI, Claude, or Gemini, or run local models via Ollama and LM Studio. No accounts required.
 

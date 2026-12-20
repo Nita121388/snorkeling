@@ -453,6 +453,30 @@ func Commands() []Command {
 			},
 		},
 		{
+			Cmd:     "session tail",
+			Scope:   "observe",
+			Summary: "Read trailing messages directly from an active session's JSONL file in O(tail bytes).",
+			Flags:   []string{"<sessionKey|sessionId>", "--limit <n>", "--bytes <n>", "--json"},
+			Notes: []string{
+				"Skips SQLite full-index rebuild so large active sessions never hit EC-TIME.",
+			},
+		},
+		{
+			Cmd:     "agent run wait",
+			Scope:   "observe",
+			Summary: "Block until a headless agent run finishes its current turn (no polling).",
+			Flags:   []string{"<runId>", "--timeout <duration>", "--json"},
+		},
+		{
+			Cmd:     "agent doctor",
+			Scope:   "observe",
+			Summary: "Diagnose wsh token, socket discovery, scopes, RPC health, and local agent harnesses.",
+			Flags:   []string{"--json"},
+			Notes: []string{
+				"Prints actionable fix commands without exposing token secrets.",
+			},
+		},
+		{
 			Cmd:     "auth grant",
 			Scope:   "in-app only",
 			Summary: "Mint a short-lived scoped token for a process outside the app.",

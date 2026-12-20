@@ -1138,6 +1138,12 @@ declare global {
         cwused?: number;
     };
 
+    // wshrpc.AgentRunWaitRequest
+    type AgentRunWaitRequest = {
+        runId: string;
+        timeoutMs?: number;
+    };
+
     // wshrpc.AgentSendRequest
     type AgentSendRequest = {
         blockid?: string;
@@ -4384,6 +4390,31 @@ declare global {
         count: number;
     };
 
+    // wshrpc.SessionTailRequest
+    type SessionTailRequest = {
+        identifier: string;
+        limit?: number;
+        maxBytes?: number;
+    };
+
+    // wshrpc.SessionTailResult
+    type SessionTailResult = {
+        sessionKey: string;
+        filePath: string;
+        fileBytes: number;
+        scannedBytes: number;
+        truncated?: boolean;
+        rows: SessionTailRow[];
+    };
+
+    // wshrpc.SessionTailRow
+    type SessionTailRow = {
+        role: string;
+        text: string;
+        at?: string;
+        truncated?: boolean;
+    };
+
     // wshrpc.SessionTurnEntry
     type SessionTurnEntry = {
         turn: number;
@@ -4531,6 +4562,8 @@ declare global {
         matched: boolean;
         state: string;
         until: string;
+        outcome?: string;
+        reason?: string;
         sessionkey?: string;
         sessionid?: string;
         blockid?: string;

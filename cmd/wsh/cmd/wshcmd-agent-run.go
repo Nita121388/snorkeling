@@ -128,6 +128,14 @@ var agentRunCloseCmd = &cobra.Command{
 	PreRunE: preRunSetupRpcClient,
 }
 
+var agentRunWaitCmd = &cobra.Command{
+	Use:     "wait <runId>",
+	Short:   "Block until a headless run finishes its current turn",
+	Args:    cobra.ExactArgs(1),
+	RunE:    agentRunWaitRun,
+	PreRunE: preRunSetupRpcClient,
+}
+
 func init() {
 	agentRunStartCmd.Flags().StringVar(&agentRunProfile, "profile", "", "agent profile (required, from the agent catalog)")
 	agentRunStartCmd.Flags().StringVar(&agentRunModel, "model", "", "model id (or provider/id); default = profile default")
@@ -163,6 +171,8 @@ func init() {
 
 	agentRunAbortCmd.Flags().BoolVar(&agentRunJSON, "json", false, "output the run snapshot as JSON")
 	agentRunCloseCmd.Flags().BoolVar(&agentRunJSON, "json", false, "output the run snapshot as JSON")
+	agentRunWaitCmd.Flags().DurationVar(&agentRunTimeout, "timeout", 0, "max time to wait (e.g. 15m, 90s); 0 = server default")
+	agentRunWaitCmd.Flags().BoolVar(&agentRunJSON, "json", false, "output the final run snapshot as JSON")
 
 	agentRunCmd.AddCommand(agentRunStartCmd)
 	agentRunCmd.AddCommand(agentRunListCmd)
@@ -171,6 +181,7 @@ func init() {
 	agentRunCmd.AddCommand(agentRunSendCmd)
 	agentRunCmd.AddCommand(agentRunAbortCmd)
 	agentRunCmd.AddCommand(agentRunCloseCmd)
+	agentRunCmd.AddCommand(agentRunWaitCmd)
 	agentCmd.AddCommand(agentRunCmd)
 }
 
@@ -414,6 +425,23 @@ func agentRunCloseRun(cmd *cobra.Command, args []string) (rtnErr error) {
 	res, err := wshclient.AgentRunCloseCommand(RpcClient, wshrpc.AgentRunCloseRequest{
 		RunId: strings.TrimSpace(args[0]),
 	}, &wshrpc.RpcOpts{Timeout: 30000})
+	if err != nil {
+		return err
+	}
+	return writeAgentRunSnapshot(res)
+}
+
+func agentRunWaitRun(cmd *cobra.Command, args []string) (rtnErr error) {
+	defer func() {
+		sendActivity("agent run wait", rtnErr == nil)
+	}()
+	timeoutMs := agentRunTimeout.Milliseconds()
+	res, err := wshclient.AgentRunWaitCommand(RpcClient, wshrpc.AgentRunWaitRequest{
+		RunId:     strings.TrimSpace(args[0]),
+		TimeoutMs: timeoutMs,
+	}, &wshrpc.RpcOpts{
+		Timeout: agentRunRpcTimeoutMs(true, timeoutMs),
+	})
 	if err != nil {
 		return err
 	}

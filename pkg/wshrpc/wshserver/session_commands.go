@@ -86,6 +86,11 @@ func (ws *WshServer) SessionTurnCommand(ctx context.Context, data wshrpc.Session
 	return agentcontrol.GetSessionTurn(ctx, data)
 }
 
+// SessionTailCommand is the fast tail read primitive for active large sessions.
+func (ws *WshServer) SessionTailCommand(ctx context.Context, data wshrpc.SessionTailRequest) (*wshrpc.SessionTailResult, error) {
+	return agentcontrol.GetSessionTail(ctx, data)
+}
+
 const (
 	sessionWaitDefaultTimeoutMs = 60000
 	// N57-1218 (INBOX #29 ③): 300000 was too short for long agent turns; the
@@ -149,11 +154,19 @@ func (ws *WshServer) SessionWaitCommand(ctx context.Context, data wshrpc.Session
 		if sessionWaitMatches(result.State, until) {
 			result.Matched = true
 			result.WaitedMs = int(time.Since(start).Milliseconds())
+			if until == "done" || until == "idle" {
+				result.Outcome = "done"
+			} else {
+				result.Outcome = "matched"
+			}
+			result.Reason = "matched-until:" + until
 			return result, nil
 		}
 		if time.Now().After(deadline) {
 			result.Matched = false
 			result.WaitedMs = int(time.Since(start).Milliseconds())
+			result.Outcome = "timed-out"
+			result.Reason = "wait-timeout"
 			result.Warnings = append(result.Warnings, "wait-timeout")
 			return result, nil
 		}
@@ -161,6 +174,8 @@ func (ws *WshServer) SessionWaitCommand(ctx context.Context, data wshrpc.Session
 			// RPC deadline first (the CLI must pass timeoutms+slack).
 			result.Matched = false
 			result.WaitedMs = int(time.Since(start).Milliseconds())
+			result.Outcome = "cancelled"
+			result.Reason = "wait-rpc-deadline"
 			result.Warnings = append(result.Warnings, "wait-timeout", "wait-rpc-deadline")
 			return result, nil
 		}

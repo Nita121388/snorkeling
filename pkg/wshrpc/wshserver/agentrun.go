@@ -310,3 +310,25 @@ func (ws *WshServer) AgentRunCloseCommand(ctx context.Context, data wshrpc.Agent
 	rtn := agentRunSnapshotToRPC(snap)
 	return &rtn, nil
 }
+
+// AgentRunWaitCommand blocks until a headless run leaves the active states
+// (idle / aborted / error / closed) or timeout expires, eliminating polling
+// loops for orchestrator agents.
+func (ws *WshServer) AgentRunWaitCommand(ctx context.Context, data wshrpc.AgentRunWaitRequest) (*wshrpc.AgentRunSnapshot, error) {
+	runId, err := requireRunId(data.RunId)
+	if err != nil {
+		return nil, err
+	}
+	waitCtx := ctx
+	var cancel context.CancelFunc
+	if data.TimeoutMs > 0 {
+		waitCtx, cancel = context.WithTimeout(ctx, time.Duration(data.TimeoutMs)*time.Millisecond)
+		defer cancel()
+	}
+	snap, err := agentRunManager().Wait(waitCtx, runId)
+	if err != nil {
+		return nil, err
+	}
+	rtn := agentRunSnapshotToRPC(snap)
+	return &rtn, nil
+}

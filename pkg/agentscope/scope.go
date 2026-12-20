@@ -75,6 +75,7 @@ var commandScopes = map[string]string{
 	"sessionusers":    Observe,
 	"sessionturns":    Observe,
 	"sessionturn":     Observe,
+	"sessiontail":     Observe,
 	"sessionwait":     Observe,
 	"sessionforblock": Observe,
 	"agentcardget":    Observe,
@@ -172,6 +173,7 @@ var commandScopes = map[string]string{
 	"herochatget":   Observe,
 	"herochatsend":  Launch,
 	"herochatreset": Data,
+	"agentrunwait":  Observe,
 }
 
 // connectionCommands are transport plumbing, not capabilities: they carry no

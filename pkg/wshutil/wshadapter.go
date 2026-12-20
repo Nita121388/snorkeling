@@ -127,7 +127,7 @@ func serverImplAdapter(impl any) func(*RpcResponseHandler) bool {
 		if required, ok := agentscope.RequiredForCommand(cmd); ok {
 			if !agentscope.Allows(grant.Scopes, required) {
 				auditDenied(cmd, grant, "scope "+required)
-				handler.SendResponseError(fmt.Errorf("E_FORBIDDEN: command %q requires scope %q", cmd, required))
+				handler.SendResponseError(fmt.Errorf("E_FORBIDDEN: command %q requires scope %q (hint: mint a token inside Snorkeling with: wsh auth grant --name <agent> --scope %s --out ~/.config/snorkeling/agent-token.json)", cmd, required, required))
 				return true
 			}
 			if !agentaccess.Allow(grant.Jti) {

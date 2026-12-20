@@ -193,6 +193,28 @@ Query federated Hub records across all mounted sources.
 
 Flags: `--source <id>`, `--project <name>`, `--type <type>`, `--status <status>`, `--hero <id>`, `--pending`, `--query <text>`, `--json`
 
+### `wsh session tail`
+
+Read trailing messages directly from an active session's JSONL file in O(tail bytes).
+
+Flags: `<sessionKey|sessionId>`, `--limit <n>`, `--bytes <n>`, `--json`
+
+- Skips SQLite full-index rebuild so large active sessions never hit EC-TIME.
+
+### `wsh agent run wait`
+
+Block until a headless agent run finishes its current turn (no polling).
+
+Flags: `<runId>`, `--timeout <duration>`, `--json`
+
+### `wsh agent doctor`
+
+Diagnose wsh token, socket discovery, scopes, RPC health, and local agent harnesses.
+
+Flags: `--json`
+
+- Prints actionable fix commands without exposing token secrets.
+
 
 ## Navigate
 

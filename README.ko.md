@@ -32,6 +32,8 @@
 - 오른쪽 사이드바의 독립 `Agent` 진입점. 실행은 터미널 컨텍스트와 포커스된 Files 경로를 함께 고려합니다 — 일치하면 자동 실행, 불일치하면 선택기를 엽니다.
 - Agent 프로필 설정(`agent:defaultprofile`, `agent:profiles`)과 세션 자동 재개 지원.
 - 외부 Agent 제어면: `wsh` CLI와 MCP 도구로 launch/send/resume이 가능하며, observe/data 스코프 모델이 기본 거부·명시적 화이트리스트 권한으로 제어합니다.
+- Hero Bot(듀얼 모드): `pkg/agentrun` 기반의 상시 무헤드 대화 드로어로, 3단계 연속성(웜 재사용 -> 콜드 세션 재개 -> CHARTER+다이제스트 복원)을 지원하며 `AgentResumeCommand`로 원클릭 대화형 TUI 블록으로 업그레이드할 수 있습니다 (`pkg/hero/thread.go`, `frontend/app/view/hero/hero-bot-chat.tsx`).
+- 연합 데이터 기반 Hub: CommonText 내부 다중 뷰 Hub(라운드테이블 승인 데스크, 승인 목록, 프로젝트 간 인박스, 노트, Hero Studio, 소스)로, 외부 프로젝트의 `INBOX.md`를 소유하지 않은 채 조회하고 해시 잠금 방식의 제자리 쓰기 되돌림, `schema_mount` 승인 게이트 강제, 핑퐁 방지 쿨다운을 적용한 Hero 웨이크업을 수행합니다 (`pkg/hub`, `frontend/app/commontext/hub/`).
 
 **AI Sessions**
 
@@ -64,6 +66,7 @@
 - Session watch는 include / `!` 제외 셀렉터로 프로세스 수준 세션 이벤트를 구독합니다.
 - `wsh block refresh`는 web 블록을 그 자리에서 다시 로드합니다(blockId와 URL 모두 불변).
 - 외부 Agent 편의 기능: `wsh agent list --json`, 최대 30분의 `wsh session wait`와 문서화된 종료 코드.
+- `wsh hub sources|list|act|propose-mount`는 기본 dry-run이고, 무헤드 Hero Bot 및 ScheduledTask 실행에 임시 `observe+data` `SNORKELING_AGENT_TOKEN_FILE`을 자동 주입합니다 (`cmd/wsh/cmd/wshcmd-hub.go`, `pkg/wshrpc/wshserver/headless_auth.go`).
 
 Wave는 macOS, Linux, Windows에서 동작하는 오픈소스 AI 통합 터미널입니다. 어떤 AI 모델과도 함께 사용할 수 있습니다. OpenAI, Claude, Gemini는 API 키를 직접 연결해 사용할 수 있고, Ollama 및 LM Studio를 통해 로컬 모델도 실행할 수 있습니다. 계정 생성은 필요하지 않습니다.
 

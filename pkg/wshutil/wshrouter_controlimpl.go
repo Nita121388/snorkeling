@@ -329,7 +329,7 @@ func extractAgentJwtData(tokenStr string) (wshrpc.CommandAuthenticateRtnData, er
 	// until expiry. (Design §10.5.3 asks for immediate effect; this delivers it
 	// per-call without cross-thread link surgery.)
 	if agentaccess.IsRevoked(claims.ID) {
-		return wshrpc.CommandAuthenticateRtnData{}, fmt.Errorf("E_UNAUTHORIZED: token was revoked")
+		return wshrpc.CommandAuthenticateRtnData{}, fmt.Errorf("E_UNAUTHORIZED: token was revoked (hint: mint a fresh token inside Snorkeling with: wsh auth grant --name <agent> --scope observe,data --out ~/.config/snorkeling/agent-token.json)")
 	}
 	rpcCtx := claimsToRpcCtx(claims)
 	if _, err := validateRpcContextFromAuth(rpcCtx); err != nil {

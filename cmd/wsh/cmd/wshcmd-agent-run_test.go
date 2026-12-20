@@ -14,7 +14,7 @@ import (
 // subcommands must exist on agentCmd (a missing AddCommand means "wsh agent
 // run <sub>" fails as unknown).
 func TestAgentRunCmdRegistered(t *testing.T) {
-	wantSubs := []string{"start", "list", "get", "logs", "send", "abort", "close"}
+	wantSubs := []string{"start", "list", "get", "logs", "send", "abort", "close", "wait"}
 	var runCmd *string
 	for _, sub := range agentCmd.Commands() {
 		if sub.Name() == "run" {

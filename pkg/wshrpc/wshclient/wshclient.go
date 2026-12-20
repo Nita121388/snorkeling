@@ -159,6 +159,12 @@ func AgentRunStartCommand(w *wshutil.WshRpc, data wshrpc.AgentRunStartRequest, o
 	return resp, err
 }
 
+// command "agentrunwait", wshserver.AgentRunWaitCommand
+func AgentRunWaitCommand(w *wshutil.WshRpc, data wshrpc.AgentRunWaitRequest, opts *wshrpc.RpcOpts) (*wshrpc.AgentRunSnapshot, error) {
+	resp, err := sendRpcRequestCallHelper[*wshrpc.AgentRunSnapshot](w, "agentrunwait", data, opts)
+	return resp, err
+}
+
 // command "agentsend", wshserver.AgentSendCommand
 func AgentSendCommand(w *wshutil.WshRpc, data wshrpc.AgentSendRequest, opts *wshrpc.RpcOpts) (*wshrpc.AgentSendResult, error) {
 	resp, err := sendRpcRequestCallHelper[*wshrpc.AgentSendResult](w, "agentsend", data, opts)
@@ -1387,6 +1393,12 @@ func SessionLiveCommand(w *wshutil.WshRpc, data wshrpc.SessionLiveRequest, opts 
 // command "sessionmark", wshserver.SessionMarkCommand
 func SessionMarkCommand(w *wshutil.WshRpc, data wshrpc.SessionMarkRequest, opts *wshrpc.RpcOpts) (*wshrpc.SessionMarkResult, error) {
 	resp, err := sendRpcRequestCallHelper[*wshrpc.SessionMarkResult](w, "sessionmark", data, opts)
+	return resp, err
+}
+
+// command "sessiontail", wshserver.SessionTailCommand
+func SessionTailCommand(w *wshutil.WshRpc, data wshrpc.SessionTailRequest, opts *wshrpc.RpcOpts) (*wshrpc.SessionTailResult, error) {
+	resp, err := sendRpcRequestCallHelper[*wshrpc.SessionTailResult](w, "sessiontail", data, opts)
 	return resp, err
 }
 

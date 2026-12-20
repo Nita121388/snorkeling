@@ -156,6 +156,12 @@ export class RpcApiType {
         return client.wshRpcCall("agentrunstart", data, opts);
     }
 
+    // command "agentrunwait" [call]
+    AgentRunWaitCommand(client: WshClient, data: AgentRunWaitRequest, opts?: RpcOpts): Promise<AgentRunSnapshot> {
+        if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "agentrunwait", data, opts);
+        return client.wshRpcCall("agentrunwait", data, opts);
+    }
+
     // command "agentsend" [call]
     AgentSendCommand(client: WshClient, data: AgentSendRequest, opts?: RpcOpts): Promise<AgentSendResult> {
         if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "agentsend", data, opts);
@@ -1390,6 +1396,12 @@ export class RpcApiType {
     SessionMarkCommand(client: WshClient, data: SessionMarkRequest, opts?: RpcOpts): Promise<SessionMarkResult> {
         if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "sessionmark", data, opts);
         return client.wshRpcCall("sessionmark", data, opts);
+    }
+
+    // command "sessiontail" [call]
+    SessionTailCommand(client: WshClient, data: SessionTailRequest, opts?: RpcOpts): Promise<SessionTailResult> {
+        if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "sessiontail", data, opts);
+        return client.wshRpcCall("sessiontail", data, opts);
     }
 
     // command "sessionturn" [call]

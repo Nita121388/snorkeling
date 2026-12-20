@@ -36,6 +36,8 @@ var (
 	sessionTurnNumber  int
 	sessionTurnChars   int
 	sessionReadRefresh bool
+	sessionTailLimit   int
+	sessionTailBytes   int64
 
 	sessionWaitUntil     string
 	sessionWaitTimeoutMs int
@@ -250,11 +252,24 @@ Toggling is idempotent (last write wins).
 	PreRunE: preRunSetupRpcClient,
 }
 
+var sessionTailCmd = &cobra.Command{
+	Use:   "tail <sessionKey|sessionId>",
+	Short: "Read trailing messages directly from an active session file (fast O(tail bytes))",
+	Long: `Read the last N user/assistant messages directly from the tail of a session's
+JSONL file without rebuilding the SQLite message index.
+
+Use this on large or actively streaming sessions where 'session info/turns'
+would otherwise spend time re-indexing.`,
+	Args:    cobra.ExactArgs(1),
+	RunE:    sessionTailRun,
+	PreRunE: preRunSetupRpcClient,
+}
+
 func init() {
 	sessionCmd.PersistentFlags().BoolVar(&sessionJSON, "json", false, "output as JSON")
 	sessionCmd.PersistentFlags().Int64Var(&sessionTimeoutMs, "timeout", 8000, "RPC timeout in milliseconds")
 	sessionCmd.AddCommand(sessionLiveCmd, sessionGetCmd, sessionListCmd, sessionForBlockCmd,
-		sessionInfoCmd, sessionUsersCmd, sessionTurnsCmd, sessionTurnCmd, sessionWaitCmd,
+		sessionInfoCmd, sessionUsersCmd, sessionTurnsCmd, sessionTurnCmd, sessionTailCmd, sessionWaitCmd,
 		sessionAnnotateCmd, sessionMarkCmd, sessionEmojiCmd, sessionWatchCmd)
 
 	sessionLiveCmd.Flags().BoolVar(&sessionIncludeIdle, "include-idle", false, "include idle sessions")
@@ -283,6 +298,9 @@ func init() {
 
 	sessionTurnCmd.Flags().IntVar(&sessionTurnNumber, "turn", 0, "turn number (1-based, from 'session turns')")
 	sessionTurnCmd.Flags().IntVar(&sessionTurnChars, "chars", 0, "chars budget: REQUIRED, 1-8000")
+
+	sessionTailCmd.Flags().IntVar(&sessionTailLimit, "limit", 8, "trailing messages to return (max 50)")
+	sessionTailCmd.Flags().Int64Var(&sessionTailBytes, "bytes", 262144, "tail byte window to scan from end of file (max 2 MiB)")
 	sessionTurnCmd.Flags().BoolVar(&sessionReadRefresh, "refresh", false, "re-parse this session's messages before reading (single file, no full scan)")
 
 	sessionAnnotateCmd.Flags().StringVar(&sessionBlockId, "block", "", "block id for 'this' resolution (defaults to WAVETERM_BLOCKID)")
@@ -1312,5 +1330,28 @@ func sessionEmojiPrefsRun(cmd *cobra.Command, args []string) error {
 	dumpPrefs("project", result.Project)
 	dumpPrefs("persona", result.Persona)
 	dumpPrefs("global", result.Global)
+	return nil
+}
+
+func sessionTailRun(cmd *cobra.Command, args []string) error {
+	res, err := wshclient.SessionTailCommand(RpcClient, wshrpc.SessionTailRequest{
+		Identifier: strings.TrimSpace(args[0]),
+		Limit:      sessionTailLimit,
+		MaxBytes:   sessionTailBytes,
+	}, sessionRpcOpts())
+	if err != nil {
+		return err
+	}
+	if sessionJSON {
+		return writeJSON(res)
+	}
+	fmt.Fprintf(WrappedStdout, "session: %s (%d bytes, scanned %d bytes)\n", orDash(res.SessionKey), res.FileBytes, res.ScannedBytes)
+	for _, r := range res.Rows {
+		if r.At != "" {
+			fmt.Fprintf(WrappedStdout, "[%s] %s: %s\n", r.At, r.Role, r.Text)
+		} else {
+			fmt.Fprintf(WrappedStdout, "%s: %s\n", r.Role, r.Text)
+		}
+	}
 	return nil
 }

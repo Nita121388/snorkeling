@@ -106,6 +106,9 @@ type WshRpcInterface interface {
 	SessionUsersCommand(ctx context.Context, data SessionUsersRequest) (*SessionUsersResult, error)
 	SessionTurnsCommand(ctx context.Context, data SessionTurnsRequest) (*SessionTurnsResult, error)
 	SessionTurnCommand(ctx context.Context, data SessionTurnRequest) (*SessionTurnResult, error)
+	// SessionTailCommand reads the trailing messages directly from disk in O(maxBytes)
+	// without rebuilding the SQLite index (INBOX L32: fast read on active large sessions).
+	SessionTailCommand(ctx context.Context, data SessionTailRequest) (*SessionTailResult, error)
 	// SessionWaitCommand polls one session until it reaches a state (F-1121).
 	SessionWaitCommand(ctx context.Context, data SessionWaitRequest) (*SessionWaitResult, error)
 	// SessionWatchCommand registers (or idempotently re-finds) a process-level
@@ -175,6 +178,7 @@ type WshRpcInterface interface {
 	AgentRunSendCommand(ctx context.Context, data AgentRunSendRequest) (*AgentRunSnapshot, error)
 	AgentRunAbortCommand(ctx context.Context, data AgentRunAbortRequest) (*AgentRunSnapshot, error)
 	AgentRunCloseCommand(ctx context.Context, data AgentRunCloseRequest) (*AgentRunSnapshot, error)
+	AgentRunWaitCommand(ctx context.Context, data AgentRunWaitRequest) (*AgentRunSnapshot, error)
 	// Federated data-driven Hub (CommonText + Hero Memory + Project Markdown).
 	HubSourcesCommand(ctx context.Context) ([]HubSourceSpec, error)
 	HubListCommand(ctx context.Context, data HubListRequest) ([]HubRecord, error)
@@ -977,12 +981,36 @@ type SessionWaitResult struct {
 	Matched    bool     `json:"matched"`
 	State      string   `json:"state"` // state observed when matched / at timeout
 	Until      string   `json:"until"`
+	Outcome    string   `json:"outcome,omitempty"` // done | matched | timed-out | cancelled
+	Reason     string   `json:"reason,omitempty"`
 	SessionKey string   `json:"sessionkey,omitempty"`
 	SessionId  string   `json:"sessionid,omitempty"`
 	BlockId    string   `json:"blockid,omitempty"`
 	WaitedMs   int      `json:"waitedms"`
 	Polls      int      `json:"polls"`
 	Warnings   []string `json:"warnings,omitempty"`
+}
+
+type SessionTailRequest struct {
+	Identifier string `json:"identifier"`
+	Limit      int    `json:"limit,omitempty"`
+	MaxBytes   int64  `json:"maxBytes,omitempty"`
+}
+
+type SessionTailRow struct {
+	Role      string `json:"role"`
+	Text      string `json:"text"`
+	At        string `json:"at,omitempty"`
+	Truncated bool   `json:"truncated,omitempty"`
+}
+
+type SessionTailResult struct {
+	SessionKey   string           `json:"sessionKey"`
+	FilePath     string           `json:"filePath"`
+	FileBytes    int64            `json:"fileBytes"`
+	ScannedBytes int64            `json:"scannedBytes"`
+	Truncated    bool             `json:"truncated,omitempty"`
+	Rows         []SessionTailRow `json:"rows"`
 }
 
 // ---- Session watch P0: process-level event subscription registry (N-1210) ----
@@ -2113,6 +2141,11 @@ type AgentRunAbortRequest struct {
 
 type AgentRunCloseRequest struct {
 	RunId string `json:"runId"`
+}
+
+type AgentRunWaitRequest struct {
+	RunId     string `json:"runId"`
+	TimeoutMs int64  `json:"timeoutMs,omitempty"`
 }
 
 // AgentDispatchListRequest lists dispatch records (newest first).
