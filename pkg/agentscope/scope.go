@@ -162,9 +162,10 @@ var commandScopes = map[string]string{
 
 	// Federated Hub: listing sources/records is observe; applying an action
 	// writes back to an external file or hero inbox, so it requires data.
-	"hubsources": Observe,
-	"hublist":    Observe,
-	"hubact":     Data,
+	"hubsources":      Observe,
+	"hublist":         Observe,
+	"hubact":          Data,
+	"hubproposemount": Data,
 
 	// Hero Bot headless conversation thread: read is observe, reset is data,
 	// send starts or drives an agent process so it requires launch.

@@ -830,6 +830,12 @@ func HubListCommand(w *wshutil.WshRpc, data wshrpc.HubListRequest, opts *wshrpc.
 	return resp, err
 }
 
+// command "hubproposemount", wshserver.HubProposeMountCommand
+func HubProposeMountCommand(w *wshutil.WshRpc, data wshrpc.HubProposeMountRequest, opts *wshrpc.RpcOpts) (*wshrpc.HubRecord, error) {
+	resp, err := sendRpcRequestCallHelper[*wshrpc.HubRecord](w, "hubproposemount", data, opts)
+	return resp, err
+}
+
 // command "hubsources", wshserver.HubSourcesCommand
 func HubSourcesCommand(w *wshutil.WshRpc, opts *wshrpc.RpcOpts) ([]wshrpc.HubSourceSpec, error) {
 	resp, err := sendRpcRequestCallHelper[[]wshrpc.HubSourceSpec](w, "hubsources", nil, opts)

@@ -3115,6 +3115,9 @@ declare global {
         status: string;
         sourceUri: string;
         diff?: HubWritebackDiff;
+        triggeredHeroId?: string;
+        triggeredRunId?: string;
+        triggerSkipped?: string;
     };
 
     // wshrpc.HubListRequest
@@ -3126,6 +3129,18 @@ declare global {
         heroId?: string;
         pendingOnly?: boolean;
         query?: string;
+    };
+
+    // wshrpc.HubProposeMountRequest
+    type HubProposeMountRequest = {
+        id: string;
+        name?: string;
+        kind?: string;
+        project?: string;
+        path: string;
+        reason?: string;
+        actor?: string;
+        heroId?: string;
     };
 
     // wshrpc.HubRecord

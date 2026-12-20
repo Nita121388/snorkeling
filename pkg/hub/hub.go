@@ -92,7 +92,8 @@ func (m *Manager) Apply(ctx context.Context, req ApplyRequest) (*ApplyResult, er
 	if err != nil {
 		return nil, err
 	}
-	if !hasAction(rec, req.ActionKey) {
+	actDef, ok := findActionDef(rec, req.ActionKey)
+	if !ok {
 		return nil, fmt.Errorf("%w: %q not available for %s (%s)", ErrInvalidAction, req.ActionKey, rec.Type, rec.Status)
 	}
 	if req.ExpectedHash != "" && rec.LineHash != "" && req.ExpectedHash != rec.LineHash {
@@ -105,6 +106,18 @@ func (m *Manager) Apply(ctx context.Context, req ApplyRequest) (*ApplyResult, er
 	res, err := owner.Apply(ctx, rec, req)
 	if err != nil {
 		return nil, err
+	}
+	if res != nil {
+		targetHero := strings.TrimSpace(req.HeroID)
+		if targetHero == "" {
+			targetHero = strings.TrimSpace(rec.HeroID)
+		}
+		res.HeroID = targetHero
+		res.RecordTitle = rec.Title
+		res.RecordRev = rec.Rev
+		if !res.DryRun && res.Changed && actDef.TriggersHero && targetHero != "" {
+			res.ShouldTriggerHero = true
+		}
 	}
 	if !res.DryRun && res.Changed {
 		actor := strings.TrimSpace(req.Actor)
@@ -191,11 +204,15 @@ func matchesFilter(r Record, f ListFilter, queryLower string) bool {
 	return true
 }
 
-func hasAction(r Record, actionKey string) bool {
-	for _, a := range ActionsFor(r) {
+func findActionDef(rec Record, actionKey string) (ActionDef, bool) {
+	actions := rec.Actions
+	if len(actions) == 0 {
+		actions = ActionsFor(rec)
+	}
+	for _, a := range actions {
 		if a.Key == actionKey {
-			return true
+			return a, true
 		}
 	}
-	return false
+	return ActionDef{}, false
 }

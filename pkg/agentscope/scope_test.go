@@ -94,6 +94,7 @@ func surfaceCommands() map[string]string {
 		"emojialiasremove":       Data,
 		"scheduledtaskcreate":    Data,
 		"hubact":                 Data,
+		"hubproposemount":        Data,
 		"herochatreset":          Data,
 
 		// launch: start a process the user has to see

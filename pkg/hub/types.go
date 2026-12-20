@@ -34,8 +34,9 @@ const (
 	TypeGate     = "gate"
 	TypeInbox    = "inbox"
 	TypeReport   = "report"
-	TypeText     = "text"
-	TypeNote     = "note"
+	TypeText        = "text"
+	TypeNote        = "note"
+	TypeSchemaMount = "schema_mount"
 )
 
 const (
@@ -131,14 +132,18 @@ type ApplyRequest struct {
 
 // ApplyResult reports either a dry-run preview or a committed writeback.
 type ApplyResult struct {
-	RecordID  string         `json:"recordId"`
-	SourceID  string         `json:"sourceId"`
-	ActionKey string         `json:"actionKey"`
-	DryRun    bool           `json:"dryRun"`
-	Changed   bool           `json:"changed"`
-	Status    string         `json:"status"`
-	SourceURI string         `json:"sourceUri"`
-	Diff      *WritebackDiff `json:"diff,omitempty"`
+	RecordID          string         `json:"recordId"`
+	SourceID          string         `json:"sourceId"`
+	ActionKey         string         `json:"actionKey"`
+	DryRun            bool           `json:"dryRun"`
+	Changed           bool           `json:"changed"`
+	Status            string         `json:"status"`
+	SourceURI         string         `json:"sourceUri"`
+	Diff              *WritebackDiff `json:"diff,omitempty"`
+	ShouldTriggerHero bool           `json:"shouldTriggerHero,omitempty"`
+	HeroID            string         `json:"heroId,omitempty"`
+	RecordTitle       string         `json:"recordTitle,omitempty"`
+	RecordRev         int64          `json:"recordRev,omitempty"`
 }
 
 // AuditEntry is one append-only line written to hub-audit.jsonl on real writeback.
@@ -164,12 +169,20 @@ func IsPendingApproval(rec Record) bool {
 	if rec.Status != StatusPending {
 		return false
 	}
-	return rec.Type == TypeProposal || rec.Type == TypeGate || (rec.Type == TypeText && rec.PendingReview)
+	return rec.Type == TypeProposal || rec.Type == TypeGate || rec.Type == TypeSchemaMount || (rec.Type == TypeText && rec.PendingReview)
 }
 
 // ActionsFor derives legal actions purely from (rec.Type, rec.Status).
 func ActionsFor(rec Record) []ActionDef {
 	switch rec.Type {
+	case TypeSchemaMount:
+		if rec.Status != StatusPending {
+			return nil
+		}
+		return []ActionDef{
+			{Key: "approve", Label: "Approve Mount", Primary: true, NextStatus: StatusDone},
+			{Key: "reject", Label: "Reject", Danger: true, NextStatus: StatusRejected},
+		}
 	case TypeProposal:
 		if rec.Status != StatusPending {
 			return nil

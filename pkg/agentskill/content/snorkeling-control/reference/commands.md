@@ -358,6 +358,14 @@ Flags: `<recordId>`, `<actionKey>`, `--hero <id>`, `--edit <text>`, `--hash <sha
 
 - Dry-run by default: pass --yes to write back to external files or Hero inbox.
 
+### `wsh hub propose-mount`
+
+Propose mounting a new external project Markdown source into Hub (requires human approval).
+
+Flags: `--id <id>`, `--path <file>`, `--project <name>`, `--name <label>`, `--kind project-inbox`, `--hero <id>`, `--actor <name>`, `--reason <text>`, `--json`
+
+- Never edits settings.json directly: queues a schema_mount card for human approval.
+
 
 ## Inside the app only
 

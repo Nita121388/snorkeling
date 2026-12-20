@@ -179,6 +179,7 @@ type WshRpcInterface interface {
 	HubSourcesCommand(ctx context.Context) ([]HubSourceSpec, error)
 	HubListCommand(ctx context.Context, data HubListRequest) ([]HubRecord, error)
 	HubActCommand(ctx context.Context, data HubApplyRequest) (*HubApplyResult, error)
+	HubProposeMountCommand(ctx context.Context, data HubProposeMountRequest) (*HubRecord, error)
 	// Hero Bot headless conversation thread (Phase 2 dual-mode: Bot + TUI).
 	HeroChatGetCommand(ctx context.Context, data HeroChatGetRequest) (*HeroChatState, error)
 	HeroChatSendCommand(ctx context.Context, data HeroChatSendRequest) (*HeroChatState, error)
@@ -3132,14 +3133,28 @@ type HubApplyRequest struct {
 }
 
 type HubApplyResult struct {
-	RecordId  string            `json:"recordId"`
-	SourceId  string            `json:"sourceId"`
-	ActionKey string            `json:"actionKey"`
-	DryRun    bool              `json:"dryRun"`
-	Changed   bool              `json:"changed"`
-	Status    string            `json:"status"`
-	SourceUri string            `json:"sourceUri"`
-	Diff      *HubWritebackDiff `json:"diff,omitempty"`
+	RecordId        string            `json:"recordId"`
+	SourceId        string            `json:"sourceId"`
+	ActionKey       string            `json:"actionKey"`
+	DryRun          bool              `json:"dryRun"`
+	Changed         bool              `json:"changed"`
+	Status          string            `json:"status"`
+	SourceUri       string            `json:"sourceUri"`
+	Diff            *HubWritebackDiff `json:"diff,omitempty"`
+	TriggeredHeroId string            `json:"triggeredHeroId,omitempty"`
+	TriggeredRunId  string            `json:"triggeredRunId,omitempty"`
+	TriggerSkipped  string            `json:"triggerSkipped,omitempty"`
+}
+
+type HubProposeMountRequest struct {
+	Id      string `json:"id"`
+	Name    string `json:"name,omitempty"`
+	Kind    string `json:"kind,omitempty"`
+	Project string `json:"project,omitempty"`
+	Path    string `json:"path"`
+	Reason  string `json:"reason,omitempty"`
+	Actor   string `json:"actor,omitempty"`
+	HeroId  string `json:"heroId,omitempty"`
 }
 
 // ---------------------------------------------------------------------------

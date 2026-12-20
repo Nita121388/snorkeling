@@ -8,7 +8,7 @@ package cmd
 import "testing"
 
 func TestHubCmdRegistered(t *testing.T) {
-	wantSubs := []string{"sources", "list", "act"}
+	wantSubs := []string{"sources", "list", "act", "propose-mount"}
 	var found bool
 	for _, sub := range rootCmd.Commands() {
 		if sub.Name() == "hub" {

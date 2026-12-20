@@ -116,4 +116,26 @@ func TestWshServerHubRPCFlow(t *testing.T) {
 	if _, err := ws.HubActCommand(ctx, wshrpc.HubApplyRequest{}); err == nil {
 		t.Fatal("expected usage error when recordId is missing")
 	}
+
+	// Proposal mount queues a pending schema_mount card without modifying settings.
+	propStore := hub.NewProposalStore(filepath.Join(tmp, "proposals.json"))
+	origPropFn := hubProposalStoreFn
+	hubProposalStoreFn = func() *hub.ProposalStore { return propStore }
+	t.Cleanup(func() { hubProposalStoreFn = origPropFn })
+
+	propRec, err := ws.HubProposeMountCommand(ctx, wshrpc.HubProposeMountRequest{
+		Id:      "proj-new",
+		Name:    "New Repo",
+		Kind:    "project-inbox",
+		Project: "new-repo",
+		Path:    filepath.Join(tmp, "NEW_INBOX.md"),
+		Reason:  "Track repo milestones",
+		Actor:   "pi",
+	})
+	if err != nil {
+		t.Fatalf("HubProposeMountCommand failed: %v", err)
+	}
+	if propRec.Type != hub.TypeSchemaMount || propRec.Status != hub.StatusPending {
+		t.Fatalf("unexpected schema_mount record: %+v", propRec)
+	}
 }

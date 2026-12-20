@@ -13,6 +13,7 @@ import (
 	"github.com/wavetermdev/waveterm/pkg/commontextstore"
 	"github.com/wavetermdev/waveterm/pkg/hero"
 	"github.com/wavetermdev/waveterm/pkg/hub"
+	"github.com/wavetermdev/waveterm/pkg/waveobj"
 	"github.com/wavetermdev/waveterm/pkg/wconfig"
 	"github.com/wavetermdev/waveterm/pkg/wshrpc"
 )
@@ -20,7 +21,12 @@ import (
 // hubManagerFn is the manager indirection. Production resolves mounted sources
 // from wconfig (CommonText read-only + Hero Memory + configured external
 // Markdown files); tests swap it to verify the RPC surface offline.
-var hubManagerFn = buildDefaultHubManager
+var (
+	hubManagerFn             = buildDefaultHubManager
+	hubProposalStoreFn       = func() *hub.ProposalStore { return hub.DefaultProposalStore() }
+	defaultHubTrigger        = hub.NewTriggerDispatcher(hub.DefaultTriggerCooldown, nil)
+	hubTriggerDispatcherFn   = func() *hub.TriggerDispatcher { return defaultHubTrigger }
+)
 
 func hubManager() (*hub.Manager, error) {
 	return hubManagerFn()
@@ -91,10 +97,39 @@ func resolveHubHeroRoot(settings wconfig.SettingsType) string {
 	return ""
 }
 
+func applyApprovedMountToConfig(_ context.Context, m hub.MountSourceSpec) error {
+	cfg := wconfig.GetWatcher().GetFullConfig()
+	existing := cfg.Settings.HubSources
+	next := make([]wconfig.HubSourceConfigType, 0, len(existing)+1)
+	replaced := false
+	entry := wconfig.HubSourceConfigType{
+		ID:      m.ID,
+		Name:    m.Name,
+		Kind:    m.Kind,
+		Project: m.Project,
+		Path:    m.Path,
+	}
+	for _, s := range existing {
+		if s.ID == m.ID {
+			next = append(next, entry)
+			replaced = true
+		} else {
+			next = append(next, s)
+		}
+	}
+	if !replaced {
+		next = append(next, entry)
+	}
+	return wconfig.SetBaseConfigValue(waveobj.MetaMapType{
+		wconfig.ConfigKey_HubSources: next,
+	})
+}
+
 func buildDefaultHubManager() (*hub.Manager, error) {
 	cfg := wconfig.GetWatcher().GetFullConfig()
 	adapters := []hub.SourceAdapter{
 		hub.NewCommonTextBridge(&commonTextStoreBridge{}),
+		hub.NewProposalAdapter(hubProposalStoreFn(), applyApprovedMountToConfig),
 	}
 	if heroRoot := resolveHubHeroRoot(cfg.Settings); heroRoot != "" {
 		adapters = append(adapters, hub.NewHeroMemoryAdapter(heroRoot))
@@ -261,7 +296,7 @@ func (ws *WshServer) HubActCommand(ctx context.Context, data wshrpc.HubApplyRequ
 	if err != nil {
 		return nil, err
 	}
-	return &wshrpc.HubApplyResult{
+	rpcRes := &wshrpc.HubApplyResult{
 		RecordId:  res.RecordID,
 		SourceId:  res.SourceID,
 		ActionKey: res.ActionKey,
@@ -270,5 +305,66 @@ func (ws *WshServer) HubActCommand(ctx context.Context, data wshrpc.HubApplyRequ
 		Status:    res.Status,
 		SourceUri: res.SourceURI,
 		Diff:      hubDiffToRPC(res.Diff),
-	}, nil
+	}
+	if res.ShouldTriggerHero && res.HeroID != "" {
+		disp := hubTriggerDispatcherFn()
+		outcome, trigErr := disp.Dispatch(ctx, res, func(ctx context.Context, heroID, prompt string, _ *hub.ApplyResult) (string, error) {
+			chatState, sendErr := ws.HeroChatSendCommand(ctx, wshrpc.HeroChatSendRequest{
+				HeroId:  heroID,
+				Message: prompt,
+			})
+			if sendErr != nil {
+				return "", sendErr
+			}
+			if chatState != nil && chatState.ActiveRun != nil {
+				return chatState.ActiveRun.RunId, nil
+			}
+			return "", nil
+		})
+		if trigErr != nil {
+			rpcRes.TriggerSkipped = "error:" + trigErr.Error()
+		} else if outcome.Triggered {
+			rpcRes.TriggeredHeroId = outcome.HeroID
+			rpcRes.TriggeredRunId = outcome.RunID
+		} else if outcome.SkippedBy != "" {
+			rpcRes.TriggerSkipped = outcome.SkippedBy
+		}
+	}
+	return rpcRes, nil
+}
+
+func (ws *WshServer) HubProposeMountCommand(_ context.Context, data wshrpc.HubProposeMountRequest) (*wshrpc.HubRecord, error) {
+	id := strings.TrimSpace(data.Id)
+	path := expandHubSourcePath(data.Path)
+	if id == "" || path == "" {
+		return nil, fmt.Errorf("E_USAGE: id and path are required")
+	}
+	store := hubProposalStoreFn()
+	prop, err := store.ProposeMount(hub.MountSourceSpec{
+		ID:      id,
+		Name:    strings.TrimSpace(data.Name),
+		Kind:    strings.TrimSpace(data.Kind),
+		Project: strings.TrimSpace(data.Project),
+		Path:    path,
+	}, data.Actor, data.HeroId, data.Reason)
+	if err != nil {
+		return nil, err
+	}
+	rec := hub.Record{
+		ID:        prop.ID,
+		Title:     fmt.Sprintf("挂载项目源：%s (%s)", prop.Mount.Name, prop.Mount.Path),
+		Type:      hub.TypeSchemaMount,
+		SourceID:  hub.ProposalSourceID,
+		Project:   prop.Mount.Project,
+		HeroID:    prop.HeroID,
+		Status:    prop.Status,
+		Risk:      hub.RiskMedium,
+		SourceURI: prop.Mount.Path,
+		Rev:       prop.Rev,
+		Summary:   prop.Reason,
+		UpdatedAt: prop.UpdatedAt,
+	}
+	rec.Actions = hub.ActionsFor(rec)
+	out := hubRecordToRPC(rec)
+	return &out, nil
 }

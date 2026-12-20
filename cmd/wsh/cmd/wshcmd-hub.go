@@ -30,6 +30,13 @@ var (
 	hubActor    string
 	hubYes      bool
 	hubDryRun   bool
+
+	hubMountID      string
+	hubMountName    string
+	hubMountKind    string
+	hubMountProject string
+	hubMountPath    string
+	hubMountReason  string
 )
 
 var hubCmd = &cobra.Command{
@@ -67,6 +74,14 @@ var hubActCmd = &cobra.Command{
 	RunE:    hubActRun,
 }
 
+var hubProposeMountCmd = &cobra.Command{
+	Use:     "propose-mount",
+	Short:   "Propose mounting an external project Markdown source (queued for human approval)",
+	Args:    cobra.NoArgs,
+	PreRunE: preRunSetupRpcClient,
+	RunE:    hubProposeMountRun,
+}
+
 func init() {
 	hubSourcesCmd.Flags().BoolVar(&hubJSON, "json", false, "output mounted sources as JSON")
 
@@ -88,9 +103,20 @@ func init() {
 	hubActCmd.Flags().BoolVar(&hubDryRun, "dry-run", false, "force dry-run preview even if --yes is set")
 	hubActCmd.Flags().BoolVar(&hubJSON, "json", false, "output apply result as JSON")
 
+	hubProposeMountCmd.Flags().StringVar(&hubMountID, "id", "", "unique source id (required)")
+	hubProposeMountCmd.Flags().StringVar(&hubMountPath, "path", "", "path to external project INBOX/Markdown file (required)")
+	hubProposeMountCmd.Flags().StringVar(&hubMountName, "name", "", "display name")
+	hubProposeMountCmd.Flags().StringVar(&hubMountKind, "kind", "project-inbox", "source kind (project-inbox|project-md)")
+	hubProposeMountCmd.Flags().StringVar(&hubMountProject, "project", "", "project name")
+	hubProposeMountCmd.Flags().StringVar(&hubHero, "hero", "", "default owner hero id")
+	hubProposeMountCmd.Flags().StringVar(&hubActor, "actor", "", "proposing actor (e.g. pi)")
+	hubProposeMountCmd.Flags().StringVar(&hubMountReason, "reason", "", "why this source should be mounted")
+	hubProposeMountCmd.Flags().BoolVar(&hubJSON, "json", false, "output proposal record as JSON")
+
 	hubCmd.AddCommand(hubSourcesCmd)
 	hubCmd.AddCommand(hubListCmd)
 	hubCmd.AddCommand(hubActCmd)
+	hubCmd.AddCommand(hubProposeMountCmd)
 	rootCmd.AddCommand(hubCmd)
 }
 
@@ -187,5 +213,45 @@ func hubActRun(cmd *cobra.Command, args []string) (rtnErr error) {
 			WriteStdout("+ %s\n", res.Diff.After)
 		}
 	}
+	if res.TriggeredHeroId != "" {
+		WriteStdout("triggered\t%s\t%s\n", res.TriggeredHeroId, res.TriggeredRunId)
+	}
+	return nil
+}
+
+func buildHubProposeMountRequest() (wshrpc.HubProposeMountRequest, error) {
+	id := strings.TrimSpace(hubMountID)
+	path := strings.TrimSpace(hubMountPath)
+	if id == "" || path == "" {
+		return wshrpc.HubProposeMountRequest{}, fmt.Errorf("--id and --path are required")
+	}
+	return wshrpc.HubProposeMountRequest{
+		Id:      id,
+		Name:    strings.TrimSpace(hubMountName),
+		Kind:    strings.TrimSpace(hubMountKind),
+		Project: strings.TrimSpace(hubMountProject),
+		Path:    path,
+		Reason:  strings.TrimSpace(hubMountReason),
+		Actor:   strings.TrimSpace(hubActor),
+		HeroId:  strings.TrimSpace(hubHero),
+	}, nil
+}
+
+func hubProposeMountRun(cmd *cobra.Command, args []string) (rtnErr error) {
+	defer func() {
+		sendActivity("hub propose-mount", rtnErr == nil)
+	}()
+	req, err := buildHubProposeMountRequest()
+	if err != nil {
+		return err
+	}
+	res, err := wshclient.HubProposeMountCommand(RpcClient, req, &wshrpc.RpcOpts{Timeout: 30000})
+	if err != nil {
+		return err
+	}
+	if hubJSON {
+		return writeJSONResult(res)
+	}
+	WriteStdout("proposed\t%s\t%s\t%s\n", res.Id, res.Status, res.Title)
 	return nil
 }

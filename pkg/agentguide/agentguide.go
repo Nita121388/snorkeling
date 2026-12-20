@@ -444,6 +444,15 @@ func Commands() []Command {
 			},
 		},
 		{
+			Cmd:     "hub propose-mount",
+			Scope:   "data",
+			Summary: "Propose mounting a new external project Markdown source into Hub (requires human approval).",
+			Flags:   []string{"--id <id>", "--path <file>", "--project <name>", "--name <label>", "--kind project-inbox", "--hero <id>", "--actor <name>", "--reason <text>", "--json"},
+			Notes: []string{
+				"Never edits settings.json directly: queues a schema_mount card for human approval.",
+			},
+		},
+		{
 			Cmd:     "auth grant",
 			Scope:   "in-app only",
 			Summary: "Mint a short-lived scoped token for a process outside the app.",
