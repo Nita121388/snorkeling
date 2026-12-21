@@ -102,6 +102,9 @@ describe("HeroBotChatPanel", () => {
         expect(getMock).toHaveBeenCalledWith("nita");
         expect(container.textContent).toContain("status?");
         expect(container.textContent).toContain("all green");
+        const strip = container.querySelector('[data-testid="hero-bot-session-strip"]');
+        expect(strip).not.toBeNull();
+        expect(strip!.textContent).toContain("#sess-123");
         expect(onSessionChange).toHaveBeenCalledWith({
             sessionId: "sess-1234",
             source: "pi",

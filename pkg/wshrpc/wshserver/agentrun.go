@@ -37,6 +37,10 @@ func ensureAgentRunEventBridge() {
 			syncHeroBotRunSnapshot(snap)
 			wps.Broker.Publish(wps.WaveEvent{Event: wps.Event_AgentRun, Data: snap})
 		})
+		mgr.SetOnProgress(func(snap agentrun.RunSnapshot) {
+			syncHeroBotRunSnapshot(snap)
+			wps.Broker.Publish(wps.WaveEvent{Event: wps.Event_AgentRun, Data: snap})
+		})
 	})
 }
 

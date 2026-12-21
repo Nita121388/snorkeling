@@ -53,7 +53,20 @@
         "statusDigest": "Digest Restored",
         "statusFresh": "Fresh",
         "streaming": "Running",
-        "tool": "Tool {{tool}}"
+        "tool": "Tool {{tool}}",
+        "sessionStrip": {
+            "stateRunning": "Running",
+            "stateIdle": "Idle",
+            "stateAborted": "Aborted",
+            "stateError": "Error",
+            "stateClosed": "Closed",
+            "phaseThinking": "Thinking",
+            "phaseReply": "Replying",
+            "turns": "Turn {{count}}",
+            "events": "{{count}} events",
+            "sessionPending": "Session initializing…",
+            "noSession": "No linked session"
+        }
     },
     "wizard": {
         "title": "🦸 Set as New Hero",

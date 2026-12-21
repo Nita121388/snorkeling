@@ -58,7 +58,7 @@ var legalTransitions = map[RunState]map[RunState]bool{
 		StateIdle:  true,
 		StateError: true, StateAborted: true, StateClosed: true,
 	},
-	StateIdle:    {StateSending: true, StateClosed: true},
+	StateIdle:    {StateSending: true, StateStreaming: true, StateClosed: true},
 	StateAborted: {StateSending: true, StateClosed: true},
 	StateError:   {StateSending: true, StateClosed: true},
 	StateClosed:  {},

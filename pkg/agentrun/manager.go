@@ -73,9 +73,10 @@ type agentRun struct {
 	logWriter *runLogWriter
 	cleanupFn func()
 
-	timeoutTimer *time.Timer
-	turnTimeout  time.Duration
-	waiters      []chan struct{}
+	timeoutTimer  *time.Timer
+	turnTimeout   time.Duration
+	waiters       []chan struct{}
+	lastProgressAt int64
 }
 
 // Manager owns the headless runs. All public methods are safe for concurrent
@@ -87,6 +88,7 @@ type Manager struct {
 	runs          map[string]*agentRun
 	order         []string // runIds in creation order (eviction scans front first)
 	onStateChange func(RunSnapshot)
+	onProgress    func(RunSnapshot)
 	envProvider   func(StartRequest) ([]string, func())
 }
 
@@ -148,6 +150,15 @@ func (m *Manager) SetEnvProvider(fn func(StartRequest) ([]string, func())) {
 func (m *Manager) SetOnStateChange(fn func(RunSnapshot)) {
 	m.mu.Lock()
 	m.onStateChange = fn
+	m.mu.Unlock()
+}
+
+// SetOnProgress installs a live progress observer that fires on phase/tool/
+// sessionId changes and throttled streaming text updates without altering
+// OnStateChange's strict state-transition contract.
+func (m *Manager) SetOnProgress(fn func(RunSnapshot)) {
+	m.mu.Lock()
+	m.onProgress = fn
 	m.mu.Unlock()
 }
 
@@ -384,9 +395,15 @@ func (m *Manager) handleEvent(run *agentRun, evt chat.ChatEvent) {
 	}
 	m.mu.Lock()
 	run.LastSeq = evt.Seq
-	run.UpdatedAt = m.now().UnixMilli()
+	nowMS := m.now().UnixMilli()
+	run.UpdatedAt = nowMS
+	prevPhase := run.Phase
+	prevTool := run.ToolName
 	var snap RunSnapshot
 	var changed bool
+	var progressSnap RunSnapshot
+	var progressChanged bool
+	var needSessionResolve bool
 	switch evt.Type {
 	case chat.ThreadStart, chat.TurnStart:
 		if evt.Type == chat.TurnStart {
@@ -395,17 +412,36 @@ func (m *Manager) handleEvent(run *agentRun, evt chat.ChatEvent) {
 		}
 		run.Phase = PhaseThinking
 		snap, changed = m.transitionLocked(run, StateStreaming)
+		if !changed {
+			progressSnap = run.snapshotLocked()
+			progressChanged = true
+		}
 	case chat.ThinkingDelta:
 		run.Phase = PhaseThinking
 		snap, changed = m.transitionLocked(run, StateStreaming)
+		if !changed && (prevPhase != run.Phase || nowMS-run.lastProgressAt >= 250) {
+			run.lastProgressAt = nowMS
+			progressSnap = run.snapshotLocked()
+			progressChanged = true
+		}
 	case chat.ToolCallStart, chat.ToolCallUpdate:
 		run.Phase = PhaseTool
 		run.ToolName = evt.ToolName
 		snap, changed = m.transitionLocked(run, StateStreaming)
+		if !changed && (prevPhase != run.Phase || prevTool != run.ToolName) {
+			run.lastProgressAt = nowMS
+			progressSnap = run.snapshotLocked()
+			progressChanged = true
+		}
 	case chat.ToolCallEnd:
 		run.Phase = PhaseThinking
 		run.ToolName = ""
 		snap, changed = m.transitionLocked(run, StateStreaming)
+		if !changed && (prevPhase != run.Phase || prevTool != run.ToolName) {
+			run.lastProgressAt = nowMS
+			progressSnap = run.snapshotLocked()
+			progressChanged = true
+		}
 	case chat.AssistantDelta:
 		run.Phase = PhaseReply
 		run.LastAssistantText += evt.Text
@@ -413,6 +449,11 @@ func (m *Manager) handleEvent(run *agentRun, evt chat.ChatEvent) {
 			run.LastAssistantText = run.LastAssistantText[len(run.LastAssistantText)-MaxAssistantTextBytes:]
 		}
 		snap, changed = m.transitionLocked(run, StateStreaming)
+		if !changed && (prevPhase != run.Phase || nowMS-run.lastProgressAt >= 150) {
+			run.lastProgressAt = nowMS
+			progressSnap = run.snapshotLocked()
+			progressChanged = true
+		}
 	case chat.Usage:
 		if evt.Usage != nil {
 			u := *evt.Usage
@@ -429,6 +470,14 @@ func (m *Manager) handleEvent(run *agentRun, evt chat.ChatEvent) {
 		run.EndedAt = run.UpdatedAt
 		if run.State != StateAborted && run.State != StateClosed {
 			snap, changed = m.transitionLocked(run, StateIdle)
+			if !changed && run.LastAssistantText != "" {
+				// Even if already idle, publish final assistant text so listeners never drop a reply.
+				progressSnap = run.snapshotLocked()
+				progressChanged = true
+			}
+		}
+		if run.SessionID == "" && run.session != nil {
+			needSessionResolve = true
 		}
 		m.wakeWaitersLocked(run)
 	case chat.TurnFailed:
@@ -450,9 +499,70 @@ func (m *Manager) handleEvent(run *agentRun, evt chat.ChatEvent) {
 		m.wakeWaitersLocked(run)
 	}
 	cb := m.onStateChange
+	progCb := m.onProgress
 	m.mu.Unlock()
 	if changed && cb != nil {
 		cb(snap)
+	} else if progressChanged && progCb != nil {
+		progCb(progressSnap)
+	}
+	if needSessionResolve {
+		go m.resolveSessionIDAsync(run.RunID)
+	}
+}
+
+// resolveSessionIDAsync backfills run.SessionID after cold subprocess boot
+// (e.g. Windows pi taking >1.5s on Start) and notifies progress observers.
+func (m *Manager) resolveSessionIDAsync(runId string) {
+	m.mu.Lock()
+	run := m.runs[runId]
+	if run == nil || run.SessionID != "" || run.session == nil || run.State == StateClosed {
+		m.mu.Unlock()
+		return
+	}
+	sess := run.session
+	source := run.Source
+	oldKey := run.mgrKey
+	projectPath := run.ProjectPath
+	title := run.Title
+	m.mu.Unlock()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	st, err := sess.GetState(ctx)
+	cancel()
+	if err != nil || st == nil || st.SessionID == "" {
+		return
+	}
+
+	m.cfg.ChatManager.PromoteSession(source, oldKey, st.SessionID, sess)
+	nowMS := m.now().UnixMilli()
+	summary := aisessions.SessionSummary{
+		Source:      source,
+		ID:          st.SessionID,
+		Title:       title,
+		TitleSource: "live",
+		ProjectPath: projectPath,
+		CreatedAt:   nowMS,
+		UpdatedAt:   nowMS,
+		FilePath:    st.SessionFile,
+	}
+	summary.Key = aisessions.StableKey(summary.Source, summary.ID, summary.FilePath)
+	m.cfg.RegisterLiveFn(summary)
+
+	m.mu.Lock()
+	var snap RunSnapshot
+	var progCb func(RunSnapshot)
+	if r := m.runs[runId]; r != nil && r.SessionID == "" {
+		r.SessionID = st.SessionID
+		r.SessionFile = st.SessionFile
+		r.mgrKey = source + "/" + st.SessionID
+		r.UpdatedAt = nowMS
+		snap = r.snapshotLocked()
+		progCb = m.onProgress
+	}
+	m.mu.Unlock()
+	if progCb != nil && snap.RunID != "" {
+		progCb(snap)
 	}
 }
 

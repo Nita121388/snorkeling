@@ -787,3 +787,59 @@ func (p *providerFuncs) Capabilities() chat.Capabilities { return chat.Capabilit
 func (p *providerFuncs) Start(ctx context.Context, opts chat.StartOptions) (*chat.Session, error) {
 	return p.start(ctx, opts)
 }
+
+func TestAgentRun_MultiTurnResumeFromIdleAndProgress(t *testing.T) {
+	if !CanTransition(StateIdle, StateStreaming) {
+		t.Fatal("StateIdle -> StateStreaming must be legal for multi-turn tool loops")
+	}
+	m := NewManager(ManagerConfig{LogDir: t.TempDir()})
+	var stateEvents []RunSnapshot
+	var progressEvents []RunSnapshot
+	var mu sync.Mutex
+	m.SetOnStateChange(func(s RunSnapshot) {
+		mu.Lock()
+		stateEvents = append(stateEvents, s)
+		mu.Unlock()
+	})
+	m.SetOnProgress(func(s RunSnapshot) {
+		mu.Lock()
+		progressEvents = append(progressEvents, s)
+		mu.Unlock()
+	})
+
+	run := &agentRun{
+		RunID:  "r-multi",
+		Source: "pi",
+		HeroID: "snorkeling-release",
+		State:  StateIdle,
+	}
+	m.mu.Lock()
+	m.runs[run.RunID] = run
+	m.order = append(m.order, run.RunID)
+	m.mu.Unlock()
+
+	// Sub-turn starts after previous tool turn settled to idle:
+	m.handleEvent(run, chat.ChatEvent{Seq: 10, Type: chat.TurnStart})
+	m.handleEvent(run, chat.ChatEvent{Seq: 11, Type: chat.ToolCallStart, ToolName: "bash"})
+	m.handleEvent(run, chat.ChatEvent{Seq: 12, Type: chat.ToolCallEnd, ToolName: "bash"})
+	m.handleEvent(run, chat.ChatEvent{Seq: 13, Type: chat.AssistantDelta, Text: "release ready"})
+	m.handleEvent(run, chat.ChatEvent{Seq: 14, Type: chat.TurnEnd})
+
+	mu.Lock()
+	defer mu.Unlock()
+	if len(stateEvents) != 2 || stateEvents[0].State != StateStreaming || stateEvents[1].State != StateIdle {
+		t.Fatalf("expected [streaming, idle] state events, got %+v", stateEvents)
+	}
+	if stateEvents[1].LastAssistantText != "release ready" {
+		t.Fatalf("expected final idle snapshot to carry reply text, got %q", stateEvents[1].LastAssistantText)
+	}
+	sawTool := false
+	for _, p := range progressEvents {
+		if p.Phase == PhaseTool && p.ToolName == "bash" {
+			sawTool = true
+		}
+	}
+	if !sawTool {
+		t.Fatalf("expected progress callback to report active bash tool, got %+v", progressEvents)
+	}
+}

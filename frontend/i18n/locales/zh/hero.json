@@ -53,7 +53,20 @@
         "statusDigest": "摘要重建",
         "statusFresh": "新会话",
         "streaming": "思考/输出中",
-        "tool": "调用工具 {{tool}}"
+        "tool": "调用工具 {{tool}}",
+        "sessionStrip": {
+            "stateRunning": "运行中",
+            "stateIdle": "空闲待命",
+            "stateAborted": "已中断",
+            "stateError": "执行出错",
+            "stateClosed": "已关闭",
+            "phaseThinking": "思考中",
+            "phaseReply": "生成回复中",
+            "turns": "第 {{count}} 轮",
+            "events": "{{count}} 事件",
+            "sessionPending": "会话初始化中…",
+            "noSession": "尚未绑定会话"
+        }
     },
     "wizard": {
         "title": "🦸 设为新 Hero",

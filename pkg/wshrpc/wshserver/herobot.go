@@ -269,6 +269,15 @@ func (ws *WshServer) HeroChatSendCommand(ctx context.Context, data wshrpc.HeroCh
 					Message:           msg,
 					StreamingBehavior: behavior,
 				})
+				if sendErr != nil && behavior == "" && strings.Contains(strings.ToLower(sendErr.Error()), "already processing") {
+					// Agent is still mid-tool-loop despite transient idle state: queue as followUp
+					// instead of falling through and spawning a duplicate subprocess.
+					sendSnap, sendErr = mgr.Send(ctx, agentrun.SendRequest{
+						RunID:             active.RunID,
+						Message:           msg,
+						StreamingBehavior: "followUp",
+					})
+				}
 				if sendErr == nil {
 					snap = sendSnap
 					continued = "warm-run"

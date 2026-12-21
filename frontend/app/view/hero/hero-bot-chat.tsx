@@ -167,6 +167,19 @@ export function HeroBotChatPanel({
     const liveStreamText = isRunning
         ? effectiveRun?.lastAssistantText || chatState?.streamingText || ""
         : "";
+    const runErrorText = effectiveRun?.state === "error" ? effectiveRun.error || "" : "";
+
+    // Resilient polling fallback while the headless run is active so UI never
+    // freezes if a WPS push frame is dropped or delayed.
+    React.useEffect(() => {
+        if ((!isRunning && !sending) || activeClient == null || heroId === "") {
+            return;
+        }
+        const timer = window.setInterval(() => {
+            fireAndForget(refreshThread);
+        }, 1500);
+        return () => window.clearInterval(timer);
+    }, [activeClient, heroId, isRunning, refreshThread, sending]);
 
     React.useEffect(() => {
         onBusyChange?.(focused || draft.trim() !== "" || sending || isRunning);
@@ -236,7 +249,50 @@ export function HeroBotChatPanel({
 
     const turns = chatState?.turns ?? [];
     const continuedLabel = continuedBadgeText(chatState?.continued);
-    const shortSession = (chatState?.lastSessionId || effectiveRun?.sessionId || "").slice(0, 8);
+    const fullSessionId = chatState?.lastSessionId || effectiveRun?.sessionId || "";
+    const shortSession = fullSessionId.slice(0, 8);
+    const shortRunId = effectiveRun?.runId ? effectiveRun.runId.slice(0, 10) : "";
+    const linkedSource = effectiveRun?.source || chatState?.source || sourceOverride || "";
+
+    const sessionStateLabel = (() => {
+        switch (effectiveRun?.state) {
+            case "queued":
+            case "sending":
+            case "streaming":
+                return i18n.t("hero:bot.sessionStrip.stateRunning");
+            case "idle":
+                return i18n.t("hero:bot.sessionStrip.stateIdle");
+            case "aborted":
+                return i18n.t("hero:bot.sessionStrip.stateAborted");
+            case "error":
+                return i18n.t("hero:bot.sessionStrip.stateError");
+            case "closed":
+                return i18n.t("hero:bot.sessionStrip.stateClosed");
+            default:
+                return fullSessionId !== ""
+                    ? i18n.t("hero:bot.sessionStrip.stateIdle")
+                    : i18n.t("hero:bot.sessionStrip.noSession");
+        }
+    })();
+
+    const sessionDotClass = (() => {
+        if (isRunning) return "bg-warning animate-pulse";
+        if (effectiveRun?.state === "error") return "bg-error";
+        if (effectiveRun?.state === "aborted") return "bg-muted";
+        if (effectiveRun != null || fullSessionId !== "") return "bg-success";
+        return "bg-muted/50";
+    })();
+
+    const livePhaseLabel = (() => {
+        if (!isRunning) return "";
+        if (effectiveRun?.phase === "tool" && effectiveRun.toolName) {
+            return `🔧 ${i18n.t("hero:bot.tool", { tool: effectiveRun.toolName })}`;
+        }
+        if (effectiveRun?.phase === "reply") {
+            return `✍️ ${i18n.t("hero:bot.sessionStrip.phaseReply")}`;
+        }
+        return `💭 ${i18n.t("hero:bot.sessionStrip.phaseThinking")}`;
+    })();
 
     return (
         <section
@@ -265,18 +321,6 @@ export function HeroBotChatPanel({
                         {continuedLabel}
                     </span>
                 )}
-                {shortSession !== "" && (
-                    <span className="rounded border border-border/70 px-1.5 py-0.5 font-mono text-[10px] text-muted">
-                        #{shortSession}
-                    </span>
-                )}
-                {isRunning && (
-                    <span className="rounded bg-warning/15 px-1.5 py-0.5 text-[10px] text-warning">
-                        {effectiveRun?.toolName
-                            ? i18n.t("hero:bot.tool", { tool: effectiveRun.toolName })
-                            : i18n.t("hero:bot.streaming")}
-                    </span>
-                )}
                 <div className="ml-auto flex items-center gap-1.5">
                     {isRunning && effectiveRun?.runId && (
                         <button
@@ -296,6 +340,50 @@ export function HeroBotChatPanel({
                         {i18n.t("hero:bot.reset")}
                     </button>
                 </div>
+            </div>
+
+            {/* Linked Session Live Status Strip */}
+            <div
+                data-testid="hero-bot-session-strip"
+                className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-border/50 bg-surface px-3 py-1 text-[10px] text-secondary"
+            >
+                <span className="inline-flex items-center gap-1.5 font-medium text-primary">
+                    <span className={clsx("h-1.5 w-1.5 rounded-full", sessionDotClass)} />
+                    <span>{sessionStateLabel}</span>
+                </span>
+                {livePhaseLabel !== "" && (
+                    <span className="rounded bg-warning/15 px-1.5 py-0.5 text-warning">{livePhaseLabel}</span>
+                )}
+                {linkedSource !== "" && (
+                    <span className="rounded border border-border/60 px-1 py-0.2 font-mono text-muted">
+                        {linkedSource}
+                    </span>
+                )}
+                {shortSession !== "" ? (
+                    <span
+                        title={fullSessionId}
+                        className="rounded border border-border/60 px-1 py-0.2 font-mono text-muted"
+                    >
+                        #{shortSession}
+                    </span>
+                ) : isRunning ? (
+                    <span className="text-muted/80">{i18n.t("hero:bot.sessionStrip.sessionPending")}</span>
+                ) : null}
+                {shortRunId !== "" && (
+                    <span title={effectiveRun?.runId} className="font-mono text-muted/75">
+                        {shortRunId}
+                    </span>
+                )}
+                {(effectiveRun?.turnCount ?? 0) > 0 && (
+                    <span className="font-mono text-muted">
+                        {i18n.t("hero:bot.sessionStrip.turns", { count: effectiveRun?.turnCount ?? 0 })}
+                    </span>
+                )}
+                {(effectiveRun?.lastSeq ?? 0) > 0 && (
+                    <span className="font-mono text-muted/75">
+                        {i18n.t("hero:bot.sessionStrip.events", { count: effectiveRun?.lastSeq ?? 0 })}
+                    </span>
+                )}
             </div>
 
             <div
@@ -358,9 +446,9 @@ export function HeroBotChatPanel({
                 </button>
             )}
 
-            {errMsg !== "" && (
+            {(errMsg !== "" || runErrorText !== "") && (
                 <div className="border-t border-error/30 bg-error/10 px-3 py-1 text-[11px] text-error">
-                    {errMsg}
+                    {errMsg || runErrorText}
                 </div>
             )}
 
