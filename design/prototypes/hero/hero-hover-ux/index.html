@@ -1,0 +1,1492 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PROTOTYPE · Hero 悬浮交互 · A/B/C</title>
+<style>
+:root{
+  /* 取自 frontend/app/theme.scss 的暗色主题 token（2026-12-18 对齐实测界面） */
+  --bg:#222;
+  --text:#f7f7f7;
+  --text2:rgb(195,200,194);
+  --muted:rgba(195,200,194,.55);
+  --border:rgba(255,255,255,.16);
+  --border-soft:rgba(255,255,255,.08);
+  --surface:rgba(255,255,255,.06);
+  --surface-soft:rgba(255,255,255,.04);
+  --hover:rgba(255,255,255,.10);
+  --accent:rgb(88,193,66);
+  --accent-hover:rgb(118,223,96);
+  --accent-bg:rgba(88,193,66,.12);
+  --warn:rgb(224,185,86);
+  --danger:rgb(229,77,46);
+  --ok:rgb(110,231,133);
+  --modalbg:#232323;
+  --overlay:#212121;
+  --tabbar:rgba(0,0,0,.35);
+  --term-bg:#000;
+  --term-fg:#d3d7cf;
+  --mono:"Hack","Microsoft YaHei",ui-monospace,SFMono-Regular,Consolas,monospace;
+  --sans:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{
+  background:#1a1a1a;color:var(--text);overflow:auto;
+  font:13px/1.5 var(--sans);
+}
+#app{position:relative;display:flex;flex-direction:column;height:100vh;min-width:1180px;min-height:600px;background:var(--bg)}
+.grow{flex:1}
+.dim{color:var(--muted)}
+.mono{font-family:var(--mono)}
+
+/* ---------- svg icons（线形，模拟 FA 图标观感） ---------- */
+svg.ic{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto}
+
+/* ---------- prototype banner ---------- */
+.proto-banner{
+  flex:0 0 auto;display:flex;align-items:center;gap:10px;padding:5px 14px;
+  border-bottom:1px solid var(--border-soft);background:#1b1b1b;
+  font-size:11.5px;color:var(--text2);
+}
+.proto-banner b{color:var(--accent);letter-spacing:.08em;font-size:11px}
+.proto-banner .pb-hint{margin-left:auto;color:var(--muted);font-family:var(--mono);font-size:10.5px}
+
+/* ---------- stage ---------- */
+#stage{position:relative;flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 64px}
+body[data-variant="C"] #stage{grid-template-columns:minmax(0,1fr) 56px 64px}
+
+/* ---------- workspace backdrop：snorkeling 当前 chrome ---------- */
+.ws{display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--bg)}
+
+/* 顶栏：交通灯 + tab + 搜索 + 窗口控制 */
+.winbar{
+  display:flex;align-items:center;gap:8px;height:36px;padding:0 12px;flex:0 0 auto;
+  background:#1c1c1c;border-bottom:1px solid var(--border-soft);
+}
+.tl{width:11px;height:11px;border-radius:50%;flex:0 0 auto}
+.tl.r{background:#ff5f57}.tl.y{background:#febc2e}.tl.g{background:#28c840}
+.wbtn{
+  width:26px;height:26px;display:grid;place-items:center;border:0;border-radius:4px;
+  background:transparent;color:var(--muted);cursor:pointer;
+}
+.wbtn:hover{background:var(--hover);color:var(--text)}
+.wtab{
+  display:flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:6px;
+  font-size:12px;color:var(--muted);
+}
+.wtab.on{background:rgba(255,255,255,.08);color:var(--text)}
+.wtab svg.ic{width:13px;height:13px}
+.win-ctrl{width:26px;text-align:center;color:var(--muted);font-size:11px;flex:0 0 auto;cursor:default}
+.win-ctl:hover{color:var(--text)}
+
+/* 内层 wave tabs */
+.wavetabs{
+  display:flex;align-items:center;gap:4px;height:34px;padding:0 12px;flex:0 0 auto;
+  background:#1a1a1a;border-bottom:1px solid var(--border-soft);
+}
+.vtab{display:flex;align-items:center;gap:6px;padding:4px 10px;border-radius:6px;font-size:12px;color:var(--text2);border:1px solid transparent}
+.vtab svg.ic{width:12px;height:12px;color:var(--muted)}
+.vtab.on{background:rgba(88,193,66,.10);border-color:rgba(88,193,66,.35);color:var(--accent)}
+.vtab.on svg.ic{color:var(--accent)}
+.vt-x{font-size:10px;color:var(--muted);margin-left:2px}
+.wavetabs .ws-meta{margin-left:auto;font-size:10px;color:var(--muted);font-family:var(--mono)}
+
+/* blocks */
+.ws-grid{
+  flex:1;min-height:0;display:grid;gap:8px;padding:8px;
+  grid-template-columns:200px minmax(0,1.25fr) minmax(0,1fr);
+  grid-template-rows:1.15fr 1fr;
+}
+.blk{display:flex;flex-direction:column;min-height:0;border:1px solid var(--border);border-radius:8px;background:rgba(0,0,0,.5);overflow:hidden}
+.blk.files{grid-row:1 / 3}
+.blk.agent{grid-row:1 / 3}
+.blk-head{
+  display:flex;align-items:center;gap:6px;height:30px;padding:0 9px;flex:0 0 auto;
+  border-bottom:1px solid var(--border-soft);background:rgba(255,255,255,.03);
+  font-size:11px;color:var(--text2);
+}
+.hd-strong{font-weight:600}
+.hd-sub{font-size:10px;color:var(--muted);font-family:var(--mono)}
+.hd-btn{color:var(--muted);width:12px;height:12px}
+.blk-head .hd-btn:hover{color:var(--text)}
+.blk-meta{font-family:var(--mono);font-size:10px;color:var(--muted)}
+.tool-badge{
+  font-size:10.5px;color:#53b4ea;border:1px solid rgba(83,180,234,.4);background:rgba(83,180,234,.12);
+  border-radius:4px;padding:0 6px;line-height:16px;
+}
+.blk-body{flex:1;min-height:0;overflow:auto;padding:6px 8px;font-size:12px;color:var(--text2)}
+
+/* files 树 */
+.tree{padding:4px 0;font-size:11.5px}
+.tr{display:flex;align-items:center;gap:5px;padding:2.5px 8px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tr .tw{width:10px;color:var(--muted);font-size:9px;flex:0 0 auto}
+.tr .fi{width:13px;height:13px;color:#6cb6ff}
+.tr .fi.file{color:rgba(195,200,194,.55)}
+.tr.sel{background:rgba(88,193,66,.16);color:var(--text);box-shadow:inset 2px 0 0 var(--accent)}
+
+/* 终端 */
+.term-body{
+  background:var(--term-bg);color:var(--term-fg);
+  font-family:var(--mono);font-size:11.5px;line-height:1.75;padding:8px 10px;
+}
+.ln{white-space:pre}
+.ln .p{color:#58c142}
+.ln.out{color:rgba(211,215,207,.55)}
+.cursor{color:#58c142;animation:blink 1.1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+
+/* note 块 */
+.note-body{padding:10px 12px}
+.nl{font-size:12px;color:var(--text2);line-height:1.8}
+.nl.kh{color:var(--text);font-weight:500;margin-top:4px}
+.nl.dim2{color:var(--muted);font-size:11px;margin-top:6px}
+
+/* agent 会话块 */
+.agent-body{padding:0}
+.ts{padding:8px 10px;border-bottom:1px solid rgba(255,255,255,.05);font-size:12px;color:var(--text2);line-height:1.65}
+.twho{font-size:10px;color:var(--muted);font-family:var(--mono);margin-bottom:2px}
+.ts b{color:var(--text);font-weight:500}
+.tcode{font-family:var(--mono);font-size:11px;color:#96d0ff;background:rgba(255,255,255,.05);border-radius:3px;padding:0 4px;word-break:break-all}
+
+/* ---------- WidgetsBar：右侧竖条（hero 项 = 触发点） ---------- */
+.widgetsbar{
+  display:flex;flex-direction:column;align-items:stretch;gap:1px;padding:8px 4px;
+  border-left:1px solid var(--border);background:var(--tabbar);overflow-y:auto;
+}
+.wg{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:5px 0 4px;color:var(--text2);font-family:var(--sans);font-size:10px;
+  cursor:pointer;border:0;background:transparent;border-radius:4px;
+}
+.wg svg.ic{width:17px;height:17px}
+.wg .lbl{margin-top:3px;font-size:10px;line-height:1;max-width:56px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wg:hover{background:var(--hover);color:#fff}
+.wg.on{background:rgba(88,193,66,.14);color:var(--accent)}
+.wg-gap{height:8px;flex:0 0 auto}
+.wg-foot{margin-top:auto}
+
+/* ---------- 变体 C：Hero 图标 rail ---------- */
+.hero-rail{
+  display:none;flex-direction:column;align-items:center;gap:2px;padding:8px 0;
+  border-left:1px solid var(--border-soft);background:rgba(255,255,255,.02);overflow-y:auto;
+}
+body[data-variant="C"] .hero-rail{display:flex}
+.rail-label{font-size:9px;letter-spacing:.14em;color:var(--muted);margin-bottom:4px}
+.rail-item{position:relative;width:38px;height:38px;flex:0 0 auto;border-radius:8px;border:1px solid transparent;background:transparent;cursor:pointer;display:grid;place-items:center;font-size:16px;color:var(--text)}
+.rail-item:hover{background:var(--hover);border-color:var(--border)}
+.rail-item.sel{background:var(--accent-bg);border-color:rgba(88,193,66,.5)}
+.rail-item.pinned{box-shadow:inset 0 0 0 1px rgba(88,193,66,.7)}
+.ri-pip{position:absolute;right:2px;width:6px;height:6px;border-radius:50%}
+.ri-pip.warn{top:2px;background:var(--warn)}
+.ri-pip.acc{bottom:2px;background:var(--accent)}
+
+/* ---------- badges / pills ---------- */
+.badge{flex:0 0 auto;border-radius:999px;padding:0 5px;font-size:9.5px;line-height:15px;font-family:var(--mono)}
+.badge.warn{background:rgba(224,185,86,.16);color:var(--warn)}
+.badge.acc{background:var(--accent-bg);color:var(--accent)}
+.dot{width:6px;height:6px;border-radius:50%;flex:0 0 auto}
+.dot.acc{background:var(--accent)}
+.cnt{font-style:normal;border-radius:999px;padding:0 4px;margin-left:4px;font-size:9px;line-height:14px;font-family:var(--mono)}
+.cnt.warn{background:rgba(224,185,86,.18);color:var(--warn)}
+.cnt.acc{background:var(--accent-bg);color:var(--accent)}
+.pill{flex:0 0 auto;font-size:11px;border-radius:999px;padding:1px 8px;border:1px solid rgba(255,255,255,.12);color:var(--text2);background:transparent}
+.pill.live{color:var(--accent);border-color:rgba(88,193,66,.4);background:var(--accent-bg)}
+.pill.warn{color:var(--warn);border-color:rgba(224,185,86,.35);background:rgba(224,185,86,.12)}
+button.pill{cursor:pointer}
+button.pill:hover{border-color:var(--accent)}
+
+/* ---------- layer host：浮层统一用 app 的 modal chrome ---------- */
+#layers{position:absolute;inset:0;pointer-events:none;z-index:60}
+.pop{
+  position:absolute;pointer-events:auto;display:flex;flex-direction:column;overflow:hidden;
+  background:rgba(35,35,35,.88);border:1px solid rgba(255,255,255,.16);border-radius:12px;
+  box-shadow:0 25px 50px -12px rgba(0,0,0,.75);
+  backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);
+  animation:popin .12s ease-out;
+}
+@keyframes popin{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.pop-head{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid rgba(255,255,255,.09);flex:0 0 auto}
+.ph-title{font-size:14px;font-weight:500;color:var(--text)}
+.x{border:0;background:transparent;color:var(--muted);cursor:pointer;font-size:12px;line-height:1;width:24px;height:24px;border-radius:2px;flex:0 0 auto}
+.x:hover{background:var(--hover);color:var(--text)}
+
+.hint-chip{
+  position:absolute;pointer-events:auto;padding:3px 8px;border-radius:6px;
+  background:var(--overlay);border:1px solid rgba(88,193,66,.45);color:var(--accent);
+  font-size:11px;white-space:nowrap;
+}
+
+/* ---------- 选择弹窗（对齐真实 HeroLaunchFloatingWindow） ---------- */
+.picker-a{right:76px;top:86px;width:400px;max-height:min(80vh,640px)}
+.grid-b{right:76px;top:86px;width:400px;max-height:min(80vh,640px)}
+.pick-sec{padding:8px 12px 8px;border-bottom:1px solid rgba(255,255,255,.09);flex:0 0 auto}
+.pick-sec.grow-sec{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+.pick-label{font-size:11px;color:var(--muted);margin-bottom:6px}
+.chips{display:flex;flex-wrap:wrap;gap:2px}
+.chip{position:relative;display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 9px;border:0;background:transparent;color:var(--text2);font:500 12px var(--sans);border-radius:6px;cursor:pointer}
+.chip:hover{background:var(--surface-soft);color:var(--text)}
+.chip.on{background:rgba(88,193,66,.12);color:var(--text)}
+.chip.on::before{content:"";position:absolute;left:0;top:4px;bottom:4px;width:2px;border-radius:2px;background:var(--accent)}
+.chip .ci{font-size:13px;line-height:1;flex:0 0 auto}
+.model-input{
+  margin-top:8px;height:28px;display:flex;align-items:center;
+  border:1px solid rgba(255,255,255,.16);border-radius:6px;background:var(--surface);
+  padding:0 8px;font-size:12px;color:var(--muted);
+}
+.pick-list{flex:1;min-height:0;overflow-y:auto;border:1px solid rgba(255,255,255,.16);border-radius:6px}
+.hl-row{
+  display:flex;align-items:center;gap:8px;width:100%;padding:8px 12px;position:relative;
+  border:0;background:transparent;color:var(--text2);
+  font:400 14px/1.3 var(--sans);text-align:left;cursor:pointer;
+}
+.hl-row:hover{background:var(--hover);color:var(--text)}
+.hl-row.on{background:rgba(88,193,66,.10);color:var(--text)}
+.hl-row + .hl-row,.hl-new{border-top:1px solid rgba(255,255,255,.07)}
+.hl-emoji{width:20px;text-align:center;font-size:13px;flex:0 0 auto}
+.hl-name{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
+.hl-role{flex:0 1 auto;min-width:0;max-width:38%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;color:rgba(195,200,194,.55)}
+.hl-new{width:100%;text-align:left;border:0;background:transparent;padding:8px 12px;font:12px var(--sans);color:var(--text2);cursor:pointer}
+.hl-new:hover{background:var(--hover);color:var(--text)}
+.pick-foot{border-top:1px solid rgba(255,255,255,.09);padding:10px 12px;flex:0 0 auto}
+.inject{display:flex;align-items:flex-start;gap:8px;font-size:12px;color:var(--text);cursor:pointer}
+.inject input{margin:2px 0 0;accent-color:var(--accent);flex:0 0 auto}
+.inject .path{color:rgba(195,200,194,.7);word-break:break-all;margin-left:4px}
+.pick-btns{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
+.grid-foot{padding:6px 12px;border-top:1px solid rgba(255,255,255,.09);font-size:11px;color:var(--muted);flex:0 0 auto}
+.grid-sec{padding:8px 12px 10px;flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+.tiles{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;overflow-y:auto}
+.tile{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:56px;border-radius:6px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.03);cursor:pointer;color:var(--text2);font:inherit}
+.tile:hover{background:var(--hover);border-color:rgba(255,255,255,.28);color:var(--text)}
+.tile.sel{background:rgba(88,193,66,.12);border-color:rgba(88,193,66,.55);color:var(--text)}
+.tile-emoji{font-size:18px;line-height:1}
+.tile-name{font-size:9.5px;color:var(--muted);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tile.sel .tile-name{color:var(--accent)}
+.tile-badge{position:absolute;top:2px;right:3px;font-size:8.5px;font-family:var(--mono);color:var(--warn);background:rgba(224,185,86,.18);border-radius:999px;padding:0 3px;line-height:12px}
+.tile-dot{position:absolute;bottom:3px;right:4px;width:5px;height:5px;border-radius:50%;background:var(--accent)}
+
+/* ---------- 变体 A：左侧 Tab 面板 ---------- */
+.panel-a{right:484px;top:86px;width:416px;height:min(74vh,600px)}
+.pa-head{display:flex;align-items:flex-start;gap:8px;padding:8px 12px;border-bottom:1px solid rgba(255,255,255,.09);flex:0 0 auto}
+.pa-emoji{font-size:19px;line-height:1.1}
+.pa-id{min-width:0;flex:1}
+.pa-name{display:flex;align-items:baseline;gap:6px;font-size:13px;font-weight:600;color:var(--text)}
+.pa-model{font-family:var(--mono);font-size:10px;font-weight:400;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pa-sub{font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:1px}
+.pa-tabs{display:flex;gap:2px;padding:0 8px;border-bottom:1px solid rgba(255,255,255,.09);flex:0 0 auto}
+.pa-tab{border:0;border-bottom:2px solid transparent;background:transparent;color:var(--muted);font:12px var(--sans);padding:8px 10px 6px;cursor:pointer}
+.pa-tab:hover{color:var(--text)}
+.pa-tab.on{color:var(--accent);border-bottom-color:var(--accent)}
+.pa-body{flex:1;min-height:0;overflow:auto;padding:12px}
+.pa-foot{display:flex;align-items:center;gap:8px;padding:8px 12px;border-top:1px solid rgba(255,255,255,.09);flex:0 0 auto}
+.fake-input{flex:1;min-width:0;height:28px;display:flex;align-items:center;font-size:12px;color:var(--muted);border:1px solid rgba(255,255,255,.16);border-radius:6px;padding:0 8px;background:var(--surface)}
+
+/* ---------- messages ---------- */
+.msgs{display:flex;flex-direction:column;gap:10px}
+.msg{display:flex;gap:8px;align-items:flex-start}
+.msg.me{flex-direction:row-reverse}
+.av{width:22px;height:22px;flex:0 0 auto;border-radius:50%;background:var(--surface);display:grid;place-items:center;font-size:11px}
+.bubble{max-width:82%;min-width:0;border-radius:8px;padding:6px 9px 5px;background:var(--surface-soft);border:1px solid rgba(255,255,255,.08)}
+.msg.me .bubble{background:rgba(88,193,66,.10);border-color:rgba(88,193,66,.25)}
+.btext{font-size:12px;line-height:1.6;color:var(--text);white-space:pre-wrap;word-break:break-word}
+.btime{font-size:10px;color:var(--muted);margin-top:2px;text-align:right;font-family:var(--mono)}
+.msg.sys{justify-content:center}
+.sys-line{font-size:11px;color:var(--accent);background:var(--accent-bg);border:1px dashed rgba(88,193,66,.4);border-radius:6px;padding:4px 9px}
+.crossref{margin-top:10px;width:100%;text-align:left;border:1px solid rgba(88,193,66,.35);background:var(--accent-bg);color:var(--accent);border-radius:6px;padding:6px 10px;font:inherit;font-size:12px;cursor:pointer}
+.crossref:hover{background:rgba(88,193,66,.18)}
+
+/* ---------- approval card ---------- */
+.ask{border:1px solid rgba(255,255,255,.16);border-radius:8px;padding:10px 12px;background:rgba(0,0,0,.28)}
+.ask.ask-approved{border-color:rgba(88,193,66,.5);background:rgba(88,193,66,.07)}
+.ask.ask-rejected{border-color:rgba(229,77,46,.45);background:rgba(229,77,46,.07)}
+.ask.ask-snoozed{border-color:rgba(224,185,86,.45);background:rgba(224,185,86,.06)}
+.ask-top{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+.ask-kind{font-size:11px;color:var(--text2);border:1px solid rgba(255,255,255,.12);border-radius:4px;padding:0 5px}
+.ask-risk{font-size:11px;border-radius:4px;padding:0 5px}
+.r-low{color:var(--ok);background:rgba(110,231,133,.10)}
+.r-mid{color:var(--warn);background:rgba(224,185,86,.12)}
+.r-high{color:var(--danger);background:rgba(229,77,46,.12)}
+.ask-title{font-size:13px;color:var(--text);font-weight:500;word-break:break-word;line-height:1.5}
+.ask-detail{margin-top:4px;font-size:12px;color:var(--muted);line-height:1.55}
+.ask-actions{display:flex;gap:8px;margin-top:10px}
+.btn{border-radius:4px;border:1px solid rgba(255,255,255,.16);background:var(--surface);color:var(--text2);font:12px var(--sans);padding:4px 12px;cursor:pointer;line-height:1.4}
+.btn:hover{border-color:var(--accent);color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#000;font-weight:500}
+.btn.primary:hover{background:var(--accent-hover);border-color:var(--accent-hover);color:#000}
+.btn.danger{color:var(--danger);border-color:rgba(229,77,46,.45);background:transparent}
+.btn.danger:hover{background:rgba(229,77,46,.12);color:var(--danger);border-color:var(--danger)}
+.btn.ghost{color:var(--warn);border-color:rgba(224,185,86,.4);background:transparent}
+.btn.ghost:hover{background:rgba(224,185,86,.12);color:var(--warn);border-color:var(--warn)}
+.ask-state{margin-top:8px;font-size:12px;color:var(--text2)}
+.link{border:0;background:transparent;color:var(--accent);font:inherit;font-size:11px;cursor:pointer;padding:0;text-decoration:underline;text-underline-offset:2px}
+.link.center{display:block;margin:8px auto 0}
+.empty-line{font-size:12px;color:var(--muted);border:1px dashed rgba(255,255,255,.12);border-radius:8px;padding:12px;text-align:center;line-height:1.6}
+.center-tiny{text-align:center;font-size:11px;margin-top:8px}
+
+/* ---------- notices ---------- */
+.notices{display:flex;flex-direction:column;gap:6px}
+.notice{display:block;width:100%;text-align:left;border:1px solid rgba(255,255,255,.08);border-left-width:2px;border-radius:6px;background:rgba(255,255,255,.03);padding:8px 10px;font:inherit;cursor:pointer;color:var(--text2)}
+.notice:hover{background:var(--hover)}
+.notice.unread{background:rgba(88,193,66,.06);border-color:rgba(88,193,66,.3)}
+.notice.k-warn{border-left-color:var(--warn)}
+.notice.k-ok{border-left-color:var(--ok)}
+.notice.k-info{border-left-color:#3b82f6}
+.n-head{display:flex;align-items:baseline;gap:6px}
+.n-kind{font-size:10px;color:var(--muted)}
+.n-title{font-size:12px;color:var(--text);font-weight:500}
+.n-new{font-style:normal;font-size:9px;color:var(--accent);border:1px solid rgba(88,193,66,.45);border-radius:3px;padding:0 3px}
+.n-time{margin-left:auto;font-family:var(--mono);font-size:10px;color:var(--muted)}
+.n-body{display:block;margin-top:2px;font-size:11.5px;color:var(--muted);line-height:1.55}
+
+/* ---------- 变体 B：整卡 ---------- */
+.card-b{left:12px;top:12px;bottom:12px;width:452px}
+.cb-head{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid rgba(255,255,255,.09);flex:0 0 auto}
+.cb-emoji{font-size:20px;line-height:1}
+.cb-name{font-size:13.5px;font-weight:600;color:var(--text)}
+.cb-sub{font-size:10.5px;color:var(--muted);font-family:var(--mono);margin-top:1px}
+.cb-stream{flex:1;min-height:0;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:10px}
+.cb-foot{display:flex;align-items:center;gap:8px;padding:8px 12px;border-top:1px solid rgba(255,255,255,.09);flex:0 0 auto}
+.sys-card{border:1px dashed rgba(255,255,255,.16);border-radius:8px;padding:7px 10px;background:rgba(255,255,255,.02)}
+.sys-card.unread{border-color:rgba(88,193,66,.4);background:rgba(88,193,66,.05)}
+.sys-card .sc-head{display:flex;align-items:baseline;gap:6px}
+.sys-card .sc-tag{font-size:9.5px;letter-spacing:.06em;color:var(--muted)}
+
+/* ---------- 变体 C：rail 迷你卡 + 停靠抽屉 ---------- */
+.mini-c{right:128px;width:248px;padding:10px 12px;cursor:pointer}
+.mini-head{display:flex;align-items:center;gap:7px}
+.mini-emoji{font-size:16px;line-height:1}
+.mini-name{font-size:12.5px;font-weight:600;color:var(--text);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mini-role{font-size:11px;color:var(--muted);margin-top:5px;line-height:1.55;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.mini-meta{font-size:10.5px;color:var(--muted);margin-top:5px;font-family:var(--mono)}
+.acc-text{color:var(--accent)}
+.mini-cta{margin-top:8px;font-size:10.5px;color:var(--accent);border-top:1px solid rgba(255,255,255,.09);padding-top:6px}
+.drawer-c{right:128px;top:12px;bottom:12px;width:420px}
+.dr-head{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid rgba(255,255,255,.09);flex:0 0 auto}
+.dr-emoji{font-size:20px;line-height:1}
+.dr-name{font-size:13.5px;font-weight:600;color:var(--text)}
+.dr-sub{font-size:10.5px;color:var(--muted);font-family:var(--mono);margin-top:1px}
+.dr-body{flex:1;min-height:0;overflow:auto}
+.dr-body section{padding:10px 14px;border-bottom:1px solid rgba(255,255,255,.07)}
+.dr-body h4{margin:0 0 8px;font-size:10px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);display:flex;align-items:center}
+.dr-body h4 .dim{font-weight:400;letter-spacing:0;text-transform:none}
+
+/* ---------- switcher ---------- */
+.switcher{
+  position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:200;
+  display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:999px;
+  background:rgba(33,33,33,.95);border:1px solid rgba(255,255,255,.25);
+  box-shadow:0 12px 34px rgba(0,0,0,.7);font-size:11.5px;color:var(--text);
+}
+.sw-btn{width:26px;height:26px;border-radius:50%;border:1px solid rgba(255,255,255,.2);background:transparent;color:var(--text2);cursor:pointer;font-size:14px;line-height:1;display:grid;place-items:center}
+.sw-btn:hover{background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.45)}
+.sw-label{min-width:196px;text-align:center;color:var(--text2);display:flex;align-items:center;justify-content:center;gap:6px;font-size:11px}
+.sw-label b{color:var(--accent);font-family:var(--mono);font-size:12px}
+.sw-dots{display:flex;gap:4px;margin-left:2px}
+.sw-dot{width:5px;height:5px;border-radius:50%;background:rgba(255,255,255,.25)}
+.sw-dot.on{background:var(--accent)}
+.sw-keys{font-family:var(--mono);font-size:9.5px;color:var(--muted);margin-left:2px}
+</style>
+</head>
+<body data-variant="A">
+
+<!-- 线形图标库（模拟 FA 观感） -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-term" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7.5 9.5l3 2.5-3 2.5M13 14.5h4"/></symbol>
+  <symbol id="i-robot" viewBox="0 0 24 24"><rect x="5" y="8" width="14" height="10" rx="2"/><path d="M12 8V5M10 12.5h.01M14 12.5h.01M9.5 15.5h5"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7 2.8v5.4c0 4.4-2.9 7.9-7 9.8-4.1-1.9-7-5.4-7-9.8V5.8z"/><circle cx="12" cy="10" r="2.1"/><path d="M8.8 16.4c.6-1.7 1.8-2.7 3.2-2.7s2.6 1 3.2 2.7"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="i-comments" viewBox="0 0 24 24"><path d="M21 11.5a2.5 2.5 0 0 1-2.5 2.5H15l-4 3.5V14H5.5A2.5 2.5 0 0 1 3 11.5v-6A2.5 2.5 0 0 1 5.5 3h13A2.5 2.5 0 0 1 21 5.5z"/></symbol>
+  <symbol id="i-quote" viewBox="0 0 24 24"><path d="M10 8c-2.8 0-5 2-5 5v3h5v-5H7.2c0-1.5 1.1-2.6 2.8-2.6zM19 8c-2.8 0-5 2-5 5v3h5v-5h-2.8c0-1.5 1.1-2.6 2.8-2.6z"/></symbol>
+  <symbol id="i-note" viewBox="0 0 24 24"><path d="M5 4h14v10l-5 6H5z"/><path d="M19 14h-5v6"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14 0 18M12 3c-3 3.5-3 14 0 18"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 4v16h16"/><path d="M7 15l4-5 3 3 5-7"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M5 6h4M9 6v12M9 12h5M14 12v6"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M4.4 5.7l2.1 2.1M17.5 16.2l2.1 2.1M2.5 12h3M18.5 12h3M4.4 18.3l2.1-2.1M17.5 7.8l2.1-2.1"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol>
+  <symbol id="i-sidebar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 17h12l-1.5-2.5V10a4.5 4.5 0 0 0-9 0v4.5z"/><path d="M10 20a2 2 0 0 0 4 0"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-mask" viewBox="0 0 24 24"><path d="M4 6c2 1 4 1.5 8 1.5S18 7 20 6v7c0 4-3.5 7-8 7s-8-3-8-7z"/><path d="M8.5 12.5h.01M15.5 12.5h.01"/></symbol>
+</svg>
+
+<div id="app">
+
+  <div class="proto-banner">
+    <b>PROTOTYPE</b>
+    <span>验证「悬浮 hero 触发点 → 选 hero → 在 hero 行左侧展开 对话/审批/通知 面板」的三种结构性做法（一次性原型，不进产品代码）</span>
+    <span class="pb-hint">?variant=A|B|C · ← → 切换 · 数据全 mock</span>
+  </div>
+
+  <div id="stage">
+
+    <!-- 工作区背景：对齐当前 app 的 chrome（顶栏 tab / wave tabs / blocks） -->
+    <div class="ws">
+      <div class="winbar">
+        <span class="tl r"></span><span class="tl y"></span><span class="tl g"></span>
+        <button class="wbtn" title="切换侧栏"><svg class="ic"><use href="#i-sidebar"/></svg></button>
+        <div class="wtab"><svg class="ic" style="color:var(--accent)"><use href="#i-term"/></svg>wsh</div>
+        <div class="wtab on"><svg class="ic"><use href="#i-mask"/></svg>hero-hover-ux</div>
+        <button class="wbtn" title="新建 Tab"><svg class="ic"><use href="#i-plus"/></svg></button>
+        <span class="grow"></span>
+        <button class="wbtn" title="搜索"><svg class="ic"><use href="#i-search"/></svg></button>
+        <span class="win-ctrl">─</span><span class="win-ctrl">□</span><span class="win-ctrl">✕</span>
+      </div>
+      <div class="wavetabs">
+        <div class="vtab"><svg class="ic"><use href="#i-term"/></svg>snorkeling</div>
+        <div class="vtab"><svg class="ic"><use href="#i-mask"/></svg>随人走的Agent</div>
+        <div class="vtab on"><svg class="ic"><use href="#i-folder"/></svg>prototypes<span class="vt-x">✕</span></div>
+        <button class="wbtn" title="新建"><svg class="ic"><use href="#i-plus"/></svg></button>
+        <span class="grow"></span>
+        <span class="ws-meta">1918×1030 · 6 blocks</span>
+      </div>
+      <div class="ws-grid">
+
+        <div class="blk files">
+          <div class="blk-head">
+            <svg class="ic" style="color:#6cb6ff"><use href="#i-folder"/></svg>
+            <span class="hd-strong">prototypes</span>
+            <span class="grow"></span>
+            <svg class="ic hd-btn"><use href="#i-refresh"/></svg>
+            <svg class="ic hd-btn"><use href="#i-x"/></svg>
+          </div>
+          <div class="blk-body tree">
+            <div class="tr"><span class="tw">▾</span><svg class="ic fi"><use href="#i-folder"/></svg>hero</div>
+            <div class="tr" style="padding-left:26px"><span class="tw">▾</span><svg class="ic fi"><use href="#i-folder"/></svg>hero-hover-ux</div>
+            <div class="tr sel" style="padding-left:40px"><span class="tw"></span><svg class="ic fi file"><use href="#i-file"/></svg>index.html</div>
+            <div class="tr" style="padding-left:40px"><span class="tw"></span><svg class="ic fi file"><use href="#i-file"/></svg>README.md</div>
+            <div class="tr" style="padding-left:40px"><span class="tw"></span><svg class="ic fi file"><use href="#i-file"/></svg>shot-A.png</div>
+            <div class="tr" style="padding-left:40px"><span class="tw"></span><svg class="ic fi file"><use href="#i-file"/></svg>shot-B.png</div>
+            <div class="tr" style="padding-left:40px"><span class="tw"></span><svg class="ic fi file"><use href="#i-file"/></svg>shot-C.png</div>
+            <div class="tr" style="padding-left:26px"><span class="tw"></span><svg class="ic fi file"><use href="#i-file"/></svg>heroes-a-c.html</div>
+            <div class="tr" style="padding-left:26px"><span class="tw"></span><svg class="ic fi file"><use href="#i-file"/></svg>heroes-v2.html</div>
+            <div class="tr"><span class="tw">▸</span><svg class="ic fi"><use href="#i-folder"/></svg>landing-hero</div>
+            <div class="tr"><span class="tw">▸</span><svg class="ic fi"><use href="#i-folder"/></svg>logging</div>
+            <div class="tr"><span class="tw">▸</span><svg class="ic fi"><use href="#i-folder"/></svg>overview-dashboard</div>
+            <div class="tr"><span class="tw">▸</span><svg class="ic fi"><use href="#i-folder"/></svg>persona</div>
+            <div class="tr"><span class="tw">▸</span><svg class="ic fi"><use href="#i-folder"/></svg>settings-unified</div>
+            <div class="tr"><span class="tw">▸</span><svg class="ic fi"><use href="#i-folder"/></svg>tabs-shell-launch</div>
+            <div class="tr"><span class="tw">▸</span><svg class="ic fi"><use href="#i-folder"/></svg>vcs</div>
+          </div>
+        </div>
+
+        <div class="blk term">
+          <div class="blk-head">
+            <svg class="ic" style="color:var(--warn)"><use href="#i-bell"/></svg>
+            <span class="hd-strong">Duty Relay</span>
+            <span class="tool-badge">Tool: bash 4min24s</span>
+            <span class="grow"></span>
+            <span class="blk-meta">pi</span>
+          </div>
+          <div class="blk-body term-body">
+            <div class="ln"><span class="p">~$</span> wsh hero list --short | head -4</div>
+            <div class="ln out">📦 app-installer        pi</div>
+            <div class="ln out">⚖️ balance-keeper       pi/deepseek/v4.1-flash</div>
+            <div class="ln out">🧹 disk-keeper          pi</div>
+            <div class="ln out">🧭 docs-gardener        pi</div>
+            <div class="ln"><span class="p">~$</span> git status --short</div>
+            <div class="ln out"> M .hero/MEMORY/facts.md</div>
+            <div class="ln out">?? design/prototypes/hero/hero-hover-ux/</div>
+            <div class="ln"><span class="p">~$</span> <span class="cursor">▊</span></div>
+          </div>
+        </div>
+
+        <div class="blk note">
+          <div class="blk-head">
+            <span class="hd-strong">任务书 · hero-hover-ux</span>
+            <span class="grow"></span>
+            <span class="blk-meta">README</span>
+          </div>
+          <div class="blk-body note-body">
+            <div class="nl">验证「悬浮 hero 触发点 → 选 hero → 在 hero 行左侧展开 对话 / 批准按钮 / 通知」的三条链路。</div>
+            <div class="nl kh">三个结构不同的变体：</div>
+            <div class="nl">A · 级联飞出：选择弹窗列表 → 左侧 Tab 面板</div>
+            <div class="nl">B · 头像网格 + 整卡展开：批准卡内嵌聊天流</div>
+            <div class="nl">C · 边栏 rail + 停靠抽屉：三 section 一屏同现</div>
+            <div class="nl dim2">19 个 hero 取真实名册 · 对话/审批/通知 mock · 切换变体保留已做决定</div>
+          </div>
+        </div>
+
+        <div class="blk agent">
+          <div class="blk-head">
+            <span class="hd-strong">Pi</span>
+            <span class="hd-sub">snorkeling</span>
+            <span class="pill live">Done</span>
+            <span class="grow"></span>
+            <svg class="ic hd-btn"><use href="#i-x"/></svg>
+          </div>
+          <div class="blk-body agent-body">
+            <div class="ts"><div class="twho">user</div>把 hero-hover-ux 原型做出来：悬浮 hero 触发点 → 选 hero → 左侧展开 对话 / 审批 / 通知 面板，三个结构不同的变体 A/B/C。</div>
+            <div class="ts"><div class="twho">assistant</div>三个变体在同一个自包含 HTML 里：<b>A 级联飞出</b>（列表弹窗 → Tab 面板）、<b>B 头像网格 + 整卡</b>（批准卡内嵌聊天流）、<b>C 边栏 rail + 停靠抽屉</b>（三 section 一屏）。</div>
+            <div class="ts"><div class="twho">assistant</div>hero 名字 / emoji / 职责取真实名册；对话 / 审批 / 通知为 mock。切换变体保留已做的批准 / 已读决定，方便对比手感。</div>
+            <div class="ts"><div class="twho">tool</div><span class="tcode">E:/code/snorkeling/design/prototypes/hero/hero-hover-ux/index.html</span></div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- 变体 C：Hero 图标 rail（常驻，钉住抽屉的入口） -->
+    <aside class="hero-rail" id="heroRail"></aside>
+
+    <!-- WidgetsBar：右侧竖条。hero 项 = 本原型的触发点 -->
+    <aside class="widgetsbar" id="widgetsBar">
+      <button class="wg" title="terminal"><svg class="ic"><use href="#i-term"/></svg><span class="lbl">终端</span></button>
+      <button class="wg" title="agent"><svg class="ic"><use href="#i-robot"/></svg><span class="lbl">agent</span></button>
+      <button class="wg" id="heroWidget" data-zone="trigger" data-act="trigger" title="悬浮 / 点击：选 hero">
+        <svg class="ic"><use href="#i-shield"/></svg><span class="lbl">hero</span>
+      </button>
+      <button class="wg" title="files"><svg class="ic"><use href="#i-folder"/></svg><span class="lbl">files</span></button>
+      <button class="wg" title="sessions"><svg class="ic"><use href="#i-comments"/></svg><span class="lbl">sessions</span></button>
+      <button class="wg" title="text"><svg class="ic"><use href="#i-quote"/></svg><span class="lbl">text</span></button>
+      <button class="wg" title="note"><svg class="ic"><use href="#i-note"/></svg><span class="lbl">note</span></button>
+      <button class="wg" title="web"><svg class="ic"><use href="#i-globe"/></svg><span class="lbl">web</span></button>
+      <div class="wg-gap"></div>
+      <button class="wg" title="sysinfo"><svg class="ic"><use href="#i-chart"/></svg><span class="lbl">sysinfo</span></button>
+      <button class="wg" title="processes"><svg class="ic"><use href="#i-list"/></svg><span class="lbl">proces…</span></button>
+      <button class="wg" title="scheduledtasks"><svg class="ic"><use href="#i-clock"/></svg><span class="lbl">sched…</span></button>
+      <button class="wg wg-foot" title="设置"><svg class="ic"><use href="#i-gear"/></svg><span class="lbl">设置</span></button>
+    </aside>
+
+    <div id="layers"></div>
+  </div>
+</div>
+
+<div class="switcher">
+  <button class="sw-btn" data-act="prev" title="上一个变体（←）">‹</button>
+  <div class="sw-label" id="swLabel"></div>
+  <div class="sw-dots"><i class="sw-dot on"></i><i class="sw-dot"></i><i class="sw-dot"></i></div>
+  <span class="sw-keys">← →</span>
+  <button class="sw-btn" data-act="next" title="下一个变体（→）">›</button>
+</div>
+
+<script>
+(function(){
+"use strict";
+
+/* ------------------------------------------------------------------ *
+ * 数据：19 个 hero 的名字 / emoji / 职责 / 模型取自真实名册
+ * （E:/primary/heros/<hero>/.hero/hero.json + .index/HEROES.md），
+ * 对话 / 审批 / 通知全部是 mock。
+ * ------------------------------------------------------------------ */
+const HEROES = [
+  { id:"app-installer", name:"App Installer", emoji:"📦", model:"",
+    role:"装应用到 D:/Apps：选址、装、改 PATH、验证、清理，沉淀坑库",
+    shift:"Obsidian 1.9.10 装进 D:/Apps，旧配置已接管",
+    ask:{ kind:"写环境变量", risk:"中",
+      title:"在用户 PATH 头部插入 D:\\Apps\\Obsidian\\bin",
+      detail:"会替换 3 条指向旧安装目录的条目；写前把当前 PATH 备份到 .hero/work/path-backup.txt" },
+    notes:[
+      { kind:"warn", unread:true, time:"09:02", title:"坑库新增 2 条",
+        body:"Electron 安装器在无管理员权限时会静默跳过快捷方式创建" },
+      { kind:"ok", unread:false, time:"08:58", title:"安装校验通过",
+        body:"图标 / 命令 / 文件关联 / 更新通道 四项冒烟全绿" } ] },
+
+  { id:"balance-keeper", name:"精力天平", emoji:"⚖️", model:"deepseek/deepseek-v4.1-flash",
+    role:"读活跃 agent block 两轴打标（归属×性质），失衡带证据提醒",
+    shift:"给 12 个活跃 block 打了两轴标签，2 个归属模糊已标问号",
+    ask:null,
+    notes:[
+      { kind:"info", unread:true, time:"08:40", title:"本轮失衡：执行类 9 / 思考类 3",
+        body:"建议下轮把 1 个执行 block 转成讨论，证据在 work/balance-0312.md" } ] },
+
+  { id:"disk-keeper", name:"磁盘保洁Hero", emoji:"🧹", model:"pi",
+    role:"定期盘点磁盘 · 归档核验记账后清理 · junction 迁移 · 缓存重定向",
+    shift:"C 盘缓存重定向完成，本轮回收 6.4 GB",
+    ask:{ kind:"删除", risk:"中",
+      title:"删除 D:\\cache\\pnpm 下 30 天未访问的 412 个包",
+      detail:"已逐条记账到 archive-ledger.md，回滚清单在同目录，删前会再核一遍引用" },
+    notes:[
+      { kind:"ok", unread:false, time:"08:31", title:"C 盘剩余 41.2 GB", body:"较上次盘点 +6.4 GB" },
+      { kind:"warn", unread:true, time:"08:35", title:"一个 junction 指向已卸载的盘",
+        body:"D:\\cache\\vite → E:\\vite-cache，E 盘当前不可见" } ] },
+
+  { id:"docs-gardener", name:"Docs Gardener", emoji:"🧭", model:"pi",
+    role:"文档生命周期分档 + 文件夹徽标",
+    shift:"retina 文档分档完成：7 个标 stale、2 个标 archived",
+    ask:null,
+    notes:[
+      { kind:"info", unread:true, time:"08:22", title:"2 份文档建议归档",
+        body:"docs/piet/… 与 docs/gemini/… 已 90 天无引用" } ] },
+
+  { id:"duty-relay", name:"Duty Relay", emoji:"🛎️", model:"cc-switch-open-code-go/deepseek-v4.1-flash",
+    role:"空闲时段值勤 · 按检查时间自主排程 · 接力门链",
+    shift:"值守 03:00–07:00，触发 4 次接力，1 次门链断在你这儿",
+    ask:{ kind:"调度", risk:"低",
+      title:"放行接力门：hv → zetta",
+      detail:"上游已签收；你放行后下游开始跑，超时 20 分钟默认跳过" },
+    notes:[
+      { kind:"warn", unread:true, time:"03:47", title:"门链停在「等人工」", body:"这条门不放行，下游 3 个 block 会一直空转" } ] },
+
+  { id:"emoji-lexicon", name:"词典官", emoji:"🎭", model:"deepseek/deepseek-v4.1-flash",
+    role:"Emoji 词典管理员：自动理解补词 + 听一句话补词，管 Snorkeling emoji 搜索词（aliases）",
+    shift:"补了 37 条 alias，纠了 4 条冲突",
+    ask:null,
+    notes:[
+      { kind:"info", unread:true, time:"09:05", title:"4 条 alias 冲突待定稿",
+        body:"「兔子」同时指向 🐇 与 🐰，需要一个主词" } ] },
+
+  { id:"hero-14ea8184", name:"仓库每日同步", emoji:"🔄", model:"pi",
+    role:"清单内仓库每日同步：拉取最新→盘点→定计划→人过目→提交推送→汇总",
+    shift:"11 个仓库已拉取盘点，3 个有本地改动等你过目",
+    ask:{ kind:"推送", risk:"中",
+      title:"推送 snorkeling 的 3 个 commit",
+      detail:"refactor ×2 + fix ×1，进 CI 前想让你先看一眼 diff" },
+    notes:[] },
+
+  { id:"hero-feaa3f86", name:"状态维护Hero", emoji:"🦸", model:"pi",
+    role:"看护活跃 agent 的 Note/Tags/状态：120s 一轮 · 证据可解释 · 永不覆盖",
+    shift:"120s 一轮跑了 214 轮，补了 6 条 Note，0 次覆盖",
+    ask:null,
+    notes:[
+      { kind:"ok", unread:false, time:"08:10", title:"6 条 Note 已写入",
+        body:"每条都带证据行号，没有删改任何人工备注" } ] },
+
+  { id:"hero-forge", name:"Hero 铸造师", emoji:"🧙", model:"deepseek/deepseek-v4.1-flash",
+    role:"创建与调教 Hero 的 Hero：访谈·起草 CHARTER·播种记忆·落地验证",
+    shift:"为 vault-curator 起草完 CHARTER，访谈记录在 work/interview.md",
+    ask:{ kind:"写文件", risk:"低",
+      title:"写入 vault-curator 的 CHARTER.md",
+      detail:"覆盖现有 1.2 KB 草案；旧版本已备份为 CHARTER.md.bak" },
+    notes:[
+      { kind:"info", unread:true, time:"09:18", title:"新 Hero 待命名",
+        body:"访谈已收尾，等你给一个 id 就能落地" } ] },
+
+  { id:"hnode-release", name:"H-Node 发布管家", emoji:"🏥", model:"deepseek/deepseek-v4.1-flash",
+    role:"hnode Demo 三版部署·验收·发布记录：7798/7799/7801 + 控制台 7780",
+    shift:"三版重部署完成，7799 验收 4/5 通过",
+    ask:{ kind:"发布", risk:"中",
+      title:"把 7799 标记为「可发布」",
+      detail:"剩 1 条低优问题，记录在 release-notes.md 第 12 行" },
+    notes:[
+      { kind:"warn", unread:true, time:"08:52", title:"7801 探活偶发超时", body:"30 分钟 2 次，未达告警阈值" } ] },
+
+  { id:"polisher", name:"Polisher", emoji:"🔧", model:"deepseek/deepseek-v4.1-flash",
+    role:"产品落地冲刺：清单化评审每个功能/按钮/界面 → 派子代理修 → 复测 → 多轮打分直到满分；独立分支，绝不碰主分支",
+    shift:"第二轮打分 82 → 91，剩 3 个按钮没有反馈态",
+    ask:{ kind:"分支操作", risk:"低",
+      title:"在 polish/hero-ux 上继续第三轮",
+      detail:"只动 frontend/app/view/hero/*，不碰主分支，不 push" },
+    notes:[] },
+
+  { id:"prefs-auditor", name:"偏好审查官", emoji:"📋", model:"deepseek/deepseek-v4.1-flash",
+    role:"规矩与偏好真源：挖会话提要求/偏好→人批准入档，供其他 agent 按需读取",
+    shift:"从 5 个会话挖出 9 条偏好，6 条已入档，3 条等你批",
+    ask:{ kind:"写文件", risk:"低",
+      title:"入档 3 条偏好到 preferences.md",
+      detail:"「不要自动 commit」「原型放 work/prototypes」「回答先给结论」" },
+    notes:[
+      { kind:"info", unread:false, time:"08:05", title:"偏好已去重 2 组",
+        body:"与旧条目重复的已合并，台账行号已更新" } ] },
+
+  { id:"prototype-keeper", name:"原型管家", emoji:"🗄️", model:"deepseek/deepseek-v4.1-flash",
+    role:"原型库对账→截图→决策页→人拍板→归档执行；只动原型目录与台账",
+    shift:"对账 14 个原型：3 个可归档，1 个等你拍板",
+    ask:{ kind:"归档", risk:"低",
+      title:"归档 3 个已决策原型",
+      detail:"移入 work/prototypes/archive/，台账第 41–43 行已预备更新" },
+    notes:[
+      { kind:"info", unread:true, time:"09:21", title:"1 个原型等拍板",
+        body:"hero-hover-ux 的 A/B/C 三变体，截图已进决策页" } ] },
+
+  { id:"proxy-keeper", name:"代理链路运维", emoji:"🛰️", model:"—",
+    role:"自建代理链路（Hysteria2 / VLESS Reality / Clash Verge）的诊断、迁移与值守",
+    shift:"链路探活 6 轮全通，延迟中位 82 ms",
+    ask:null,
+    notes:[
+      { kind:"warn", unread:true, time:"07:58", title:"VLESS Reality 证书 12 天后到期",
+        body:"续期脚本已备好，没执行——等你点头" } ] },
+
+  { id:"snorkeling-release", name:"Snorkeling Release", emoji:"🚀", model:"pi",
+    role:"发版：bump → 推送 → 打 tag → 监跑 CI → 写发布说明",
+    shift:"v0.14.2 已发，CI 全绿，发布说明提前写好",
+    ask:{ kind:"推送", risk:"高",
+      title:"打 tag v0.14.3 并推送",
+      detail:"会触发正式发布流程；确认 bump 已合并、CI 绿后再放行" },
+    notes:[
+      { kind:"ok", unread:false, time:"08:44", title:"v0.14.2 发布完成", body:"3 分 12 秒走完全流程，产线无告警" } ] },
+
+  { id:"steward", name:"Copilot", emoji:"✈️", model:"pi",
+    role:"副驾驶：总裁助理+成长教练 · 会话→报告 · 上游梳理 · 阻塞识别 · 性能看护 · 知识看板",
+    shift:"出了今日报告，识别出 2 个阻塞",
+    ask:null,
+    notes:[
+      { kind:"info", unread:true, time:"09:00", title:"今日日报已生成",
+        body:"2 个阻塞 + 1 个待你决策，见 work/daily-0312.md" } ] },
+
+  { id:"task-dispatcher", name:"任务调度Hero", emoji:"🧭", model:"pi",
+    role:"接收目标→拆任务→派agent→盯会话→汇总进度，兼顾本机性能",
+    shift:"拆了 5 个任务，3 个已回收，2 个还在跑",
+    ask:{ kind:"派工", risk:"低",
+      title:"派出第三个子代理修 hero 悬浮交互",
+      detail:"原型任务；只写 design/prototypes/hero/hero-hover-ux/，不碰产品代码" },
+    notes:[
+      { kind:"ok", unread:true, time:"09:24", title:"子代理 2 已交付",
+        body:"hero 名册弹窗壳（HeroRosterModal）已合并" } ] },
+
+  { id:"vault-curator", name:"Vault Curator", emoji:"🧹", model:"—",
+    role:"Obsidian 库瘦身、去重、迁移与根目录整洁值守",
+    shift:"根目录清出 11 个散文件，去重 3 组",
+    ask:null,
+    notes:[
+      { kind:"info", unread:true, time:"08:26", title:"3 组重复笔记待确认",
+        body:"合并预览在 work/dedupe/，确认后才动原文件" } ] },
+
+  { id:"worklog-keeper", name:"工作总结官", emoji:"🗒️", model:"deepseek/deepseek-v4.1-flash",
+    role:"日/周/月/年度工作总结：多源取材→起草→备份→写入Excel→核验→汇报",
+    shift:"本周日志已写入月度考核表，写前有备份",
+    ask:null,
+    notes:[
+      { kind:"ok", unread:true, time:"09:10", title:"周报草稿已生成",
+        body:"取材 5 个会话 + loop 台账，等你过目后写入" } ] }
+];
+
+/* 选择弹窗的 agent 类型 chips（镜像 widgets 真实弹窗：Pi/Antigravity/Codex/Claude/OpenCode） */
+const CHIPS = [
+  { key:"pi",          label:"Pi",          glyph:"π", color:"#d3d7cf" },
+  { key:"antigravity", label:"Antigravity", glyph:"∆", color:"#d3d7cf" },
+  { key:"codex",       label:"Codex",       glyph:"◈", color:"#d3d7cf" },
+  { key:"claude",      label:"Claude",      glyph:"✳", color:"#d97757" },
+  { key:"opencode",    label:"OpenCode",    glyph:"▣", color:"#4a9eff" }
+];
+
+const VARIANT_NAMES = {
+  A: "级联飞出（选择弹窗列表 → 左侧 Tab 面板）",
+  B: "头像网格 + 左侧整卡（聊天流内嵌卡片）",
+  C: "边栏 rail + 停靠抽屉（钉住常驻）"
+};
+
+/* ------------------------------------------------------------------ *
+ * 状态：全在内存里，刷新即回默认。切换 variant 保留已做的决定。
+ * ------------------------------------------------------------------ */
+const state = {
+  variant: "A",
+  heroId: null,
+  chip: "pi",
+  tab: "chat",
+  ask: {},   // heroId -> 'approved' | 'rejected' | 'snoozed'
+  read: {},  // "heroId:idx" -> true
+  log: {},   // heroId -> [{who:'sys', text, time, kind:'decision'}]
+  seen: { A:false, B:false, C:false },
+  ui: {
+    picker: false,   // A 的 hero 选择弹窗（复刻真实 hero launch window）
+    panelA: false,
+    grid: false,     // B 的头像网格弹窗
+    cardB: false,
+    mini: null,      // C: {id, top}
+    pinnedC: null     // C: 钉住的 heroId
+  }
+};
+
+let currentZone = "";
+let closeTimer = 0;
+
+/* ------------------------------------------------------------------ *
+ * 派生数据
+ * ------------------------------------------------------------------ */
+function heroById(id){ return HEROES.find(function(h){ return h.id === id; }) || null; }
+function heroName(h){ return h.name || h.id; }
+/** 选择弹窗里默认选中的行（与真实弹窗一致：默认第一行）。 */
+function selectedHeroId(){ return state.heroId || HEROES[0].id; }
+
+function askStatus(h){ return state.ask[h.id] || null; }
+
+/** 待批准数：批准 / 拒绝后清零；「稍后」仍然算待批准。 */
+function pendingCount(h){
+  if(!h.ask) return 0;
+  const st = askStatus(h);
+  return (st === "approved" || st === "rejected") ? 0 : 1;
+}
+
+function unreadCount(h){
+  let n = 0;
+  h.notes.forEach(function(note, i){
+    if(note.unread && !state.read[h.id + ":" + i]) n++;
+  });
+  return n;
+}
+
+function chatLines(h){
+  const lines = [
+    { who:"me",   time:"08:47", text:"今天这段先按你自己的清单走，卡住就停下来问我。" },
+    { who:"hero", time:"09:12", text:"这班进度：" + h.shift + "。" },
+    { who:"hero", time:"09:13", text: h.ask
+        ? "有个动作要你点头：" + h.ask.title + "。批之前我不动手。"
+        : "清单已清空，没有要你批的动作，我在等下一次触发。" },
+    { who:"hero", time:"09:14", text:"细节都落在 journal 里，要看哪条跟我说。" }
+  ];
+  const extra = state.log[h.id] || [];
+  return lines.concat(extra);
+}
+
+function nowTime(){
+  return new Date().toTimeString().slice(0, 5);
+}
+
+function esc(s){
+  return String(s == null ? "" : s)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function riskClass(r){
+  return r === "高" ? "r-high" : r === "中" ? "r-mid" : "r-low";
+}
+
+function stateText(st){
+  if(st === "approved") return "已批准 · 已排在下一个动作里执行";
+  if(st === "rejected") return "已拒绝 · 我不会执行这条，等你改";
+  return "稍后 15 分钟 · 仍计入待批准";
+}
+
+/* ------------------------------------------------------------------ *
+ * 共用渲染片段
+ * ------------------------------------------------------------------ */
+function msgRow(m){
+  if(m.who === "sys"){
+    return '<div class="msg sys"><div class="sys-line">' + esc(m.text) + '</div></div>';
+  }
+  const mine = m.who === "me";
+  const h = state.heroId ? heroById(state.heroId) : null;
+  const av = mine ? "👤" : (h ? h.emoji : "🦸");
+  return '<div class="msg ' + (mine ? "me" : "hero") + '">' +
+    '<span class="av">' + av + '</span>' +
+    '<div class="bubble"><div class="btext">' + esc(m.text) + '</div>' +
+    '<div class="btime">' + esc(m.time) + '</div></div></div>';
+}
+
+function statusPill(h){
+  const p = pendingCount(h);
+  return p
+    ? '<span class="pill warn">等你批准</span>'
+    : '<span class="pill live">值勤中</span>';
+}
+
+/* agent 类型 chips（复刻真实 hero launch window 的 chip 行：左 accent 条 + 图标 + 名字） */
+function chipsRow(){
+  return '<div class="chips">' + CHIPS.map(function(c){
+    return '<button class="chip' + (state.chip === c.key ? " on" : "") + '"' +
+      ' data-act="chip" data-chip="' + c.key + '"' +
+      ' title="' + esc(c.label) + '">' +
+      '<span class="ci" style="color:' + c.color + '">' + c.glyph + '</span>' +
+      esc(c.label) + '</button>';
+  }).join("") + '</div>';
+}
+
+/* 模型输入框：占位文案与真实弹窗一致——有 hero 模型时显示模型名 */
+function modelInput(){
+  const h = heroById(selectedHeroId());
+  const ph = (h && h.model && h.model !== "—")
+    ? h.model : "模型（可选，默认用 Hero 卡片）";
+  return '<div class="model-input">' + esc(ph) + '</div>';
+}
+
+function approvalBlock(h){
+  if(!h.ask){
+    return '<div class="empty-line">没有待批准的提议。' + esc(heroName(h)) + ' 这班没往你 inbox 里塞动作。</div>';
+  }
+  const a = h.ask;
+  const st = askStatus(h);
+  let body = '<div class="ask-top">' +
+    '<span class="ask-kind">' + esc(a.kind) + '</span>' +
+    '<span class="ask-risk ' + riskClass(a.risk) + '">风险 ' + esc(a.risk) + '</span>' +
+    '<span class="grow"></span>' +
+    (st ? '<span class="pill">已处理</span>' : '<span class="pill warn">待你点头</span>') +
+    '</div>' +
+    '<div class="ask-title">' + esc(a.title) + '</div>' +
+    '<div class="ask-detail">' + esc(a.detail) + '</div>';
+
+  if(st){
+    body += '<div class="ask-state">' + esc(stateText(st)) + '</div>' +
+      '<button class="link" data-act="undo" data-hero="' + h.id + '">撤销这次决定</button>';
+  } else {
+    body += '<div class="ask-actions">' +
+      '<button class="btn primary" data-act="decide" data-hero="' + h.id + '" data-decide="approved">批准</button>' +
+      '<button class="btn danger" data-act="decide" data-hero="' + h.id + '" data-decide="rejected">拒绝</button>' +
+      '<button class="btn ghost" data-act="decide" data-hero="' + h.id + '" data-decide="snoozed">稍后</button>' +
+      '</div>';
+  }
+  return '<div class="ask ask-' + (st || "open") + '">' + body + '</div>';
+}
+
+function noticeList(h){
+  if(h.notes.length === 0){
+    return '<div class="empty-line">暂无通知。</div>';
+  }
+  const items = h.notes.map(function(n, i){
+    const unread = n.unread && !state.read[h.id + ":" + i];
+    return '<button class="notice k-' + n.kind + (unread ? " unread" : "") + '"' +
+      ' data-act="read" data-hero="' + h.id + '" data-idx="' + i + '">' +
+      '<span class="n-head">' +
+        '<span class="n-kind">' + (n.kind === "warn" ? "注意" : n.kind === "ok" ? "完成" : "信息") + '</span>' +
+        '<span class="n-title">' + esc(n.title) + '</span>' +
+        (unread ? '<i class="n-new">未读</i>' : "") +
+        '<span class="n-time">' + esc(n.time) + '</span>' +
+      '</span>' +
+      '<span class="n-body">' + esc(n.body) + '</span>' +
+      '</button>';
+  }).join("");
+  const u = unreadCount(h);
+  return '<div class="notices">' + items + '</div>' +
+    (u
+      ? '<button class="link center" data-act="read-all" data-hero="' + h.id + '">全部标为已读（' + u + '）</button>'
+      : '<div class="dim center-tiny">全部已读</div>');
+}
+
+function noticeCardB(h, n, i){
+  const unread = n.unread && !state.read[h.id + ":" + i];
+  return '<div class="sys-card' + (unread ? " unread" : "") + '">' +
+    '<div class="sc-head">' +
+      '<span class="sc-tag">' + (n.kind === "warn" ? "需要注意" : n.kind === "ok" ? "完成" : "信息") + '</span>' +
+      '<span class="n-title">' + esc(n.title) + '</span>' +
+      (unread ? '<i class="n-new">未读</i>' : "") +
+      '<span class="n-time">' + esc(n.time) + '</span>' +
+    '</div>' +
+    '<div class="n-body">' + esc(n.body) + '</div></div>';
+}
+
+/* ------------------------------------------------------------------ *
+ * 变体 A：选择弹窗（复刻当前 hero launch window 的壳）→ 左侧 Tab 面板
+ * ------------------------------------------------------------------ */
+function pickerA(){
+  const selId = selectedHeroId();
+  const rows = HEROES.map(function(h){
+    const p = pendingCount(h), u = unreadCount(h);
+    return '<button class="hl-row' + (selId === h.id ? " on" : "") + '"' +
+      ' data-act="pick" data-hero="' + h.id + '" title="' + esc(h.role) + '">' +
+      '<span class="hl-emoji">' + h.emoji + '</span>' +
+      '<span class="hl-name">' + esc(heroName(h)) + '</span>' +
+      (p ? '<span class="badge warn">⚡' + p + '</span>' : "") +
+      (u ? '<span class="dot acc"></span>' : "") +
+      '<span class="hl-role">' + esc(h.role) + '</span>' +
+      '</button>';
+  }).join("");
+
+  return '<div class="pop picker-a" data-zone="picker">' +
+    '<div class="pop-head"><span class="ph-title">选择 Hero</span><span class="grow"></span>' +
+      '<button class="x" data-act="close-picker" title="关闭（Esc）">✕</button></div>' +
+    '<div class="pick-sec">' +
+      '<div class="pick-label">选择 agent 类型</div>' + chipsRow() + modelInput() +
+    '</div>' +
+    '<div class="pick-sec grow-sec">' +
+      '<div class="pick-label">选择一个 Hero (' + HEROES.length + ')</div>' +
+      '<div class="pick-list" data-scroll="pickerA">' + rows +
+        '<div class="hl-new" title="原型示意，未接线">＋ 新建 Hero…</div>' +
+      '</div>' +
+    '</div>' +
+    '<div class="pick-foot">' +
+      '<label class="inject" title="把主工作目录附加到第一条 prompt 前面；不勾选 = 纯 Hero 任务">' +
+        '<input type="checkbox">' +
+        '<span>注入主工作目录<span class="path">E:/code/snorkeling</span></span>' +
+      '</label>' +
+      '<div class="pick-btns">' +
+        '<button class="btn" data-act="close-picker">取消</button>' +
+        '<button class="btn primary" data-act="confirm">确认</button>' +
+      '</div>' +
+    '</div>' +
+    '</div>';
+}
+
+function panelA(h){
+  const p = pendingCount(h), u = unreadCount(h);
+  const tab = state.tab;
+  let body;
+  if(tab === "ask") body = approvalBlock(h);
+  else if(tab === "note") body = noticeList(h);
+  else {
+    body = '<div class="msgs">' + chatLines(h).map(msgRow).join("") + '</div>' +
+      (p ? '<button class="crossref" data-act="tab" data-tab="ask">⚡ 有 ' + p + ' 条待批准 → 去审批</button>' : "");
+  }
+
+  return '<div class="pop panel-a" data-zone="panel">' +
+    '<div class="pa-head">' +
+      '<span class="pa-emoji">' + h.emoji + '</span>' +
+      '<div class="pa-id">' +
+        '<div class="pa-name">' + esc(heroName(h)) + (h.model ? '<span class="pa-model">' + esc(h.model) + '</span>' : '') + '</div>' +
+        '<div class="pa-sub">' + esc(h.role) + '</div>' +
+      '</div>' +
+      '<span class="grow"></span>' +
+      statusPill(h) +
+      '<button class="x" data-act="close-panel" title="关闭（Esc）">✕</button>' +
+    '</div>' +
+    '<div class="pa-tabs">' +
+      '<button class="pa-tab' + (tab === "chat" ? " on" : "") + '" data-act="tab" data-tab="chat">对话</button>' +
+      '<button class="pa-tab' + (tab === "ask" ? " on" : "") + '" data-act="tab" data-tab="ask">审批' +
+        (p ? '<i class="cnt warn">' + p + '</i>' : "") + '</button>' +
+      '<button class="pa-tab' + (tab === "note" ? " on" : "") + '" data-act="tab" data-tab="note">通知' +
+        (u ? '<i class="cnt acc">' + u + '</i>' : "") + '</button>' +
+    '</div>' +
+    '<div class="pa-body" data-scroll="panelA">' + body + '</div>' +
+    '<div class="pa-foot">' +
+      '<span class="fake-input">给 ' + esc(heroName(h)) + ' 回一句…</span>' +
+      '<span class="dim" style="font-size:10px">原型·不可输入</span>' +
+    '</div></div>';
+}
+
+function layersA(){
+  const h = state.heroId ? heroById(state.heroId) : null;
+  return (state.seen.A ? "" : '<div class="hint-chip" data-zone="trigger" style="right:78px;top:104px">① 悬浮右侧 🛡 hero 图标 → 选 Hero</div>') +
+    (state.ui.picker ? pickerA() : "") +
+    (state.ui.panelA && h ? panelA(h) : "");
+}
+
+/* ------------------------------------------------------------------ *
+ * 变体 B：头像网格弹窗 + 左侧整卡
+ * ------------------------------------------------------------------ */
+function gridB(){
+  const tiles = HEROES.map(function(h){
+    const p = pendingCount(h), u = unreadCount(h);
+    return '<button class="tile' + (state.heroId === h.id ? " sel" : "") + '"' +
+      ' data-act="pick" data-hero="' + h.id + '" title="' + esc(heroName(h)) + ' · ' + esc(h.role) + '">' +
+      '<span class="tile-emoji">' + h.emoji + '</span>' +
+      '<span class="tile-name">' + esc(heroName(h)) + '</span>' +
+      (p ? '<span class="tile-badge">' + p + '</span>' : "") +
+      (u ? '<span class="tile-dot"></span>' : "") +
+      '</button>';
+  }).join("");
+
+  return '<div class="pop grid-b" data-zone="grid">' +
+    '<div class="pop-head"><span class="ph-title">选择 Hero</span><span class="grow"></span>' +
+      '<button class="x" data-act="close-grid" title="关闭（Esc）">✕</button></div>' +
+    '<div class="pick-sec">' +
+      '<div class="pick-label">选择 agent 类型</div>' + chipsRow() + modelInput() +
+    '</div>' +
+    '<div class="grid-sec">' +
+      '<div class="pick-label">选择一个 Hero (' + HEROES.length + ') · 右上数字＝待批准 · 右下绿点＝未读</div>' +
+      '<div class="tiles" data-scroll="gridB">' + tiles + '</div>' +
+    '</div>' +
+    '<div class="grid-foot">点头像在左侧整卡展开：批准卡与通知卡内嵌在聊天流里</div>' +
+    '</div>';
+}
+
+function cardB(h){
+  const p = pendingCount(h), u = unreadCount(h);
+  const parts = [];
+
+  h.notes.forEach(function(n, i){ parts.push(noticeCardB(h, n, i)); });
+
+  chatLines(h).forEach(function(m, idx){
+    parts.push(msgRow(m));
+    if(idx === 2 && h.ask) parts.push(approvalBlock(h));
+  });
+
+  return '<div class="pop card-b" data-zone="card">' +
+    '<div class="cb-head">' +
+      '<span class="cb-emoji">' + h.emoji + '</span>' +
+      '<div><div class="cb-name">' + esc(heroName(h)) + '</div>' +
+      '<div class="cb-sub">' + esc(h.model || "模型：默认") + '</div></div>' +
+      '<span class="grow"></span>' +
+      (u ? '<button class="pill warn" data-act="read-all" data-hero="' + h.id + '">通知 ' + u + ' 未读</button>' : "") +
+      statusPill(h) +
+      '<button class="x" data-act="close-card" title="关闭（Esc）">✕</button>' +
+    '</div>' +
+    '<div class="cb-stream" data-scroll="cardB">' + parts.join("") + '</div>' +
+    '<div class="cb-foot">' +
+      '<span class="fake-input">给 ' + esc(heroName(h)) + ' 回一句…</span>' +
+      '<span class="dim" style="font-size:10px">原型·不可输入</span>' +
+    '</div></div>';
+}
+
+function layersB(){
+  const h = state.heroId ? heroById(state.heroId) : null;
+  return (state.seen.B ? "" : '<div class="hint-chip" data-zone="trigger" style="right:78px;top:104px">① 悬浮右侧 🛡 hero 图标 → 头像网格</div>') +
+    (state.ui.grid ? gridB() : "") +
+    (state.ui.cardB && h ? cardB(h) : "");
+}
+
+/* ------------------------------------------------------------------ *
+ * 变体 C：rail 迷你卡 + 停靠抽屉
+ * ------------------------------------------------------------------ */
+function miniC(h, top){
+  const p = pendingCount(h), u = unreadCount(h);
+  return '<div class="pop mini-c" data-zone="mini" data-act="pin" data-hero="' + h.id + '"' +
+    ' style="top:' + top + 'px" title="点击钉住左侧面板">' +
+    '<div class="mini-head">' +
+      '<span class="mini-emoji">' + h.emoji + '</span>' +
+      '<span class="mini-name">' + esc(heroName(h)) + '</span>' +
+      (p ? '<span class="badge warn">⚡' + p + '</span>' : "") +
+    '</div>' +
+    '<div class="mini-role">' + esc(h.role) + '</div>' +
+    '<div class="mini-meta">' + esc(h.model || "模型：默认") + ' · ' +
+      (u ? '<span class="acc-text">' + u + ' 条未读</span>' : "无未读") + '</div>' +
+    '<div class="mini-cta">点击钉住左侧面板 →</div>' +
+    '</div>';
+}
+
+function drawerC(h){
+  const p = pendingCount(h), u = unreadCount(h);
+  return '<div class="pop drawer-c" data-zone="drawer">' +
+    '<div class="dr-head">' +
+      '<span class="dr-emoji">' + h.emoji + '</span>' +
+      '<div><div class="dr-name">' + esc(heroName(h)) + '</div>' +
+      '<div class="dr-sub">' + esc(h.model || "模型：默认") + ' · 已钉住</div></div>' +
+      '<span class="grow"></span>' +
+      statusPill(h) +
+      '<button class="pill" data-act="unpin">取消钉住</button>' +
+      '<button class="x" data-act="unpin" title="关闭（Esc）">✕</button>' +
+    '</div>' +
+    '<div class="dr-body" data-scroll="drawerC">' +
+      '<section><h4>对话 <span class="dim">· 最近 4 条</span></h4>' +
+        '<div class="msgs">' + chatLines(h).map(msgRow).join("") + '</div>' +
+      '</section>' +
+      '<section><h4>待批准' + (p ? '<i class="cnt warn">' + p + '</i>' : "") + '</h4>' +
+        approvalBlock(h) +
+      '</section>' +
+      '<section><h4>通知' + (u ? '<i class="cnt acc">' + u + '</i>' : "") + '</h4>' +
+        noticeList(h) +
+      '</section>' +
+    '</div></div>';
+}
+
+function layersC(){
+  const pinned = state.ui.pinnedC ? heroById(state.ui.pinnedC) : null;
+  const mini = state.ui.mini ? heroById(state.ui.mini.id) : null;
+  const showMini = mini && mini.id !== state.ui.pinnedC;
+  return (state.seen.C ? "" : '<div class="hint-chip" data-zone="rail" data-act="none" style="right:132px;bottom:16px">① 悬浮右侧 Hero 图标</div>') +
+    (showMini ? miniC(mini, state.ui.mini.top) : "") +
+    (pinned ? drawerC(pinned) : "");
+}
+
+/* ------------------------------------------------------------------ *
+ * 静态 chrome：WidgetsBar hero 高亮 + 变体 C 的 hero rail
+ * ------------------------------------------------------------------ */
+function renderChrome(){
+  const heroWidget = document.getElementById("heroWidget");
+  if(heroWidget){
+    const open = state.ui.picker || state.ui.grid;
+    heroWidget.classList.toggle("on", open);
+  }
+
+  const rail = document.getElementById("heroRail");
+  if(rail){
+    rail.innerHTML = '<div class="rail-label">HERO</div>' + HEROES.map(function(h){
+      const p = pendingCount(h), u = unreadCount(h);
+      return '<button class="rail-item' + (state.heroId === h.id ? " sel" : "") +
+        (state.ui.pinnedC === h.id ? " pinned" : "") + '"' +
+        ' data-zone="rail" data-act="pin" data-hero="' + h.id + '"' +
+        ' title="' + esc(heroName(h)) + ' · ' + esc(h.role) + '">' +
+        '<span class="ri-emoji">' + h.emoji + '</span>' +
+        (p ? '<i class="ri-pip warn"></i>' : "") +
+        (u ? '<i class="ri-pip acc"></i>' : "") +
+        '</button>';
+    }).join("");
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ * 渲染 + 滚动位置保留
+ * ------------------------------------------------------------------ */
+function captureScroll(){
+  const m = {};
+  document.querySelectorAll("[data-scroll]").forEach(function(el){
+    m[el.getAttribute("data-scroll")] = el.scrollTop;
+  });
+  return m;
+}
+function restoreScroll(m){
+  document.querySelectorAll("[data-scroll]").forEach(function(el){
+    const v = m[el.getAttribute("data-scroll")];
+    if(v != null) el.scrollTop = v;
+  });
+}
+
+function render(){
+  document.body.setAttribute("data-variant", state.variant);
+  const scrolls = captureScroll();
+
+  renderChrome();
+
+  const layers = document.getElementById("layers");
+  layers.innerHTML = state.variant === "A" ? layersA()
+    : state.variant === "B" ? layersB()
+    : layersC();
+
+  renderSwitcher();
+  restoreScroll(scrolls);
+}
+
+function renderSwitcher(){
+  const el = document.getElementById("swLabel");
+  el.innerHTML = '<b>' + state.variant + '</b><span>' + VARIANT_NAMES[state.variant] + '</span>';
+  const idx = "ABC".indexOf(state.variant);
+  document.querySelectorAll(".sw-dot").forEach(function(d, i){
+    d.classList.toggle("on", i === idx);
+  });
+}
+
+/* ------------------------------------------------------------------ *
+ * 交互动作
+ * ------------------------------------------------------------------ */
+function openPicker(){
+  // A 用复刻真实弹窗的选择列表，B 用头像网格：同一个「选 hero」意图，两种承载。
+  if(state.variant === "C"){
+    // C 的入口是右侧 rail；WidgetsBar hero 图标悬停/点击 → 打开当前 hero 的迷你卡
+    let id = state.heroId;
+    if(!id){
+      for(let i = 0; i < HEROES.length; i++){
+        if(pendingCount(HEROES[i]) > 0){ id = HEROES[i].id; break; }
+      }
+    }
+    if(!id) id = HEROES[0].id;
+    state.seen.C = true;
+    if(!state.ui.mini || state.ui.mini.id !== id){
+      state.ui.mini = { id: id, top: 96 };
+    }
+    render();
+    return;
+  }
+  const key = state.variant === "B" ? "grid" : "picker";
+  if(state.ui[key]) return;
+  state.seen[state.variant] = true;
+  state.ui[key] = true;
+  render();
+}
+
+function openMini(el){
+  const id = el.getAttribute("data-hero");
+  if(!id) return;
+  if(state.ui.pinnedC === id) return;
+  if(state.ui.mini && state.ui.mini.id === id) return;
+
+  const stage = document.getElementById("stage");
+  const sr = stage.getBoundingClientRect();
+  const r = el.getBoundingClientRect();
+  let top = r.top - sr.top + r.height / 2 - 44;
+  top = Math.max(8, Math.min(top, sr.height - 170));
+
+  state.seen.C = true;
+  state.ui.mini = { id: id, top: Math.round(top) };
+  render();
+}
+
+function pickHero(id){
+  if(!heroById(id)) return;
+  state.heroId = id;
+  if(state.variant === "A") state.ui.panelA = true;
+  if(state.variant === "B") state.ui.cardB = true;
+  if(state.variant === "C"){ state.ui.pinnedC = id; state.ui.mini = null; }
+  render();
+}
+
+function decide(heroId, status){
+  const h = heroById(heroId);
+  if(!h || !h.ask) return;
+  state.ask[heroId] = status;
+  const text = status === "approved"
+    ? "你批准了「" + h.ask.title + "」，我下一步就执行，跑完回写 journal。"
+    : status === "rejected"
+      ? "你拒绝了「" + h.ask.title + "」，我不动它，等你改方案。"
+      : "你把「" + h.ask.title + "」推迟了 15 分钟，仍然挂在待批准里。";
+  if(!state.log[heroId]) state.log[heroId] = [];
+  state.log[heroId].push({ who:"sys", text:text, time:nowTime(), kind:"decision" });
+  render();
+}
+
+function undoDecision(heroId){
+  if(!state.ask[heroId]) return;
+  delete state.ask[heroId];
+  const log = state.log[heroId];
+  if(log && log.length){
+    for(let i = log.length - 1; i >= 0; i--){
+      if(log[i].kind === "decision"){ log.splice(i, 1); break; }
+    }
+  }
+  render();
+}
+
+function markRead(heroId, idx){
+  state.read[heroId + ":" + idx] = true;
+  render();
+}
+
+function markAllRead(heroId){
+  const h = heroById(heroId);
+  if(!h) return;
+  h.notes.forEach(function(n, i){ state.read[heroId + ":" + i] = true; });
+  render();
+}
+
+function closeHoverLayers(){
+  let changed = false;
+  if(state.ui.picker){ state.ui.picker = false; changed = true; }
+  if(state.ui.grid){ state.ui.grid = false; changed = true; }
+  if(state.ui.mini){ state.ui.mini = null; changed = true; }
+  if(changed) render();
+}
+
+function closeTop(){
+  let changed = false;
+  currentZone = "";
+  if(state.ui.picker){ state.ui.picker = false; changed = true; }
+  if(state.ui.grid){ state.ui.grid = false; changed = true; }
+  if(state.ui.mini){ state.ui.mini = null; changed = true; }
+  if(state.ui.pinnedC){ state.ui.pinnedC = null; changed = true; }
+  if(state.ui.panelA){ state.ui.panelA = false; changed = true; }
+  if(state.ui.cardB){ state.ui.cardB = false; changed = true; }
+  if(changed) render();
+}
+
+/* ------------------------------------------------------------------ *
+ * 变体切换 + URL
+ * ------------------------------------------------------------------ */
+function syncUrl(v){
+  try{
+    const u = new URL(location.href);
+    if(u.protocol === "file:"){
+      u.hash = "variant=" + v;
+    } else {
+      u.searchParams.set("variant", v);
+    }
+    history.replaceState(null, "", u);
+  }catch(e){
+    // file:// 下 replaceState 可能被安全策略拒绝：退回 hash。
+    try{ location.hash = "variant=" + v; }catch(e2){ /* 忽略 */ }
+  }
+}
+
+function setVariant(v){
+  if("ABC".indexOf(v) < 0) return;
+  state.variant = v;
+  state.ui.picker = false;
+  state.ui.grid = false;
+  state.ui.mini = null;
+  currentZone = "";
+  clearTimeout(closeTimer);
+  syncUrl(v);
+  render();
+}
+
+function readVariant(){
+  const q = new URLSearchParams(location.search).get("variant");
+  const m = /variant=([ABC])/i.exec(location.hash || "");
+  const v = String(q || (m && m[1]) || "A").toUpperCase();
+  return "ABC".indexOf(v) >= 0 ? v : "A";
+}
+
+function cycle(delta){
+  const idx = "ABC".indexOf(state.variant);
+  const next = (idx + delta + 3) % 3;
+  setVariant("ABC"[next]);
+}
+
+/* ------------------------------------------------------------------ *
+ * 事件
+ * ------------------------------------------------------------------ */
+function onZone(zone, el){
+  if(zone === "rail"){
+    currentZone = zone;
+    clearTimeout(closeTimer);
+    openMini(el);
+    return;
+  }
+  if(zone === currentZone) return;
+  currentZone = zone;
+  clearTimeout(closeTimer);
+
+  if(zone === "trigger"){
+    openPicker();
+  } else if(zone === ""){
+    closeTimer = window.setTimeout(closeHoverLayers, 420);
+  }
+  // picker / grid / panel / card / mini / drawer：保持打开
+}
+
+document.addEventListener("pointerover", function(e){
+  const el = e.target.closest ? e.target.closest("[data-zone]") : null;
+  if(!el){ onZone("", null); return; }
+  onZone(el.getAttribute("data-zone") || "", el);
+});
+
+document.addEventListener("pointerdown", function(e){
+  // 点到空白处（工作区背景）收起悬停层；面板本身是点击提交的，不动。
+  const el = e.target.closest ? e.target.closest("[data-zone]") : null;
+  if(!el) closeHoverLayers();
+});
+
+document.addEventListener("click", function(e){
+  const el = e.target.closest ? e.target.closest("[data-act]") : null;
+  if(!el) return;
+  const act = el.getAttribute("data-act");
+  const hero = el.getAttribute("data-hero");
+
+  switch(act){
+    case "prev": cycle(-1); break;
+    case "next": cycle(1); break;
+    case "trigger": openPicker(); break;
+    case "pick": pickHero(hero); break;
+    case "pin": pickHero(hero); break;
+    case "chip":
+      state.chip = el.getAttribute("data-chip") || state.chip;
+      render();
+      break;
+    case "confirm": pickHero(selectedHeroId()); break;
+    case "unpin":
+      state.ui.pinnedC = null;
+      state.ui.mini = null;
+      render();
+      break;
+    case "close-picker":
+      state.ui.picker = false;
+      currentZone = "";
+      render();
+      break;
+    case "close-grid":
+      state.ui.grid = false;
+      currentZone = "";
+      render();
+      break;
+    case "close-panel":
+      state.ui.panelA = false;
+      render();
+      break;
+    case "close-card":
+      state.ui.cardB = false;
+      render();
+      break;
+    case "tab":
+      state.tab = el.getAttribute("data-tab");
+      render();
+      break;
+    case "decide":
+      decide(hero, el.getAttribute("data-decide"));
+      break;
+    case "undo":
+      undoDecision(hero);
+      break;
+    case "read":
+      markRead(hero, parseInt(el.getAttribute("data-idx"), 10));
+      break;
+    case "read-all":
+      markAllRead(hero);
+      break;
+    default: break;
+  }
+});
+
+document.addEventListener("keydown", function(e){
+  const t = e.target;
+  if(t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+  if(e.key === "ArrowLeft"){ e.preventDefault(); cycle(-1); }
+  else if(e.key === "ArrowRight"){ e.preventDefault(); cycle(1); }
+  else if(e.key === "Escape"){ e.preventDefault(); closeTop(); }
+});
+
+/* ------------------------------------------------------------------ *
+ * 启动：variant 从 URL；#demo=1 直接摆好「弹窗 + 面板」的全开状态（截图用）
+ * ------------------------------------------------------------------ */
+state.variant = readVariant();
+if(/demo/.test(location.hash || "")){
+  state.seen.A = state.seen.B = state.seen.C = true;
+  state.heroId = HEROES[0].id;
+  if(state.variant === "A"){ state.ui.picker = true; state.ui.panelA = true; }
+  else if(state.variant === "B"){ state.ui.grid = true; state.ui.cardB = true; }
+  else { state.ui.pinnedC = HEROES[0].id; }
+}
+render();
+})()
+</script>
+</body>
+</html>
