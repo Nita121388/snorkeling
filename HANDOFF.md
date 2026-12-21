@@ -1,5 +1,9 @@
 # HANDOFF — 接手必读（2026-12-21 更新）
 
+## 2026-12-21（上午）：v0.14.6-beta.0.snorkeling.0.0.159 正式发版（三平台 22 产物全绿）— 冷切 Tab 性能优化 Pack 1-3 + 契约测试补遗
+
+> **发版**：`origin/main` 快进至 `a7f957d9a`，tag `snorkeling-v0.14.6-beta.0-0.0.159`（Run `50720395969` Windows/Linux/macOS + Publish 全绿，22 产物上线；win32 首试失败重试过）。**核心交付**：① 冷切 Tab 性能优化 Pack 1-3（`design/plans/cold-tab-switch-perf-2026-12-17.md`）：wave-init 透传缓存 fullConfig + workspaceId（渲染器首屏免等 GetFullConfig）、同 Tab 连点合并（不自增 switchGen 避免误判 superseded）、`commitTabViewIntoWindow` 取参修复（消除普通冷切多跑一次 Reinit Wave ~760ms）、旧代次 runner 防御竞态（activeTabView 不回踢离屏）、I18nProvider 静态资源非阻塞首屏；② 契约测试补遗：auth grant TTL help 7d/30d、`SessionWait` 上限 1800000 注释、pendingreview schema、`getmeta: Observe` 入表（`scope_test.go`）、agentrpc 发现/pending review/UTF-8 note/agent discovery 五个遗留测试文件入库；③ 零散：设计文档（files-block-media-view / hero-hover-ux 原型、12-21 计划与 README 草稿）+ loop 台账。**验证**：tsc 62=基线、eslint 0、vitest 波及面 579 passed、Go 9 包 ok、i18n 0/0、vet 0。**注意**：冷切性能真机验证 deferred（沿 2026-12-11 纪律，nita 本机性能差不起真机 Electron）——装包后建议实际切几个冷 Tab 感受黑屏时间；回退路径 = revert + bump 0.0.160。含并行会话的 hero-bot 修复（`adc758877`：多轮 idle→streaming 回复丢失修复）。
+
 ## 2026-12-21（早）：Hero 悬浮直聊（方案 A / Pack P2.5）落地 + 多 Agent GUI 对话 / 插件与 Hook 中心完整交接设计与原型入库（已推 `origin/main` `ef4e642ca`）
 
 > **交接总设计书（任意 Agent 按 Pack 直接取件开发）**：`design/plans/agent-plugins-hooks-multichat-2026-12-21.md`（含精确代码根因 B1–B5 / H1–H3、Go/TS 契约、`AgentPluginManifest v1` Schema、全部 WSH RPC/`wsh` CLI 表、以及 **Pack P1–P6 白名单与可机器判定验收命令**）。**三视图联动交互原型**（Playwright `25/25` 全绿）：`design/prototypes/settings/agent-plugins-hooks-chat/index.html`（设置·插件与 Hook 中心 × 多 Agent 能力驱动 GUI 对话 × Hero 悬浮直聊方案 A）。
