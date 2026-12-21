@@ -225,3 +225,40 @@ export function buildInitWavePrimeORefs(
     }
     return orefs;
 }
+
+// ---------------------------------------------------------------------------
+// cold-tab-switch-perf Pack 2：冷切首屏 prime 拆分（纯决策）
+// ---------------------------------------------------------------------------
+
+export interface InitWavePrimePlan {
+    /** 首屏阻塞集：当前 initialTab 的 block:*（TileLayout 挂载时逐块读，
+     *  缺失会闪空组过滤/报错，必须 root.render 前就位）。 */
+    firstScreenORefs: string[];
+    /** 首帧后补齐集：workspace 其他未打开 Tab 的 tab:*（TabBar 悬浮卡/切换预热的
+     *  旁路数据，缺失时单件懒加载仍是兜底）。 */
+    deferredORefs: string[];
+}
+
+/**
+ * 把 buildInitWavePrimeORefs 的清单拆成「首屏必需」与「首帧后补齐」两段：
+ * - block:* → 首屏必需（首屏渲染的是当前 Tab 的块）
+ * - tab:*（workspace 其他 Tab）→ 首帧后补齐（当前 Tab 本体已由 core objects 批次拉过）
+ *
+ * 拆分是按 otype 分桶（无重复无遗漏）：deferredORefs + firstScreenORefs 按原序拼接
+ * 还原出 buildInitWavePrimeORefs(ws, initialTab)（tab:* 在前、block:* 在后）。
+ */
+export function splitInitWavePrimeORefs(
+    ws: { tabids?: string[]; pinnedtabids?: string[] } | null | undefined,
+    initialTab: { oid?: string; blockids?: string[] } | null | undefined
+): InitWavePrimePlan {
+    const firstScreenORefs: string[] = [];
+    const deferredORefs: string[] = [];
+    for (const oref of buildInitWavePrimeORefs(ws, initialTab)) {
+        if (oref.startsWith("block:")) {
+            firstScreenORefs.push(oref);
+        } else {
+            deferredORefs.push(oref);
+        }
+    }
+    return { firstScreenORefs, deferredORefs };
+}

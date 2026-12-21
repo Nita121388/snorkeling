@@ -71,6 +71,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
     evaluateCrashRecovery,
+    primeFullConfigCache,
     ProdInitTimeoutMs,
     setTabSwitchQueueDecoupleEnabled,
     WaveBrowserWindow,
@@ -324,5 +325,84 @@ describe("崩溃自愈滑窗限流", () => {
         // 滑窗移出后重新放行
         const later = evaluateCrashRecovery(history, t0 + 11_000);
         expect(later.allowed).toBe(true);
+    });
+});
+
+// cold-tab-switch-perf Pack 2：wave-init 透传契约。
+// 主进程把缓存 fullConfig + workspaceId 附到首屏 wave-init 上，渲染器首屏免等
+// GetFullConfigCommand、workspace 可与 core objects 并行拉；savedInitOpts（reinit
+// 路径重发）必须剥离 fullConfig（体积大且 reinit 用不到）。
+describe("initializeTab 透传 fullConfig / workspaceId（Pack 2）", () => {
+    const resetFullConfigCache = () => primeFullConfigCache(null as unknown as never);
+
+    afterEach(() => {
+        resetFullConfigCache();
+    });
+
+    function findWaveInitPayload(view: AnyWindow): Record<string, any> {
+        const call = (view.webContents.send as ReturnType<typeof vi.fn>).mock.calls.find(
+            (c: unknown[]) => c[0] === "wave-init"
+        );
+        return call?.[1] ?? null;
+    }
+
+    it("缓存命中时 wave-init 携带 fullConfig + workspaceId，savedInitOpts 剥离 fullConfig", async () => {
+        const fakeFullConfig = { settings: { "app:theme": "dark" } } as never;
+        primeFullConfigCache(fakeFullConfig);
+        const win = makeWindowStub({ workspaceId: "ws-passthrough" });
+        const { view, resolveReady } = makeTabView("tab-passthrough");
+
+        const init = proto.initializeTab.call(win, view, false);
+        for (let i = 0; i < 10; i++) {
+            await Promise.resolve();
+        }
+        resolveReady();
+        await init;
+
+        const payload = findWaveInitPayload(view);
+        expect(payload).not.toBeNull();
+        expect(payload.fullConfig).toBe(fakeFullConfig);
+        expect(payload.workspaceId).toBe("ws-passthrough");
+        expect(payload.activate).toBe(true);
+        // reinit 载荷：不重发大体积 fullConfig，其余字段保留
+        expect("fullConfig" in view.savedInitOpts).toBe(false);
+        expect(view.savedInitOpts.workspaceId).toBe("ws-passthrough");
+        expect(view.savedInitOpts.activate).toBe(false);
+    });
+
+    it("缓存为空时不透传 fullConfig（渲染器走 RPC 兜底），workspaceId 仍透传", async () => {
+        resetFullConfigCache();
+        const win = makeWindowStub({ workspaceId: "ws-nocache" });
+        const { view, resolveReady } = makeTabView("tab-nocache");
+
+        const init = proto.initializeTab.call(win, view, false);
+        for (let i = 0; i < 10; i++) {
+            await Promise.resolve();
+        }
+        resolveReady();
+        await init;
+
+        const payload = findWaveInitPayload(view);
+        expect(payload).not.toBeNull();
+        expect("fullConfig" in payload).toBe(false);
+        expect(payload.workspaceId).toBe("ws-nocache");
+        expect("fullConfig" in view.savedInitOpts).toBe(false);
+    });
+
+    it("workspaceId 缺失时（异常窗口）不透传，渲染器回落旧路径", async () => {
+        resetFullConfigCache();
+        const win = makeWindowStub({});
+        const { view, resolveReady } = makeTabView("tab-nows");
+
+        const init = proto.initializeTab.call(win, view, false);
+        for (let i = 0; i < 10; i++) {
+            await Promise.resolve();
+        }
+        resolveReady();
+        await init;
+
+        const payload = findWaveInitPayload(view);
+        expect(payload).not.toBeNull();
+        expect("workspaceId" in payload).toBe(false);
     });
 });

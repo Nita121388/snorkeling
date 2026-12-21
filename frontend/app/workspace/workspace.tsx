@@ -82,6 +82,17 @@ const WorkspaceElem = memo(() => {
     // 内容 (非激活用 visibility:hidden 隐藏但保持真实尺寸, 便于 tile 布局正确测量),
     // 这样切到这些 tab 时直接显示已挂载内容, 消除"切到隐藏 tab 先黑屏再加载"的闪黑.
     const [preloadTabIds, setPreloadTabIds] = useState<string[]>([]);
+    // Pack 2（cold-tab-switch-perf）：AI 面板未打开过时不挂载内部聊天树 ——
+    // 冷切首屏不再做 AIPanel 重组件的同步初始化。外层 Panel / aiPanelRef /
+    // aiPanelWrapperRef 结构完全不动（workspaceLayoutModel.registerRefs 与拖拽/
+    // 展开动效依赖它们）；首次打开（panelVisibleAtom=true）后永久挂载，后续
+    // 关闭再打开无重挂抖动。初始即可见（冷启动恢复 waveai:panelopen）时首帧直挂。
+    const [aiPanelMounted, setAiPanelMounted] = useState(false);
+    useEffect(() => {
+        if (aiPanelVisible) {
+            setAiPanelMounted(true);
+        }
+    }, [aiPanelVisible]);
     // CommonText 后台发送的 pending Tab 并入隐藏挂载列表（不受 cap 截断）。
     const [pendingMountTick, setPendingMountTick] = useState(0);
     useEffect(() => {
@@ -211,7 +222,9 @@ const WorkspaceElem = memo(() => {
                                         ref={aiPanelWrapperRef}
                                         className={`w-full h-full pr-0.5 ${aiPanelVisible ? "" : "opacity-0"}`}
                                     >
-                                        {tabId !== "" && <AIPanel roundTopLeft={showLeftTabBar} />}
+                                        {tabId !== "" && (aiPanelVisible || aiPanelMounted) && (
+                                            <AIPanel roundTopLeft={showLeftTabBar} />
+                                        )}
                                     </div>
                                 </Panel>
                             </PanelGroup>

@@ -108,13 +108,18 @@ vi.mock("./emain-wsh", () => ({ ElectronWshClient: {} }));
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+    cancelHotSpareSchedule,
     clearTabCache,
+    computeBgColor,
     ensureHotSpareTab,
     getHotSpareTab,
     getOrCreateWebViewForTab,
     getSpareTab,
     getWaveTabView,
     handleTabViewRendererGone,
+    hasPendingHotSpareRebuild,
+    HotSpareAfterColdReadyDelayMs,
+    HotSparePostColdFallbackMs,
     setMaxTabCacheSize,
     setWaveTabView,
     WaveTabView,
@@ -123,6 +128,7 @@ import {
 type MockView = WaveTabView & {
     webContents: any;
     setBoundsSpy: ReturnType<typeof vi.fn>;
+    setBackgroundColor: ReturnType<typeof vi.fn>;
 };
 
 function asMock(view: WaveTabView): MockView {
@@ -150,6 +156,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+    cancelHotSpareSchedule();
     setMaxTabCacheSize(10);
     clearTabCache();
     // 清掉可能残留的热备（否则用例之间互相污染）
@@ -273,6 +280,98 @@ describe("HotSpareTab 僵尸清理与退避重建", () => {
     });
 });
 
+describe("Pack 1：HotSpareTab 错峰重建（借出后不再 500ms 抢跑）", () => {
+    it("getSpareTab 借出热备后 500ms 不重建；waveReadyPromise settle 后再延迟重建", async () => {
+        vi.useFakeTimers();
+        vi.spyOn(console, "log").mockImplementation(() => {});
+
+        ensureHotSpareTab(fullConfig);
+        const handed = asMock(getSpareTab(fullConfig));
+        expect(getHotSpareTab()).toBeNull();
+
+        // 旧行为会在 +500ms 立刻拉起下一个渲染进程（正好撞冷 Tab 首屏初始化最吃资源的阶段）
+        await vi.advanceTimersByTimeAsync(500);
+        expect(getHotSpareTab()).toBeNull();
+        await vi.advanceTimersByTimeAsync(900);
+        expect(getHotSpareTab()).toBeNull();
+        expect(hasPendingHotSpareRebuild()).toBe(true);
+
+        // wave-ready 到达（正常就绪）：仍需等延迟，不得立即重建
+        handed.waveReadyResolve();
+        await Promise.resolve();
+        await Promise.resolve();
+        await vi.advanceTimersByTimeAsync(HotSpareAfterColdReadyDelayMs - 1);
+        expect(getHotSpareTab()).toBeNull();
+
+        await vi.advanceTimersByTimeAsync(2);
+        const rebuilt = getHotSpareTab();
+        expect(rebuilt).not.toBeNull();
+        expect(rebuilt).not.toBe(handed as unknown as WaveTabView);
+        expect(rebuilt.isHealthy()).toBe(true);
+        expect(hasPendingHotSpareRebuild()).toBe(false);
+    });
+
+    it("waveReadyPromise reject（冷 Tab 初始化失败）也照样延迟重建热备", async () => {
+        vi.useFakeTimers();
+        vi.spyOn(console, "log").mockImplementation(() => {});
+
+        ensureHotSpareTab(fullConfig);
+        const handed = asMock(getSpareTab(fullConfig));
+        expect(getHotSpareTab()).toBeNull();
+
+        handed.markDead("unit-test-cold-fail");
+        await Promise.resolve();
+        await Promise.resolve();
+        await vi.advanceTimersByTimeAsync(HotSpareAfterColdReadyDelayMs - 1);
+        expect(getHotSpareTab()).toBeNull();
+
+        await vi.advanceTimersByTimeAsync(2);
+        expect(getHotSpareTab()).not.toBeNull();
+        expect(getHotSpareTab().isHealthy()).toBe(true);
+    });
+
+    it("兜底：waveReadyPromise 永不 settle（渲染进程挂死/视图被销毁）时兑底定时器拉起热备", async () => {
+        vi.useFakeTimers();
+        vi.spyOn(console, "log").mockImplementation(() => {});
+
+        ensureHotSpareTab(fullConfig);
+        getSpareTab(fullConfig);
+        expect(getHotSpareTab()).toBeNull();
+
+        // wave-ready 永不到来，1s 延迟计时也从未挂上：只能靠兑底定时器
+        await vi.advanceTimersByTimeAsync(HotSpareAfterColdReadyDelayMs);
+        expect(getHotSpareTab()).toBeNull();
+        await vi.advanceTimersByTimeAsync(HotSparePostColdFallbackMs - HotSpareAfterColdReadyDelayMs - 1);
+        expect(getHotSpareTab()).toBeNull();
+
+        await vi.advanceTimersByTimeAsync(2);
+        expect(getHotSpareTab()).not.toBeNull();
+        expect(getHotSpareTab().isHealthy()).toBe(true);
+        expect(hasPendingHotSpareRebuild()).toBe(false);
+    });
+
+    it("现场新建视图（无热备可用）同样错峰：不 500ms 抢跑，wave-ready 后延迟重建", async () => {
+        vi.useFakeTimers();
+        vi.spyOn(console, "log").mockImplementation(() => {});
+
+        // 不预建热备 → getSpareTab 现场新建分支
+        const handed = asMock(getSpareTab(fullConfig));
+        expect(handed.isHealthy()).toBe(true);
+        expect(getHotSpareTab()).toBeNull();
+
+        await vi.advanceTimersByTimeAsync(500);
+        expect(getHotSpareTab()).toBeNull();
+
+        handed.waveReadyResolve();
+        await Promise.resolve();
+        await Promise.resolve();
+        await vi.advanceTimersByTimeAsync(HotSpareAfterColdReadyDelayMs - 1);
+        expect(getHotSpareTab()).toBeNull();
+        await vi.advanceTimersByTimeAsync(2);
+        expect(getHotSpareTab()).not.toBeNull();
+    });
+});
+
 describe("wcvCache 僵尸驱逐", () => {
     it("崩溃的缓存 Tab 会从缓存与窗口移除，并通知窗口恢复", () => {
         vi.spyOn(console, "log").mockImplementation(() => {});
@@ -358,5 +457,30 @@ describe("后台节流稳定性（禁止运行时动态翻转，防止 146 闪�
     it("WaveTabView 构造期不得调用 setBackgroundThrottling(false)（保持默认节流，防止 AMD 核显整窗反复闪黑）", () => {
         const view = makeTab("tab-ctor-throttle");
         expect(view.webContents.setBackgroundThrottling).not.toHaveBeenCalled();
+    });
+});
+
+describe("主题底色对齐（防浅色/单色主题冷切切屏瞬间闪 #222222 黑底）", () => {
+    it("computeBgColor 按 app:theme 与系统明暗返回对应 --main-bg-color", () => {
+        expect(computeBgColor({ settings: { "app:theme": "light" } } as any)).toBe("#f2eee5");
+        expect(computeBgColor({ settings: { "app:theme": "monochrome" } } as any)).toBe("#f7f6f3");
+        expect(computeBgColor({ settings: { "app:theme": "dark" } } as any)).toBe("#222222");
+        expect(computeBgColor({ settings: { "app:theme": "system" } } as any, false)).toBe("#f2eee5");
+        expect(computeBgColor({ settings: { "app:theme": "system" } } as any, true)).toBe("#222222");
+        expect(computeBgColor({ settings: { "window:transparent": true, "app:theme": "light" } } as any)).toBe(
+            "#00000000"
+        );
+        expect(computeBgColor({ settings: { "window:blur": true, "app:theme": "light" } } as any)).toBe("#00000000");
+    });
+
+    it("HotSpare 构造后主题变化时，syncBackgroundColor 刷新原生视图底色", () => {
+        const view = makeTab("tab-bg-sync");
+        view.setBackgroundColor.mockClear();
+
+        view.syncBackgroundColor({ settings: { "app:theme": "light" } } as any);
+        expect(view.setBackgroundColor).toHaveBeenCalledWith("#f2eee5");
+
+        view.syncBackgroundColor({ settings: { "app:theme": "monochrome" } } as any);
+        expect(view.setBackgroundColor).toHaveBeenCalledWith("#f7f6f3");
     });
 });

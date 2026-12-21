@@ -119,6 +119,13 @@ declare global {
         windowId: string;
         activate: boolean;
         primaryTabStartup?: boolean;
+        /** Pack 2（cold-tab-switch-perf）：主进程透传的缓存配置快照 —— 渲染器首屏免等
+         *  GetFullConfigCommand。仅首屏 wave-init 携带；reinit 的 savedInitOpts 不含它
+         *  （体积大且渲染器已持有 fullConfigAtom）。无透传（降级/test）时渲染器走 RPC 兜底。 */
+        fullConfig?: FullConfigType | null;
+        /** Pack 2（cold-tab-switch-perf）：主进程已知 workspaceId —— 首屏 workspace
+         *  对象可与 client/window/tab 同批并行拉，少一轮串行 RPC。 */
+        workspaceId?: string;
     };
 
     type BuilderInitOpts = {

@@ -15,6 +15,7 @@ import { WaveEnvContext } from "@/app/waveenv/waveenv";
 import { makeWaveEnvImpl } from "@/app/waveenv/waveenvimpl";
 import { BlockPlacementController } from "@/app/workspace/block-placement-controller";
 import { Workspace } from "@/app/workspace/workspace";
+import { isHeavyHydrationEnabled, subscribeHeavyHydration } from "@/app/wave/init-boot";
 import { I18nProvider } from "@/i18n/I18nProvider";
 import { ContextMenuModel } from "@/store/contextmenu";
 import { atoms, createBlock, getSettingsPrefixAtom, refocusNode } from "@/store/global";
@@ -27,7 +28,7 @@ import clsx from "clsx";
 import debug from "debug";
 import { Provider, useAtomValue } from "jotai";
 import "overlayscrollbars/overlayscrollbars.css";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { DndProvider } from "react-dnd";
 import { HTML5Backend } from "react-dnd-html5-backend";
 import { AgentEmojiPickerHost } from "./agent-persona/agent-emoji-picker-host";
@@ -53,7 +54,26 @@ import "../tailwindsetup.css";
 const dlog = debug("wave:app");
 const focusLog = debug("wave:focus");
 
-const App = ({ onFirstRender }: { onFirstRender: () => void }) => {
+/**
+ * Pack 3（cold-tab-switch-perf）：轻型首屏两阶段水合的提交信号。
+ *
+ * 闸门关闭时（轻壳阶段）不触发；`enableHeavyHydration()` 打开闸门后的那次 React
+ * 提交（同时挂载 TileLayout/Block/TermWrap）才会触发 onHeavyRender，即「重型树已提交」
+ * 的回执。默认返回 null，不改变 DOM 结构。
+ */
+const HeavyHydrationSignal = ({ onHeavyRender }: { onHeavyRender?: () => void }) => {
+    const heavyHydration = useSyncExternalStore(subscribeHeavyHydration, isHeavyHydrationEnabled);
+    const onHeavyRenderRef = useRef(onHeavyRender);
+    onHeavyRenderRef.current = onHeavyRender;
+    useEffect(() => {
+        if (heavyHydration) {
+            onHeavyRenderRef.current?.();
+        }
+    }, [heavyHydration]);
+    return null;
+};
+
+const App = ({ onFirstRender, onHeavyRender }: { onFirstRender: () => void; onHeavyRender?: () => void }) => {
     const tabId = useAtomValue(atoms.staticTabId);
     const waveEnvRef = useRef(makeWaveEnvImpl());
     useEffect(() => {
@@ -89,6 +109,7 @@ const App = ({ onFirstRender }: { onFirstRender: () => void }) => {
         <Provider store={globalStore}>
             {/* 根节点兜底：任何 render 期异常渲染成错误卡片，而不是整窗白屏（N-1109）。 */}
             <RootErrorBoundary onError={reportRootRenderError}>
+                {onHeavyRender != null && <HeavyHydrationSignal onHeavyRender={onHeavyRender} />}
                 <WaveEnvContext.Provider value={waveEnvRef.current}>
                     <TabModelContext.Provider value={getTabModelByTabId(tabId)}>
                         <AppInner />

@@ -12,14 +12,19 @@
 //   ② 任何异常路径都要发 wave-ready（主进程绝不无限等）；
 //   ③ initBare 的 "ready" 不被 document.fonts.ready 阻塞（9.47MB 字体）。
 
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+    enableHeavyHydration,
     finishWaveBoot,
+    isHeavyHydrationEnabled,
     notifyFontsReadyNonBlocking,
+    resetHeavyHydrationForTest,
     revealBody,
     RevealTarget,
     runInitWaveLifecycle,
+    runTwoPhaseInitWaveLifecycle,
+    subscribeHeavyHydration,
     waitForPaint,
     WaveBootHooks,
 } from "./init-boot";
@@ -180,5 +185,125 @@ describe("runInitWaveLifecycle 异常兜底", () => {
             })
         );
         expect(order).toContain("wave-ready");
+    });
+});
+
+// ── Pack 3（cold-tab-switch-perf）：重块水合闸门 + 两阶段首屏 ──────────────────
+//
+// 锁死三件事：
+//   ① 闸门一次性不可逆 + 订阅通知（useSyncExternalStore 契约）；
+//   ② 轻壳成功时 wave-ready 先于重块水合（否则主进程 finalizePositioning 永远等不到
+//      旧语义的“全量首帧”，视图继续被按在 (-15000,-15000) 节流态里）；
+//   ③ 轻壳失败/水合失败时都不许拦截 wave-ready 或向外抛错。
+describe("重块水合闸门（heavy hydration gate）", () => {
+    beforeEach(() => {
+        resetHeavyHydrationForTest();
+    });
+
+    afterEach(() => {
+        resetHeavyHydrationForTest();
+    });
+
+    it("默认关闭；enableHeavyHydration 打开后永久生效（幂等，不重复通知）", () => {
+        const listener = vi.fn();
+        const unsub = subscribeHeavyHydration(listener);
+        expect(isHeavyHydrationEnabled()).toBe(false);
+        enableHeavyHydration();
+        expect(isHeavyHydrationEnabled()).toBe(true);
+        expect(listener).toHaveBeenCalledTimes(1);
+        enableHeavyHydration();
+        expect(listener).toHaveBeenCalledTimes(1);
+        unsub();
+    });
+
+    it("订阅者取消订阅后不再收到通知；单个订阅者抛错不拦住其他订阅者", () => {
+        const calls: string[] = [];
+        const unsubBad = subscribeHeavyHydration(() => {
+            calls.push("bad");
+            throw new Error("listener boom");
+        });
+        const unsubGood = subscribeHeavyHydration(() => calls.push("good"));
+        enableHeavyHydration();
+        expect(calls).toEqual(["bad", "good"]);
+        unsubBad();
+        unsubGood();
+        expect(subscribeHeavyHydration(() => {})()).toBeUndefined();
+    });
+});
+
+describe("runTwoPhaseInitWaveLifecycle 两阶段契约", () => {
+    it("正常路径：轻壳 → reveal → paint → wave-ready → 重块水合（顺序锁死）", async () => {
+        const order: string[] = [];
+        await runTwoPhaseInitWaveLifecycle(
+            async () => {
+                order.push("shell");
+            },
+            makeHooks(order),
+            {
+                hydrateHeavy: async () => {
+                    order.push("heavy");
+                },
+            }
+        );
+        expect(order).toEqual(["shell", "reveal", "paint", "wave-ready", "heavy"]);
+    });
+
+    it("轻壳抛错：渲染可重试错误态，仍 reveal → paint → wave-ready，且绝不进入水合阶段", async () => {
+        const order: string[] = [];
+        const logError = vi.fn();
+        const heavy = vi.fn(async () => {
+            order.push("heavy");
+        });
+        await runTwoPhaseInitWaveLifecycle(
+            async () => {
+                throw new Error("shell boom");
+            },
+            makeHooks(order, { logError }),
+            { hydrateHeavy: heavy }
+        );
+        expect(order).toEqual(["fallback", "reveal", "paint", "wave-ready"]);
+        expect(heavy).not.toHaveBeenCalled();
+        expect(logError).toHaveBeenCalledTimes(1);
+    });
+
+    it("水合阶段抛错：wave-ready 已发出，不向外抛错，只记日志", async () => {
+        const order: string[] = [];
+        const logError = vi.fn();
+        await runTwoPhaseInitWaveLifecycle(
+            async () => {
+                order.push("shell");
+            },
+            makeHooks(order, { logError }),
+            {
+                hydrateHeavy: async () => {
+                    throw new Error("heavy boom");
+                },
+            }
+        );
+        expect(order).toEqual(["shell", "reveal", "paint", "wave-ready"]);
+        expect(logError).toHaveBeenCalledTimes(1);
+        expect(logError.mock.calls[0][0]).toContain("heavy hydration");
+    });
+
+    it("reveal 抛错（轻壳已成功）：wave-ready 仍发出，水合照常执行", async () => {
+        const order: string[] = [];
+        await runTwoPhaseInitWaveLifecycle(
+            async () => {
+                order.push("shell");
+            },
+            makeHooks(order, {
+                reveal: () => {
+                    order.push("reveal");
+                    throw new Error("reveal failed");
+                },
+            }),
+            {
+                hydrateHeavy: async () => {
+                    order.push("heavy");
+                },
+            }
+        );
+        expect(order).toContain("wave-ready");
+        expect(order).toContain("heavy");
     });
 });

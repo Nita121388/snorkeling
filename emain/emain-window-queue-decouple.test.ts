@@ -426,3 +426,157 @@ describe("冷切→热切交错竞态（核心锁：冷 Tab 不得反抢已切�
         expect(win.pendingSwitchTabIds.has("tab-x")).toBe(false);
     });
 });
+
+// ---------------------------------------------------------------------------
+// Pack 1（P0）：冷切提交上屏不得误发二次 wave-init（去重 Reinit Wave）
+// ---------------------------------------------------------------------------
+
+/**
+ * 与 makeRealQueueWindow 的区别：不影子化 commitTabViewIntoWindow，
+ * 跑真实的同步提交块（真实 commit 会走 markTabOpenedThisLaunch / finalizePositioning），
+ * 用于断言「提交阶段到底发没发二次 wave-init」。 */
+function makeCommitWindow() {
+    const win: any = Object.create(WaveBrowserWindow.prototype);
+    win.actionQueue = [];
+    win.workspaceId = "ws-1";
+    win.waveWindowId = "win-1";
+    win.switchGen = 0;
+    win.pendingSwitchTabIds = new Set<string>();
+    win.allLoadedTabViews = new Map();
+    win.closedTabIds = new Set<string>();
+    win.activeTabView = null;
+    win.isDestroyed = () => false;
+    win.getContentBounds = () => ({ x: 0, y: 0, width: 800, height: 500 });
+    win.isFullScreen = () => false;
+    // 补焦点拍子会挂 10/30ms 定时器，这里用空实现避免悬挂定时器干扰断言
+    win.refocusActiveTabWebContents = vi.fn();
+    return win;
+}
+
+function makeCommitTabViewStub(tabId: string, opts?: { initializing?: boolean; savedInitOpts?: unknown }) {
+    const sends: string[] = [];
+    const tabView: any = {
+        waveTabId: tabId,
+        waveWindowId: "win-1",
+        isInitializing: opts?.initializing ?? false,
+        isActiveTab: false,
+        savedInitOpts: opts?.savedInitOpts ?? null,
+        initPromise: Promise.resolve(),
+        waveReadyPromise: Promise.resolve(),
+        isHealthy: () => true,
+        positionTabOffScreen: vi.fn(),
+        positionTabOnScreen: vi.fn(),
+        destroy: vi.fn(),
+        webContents: {
+            send: vi.fn((channel: string) => sends.push(channel)),
+            focus: vi.fn(),
+            isFocused: () => false,
+        },
+        sends,
+    };
+    return tabView;
+}
+
+function sentChannels(tabView: any): string[] {
+    return tabView.webContents.send.mock.calls.map((c: any[]) => c[0]);
+}
+
+async function runDecoupled(win: any, tabId: string) {
+    const gen = ++win.switchGen;
+    win.pendingSwitchTabIds.add(tabId);
+    await win.runDecoupledTabSwitch(tabId, gen, false);
+}
+
+describe("Pack 1：冷切提交上屏不触发二次 wave-init（去重 Reinit Wave）", () => {
+    it("普通冷切（非汇合分支）：initializeTab 完成后提交，只 finalizePositioning，不重发 wave-init", async () => {
+        const win = makeCommitWindow();
+        const cold = makeCommitTabViewStub("tab-cold1");
+        win.initializeTab = vi.fn(async () => {});
+        (tabviewMock.getOrCreateWebViewForTab as any).mockResolvedValue([cold, false]);
+
+        await runDecoupled(win, "tab-cold1");
+
+        expect(win.initializeTab).toHaveBeenCalledTimes(1);
+        expect(win.activeTabView).toBe(cold);
+        expect(win.allLoadedTabViews.get("tab-cold1")).toBe(cold);
+        // 核心：提交阶段不得发二次 wave-init（旧行为会多发一次 activate:false 的 reinit）
+        expect(cold.webContents.send).not.toHaveBeenCalledWith("wave-init", expect.anything());
+        expect(sentChannels(cold)).toEqual(["fullscreen-change"]);
+        // 冷切必须走 finalizePositioning（视图上屏 + 兼容旧视图离屏）
+        expect(cold.positionTabOnScreen).toHaveBeenCalled();
+        expect(win.pendingSwitchTabIds.has("tab-cold1")).toBe(false);
+    });
+
+    it("汇合分支（连点同 Tab，前一个 runner 初始化中）：只等 wave-ready，提交不重发 wave-init", async () => {
+        const win = makeCommitWindow();
+        const joined = makeCommitTabViewStub("tab-joined", { initializing: true });
+        let resolveReady: () => void = () => {};
+        joined.waveReadyPromise = new Promise<void>((resolve) => {
+            resolveReady = resolve;
+        });
+        win.initializeTab = vi.fn(async () => {});
+        (tabviewMock.getOrCreateWebViewForTab as any).mockResolvedValue([joined, true]);
+
+        const switching = runDecoupled(win, "tab-joined");
+        await new Promise<void>((resolve) => setTimeout(resolve, 10));
+        // wave-ready 未到：不提交、不发任何消息
+        expect(win.activeTabView).toBeNull();
+        expect(sentChannels(joined)).toEqual([]);
+
+        resolveReady();
+        await switching;
+
+        expect(win.initializeTab).not.toHaveBeenCalled();
+        expect(win.activeTabView).toBe(joined);
+        // 汇合分支：视图刚跑完完整 wave-init（activate:true），提交也不得重入 reinit
+        expect(joined.webContents.send).not.toHaveBeenCalledWith("wave-init", expect.anything());
+        expect(sentChannels(joined)).toEqual(["fullscreen-change"]);
+    });
+
+    it("反例锁（既有语义不缩减）：真正命中缓存的已初始化视图提交时仍然重发 wave-init reinit", async () => {
+        const win = makeCommitWindow();
+        const warm = makeCommitTabViewStub("tab-warm-reuse", {
+            savedInitOpts: { tabId: "tab-warm-reuse", activate: false },
+        });
+        win.initializeTab = vi.fn(async () => {});
+        (tabviewMock.getOrCreateWebViewForTab as any).mockResolvedValue([warm, true]);
+
+        await runDecoupled(win, "tab-warm-reuse");
+
+        expect(win.initializeTab).not.toHaveBeenCalled();
+        expect(win.activeTabView).toBe(warm);
+        expect(warm.webContents.send).toHaveBeenCalledWith("wave-init", { tabId: "tab-warm-reuse", activate: false });
+        expect(sentChannels(warm)).toContain("opened-this-launch-tab-ids-change");
+        expect(sentChannels(warm)).toContain("collapsed-tab-ids-change");
+    });
+
+    it("连点同一正在冷初始化中的 Tab：processActionQueue 合并同 Tab 点击，不自增 switchGen 也不自废 superseded", async () => {
+        const win = makeRealQueueWindow();
+        win.latestDecoupledTabId = null;
+        const cold = makeCommitTabViewStub("tab-same-cold", { initializing: true });
+        (tabviewMock.getWaveTabView as any).mockReturnValue(cold);
+        (WorkspaceService as any).SetActiveTab = vi.fn(async () => {});
+
+        await win.setActiveTab("tab-same-cold", false);
+        expect(win.switchGen).toBe(1);
+        expect(win.latestDecoupledTabId).toBe("tab-same-cold");
+        expect(win.pendingSwitchTabIds.has("tab-same-cold")).toBe(true);
+
+        // 等待期再次点击同一个冷 Tab：必须直接合并，switchGen 保持 1
+        await win.setActiveTab("tab-same-cold", false);
+        expect(win.switchGen).toBe(1);
+        expect(win.latestDecoupledTabId).toBe("tab-same-cold");
+    });
+
+    it("retainTabViewOffScreen 防御竞态：当前已是 activeTabView 时绝不反手踢回离屏", () => {
+        const win = makeCommitWindow();
+        const active = makeCommitTabViewStub("tab-already-active");
+        active.isActiveTab = true;
+        win.activeTabView = active;
+
+        win.retainTabViewOffScreen(active);
+
+        expect(active.isActiveTab).toBe(true);
+        expect(active.positionTabOffScreen).not.toHaveBeenCalled();
+    });
+});

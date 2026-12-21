@@ -491,6 +491,16 @@ export async function getFullConfigCached(): Promise<FullConfigType> {
     return fullConfig;
 }
 
+// Pack 2（cold-tab-switch-perf）：wave-init 透传用的同步快照。冷切路径上
+// getOrCreateWebViewForTab 刚 await getFullConfigCached()（缓存必然新鲜），这里
+// 只读不回源、不新增 RPC；缓存为空/过期时返回 null，渲染器自己走 RPC 兜底。
+export function getFullConfigSnapshot(): FullConfigType | null {
+    if (cachedFullConfig != null && Date.now() - cachedFullConfigTs < FullConfigCacheTtlMs) {
+        return cachedFullConfig;
+    }
+    return null;
+}
+
 type WindowActionQueueEntry =
     | {
           op: "switchtab";
@@ -528,6 +538,9 @@ export class WaveBrowserWindow extends BaseWindow {
     private switchGen = 0;
     // 解耦后在飞的切换目标（不在 actionQueue 里，用于 R9.2 去重与 bounds 轮询让位）
     private pendingSwitchTabIds = new Set<string>();
+    // 最近一次解耦冷切的目标 Tab id：连点同一个仍在初始化中的冷 Tab 时直接合并，
+    // 避免自增 switchGen 把刚快就绪的旧 runner 误判为 superseded。
+    private latestDecoupledTabId: string = null;
     // 已关闭/被驱逐的 Tab id：迟到的解耦提交不得把它重新上屏（风险 6）
     private closedTabIds = new Set<string>();
 
@@ -810,6 +823,10 @@ export class WaveBrowserWindow extends BaseWindow {
                 throw new Error(`tabview became unhealthy before attach (tab ${tabView.waveTabId})`);
             }
             const winBounds = this.getContentBounds();
+            const passthroughConfig = getFullConfigSnapshot();
+            if (passthroughConfig != null) {
+                tabView.syncBackgroundColor?.(passthroughConfig);
+            }
             // 离屏初始化：视图挂进窗口拿到真实尺寸（布局测量 100% 准确），但停在
             // (-15000,-15000)，不会盖住正在显示的旧 Tab —— 旧代码直接 setBounds(0,0)+
             // addChildView 会用 #222222 黑视图盖屏直到 React 首帧完成（E3）。
@@ -822,12 +839,24 @@ export class WaveBrowserWindow extends BaseWindow {
                 windowId: this.waveWindowId,
                 activate: true,
             };
+            // Pack 2（cold-tab-switch-perf）：透传缓存 fullConfig + workspaceId，
+            // 渲染器首屏免等 GetFullConfigCommand，workspace 可与 core objects 并行拉。
+            if (passthroughConfig != null) {
+                initOpts.fullConfig = passthroughConfig;
+            }
+            if (this.workspaceId != null) {
+                initOpts.workspaceId = this.workspaceId;
+            }
             if (primaryStartupTab) {
                 initOpts.primaryTabStartup = true;
             }
             tabView.savedInitOpts = { ...initOpts };
             tabView.savedInitOpts.activate = false;
             delete tabView.savedInitOpts.primaryTabStartup;
+            // reinit 不重发透传配置：savedInitOpts 会经 wave-init 再发一次，fullConfig
+            // 体积大且 reinit 路径用不到它（渲染器已持有 fullConfigAtom）。workspaceId
+            // 保留（体积小，reinit 对账可复用）。
+            delete tabView.savedInitOpts.fullConfig;
             const startTime = Date.now();
             console.log(
                 "before wave ready, init tab, sending wave-init",
@@ -963,6 +992,11 @@ export class WaveBrowserWindow extends BaseWindow {
         if (tabView == null || this.isDestroyed()) {
             return;
         }
+        // 防御竞态：较晚醒来的旧代次 runner 若被判 superseded，但当前屏幕上的
+        // activeTabView 已经正是这个视图，绝不能反手把它踢回 (-15000,-15000) 离屏。
+        if (this.activeTabView === tabView) {
+            return;
+        }
         tabView.isActiveTab = false;
         this.allLoadedTabViews.set(tabView.waveTabId, tabView);
         try {
@@ -984,13 +1018,11 @@ export class WaveBrowserWindow extends BaseWindow {
             }
             let tabView: WaveTabView = null;
             let tabInitialized = false;
-            // joinedInit：视图已被同代次之前的 runner 初始化中（连点同 Tab）——
-            // 只等它自己的 wave-ready，绝不重发 wave-init（风险 4）
-            let joinedInit = false;
             try {
                 [tabView, tabInitialized] = await getOrCreateWebViewForTab(this.waveWindowId, tabId);
                 if (tabInitialized && tabView.isInitializing) {
-                    joinedInit = true;
+                    // 连点同 Tab：视图已被同代次之前的 runner 初始化中 —— 只等它自己的
+                    // wave-ready，绝不重发 wave-init（风险 4）
                     await this.awaitTabInitStep(tabView.waveReadyPromise, "waveReadyPromise", tabView.waveTabId);
                     if (this.activeTabView === tabView) {
                         return;
@@ -1009,6 +1041,7 @@ export class WaveBrowserWindow extends BaseWindow {
                 try {
                     const [retryView, retryInitialized] = await getOrCreateWebViewForTab(this.waveWindowId, tabId);
                     tabView = retryView;
+                    tabInitialized = retryInitialized;
                     if (!retryInitialized) {
                         await this.initializeTab(tabView, false);
                     }
@@ -1034,10 +1067,20 @@ export class WaveBrowserWindow extends BaseWindow {
                 this.retainTabViewOffScreen(tabView);
                 return;
             }
-            // joinedInit：视图已用 activate:true 完成完整 wave-init，不需要重入 reinit
-            this.commitTabViewIntoWindow(tabView, !joinedInit);
+            // 提交取参 bug 修复（Pack 1 / P0）：必须传 tabInitialized 本身。
+            // 旧代码传 `!joinedInit`：普通冷切（joinedInit=false）会把 true 传给
+            // commitTabViewIntoWindow → 走 else 分支紧跟着发一次 wave-init（activate:false）
+            // → 渲染端 Reinit Wave（实测多耗 ~760ms）。冷切与汇合分支都刚跑完完整
+            // wave-init，只走 finalizePositioning；只有真正命中缓存的已初始化视图
+            // （tabInitialized=true）才走二次 wave-init reinit。
+            this.commitTabViewIntoWindow(tabView, tabInitialized);
         } finally {
-            this.pendingSwitchTabIds.delete(tabId);
+            if (this.latestDecoupledTabId === tabId && this.switchGen === gen) {
+                this.latestDecoupledTabId = null;
+                this.pendingSwitchTabIds.delete(tabId);
+            } else if (this.latestDecoupledTabId !== tabId) {
+                this.pendingSwitchTabIds.delete(tabId);
+            }
         }
     }
 
@@ -1238,6 +1281,7 @@ export class WaveBrowserWindow extends BaseWindow {
                             // 先推进代次：在飞的慢冷切 runner 稍后就绪时会命中
                             // supersededByNewerSwitch → keep-loaded（离屏保留），绝不反抢屏幕。
                             ++this.switchGen;
+                            this.latestDecoupledTabId = null;
                             const setViewStart = Date.now();
                             this.commitTabViewIntoWindow(warmView as WaveTabView, true);
                             const setViewMs = Date.now() - setViewStart;
@@ -1282,7 +1326,19 @@ export class WaveBrowserWindow extends BaseWindow {
                         // 后续点击不再被冷 Tab 的 renderer 初始化阻塞。
                         // primaryStartupTab 恒走串行路径：启动首屏必须在窗口 show 之前就绪。
                         if (isTabSwitchQueueDecoupleEnabled() && !entry.primaryStartupTab) {
+                            // 连点同一个仍在冷初始化中的 Tab：复用当前代次，不自增 switchGen、
+                            // 不派生重复 runner，避免刚到 wave-ready 就被自己判成 superseded。
+                            const existingView = getWaveTabView(tabId);
+                            if (
+                                this.latestDecoupledTabId === tabId &&
+                                this.pendingSwitchTabIds.has(tabId) &&
+                                (existingView == null || existingView.isHealthy())
+                            ) {
+                                console.log("[tabswitch] decoupled same-tab click coalesced", this.switchGen, tabId);
+                                continue;
+                            }
                             const gen = ++this.switchGen;
+                            this.latestDecoupledTabId = tabId;
                             this.pendingSwitchTabIds.add(tabId);
                             console.log("[tabswitch] decoupled, wave-ready wait moved off the queue", gen, tabId);
                             fireAndForget(() => this.runDecoupledTabSwitch(tabId, gen, false));

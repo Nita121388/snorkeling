@@ -118,6 +118,7 @@ import {
     REINITWAVE_COALESCE_ENABLED,
     ReinitRpcCooldownMs,
     shouldSkipReinitRpc,
+    splitInitWavePrimeORefs,
     WAVE_INIT_BATCH_PRIME_ENABLED,
 } from "./reinit-wave-plan";
 
@@ -204,5 +205,35 @@ describe("buildInitWavePrimeORefs（冷切一次性预热）", () => {
         ).toEqual(["tab:t1"]);
         expect(buildInitWavePrimeORefs(null, null)).toEqual([]);
         expect(buildInitWavePrimeORefs({}, { blockids: [""] })).toEqual([]);
+    });
+});
+
+describe("splitInitWavePrimeORefs（cold-tab-switch-perf Pack 2：冷切首屏 prime 拆分）", () => {
+    it("block:* 全进首屏必需集，其他 Tab 的 tab:* 全进首帧后补齐集", () => {
+        const plan = splitInitWavePrimeORefs(
+            { tabids: ["t1", "t2", "t3"], pinnedtabids: ["t9"] },
+            { oid: "t2", blockids: ["b1", "b2"] }
+        );
+        expect(plan.firstScreenORefs).toEqual(["block:b1", "block:b2"]);
+        expect(plan.deferredORefs).toEqual(["tab:t1", "tab:t3", "tab:t9"]);
+    });
+
+    it("保序切分：deferred + firstScreen 恒等于 buildInitWavePrimeORefs 的完整清单", () => {
+        const ws = { tabids: ["t1", "t2", "t3", "t4"], pinnedtabids: ["t9", "t8"] };
+        const initialTab = { oid: "t3", blockids: ["b2", "b1", "b1", "b3"] };
+        const plan = splitInitWavePrimeORefs(ws, initialTab);
+        // 原清单序：tab:* 在前、block:* 在后；拆分是按 otype 分桶，拼接回原序恒等
+        expect([...plan.deferredORefs, ...plan.firstScreenORefs]).toEqual(buildInitWavePrimeORefs(ws, initialTab));
+    });
+
+    it("空输入退化为两个空集（primeWaveObjects 对空集直接 no-op）", () => {
+        expect(splitInitWavePrimeORefs(null, null)).toEqual({ firstScreenORefs: [], deferredORefs: [] });
+        expect(splitInitWavePrimeORefs({}, { oid: "t1" })).toEqual({ firstScreenORefs: [], deferredORefs: [] });
+    });
+
+    it("只有当前 Tab（无其他 Tab、无块）时两个集合均为空", () => {
+        const plan = splitInitWavePrimeORefs({ tabids: ["t1"] }, { oid: "t1" });
+        expect(plan.firstScreenORefs).toEqual([]);
+        expect(plan.deferredORefs).toEqual([]);
     });
 });

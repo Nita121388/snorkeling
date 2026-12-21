@@ -30,10 +30,11 @@ import { initCollapsedTabIdsSync } from "@/app/tab/tab-collapse-state";
 import { initOpenedThisLaunchTabIdsSync } from "@/app/tab/tab-open-state";
 import { applyAppTheme, resolveAppTheme } from "@/app/theme-mode";
 import {
+    enableHeavyHydration,
     hideBodyForInit,
     notifyFontsReadyNonBlocking,
     revealBody,
-    runInitWaveLifecycle,
+    runTwoPhaseInitWaveLifecycle,
     waitForPaint,
 } from "@/app/wave/init-boot";
 import {
@@ -43,12 +44,12 @@ import {
     executeWorkspaceTabReloads,
 } from "@/app/wave/reinit-wave-executor";
 import {
-    buildInitWavePrimeORefs,
     didReinitObjectsChange,
     planReinitWave,
     planWorkspaceTabReload,
     REINITWAVE_COALESCE_ENABLED,
     shouldSkipReinitRpc,
+    splitInitWavePrimeORefs,
     WAVE_INIT_BATCH_PRIME_ENABLED,
 } from "@/app/wave/reinit-wave-plan";
 import { clearOptimisticActiveTab } from "@/app/tab/tab-optimistic-active";
@@ -249,30 +250,60 @@ function flushExternalOpenPaths() {
     }, 0);
 }
 
+interface HeavyHydrationContext {
+    ws: Workspace;
+    initialTab: Tab;
+    waveWindow: WaveWindow;
+    /** 阶段 1 结束时挂上：重型树提交回执的 Promise（App 的 HeavyHydrationSignal 触发） */
+    awaitHeavyRender?: () => Promise<void>;
+}
+
+/** 重型树提交信号的上限：极端情况下丢了信号也不许把后置补齐（deferred prime）永久卡住 */
+const HeavyRenderSignalTimeoutMs = 10_000;
+
 async function initWaveWrap(initOpts: WaveInitOpts) {
     if (savedInitOpts) {
         await reinitWave();
         return;
     }
     savedInitOpts = initOpts;
-    // 任何异常路径都必须发 wave-ready：否则主进程 waveReadyPromise 永远等不到，
-    // processActionQueue 死锁、整窗 Tab 切换全部失效（E4②）
-    await runInitWaveLifecycle(() => initWave(initOpts), {
-        reveal: () => revealBody(document.body),
-        waitForPaint: () => waitForPaint(),
-        sendWaveReady: () => {
-            waveFullyReady = true;
-            flushExternalOpenPaths();
-            getApi().setWindowInitStatus("wave-ready");
+    const heavyCtx: HeavyHydrationContext = {
+        ws: null,
+        initialTab: null,
+        waveWindow: null,
+    };
+    // Pack 3（cold-tab-switch-perf）两阶段首屏：
+    //   阶段 1（轻壳）：核心对象 + fullConfig + App 轻壳（主题底色 + Tab 框架，
+    //     不挂载 TileLayout/Block/TermWrap/WebglAddon）→ reveal → paint → wave-ready；
+    //     主进程随即 finalizePositioning 把视图切到 (0,0)，退出 Chromium 后台节流。
+    //   阶段 2（水合）：布局 + 首屏块预热 → 打开闸门，下一帧全速挂载重型树。
+    // 任何异常路径仍必须 reveal → paint → wave-ready（init-boot 契约，主进程绝不无限等）。
+    await runTwoPhaseInitWaveLifecycle(
+        () => initWaveShell(initOpts, heavyCtx),
+        {
+            reveal: () => revealBody(document.body),
+            waitForPaint: () => {
+                // Pack 2（cold-tab-switch-perf）阶段打点：轻壳渲染完成到真正画一帧的耗时
+                const tPaint = Date.now();
+                return waitForPaint().finally(() => {
+                    initLog(`[wave-init-stats] tabId=${initOpts.tabId} paintMs=${Date.now() - tPaint}`);
+                });
+            },
+            sendWaveReady: () => {
+                waveFullyReady = true;
+                flushExternalOpenPaths();
+                getApi().setWindowInitStatus("wave-ready");
+            },
+            renderFallbackError: (err) => renderInitErrorFallback(err),
+            logError: (message, err) => {
+                getApi().sendLog(
+                    `${message} ${err instanceof Error ? err.message : String(err)}\n${err instanceof Error ? (err.stack ?? "") : ""}`
+                );
+                console.error(message, err);
+            },
         },
-        renderFallbackError: (err) => renderInitErrorFallback(err),
-        logError: (message, err) => {
-            getApi().sendLog(
-                `${message} ${err instanceof Error ? err.message : String(err)}\n${err instanceof Error ? (err.stack ?? "") : ""}`
-            );
-            console.error(message, err);
-        },
-    });
+        { hydrateHeavy: () => hydrateWaveHeavy(initOpts, heavyCtx) }
+    );
 }
 
 // 上次 reinit 见到的 workspace tabids（浅拷贝），用于判断是否需要重刷所有 tab。
@@ -407,8 +438,24 @@ function loadAllWorkspaceTabs(ws: Workspace) {
     });
 }
 
-async function initWave(initOpts: WaveInitOpts) {
-    getApi().sendLog("Init Wave " + JSON.stringify(initOpts));
+/**
+ * Pack 3（cold-tab-switch-perf）阶段 1：轻壳首屏。
+ *
+ * 只做「主题底色 + Tab 框架」需要的事：全局初始化、核心对象（client/window/
+ * tab/workspace）、fullConfig；然后把 App 以轻壳形态提交（重块水合闸门此时关闭，
+ * 不挂载 TileLayout/Block/TermWrap/WebglAddon），等轻壳提交完成即返回。
+ * 调用方随即 reveal → paint → wave-ready，主进程 finalizePositioning 把视图切到
+ * (0,0) 退出 Chromium 后台节流，阶段 2（hydrateWaveHeavy）才开始全速水合。
+ *
+ * 兼容性：primaryStartupTab 与普通冷切走同一条两阶段路径；需要终端内容的测试
+ * 场景等闸门打开后的重型树提交（heavyCtx.notifyHeavyRender）即可。
+ */
+async function initWaveShell(initOpts: WaveInitOpts, heavyCtx: HeavyHydrationContext) {
+    // Pack 2（cold-tab-switch-perf）：initOpts 可能携带主进程透传的 fullConfig，
+    // 不能再整体 JSON.stringify（会把整份配置打进日志）。
+    initLog(
+        `Init Wave tabId=${initOpts.tabId} windowId=${initOpts.windowId} fullConfigPassthrough=${initOpts.fullConfig != null} workspaceIdPassthrough=${initOpts.workspaceId != null}`
+    );
     const globalInitOpts: GlobalInitOptions = {
         tabId: initOpts.tabId,
         clientId: initOpts.clientId,
@@ -428,11 +475,44 @@ async function initWave(initOpts: WaveInitOpts) {
     (window as any).globalWS = globalWS;
     (window as any).TabRpcClient = TabRpcClient;
 
+    // Pack 2（cold-tab-switch-perf）阶段耗时打点：waveapp.log 检索 [wave-init-stats]。
+    // 各段均为毫秒整数；Pack 3 起阶段 1 只含 coreObjectsMs / firstRenderMs（轻壳），
+    // primeMs / heavyHydrationMs 由阶段 2（hydrateWaveHeavy）补上，
+    // paintMs 由 initWaveWrap 的 waitForPaint 钩子补上。
+    const t0 = Date.now();
+    // Pack 2：主进程透传的 fullConfig 直接入 atom + 应用主题（免等
+    // GetFullConfigCommand；运行期配置变化仍由 config 事件保持同步）。
+    let fullConfigReady = false;
+    if (initOpts.fullConfig != null) {
+        globalStore.set(atoms.fullConfigAtom, initOpts.fullConfig);
+        syncAppTheme(initOpts.fullConfig?.settings?.["app:theme"]);
+        fullConfigReady = true;
+    }
+
     // ensures client/window/workspace are loaded into the cache before rendering
     try {
         // 每步都有硬超时：WS 抖动/后端写争用时这些 RPC 可能永久 pending（E4②），
-        // 不能让首屏无限等（超时进 catch，渲染继续走降级路径）
-        await withTimeout(loadConnStatus(), InitRpcTimeoutMs, "loadConnStatus");
+        // 不能让首屏无限等（超时进 catch，渲染继续走降级路径）。
+        // Pack 2：连接状态与 AI 模式配置不再是首屏前置阻塞项 —— 尽早并行触发，
+        // 返回后写 atom（订阅组件自动更新），超时/异常仍有兜底。
+        void withTimeout(loadConnStatus(), InitRpcTimeoutMs, "loadConnStatus").catch((e) => {
+            console.error("loadConnStatus failed", e);
+            getApi().sendLog("Error in loadConnStatus " + e.message);
+        });
+        void withTimeout(
+            RpcApi.GetWaveAIModeConfigCommand(TabRpcClient),
+            InitRpcTimeoutMs,
+            "GetWaveAIModeConfigCommand"
+        )
+            .then((rtn) => {
+                globalStore.set(atoms.waveaiModeConfigAtom, rtn?.configs ?? {});
+            })
+            .catch((e) => {
+                console.error("GetWaveAIModeConfigCommand failed", e);
+                getApi().sendLog("Error in GetWaveAIModeConfigCommand " + e.message);
+                // 空配置：面板端 Object.keys(空对象) 安全；null 会让 aipanel 崩
+                globalStore.set(atoms.waveaiModeConfigAtom, {});
+            });
         // 徽章是装饰性数据，不阻塞首屏
         void loadBadges().catch((e) => {
             console.error("loadBadges failed", e);
@@ -447,39 +527,40 @@ async function initWave(initOpts: WaveInitOpts) {
             );
             setMacOSVersion(macOSVersion);
         }
-        const [_client, waveWindow, initialTab] = await withTimeout(
-            Promise.all([
-                WOS.loadAndPinWaveObject<Client>(WOS.makeORef("client", initOpts.clientId)),
-                WOS.loadAndPinWaveObject<WaveWindow>(WOS.makeORef("window", initOpts.windowId)),
-                WOS.loadAndPinWaveObject<Tab>(WOS.makeORef("tab", initOpts.tabId)),
-            ]),
-            InitRpcTimeoutMs,
-            "load core objects"
-        );
-        const [ws, _layoutState] = await withTimeout(
-            Promise.all([
-                WOS.loadAndPinWaveObject<Workspace>(WOS.makeORef("workspace", waveWindow.workspaceid)),
-                WOS.reloadWaveObject<LayoutState>(WOS.makeORef("layout", initialTab.layoutstate)),
-            ]),
-            InitRpcTimeoutMs,
-            "load workspace objects"
-        );
-        // N-1209-perf-tabswitch Pack 2：冷切一次性批量预热。
-        // 旧路径：loadAllWorkspaceTabs 逐个发 N 次 GetObject("tab:*")，随后 root.render
-        // 挂载当前页 13~26 个 Block 又逐个发 GetObject("block:*")，40+ 个独立请求
-        // 塞满 6 连接池（实测排队 608~643ms）。这里 1 次批量 GetObjects 全部拉齐，
-        // 首帧即拥有完整数据；失败静默（单件懒加载仍是兜底）。
-        if (WAVE_INIT_BATCH_PRIME_ENABLED) {
-            await withTimeout(
-                WOS.primeWaveObjects(buildInitWavePrimeORefs(ws, initialTab)),
-                InitRpcTimeoutMs,
-                "prime workspace tabs and blocks"
-            ).catch((e) => {
-                console.warn("initWave prime failed", e);
-            });
-        } else {
-            loadAllWorkspaceTabs(ws);
+        // Pack 2：workspaceId 已知时并入同一批 Promise.all（省一轮串行 RPC）；
+        // 未知时保持旧路径（等 waveWindow.workspaceid 后再拉 workspace）。
+        // Pack 3：workspace 是轻壳首屏必需项（TabBar 列表），留在阶段 1；
+        // layout / 首屏块预热只服务重型树，推迟到阶段 2。
+        const workspaceIdKnown = initOpts.workspaceId ?? null;
+        const coreLoads: Promise<unknown>[] = [
+            WOS.loadAndPinWaveObject<Client>(WOS.makeORef("client", initOpts.clientId)),
+            WOS.loadAndPinWaveObject<WaveWindow>(WOS.makeORef("window", initOpts.windowId)),
+            WOS.loadAndPinWaveObject<Tab>(WOS.makeORef("tab", initOpts.tabId)),
+        ];
+        if (workspaceIdKnown != null) {
+            coreLoads.push(WOS.loadAndPinWaveObject<Workspace>(WOS.makeORef("workspace", workspaceIdKnown)));
         }
+        const coreResults = await withTimeout(Promise.all(coreLoads), InitRpcTimeoutMs, "load core objects");
+        const [_client, waveWindow, initialTab] = coreResults as [Client, WaveWindow, Tab];
+        // 透传的 workspaceId 与 window 对象不一致（理论不该发生）时退回旧路径重拉
+        let ws: Workspace = null;
+        if (workspaceIdKnown != null && coreResults.length > 3 && waveWindow?.workspaceid === workspaceIdKnown) {
+            ws = coreResults[3] as Workspace;
+        }
+        if (ws == null && waveWindow?.workspaceid != null) {
+            ws = await withTimeout(
+                WOS.loadAndPinWaveObject<Workspace>(WOS.makeORef("workspace", waveWindow.workspaceid)),
+                InitRpcTimeoutMs,
+                "load workspace object"
+            );
+        }
+        initLog(`[wave-init-stats] tabId=${initOpts.tabId} coreObjectsMs=${Date.now() - t0}`);
+        // Pack 3（cold-tab-switch-perf）：阶段 2 需要的对象交给水合阶段（layout/prime
+        // 推迟到重型树挂载前）。layoutId 从 initialTab 即可拿到，不必等阶段 2 的
+        // layout 对象。
+        heavyCtx.ws = ws;
+        heavyCtx.initialTab = initialTab;
+        heavyCtx.waveWindow = waveWindow;
         // 记录首次对账依据：workspaceId / layoutId（reinitWave 单批合并 prime 用）
         if (waveWindow?.workspaceid != null && initialTab?.layoutstate != null) {
             lastReinitCachedIds = { workspaceId: waveWindow.workspaceid, layoutId: initialTab.layoutstate };
@@ -498,41 +579,115 @@ async function initWave(initOpts: WaveInitOpts) {
     // W2-1（性能）：不再在首帧渲染前加载 Monaco（monaco-editor + 语言 contribution +
     // 6 个 worker）。编辑器真正渲染时由 monaco-react 懒加载壳自行拉起；主题由
     // monaco-env 轻量桩记账，首次加载完成后统一应用。
-    // 两个配置 RPC 并行 + 各自带超时；单份失败不拦首屏（保持旧值/降级为空配置）
-    const [fullConfig, waveaiModeConfig] = await Promise.all([
-        withTimeout(RpcApi.GetFullConfigCommand(TabRpcClient), InitRpcTimeoutMs, "GetFullConfigCommand").catch((e) => {
+    // Pack 2：透传 fullConfig 已就位时直接渲染；无透传（降级/test）再 RPC 兜底。
+    // Pack 3：轻壳首屏必须拿到主题（背景色占位的一部分），仍保持首帧前阻塞。
+    if (!fullConfigReady) {
+        const fullConfig = await withTimeout(
+            RpcApi.GetFullConfigCommand(TabRpcClient),
+            InitRpcTimeoutMs,
+            "GetFullConfigCommand"
+        ).catch((e) => {
             console.error("GetFullConfigCommand failed", e);
             getApi().sendLog("Error in GetFullConfigCommand " + e.message);
             return null;
-        }),
-        withTimeout(RpcApi.GetWaveAIModeConfigCommand(TabRpcClient), InitRpcTimeoutMs, "GetWaveAIModeConfigCommand")
-            .then((rtn) => rtn?.configs ?? {})
-            .catch((e) => {
-                console.error("GetWaveAIModeConfigCommand failed", e);
-                getApi().sendLog("Error in GetWaveAIModeConfigCommand " + e.message);
-                // 空配置：面板端 Object.keys(空对象) 安全；null 会让 aipanel 崩
-                return {};
-            }),
-    ]);
-    console.log("fullconfig", fullConfig);
-    if (fullConfig != null) {
-        globalStore.set(atoms.fullConfigAtom, fullConfig);
-        syncAppTheme(fullConfig?.settings?.["app:theme"]);
+        });
+        console.log("fullconfig", fullConfig);
+        if (fullConfig != null) {
+            globalStore.set(atoms.fullConfigAtom, fullConfig);
+            syncAppTheme(fullConfig?.settings?.["app:theme"]);
+        }
     }
-    globalStore.set(atoms.waveaiModeConfigAtom, waveaiModeConfig);
-    console.log("Wave First Render");
+    initLog("Wave First Render");
+    const tRender = Date.now();
     let firstRenderResolveFn: () => void = null;
     const firstRenderPromise = new Promise<void>((resolve) => {
         firstRenderResolveFn = resolve;
     });
-    const reactElem = createElement(App, { onFirstRender: firstRenderResolveFn }, null);
+    // Pack 3：重型树提交回执（App 的 HeavyHydrationSignal 在闸门打开后触发）。
+    // Promise 在阶段 1 创建，经 heavyCtx.awaitHeavyRender 交给阶段 2 等待。
+    let heavyRenderResolveFn: () => void = null;
+    const heavyRenderPromise = new Promise<void>((resolve) => {
+        heavyRenderResolveFn = resolve;
+    });
+    heavyCtx.awaitHeavyRender = () => heavyRenderPromise;
+    const reactElem = createElement(
+        App,
+        { onFirstRender: firstRenderResolveFn, onHeavyRender: () => heavyRenderResolveFn() },
+        null
+    );
     const elem = document.getElementById("main");
     const root = createRoot(elem);
     root.render(reactElem);
+    // 轻壳提交完成（此时重块闸门仍关闭，TileLayout/Block/TermWrap 未挂载）。
     await firstRenderPromise;
+    initLog(`[wave-init-stats] tabId=${initOpts.tabId} firstRenderMs=${Date.now() - tRender}`);
     console.log("Wave First Render Done");
-    // wave-ready 的发送时机统一交给 initWaveWrap 的生命周期（先恢复可见性 + 等一帧），
-    // 否则切屏瞬间还会露 1~2 帧黑底（E3 的另一半）
+}
+
+/**
+ * Pack 3（cold-tab-switch-perf）阶段 2：重块水合（wave-ready 之后、视图已在 (0,0)）。
+ *
+ * 顺序：layout（TileLayout 需要）→ 首屏块预热 → enableHeavyHydration 打开闸门 →
+ * 等重型树提交回执 → workspace 其他 Tab 的后置补齐。
+ * 本阶段任何异常只记日志降级，绝不影响已发出的 wave-ready。
+ */
+async function hydrateWaveHeavy(initOpts: WaveInitOpts, heavyCtx: HeavyHydrationContext) {
+    const { ws, initialTab } = heavyCtx;
+    const tHeavy = Date.now();
+    initLog("Wave Heavy Hydration");
+    // layout 只服务重型树（TileLayout），失败只记日志（TabContent 对 layout 缺失
+    // 自带 tabLoading / selfHeal 兜底路径，与旧实现降级语义一致）。
+    if (initialTab?.layoutstate != null) {
+        await withTimeout(
+            WOS.reloadWaveObject<LayoutState>(WOS.makeORef("layout", initialTab.layoutstate)),
+            InitRpcTimeoutMs,
+            "load layout object"
+        ).catch((e) => {
+            console.warn("hydrateWaveHeavy layout load failed", e);
+        });
+    }
+    // N-1209-perf-tabswitch Pack 2 + cold-tab-switch-perf Pack 2：冷切批量预热拆两段。
+    // 旧路径：loadAllWorkspaceTabs 逐个发 N 次 GetObject("tab:*")，随后 root.render
+    // 挂载当前页 13~26 个 Block 又逐个发 GetObject("block:*")，40+ 个独立请求
+    // 塞满 6 连接池（实测排队 608~643ms）。现在重型树挂载前只 await 当前 Tab 的块，
+    // workspace 其他未打开 Tab 的 tab:* 挂载后异步补齐（TabBar 悬浮卡等旁路数据，
+    // 单件懒加载仍是兜底）；失败静默。
+    const tPrime = Date.now();
+    let deferredPrimeORefs: string[] = null;
+    if (WAVE_INIT_BATCH_PRIME_ENABLED) {
+        const primePlan = splitInitWavePrimeORefs(ws, initialTab);
+        await withTimeout(
+            WOS.primeWaveObjects(primePlan.firstScreenORefs),
+            InitRpcTimeoutMs,
+            "prime initial tab blocks"
+        ).catch((e) => {
+            console.warn("initWave prime failed", e);
+        });
+        deferredPrimeORefs = primePlan.deferredORefs;
+    } else {
+        loadAllWorkspaceTabs(ws);
+    }
+    initLog(`[wave-init-stats] tabId=${initOpts.tabId} primeMs=${Date.now() - tPrime}`);
+    // 视图已在 (0,0)（主进程 finalizePositioning 已完成）—— 退出 Chromium 后台
+    // 节流后的下一帧全速挂载 TileLayout/Block/TermWrap/WebglAddon。
+    enableHeavyHydration();
+    // 等重型树提交回执（HeavyHydrationSignal 的 onHeavyRender）。带硬上限：
+    // 信号丢失（理论不会：闸门开着时 App 一定挂载信号组件）也不许把后置补齐永久卡住。
+    await withTimeout(
+        heavyCtx.awaitHeavyRender?.() ?? Promise.resolve(),
+        HeavyRenderSignalTimeoutMs,
+        "heavy render signal"
+    ).catch((e) => {
+        console.warn("heavy render signal not observed", e);
+        getApi().sendLog("Error waiting heavy render signal " + (e?.message ?? e));
+    });
+    initLog(`[wave-init-stats] tabId=${initOpts.tabId} heavyHydrationMs=${Date.now() - tHeavy}`);
+    // Pack 2：重型树已提交，补齐 workspace 其他 Tab 的 tab:*（不阻塞）
+    if (deferredPrimeORefs != null && deferredPrimeORefs.length > 0) {
+        void withTimeout(WOS.primeWaveObjects(deferredPrimeORefs), InitRpcTimeoutMs, "deferred prime").catch((e) => {
+            console.warn("initWave deferred prime failed", e);
+        });
+    }
     scheduleUpdaterStatusSync();
 }
 

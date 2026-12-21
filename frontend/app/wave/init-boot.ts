@@ -171,3 +171,110 @@ export async function runInitWaveLifecycle(initWave: () => Promise<void>, hooks:
         await finishWaveBoot(hooks);
     }
 }
+
+// ── Pack 3（cold-tab-switch-perf）：重块水合闸门 ─────────────────────────────
+//
+// 冷切根因 1：视图停在离屏 (-15000,-15000) 且 backgroundThrottling: true 时，
+// Chromium 会把 rAF/定时器降频 —— 重型 TileLayout/Block/TermWrap/WebglAddon 的挂载
+// 被卡在慢车道里憋 4~7s 才能发 wave-ready。两阶段首屏把它拆开：
+//   阶段 1（轻壳）：只渲染主题底色 + Tab 框架占位，立即 reveal → paint → wave-ready，
+//     主进程随即 finalizePositioning 把视图切到 (0,0) —— 退出后台节流；
+//   阶段 2（水合）：enableHeavyHydration() 打开闸门，下一帧全速挂载重型树。
+//
+// 闸门是纯模块状态 + 订阅通知（useSyncExternalStore 的 getSnapshot/subscribe 契约），
+// 不依赖 React/Electron/DOM，方便单测锁死语义。一次性、不可逆（打开后所有后续
+// TabContent 挂载直接走全量路径，preload/保活 Tab 不受影响）。
+let heavyHydrationEnabled = false;
+const heavyHydrationListeners = new Set<() => void>();
+
+/** 闸门是否已打开（重块允许挂载） */
+export function isHeavyHydrationEnabled(): boolean {
+    return heavyHydrationEnabled;
+}
+
+/** 订阅闸门变化（useSyncExternalStore 契约：通知后同步重读 isHeavyHydrationEnabled） */
+export function subscribeHeavyHydration(listener: () => void): () => void {
+    heavyHydrationListeners.add(listener);
+    return () => {
+        heavyHydrationListeners.delete(listener);
+    };
+}
+
+/** 打开闸门并通知所有订阅者；幂等（重复调用不重复通知）。 */
+export function enableHeavyHydration(): void {
+    if (heavyHydrationEnabled) {
+        return;
+    }
+    heavyHydrationEnabled = true;
+    for (const listener of [...heavyHydrationListeners]) {
+        try {
+            listener();
+        } catch (e) {
+            // 单个订阅者异常不许拦住闸门通知
+        }
+    }
+}
+
+/** 仅供测试：复位闸门与订阅者（生产代码禁止调用）。 */
+export function resetHeavyHydrationForTest(): void {
+    heavyHydrationEnabled = false;
+    heavyHydrationListeners.clear();
+}
+
+export interface HeavyHydrationHooks {
+    /**
+     * 重块水合（wave-ready 之后、视图已在 (0,0) 全速跑）。此阶段的任何异常都
+     * 不许再动 wave-ready —— 它已经发过了；只允许记日志并继续降级运行。
+     */
+    hydrateHeavy: () => Promise<void>;
+}
+
+/**
+ * 两阶段首屏生命周期（Pack 3，cold-tab-switch-perf）：
+ *
+ *   shellPhase 成功 → reveal → paint → wave-ready → hydrateHeavy（异常只记日志）
+ *   shellPhase 失败 → 渲染可重试错误态 → reveal → paint → wave-ready（绝不锁死主进程）
+ *
+ * 与 runInitWaveLifecycle 的关键差异：finishWaveBoot 不再等重型树提交 —— 轻壳
+ * 提交即可上屏脱离节流；hydrateHeavy 里挂载 TileLayout/Block/TermWrap/WebglAddon。
+ */
+export async function runTwoPhaseInitWaveLifecycle(
+    shellPhase: () => Promise<void>,
+    hooks: WaveBootHooks,
+    heavy: HeavyHydrationHooks
+): Promise<void> {
+    let shellOk = false;
+    try {
+        await shellPhase();
+        shellOk = true;
+    } catch (e) {
+        try {
+            hooks.logError?.("Error in initWave", e);
+        } catch (logErr) {
+            // 日志本身不许影响兜底
+        }
+        try {
+            hooks.renderFallbackError(e);
+        } catch (renderErr) {
+            try {
+                hooks.logError?.("render init error fallback failed", renderErr);
+            } catch (logErr) {
+                // 同上
+            }
+        }
+    }
+    // 成功/失败任何路径都必须 reveal → paint → wave-ready（init-boot 兜底契约）
+    await finishWaveBoot(hooks);
+    if (!shellOk) {
+        return;
+    }
+    try {
+        await heavy.hydrateHeavy();
+    } catch (e) {
+        try {
+            hooks.logError?.("Error in heavy hydration (after wave-ready)", e);
+        } catch (logErr) {
+            // wave-ready 早已发出，水合失败只降级不回滚
+        }
+    }
+}

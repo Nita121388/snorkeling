@@ -112,25 +112,8 @@ export function resolveLocale(setting: unknown, systemLocale?: string | null): L
     return DEFAULT_LOCALE;
 }
 
-/**
- * Initialize the renderer i18next instance. All resources are statically
- * bundled (no HttpBackend, no language detector) — in Electron the locale
- * files ship with the app, so there is no async loading path at all.
- * Idempotent: a repeat call with a different locale switches language
- * instead of re-initializing (i18next rejects a second `init`).
- *
- * @param initialLocale - resolved locale (from Wave `ui:locale`, see
- *   `resolveLocale`); falls back to DEFAULT_LOCALE.
- */
-export async function initI18n(initialLocale?: Locale): Promise<typeof i18n> {
-    const language: Locale = initialLocale ?? DEFAULT_LOCALE;
-    if (i18n.isInitialized) {
-        if (i18n.language !== language) {
-            await i18n.changeLanguage(language);
-        }
-        return i18n;
-    }
-    await i18n.use(initReactI18next).init({
+function buildI18nInitOptions(language: Locale) {
+    return {
         lng: language,
         fallbackLng: FALLBACK_LOCALE,
         supportedLngs: [...SUPPORTED_LOCALES],
@@ -198,6 +181,57 @@ export async function initI18n(initialLocale?: Locale): Promise<typeof i18n> {
         react: {
             useSuspense: false,
         },
-    });
+    };
+}
+
+/**
+ * Initialize the renderer i18next instance. All resources are statically
+ * bundled (no HttpBackend, no language detector) — in Electron the locale
+ * files ship with the app, so there is no async loading path at all.
+ * Idempotent: a repeat call with a different locale switches language
+ * instead of re-initializing (i18next rejects a second `init`).
+ *
+ * @param initialLocale - resolved locale (from Wave `ui:locale`, see
+ *   `resolveLocale`); falls back to DEFAULT_LOCALE.
+ */
+export async function initI18n(initialLocale?: Locale): Promise<typeof i18n> {
+    const language: Locale = initialLocale ?? DEFAULT_LOCALE;
+    if (i18n.isInitialized) {
+        if (i18n.language !== language) {
+            await i18n.changeLanguage(language);
+        }
+        return i18n;
+    }
+    await i18n.use(initReactI18next).init(buildI18nInitOptions(language));
+    return i18n;
+}
+
+/**
+ * Pack 2（cold-tab-switch-perf）：同步初始化。
+ *
+ * 所有语言包静态打包，无任何异步 IO —— 用 `initAsync: false` 让
+ * i18next `init()` 在调用栈内同步完成，返回时 `i18n.isInitialized === true`、
+ * `t()` 可直接出译文。I18nProvider 用它消除旧实现「首轮 ready=false →
+ * return null → useEffect setReady(true)」造成的整树二次启动（首屏白等一轮）。
+ *
+ * 幂等语义与 initI18n 一致：已初始化时只切语言（changeLanguage 异步，
+ * 完成后 i18next 事件驱动订阅组件更新）。返回 i18n 实例本身。
+ */
+export function initI18nSync(initialLocale?: Locale): typeof i18n {
+    const language: Locale = initialLocale ?? DEFAULT_LOCALE;
+    if (i18n.isInitialized) {
+        if (i18n.language !== language) {
+            void i18n.changeLanguage(language).catch((err) => {
+                console.error("[i18n] changeLanguage failed", err);
+            });
+        }
+        return i18n;
+    }
+    void i18n
+        .use(initReactI18next)
+        .init({ ...buildI18nInitOptions(language), initAsync: false })
+        .catch((err) => {
+            console.error("[i18n] init failed", err);
+        });
     return i18n;
 }

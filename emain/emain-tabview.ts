@@ -4,7 +4,7 @@
 import { RpcApi } from "@/app/store/wshclientapi";
 import { adaptFromElectronKeyEvent, checkKeyPressed } from "@/util/keyutil";
 import { CHORD_TIMEOUT } from "@/util/sharedconst";
-import { Rectangle, shell, WebContentsView } from "electron";
+import { nativeTheme, Rectangle, shell, WebContentsView } from "electron";
 import { createNewWaveWindow, getFullConfigCached, getWaveWindowById } from "emain/emain-window";
 import path from "path";
 import { configureAuthKeyRequestInjection } from "./authkey";
@@ -93,17 +93,33 @@ function handleWindowsMenuAccelerators(
     return false;
 }
 
-function computeBgColor(fullConfig: FullConfigType): string {
+function getSystemShouldUseDarkColors(): boolean {
+    try {
+        return nativeTheme?.shouldUseDarkColors ?? true;
+    } catch {
+        return true;
+    }
+}
+
+export function computeBgColor(fullConfig: FullConfigType, systemDark?: boolean): string {
     const settings = fullConfig?.settings;
     const isTransparent = settings?.["window:transparent"] ?? false;
     const isBlur = !isTransparent && (settings?.["window:blur"] ?? false);
-    if (isTransparent) {
+    if (isTransparent || isBlur) {
         return "#00000000";
-    } else if (isBlur) {
-        return "#00000000";
-    } else {
+    }
+    const themeMode = settings?.["app:theme"];
+    if (themeMode === "light") {
+        return "#f2eee5";
+    }
+    if (themeMode === "monochrome") {
+        return "#f7f6f3";
+    }
+    if (themeMode === "dark") {
         return "#222222";
     }
+    const useDark = systemDark ?? getSystemShouldUseDarkColors();
+    return useDark ? "#222222" : "#f2eee5";
 }
 
 const wcIdToWaveTabMap = new Map<number, WaveTabView>();
@@ -221,6 +237,18 @@ export class WaveTabView extends WebContentsView {
             handleTabViewRendererGone(this, details);
         });
         this.setBackgroundColor(computeBgColor(fullConfig));
+    }
+
+    /** 刷新原生视图底色以对齐当前主题（HotSpareTab 预建期间主题可能已切换） */
+    syncBackgroundColor(fullConfig: FullConfigType): void {
+        if (fullConfig == null) {
+            return;
+        }
+        try {
+            this.setBackgroundColor(computeBgColor(fullConfig));
+        } catch (e) {
+            // mock 或已销毁视图忽略
+        }
     }
 
     /**
@@ -536,6 +564,102 @@ let HotSpareTab: WaveTabView = null;
 const HotSpareRebuildDelayMs = 1000;
 const HotSpareOomRebuildDelayMs = 3000;
 
+// —— Pack 1（P0）：HotSpareTab 错峰重建 ——
+//
+// 旧行为：getSpareTab() 交出热备后立刻 `setTimeout(ensureHotSpareTab, 500)` ——
+// 恰好撞上当前冷 Tab 首屏初始化最吃资源的阶段（新起渲染进程 + 加载 bundle 实测
+// 2.5s~5s），两个渲染进程抢 CPU / 磁盘 I/O，把 wave-ready 拖到 4~8s。
+//
+// 新行为：借出热备时不再抢跑；改为等这个冷 Tab 的 waveReadyPromise settle
+// （正常就绪 / 失败 reject 都算）之后再延迟 HotSpareAfterColdReadyDelayMs 重建。
+// 单定时器去重 + 兼底定时器：渲染进程挂死导致 waveReadyPromise 永不 settle 时，
+// 热备槽位也不能永久为空（否则下一发冷切又要现场新建渲染进程）。
+export const HotSpareAfterColdReadyDelayMs = 1000;
+export const HotSparePostColdFallbackMs = 15000;
+
+let hotSpareColdTimer: ReturnType<typeof setTimeout> = null;
+let hotSpareFallbackTimer: ReturnType<typeof setTimeout> = null;
+let hotSpareColdConfig: FullConfigType = null;
+
+/** 触发一次错峰重建：清掉两个定时器后用记下的 fullConfig（缺失时现取）ensureHotSpareTab */
+function fireHotSpareRebuild(): void {
+    if (hotSpareColdTimer != null) {
+        clearTimeout(hotSpareColdTimer);
+        hotSpareColdTimer = null;
+    }
+    if (hotSpareFallbackTimer != null) {
+        clearTimeout(hotSpareFallbackTimer);
+        hotSpareFallbackTimer = null;
+    }
+    const cfg = hotSpareColdConfig;
+    hotSpareColdConfig = null;
+    if (cfg != null) {
+        ensureHotSpareTab(cfg);
+        return;
+    }
+    getFullConfigCached()
+        .then((fullConfig) => ensureHotSpareTab(fullConfig))
+        .catch((e) => {
+            console.log("[error] hot spare rebuild after cold ready failed", e);
+        });
+}
+
+/** 仅测试/诊断：清掉错峰重建的两个定时器（崩溃退避的 scheduleHotSpareRebuild 不受影响） */
+export function cancelHotSpareSchedule(): void {
+    if (hotSpareColdTimer != null) {
+        clearTimeout(hotSpareColdTimer);
+        hotSpareColdTimer = null;
+    }
+    if (hotSpareFallbackTimer != null) {
+        clearTimeout(hotSpareFallbackTimer);
+        hotSpareFallbackTimer = null;
+    }
+    hotSpareColdConfig = null;
+}
+
+/** 仅测试/诊断：错峰重建是否已挂上定时器 */
+export function hasPendingHotSpareRebuild(): boolean {
+    return hotSpareColdTimer != null || hotSpareFallbackTimer != null;
+}
+
+/**
+ * 错峰重建：等 view 的 waveReadyPromise settle（就绪 / 失败都算）之后再延迟
+ * delayMs 重建 HotSpareTab。单定时器去重：连续多次冷切只保留最后一次的重备计时。
+ */
+export function scheduleHotSpareAfterColdReady(
+    view: WaveTabView,
+    fullConfig: FullConfigType = null,
+    delayMs: number = HotSpareAfterColdReadyDelayMs
+): void {
+    if (fullConfig != null) {
+        hotSpareColdConfig = fullConfig;
+    }
+    // 兼底只挂一次：waveReadyPromise 可能永不 settle（渲染进程挂死 / 视图被提前销毁）
+    if (hotSpareFallbackTimer == null) {
+        hotSpareFallbackTimer = setTimeout(() => {
+            hotSpareFallbackTimer = null;
+            console.log("hot spare rebuild fallback (wave-ready never settled)");
+            fireHotSpareRebuild();
+        }, HotSparePostColdFallbackMs);
+    }
+    const arm = () => {
+        if (hotSpareColdTimer != null) {
+            clearTimeout(hotSpareColdTimer);
+        }
+        hotSpareColdTimer = setTimeout(() => {
+            hotSpareColdTimer = null;
+            fireHotSpareRebuild();
+        }, Math.max(0, delayMs));
+    };
+    const ready = view?.waveReadyPromise;
+    if (ready != null && typeof ready.then === "function") {
+        // 成功/失败分支都要重建：markDead reject 的坏视图不能让热备槽位永久为空
+        ready.then(arm, arm);
+    } else {
+        arm();
+    }
+}
+
 function scheduleHotSpareRebuild(delayMs: number): void {
     setTimeout(() => {
         getFullConfigCached()
@@ -610,15 +734,20 @@ export function getSpareTab(fullConfig: FullConfigType): WaveTabView {
             console.log("[error] destroying unhealthy hot spare failed", e);
         }
     }
-    setTimeout(() => ensureHotSpareTab(fullConfig), 500);
+    // Pack 1：移除无条件的 `setTimeout(ensureHotSpareTab, 500)` 抢跑重建 ——
+    // 那恰好撞上冷 Tab 首屏初始化最吃资源的阶段。改为借出视图的 waveReadyPromise
+    // settle 之后延迟重建（见 scheduleHotSpareAfterColdReady）。
     if (HotSpareTab != null) {
         const rtn = HotSpareTab;
         HotSpareTab = null;
         console.log("getSpareTab: returning hotspare");
+        scheduleHotSpareAfterColdReady(rtn, fullConfig);
         return rtn;
     } else {
         console.log("getSpareTab: creating new tab");
-        return new WaveTabView(fullConfig);
+        const rtn = new WaveTabView(fullConfig);
+        scheduleHotSpareAfterColdReady(rtn, fullConfig);
+        return rtn;
     }
 }
 

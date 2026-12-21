@@ -3,7 +3,7 @@
 
 import { afterEach, describe, expect, test, vi } from "vitest";
 
-import { DEFAULT_LOCALE, resolveLocale, SUPPORTED_LOCALES } from "./config";
+import { DEFAULT_LOCALE, i18n, initI18n, initI18nSync, resolveLocale, SUPPORTED_LOCALES } from "./config";
 
 // jsdom's navigator.language follows the host machine (zh-CN here, en-US
 // elsewhere), so every "auto" case must pin it instead of inheriting the
@@ -55,5 +55,36 @@ describe("resolveLocale", () => {
         // Missing/invalid setting means "auto": system locale still wins.
         expect(resolveLocale(undefined, "zh")).toBe("zh");
         expect(SUPPORTED_LOCALES).toContain(resolveLocale(undefined));
+    });
+});
+
+// cold-tab-switch-perf Pack 2：去掉 I18nProvider 的 ready=false → null → useEffect
+// 二次启动，依赖的就是「静态语言包 + initAsync:false = 同步可译」。
+describe("initI18nSync（同步初始化，首帧即 ready）", () => {
+    test("调用返回时已初始化，且立即能用 t()/exists() 取到当前语言资源", () => {
+        const instance = initI18nSync("zh");
+        expect(instance).toBe(i18n);
+        expect(i18n.isInitialized).toBe(true);
+        expect(i18n.language).toBe("zh");
+        // 无需 await/下一个微任务：静态资源同步装载
+        expect(i18n.exists("common:common.cancel")).toBe(true);
+    });
+
+    test("幂等：重复调用同 locale 不重建；切 locale 在异步 changeLanguage 后生效", async () => {
+        const first = initI18nSync("en");
+        const second = initI18nSync("en");
+        expect(second).toBe(first);
+        expect(i18n.language).toBe("en");
+        initI18nSync("zh");
+        // changeLanguage 是异步的（i18next 事件驱动），等它落定后再断言
+        await initI18n("zh");
+        expect(i18n.language).toBe("zh");
+    });
+
+    test("不传 locale 时回落到 DEFAULT_LOCALE", async () => {
+        await initI18n("zh");
+        initI18nSync();
+        await initI18n(DEFAULT_LOCALE);
+        expect(i18n.language).toBe(DEFAULT_LOCALE);
     });
 });

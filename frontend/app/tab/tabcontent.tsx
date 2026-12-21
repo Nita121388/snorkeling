@@ -11,10 +11,11 @@ import { atoms, createBlock, getApi } from "@/store/global";
 import * as services from "@/store/services";
 import * as WOS from "@/store/wos";
 import { fireAndForget } from "@/util/util";
+import { isHeavyHydrationEnabled, subscribeHeavyHydration } from "@/app/wave/init-boot";
 import { PLATFORM, PlatformMacOS } from "@/util/platformutil";
 import { atom, useAtomValue } from "jotai";
 import * as React from "react";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { i18n } from "@/i18n/config";
 
@@ -31,12 +32,22 @@ const TabContent = React.memo(({ tabId, noTopPadding }: { tabId: string; noTopPa
     const tabAtom = useMemo(() => WOS.getWaveObjectAtom<Tab>(oref), [oref]);
     const tabData = useAtomValue(tabAtom);
     const tileGapSize = useAtomValue(tileGapSizeAtom);
+    // Pack 3（cold-tab-switch-perf）：重块水合闸门 —— 轻壳阶段（wave-ready 之前）
+    // 只渲染主题底色占位，绝不把 TileLayout/Block/TermWrap/WebglAddon 挂载卡死在
+    // 离屏 (-15000,-15000) 的 Chromium 后台节流态；闸门打开（视图已在 (0,0)）后
+    // 下一帧全速水合。一次性全局闸门，之后的 preload/保活挂载不受影响。
+    const heavyHydration = useSyncExternalStore(subscribeHeavyHydration, isHeavyHydrationEnabled);
 
     // Empty tabs render a placeholder instead of <TileLayout>, so the mount-time cleanup in
     // registerTileLayout never runs for them — dangling rootnode nodes then stay forever
     // (real-app T3/T4). Self-heal one level up, for every tab, without blocking render.
     // The tab object can arrive asynchronously; skip when its layoutstate is not available yet.
     useEffect(() => {
+        if (!heavyHydration) {
+            // 轻壳阶段不跑 selfHeal（避免提前拉 layout 对象/与阶段 2 的预热争用 RPC）；
+            // 闸门打开后本 effect 会随依赖重跑，语义不变。
+            return;
+        }
         const tab = WOS.getObjectValue<Tab>(oref);
         const layoutStateId = tab?.layoutstate;
         if (!layoutStateId) {
@@ -54,7 +65,7 @@ const TabContent = React.memo(({ tabId, noTopPadding }: { tabId: string; noTopPa
             }
             await getLayoutModelForTabById(tabId)?.selfHeal();
         });
-    }, [tabId, oref, tabData?.layoutstate]);
+    }, [heavyHydration, tabId, oref, tabData?.layoutstate]);
 
     const tileLayoutContents = useMemo(() => {
         const renderContent: ContentRenderer = (nodeModel: NodeModel) => {
@@ -82,7 +93,35 @@ const TabContent = React.memo(({ tabId, noTopPadding }: { tabId: string; noTopPa
 
     let innerContent;
 
-    if (tabLoading) {
+    if (!heavyHydration) {
+        // Pack 3（cold-tab-switch-perf）：轻壳骨架 —— 用主题色块边框与头栏条构成
+        // 结构化占位，避免切上屏到重块水合之间露出整片暗色空白（观感像闪黑）。
+        const skeletonCount = Math.min(3, Math.max(1, tabData?.blockids?.length ?? 1));
+        innerContent = (
+            <div
+                data-testid="tab-shell-placeholder"
+                aria-label={t("tab:content.tabLoading")}
+                className="flex h-full w-full gap-1 p-1 select-none"
+            >
+                {Array.from({ length: skeletonCount }, (_, idx) => (
+                    <div
+                        key={idx}
+                        className="flex flex-1 min-w-0 flex-col rounded-[6px] border border-[var(--block-border-color)] bg-[var(--block-bg-color)] overflow-hidden"
+                    >
+                        <div className="flex h-8 shrink-0 items-center gap-2 border-b border-[var(--block-border-color)] px-3">
+                            <div className="h-2.5 w-20 rounded bg-[var(--secondary-text-color)]/15" />
+                            <div className="h-2 w-12 rounded bg-[var(--secondary-text-color)]/10" />
+                        </div>
+                        <div className="flex flex-1 flex-col gap-2.5 p-3">
+                            <div className="h-2.5 w-2/5 rounded bg-[var(--secondary-text-color)]/12" />
+                            <div className="h-2.5 w-3/5 rounded bg-[var(--secondary-text-color)]/8" />
+                            <div className="h-2.5 w-1/3 rounded bg-[var(--secondary-text-color)]/8" />
+                        </div>
+                    </div>
+                ))}
+            </div>
+        );
+    } else if (tabLoading) {
         innerContent = <CenteredDiv>{t("tab:content.tabLoading")}</CenteredDiv>;
     } else if (!tabData) {
         innerContent = <CenteredDiv>{t("tab:content.tabNotFound")}</CenteredDiv>;
@@ -129,7 +168,7 @@ const TabContent = React.memo(({ tabId, noTopPadding }: { tabId: string; noTopPa
         <div
             className={`flex flex-row flex-1 min-h-0 min-w-0 w-full items-stretch overflow-hidden relative ${noTopPadding ? "" : "pt-[3px]"} pr-[3px]`}
         >
-            {tabData && <BlockSidebar tabId={tabId} tabAtom={tabAtom} />}
+            {heavyHydration && tabData && <BlockSidebar tabId={tabId} tabAtom={tabAtom} />}
             <div className="flex-1 min-w-0 min-h-0">{innerContent}</div>
         </div>
     );
