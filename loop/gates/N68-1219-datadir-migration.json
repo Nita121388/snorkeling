@@ -1,0 +1,17 @@
+{
+  "g1": {
+    "at": "2026-12-19T12:57:06Z",
+    "by": "nita",
+    "verdict": "confirmed",
+    "prdHash": "1c65f67d406f"
+  },
+  "g2": {
+    "redProof": "loop/red/N68-1219-datadir-migration-batch1.txt：改前仅新增契约测试，Go 7 包 [build failed]、vitest 8 例 FAIL（ERR_MODULE_NOT_FOUND emain/emain-datadir）；改后 7 包全 ok + 8/8 绿 + tsc 62=基线",
+    "at": "2026-12-19T13:28:19Z"
+  },
+  "g5": {
+    "ok": true,
+    "executedAt": "2026-12-19T13:28:42Z",
+    "by": "compliance"
+  }
+}
