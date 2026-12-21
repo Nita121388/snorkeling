@@ -39,7 +39,15 @@ export type HeroBotChatPanelProps = {
     heroName: string;
     heroEmoji?: string;
     client?: HeroBotClient;
+    variant?: "full" | "compact";
+    sourceOverride?: string;
+    modelOverride?: string;
+    projectPathOverride?: string;
+    pendingApprovalCount?: number;
+    onJumpToApprovals?: () => void;
+    systemNotices?: Array<{ id: string; text: string }>;
     onSessionChange?: (info: HeroBotSessionInfo | null) => void;
+    onBusyChange?: (busy: boolean) => void;
 };
 
 function continuedBadgeText(continued: string | undefined): string {
@@ -62,12 +70,22 @@ export function HeroBotChatPanel({
     heroName,
     heroEmoji,
     client,
+    variant = "full",
+    sourceOverride,
+    modelOverride,
+    projectPathOverride,
+    pendingApprovalCount = 0,
+    onJumpToApprovals,
+    systemNotices,
     onSessionChange,
+    onBusyChange,
 }: HeroBotChatPanelProps): React.JSX.Element {
     useTranslation("hero");
+    const isCompact = variant === "compact";
     const activeClient = client ?? (TabRpcClient != null ? DefaultHeroBotClient : null);
     const [chatState, setChatState] = React.useState<HeroChatState | null>(null);
     const [draft, setDraft] = React.useState("");
+    const [focused, setFocused] = React.useState(false);
     const [sending, setSending] = React.useState(false);
     const [errMsg, setErrMsg] = React.useState("");
     const [streamingSnapshot, setStreamingSnapshot] = React.useState<AgentRunSnapshot | null>(null);
@@ -151,10 +169,14 @@ export function HeroBotChatPanel({
         : "";
 
     React.useEffect(() => {
+        onBusyChange?.(focused || draft.trim() !== "" || sending || isRunning);
+    }, [focused, draft, sending, isRunning, onBusyChange]);
+
+    React.useEffect(() => {
         if (scrollRef.current != null) {
             scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
         }
-    }, [chatState?.turns?.length, liveStreamText]);
+    }, [chatState?.turns?.length, liveStreamText, systemNotices?.length]);
 
     const handleSend = React.useCallback(async () => {
         const msg = draft.trim();
@@ -164,7 +186,17 @@ export function HeroBotChatPanel({
         setSending(true);
         setErrMsg("");
         try {
-            const nextState = await activeClient.send({ heroId, message: msg });
+            const req: HeroChatSendRequest = { heroId, message: msg };
+            if (sourceOverride && sourceOverride.trim() !== "") {
+                req.source = sourceOverride.trim();
+            }
+            if (modelOverride && modelOverride.trim() !== "") {
+                req.model = modelOverride.trim();
+            }
+            if (projectPathOverride && projectPathOverride.trim() !== "") {
+                req.projectPath = projectPathOverride.trim();
+            }
+            const nextState = await activeClient.send(req);
             setChatState(nextState ?? null);
             setStreamingSnapshot(nextState?.activeRun ?? null);
             setDraft("");
@@ -173,7 +205,7 @@ export function HeroBotChatPanel({
         } finally {
             setSending(false);
         }
-    }, [activeClient, draft, heroId, sending]);
+    }, [activeClient, draft, heroId, modelOverride, projectPathOverride, sending, sourceOverride]);
 
     const handleReset = React.useCallback(async () => {
         if (activeClient == null || sending) {
@@ -208,14 +240,26 @@ export function HeroBotChatPanel({
 
     return (
         <section
-            className="mb-4 flex flex-col overflow-hidden rounded-md border border-border bg-surface"
+            className={clsx(
+                "flex flex-col overflow-hidden",
+                isCompact ? "min-h-0 flex-1 bg-transparent" : "mb-4 rounded-md border border-border bg-surface"
+            )}
             data-testid="hero-bot-chat-panel"
         >
-            <div className="flex flex-wrap items-center gap-2 border-b border-border/60 bg-surface-soft px-3 py-2">
-                <span className="text-[12px] font-medium text-primary">
-                    🤖 {i18n.t("hero:bot.title")}
-                </span>
-                <span className="text-[10px] text-secondary">{i18n.t("hero:bot.subtitle")}</span>
+            <div
+                className={clsx(
+                    "flex flex-wrap items-center gap-1.5 border-b border-border/60 bg-surface-soft px-3",
+                    isCompact ? "py-1.5" : "gap-2 py-2"
+                )}
+            >
+                {!isCompact && (
+                    <>
+                        <span className="text-[12px] font-medium text-primary">
+                            🤖 {i18n.t("hero:bot.title")}
+                        </span>
+                        <span className="text-[10px] text-secondary">{i18n.t("hero:bot.subtitle")}</span>
+                    </>
+                )}
                 {continuedLabel !== "" && (
                     <span className="rounded bg-accentbg px-1.5 py-0.5 text-[10px] text-accent">
                         {continuedLabel}
@@ -254,8 +298,14 @@ export function HeroBotChatPanel({
                 </div>
             </div>
 
-            <div ref={scrollRef} className="flex max-h-[220px] min-h-[110px] flex-col gap-2 overflow-y-auto px-3 py-2.5">
-                {turns.length === 0 && liveStreamText === "" ? (
+            <div
+                ref={scrollRef}
+                className={clsx(
+                    "flex flex-col gap-2 overflow-y-auto px-3 py-2.5",
+                    isCompact ? "min-h-0 flex-1" : "max-h-[220px] min-h-[110px]"
+                )}
+            >
+                {turns.length === 0 && liveStreamText === "" && (systemNotices?.length ?? 0) === 0 ? (
                     <div className="my-auto text-center text-[11px] leading-relaxed text-secondary">
                         {i18n.t("hero:bot.empty")}
                     </div>
@@ -280,6 +330,14 @@ export function HeroBotChatPanel({
                                 </div>
                             );
                         })}
+                        {(systemNotices ?? []).map((note) => (
+                            <div
+                                key={note.id}
+                                className="self-center rounded-md border border-dashed border-accent/40 bg-accentbg px-2.5 py-1 text-[11px] text-accent"
+                            >
+                                {note.text}
+                            </div>
+                        ))}
                         {liveStreamText !== "" && (
                             <div className="max-w-[88%] self-start whitespace-pre-wrap break-words rounded-md border border-accent/40 bg-surface-soft px-2.5 py-1.5 text-[12px] leading-relaxed text-primary">
                                 {heroEmoji && <span className="mr-1.5 text-[11px]">{heroEmoji}</span>}
@@ -290,6 +348,16 @@ export function HeroBotChatPanel({
                 )}
             </div>
 
+            {pendingApprovalCount > 0 && onJumpToApprovals && (
+                <button
+                    type="button"
+                    onClick={onJumpToApprovals}
+                    className="mx-3 mb-2 cursor-pointer rounded border border-warning/40 bg-warning/10 px-2.5 py-1 text-left text-[11px] text-warning transition-colors hover:bg-warning/20"
+                >
+                    ⚡ {i18n.t("workspace:heroLaunch.companion.pendingCrossRef", { count: pendingApprovalCount })}
+                </button>
+            )}
+
             {errMsg !== "" && (
                 <div className="border-t border-error/30 bg-error/10 px-3 py-1 text-[11px] text-error">
                     {errMsg}
@@ -298,10 +366,12 @@ export function HeroBotChatPanel({
 
             <div className="flex items-end gap-2 border-t border-border/60 bg-surface-soft px-3 py-2">
                 <textarea
-                    rows={2}
+                    rows={isCompact ? 1 : 2}
                     value={draft}
                     disabled={activeClient == null}
                     placeholder={i18n.t("hero:bot.placeholder", { name: heroName })}
+                    onFocus={() => setFocused(true)}
+                    onBlur={() => setFocused(false)}
                     onChange={(e) => setDraft(e.target.value)}
                     onKeyDown={(e) => {
                         if (e.key === "Enter" && !e.shiftKey) {
@@ -309,7 +379,10 @@ export function HeroBotChatPanel({
                             fireAndForget(handleSend);
                         }
                     }}
-                    className="min-h-[42px] flex-1 resize-none rounded border border-border bg-surface px-2.5 py-1.5 text-[12px] text-primary outline-none focus:border-accent"
+                    className={clsx(
+                        "flex-1 resize-none rounded border border-border bg-surface px-2.5 py-1.5 text-[12px] text-primary outline-none focus:border-accent",
+                        isCompact ? "min-h-[34px] max-h-[84px]" : "min-h-[42px]"
+                    )}
                 />
                 <button
                     type="button"

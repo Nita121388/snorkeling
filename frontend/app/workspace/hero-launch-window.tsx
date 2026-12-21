@@ -8,12 +8,19 @@
 
 import { useAgentPersonas } from "@/app/agent-persona/use-agent-personas";
 import { modalsModel } from "@/app/store/modalmodel";
+import { RpcApi } from "@/app/store/wshclientapi";
+import { TabRpcClient } from "@/app/store/wshrpcutil";
 import { openHeroCreateWizard } from "@/app/view/hero/hero-create-wizard";
 import { getAgentIcon } from "@/app/view/term/agent-logo";
 import type { AgentProfileOption } from "@/app/workspace/agent-launch";
+import {
+    HeroHoverCompanionPanel,
+    matchRecordToHero,
+    type HeroHoverCompanionClient,
+} from "@/app/workspace/hero-hover-companion";
 import { buildHeroLaunchBlockDef, resolveHeroProfileName, type HeroRoster } from "@/app/workspace/hero-launch";
 import { i18n } from "@/i18n/config";
-import { isBlank } from "@/util/util";
+import { fireAndForget, isBlank } from "@/util/util";
 import {
     autoUpdate,
     flip,
@@ -41,7 +48,7 @@ const ProfileLabels: Record<string, string> = {
 // Hover-close twin of the hook in widgets.tsx (not exported there to avoid an
 // import cycle widgets.tsx ↔ hero-launch-window.tsx). If a third consumer
 // appears, lift both into a shared module.
-function useOutsideHoverClose(isOpen: boolean, onClose: () => void, delayMs = 1000) {
+function useOutsideHoverClose(isOpen: boolean, onClose: () => void, pinned: boolean, delayMs = 1000) {
     const closeTimerRef = useRef<number | null>(null);
     const clearCloseTimer = useCallback(() => {
         if (closeTimerRef.current != null) {
@@ -50,21 +57,24 @@ function useOutsideHoverClose(isOpen: boolean, onClose: () => void, delayMs = 10
         }
     }, []);
     useEffect(() => {
-        if (!isOpen) {
+        if (!isOpen || pinned) {
             clearCloseTimer();
         }
         return clearCloseTimer;
-    }, [isOpen, clearCloseTimer]);
+    }, [isOpen, pinned, clearCloseTimer]);
     const onPointerEnter = useCallback(() => {
         clearCloseTimer();
     }, [clearCloseTimer]);
     const onPointerLeave = useCallback(() => {
         clearCloseTimer();
+        if (pinned) {
+            return;
+        }
         closeTimerRef.current = window.setTimeout(() => {
             closeTimerRef.current = null;
             onClose();
         }, delayMs);
-    }, [clearCloseTimer, onClose, delayMs]);
+    }, [clearCloseTimer, onClose, pinned, delayMs]);
     return { onPointerEnter, onPointerLeave };
 }
 
@@ -83,6 +93,8 @@ export type HeroLaunchFloatingWindowProps = {
     getMainWorkdir?: HeroMainWorkdirSource;
     /** Launch callback: builds the block in the current tab; errors reported by the host. */
     onLaunch: (blockDef: BlockDef) => void;
+    /** Optional client override for Plan A companion panel (tests / storybook). */
+    companionClient?: HeroHoverCompanionClient;
 };
 
 export const HeroLaunchFloatingWindow = memo(function HeroLaunchFloatingWindow({
@@ -94,6 +106,7 @@ export const HeroLaunchFloatingWindow = memo(function HeroLaunchFloatingWindow({
     fetchRoster,
     getMainWorkdir,
     onLaunch,
+    companionClient,
 }: HeroLaunchFloatingWindowProps) {
     const { t } = useTranslation("workspace");
     const agentPersonas = useAgentPersonas();
@@ -106,7 +119,14 @@ export const HeroLaunchFloatingWindow = memo(function HeroLaunchFloatingWindow({
     const [modelInput, setModelInput] = useState("");
     const [injectWorkdir, setInjectWorkdir] = useState(false);
     const [mainWorkdir, setMainWorkdir] = useState<string | null>(null);
+    // Plan A companion state: direct Bot chat + approvals + notices beside picker.
+    const [companionOpen, setCompanionOpen] = useState(true);
+    const [manualPinned, setManualPinned] = useState(false);
+    const [autoPinned, setAutoPinned] = useState(false);
+    const [hubRecords, setHubRecords] = useState<HubRecord[]>([]);
     const listRef = useRef<HTMLDivElement>(null);
+    const companionClientRef = useRef(companionClient);
+    companionClientRef.current = companionClient;
     // 父组件（widgets.tsx）每次渲染都会新建内联回调。若把它们放进 effect 的依赖，
     // 状态原子一变动就会重拉名册并把用户刚选好的人设/注入开关清零。用 ref 固定住
     // 最新实现，effect 只认「是否打开」这一个意图。
@@ -114,6 +134,25 @@ export const HeroLaunchFloatingWindow = memo(function HeroLaunchFloatingWindow({
     fetchRosterRef.current = fetchRoster;
     const getMainWorkdirRef = useRef(getMainWorkdir);
     getMainWorkdirRef.current = getMainWorkdir;
+
+    const isPinned = manualPinned || autoPinned;
+
+    const refreshHubRecords = useCallback(async () => {
+        try {
+            if (companionClientRef.current != null) {
+                const list = await companionClientRef.current.listRecords({ sourceId: "hero-memory" });
+                setHubRecords(list ?? []);
+                return;
+            }
+            if (TabRpcClient == null) {
+                return;
+            }
+            const res = await RpcApi.HubListCommand(TabRpcClient, { sourceId: "hero-memory" });
+            setHubRecords(res ?? []);
+        } catch {
+            // Non-blocking: hero launch still works if Hub is unavailable.
+        }
+    }, []);
 
     const { refs, floatingStyles, context } = useFloating({
         open: isOpen,
@@ -126,8 +165,7 @@ export const HeroLaunchFloatingWindow = memo(function HeroLaunchFloatingWindow({
             size({
                 padding: 12,
                 apply({ availableHeight, elements }) {
-                    elements.floating.style.maxHeight = `${Math.max(Math.min(availableHeight, 560), 120)}px`;
-                    elements.floating.style.overflowY = "auto";
+                    elements.floating.style.maxHeight = `${Math.max(Math.min(availableHeight, 620), 160)}px`;
                 },
             }),
         ],
@@ -136,9 +174,9 @@ export const HeroLaunchFloatingWindow = memo(function HeroLaunchFloatingWindow({
             reference: referenceElement ?? undefined,
         },
     });
-    const dismiss = useDismiss(context);
+    const dismiss = useDismiss(context, { outsidePress: !isPinned, escapeKey: true });
     const { getFloatingProps } = useInteractions([dismiss]);
-    const { onPointerEnter, onPointerLeave } = useOutsideHoverClose(isOpen, onClose);
+    const { onPointerEnter, onPointerLeave } = useOutsideHoverClose(isOpen, onClose, isPinned);
 
     // Reload the roster on every open and reset the picks: a stage entry is a
     // fresh shift, so yesterday's popup picks must not leak into it.
@@ -150,9 +188,13 @@ export const HeroLaunchFloatingWindow = memo(function HeroLaunchFloatingWindow({
         setSelectedProfileName(undefined);
         setModelInput("");
         setInjectWorkdir(false);
+        setCompanionOpen(true);
+        setManualPinned(false);
+        setAutoPinned(false);
         setMainWorkdir(getMainWorkdirRef.current?.() ?? null);
         setLoadError(null);
         setLoading(true);
+        fireAndForget(refreshHubRecords);
         let cancelled = false;
         fetchRosterRef
             .current()
@@ -237,6 +279,15 @@ export const HeroLaunchFloatingWindow = memo(function HeroLaunchFloatingWindow({
         return null;
     }
 
+    const selectedHeroPending =
+        selectedHero != null
+            ? hubRecords.filter((r) => r.status === "pending" && matchRecordToHero(r, selectedHero.id))
+            : [];
+    const selectedHeroNotices =
+        selectedHero != null
+            ? hubRecords.filter((r) => r.status !== "pending" && matchRecordToHero(r, selectedHero.id))
+            : [];
+
     return (
         <FloatingPortal>
             <div
@@ -245,8 +296,49 @@ export const HeroLaunchFloatingWindow = memo(function HeroLaunchFloatingWindow({
                 {...getFloatingProps()}
                 onPointerEnter={onPointerEnter}
                 onPointerLeave={onPointerLeave}
-                className="z-50 w-[min(92vw,400px)] rounded-xl border border-border/70 bg-modalbg/80 shadow-2xl backdrop-blur-2xl flex flex-col overflow-hidden"
+                data-testid="hero-launch-floating-shell"
+                className="z-50 flex items-start"
             >
+                {selectedHero != null && companionOpen && (
+                    <>
+                        <HeroHoverCompanionPanel
+                            hero={selectedHero}
+                            rosterRoot={roster.root}
+                            activeProfileName={selectedProfileName ?? cardDefaultProfileName}
+                            modelOverride={isBlank(modelInput) ? undefined : modelInput}
+                            projectPathOverride={injectWorkdir ? (mainWorkdir ?? undefined) : undefined}
+                            pendingRecords={selectedHeroPending}
+                            noticeRecords={selectedHeroNotices}
+                            pinned={manualPinned}
+                            autoPinned={autoPinned}
+                            onTogglePin={() => {
+                                if (manualPinned || autoPinned) {
+                                    setManualPinned(false);
+                                    setAutoPinned(false);
+                                } else {
+                                    setManualPinned(true);
+                                }
+                            }}
+                            onAutoPinBusyChange={setAutoPinned}
+                            onRecordsChanged={() => fireAndForget(refreshHubRecords)}
+                            onOpenDetail={(heroId) => modalsModel.pushModal("HeroRosterModal", { initialHeroId: heroId })}
+                            onFallbackLaunchTui={launch}
+                            onClosePanel={() => {
+                                setCompanionOpen(false);
+                                setManualPinned(false);
+                                setAutoPinned(false);
+                            }}
+                            onCloseAll={onClose}
+                            client={companionClient}
+                        />
+                        {/* 8px 透明安全走廊（与 picker/panel 同属外层 hover 容器，鼠标横移绝不触发关闭） */}
+                        <div className="w-2 shrink-0 self-stretch" aria-hidden="true" />
+                    </>
+                )}
+                <div
+                    data-testid="hero-launch-picker-card"
+                    className="flex max-h-[min(78vh,560px)] w-[min(92vw,400px)] flex-col overflow-hidden rounded-xl border border-border/70 bg-modalbg/80 shadow-2xl backdrop-blur-2xl"
+                >
                 {/* header：与 New Agent 弹窗同一套 chrome（标题 + 右侧关闭 ×） */}
                 <div className="flex shrink-0 items-center justify-between border-b border-border/60 px-3 py-2 text-sm font-medium text-foreground">
                     <span>{t("workspace:heroLaunch.title")}</span>
@@ -376,9 +468,13 @@ export const HeroLaunchFloatingWindow = memo(function HeroLaunchFloatingWindow({
                         ) : (
                             heroes.map((hero, idx) => {
                                 const isSelected = idx === selectedIdx;
+                                const pendingCount = hubRecords.filter(
+                                    (r) => r.status === "pending" && matchRecordToHero(r, hero.id)
+                                ).length;
                                 return (
                                     <div
                                         key={hero.id}
+                                        data-testid={`hero-picker-row-${hero.id}`}
                                         className={clsx(
                                             "flex cursor-pointer items-center gap-2 px-3 py-2 text-secondary transition-colors hover:bg-hoverbg hover:text-foreground",
                                             isSelected && "bg-accent/10 text-foreground",
@@ -387,7 +483,10 @@ export const HeroLaunchFloatingWindow = memo(function HeroLaunchFloatingWindow({
                                         // 选中只由点击/键盘提交：悬浮划过绝不改选中。
                                         // 否则鼠标移向下方「确定」按钮时必然扫过其他行，
                                         // 选中被一路改成最后一行，导致无法确定所选 hero。
-                                        onClick={() => setSelectedIdx(idx)}
+                                        onClick={() => {
+                                            setSelectedIdx(idx);
+                                            setCompanionOpen(true);
+                                        }}
                                         onDoubleClick={launch}
                                         title={hero.role || hero.id}
                                     >
@@ -397,6 +496,14 @@ export const HeroLaunchFloatingWindow = memo(function HeroLaunchFloatingWindow({
                                         <span className="min-w-0 flex-1 truncate text-sm">
                                             {isBlank(hero.name) ? hero.id : hero.name}
                                         </span>
+                                        {pendingCount > 0 && (
+                                            <span
+                                                data-testid={`hero-row-pending-${hero.id}`}
+                                                className="shrink-0 rounded-full bg-warning/20 px-1.5 font-mono text-[10px] text-warning"
+                                            >
+                                                ⚡{pendingCount}
+                                            </span>
+                                        )}
                                         <span className="min-w-0 max-w-[40%] truncate text-xs text-muted/80">
                                             {hero.role ?? hero.id}
                                         </span>
@@ -442,25 +549,21 @@ export const HeroLaunchFloatingWindow = memo(function HeroLaunchFloatingWindow({
                         </span>
                     </label>
                     <div className="mt-3 flex justify-end gap-2">
-                        <button
-                            type="button"
-                            disabled={selectedHero == null}
-                            className={clsx(
-                                "mr-auto rounded border border-border/70 bg-surface px-2.5 py-1 text-xs transition-colors",
-                                selectedHero == null
-                                    ? "cursor-not-allowed text-muted/50"
-                                    : "cursor-pointer text-primary hover:border-accent hover:text-accent"
-                            )}
-                            onClick={() => {
-                                if (selectedHero == null) {
-                                    return;
-                                }
-                                modalsModel.pushModal("HeroRosterModal", { initialHeroId: selectedHero.id });
-                                onClose();
-                            }}
-                        >
-                            💬 {i18n.t("hero:bot.title")}
-                        </button>
+                        {!companionOpen && (
+                            <button
+                                type="button"
+                                disabled={selectedHero == null}
+                                className={clsx(
+                                    "mr-auto rounded border border-border/70 bg-surface px-2.5 py-1 text-xs transition-colors",
+                                    selectedHero == null
+                                        ? "cursor-not-allowed text-muted/50"
+                                        : "cursor-pointer text-primary hover:border-accent hover:text-accent"
+                                )}
+                                onClick={() => setCompanionOpen(true)}
+                            >
+                                💬 {t("workspace:heroLaunch.openCompanion")}
+                            </button>
+                        )}
                         <button
                             type="button"
                             className="cursor-pointer rounded border border-border/70 bg-surface px-3 py-1 text-xs text-secondary transition-colors hover:border-accent hover:text-accent"
@@ -482,6 +585,7 @@ export const HeroLaunchFloatingWindow = memo(function HeroLaunchFloatingWindow({
                             {t("workspace:heroLaunch.confirm")}
                         </button>
                     </div>
+                </div>
                 </div>
             </div>
         </FloatingPortal>

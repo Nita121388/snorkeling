@@ -1,0 +1,586 @@
+// Copyright 2026, Command Line Inc.
+// SPDX-License-Identifier: Apache-2.0
+
+// Hero Hover Companion Panel (hero-hover-ux Plan A, Pack P2.5):
+// Renders the left-adjacent floating panel (`panel-a`) right beside
+// HeroLaunchFloatingWindow (`picker-a`) so users can chat directly with a Hero
+// Bot, approve/reject pending Hub proposals, read notifications, or upgrade
+// straight to a TUI block without navigating into the Hero detail view.
+
+import { RpcApi } from "@/app/store/wshclientapi";
+import { TabRpcClient } from "@/app/store/wshrpcutil";
+import { HeroBotChatPanel, type HeroBotClient, type HeroBotSessionInfo } from "@/app/view/hero/hero-bot-chat";
+import { makeHeroHomeBase, type HeroRosterEntry } from "@/app/workspace/hero-launch";
+import { i18n } from "@/i18n/config";
+import { fireAndForget, isBlank } from "@/util/util";
+import clsx from "clsx";
+import * as React from "react";
+import { useTranslation } from "react-i18next";
+
+export type HeroHoverTab = "chat" | "ask" | "note";
+
+export type HeroHoverCompanionClient = {
+    listRecords: (req: HubListRequest) => Promise<HubRecord[]>;
+    applyAction: (req: HubApplyRequest) => Promise<HubApplyResult>;
+    resumeTui: (req: AgentResumeRequest) => Promise<unknown>;
+    bot?: HeroBotClient;
+};
+
+const DefaultCompanionClient: HeroHoverCompanionClient = {
+    listRecords: async (req) => {
+        const res = await RpcApi.HubListCommand(TabRpcClient, req);
+        return res ?? [];
+    },
+    applyAction: (req) => RpcApi.HubActCommand(TabRpcClient, req),
+    resumeTui: (req) => RpcApi.AgentResumeCommand(TabRpcClient, req),
+};
+
+export type HeroHoverCompanionPanelProps = {
+    hero: HeroRosterEntry;
+    rosterRoot: string;
+    activeProfileName?: string;
+    modelOverride?: string;
+    projectPathOverride?: string;
+    /** Pending records for this hero (pre-loaded by parent for roster badges, or fetched here). */
+    pendingRecords?: HubRecord[];
+    /** Recent non-pending records / journal items for the notifications tab. */
+    noticeRecords?: HubRecord[];
+    pinned: boolean;
+    autoPinned: boolean;
+    onTogglePin: () => void;
+    onAutoPinBusyChange: (busy: boolean) => void;
+    onRecordsChanged?: () => void;
+    onOpenDetail: (heroId: string) => void;
+    onFallbackLaunchTui: () => void;
+    onClosePanel: () => void;
+    onCloseAll: () => void;
+    client?: HeroHoverCompanionClient;
+};
+
+function readNoticeStorageKey(heroId: string): string {
+    return `hero.hover.readNotices.${heroId}`;
+}
+
+function loadReadNoticeIds(heroId: string): Set<string> {
+    try {
+        const raw = window.localStorage.getItem(readNoticeStorageKey(heroId));
+        if (!raw) return new Set();
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? new Set(parsed.filter((x): x is string => typeof x === "string")) : new Set();
+    } catch {
+        return new Set();
+    }
+}
+
+function saveReadNoticeIds(heroId: string, ids: Set<string>): void {
+    try {
+        window.localStorage.setItem(readNoticeStorageKey(heroId), JSON.stringify([...ids]));
+    } catch {
+        // Ignore storage quota / privacy mode errors.
+    }
+}
+
+export function matchRecordToHero(rec: HubRecord, heroId: string): boolean {
+    if (!heroId) return false;
+    if (rec.heroId === heroId || rec.project === heroId) return true;
+    if (rec.id && rec.id.startsWith(`hero-memory:${heroId}:`)) return true;
+    if (rec.sourceUri && rec.sourceUri.toLowerCase().includes(`/${heroId.toLowerCase()}/`)) return true;
+    return false;
+}
+
+function riskBadgeClass(risk: string | undefined): string {
+    switch (risk) {
+        case "high":
+            return "border-error/40 bg-error/10 text-error";
+        case "medium":
+            return "border-warning/40 bg-warning/10 text-warning";
+        default:
+            return "border-success/40 bg-success/10 text-success";
+    }
+}
+
+function riskLabel(risk: string | undefined): string {
+    switch (risk) {
+        case "high":
+            return i18n.t("workspace:heroLaunch.companion.riskHigh");
+        case "medium":
+            return i18n.t("workspace:heroLaunch.companion.riskMedium");
+        default:
+            return i18n.t("workspace:heroLaunch.companion.riskLow");
+    }
+}
+
+export const HeroHoverCompanionPanel = React.memo(function HeroHoverCompanionPanel({
+    hero,
+    rosterRoot,
+    activeProfileName,
+    modelOverride,
+    projectPathOverride,
+    pendingRecords: externalPending,
+    noticeRecords: externalNotices,
+    pinned,
+    autoPinned,
+    onTogglePin,
+    onAutoPinBusyChange,
+    onRecordsChanged,
+    onOpenDetail,
+    onFallbackLaunchTui,
+    onClosePanel,
+    onCloseAll,
+    client,
+}: HeroHoverCompanionPanelProps): React.JSX.Element {
+    const { t } = useTranslation("workspace");
+    const activeClient = client ?? (TabRpcClient != null ? DefaultCompanionClient : null);
+    const [activeTab, setActiveTab] = React.useState<HeroHoverTab>("chat");
+    const [botSession, setBotSession] = React.useState<HeroBotSessionInfo | null>(null);
+    const [resumingTui, setResumingTui] = React.useState(false);
+    const [localPending, setLocalPending] = React.useState<HubRecord[]>([]);
+    const [localNotices, setLocalNotices] = React.useState<HubRecord[]>([]);
+    const [snoozedIds, setSnoozedIds] = React.useState<Set<string>>(() => new Set());
+    const [confirmHighId, setConfirmHighId] = React.useState<string | null>(null);
+    const [actingId, setActingId] = React.useState<string | null>(null);
+    const [actionError, setActionError] = React.useState("");
+    const [systemNotices, setSystemNotices] = React.useState<Array<{ id: string; text: string }>>([]);
+    const [readNoticeIds, setReadNoticeIds] = React.useState<Set<string>>(() => loadReadNoticeIds(hero.id));
+
+    React.useEffect(() => {
+        setReadNoticeIds(loadReadNoticeIds(hero.id));
+        setConfirmHighId(null);
+        setActionError("");
+        setSystemNotices([]);
+        setBotSession(null);
+    }, [hero.id]);
+
+    // Fetch hero records only if parent did not pre-supply them.
+    const refreshLocalRecords = React.useCallback(async () => {
+        if (activeClient == null || (externalPending != null && externalNotices != null)) {
+            return;
+        }
+        try {
+            const all = await activeClient.listRecords({ sourceId: "hero-memory", heroId: hero.id });
+            const mine = all.filter((r) => matchRecordToHero(r, hero.id));
+            setLocalPending(mine.filter((r) => r.status === "pending"));
+            setLocalNotices(mine.filter((r) => r.status !== "pending"));
+        } catch {
+            // Silent degradation when Hub is unavailable.
+        }
+    }, [activeClient, externalNotices, externalPending, hero.id]);
+
+    React.useEffect(() => {
+        fireAndForget(refreshLocalRecords);
+    }, [refreshLocalRecords]);
+
+    const pendingList = externalPending ?? localPending;
+    const noticeList = externalNotices ?? localNotices;
+    const unreadNoticeCount = React.useMemo(
+        () => noticeList.filter((n) => !readNoticeIds.has(n.id)).length,
+        [noticeList, readNoticeIds]
+    );
+
+    const handleUpgradeToTui = React.useCallback(() => {
+        if (resumingTui) return;
+        const homeBase = makeHeroHomeBase(rosterRoot, hero.id);
+        if (botSession == null || activeClient == null) {
+            onFallbackLaunchTui();
+            return;
+        }
+        setResumingTui(true);
+        fireAndForget(async () => {
+            try {
+                await activeClient.resumeTui({
+                    identifier: `${botSession.source}:${botSession.sessionId}`,
+                    cwd: homeBase || undefined,
+                });
+                onCloseAll();
+            } catch {
+                onFallbackLaunchTui();
+            } finally {
+                setResumingTui(false);
+            }
+        });
+    }, [activeClient, botSession, hero.id, onCloseAll, onFallbackLaunchTui, resumingTui, rosterRoot]);
+
+    const handleDecide = React.useCallback(
+        async (rec: HubRecord, actionKey: "approve" | "reject") => {
+            if (activeClient == null || actingId != null) return;
+            if (actionKey === "approve" && rec.risk === "high" && confirmHighId !== rec.id) {
+                setConfirmHighId(rec.id);
+                return;
+            }
+            setActingId(rec.id);
+            setActionError("");
+            setConfirmHighId(null);
+            try {
+                await activeClient.applyAction({
+                    recordId: rec.id,
+                    actionKey,
+                    confirm: true,
+                    expectedRev: rec.rev,
+                });
+                const noticeText =
+                    actionKey === "approve"
+                        ? i18n.t("workspace:heroLaunch.companion.approvedNotice", { title: rec.title })
+                        : i18n.t("workspace:heroLaunch.companion.rejectedNotice", { title: rec.title });
+                setSystemNotices((prev) => [...prev, { id: `${rec.id}-${Date.now()}`, text: noticeText }]);
+                setLocalPending((prev) => prev.filter((item) => item.id !== rec.id));
+                onRecordsChanged?.();
+                await refreshLocalRecords();
+            } catch (e) {
+                setActionError(e instanceof Error ? e.message : String(e));
+            } finally {
+                setActingId(null);
+            }
+        },
+        [actingId, activeClient, confirmHighId, onRecordsChanged, refreshLocalRecords]
+    );
+
+    const handleMarkRead = React.useCallback(
+        (id: string) => {
+            setReadNoticeIds((prev) => {
+                if (prev.has(id)) return prev;
+                const next = new Set(prev);
+                next.add(id);
+                saveReadNoticeIds(hero.id, next);
+                return next;
+            });
+        },
+        [hero.id]
+    );
+
+    const handleMarkAllRead = React.useCallback(() => {
+        const next = new Set(readNoticeIds);
+        for (const n of noticeList) {
+            next.add(n.id);
+        }
+        setReadNoticeIds(next);
+        saveReadNoticeIds(hero.id, next);
+    }, [hero.id, noticeList, readNoticeIds]);
+
+    const displayName = isBlank(hero.name) ? hero.id : hero.name;
+    const displayEmoji = isBlank(hero.emoji) ? "🦸" : hero.emoji;
+    const effectiveModel = !isBlank(modelOverride) ? modelOverride : hero.model;
+    const isPinnedVisual = pinned || autoPinned;
+
+    return (
+        <aside
+            data-testid="hero-hover-companion-panel"
+            className="flex h-[min(74vh,560px)] w-[min(420px,calc(100vw-436px))] min-w-[320px] flex-col overflow-hidden rounded-xl border border-border/70 bg-modalbg/85 shadow-2xl backdrop-blur-2xl"
+        >
+            {/* Header */}
+            <div className="flex shrink-0 items-start gap-2 border-b border-border/60 px-3 py-2">
+                <span className="text-lg leading-tight">{displayEmoji}</span>
+                <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="truncate text-sm font-semibold text-foreground">{displayName}</span>
+                        {activeProfileName && (
+                            <span className="rounded bg-accent/12 px-1.5 py-0.5 font-mono text-[10px] text-accent">
+                                {activeProfileName}
+                            </span>
+                        )}
+                        {!isBlank(effectiveModel) && (
+                            <span className="max-w-[120px] truncate font-mono text-[10px] text-muted">
+                                {effectiveModel}
+                            </span>
+                        )}
+                    </div>
+                    <div className="truncate text-[11px] text-muted">{hero.role || hero.id}</div>
+                </div>
+                <div className="flex shrink-0 items-center gap-1">
+                    <button
+                        type="button"
+                        data-testid="hero-hover-pin-btn"
+                        aria-pressed={isPinnedVisual}
+                        onClick={onTogglePin}
+                        title={
+                            isPinnedVisual
+                                ? t("workspace:heroLaunch.companion.unpinTitle")
+                                : t("workspace:heroLaunch.companion.pinTitle")
+                        }
+                        className={clsx(
+                            "cursor-pointer rounded border px-1.5 py-0.5 text-[10px] transition-colors",
+                            isPinnedVisual
+                                ? "border-accent/50 bg-accent/15 text-accent"
+                                : "border-border/70 bg-surface text-secondary hover:border-accent hover:text-foreground"
+                        )}
+                    >
+                        {isPinnedVisual
+                            ? t("workspace:heroLaunch.companion.pinned")
+                            : t("workspace:heroLaunch.companion.pin")}
+                    </button>
+                    <button
+                        type="button"
+                        data-testid="hero-hover-upgrade-tui"
+                        disabled={resumingTui}
+                        onClick={handleUpgradeToTui}
+                        title={t("workspace:heroLaunch.companion.upgradeTuiTitle")}
+                        className="cursor-pointer rounded border border-border/70 bg-surface px-1.5 py-0.5 text-[10px] text-primary transition-colors hover:border-accent hover:text-accent disabled:opacity-50"
+                    >
+                        🖥 {t("workspace:heroLaunch.companion.upgradeTui")}
+                    </button>
+                    <button
+                        type="button"
+                        data-testid="hero-hover-open-detail"
+                        onClick={() => {
+                            onOpenDetail(hero.id);
+                            onCloseAll();
+                        }}
+                        title={t("workspace:heroLaunch.companion.openDetailTitle")}
+                        className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-sm text-muted transition-colors hover:bg-hoverbg hover:text-foreground"
+                    >
+                        <i className="fa fa-solid fa-up-right-from-square text-[10px]" />
+                    </button>
+                    <button
+                        type="button"
+                        data-testid="hero-hover-close-panel"
+                        onClick={onClosePanel}
+                        aria-label={t("modals:modal.close")}
+                        className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-sm text-muted transition-colors hover:bg-hoverbg hover:text-foreground"
+                    >
+                        <i className="fa fa-solid fa-xmark text-xs" />
+                    </button>
+                </div>
+            </div>
+
+            {/* 3 Tabs: Chat / Approvals / Notices */}
+            <div className="flex shrink-0 items-center gap-1 border-b border-border/60 bg-surface-soft/50 px-2.5" role="tablist">
+                <button
+                    type="button"
+                    role="tab"
+                    data-testid="hero-hover-tab-chat"
+                    aria-selected={activeTab === "chat"}
+                    onClick={() => setActiveTab("chat")}
+                    className={clsx(
+                        "cursor-pointer border-b-2 px-2.5 py-1.5 text-xs transition-colors",
+                        activeTab === "chat"
+                            ? "border-accent font-medium text-accent"
+                            : "border-transparent text-secondary hover:text-foreground"
+                    )}
+                >
+                    {t("workspace:heroLaunch.companion.tabChat")}
+                </button>
+                <button
+                    type="button"
+                    role="tab"
+                    data-testid="hero-hover-tab-ask"
+                    aria-selected={activeTab === "ask"}
+                    onClick={() => setActiveTab("ask")}
+                    className={clsx(
+                        "inline-flex cursor-pointer items-center gap-1.5 border-b-2 px-2.5 py-1.5 text-xs transition-colors",
+                        activeTab === "ask"
+                            ? "border-accent font-medium text-accent"
+                            : "border-transparent text-secondary hover:text-foreground"
+                    )}
+                >
+                    <span>{t("workspace:heroLaunch.companion.tabAsk")}</span>
+                    {pendingList.length > 0 && (
+                        <span className="rounded-full bg-warning/20 px-1.5 font-mono text-[10px] text-warning">
+                            {pendingList.length}
+                        </span>
+                    )}
+                </button>
+                <button
+                    type="button"
+                    role="tab"
+                    data-testid="hero-hover-tab-note"
+                    aria-selected={activeTab === "note"}
+                    onClick={() => setActiveTab("note")}
+                    className={clsx(
+                        "inline-flex cursor-pointer items-center gap-1.5 border-b-2 px-2.5 py-1.5 text-xs transition-colors",
+                        activeTab === "note"
+                            ? "border-accent font-medium text-accent"
+                            : "border-transparent text-secondary hover:text-foreground"
+                    )}
+                >
+                    <span>{t("workspace:heroLaunch.companion.tabNote")}</span>
+                    {unreadNoticeCount > 0 && (
+                        <span className="rounded-full bg-accent/20 px-1.5 font-mono text-[10px] text-accent">
+                            {unreadNoticeCount}
+                        </span>
+                    )}
+                </button>
+                <span
+                    className={clsx(
+                        "ml-auto rounded-full border px-2 py-0.5 text-[10px]",
+                        pendingList.length > 0
+                            ? "border-warning/40 bg-warning/10 text-warning"
+                            : "border-accent/40 bg-accent/10 text-accent"
+                    )}
+                >
+                    {pendingList.length > 0
+                        ? t("workspace:heroLaunch.companion.statusPending")
+                        : t("workspace:heroLaunch.companion.statusActive")}
+                </span>
+            </div>
+
+            {/* Body */}
+            {activeTab === "chat" ? (
+                <div className="flex min-h-0 flex-1 flex-col">
+                    <HeroBotChatPanel
+                        variant="compact"
+                        heroId={hero.id}
+                        heroName={displayName}
+                        heroEmoji={displayEmoji}
+                        sourceOverride={activeProfileName}
+                        modelOverride={modelOverride}
+                        projectPathOverride={projectPathOverride}
+                        pendingApprovalCount={pendingList.length}
+                        onJumpToApprovals={() => setActiveTab("ask")}
+                        systemNotices={systemNotices}
+                        onSessionChange={setBotSession}
+                        onBusyChange={onAutoPinBusyChange}
+                        client={activeClient?.bot}
+                    />
+                </div>
+            ) : activeTab === "ask" ? (
+                <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto p-3">
+                    {actionError !== "" && (
+                        <div className="rounded border border-error/40 bg-error/10 px-2.5 py-1.5 text-xs text-error">
+                            {actionError}
+                        </div>
+                    )}
+                    {pendingList.length === 0 ? (
+                        <div className="my-auto text-center text-xs text-muted">
+                            {i18n.t("workspace:heroLaunch.companion.noPending", { name: displayName })}
+                        </div>
+                    ) : (
+                        pendingList.map((rec) => {
+                            const isSnoozed = snoozedIds.has(rec.id);
+                            const needsHighConfirm = confirmHighId === rec.id;
+                            const isActing = actingId === rec.id;
+                            return (
+                                <div
+                                    key={rec.id}
+                                    data-testid={`hero-hover-ask-${rec.id}`}
+                                    className={clsx(
+                                        "flex flex-col gap-2 rounded-lg border p-2.5",
+                                        isSnoozed
+                                            ? "border-warning/40 bg-warning/5"
+                                            : "border-border/70 bg-surface"
+                                    )}
+                                >
+                                    <div className="flex items-center gap-1.5">
+                                        <span className="rounded border border-border/70 px-1.5 py-0.5 text-[10px] text-secondary">
+                                            {rec.type || "proposal"}
+                                        </span>
+                                        <span
+                                            className={clsx(
+                                                "rounded border px-1.5 py-0.5 text-[10px]",
+                                                riskBadgeClass(rec.risk)
+                                            )}
+                                        >
+                                            {riskLabel(rec.risk)}
+                                        </span>
+                                        {isSnoozed && (
+                                            <span className="ml-auto text-[10px] text-warning">
+                                                {t("workspace:heroLaunch.companion.snoozedTag")}
+                                            </span>
+                                        )}
+                                    </div>
+                                    <div className="text-xs font-medium text-foreground">{rec.title}</div>
+                                    {rec.body && (
+                                        <div className="line-clamp-3 whitespace-pre-wrap text-[11px] text-muted">
+                                            {rec.body}
+                                        </div>
+                                    )}
+                                    <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                                        <button
+                                            type="button"
+                                            disabled={isActing}
+                                            onClick={() => fireAndForget(() => handleDecide(rec, "approve"))}
+                                            className={clsx(
+                                                "cursor-pointer rounded px-2.5 py-1 text-[11px] font-medium transition-colors disabled:opacity-50",
+                                                needsHighConfirm
+                                                    ? "bg-error text-white"
+                                                    : "bg-action text-actiontext hover:bg-actionhover"
+                                            )}
+                                        >
+                                            {needsHighConfirm
+                                                ? t("workspace:heroLaunch.companion.confirmHighApprove")
+                                                : t("workspace:heroLaunch.companion.approve")}
+                                        </button>
+                                        <button
+                                            type="button"
+                                            disabled={isActing}
+                                            onClick={() => fireAndForget(() => handleDecide(rec, "reject"))}
+                                            className="cursor-pointer rounded border border-error/40 bg-error/10 px-2.5 py-1 text-[11px] text-error transition-colors hover:bg-error/20 disabled:opacity-50"
+                                        >
+                                            {t("workspace:heroLaunch.companion.reject")}
+                                        </button>
+                                        <button
+                                            type="button"
+                                            disabled={isActing}
+                                            onClick={() =>
+                                                setSnoozedIds((prev) => {
+                                                    const next = new Set(prev);
+                                                    next.add(rec.id);
+                                                    return next;
+                                                })
+                                            }
+                                            className="cursor-pointer rounded border border-warning/40 bg-transparent px-2.5 py-1 text-[11px] text-warning transition-colors hover:bg-warning/10 disabled:opacity-50"
+                                        >
+                                            {t("workspace:heroLaunch.companion.snooze")}
+                                        </button>
+                                    </div>
+                                </div>
+                            );
+                        })
+                    )}
+                </div>
+            ) : (
+                <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-3">
+                    {noticeList.length === 0 ? (
+                        <div className="my-auto text-center text-xs text-muted">
+                            {t("workspace:heroLaunch.companion.noNotices")}
+                        </div>
+                    ) : (
+                        <>
+                            {noticeList.map((n) => {
+                                const unread = !readNoticeIds.has(n.id);
+                                return (
+                                    <button
+                                        key={n.id}
+                                        type="button"
+                                        onClick={() => handleMarkRead(n.id)}
+                                        className={clsx(
+                                            "w-full cursor-pointer rounded-lg border p-2.5 text-left transition-colors",
+                                            unread
+                                                ? "border-accent/40 bg-accent/10"
+                                                : "border-border/70 bg-surface hover:bg-hoverbg"
+                                        )}
+                                    >
+                                        <div className="flex items-center justify-between gap-2">
+                                            <span className="truncate text-xs font-medium text-foreground">
+                                                {n.title}
+                                            </span>
+                                            {unread && (
+                                                <span className="shrink-0 rounded bg-accent/20 px-1.5 py-0.5 text-[10px] text-accent">
+                                                    {t("workspace:heroLaunch.companion.unread")}
+                                                </span>
+                                            )}
+                                        </div>
+                                        {n.body && (
+                                            <div className="mt-1 line-clamp-2 text-[11px] text-muted">{n.body}</div>
+                                        )}
+                                    </button>
+                                );
+                            })}
+                            {unreadNoticeCount > 0 ? (
+                                <button
+                                    type="button"
+                                    onClick={handleMarkAllRead}
+                                    className="mt-1 cursor-pointer self-center text-[11px] text-accent hover:underline"
+                                >
+                                    {i18n.t("workspace:heroLaunch.companion.markAllRead", { count: unreadNoticeCount })}
+                                </button>
+                            ) : (
+                                <div className="mt-1 text-center text-[11px] text-muted">
+                                    {t("workspace:heroLaunch.companion.allRead")}
+                                </div>
+                            )}
+                        </>
+                    )}
+                </div>
+            )}
+        </aside>
+    );
+});

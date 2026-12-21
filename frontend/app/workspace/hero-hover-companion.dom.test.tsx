@@ -1,0 +1,248 @@
+// Copyright 2026, Command Line Inc.
+// SPDX-License-Identifier: Apache-2.0
+
+// @vitest-environment jsdom
+
+import { initI18n } from "@/i18n/config";
+import type { HeroHoverCompanionClient } from "@/app/workspace/hero-hover-companion";
+import { HeroLaunchFloatingWindow } from "@/app/workspace/hero-launch-window";
+import type { HeroRoster } from "@/app/workspace/hero-launch";
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+(globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+let container: HTMLDivElement;
+let anchor: HTMLButtonElement;
+let root: ReturnType<typeof createRoot>;
+
+async function flush() {
+    for (let i = 0; i < 6; i++) {
+        await Promise.resolve();
+    }
+    await new Promise((r) => setTimeout(r, 0));
+    for (let i = 0; i < 6; i++) {
+        await Promise.resolve();
+    }
+}
+
+beforeAll(async () => {
+    await initI18n("zh");
+});
+
+beforeEach(() => {
+    window.localStorage.clear();
+    container = document.createElement("div");
+    anchor = document.createElement("button");
+    document.body.appendChild(anchor);
+    document.body.appendChild(container);
+    root = createRoot(container);
+});
+
+afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+    anchor.remove();
+    vi.useRealTimers();
+});
+
+function makeRoster(): HeroRoster {
+    return {
+        root: "E:/heroes",
+        heroes: [
+            {
+                id: "steward",
+                name: "Release Steward",
+                emoji: "🌸",
+                role: "Release gate keeper",
+                provider: "antigravity",
+                model: "gemini-3.1-pro",
+            },
+            {
+                id: "coder",
+                name: "Codex Craftsman",
+                emoji: "🛠️",
+                role: "Go engineer",
+                provider: "codex",
+                model: "gpt-5.2-codex",
+            },
+        ],
+    };
+}
+
+describe("HeroLaunchFloatingWindow — Plan A direct chat companion", () => {
+    it("opens panel-a immediately, sends direct Bot chat with overrides, auto-pins on focus, approves Hub ask and upgrades to TUI", async () => {
+        const records: HubRecord[] = [
+            {
+                id: "hero-memory:steward:L12",
+                title: "升级本机 Codex Hook 到 v25",
+                type: "proposal",
+                sourceId: "hero-memory",
+                project: "steward",
+                heroId: "steward",
+                status: "pending",
+                risk: "medium",
+                sourceUri: "E:/heroes/steward/MEMORY/inbox.md#L12",
+                rev: 3,
+                body: "自动备份 ~/.codex/config.toml 后升级",
+            },
+        ];
+
+        const botSendMock = vi.fn(async (req: HeroChatSendRequest): Promise<HeroChatState> => ({
+            heroId: req.heroId,
+            lastSessionId: "agy-sess-88",
+            source: req.source || "antigravity",
+            model: req.model || "gemini-3.1-pro",
+            continued: "fresh",
+            turns: [
+                { role: "user", text: req.message, timestamp: 1000 },
+                { role: "assistant", text: "已收到，正在检查发版状态", timestamp: 1100 },
+            ],
+        }));
+        const botGetMock = vi.fn(async (heroId: string): Promise<HeroChatState> => ({
+            heroId,
+            lastSessionId: "agy-sess-88",
+            source: "antigravity",
+            turns: [],
+        }));
+        const applyMock = vi.fn(async (req: HubApplyRequest): Promise<HubApplyResult> => {
+            const idx = records.findIndex((r) => r.id === req.recordId);
+            if (idx >= 0) records.splice(idx, 1);
+            return {
+                recordId: req.recordId,
+                sourceId: "hero-memory",
+                actionKey: req.actionKey,
+                dryRun: false,
+                changed: true,
+                status: "done",
+                sourceUri: "E:/heroes/steward/MEMORY/inbox.md#L12",
+            };
+        });
+        const resumeMock = vi.fn(async () => ({}));
+        const onClose = vi.fn();
+        const onLaunch = vi.fn();
+
+        const companionClient: HeroHoverCompanionClient = {
+            listRecords: vi.fn(async () => [...records]),
+            applyAction: applyMock,
+            resumeTui: resumeMock,
+            bot: {
+                get: botGetMock,
+                send: botSendMock,
+                reset: vi.fn(async (heroId: string) => ({ heroId, turns: [] })),
+                abortRun: vi.fn(async () => ({})),
+            },
+        };
+
+        await act(async () => {
+            root.render(
+                <HeroLaunchFloatingWindow
+                    isOpen={true}
+                    onClose={onClose}
+                    referenceElement={anchor}
+                    profileOptions={[
+                        { name: "antigravity", label: "Antigravity", cmd: "agy", isDefault: true },
+                        { name: "codex", label: "Codex", cmd: "codex", isDefault: false },
+                    ]}
+                    fetchRoster={async () => makeRoster()}
+                    getMainWorkdir={() => "E:/code/snorkeling"}
+                    onLaunch={onLaunch}
+                    companionClient={companionClient}
+                />
+            );
+            await flush();
+        });
+
+        // 1. Companion panel renders side-by-side immediately + pending badge shows on Hero row.
+        const companion = document.body.querySelector('[data-testid="hero-hover-companion-panel"]');
+        expect(companion).not.toBeNull();
+        expect(document.body.querySelector('[data-testid="hero-row-pending-steward"]')?.textContent).toContain("⚡1");
+
+        // 2. Focus textarea -> auto-pin engages -> pointerLeave does NOT close popup.
+        const textarea = companion!.querySelector("textarea") as HTMLTextAreaElement;
+        expect(textarea).not.toBeNull();
+        await act(async () => {
+            textarea.focus();
+            textarea.dispatchEvent(new FocusEvent("focus", { bubbles: true }));
+            const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, "value")?.set;
+            setter?.call(textarea, "不用进详情页直接汇报状态");
+            textarea.dispatchEvent(new Event("input", { bubbles: true }));
+            await flush();
+        });
+
+        const pinBtn = document.body.querySelector('[data-testid="hero-hover-pin-btn"]');
+        expect(pinBtn?.getAttribute("aria-pressed")).toBe("true");
+
+        const shell = document.body.querySelector('[data-testid="hero-launch-floating-shell"]') as HTMLElement;
+        vi.useFakeTimers();
+        act(() => {
+            shell.dispatchEvent(new MouseEvent("pointerleave", { bubbles: true }));
+            vi.advanceTimersByTime(1500);
+        });
+        expect(onClose).not.toHaveBeenCalled();
+        vi.useRealTimers();
+
+        // 3. Send message directly inside panel-a -> passes source override to HeroChatSendCommand.
+        const sendBtn = Array.from(companion!.querySelectorAll("button")).find((b) =>
+            (b.textContent ?? "").includes("发送")
+        );
+        expect(sendBtn).toBeDefined();
+        await act(async () => {
+            sendBtn!.click();
+            await flush();
+        });
+        expect(botSendMock).toHaveBeenCalledWith(
+            expect.objectContaining({
+                heroId: "steward",
+                message: "不用进详情页直接汇报状态",
+                source: "antigravity",
+            })
+        );
+        expect(companion!.textContent).toContain("已收到，正在检查发版状态");
+
+        // 4. Switch to Approvals tab -> Approve proposal -> HubActCommand called & badge clears.
+        const askTab = document.body.querySelector('[data-testid="hero-hover-tab-ask"]') as HTMLButtonElement;
+        await act(async () => {
+            askTab.click();
+            await flush();
+        });
+        expect(companion!.textContent).toContain("升级本机 Codex Hook 到 v25");
+        const approveBtn = Array.from(companion!.querySelectorAll("button")).find(
+            (b) => b.textContent === "批准"
+        ) as HTMLButtonElement;
+        await act(async () => {
+            approveBtn.click();
+            await flush();
+        });
+        expect(applyMock).toHaveBeenCalledWith(
+            expect.objectContaining({
+                recordId: "hero-memory:steward:L12",
+                actionKey: "approve",
+                confirm: true,
+                expectedRev: 3,
+            })
+        );
+        expect(document.body.querySelector('[data-testid="hero-row-pending-steward"]')).toBeNull();
+
+        // System confirmation echoed back into Chat tab.
+        const chatTab = document.body.querySelector('[data-testid="hero-hover-tab-chat"]') as HTMLButtonElement;
+        await act(async () => {
+            chatTab.click();
+            await flush();
+        });
+        expect(companion!.textContent).toContain("升级本机 Codex Hook 到 v25");
+
+        // 5. Upgrade to TUI invokes AgentResumeCommand with active bot session and closes popup.
+        const upgradeBtn = document.body.querySelector('[data-testid="hero-hover-upgrade-tui"]') as HTMLButtonElement;
+        await act(async () => {
+            upgradeBtn.click();
+            await flush();
+        });
+        expect(resumeMock).toHaveBeenCalledWith({
+            identifier: "antigravity:agy-sess-88",
+            cwd: "E:/heroes/steward",
+        });
+        expect(onClose).toHaveBeenCalledTimes(1);
+    });
+});

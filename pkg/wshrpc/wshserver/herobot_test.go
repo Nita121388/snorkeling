@@ -174,3 +174,88 @@ func TestHeroBotContinuationAndDigestFallback(t *testing.T) {
 		t.Fatalf("expected latest turn recorded before reset")
 	}
 }
+
+type namedHeroProvider struct {
+	source string
+	starts []chat.StartOptions
+}
+
+func (p *namedHeroProvider) Source() string                  { return p.source }
+func (p *namedHeroProvider) Capabilities() chat.Capabilities { return chat.Capabilities{} }
+func (p *namedHeroProvider) Start(ctx context.Context, opts chat.StartOptions) (*chat.Session, error) {
+	p.starts = append(p.starts, opts)
+	inner := &fakeRunProvider{}
+	if opts.SessionID == "" {
+		opts.SessionID = p.source + "-sess-1"
+	}
+	return inner.Start(ctx, opts)
+}
+
+func TestHeroChatSendRespectsExplicitSourceSwitch(t *testing.T) {
+	heroRoot := t.TempDir()
+	threadDir := t.TempDir()
+	_, err := hero.Create(hero.Options{
+		Root:     heroRoot,
+		Name:     "Nita",
+		Provider: "pi",
+		Model:    "kimi-k3",
+	})
+	if err != nil {
+		t.Fatalf("hero.Create failed: %v", err)
+	}
+
+	piProv := &namedHeroProvider{source: "pi"}
+	agyProv := &namedHeroProvider{source: "antigravity"}
+	chatMgr := chat.NewManager()
+	runMgr := agentrun.NewManager(agentrun.ManagerConfig{
+		ChatManager: chatMgr,
+		ProviderResolver: func(src string) (chat.Provider, error) {
+			if src == "antigravity" {
+				return agyProv, nil
+			}
+			return piProv, nil
+		},
+		RegisterLiveFn: func(aisessions.SessionSummary) {},
+		LogDir:         t.TempDir(),
+	})
+	store := hero.NewThreadStore(threadDir)
+
+	origRunFn, origStoreFn, origRootFn := agentRunManagerFn, heroThreadStoreFn, heroBotRootFn
+	agentRunManagerFn = func() *agentrun.Manager { return runMgr }
+	heroThreadStoreFn = func() *hero.ThreadStore { return store }
+	heroBotRootFn = func() string { return heroRoot }
+	t.Cleanup(func() {
+		agentRunManagerFn, heroThreadStoreFn, heroBotRootFn = origRunFn, origStoreFn, origRootFn
+	})
+
+	ws := &WshServer{}
+	ctx := context.Background()
+
+	s1, err := ws.HeroChatSendCommand(ctx, wshrpc.HeroChatSendRequest{
+		HeroId:  "nita",
+		Message: "first turn on pi",
+	})
+	if err != nil || s1.Source != "pi" {
+		t.Fatalf("expected pi first turn, got state=%+v err=%v", s1, err)
+	}
+
+	// Explicitly switch source to antigravity + model override: must NOT reuse pi warm run.
+	s2, err := ws.HeroChatSendCommand(ctx, wshrpc.HeroChatSendRequest{
+		HeroId:  "nita",
+		Message: "second turn on antigravity",
+		Source:  "antigravity",
+		Model:   "gemini-3.1-pro",
+	})
+	if err != nil {
+		t.Fatalf("explicit source switch failed: %v", err)
+	}
+	if s2.Source != "antigravity" || s2.Model != "gemini-3.1-pro" || s2.Continued != "fresh-with-digest" {
+		t.Fatalf("expected fresh-with-digest on antigravity/gemini-3.1-pro, got source=%q model=%q continued=%q", s2.Source, s2.Model, s2.Continued)
+	}
+	if len(agyProv.starts) != 1 || agyProv.starts[0].Model != "gemini-3.1-pro" {
+		t.Fatalf("expected antigravity provider started once with model override, got %+v", agyProv.starts)
+	}
+	if s2.ActiveRun != nil {
+		_, _ = runMgr.Close(s2.ActiveRun.RunId)
+	}
+}

@@ -419,7 +419,7 @@ type Capabilities struct {
   1. `go test ./pkg/aisessions/chat/... ./pkg/agentrun/...` → 全绿，包含 Codex 全量 NDJSON 事件 fixture 测试（`reasoning` / `command_execution` / `file_change` / `mcp_tool_call`）、Windows/Unix 进程树中止单测、OpenCode adapter 单测、`TestAgentRunIgnoresTransientTurnIdle`。
   2. 跨平台编译：`GOOS=linux GOARCH=amd64 go build ./pkg/aisessions/chat/...` 与 `GOOS=darwin GOARCH=arm64 go build ./pkg/aisessions/chat/...` 均退出 `0`。
 
-### Pack P2.5（v0.0.158-C）：Hero 悬浮直聊伴随面板（`hero-hover-ux` 方案 A）
+### Pack P2.5（v0.0.158-C）：Hero 悬浮直聊伴随面板（`hero-hover-ux` 方案 A） — ✅ 已落地 (`origin/main`)
 - **目标**：彻底消除“必须点进 Hero 详情再找一块小区域对话”的摩擦，悬浮右侧 WidgetsBar `Hero` 图标即可在 `picker-a` 左侧伴随面板 `panel-a` 内直接聊天、批提案、看通知并一键升格 TUI。
 - **`touch` 白名单**：
   - `frontend/app/workspace/hero-launch-window.tsx`（重构共享 hover bridge、增加列表项 `⚡N` 待批与未读绿点、挂接左侧 `HeroHoverCompanionPanel`）

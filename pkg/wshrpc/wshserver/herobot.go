@@ -233,6 +233,7 @@ func (ws *WshServer) HeroChatSendCommand(ctx context.Context, data wshrpc.HeroCh
 	}
 
 	source := heroBotResolveSource(data.Source, h.Provider)
+	explicitSource := strings.TrimSpace(data.Source) != ""
 	model := strings.TrimSpace(data.Model)
 	if model == "" {
 		model = strings.TrimSpace(h.Model)
@@ -249,49 +250,56 @@ func (ws *WshServer) HeroChatSendCommand(ctx context.Context, data wshrpc.HeroCh
 	var continued string
 	dispatched := false
 
-	// 1. Warm run reuse (no new subprocess spawned).
+	// 1. Warm run reuse (no new subprocess spawned unless caller explicitly switched source).
 	if !data.ResetSession {
 		if active, ok := resolveActiveHeroRun(mgr, heroID, thread); ok {
 			syncHeroBotRunSnapshot(active)
 			if refreshed, rErr := store.Get(heroID); rErr == nil {
 				thread = refreshed
 			}
-			behavior := ""
-			if active.State == agentrun.StateSending || active.State == agentrun.StateStreaming {
-				behavior = "followUp"
-			}
-			sendSnap, sendErr := mgr.Send(ctx, agentrun.SendRequest{
-				RunID:             active.RunID,
-				Message:           msg,
-				StreamingBehavior: behavior,
-			})
-			if sendErr == nil {
-				snap = sendSnap
-				continued = "warm-run"
-				dispatched = true
+			if explicitSource && active.Source != "" && !strings.EqualFold(active.Source, source) {
+				_, _ = mgr.Close(active.RunID)
+			} else {
+				behavior := ""
+				if active.State == agentrun.StateSending || active.State == agentrun.StateStreaming {
+					behavior = "followUp"
+				}
+				sendSnap, sendErr := mgr.Send(ctx, agentrun.SendRequest{
+					RunID:             active.RunID,
+					Message:           msg,
+					StreamingBehavior: behavior,
+				})
+				if sendErr == nil {
+					snap = sendSnap
+					continued = "warm-run"
+					dispatched = true
+				}
 			}
 		}
 	}
 
-	// 2. Cold session resume using persisted LastSessionID.
+	// 2. Cold session resume using persisted LastSessionID (skip if caller explicitly switched source).
 	if !dispatched && !data.ResetSession && thread.LastSessionID != "" {
-		resumeSource := heroBotResolveSource(thread.Source, source)
-		resumeSnap, resumeErr := mgr.Start(ctx, agentrun.StartRequest{
-			Source:      resumeSource,
-			SessionID:   thread.LastSessionID,
-			ProjectPath: workDir,
-			Provider:    provider,
-			Model:       model,
-			HeroID:      heroID,
-			Requester:   "hero-bot",
-			Title:       strings.TrimSpace(h.Name) + " Bot",
-			Prompt:      msg,
-		})
-		if resumeErr == nil {
-			snap = resumeSnap
-			source = resumeSource
-			continued = "resumed-session"
-			dispatched = true
+		sourceCompatible := !explicitSource || thread.Source == "" || strings.EqualFold(thread.Source, source)
+		if sourceCompatible {
+			resumeSource := heroBotResolveSource(thread.Source, source)
+			resumeSnap, resumeErr := mgr.Start(ctx, agentrun.StartRequest{
+				Source:      resumeSource,
+				SessionID:   thread.LastSessionID,
+				ProjectPath: workDir,
+				Provider:    provider,
+				Model:       model,
+				HeroID:      heroID,
+				Requester:   "hero-bot",
+				Title:       strings.TrimSpace(h.Name) + " Bot",
+				Prompt:      msg,
+			})
+			if resumeErr == nil {
+				snap = resumeSnap
+				source = resumeSource
+				continued = "resumed-session"
+				dispatched = true
+			}
 		}
 	}
 
