@@ -1,4 +1,14 @@
-# HANDOFF — 接手必读（2026-12-17 更新）
+# HANDOFF — 接手必读（2026-12-21 更新）
+
+## 2026-12-21（早）：Hero 悬浮直聊（方案 A / Pack P2.5）落地 + 多 Agent GUI 对话 / 插件与 Hook 中心完整交接设计与原型入库（已推 `origin/main` `ef4e642ca`）
+
+> **交接总设计书（任意 Agent 按 Pack 直接取件开发）**：`design/plans/agent-plugins-hooks-multichat-2026-12-21.md`（含精确代码根因 B1–B5 / H1–H3、Go/TS 契约、`AgentPluginManifest v1` Schema、全部 WSH RPC/`wsh` CLI 表、以及 **Pack P1–P6 白名单与可机器判定验收命令**）。**三视图联动交互原型**（Playwright `25/25` 全绿）：`design/prototypes/settings/agent-plugins-hooks-chat/index.html`（设置·插件与 Hook 中心 × 多 Agent 能力驱动 GUI 对话 × Hero 悬浮直聊方案 A）。
+> **已落地 Pack P2.5（`ef4e642ca`）**：右侧 WidgetsBar Hero 悬浮窗升级为 `hero-hover-ux` **方案 A**（`picker-a` + 左侧伴随直聊面板 `panel-a`：`frontend/app/workspace/hero-hover-companion.tsx` + `hero-launch-window.tsx` + `frontend/app/view/hero/hero-bot-chat.tsx` compact 模式），支持悬浮态直接与 Hero Bot 对话（聚焦/打字/流式自动 `Auto-Pin` 防误关 + 8px 悬停安全走廊）、原地审批联邦 Hub 提案并清零行上 `⚡N` 徽标、通知已读与 `AgentResumeCommand` 一键升格 TUI；后端 `pkg/wshrpc/wshserver/herobot.go` 修复显式切换 Agent 源时不再误复用旧源温进程/旧会话。**验证**：`go test ./pkg/wshrpc/wshserver -run TestHero` 2/2 PASS；Vitest 7 文件 54/54 PASS；`tsc --noEmit` 触及文件 0 错；`i18n:check` 0/0。
+> **下一棒直接取件顺序**（详见设计书 §5）：① **Pack P1**：修 `chatsse.go` 首轮后漏 `PromoteSession` 根因 + 能力矩阵协商 + **Antigravity** GUI 对话与 `LocalTranscriptMirror`；② **Pack P2**：**Codex** 进程树中止与全量 NDJSON 映射 + OpenCode 适配器 + `turn_idle` 修复；③ **Pack P3–P4**：拆 2053 行 `hookinstall.go` 为 `pkg/agenthook`（Diff/备份卸载/200 条实时事件环/Ping 探针）+ 设置独立大标签页「插件与 Hook 中心」+ 工作流钩子；④ **Pack P5–P6**：`pkg/agentplugin`（Manifest v1 + SHA-256 信任门禁 + ACP Sidecar）+ `AskUser` 接入牌桌 / 晨报 Hero / `hub:views`。
+
+## 2026-12-21（凌晨）：v0.14.6-beta.0.snorkeling.0.0.157 正式发版（三平台 22 产物全绿）— Hero Bot × CommonText 联邦中枢 & P0 wsh 易用性 & 三项零行为变更性能优化
+
+> **发版**：`origin/main` 快进至 `3ff4d4c5b`，tag `snorkeling-v0.14.6-beta.0-0.0.157`（GitHub Actions Run `50648633053` Windows/Linux/macOS + Publish 全绿，22 产物上线）。**核心交付**：① `pkg/hub` 联邦中枢（外部 `INBOX.md` 永不接管、行哈希乐观锁原地回写、`TriggerDispatcher` 防乒乓冷却、`schema_mount` 先审后挂）+ Hero Bot 常驻三段续接（`pkg/hero/thread.go` + `herobot.go` + `hero-bot-chat.tsx`）+ CommonText 7 视图联邦 UI（`frontend/app/commontext/hub/`，全双语 i18n）；② P0 `wsh` 易用性：无头 `agentrun`/`scheduler` 自动签发 `0600` 临时 `observe+data` token 并退出即吊销（INBOX L31）、O(尾部字节) `wsh session tail`（20MB 仅 4.12ms，INBOX L32）、`session wait` 增量 `outcome/reason`（L53）、`wsh agent run wait`、`wsh agent doctor --json`、四语言 README 刷新；③ 纯性能优化：`pkg/hub` 并发+stat 缓存 `0.607 ms/op`（640 条）、`summaryMatchesQuery` 零分配 ASCII 快路径（标题命中 10.4× 提速，`600→0 allocs/op`）。详见 `docs/project/overnight-report-2026-12-21.md`、`docs/project/inbox-triage-audit-2026-12-21.md`、`design/plans/snorkeling-next-roadmap-2026-12-21.md`。
 
 ## 2026-12-20（凌晨）：数据目录可迁移——设置 app:datadir + 七键 env 注入 + 一键安全迁移（loop `N68-1219-datadir-migration`，prove 4/4 绿；G7 留 nita）
 
