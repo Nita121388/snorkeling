@@ -39,13 +39,20 @@ var authCmd = &cobra.Command{
 }
 
 var authGrantCmd = &cobra.Command{
-	Use:   "grant --name <n> [--scope observe,navigate,data,launch] [--ttl 30m] --out <file>",
+	Use:   "grant --name <n> [--scope observe,navigate,data,launch] [--ttl 168h] --out <file>",
 	Short: "Mint a scoped token for a process outside the app",
-	Long: `Mints a short-lived token that lets an agent outside Snorkeling use the
+	Long: `Mints a token that lets an agent outside Snorkeling use the
 control surface (wsh --token-file, or wsh mcp serve --stdio).
 
-Run it from inside a Snorkeling block: the app signs the token and embeds the
-socket name from your own session, so it can only point back at this app.
+Run it from inside a Snorkeling block: only the app signs tokens, so an agent
+can never mint one for itself.
+
+The token does not embed a socket address: wsh dials the address wavesrv
+publishes at every startup, so a token survives app restarts (including the
+random wsh RPC port rebinding on Windows) until it expires or is revoked.
+
+Lifetime defaults to 7 days (--ttl 168h) and is capped at 30 days (720h);
+revocation takes effect on the very next call either way (wsh auth revoke).
 
 The token is written 0600. Default scope is observe; data writes need
 --scope data; starting or messaging an agent block (wsh agent launch/send,
@@ -62,7 +69,7 @@ func init() {
 
 	authGrantCmd.Flags().StringVar(&authName, "name", "", "agent name (used in the route id and audit)")
 	authGrantCmd.Flags().StringSliceVar(&authScopes, "scope", []string{"observe"}, "scopes: observe,navigate,data,launch")
-	authGrantCmd.Flags().StringVar(&authTTL, "ttl", "30m", "token lifetime, e.g. 30m, 8h, or plain seconds (max 24h)")
+	authGrantCmd.Flags().StringVar(&authTTL, "ttl", "168h", "token lifetime, e.g. 30m, 8h, 168h (7d), or plain seconds (default 7d, max 30d/720h)")
 	authGrantCmd.Flags().StringVar(&authOut, "out", "", "output file (default ~/.config/snorkeling/agent-token.json)")
 
 	authListCmd.Flags().BoolVar(&authShowRevoked, "all", false, "include revoked tokens")
@@ -77,14 +84,15 @@ func init() {
 // read side of the token-file convention is part of the minimal wsh (the
 // wshremote build drops this file, but --token-file must keep working).
 
-// parseTTL accepts both a Go duration ("30m", "8h") and plain seconds ("1800").
+// parseTTL accepts both a Go duration ("30m", "8h", "168h") and plain seconds
+// ("1800"). An empty value means the default tier (7 days, N66-1219).
 //
 // Both forms are supported because the docs and the panel say "30m" while the
 // flag started life as an integer; accepting only one silently broke the other.
 func parseTTL(raw string) (int, error) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
-		return 1800, nil
+		return 7 * 24 * 3600, nil
 	}
 	if n, err := strconv.Atoi(raw); err == nil {
 		if n <= 0 {

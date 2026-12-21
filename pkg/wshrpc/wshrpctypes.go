@@ -967,7 +967,7 @@ type SessionWaitRequest struct {
 	// Until is Required: idle | done | blocked | working. "done" is the same
 	// agentstate as idle (agentstatus normalizes done -> idle).
 	Until string `json:"until"`
-	// TimeoutMs bounds the wait (default 60000, cap 300000). A timeout is not
+	// TimeoutMs bounds the wait (default 60000, cap 1800000). A timeout is not
 	// an error: matched=false comes back and the CLI exits 3.
 	TimeoutMs int `json:"timeoutms,omitempty"`
 	// PollMs is the poll interval (default 250, clamped to [100,2000]).

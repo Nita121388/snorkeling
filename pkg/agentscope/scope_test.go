@@ -47,6 +47,7 @@ func surfaceCommands() map[string]string {
 		"blockshot":                   Observe,
 		"tabshot":                     Observe,
 		"tablist":                     Observe,
+		"agentprofilelist":            Observe,
 		"sessionlive":                 Observe,
 		"sessionget":                  Observe,
 		"sessionlist":                 Observe,
@@ -77,6 +78,7 @@ func surfaceCommands() map[string]string {
 		"hublist":                     Observe,
 		"herochatget":                 Observe,
 		"agentrunwait":                Observe,
+		"getmeta":                     Observe,
 
 		// navigate: change what is on screen
 		"blockopen":   Navigate,
@@ -86,6 +88,7 @@ func surfaceCommands() map[string]string {
 
 		// data: write user-visible state
 		"agentcardset":           Data,
+		"setmeta":                Data,
 		"agentcardbatchset":      Data,
 		"sessionannotate":        Data,
 		"sessionmark":            Data,
@@ -142,6 +145,22 @@ func TestConnectionCommandsAreNotCapabilities(t *testing.T) {
 }
 
 func TestRequiredForCommand(t *testing.T) {
+	// N57-1218 (INBOX #29): the catalog/meta commands the wsh CLI needs under
+	// an external token. `wsh agent list --json` rides agentprofilelist
+	// (read-only catalog); nblk.mjs writes the block header emoji with setmeta
+	// (user-visible state write) and verifies it with getmeta (read-only).
+	if scope, ok := RequiredForCommand("agentprofilelist"); !ok || scope != Observe {
+		t.Errorf("agentprofilelist scope = (%q, %v), want (observe, true) — `wsh agent list --json` is otherwise E_FORBIDDEN", scope, ok)
+	}
+	if scope, ok := RequiredForCommand("setmeta"); !ok || scope != Data {
+		t.Errorf("setmeta scope = (%q, %v), want (data, true) — same level as agentcardset", scope, ok)
+	}
+	if scope, ok := RequiredForCommand("getmeta"); !ok || scope != Observe {
+		t.Errorf("getmeta scope = (%q, %v), want (observe, true) — a metadata read must not need a write scope", scope, ok)
+	}
+	if Allows([]string{Observe}, "setmeta") {
+		t.Error("setmeta must not pass on an observe-only token (it writes block meta)")
+	}
 	cases := map[string]string{
 		"uiactive":     Observe,
 		"uistate":      Observe,
