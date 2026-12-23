@@ -155,6 +155,11 @@ type SessionDetail struct {
 	HasMore bool `json:"hasMore,omitempty"`
 	// NextMessageOffset is the message index to resume a LoadAll stream from.
 	NextMessageOffset int `json:"nextMessageOffset,omitempty"`
+	// TranscriptSource reports where the message list was served from when it
+	// matters to the UI: "local-mirror" means the body came from the
+	// snorkeling-owned chat transcript mirror (agents with opaque stores, e.g.
+	// antigravity), not the agent's own database.
+	TranscriptSource string `json:"transcriptSource,omitempty"`
 }
 
 type SessionTagSummary struct {
@@ -403,6 +408,8 @@ type MessageDelta struct {
 	ResetRequired bool                 `json:"resetRequired,omitempty"`
 	// NextMessageOffset is the resume index for a LoadAll stream (see SessionDetail).
 	NextMessageOffset int `json:"nextMessageOffset,omitempty"`
+	// TranscriptSource mirrors SessionDetail.TranscriptSource for delta frames.
+	TranscriptSource string `json:"transcriptSource,omitempty"`
 }
 
 type ListOptions struct {

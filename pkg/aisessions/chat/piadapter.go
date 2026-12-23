@@ -30,12 +30,22 @@ func (a *piAdapter) Source() string { return SourcePi }
 
 func (a *piAdapter) Capabilities() Capabilities {
 	return Capabilities{
-		SupportsStreaming: true,
-		SupportsAbort:     true,
-		SupportsSetModel:  false, // model switching UI deferred (M4)
-		SupportsSetThinking: false,
-		SupportsAskUser:   true,
-		ProtocolStability: "stable",
+		SupportsStreaming:   true,
+		SupportsAbort:       true,
+		SupportsSetModel:    true, // runtime set_model RPC
+		SupportsSetThinking: true,
+		SupportsAskUser:     true,
+		ProtocolStability:   "stable",
+		// pi is the reference adapter: full control plane + dynamic registries.
+		SupportsStartupModel:    true, // --provider/--model at spawn
+		SupportsSlashCommands:   true, // get_commands registry (extensions/skills/templates)
+		SupportsImages:          true,
+		SupportsSteer:           true,
+		SupportsResume:          true, // --session <id>
+		PersistedTranscriptMode: "native",
+		CLIBinary:               "pi",
+		CLIAvailable:            ProbeCLIAvailable("pi"),
+		UnavailableHint:         "Install pi and log in, then retry",
 	}
 }
 
@@ -80,7 +90,7 @@ type piMapper struct {
 func (m *piMapper) mapEvent(evt RpcEvent) *ChatEvent {
 	switch evt.Type {
 	case "agent_start":
-		return &ChatEvent{Type: ThreadStart}
+		return &ChatEvent{Type: ThreadStart, SessionID: str(evt.Raw["sessionid"])}
 	case "turn_start":
 		m.turnID = str(evt.Raw["turnId"])
 		return &ChatEvent{Type: TurnStart, TurnID: m.turnID}

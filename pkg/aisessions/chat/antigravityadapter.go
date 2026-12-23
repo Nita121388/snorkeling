@@ -11,7 +11,7 @@ import (
 )
 
 // ---------------------------------------------------------------------------
-// antigravity adapter (F-1213 Pack 4b)
+// antigravity adapter (F-1213 Pack 4b; agent-plugins P1)
 //
 // Compliance red line: only the user's own logged-in official `agy` CLI with
 // its public flags is invoked. No token extraction, no private endpoints, no
@@ -32,7 +32,21 @@ import (
 //
 // The empty --print= value is required: `--print` is a string flag and a bare
 // flag swallows the next argv entry (verified).
+//
+// P1: agy's own conversation store is a protobuf blob with no public schema,
+// so GUI-chat transcripts persist through the snorkeling-side
+// LocalTranscriptMirror (<WaveDataDir>/chat-transcripts/antigravity/<id>.jsonl)
+// instead of the agent's database (PersistedTranscriptMode "local-mirror").
 // ---------------------------------------------------------------------------
+
+// antigravityStaticModels mirrors the model presets the agy CLI accepts for
+// --model. agy has no dynamic model registry; the GUI offers these for
+// pre-session selection (SupportsStartupModel).
+var antigravityStaticModels = []ModelPreset{
+	{ID: "gemini-3.1-pro", Name: "Gemini 3.1 Pro"},
+	{ID: "gemini-3.0-flash", Name: "Gemini 3.0 Flash"},
+	{ID: "claude-sonnet-4", Name: "Claude Sonnet 4"},
+}
 
 type antigravityAdapter struct{}
 
@@ -48,7 +62,21 @@ func (a *antigravityAdapter) Capabilities() Capabilities {
 		SupportsSetModel:    false,
 		SupportsSetThinking: false,
 		SupportsAskUser:     false,
-		ProtocolStability:   "experimental",
+		ProtocolStability:   "beta",
+		// P1 capability bits (design §2.2 matrix): --model pre-selection and
+		// --conversation resume are supported; no dynamic slash commands, no
+		// GUI image input, no steering. The body is persisted through the
+		// local transcript mirror because agy's own store is opaque.
+		SupportsStartupModel:    true,
+		SupportsSlashCommands:   false,
+		SupportsImages:          false,
+		SupportsSteer:           false,
+		SupportsResume:          true,
+		PersistedTranscriptMode: "local-mirror",
+		StaticModels:            antigravityStaticModels,
+		CLIBinary:               "agy",
+		CLIAvailable:            ProbeCLIAvailable("agy"),
+		UnavailableHint:         "Install Antigravity (https://antigravity.google), run `agy` once to log in, then retry",
 	}
 }
 
@@ -99,7 +127,7 @@ func (d *agyDialect) translate(raw map[string]any, b *streamCmdBridge) {
 		if cid, _ := raw["conversation_id"].(string); cid != "" {
 			b.setSessionID(cid)
 		}
-		b.emit(map[string]any{"type": "agent_start"})
+		b.emit(map[string]any{"type": "agent_start", "sessionid": b.getSessionID()})
 	case "step_update":
 		su, _ := raw["step_update"].(map[string]any)
 		if su == nil {
@@ -111,19 +139,44 @@ func (d *agyDialect) translate(raw map[string]any, b *streamCmdBridge) {
 	}
 }
 
-// translateStepUpdate maps a step_update: agent_response steps stream text
-// deltas; every other non-user step type is surfaced as a tool call (start on
-// ACTIVE, end on DONE) so tool activity stays observable.
+// agyThinkingStepTypes are the step types that carry reasoning text rather
+// than a tool interaction (design §2.3.2).
+var agyThinkingStepTypes = map[string]bool{
+	"thought":         true,
+	"thinking":        true,
+	"planner_thought": true,
+}
+
+// agyStepDetail extracts a compact argument preview from a tool step frame.
+// agy carries the payload under different keys per step type; pick the first
+// non-empty one so the tool card shows what ran.
+func agyStepDetail(su map[string]any) string {
+	for _, key := range []string{"command", "query", "path", "file_path", "input", "args"} {
+		if s := str(su[key]); s != "" {
+			return s
+		}
+	}
+	return ""
+}
+
+// translateStepUpdate maps a step_update. Thought-family steps stream thinking
+// deltas; agent_response streams assistant text; every other step type is a
+// tool call lifecycle (start on ACTIVE, incremental output on RUNNING, end on
+// DONE/ERROR with status).
 func (d *agyDialect) translateStepUpdate(su map[string]any, b *streamCmdBridge) {
 	stepType, _ := su["step_type"].(string)
 	state, _ := su["state"].(string)
 	toolCallId := fmt.Sprintf("step-%v", su["step_index"])
-	switch stepType {
-	case "user_input":
+	switch {
+	case stepType == "user_input":
 		// our own input echo; the synthetic message_start already covers it.
-	case "agent_response":
+	case stepType == "agent_response":
 		if delta, _ := su["text_delta"].(string); delta != "" {
 			b.emit(textDeltaFrame(delta))
+		}
+	case agyThinkingStepTypes[stepType]:
+		if delta, _ := su["text_delta"].(string); delta != "" {
+			b.emit(thinkingDeltaFrame(delta))
 		}
 	default:
 		switch state {
@@ -132,12 +185,30 @@ func (d *agyDialect) translateStepUpdate(su map[string]any, b *streamCmdBridge) 
 				"type":       "tool_execution_start",
 				"toolCallId": toolCallId,
 				"toolName":   stepType,
+				"args":       agyStepDetail(su),
 			})
+		case "RUNNING":
+			if delta, _ := su["text_delta"].(string); delta != "" {
+				b.emit(map[string]any{
+					"type":           "tool_execution_update",
+					"toolCallId":     toolCallId,
+					"toolName":       stepType,
+					"partialResult":  delta,
+				})
+			}
 		case "DONE":
 			b.emit(map[string]any{
 				"type":       "tool_execution_end",
 				"toolCallId": toolCallId,
 				"toolName":   stepType,
+				"result":     str(su["text_delta"]),
+			})
+		case "ERROR":
+			b.emit(map[string]any{
+				"type":       "tool_execution_end",
+				"toolCallId": toolCallId,
+				"toolName":   stepType,
+				"isError":    true,
 				"result":     str(su["text_delta"]),
 			})
 		}
@@ -164,8 +235,9 @@ func (d *agyDialect) translateResult(v any, b *streamCmdBridge) {
 		"messages": []any{map[string]any{
 			"role": "assistant",
 			"usage": map[string]any{
-				"input":  intNum(usage["input_tokens"]),
-				"output": intNum(usage["output_tokens"]),
+				"input":      intNum(usage["input_tokens"]),
+				"output":     intNum(usage["output_tokens"]),
+				"cacheRead":  intNum(usage["cache_read_tokens"]),
 			},
 		}},
 	})

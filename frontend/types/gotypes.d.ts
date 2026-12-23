@@ -3301,6 +3301,7 @@ declare global {
         hasMore?: boolean;
         resetRequired?: boolean;
         nextMessageOffset?: number;
+        transcriptSource?: string;
     };
 
     // waveobj.MetaTSType
@@ -4044,6 +4045,7 @@ declare global {
         cursor?: SessionMessageCursor;
         hasMore?: boolean;
         nextMessageOffset?: number;
+        transcriptSource?: string;
     };
 
     // wshrpc.SessionEmojiGetRequest

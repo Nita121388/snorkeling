@@ -388,7 +388,7 @@ type Capabilities struct {
 
 > 每个 Pack 严格限定 `touch` 白名单与可机器判定验收命令；建议在独立 worktree 中按 P1 → P6 顺序逐包提交合并。
 
-### Pack P1（v0.0.158-A）：能力协商 + `PromoteSession` 根因修复 + **Antigravity GUI 对话闭环**
+### Pack P1（v0.0.158-A）：能力协商 + `PromoteSession` 根因修复 + **Antigravity GUI 对话闭环** — ✅ 已落地（2026-12-23）
 - **目标**：让 Antigravity 在 GUI 对话中达到日常可用（新建、预选模型、流式文本+思考+工具步、二轮稳定续接、重开会话正文不丢失）。
 - **`touch` 白名单**：
   - `pkg/aisessions/chat/events.go`
@@ -399,12 +399,13 @@ type Capabilities struct {
   - `pkg/service/aisessionsservice/chatsse.go` + `chatsse_test.go`
   - `frontend/app/view/aisessions/chat-capabilities.ts` + `chat-capabilities.test.ts`
   - `frontend/app/view/aisessions/sources.tsx` + `chat-composer.tsx` + `session-detail.tsx`
-- **关键验收判据（必须出数字）**：
-  1. `go test ./pkg/aisessions/... ./pkg/service/aisessionsservice/...` → 全绿，且含新增测试：
-     - `TestChatSSEPromotesSessionAfterFirstTurn`（模拟首轮前无 ID、首轮中产出 `conversation_id`、第二轮复用同一进程，验证进程 spawn 次数 `== 1`）；
-     - `TestAntigravityLocalTranscriptMirrorRoundTrip`（写 2 轮镜像 → `Manager.LoadMessages` 回读 4 条消息，`transcriptSource == "local-mirror"`）。
-  2. `npx vitest run frontend/app/view/aisessions/` → 新增 `chat-capabilities.test.ts` 验证切到 `antigravity` 时 `get_commands` 调用次数 `== 0`、模型预选列表可用、不支持控件隐藏。
-  3. `npm run i18n:check` → `allowlist 外 0 条`、`键 parity diff: 0`。
+- **关键验收判据（必须出数字）** — ✅ 实测结果（2026-12-23，worktree `snorkeling-hero-hub`）：
+  1. `go test ./pkg/aisessions/... ./pkg/service/aisessionsservice/...` → 全绿（aisessions 56.8s / chat 57.7s / service 16.4s，vet 0），且含新增测试：
+     - `TestChatSSEPromotesSessionAfterFirstTurn`（首轮前无 ID → 首轮中产出 `conversation_id` → 第二轮复用同一进程：spawn 次数 `== 1`、两轮 prompt 走同一子进程、镜像 4 条记录、`turn_persisted.persisted == true`）✅ PASS；
+     - `TestAntigravityLocalTranscriptMirrorRoundTrip`（写 2 轮镜像 → `Manager.Load` 回读 4 条消息，`transcriptSource == "local-mirror"`，ItemKey 稳定，thinking/tools 保留）✅ PASS。
+  2. `npx vitest run frontend/app/view/aisessions/` → **62 文件 / 912 测试全绿**（新增 `chat-capabilities.test.ts` 14 例 + `chat-composer.capabilities.dom.test.tsx` 3 例：antigravity `get_commands` 调用次数 `== 0`、静态模型预选可用且随 POST `model` 字段发送、附件/思考控件隐藏）✅ PASS。
+  3. `npm run i18n:check` → `allowlist 外 0 条`、`键 parity diff: 0` ✅ PASS（en/zh 各 +7 键，最小 diff）。
+  4. 附加门禁：`npx tsc --noEmit` 62=62（既有基线，触及文件 0 新增错误）；`go build ./...` exit 0；`NODE_OPTIONS=--max-old-space-size=4096 npx electron-vite build` exit 0。
 
 ### Pack P2（v0.0.158-B）：**Codex GUI 对话加固** + OpenCode & Claude 对齐 + `turn_idle` 修复
 - **目标**：Codex 在 Windows/macOS/Linux 上稳定流式对话 + 进程树干净中止；补齐 OpenCode 适配器；消除多工具间隙 `turn_idle` 误判。

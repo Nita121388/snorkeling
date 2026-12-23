@@ -47,7 +47,19 @@ func (a *claudeAdapter) Capabilities() Capabilities {
 		SupportsSetModel:    false,
 		SupportsSetThinking: false,
 		SupportsAskUser:     false,
-		ProtocolStability:   "experimental",
+		ProtocolStability:   "beta",
+		// P1 capability bits: claude stream-json supports --model at startup,
+		// --resume continuation and image content blocks. No dynamic slash
+		// registry / no runtime model switch via the print-mode bridge.
+		SupportsStartupModel:    true,
+		SupportsSlashCommands:   false,
+		SupportsImages:          true,
+		SupportsSteer:           false,
+		SupportsResume:          true,
+		PersistedTranscriptMode: "native",
+		CLIBinary:               "claude",
+		CLIAvailable:            ProbeCLIAvailable("claude"),
+		UnavailableHint:         "Install Claude Code (npm i -g @anthropic-ai/claude-code), log in, and retry",
 	}
 }
 
@@ -335,7 +347,7 @@ func (d *claudeDialect) translate(raw map[string]any, b *streamCmdBridge) {
 	switch typ, _ := raw["type"].(string); typ {
 	case "system":
 		// subtype=init carries the session id (already captured above).
-		b.emit(map[string]any{"type": "agent_start"})
+		b.emit(map[string]any{"type": "agent_start", "sessionid": b.getSessionID()})
 	case "assistant":
 		d.translateAssistantMessage(raw["message"], b)
 	case "user":

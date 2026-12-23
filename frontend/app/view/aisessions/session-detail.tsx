@@ -2583,6 +2583,15 @@ export function SessionDetailPane({
                             <span className={cn("h-1.5 w-1.5 rounded-full", sourceDotClass(summary.source))} />
                             {summary.source}
                         </span>
+                        {effectiveDetail?.transcriptSource === "local-mirror" ? (
+                            <span
+                                className="inline-flex h-[22px] shrink-0 items-center gap-1 rounded-full border border-border px-2 text-[10px] text-secondary"
+                                title={i18n.t("aisessions:detail.localMirrorHint")}
+                            >
+                                <i className="fa-sharp fa-solid fa-database text-[9px]" />
+                                {i18n.t("aisessions:detail.localMirrorBadge")}
+                            </span>
+                        ) : null}
                         {chatAgentModel || actualModel ? (
                             <span
                                 className={cn(

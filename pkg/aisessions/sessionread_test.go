@@ -526,7 +526,7 @@ func TestReadTurnsTailWindowIsBounded(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := manager.loadMessages(context.Background(), scope.summary, true); err != nil {
+	if _, _, err := manager.loadMessages(context.Background(), scope.summary, true); err != nil {
 		sqliteIdx.Close()
 		t.Fatal(err)
 	}

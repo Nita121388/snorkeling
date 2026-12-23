@@ -43,9 +43,21 @@ func (a *codexAdapter) Capabilities() Capabilities {
 		SupportsStreaming:   true,
 		SupportsAbort:       true,
 		SupportsSetModel:    false,
-		SupportsSetThinking: false,
+		SupportsSetThinking: false, // P2: --config model_reasoning_effort wiring
 		SupportsAskUser:     false,
-		ProtocolStability:   "experimental",
+		ProtocolStability:   "beta",
+		// P1 capability bits. Codex exec accepts --model and `exec resume
+		// <threadId>`; image flags / thinking-effort wiring land in Pack P2, so
+		// they stay off until the adapter actually honors them.
+		SupportsStartupModel:    true,
+		SupportsSlashCommands:   false,
+		SupportsImages:          false,
+		SupportsSteer:           false,
+		SupportsResume:          true,
+		PersistedTranscriptMode: "native",
+		CLIBinary:               "codex",
+		CLIAvailable:            ProbeCLIAvailable("codex"),
+		UnavailableHint:         "Install Codex (npm i -g @openai/codex), log in, and retry",
 	}
 }
 
@@ -311,8 +323,9 @@ func (b *codexBridge) pumpTurn(proc *codexTurnProc) {
 func codexTranslateEvent(raw map[string]any, b *codexBridge) bool {
 	switch typ, _ := raw["type"].(string); typ {
 	case "thread.started":
-		b.setThreadID(str(raw["thread_id"]))
-		b.emit(map[string]any{"type": "agent_start"})
+		tid := str(raw["thread_id"])
+		b.setThreadID(tid)
+		b.emit(map[string]any{"type": "agent_start", "sessionid": tid})
 	case "turn.started":
 		// turn_start is synthesized when the process spawns; nothing to do.
 	case "item.started":

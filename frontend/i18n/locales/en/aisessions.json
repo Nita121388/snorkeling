@@ -489,7 +489,12 @@
         "thinking": "Thinking",
         "stop": "Stop",
         "send": "Send (Enter)",
-        "sendMessage": "Send message"
+        "sendMessage": "Send message",
+        "modelPreset": "Model preset",
+        "imageUnsupported": "Current agent doesn't support image input yet",
+        "cliUnavailable": "Agent CLI unavailable",
+        "placeholderCliMissing": "Agent CLI not installed or not logged in",
+        "modelLockedHint": "Model can only be selected before this session starts"
     },
     "filter": {
         "openStates": {
@@ -703,6 +708,8 @@
         "searchSession": "Search session",
         "unmark": "Unmark session",
         "modelTitle": "Model{{suffix}}",
+        "localMirrorBadge": "Local mirror",
+        "localMirrorHint": "Session body is kept by Snorkeling's local chat mirror (the agent's own store is not readable)",
         "modelMulti": " (multi-model: {{models}})",
         "openInBlocks": "Open in {{count}} blocks",
         "historySyncPaused": "History sync paused: {{error}}",

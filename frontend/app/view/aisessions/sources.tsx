@@ -2,6 +2,7 @@ import { AISessionsService } from "@/app/store/services";
 import { useAgentPersonas } from "@/app/agent-persona/use-agent-personas";
 import { useSessionEmojis } from "@/app/agent-persona/use-session-personas";
 import { getAgentIcon } from "@/app/view/term/agent-logo";
+import { useChatProviderCapabilities } from "./chat-capabilities";
 import { getWebServerEndpoint } from "@/util/endpoints";
 import type { ReactNode } from "react";
 import { useEffect, useMemo, useState } from "react";
@@ -128,13 +129,17 @@ export type AvailableChatSourceDef = ChatSourceDef & { available: boolean };
 
 export function chatSourcesForAvailability(availableSources: ReadonlySet<string>): AvailableChatSourceDef[] {
     const knownSources = new Set(CHAT_SOURCES.map((source) => source.id));
-    return [
-        ...CHAT_SOURCES,
-        ...[...availableSources]
-            .filter((source) => !knownSources.has(source))
-            .sort()
-            .map((source) => ({ id: source, label: source })),
-    ].map((source) => ({ ...source, available: availableSources.has(source.id) }));
+    // Unknown sources resolve their label through getChatSource so declarative
+    // entries (e.g. antigravity) reuse the GetSourceList label instead of the
+    // bare id in the agent picker.
+    const unknown = [...availableSources]
+        .filter((source) => !knownSources.has(source))
+        .sort()
+        .map((source) => getChatSource(source));
+    return [...CHAT_SOURCES, ...unknown].map((source) => ({
+        ...source,
+        available: availableSources.has(source.id),
+    }));
 }
 
 export async function fetchChatSourceIds(
@@ -148,24 +153,18 @@ export async function fetchChatSourceIds(
     return (body.sources ?? []).flatMap((item) => (typeof item.source === "string" ? [item.source] : []));
 }
 
+/**
+ * 可用来源集合：与能力描述共享一次 GET /api/aisessions-chat（chat-capabilities
+ * 的进程级单飞缓存）。拉取前/失败时保持旧行为（只含默认 pi）。
+ */
 export function useChatSourceAvailability(): ReadonlySet<string> {
-    const [availableSources, setAvailableSources] = useState<ReadonlySet<string>>(
-        () => new Set([defaultChatSource().id])
-    );
-
-    useEffect(() => {
-        let cancelled = false;
-        void fetchChatSourceIds()
-            .then((sources) => {
-                if (!cancelled) setAvailableSources(new Set(sources));
-            })
-            .catch(() => undefined);
-        return () => {
-            cancelled = true;
-        };
-    }, []);
-
-    return availableSources;
+    const { providers, loaded } = useChatProviderCapabilities();
+    return useMemo(() => {
+        if (!loaded || Object.keys(providers).length === 0) {
+            return new Set([defaultChatSource().id]);
+        }
+        return new Set(Object.keys(providers));
+    }, [providers, loaded]);
 }
 
 export const isSourceAvailable = (id: string, availableSources: ReadonlySet<string>): boolean =>

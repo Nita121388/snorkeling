@@ -489,7 +489,12 @@
         "thinking": "思考",
         "stop": "停止",
         "send": "发送（Enter）",
-        "sendMessage": "发送消息"
+        "sendMessage": "发送消息",
+        "modelPreset": "模型已预选",
+        "imageUnsupported": "当前 Agent 暂不支持图片输入",
+        "cliUnavailable": "Agent CLI 不可用",
+        "placeholderCliMissing": "Agent CLI 未安装或未登录",
+        "modelLockedHint": "该 Agent 仅支持会话开始前指定模型"
     },
     "filter": {
         "openStates": {
@@ -703,6 +708,8 @@
         "searchSession": "搜索会话",
         "unmark": "取消标记会话",
         "modelTitle": "模型{{suffix}}",
+        "localMirrorBadge": "本地镜像",
+        "localMirrorHint": "会话正文由 Snorkeling 本地对话镜像保存（该 Agent 自有存储不可读）",
         "modelMulti": "（多模型：{{models}}）",
         "openInBlocks": "在 {{count}} 个块中打开",
         "historySyncPaused": "历史同步已暂停：{{error}}",

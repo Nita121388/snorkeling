@@ -694,7 +694,7 @@ func (m *Manager) Load(ctx context.Context, identifier string, opts LoadOptions)
 	}
 	resolveDone := time.Now()
 	debugf("Manager.Load resolved id=%q key=%q source=%q file=%q duration=%s", identifier, summary.Key, summary.Source, summary.FilePath, resolveDone.Sub(start))
-	messages, err := m.loadMessages(ctx, summary, opts.Refresh)
+	messages, transcriptSource, err := m.loadMessages(ctx, summary, opts.Refresh)
 	if err != nil {
 		debugf("Manager.Load messages error id=%q key=%q duration=%s err=%v", identifier, summary.Key, time.Since(resolveDone), err)
 		return SessionDetail{}, err
@@ -730,6 +730,7 @@ func (m *Manager) Load(ctx context.Context, identifier string, opts LoadOptions)
 			MTime:      summary.MTime,
 			LastSeq:    lastMessageSeq(messages),
 		},
+		TranscriptSource: transcriptSource,
 	}
 	if opts.LoadAll {
 		// Full load streams frames: first frame = earliest content. Callers resume
@@ -814,7 +815,7 @@ func (m *Manager) LoadDelta(ctx context.Context, identifier string, opts LoadDel
 // caller that mixes both modes never rewinds.
 func (m *Manager) loadAllDelta(ctx context.Context, identifier string, summary SessionSummary, opts LoadDeltaOptions) (MessageDelta, error) {
 	start := time.Now()
-	messages, err := m.loadMessages(ctx, summary, false)
+	messages, transcriptSource, err := m.loadMessages(ctx, summary, false)
 	if err != nil {
 		debugf("Manager.loadAllDelta messages error id=%q key=%q duration=%s err=%v", identifier, summary.Key, time.Since(start), err)
 		return MessageDelta{}, err
@@ -853,6 +854,7 @@ func (m *Manager) loadAllDelta(ctx context.Context, identifier string, summary S
 		Cursor:            cursorAtEOF(summary),
 		HasMore:           next < len(messages),
 		NextMessageOffset: next,
+		TranscriptSource:  transcriptSource,
 	}, nil
 }
 
@@ -1256,6 +1258,7 @@ func (m *Manager) Delete(ctx context.Context, identifier string) (SessionSummary
 	}
 	RemoveLiveSession(summary.ID)
 	RemoveLiveSession(summary.Key)
+	deleteChatTranscriptMirror(summary)
 	deletedPath, err := moveSessionFileToDeleted(ctx, summary)
 	if err != nil {
 		return SessionSummary{}, err
@@ -1291,6 +1294,7 @@ func (m *Manager) DeletePermanently(ctx context.Context, identifier string) (Ses
 	}
 	RemoveLiveSession(summary.ID)
 	RemoveLiveSession(summary.Key)
+	deleteChatTranscriptMirror(summary)
 	if err := os.Remove(summary.FilePath); err != nil && !os.IsNotExist(err) {
 		return SessionSummary{}, fmt.Errorf("deleting session file: %w", err)
 	}
@@ -1431,8 +1435,20 @@ func (m *Manager) shouldUseMessageIndexCache() bool {
 	return false
 }
 
-func (m *Manager) loadMessages(ctx context.Context, summary SessionSummary, refresh bool) ([]Message, error) {
+// loadMessages resolves the canonical message list for one session. The
+// local transcript mirror is checked FIRST (before any cache/provider read):
+// for sources with opaque stores (antigravity) the native provider always
+// returns an empty list and an empty list would also be what the sqlite
+// message cache holds, so only a mirror-first check can beat the stale-empty
+// cache. Sources without a mirror (the common case) pay one failed stat.
+// The string result is the transcriptSource metadata for the response DTO
+// ("" for the native provider path, "local-mirror" for the mirror path).
+func (m *Manager) loadMessages(ctx context.Context, summary SessionSummary, refresh bool) ([]Message, string, error) {
 	start := time.Now()
+	if mirrorMsgs, ok := mirrorMessagesFor(summary); ok {
+		debugf("Manager.loadMessages mirror hit key=%q source=%q id=%q messages=%d duration=%s", summary.Key, summary.Source, summary.ID, len(mirrorMsgs), time.Since(start))
+		return mirrorMsgs, TranscriptSourceLocalMirror, nil
+	}
 	sqliteIdx, sqliteErr := m.openSQLiteIndex()
 	if sqliteErr != nil {
 		debugf("Manager.loadMessages sqlite open skipped key=%q path=%q err=%v", summary.Key, m.SQLitePath, sqliteErr)
@@ -1446,7 +1462,7 @@ func (m *Manager) loadMessages(ctx context.Context, summary SessionSummary, refr
 			debugf("Manager.loadMessages sqlite error key=%q file=%q duration=%s err=%v", summary.Key, summary.FilePath, time.Since(start), err)
 		} else if ok {
 			debugf("Manager.loadMessages sqlite hit key=%q file=%q messages=%d duration=%s", summary.Key, summary.FilePath, len(messages), time.Since(start))
-			return messages, nil
+			return messages, "", nil
 		} else {
 			debugf("Manager.loadMessages sqlite miss key=%q file=%q duration=%s", summary.Key, summary.FilePath, time.Since(start))
 		}
@@ -1459,11 +1475,11 @@ func (m *Manager) loadMessages(ctx context.Context, summary SessionSummary, refr
 			messages, ok, err := idx.GetMessages(ctx, summary)
 			if err != nil {
 				debugf("Manager.loadMessages index error key=%q file=%q duration=%s err=%v", summary.Key, summary.FilePath, time.Since(start), err)
-				return nil, err
+				return nil, "", err
 			}
 			if ok {
 				debugf("Manager.loadMessages index hit key=%q file=%q messages=%d duration=%s", summary.Key, summary.FilePath, len(messages), time.Since(start))
-				return messages, nil
+				return messages, "", nil
 			}
 			debugf("Manager.loadMessages index miss key=%q file=%q duration=%s", summary.Key, summary.FilePath, time.Since(start))
 		} else {
@@ -1475,7 +1491,7 @@ func (m *Manager) loadMessages(ctx context.Context, summary SessionSummary, refr
 	provider := providerBySource(m.Providers, summary.Source)
 	if provider == nil {
 		debugf("Manager.loadMessages provider missing key=%q source=%q file=%q", summary.Key, summary.Source, summary.FilePath)
-		return nil, fmt.Errorf("no provider for source %q", summary.Source)
+		return nil, "", fmt.Errorf("no provider for source %q", summary.Source)
 	}
 	providerStart := time.Now()
 	debugf("Manager.loadMessages provider start key=%q source=%q file=%q refresh=%v", summary.Key, summary.Source, summary.FilePath, refresh)
@@ -1486,10 +1502,10 @@ func (m *Manager) loadMessages(ctx context.Context, summary SessionSummary, refr
 			// file creation until the first assistant message). Return an empty
 			// message list instead of failing the GUI detail request.
 			debugf("Manager.loadMessages file missing (pending live session) key=%q file=%q", summary.Key, summary.FilePath)
-			return nil, nil
+			return nil, "", nil
 		}
 		debugf("Manager.loadMessages provider error key=%q source=%q file=%q duration=%s err=%v", summary.Key, summary.Source, summary.FilePath, time.Since(providerStart), err)
-		return nil, err
+		return nil, "", err
 	}
 	debugf("Manager.loadMessages provider success key=%q source=%q file=%q messages=%d duration=%s", summary.Key, summary.Source, summary.FilePath, len(messages), time.Since(providerStart))
 	if sqliteIdx != nil {
@@ -1498,11 +1514,11 @@ func (m *Manager) loadMessages(ctx context.Context, summary SessionSummary, refr
 		} else {
 			debugf("Manager.loadMessages sqlite saved key=%q messages=%d totalDuration=%s", summary.Key, len(messages), time.Since(start))
 		}
-		return messages, nil
+		return messages, "", nil
 	}
 	if !useMessageIndexCache {
 		debugf("Manager.loadMessages index save skipped key=%q oversizedIndex=true", summary.Key)
-		return messages, nil
+		return messages, "", nil
 	}
 	idx, err := m.openIndex()
 	if err == nil {
@@ -1513,7 +1529,7 @@ func (m *Manager) loadMessages(ctx context.Context, summary SessionSummary, refr
 	} else {
 		debugf("Manager.loadMessages index save skipped key=%q err=%v", summary.Key, err)
 	}
-	return messages, nil
+	return messages, "", nil
 }
 
 func (m *Manager) refreshSummariesInBackground(identifier string) {

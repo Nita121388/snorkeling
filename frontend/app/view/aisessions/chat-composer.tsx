@@ -12,6 +12,17 @@ import { getWebServerEndpoint } from "@/util/endpoints";
 import { cn } from "@/util/util";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import {
+    builtinCommandsFor,
+    capabilitiesFor,
+    canChatWith,
+    isCommandAllowed,
+    modelChipInteractive,
+    showImageControl,
+    showThinkingControl,
+    startupModelOptions,
+    useChatProviderCapabilities,
+} from "./chat-capabilities";
 import { filterSlashItems, mergeSlashItems, parseSlashQuery, slashSourceLabel, type SlashItem } from "./chat-slash";
 import { GitStatusBar } from "./git-status-bar";
 import { MessageQueuePill } from "./message-queue-pill";
@@ -153,6 +164,14 @@ function ChatComposerInner({
     const [modelOptions, setModelOptions] = useState<ModelOption[]>([]);
     const [thinkingLevels, setThinkingLevels] = useState<string[]>([]);
     const [pickerQuery, setPickerQuery] = useState("");
+    // P1 capability negotiation: the provider descriptor map gates every
+    // control RPC (B3) — antigravity/codex/claude no longer receive pi-only
+    // commands, and unsupported controls never render.
+    const { providers: chatProviders, loaded: chatCapsLoaded } = useChatProviderCapabilities();
+    const caps = capabilitiesFor(chatProviders, source);
+    const cliMissing = !canChatWith(caps);
+    // Pre-session model preset (agents with --model but no runtime switch).
+    const [startupModel, setStartupModel] = useState<string | null>(null);
     // 联动：切换 agent（source）时，模型/思考深度缓存按 source 失效重拉
     useEffect(() => {
         setModelsLoadedFor(null);
@@ -179,9 +198,11 @@ function ChatComposerInner({
             clientKey: sessionId ? undefined : clientKeyRef.current,
             projectPath: projectPath ?? undefined,
             provider: provider ?? undefined,
-            model: model ?? undefined,
+            // Startup model preset wins only while the session hasn't started
+            // (passed through to the CLI --model flag by the backend).
+            model: model ?? (sessionId ? undefined : startupModel ?? undefined),
         }),
-        [source, sessionId, projectPath, provider, model]
+        [source, sessionId, projectPath, provider, model, startupModel]
     );
 
     // Paseo-style auto-grow：内容超出当前高度才撑开（只增不缩），拖拽中跳过。
@@ -246,37 +267,46 @@ function ChatComposerInner({
     );
 
     // —— 真实斜杠命令：挂载后拉取 pi 的命令注册表（extension/prompt/skill）——
+    // B3: capability-gated — get_commands / get_available_models are only
+    // fetched for agents that advertise them, and never before the provider
+    // descriptors have loaded (a pre-load fetch would hit antigravity with a
+    // pi-only RPC).
     useEffect(() => {
+        if (!chatCapsLoaded) return;
         let cancelled = false;
-        void runChatCommand(endpoint, { ...baseBody, command: { name: "get_commands" } }).then((res) => {
-            if (cancelled || !res.ok) return;
-            // 命令请求同样会带上 session_state 快照：用它兜底填充默认模型/思考级别，
-            // 让新会话在用户首次选择前就显示真实的默认值。
-            if (res.state) {
-                setAgentState(res.state as AgentStateInfo);
-            }
-            if (!Array.isArray(res.data?.commands)) return;
-            setDynamicCommands(
-                res.data.commands
-                    .filter((c: any) => typeof c?.name === "string")
-                    .map((c: any) => ({
-                        name: c.name as string,
-                        description: c.description as string | undefined,
-                        source: c.source as string | undefined,
-                    }))
-            );
-        });
-        // 模型列表预取：配合后端进程缓存（热路径毫秒级、不 spawn pi），首次点击面板即秒开。
-        void runChatCommand(endpoint, { ...baseBody, command: { name: "get_available_models" } }).then((res) => {
-            if (cancelled || !res.ok || !Array.isArray(res.data?.models)) return;
-            setModelOptions(res.data.models);
-            setModelsLoadedFor(source);
-            saveCachedModels(source, res.data.models);
-        });
+        if (isCommandAllowed(caps, "get_commands")) {
+            void runChatCommand(endpoint, { ...baseBody, command: { name: "get_commands" } }).then((res) => {
+                if (cancelled || !res.ok) return;
+                // 命令请求同样会带上 session_state 快照：用它兜底填充默认模型/思考级别，
+                // 让新会话在用户首次选择前就显示真实的默认值。
+                if (res.state) {
+                    setAgentState(res.state as AgentStateInfo);
+                }
+                if (!Array.isArray(res.data?.commands)) return;
+                setDynamicCommands(
+                    res.data.commands
+                        .filter((c: any) => typeof c?.name === "string")
+                        .map((c: any) => ({
+                            name: c.name as string,
+                            description: c.description as string | undefined,
+                            source: c.source as string | undefined,
+                        }))
+                );
+            });
+        }
+        if (isCommandAllowed(caps, "get_available_models")) {
+            // 模型列表预取：配合后端进程缓存（热路径毫秒级、不 spawn pi），首次点击面板即秒开。
+            void runChatCommand(endpoint, { ...baseBody, command: { name: "get_available_models" } }).then((res) => {
+                if (cancelled || !res.ok || !Array.isArray(res.data?.models)) return;
+                setModelOptions(res.data.models);
+                setModelsLoadedFor(source);
+                saveCachedModels(source, res.data.models);
+            });
+        }
         return () => {
             cancelled = true;
         };
-    }, [endpoint, baseBody, source]);
+    }, [endpoint, baseBody, source, chatCapsLoaded, caps]);
 
     const chatSources = useMemo(() => chatSourcesForAvailability(availableSources), [availableSources]);
     const sourceAvailable = availableSources.has(source);
@@ -290,7 +320,7 @@ function ChatComposerInner({
     const hasContent = input.trim().length > 0 || images.length > 0;
     // Streaming 状态下允许继续提交：走 steer 队列而不是杀掉在飞的 turn。
     const canSubmit =
-        sourceAvailable && hasContent && (streamStatus === "idle" || streamStatus === "error" || isRunning);
+        sourceAvailable && !cliMissing && hasContent && (streamStatus === "idle" || streamStatus === "error" || isRunning);
 
     // 联动：切模型后按新模型刷新思考深度列表（不同模型支持的级别可能不同）
     const refreshThinkingLevels = useCallback(async () => {
@@ -304,10 +334,23 @@ function ChatComposerInner({
         }
     }, [endpoint, baseBody, source]);
 
+    // 会话已开始：模型预选（--model）不可再用，只能展示。
+    const sessionStarted = sessionId !== "" || agentState?.sessionId != null;
+    const modelChipClickable = modelChipInteractive(caps, sessionStarted);
+
     const openPicker = useCallback(
         async (mode: "models" | "levels") => {
+            if (mode === "levels" && !showThinkingControl(caps)) return;
             setPanelMode(mode);
             setPickerQuery("");
+            // 静态模型预设（无动态注册表的 Agent）：直接展示，零 RPC。
+            if (mode === "models" && caps.supportsSetModel !== true) {
+                setModelOptions(
+                    startupModelOptions(caps).map((m) => ({ provider: m.provider, id: m.id, name: m.name }))
+                );
+                setModelsLoadedFor(source);
+                return;
+            }
             // 懒加载：按 source（agent）缓存；切换 agent 后失效重拉
             if (mode === "models" && modelsLoadedFor === source) return;
             if (mode === "levels" && levelsLoadedFor === source) return;
@@ -334,13 +377,15 @@ function ChatComposerInner({
                 setLevelsLoadedFor(source);
             }
         },
-        [endpoint, baseBody, source, modelsLoadedFor, levelsLoadedFor, flashNotice]
+        [endpoint, baseBody, source, modelsLoadedFor, levelsLoadedFor, flashNotice, caps]
     );
 
     // —— 面板数据：命令过滤 / 模型+思考深度合并选择器 ——
     const slashQuery = parseSlashQuery(input);
     const effectiveMode: PanelMode = panelMode ?? (slashQuery != null ? "commands" : null);
-    const allCommands = useMemo(() => mergeSlashItems(dynamicCommands), [dynamicCommands]);
+    // B3: built-ins render only what the agent supports (antigravity keeps
+    // /model, loses /think and /compact).
+    const allCommands = useMemo(() => builtinCommandsFor(caps, mergeSlashItems(dynamicCommands)), [dynamicCommands, caps]);
     type PanelRow =
         | { kind: "command"; item: SlashItem }
         | { kind: "model"; item: ModelOption }
@@ -402,7 +447,7 @@ function ChatComposerInner({
             }
         },
         [openPicker, runControl]
-    );
+    );;
 
     const applyCommandRow = useCallback(
         (row: PanelRow | undefined) => {
@@ -453,7 +498,7 @@ function ChatComposerInner({
             }
             if (row.kind === "model") {
                 const { item } = row;
-                if (item.provider && item.id) {
+                if (caps.supportsSetModel === true && item.provider && item.id) {
                     void (async () => {
                         const changed = await runControl(
                             "set_model",
@@ -462,6 +507,11 @@ function ChatComposerInner({
                         );
                         if (changed) await refreshThinkingLevels();
                     })();
+                } else if (item.id != null) {
+                    // Startup-model preset: carried to the CLI --model flag on
+                    // the next send (no runtime switch RPC for this agent).
+                    setStartupModel(item.id);
+                    flashNotice(`${t("aisessions:composer.modelPreset")}: ${item.name || item.id}`);
                 } else {
                     flashNotice("✗ Missing provider/id for this model");
                 }
@@ -469,9 +519,12 @@ function ChatComposerInner({
                 inputRef.current?.focus();
                 return;
             }
-            void runControl("set_thinking_level", { level: row.level }, `Thinking level: ${row.level}`);
-            setPanelMode(null);
-            inputRef.current?.focus();
+            if (row.kind === "level") {
+                void runControl("set_thinking_level", { level: row.level }, `Thinking level: ${row.level}`);
+                setPanelMode(null);
+                inputRef.current?.focus();
+                return;
+            }
         },
         [applyBuiltin, runControl, flashNotice, effectiveMode]
     );
@@ -540,6 +593,10 @@ function ChatComposerInner({
     const pickFiles = useCallback(
         async (fileList: FileList | null) => {
             if (fileList == null) return;
+            if (!showImageControl(caps)) {
+                flashNotice(t("aisessions:composer.imageUnsupported"));
+                return;
+            }
             const files = Array.from(fileList).filter((f) => f.type.startsWith("image/"));
             if (files.length === 0) return;
             try {
@@ -550,14 +607,28 @@ function ChatComposerInner({
                 flashNotice("✗ Failed to read image");
             }
         },
-        [flashNotice]
+        [flashNotice, caps, t]
+    );
+
+    // 粘贴图片：能力门控（不支持图片输入的 Agent 提示后丢弃，不发请求）
+    const handlePaste = useCallback(
+        (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+            const files = Array.from(e.clipboardData?.files ?? []).filter((f) => f.type.startsWith("image/"));
+            if (files.length === 0) return;
+            e.preventDefault();
+            void pickFiles(files as unknown as FileList);
+        },
+        [pickFiles]
     );
 
     const removeImage = useCallback((id: string) => {
         setImages((prev) => prev.filter((img) => img.id !== id));
     }, []);
 
-    const currentModelLabel = agentState?.model ? agentState.model.name || agentState.model.id : "";
+    const currentModelLabel =
+        agentState?.model?.name ||
+        agentState?.model?.id ||
+        (startupModel ? (startupModelOptions(caps).find((m) => m.id === startupModel)?.name ?? startupModel) : "");
     // 拿到会话状态后就显示真实级别（包括 off，与校选择列表的 off 选项一致），
     // 未拿到状态时保持[思考]占位。
     const currentThinking = agentState?.thinkingLevel?.trim() ? agentState.thinkingLevel : "";
@@ -611,6 +682,18 @@ function ChatComposerInner({
                 {notice ? (
                     <div className="pb-1 pt-0.5 text-[11px] text-secondary" role="status">
                         {notice}
+                    </div>
+                ) : null}
+                {cliMissing ? (
+                    <div
+                        className="mb-1 flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2 py-1 text-[11px] text-secondary"
+                        role="alert"
+                    >
+                        <i className="fa-sharp fa-solid fa-triangle-exclamation text-[10px] text-warning" />
+                        <span className="min-w-0 flex-1 truncate">
+                            {t("aisessions:composer.cliUnavailable")}
+                            {caps.unavailableHint ? ` · ${caps.unavailableHint}` : ""}
+                        </span>
                     </div>
                 ) : null}
                 {queuedCount > 0 ? (
@@ -860,37 +943,45 @@ function ChatComposerInner({
                             placeholder={
                                 !sourceAvailable
                                     ? t("aisessions:composer.placeholderUnsupported")
-                                    : isRunning
-                                      ? t("aisessions:composer.placeholderQueue")
-                                      : t("aisessions:composer.placeholderIdle")
+                                    : cliMissing
+                                      ? t("aisessions:composer.placeholderCliMissing")
+                                      : isRunning
+                                        ? t("aisessions:composer.placeholderQueue")
+                                        : t("aisessions:composer.placeholderIdle")
                             }
                             value={input}
+                            disabled={!sourceAvailable || cliMissing}
                             onChange={(e) => setInput(e.target.value)}
                             onKeyDown={handleKeyDown}
+                            onPaste={handlePaste}
                             rows={1}
                         />
                         {/* 卡内底部工具行：➕ 附件 · 模型▾ · 发送 */}
                         <div className="flex items-center gap-1 px-0.5 pb-0.5 pt-1">
-                            <input
-                                ref={fileInputRef}
-                                type="file"
-                                accept="image/*"
-                                multiple
-                                className="hidden"
-                                onChange={(e) => {
-                                    void pickFiles(e.target.files);
-                                    e.target.value = ""; // allow re-picking the same file
-                                }}
-                            />
-                            <button
-                                type="button"
-                                className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-secondary hover:bg-hover hover:text-primary"
-                                title={t("aisessions:composer.attachImage")}
-                                aria-label={t("aisessions:composer.attachImages")}
-                                onClick={() => fileInputRef.current?.click()}
-                            >
-                                <i className="fa-sharp fa-solid fa-plus text-[13px]" />
-                            </button>
+                            {showImageControl(caps) ? (
+                                <>
+                                    <input
+                                        ref={fileInputRef}
+                                        type="file"
+                                        accept="image/*"
+                                        multiple
+                                        className="hidden"
+                                        onChange={(e) => {
+                                            void pickFiles(e.target.files);
+                                            e.target.value = ""; // allow re-picking the same file
+                                        }}
+                                    />
+                                    <button
+                                        type="button"
+                                        className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-secondary hover:bg-hover hover:text-primary"
+                                        title={t("aisessions:composer.attachImage")}
+                                        aria-label={t("aisessions:composer.attachImages")}
+                                        onClick={() => fileInputRef.current?.click()}
+                                    >
+                                        <i className="fa-sharp fa-solid fa-plus text-[13px]" />
+                                    </button>
+                                </>
+                            ) : null}
                             <button
                                 type="button"
                                 className="flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2 text-xs text-secondary hover:bg-hover hover:text-primary"
@@ -908,9 +999,17 @@ function ChatComposerInner({
                             </button>
                             <button
                                 type="button"
-                                className="flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2 text-xs text-secondary hover:bg-hover hover:text-primary"
-                                title={t("aisessions:composer.switchModel")}
+                                className={cn(
+                                    "flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2 text-xs",
+                                    modelChipClickable ? "cursor-pointer text-secondary hover:bg-hover hover:text-primary" : "cursor-default text-secondary/70"
+                                )}
+                                title={
+                                    modelChipClickable
+                                        ? t("aisessions:composer.switchModel")
+                                        : t("aisessions:composer.modelLockedHint")
+                                }
                                 onClick={() => {
+                                    if (!modelChipClickable) return;
                                     if (panelMode === "models") {
                                         setPanelMode(null);
                                     } else {
@@ -918,42 +1017,47 @@ function ChatComposerInner({
                                     }
                                 }}
                             >
+                                <i className="fa-sharp fa-solid fa-microchip text-[11px]" />
                                 <span className="max-w-40 truncate">
                                     {currentModelLabel || t("aisessions:composer.selectModel")}
                                 </span>
-                                <i
-                                    className={cn(
-                                        "fa-sharp fa-solid fa-chevron-down text-[9px] transition-transform",
-                                        panelMode === "models" && "rotate-180"
-                                    )}
-                                />
+                                {modelChipClickable ? (
+                                    <i
+                                        className={cn(
+                                            "fa-sharp fa-solid fa-chevron-down text-[9px] transition-transform",
+                                            panelMode === "models" && "rotate-180"
+                                        )}
+                                    />
+                                ) : null}
                             </button>
-                            <button
-                                type="button"
-                                className={cn(
-                                    "flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2 text-xs hover:bg-hover",
-                                    currentThinking && currentThinking !== "off"
-                                        ? "text-accent"
-                                        : "text-secondary hover:text-primary"
-                                )}
-                                title={t("aisessions:composer.thinkingLevel")}
-                                onClick={() => {
-                                    if (panelMode === "levels") {
-                                        setPanelMode(null);
-                                    } else {
-                                        void openPicker("levels");
-                                    }
-                                }}
-                            >
-                                <i className="fa-sharp fa-solid fa-brain text-[11px]" />
-                                <span>{currentThinking || t("aisessions:composer.thinking")}</span>
-                                <i
+                            {showThinkingControl(caps) ? (
+                                <button
+                                    type="button"
                                     className={cn(
-                                        "fa-sharp fa-solid fa-chevron-down text-[9px] transition-transform",
-                                        panelMode === "levels" && "rotate-180"
+                                        "flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2 text-xs hover:bg-hover",
+                                        currentThinking && currentThinking !== "off"
+                                            ? "text-accent"
+                                            : "text-secondary hover:text-primary"
                                     )}
-                                />
-                            </button>
+                                    title={t("aisessions:composer.thinkingLevel")}
+                                    onClick={() => {
+                                        if (panelMode === "levels") {
+                                            setPanelMode(null);
+                                        } else {
+                                            void openPicker("levels");
+                                        }
+                                    }}
+                                >
+                                    <i className="fa-sharp fa-solid fa-brain text-[11px]" />
+                                    <span>{currentThinking || t("aisessions:composer.thinking")}</span>
+                                    <i
+                                        className={cn(
+                                            "fa-sharp fa-solid fa-chevron-down text-[9px] transition-transform",
+                                            panelMode === "levels" && "rotate-180"
+                                        )}
+                                    />
+                                </button>
+                            ) : null}
                             {isRunning ? (
                                 <>
                                     <button

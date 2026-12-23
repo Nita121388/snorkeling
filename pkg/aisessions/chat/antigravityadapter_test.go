@@ -148,3 +148,106 @@ func TestAntigravityProviderRegistered(t *testing.T) {
 	}
 	_ = context.Background()
 }
+
+// TestAntigravityThinkingSteps (P1 §2.3.2): thought/thinking/planner_thought
+// steps must stream ThinkingDelta — not surface as fake tool calls.
+func TestAntigravityThinkingSteps(t *testing.T) {
+	h := newAgyHarness(t)
+	h.agentWrite(t, map[string]any{"event": "step_update", "step_update": map[string]any{
+		"step_index": 3, "state": "ACTIVE", "step_type": "thought", "text_delta": "considering options",
+	}})
+	evt, _ := h.nextEvent(t, ThinkingDelta, 5*time.Second)
+	if evt.Text != "considering options" {
+		t.Fatalf("thought delta = %q", evt.Text)
+	}
+	for _, stepType := range []string{"thinking", "planner_thought"} {
+		h.agentWrite(t, map[string]any{"event": "step_update", "step_update": map[string]any{
+			"step_index": 4, "state": "ACTIVE", "step_type": stepType, "text_delta": "planning",
+		}})
+		evt, _ = h.nextEvent(t, ThinkingDelta, 5*time.Second)
+		if evt.Text != "planning" {
+			t.Fatalf("%s delta = %q", stepType, evt.Text)
+		}
+	}
+}
+
+// TestAntigravityToolLifecycle pins the P1 tool mapping: ACTIVE start carries
+// an argument preview, RUNNING emits an update with incremental output, DONE
+// ends completed and ERROR ends failed.
+func TestAntigravityToolLifecycle(t *testing.T) {
+	h := newAgyHarness(t)
+	h.agentWrite(t, map[string]any{"event": "step_update", "step_update": map[string]any{
+		"step_index": 5, "state": "ACTIVE", "step_type": "run_command", "command": "go build ./...",
+	}})
+	start, _ := h.nextEvent(t, ToolCallStart, 5*time.Second)
+	if start.ToolName != "run_command" || !strings.Contains(start.Detail, "go build ./...") {
+		t.Fatalf("tool start wrong: %+v", start)
+	}
+	h.agentWrite(t, map[string]any{"event": "step_update", "step_update": map[string]any{
+		"step_index": 5, "state": "RUNNING", "step_type": "run_command", "text_delta": "compiled 42 files",
+	}})
+	upd, _ := h.nextEvent(t, ToolCallUpdate, 5*time.Second)
+	if upd.ToolCallID != start.ToolCallID || !strings.Contains(upd.Detail, "compiled 42 files") {
+		t.Fatalf("tool update wrong: %+v", upd)
+	}
+	h.agentWrite(t, map[string]any{"event": "step_update", "step_update": map[string]any{
+		"step_index": 5, "state": "DONE", "step_type": "run_command", "text_delta": "ok",
+	}})
+	end, _ := h.nextEvent(t, ToolCallEnd, 5*time.Second)
+	if end.ToolStatus != "completed" {
+		t.Fatalf("DONE tool status = %q, want completed", end.ToolStatus)
+	}
+	h.agentWrite(t, map[string]any{"event": "step_update", "step_update": map[string]any{
+		"step_index": 6, "state": "ERROR", "step_type": "edit_file", "path": "/x/y.go",
+	}})
+	endErr, _ := h.nextEvent(t, ToolCallEnd, 5*time.Second)
+	if endErr.ToolStatus != "failed" {
+		t.Fatalf("ERROR tool status = %q, want failed", endErr.ToolStatus)
+	}
+}
+
+// TestAntigravityInitCarriesSessionID: the init frame must emit thread_started
+// with the conversation id so the SSE handler can promote mid-turn (B1).
+func TestAntigravityInitCarriesSessionID(t *testing.T) {
+	h := newAgyHarness(t)
+	h.agentWrite(t, map[string]any{"event": "init", "conversation_id": "conv-77"})
+	evt, _ := h.nextEvent(t, ThreadStart, 5*time.Second)
+	if evt.SessionID != "conv-77" {
+		t.Fatalf("thread_started sessionId = %q, want conv-77", evt.SessionID)
+	}
+}
+
+// TestAntigravityCapabilitiesMatrix pins the P1 capability bits the GUI
+// relies on (§2.2): startup model + resume yes; slash commands, images,
+// steering, set-thinking no; local-mirror persistence with static models.
+func TestAntigravityCapabilitiesMatrix(t *testing.T) {
+	caps := NewAntigravityAdapter().Capabilities()
+	if !caps.SupportsStartupModel || !caps.SupportsResume || !caps.SupportsStreaming || !caps.SupportsAbort {
+		t.Fatalf("streaming/startup/resume must be on: %+v", caps)
+	}
+	if caps.SupportsSlashCommands || caps.SupportsSetModel || caps.SupportsSetThinking || caps.SupportsImages || caps.SupportsSteer || caps.SupportsAskUser {
+		t.Fatalf("unsupported controls must be off: %+v", caps)
+	}
+	if caps.PersistedTranscriptMode != "local-mirror" {
+		t.Fatalf("persistedTranscriptMode = %q, want local-mirror", caps.PersistedTranscriptMode)
+	}
+	if caps.CLIBinary != "agy" {
+		t.Fatalf("cliBinary = %q, want agy", caps.CLIBinary)
+	}
+	if len(caps.StaticModels) == 0 {
+		t.Fatal("staticModels must list the preset model choices")
+	}
+	if caps.UnavailableHint == "" {
+		t.Fatal("unavailableHint must guide the user to install agy")
+	}
+	// The capability gate must reject the control RPCs the GUI is told not to
+	// send (get_commands / get_available_models / set_thinking_level).
+	for _, cmd := range []string{"get_commands", "get_available_models", "set_model", "get_available_thinking_levels", "set_thinking_level", "compact"} {
+		if CommandSupported(caps, cmd) {
+			t.Fatalf("CommandSupported(%q) must be false for antigravity", cmd)
+		}
+	}
+	if !CommandSupported(caps, "get_state") {
+		t.Fatal("get_state is always supported")
+	}
+}

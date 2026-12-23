@@ -130,10 +130,25 @@ func AISessionsChatStreamHandler(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
+	caps := provider.Capabilities()
 
 	sseHandler := sse.MakeSSEHandlerCh(w, r.Context())
 	defer sseHandler.Close()
 	if err := sseHandler.SetupSSE(); err != nil {
+		return
+	}
+
+	// Capability gate (design §2.6): a control command the provider does not
+	// support gets a structured `unsupported: true` result instead of a hard
+	// error, and never spawns a subprocess. The frontend normally hides these
+	// controls already; this keeps stray callers honest.
+	if req.Command != nil && !chat.CommandSupported(caps, req.Command.Name) {
+		_ = sseHandler.WriteJsonData(map[string]any{
+			"type":        "command_result",
+			"command":     req.Command.Name,
+			"unsupported": true,
+			"error":       fmt.Sprintf("%s does not support %q", req.Source, req.Command.Name),
+		})
 		return
 	}
 
@@ -176,16 +191,28 @@ func AISessionsChatStreamHandler(w http.ResponseWriter, r *http.Request) {
 		svrDebugf("chat session spawned: source=%q session=%q key=%q", req.Source, req.SessionID, sessionKey)
 	}
 
+	// local-mirror transcript writer (design §2.3.3): sources with opaque
+	// stores (antigravity) persist the GUI conversation through the
+	// snorkeling-owned JSONL mirror instead of the agent's database.
+	var mirror *chat.LocalTranscriptMirror
+	if caps.PersistedTranscriptMode == "local-mirror" {
+		mirror = chat.NewLocalTranscriptMirror(req.Source, req.SessionID)
+	}
+
 	// Emit a session snapshot so the frontend can prime the header without
 	// waiting for the first turn.
 	var state *chat.SessionStateInfo
 	if st, err := session.GetState(r.Context()); err == nil {
 		state = st
 		_ = sseHandler.WriteJsonData(map[string]any{"type": "session_state", "state": st})
-		// If pi assigned a real session ID, promote the session from its transient key
-		// so subsequent requests with the real ID can find it.
+		// If the agent assigned a real session ID up front (pi), promote the
+		// session from its transient key so subsequent requests with the real
+		// ID can find it.
 		if st.SessionID != "" && req.SessionID == "" {
 			chatManager.PromoteSession(req.Source, sessionKey, st.SessionID, session)
+			if mirror != nil {
+				mirror.ObserveSessionID(st.SessionID)
+			}
 		}
 	}
 	registerLiveChatSession(req, state, projectPath)
@@ -217,6 +244,29 @@ func AISessionsChatStreamHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Mirror writer subscribes BEFORE the SSE subscriber: publish() notifies in
+	// subscription order, so the assistant record is guaranteed on disk before
+	// the turn_done channel closes and TurnPersisted{Persisted: true} is sent.
+	// The subscription self-releases after the terminal turn event (and on
+	// handler exit), so detach-on-disconnect turns still get their final
+	// record.
+	if mirror != nil {
+		var unsubMirror func()
+		unsubMirror = session.OnEvent(func(evt chat.ChatEvent) {
+			mirror.ObserveEvent(evt)
+			if evt.Type == chat.TurnEnd || evt.Type == chat.TurnFailed {
+				if unsubMirror != nil {
+					unsubMirror()
+				}
+			}
+		})
+		defer func() {
+			if unsubMirror != nil {
+				unsubMirror()
+			}
+		}()
+	}
+
 	// Wire mapped ChatEvents to the SSE stream.
 	turnDone := make(chan struct{})
 	var endType chat.ChatEventType
@@ -229,6 +279,19 @@ func AISessionsChatStreamHandler(w http.ResponseWriter, r *http.Request) {
 				close(turnDone)
 			}
 		}
+		// B1: adapters that learn the agent session id mid-turn (agy init,
+		// codex thread.started, claude system init) promote the chat session
+		// to its real key immediately, so the very next request (or a
+		// reconnecting view) resolves to the same subprocess.
+		if evt.Type == chat.ThreadStart && evt.SessionID != "" && evt.SessionID != req.SessionID {
+			if req.SessionID == "" {
+				chatManager.PromoteSession(req.Source, sessionKey, evt.SessionID, session)
+			}
+			if mirror != nil {
+				mirror.ObserveSessionID(evt.SessionID)
+			}
+			registerLiveChatSession(req, &chat.SessionStateInfo{SessionID: evt.SessionID}, projectPath)
+		}
 		_ = sseHandler.WriteJsonData(evt)
 	})
 	defer unsub()
@@ -236,6 +299,13 @@ func AISessionsChatStreamHandler(w http.ResponseWriter, r *http.Request) {
 	promptOpts := chat.PromptOptions{Message: req.Message, StreamingBehavior: req.StreamingBehavior}
 	for _, img := range req.Images {
 		promptOpts.Images = append(promptOpts.Images, chat.ImageContent{Type: "image", Data: img.Data, MimeType: img.MimeType})
+	}
+	if mirror != nil && req.Message != "" {
+		mirror.RecordUserPrompt("", req.Message)
+	}
+	recordsBefore := 0
+	if mirror != nil {
+		recordsBefore = mirror.Records()
 	}
 	if err := session.PromptWithOptions(r.Context(), promptOpts); err != nil {
 		_ = sseHandler.WriteError(fmt.Sprintf("prompt rejected: %v", err))
@@ -248,14 +318,33 @@ func AISessionsChatStreamHandler(w http.ResponseWriter, r *http.Request) {
 		// handing control back to the GUI, then emit a terminal turn_persisted
 		// event so the frontend can swap the streaming view for the persisted
 		// one without polling. Failures skip the wait (file state uncertain).
+		// Local-mirror sessions (antigravity) have no readable agent file to
+		// wait for — their "persisted" is the mirror record itself.
 		if endType == chat.TurnEnd {
-			persistCtx, cancel := context.WithTimeout(context.Background(), chat.DefaultPersistTimeout)
-			persisted := session.WaitPersisted(persistCtx, chat.DefaultPersistTimeout)
-			cancel()
-			_ = sseHandler.WriteJsonData(chat.ChatEvent{Type: chat.TurnPersisted, Persisted: persisted})
+			var persisted bool
+			if mirror != nil {
+				persisted = mirror.Records() > recordsBefore
+			} else {
+				persistCtx, cancel := context.WithTimeout(context.Background(), chat.DefaultPersistTimeout)
+				persisted = session.WaitPersisted(persistCtx, chat.DefaultPersistTimeout)
+				cancel()
+			}
 			if st, err := session.GetState(context.Background()); err == nil {
+				// B1: agents that only reveal their session id during the first
+				// turn (Antigravity, Codex) must still be promoted after it — the
+				// pre-P1 handler refreshed the state for the frontend but never
+				// re-keyed the chat manager, so the second round spawned a new
+				// subprocess and lost the conversation thread.
+				if st.SessionID != "" && req.SessionID == "" {
+					chatManager.PromoteSession(req.Source, sessionKey, st.SessionID, session)
+					registerLiveChatSession(req, st, projectPath)
+				}
+				if mirror != nil {
+					mirror.ObserveSessionID(st.SessionID)
+				}
 				_ = sseHandler.WriteJsonData(map[string]any{"type": "session_state", "state": st})
 			}
+			_ = sseHandler.WriteJsonData(chat.ChatEvent{Type: chat.TurnPersisted, Persisted: persisted})
 		}
 	case <-r.Context().Done():
 		// Client vanished mid-turn. Default: stop the agent so it doesn't

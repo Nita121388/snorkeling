@@ -211,7 +211,7 @@ func (m *Manager) resolveReadScope(ctx context.Context, identifier string, refre
 	if err != nil || scope.fresh || !refresh {
 		return scope, err
 	}
-	if _, err := m.loadMessages(ctx, scope.summary, true); err != nil {
+	if _, _, err := m.loadMessages(ctx, scope.summary, true); err != nil {
 		debugf("Manager.resolveReadScope reindex error key=%q err=%v", scope.summary.Key, err)
 		return scope, nil
 	}
