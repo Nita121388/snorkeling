@@ -1,4 +1,16 @@
-# HANDOFF — 接手必读（2026-12-21 更新）
+# HANDOFF — 接手必读（2026-12-24 更新）
+
+## 2026-12-24：多 Agent GUI 对话 Pack P2 落地（Codex 全量 NDJSON 加固 + 跨平台进程树中止 + OpenCode 适配器 + Claude 图片透传 + agentrun `turn_idle` 修复）
+
+> **本包为 `design/plans/agent-plugins-hooks-multichat-2026-12-21.md` §5 Pack P2（下一棒：P3 `pkg/agenthook` 引擎拆解 + Diff/卸载/实时探针）。** commit `a625d3c5e` 已推 `origin/main`。
+> **prockill**：`pkg/aisessions/chat/prockill_unix.go`（Setpgid + SIGTERM→2s 宽限→SIGKILL + Getpgid 守卫）+ `prockill_windows.go`（Job Object kill-on-close 优先 + `taskkill /PID /T /F` 兜底）+ `prockill_test.go`（真子进程树双路径全灭）；codex/opencode spawn 均接线替换裸 `Process.Kill()`，Stop 不留孤儿 `node`/`powershell`。
+> **Codex NDJSON 全表**：`item.started/updated/completed` 全覆盖——`reasoning`→ThinkingDelta（summary 数组拼接 + 增量 diff）、`agent_message`→AssistantDelta（增量 diff 防全文重复）、`command_execution`→ToolCallStart/Update/End（ToolName `bash`，Detail=command+输出尾部截断 1500）、`file_change`→`file_change`（changes[].path）、`mcp_tool_call`→`server/tool`；`turn.completed` usage 补 `cached_input_tokens`；`turn.failed`/顶层 `error`/EOF 合成失败均带 stderr 尾 4KiB 摘要。
+> **OpenCode 适配器**（新建 `opencodeadapter.go` + 测试）：`opencode run --format json [--session <id>] [--model <provider/model>] <prompt>` per-turn 桥（与 codexBridge 同构），session/text/tool_use/step_finish 四类事件映射 + sessionid 透出（对齐 B1 `PromoteSession` 链路）；`Capabilities` 如实声明（startupModel+resume；images/thinking false）；`registry.go` 注册 `SourceOpencode`。
+> **Claude 图片透传**：可选扩展接口 `imageSupportingDialect`（`streamJsonDialect` 形状未改，agy 方言零改动）；`pumpCommands` 解码 images → claude 方言编码 stream-json content blocks（base64 image source）；非图片方言带图 prompt 明确拒绝不静默丢图。
+> **agentrun `turn_idle` vs `run_idle`（B5）**：`RunSnapshot`/`AgentRunSnapshot` 增 `AgentActive bool`（`agentActive`，session 存活即 true，仅 run/session 关闭清零）——TurnEnd 瞬态 idle 时外部主控不再误判整任务结束而误杀仍在干活的 Worker；StateIdle 转移表未动；gotypes.d.ts 机械重出（+2 行）。
+> **验证（主链路亲测复核）**：`go test ./pkg/aisessions/chat/... ./pkg/agentrun/...` ok（41.461s / 5.258s，vet 0）；`GOOS=linux GOARCH=amd64` 与 `GOOS=darwin GOARCH=arm64` go build 均 exit 0；`go build ./...` exit 0；`go test ./pkg/wshrpc/wshserver/ ./pkg/service/aisessionsservice/` ok（26.057s / 11.918s）；tsc 62=62 基线；新增 20 测试函数 104 断言（含 `TestAgentRunIgnoresTransientTurnIdle`、Codex 四类事件 fixture、OpenCode fixture ×6、prockill 真子进程树 ×3）；detect-changes 12 files/36 symbols/medium、无 HIGH/CRITICAL。affix 红证：改前 `TestCodex*` 8 FAIL + `AgentActive` 编译失败，均转绿。
+> **白名单补签（最小增量）**：`pkg/aisessions/chat/provider.go`（SourceOpencode 常量）、`pkg/agentrun/types.go`（AgentActive 字段宿主）、`pkg/wshrpc/wshrpctypes.go` + `wshserver/agentrun.go`（wire 透传）、`frontend/types/gotypes.d.ts`（generatets 机械重出 +2 行）。
+> **已知边界/下轮线索**：① 真实 opencode CLI 事件采样核对未做（本轮按四类事件离线 fake 测试；输出 `reasoning`/`message-part` 等帧走静默容忍）；② Codex `--config model_reasoning_effort`（thinking）与 `--image` 接线未做（能力位保持 false 如实声明，P1 原则）；③ opencode/codex 桥为同构复制未抽公共 `turnCmdBridge`（避免重构已绿 codex 桥）；④ claude/antigravity 的 streamCmd 会话进程树中止未接线（白名单外，可随 P3/P5 评估）。
 
 ## 2026-12-23：多 Agent GUI 对话 Pack P1 落地（能力协商 + B1 PromoteSession 根因修复 + Antigravity GUI 对话闭环 & LocalTranscriptMirror）
 

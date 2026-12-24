@@ -857,3 +857,13 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **验证数字**：契约 5/5；消费面全绿；tsc 62=62。
 - **commit**：见 git log。
 - **下轮线索**：发版 vs w3-2 / F-1209 部分销账 / 主题适配观察。
+
+## 第 69 轮 · 2026-12-24（上午）
+
+- **选中项**：多 Agent GUI 对话 Pack P2（`design/plans/agent-plugins-hooks-multichat-2026-12-21.md` §5，HANDOFF 2026-12-23 明确排定的下一棒）——Codex 全量 NDJSON 映射加固 + 跨平台进程树中止 + OpenCode 适配器 + Claude 图片透传 + agentrun `turn_idle` 误判修复（B4/B5）。执行模式：async worker 实现（OpenCode Go 网关 403 订阅暂停后按章程回退默认模型重派）→ 主链路独立复核 → 提交推送。
+- **类型**：非前端普通 bug/feature 且有机器判据 → 直接修（含既有计划书精确规格与白名单）。
+- **改动文件**（17 文件 +1977/−35）：`pkg/aisessions/chat/prockill_{unix,windows}.go`+test（新）、`opencodeadapter.go`+test（新）、`codexadapter.go`+test、`claudeadapter.go`+test、`provider.go`（SourceOpencode 常量）、`registry.go`、`pkg/agentrun/manager.go`+manager_test.go（新）+`types.go`（AgentActive）、`pkg/wshrpc/wshrpctypes.go`+`wshserver/agentrun.go`（wire 透传）、`frontend/types/gotypes.d.ts`（机械重出 +2 行）。
+- **验证数字（主链路亲测）**：`go test ./pkg/aisessions/chat/... ./pkg/agentrun/...` ok（41.461s/5.258s，vet 0）；`GOOS=linux GOARCH=amd64` 与 `GOOS=darwin GOARCH=arm64` go build 均 exit 0；`go build ./...` exit 0；`go test ./pkg/wshrpc/wshserver/ ./pkg/service/aisessionsservice/` ok（26.057s/11.918s）；tsc 62=62 基线；新增 20 测试函数 104 断言（含 `TestAgentRunIgnoresTransientTurnIdle`、Codex reasoning/command_execution/file_change/mcp_tool_call 四类 fixture、OpenCode fixture ×6、prockill 真子进程树 ×3）；detect-changes 12 files/36 symbols/medium 无 HIGH/CRITICAL；impact：codexTranslateEvent LOW / snapshotLocked MEDIUM（additive 全回归背书）/ streamJsonDialect MEDIUM（接口形状未改，images 走可选扩展接口）。红证：改前 `TestCodex*` 8 FAIL + `AgentActive` 编译失败（tmp/p2-red-*.txt），均转绿。
+- **白名单补签（最小增量，任务书预案内）**：provider.go SourceOpencode 常量、agentrun/types.go 字段宿主、wshrpctypes+wshserver/agentrun wire 透传、gotypes.d.ts 机械重出。
+- **commit**：`a625d3c5e` 已推 `origin/main`。
+- **下轮线索**：① 真实 opencode CLI 事件采样核对（四类事件外帧走静默容忍）；② Codex `--config model_reasoning_effort`/`--image` 接线（能力位暂 false）；③ opencode/codex 桥同构复制未抽公共 turnCmdBridge；④ claude/antigravity streamCmd 会话进程树中止接线（P3/P5 评估）；⑤ 下一棒主计划：Pack P3 `pkg/agenthook` 引擎拆解。
