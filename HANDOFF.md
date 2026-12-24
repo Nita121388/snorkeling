@@ -1,5 +1,15 @@
 # HANDOFF — 接手必读（2026-12-24 更新）
 
+## 2026-12-24（下午）：多 Agent Pack P3 落地（`pkg/agenthook` 引擎拆解 + footprint/diff/备份卸载/遥测环/探针 RPC & CLI）
+
+> **本包为 `design/plans/agent-plugins-hooks-multichat-2026-12-21.md` §5 Pack P3（下一棒：P4 设置「插件与 Hook 中心」大标签页 + 工作流钩子 UI）。** commit `95ef81282` 已推 `origin/main`。
+> **拆解**：`pkg/agentstatus/hookinstall.go`（2053 行巨石）→ `pkg/agenthook/{types,script,engine,diff,patcher_json,patcher_toml,backup,telemetry,ping}.go` + `descriptors/{descriptors,codex,claude,opencode,pi,antigravity}.go`（约 5100 行）；`hookinstall.go` 变薄 Facade（保留全部公开符号 + 内部测试符号），既有调用方与 1091 行测试零回归。
+> **新能力**：`Footprint`（每家受管文件足迹：kind/存在/已装/版本/受管条目/备份）、`Diff`（纯内存 unified diff，--action install|uninstall，绝不触盘）、`InstallWithBackup`（先 `<WaveDataDir>/hook-backups/<provider>/<ts>-<file>` 时间戳备份）、`Uninstall`（精准摘除受管段保留用户自有 hook / `--restore-backup` 还原）、`TelemetryRing`（200 条并发安全环绕，`agentstatus.Report` 入口写入）、`PingProvider`（真子进程探针 5s 超时，注入 `SNORKELING_HOOK_PROBE=1`，不污染 Block 状态）。
+> **RPC/CLI 对称面**：`HookFootprintCommand`/`HookDiffCommand`/`HookInstallCommand`（扩展）/`HookUninstallCommand`/`HookEventsCommand`/`HookPingCommand`；`wsh hook status|diff|install|uninstall|logs|ping`；agentscope 登记（读=observe，写=destructive 且 handler 内 Confirm 必填 + CLI `--yes`）；agentguide 补 6 条 hook 命令 + agentskill commands.md 随 generatego 重出。
+> **验证（主链路亲测，worker 崩溃后接手补测）**：`go test ./pkg/agenthook/...` **ok 4.041s（20 PASS）**；`go test ./pkg/agentstatus/...` **ok 8.198s（70 PASS 零回归）**；`go test ./cmd/wsh/cmd/`（含新 `wshcmd-hook_test.go` 11 例）、`wshserver`（含新 `hookcenter_test.go` 6 例）、`agentscope`/`agentguide`/`agentskill` 全绿；`go vet` 0 行；`go build -p 1 ./cmd/...` exit 0；`go build -tags wshremote` exit 0；tsc **62=62**；impact 全 LOW（InstallHooks/CheckHooks/Install{Codex,Claude,OpenCode,Pi,Antigravity}Hooks impactedCount 1–3）。`wsh hook --help` / `wsh hook diff --help` 二进制冒烟通过。红证：roundtrip/diff 初次实现中 TOML diff panic（已修）。
+> **白名单补签（最小增量）**：`cmd/generatego/main-generatego.go`（+agenthook import 供 generatego 生成 wshclientapi）、`pkg/wshrpc/wshclient/wshclient.go`（generatego 机械重出）、`pkg/agentskill/.../commands.md`（generatego 机械重出）、`frontend/app/store/wshclientapi.ts` + `frontend/types/gotypes.d.ts`（generatets 机械重出）、新增测试 `cmd/wsh/cmd/wshcmd-hook_test.go` + `pkg/wshrpc/wshserver/hookcenter_test.go`（主链路补）。
+> **已知边界/下轮线索**：① 设计书表列 "Admin" 在 agentscope 最强档是 `Destructive`（已按最强档登记，含 Confirm 双闸门）；② `frontend` 侧尚未消费 hook RPC（P4 设置页 UI）；③ telemetry 为进程内环（重启清零，设计如此）；④ `descriptors/pi.go` 有一处既有注释不 gofmt（保持原样避免噪音）；⑤ worker 因 API 网关 403 在收尾前崩溃，主链路接手补了 CLI/handler 测试并全量复验。
+
 ## 2026-12-24：多 Agent GUI 对话 Pack P2 落地（Codex 全量 NDJSON 加固 + 跨平台进程树中止 + OpenCode 适配器 + Claude 图片透传 + agentrun `turn_idle` 修复）
 
 > **本包为 `design/plans/agent-plugins-hooks-multichat-2026-12-21.md` §5 Pack P2（下一棒：P3 `pkg/agenthook` 引擎拆解 + Diff/卸载/实时探针）。** commit `a625d3c5e` 已推 `origin/main`。

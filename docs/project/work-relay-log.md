@@ -867,3 +867,13 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **白名单补签（最小增量，任务书预案内）**：provider.go SourceOpencode 常量、agentrun/types.go 字段宿主、wshrpctypes+wshserver/agentrun wire 透传、gotypes.d.ts 机械重出。
 - **commit**：`a625d3c5e` 已推 `origin/main`。
 - **下轮线索**：① 真实 opencode CLI 事件采样核对（四类事件外帧走静默容忍）；② Codex `--config model_reasoning_effort`/`--image` 接线（能力位暂 false）；③ opencode/codex 桥同构复制未抽公共 turnCmdBridge；④ claude/antigravity streamCmd 会话进程树中止接线（P3/P5 评估）；⑤ 下一棒主计划：Pack P3 `pkg/agenthook` 引擎拆解。
+
+## 第 70 轮 · 2026-12-24（下午）
+
+- **选中项**：多 Agent Pack P3（`design/plans/agent-plugins-hooks-multichat-2026-12-21.md` §5 排定）——2053 行 `pkg/agentstatus/hookinstall.go` 拆解为 `pkg/agenthook` 引擎 + footprint/diff/备份卸载/遥测环/探针 RPC & CLI。执行模式：async worker 实现（API 网关 403 在收尾前崩溃，改动完整留树）→ 主链路接手补 CLI/handler 测试 + 全量复核 → 提交推送。
+- **类型**：非前端（后端拆解 + 新能力 + CLI/RPC）有机器判据 → 直接修。
+- **改动文件**：新增 `pkg/agenthook/**`（9 文件 + descriptors 5 家，约 5100 行）、`pkg/wshrpc/wshserver/hookcenter.go`+test、`cmd/wsh/cmd/wshcmd-hook.go`+test；修改 `pkg/agentstatus/hookinstall.go`（2053→约 100 行 Facade）+`agentstatus.go`（Report 写 telemetry）、`pkg/wshrpc/wshrpctypes.go`（+60）、`pkg/wshrpc/wshclient/wshclient.go`（generatego）、`pkg/agentscope/scope{, _test}.go`、`pkg/agentguide/agentguide.go`、`pkg/agentskill/.../commands.md`、`cmd/generatego/main-generatego.go`、`frontend/app/store/wshclientapi.ts`、`frontend/types/gotypes.d.ts`（机械重出）。
+- **验证数字（主链路亲测）**：`go test ./pkg/agenthook/...` ok **4.041s / 20 PASS**；`go test ./pkg/agentstatus/...` ok **8.198s / 70 PASS 零回归**；`cmd/wsh/cmd` ok（含 11 例 hook CLI）；`wshserver` ok（含 6 例 hookcenter）；`agentscope` 0.205s / `agentguide` 5.159s / `agentskill` 2.866s 全绿；`go vet` 7 包 0 行；`go build -p 1 ./cmd/...` exit 0；`go build -tags wshremote` exit 0；tsc **62=62**；impact 全 LOW；`wsh hook --help` 冒烟通过。roundtrip 测试覆盖 5 家 Install→Diff(empty)→Uninstall(restore)→host config byte-equal。
+- **白名单补签**：generatego import + wshclient 机械重出、agentskill commands.md 机械重出、gotypes/wshclientapi 机械重出、主链路补两个测试文件。
+- **commit**：`95ef81282` 已推 `origin/main`。
+- **下轮线索**：① Pack P4 设置「插件与 Hook 中心」大标签页（消费本轮 hook RPC）；② 前端尚无 hook 消费面（gotypes 已就绪）；③ 真实机器跑 `wsh hook status/diff` 真机验收留 nita（G7）；④ Pack P5/P6 仍待排。
