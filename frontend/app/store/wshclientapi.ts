@@ -822,6 +822,42 @@ export class RpcApiType {
         return client.wshRpcCall("herochatsend", data, opts);
     }
 
+    // command "hookdiff" [call]
+    HookDiffCommand(client: WshClient, data: HookDiffRequest, opts?: RpcOpts): Promise<HookDiffResult[]> {
+        if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "hookdiff", data, opts);
+        return client.wshRpcCall("hookdiff", data, opts);
+    }
+
+    // command "hookevents" [call]
+    HookEventsCommand(client: WshClient, data: HookEventsRequest, opts?: RpcOpts): Promise<HookEventsResult> {
+        if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "hookevents", data, opts);
+        return client.wshRpcCall("hookevents", data, opts);
+    }
+
+    // command "hookfootprint" [call]
+    HookFootprintCommand(client: WshClient, data: HookFootprintRequest, opts?: RpcOpts): Promise<HookFootprintResult> {
+        if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "hookfootprint", data, opts);
+        return client.wshRpcCall("hookfootprint", data, opts);
+    }
+
+    // command "hookinstall" [call]
+    HookInstallCommand(client: WshClient, data: HookInstallRequest, opts?: RpcOpts): Promise<HookInstallResult[]> {
+        if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "hookinstall", data, opts);
+        return client.wshRpcCall("hookinstall", data, opts);
+    }
+
+    // command "hookping" [call]
+    HookPingCommand(client: WshClient, data: HookPingRequest, opts?: RpcOpts): Promise<HookPingResult> {
+        if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "hookping", data, opts);
+        return client.wshRpcCall("hookping", data, opts);
+    }
+
+    // command "hookuninstall" [call]
+    HookUninstallCommand(client: WshClient, data: HookUninstallRequest, opts?: RpcOpts): Promise<HookUninstallResult[]> {
+        if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "hookuninstall", data, opts);
+        return client.wshRpcCall("hookuninstall", data, opts);
+    }
+
     // command "hubact" [call]
     HubActCommand(client: WshClient, data: HubApplyRequest, opts?: RpcOpts): Promise<HubApplyResult> {
         if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "hubact", data, opts);

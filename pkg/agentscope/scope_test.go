@@ -79,6 +79,11 @@ func surfaceCommands() map[string]string {
 		"herochatget":                 Observe,
 		"agentrunwait":                Observe,
 		"getmeta":                     Observe,
+		// managed-hook center (Pack P3): reads are observe, writes are destructive
+		"hookfootprint": Observe,
+		"hookdiff":      Observe,
+		"hookevents":    Observe,
+		"hookping":      Observe,
 
 		// navigate: change what is on screen
 		"blockopen":   Navigate,
@@ -108,6 +113,10 @@ func surfaceCommands() map[string]string {
 		"agentresume":      Launch,
 		"scheduledtaskrun": Launch,
 		"herochatsend":     Launch,
+
+		// destructive: host agent config writes (design §3.3.2 "Admin")
+		"hookinstall":   Destructive,
+		"hookuninstall": Destructive,
 	}
 }
 

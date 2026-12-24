@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/wavetermdev/waveterm/pkg/agentcatalog"
 	"github.com/wavetermdev/waveterm/pkg/agentdispatch"
+	"github.com/wavetermdev/waveterm/pkg/agenthook"
 	"github.com/wavetermdev/waveterm/pkg/agentstatus"
 	"github.com/wavetermdev/waveterm/pkg/aiusechat/uctypes"
 	"github.com/wavetermdev/waveterm/pkg/baseds"
@@ -159,6 +160,14 @@ type WshRpcInterface interface {
 	TabListCommand(ctx context.Context, data TabListRequest) (*TabListResult, error)
 	TabCreateCommand(ctx context.Context, data TabCreateRequest) (*TabCreateResult, error)
 	TabActivateCommand(ctx context.Context, data TabActivateRequest) (*TabActivateResult, error)
+	// managed-hook engine surface (wsh hook *): footprint/diff/events/ping
+	// are observe; install/uninstall are admin (destructive scope + Confirm).
+	HookFootprintCommand(ctx context.Context, data HookFootprintRequest) (*agenthook.HookFootprintResult, error)
+	HookDiffCommand(ctx context.Context, data HookDiffRequest) ([]agenthook.HookDiffResult, error)
+	HookInstallCommand(ctx context.Context, data HookInstallRequest) ([]agenthook.HookInstallResult, error)
+	HookUninstallCommand(ctx context.Context, data HookUninstallRequest) ([]agenthook.HookUninstallResult, error)
+	HookEventsCommand(ctx context.Context, data HookEventsRequest) (*agenthook.HookEventsResult, error)
+	HookPingCommand(ctx context.Context, data HookPingRequest) (*agenthook.HookPingResult, error)
 	// agent block launch + text injection (programmatic agent-block creation)
 	AgentLaunchCommand(ctx context.Context, data AgentLaunchRequest) (*AgentLaunchResult, error)
 	// AgentLaunchHeadlessCommand runs the profile's CLI once WITHOUT creating a
@@ -1786,6 +1795,57 @@ type BlockCloseResult struct {
 	WaitedMs   int      `json:"waitedms,omitempty"`
 	BlockCount int      `json:"blockcount"` // remaining blocks in the tab
 	Warnings   []string `json:"warnings,omitempty"`
+}
+
+// HookFootprintRequest lists the files Snorkeling manages for one provider
+// (or every provider when Provider is empty/"all"), with versions, managed
+// entries and the newest backup snapshot per file. Read-only.
+type HookFootprintRequest struct {
+	Provider string `json:"provider,omitempty"`
+}
+
+// HookDiffRequest computes the in-memory before/after unified diff of the
+// host config files for one provider. Action "install" shows what an install
+// would change, "uninstall" what a precise strip would remove. Nothing is
+// written to disk. Read-only.
+type HookDiffRequest struct {
+	Provider string `json:"provider"`
+	Action   string `json:"action,omitempty"` // install (default) | uninstall
+}
+
+// HookInstallCommand is the admin install path (wsh hook install --yes): it
+// snapshots every host config file it is about to touch into
+// <WaveDataDir>/hook-backups/<provider>/ BEFORE writing, then installs.
+// Confirm must be set (the CLI maps it from --yes).
+type HookInstallRequest struct {
+	Provider string `json:"provider"`
+	Confirm  bool   `json:"confirm"`
+}
+
+// HookUninstallRequest removes a provider's managed integration. Default
+// mode strips exactly the Snorkeling entries/scripts; RestoreBackup also
+// puts every backed-up host config file back byte for byte. Confirm must be
+// set (the CLI maps it from --yes).
+type HookUninstallRequest struct {
+	Provider      string `json:"provider"`
+	RestoreBackup bool   `json:"restoreBackup,omitempty"`
+	Confirm       bool   `json:"confirm"`
+}
+
+// HookEventsRequest reads the bounded telemetry ring (last 200 hook reports
+// and probe/install records). Read-only.
+type HookEventsRequest struct {
+	Provider   string `json:"provider,omitempty"`
+	ErrorsOnly bool   `json:"errorsOnly,omitempty"`
+	Limit      int    `json:"limit,omitempty"`
+}
+
+// HookPingRequest runs one real-subprocess probe of the provider's installed
+// hook script (SNORKELING_HOOK_PROBE=1, no block identity in the child env,
+// 5s timeout), returning exit code, stdout/stderr and round-trip ms.
+// Read-only in scope: it never writes user data.
+type HookPingRequest struct {
+	Provider string `json:"provider"`
 }
 
 // AgentLaunchRequest is the programmatic agent-block creation surface. It

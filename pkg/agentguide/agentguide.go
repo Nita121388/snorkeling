@@ -477,6 +477,63 @@ func Commands() []Command {
 			},
 		},
 		{
+			Cmd:     "hook status",
+			Scope:   "observe",
+			Summary: "List the managed-hook footprint per provider: files, versions, managed entries, backup snapshots.",
+			Flags:   []string{"--provider <codex|claude|opencode|pi|antigravity|all>", "--json"},
+			Notes: []string{
+				"Read-only: it answers exactly which host files Snorkeling wrote, and which can be reverted from a backup.",
+				"opencode and pi are single plugin files; codex/claude/antigravity also merge entries into host hook configs.",
+			},
+		},
+		{
+			Cmd:     "hook diff",
+			Scope:   "observe",
+			Summary: "Dry-run unified diff of what an install (or uninstall) would change in host configs. Never writes.",
+			Flags:   []string{"<provider>", "--action install|uninstall"},
+			Notes: []string{
+				"Computed in memory: the on-disk bytes are guaranteed unchanged.",
+				"After a current install, `--action install` reports no changes.",
+			},
+		},
+		{
+			Cmd:     "hook logs",
+			Scope:   "observe",
+			Summary: "Read the live hook event ring (last 200 reports, probes, installs).",
+			Flags:   []string{"--provider <p>", "--errors-only", "--limit <n>"},
+			Notes:   []string{"In-memory ring only; it resets when the backend restarts."},
+		},
+		{
+			Cmd:     "hook ping",
+			Scope:   "observe",
+			Summary: "Run an installed hook script as a real probe (exit code, stdout/stderr, round-trip ms).",
+			Flags:   []string{"<codex|claude|antigravity>"},
+			Notes: []string{
+				"5s timeout; SNORKELING_HOOK_PROBE=1 is injected and block identity is stripped, so a probe never reports status for a real block.",
+				"opencode/pi are TypeScript plugins with no standalone executable; ping them is unsupported by design.",
+			},
+		},
+		{
+			Cmd:     "hook install",
+			Scope:   "destructive",
+			Summary: "Backup host configs (timestamped), then install/upgrade one provider's status hooks.",
+			Flags:   []string{"<provider|all>", "--yes"},
+			Notes: []string{
+				"Backups land in <WaveDataDir>/hook-backups/<provider>/<ts>-<filename> before anything is written.",
+				"--yes is mandatory: it rewrites host agent configs (~/.codex, ~/.claude, ~/.gemini).",
+			},
+		},
+		{
+			Cmd:     "hook uninstall",
+			Scope:   "destructive",
+			Summary: "Remove one provider's managed hooks: precise strip by default, or restore the pre-install backups.",
+			Flags:   []string{"<provider>", "--restore-backup", "--yes"},
+			Notes: []string{
+				"Precise mode removes only Snorkeling entries; the user's own hooks in the same file survive.",
+				"--restore-backup puts the host config back byte for byte instead of stripping.",
+			},
+		},
+		{
 			Cmd:     "auth grant",
 			Scope:   "in-app only",
 			Summary: "Mint a short-lived scoped token for a process outside the app.",

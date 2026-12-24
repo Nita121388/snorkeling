@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/wavetermdev/waveterm/pkg/agenthook"
 	"github.com/wavetermdev/waveterm/pkg/pslog"
 )
 
@@ -340,7 +341,13 @@ func truncateMessageRunes(s string, max int) string {
 	return s
 }
 
+// Report is the single status-report entry point. Besides the canonical
+// state machine it writes one bounded diagnostic record into the
+// pkg/agenthook telemetry ring (capacity 200, newest kept) so `wsh hook logs`
+// can show what hooks actually fired — pre-sanitize, deliberately, so an
+// invalid report is diagnosable too.
 func Report(report AgentStatusReport, fallbackBlockId string) (*AgentStatus, bool, error) {
+	agenthook.RecordReport(report.Provider, report.BlockId, report.SessionId, report.State, report.Phase, report.Source)
 	return manager.report(report, fallbackBlockId)
 }
 func Release(blockId string, source string, seq int64) (*AgentStatus, bool, error) {

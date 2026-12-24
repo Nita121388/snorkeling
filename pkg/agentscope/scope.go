@@ -174,6 +174,18 @@ var commandScopes = map[string]string{
 	"herochatsend":  Launch,
 	"herochatreset": Data,
 	"agentrunwait":  Observe,
+
+	// Managed-hook center (Pack P3). Footprint/diff/events/ping read host
+	// state only. install/uninstall rewrite the user's ~/.codex, ~/.claude,
+	// ~/.gemini and friends, and the design rates them Admin (the strongest
+	// tier here): destructive. Both admin commands additionally demand
+	// Confirm=true (CLI --yes) inside the handler.
+	"hookfootprint": Observe,
+	"hookdiff":      Observe,
+	"hookevents":    Observe,
+	"hookping":      Observe,
+	"hookinstall":   Destructive,
+	"hookuninstall": Destructive,
 }
 
 // connectionCommands are transport plumbing, not capabilities: they carry no

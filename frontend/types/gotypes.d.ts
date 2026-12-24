@@ -3059,7 +3059,60 @@ declare global {
         model?: string;
     };
 
-    // agentstatus.HookInstallResult
+    // wshrpc.HookDiffRequest
+    type HookDiffRequest = {
+        provider: string;
+        action?: string;
+    };
+
+    // agenthook.HookDiffResult
+    type HookDiffResult = {
+        provider: string;
+        action: string;
+        files?: HookFileDiff[];
+        hasChanges: boolean;
+    };
+
+    // wshrpc.HookEventsRequest
+    type HookEventsRequest = {
+        provider?: string;
+        errorsOnly?: boolean;
+        limit?: number;
+    };
+
+    // agenthook.HookEventsResult
+    type HookEventsResult = {
+        events: HookTelemetryEvent[];
+        total: number;
+        capacity: number;
+    };
+
+    // agenthook.HookFileDiff
+    type HookFileDiff = {
+        path: string;
+        before?: string;
+        after?: string;
+        unifiedDiff?: string;
+        changed: boolean;
+    };
+
+    // wshrpc.HookFootprintRequest
+    type HookFootprintRequest = {
+        provider?: string;
+    };
+
+    // agenthook.HookFootprintResult
+    type HookFootprintResult = {
+        providers: ProviderFootprint[];
+    };
+
+    // wshrpc.HookInstallRequest
+    type HookInstallRequest = {
+        provider: string;
+        confirm: boolean;
+    };
+
+    // agenthook.HookInstallResult
     type HookInstallResult = {
         Provider: string;
         HookPath: string;
@@ -3068,7 +3121,27 @@ declare global {
         HooksPath: string;
     };
 
-    // agentstatus.HookStatus
+    // wshrpc.HookPingRequest
+    type HookPingRequest = {
+        provider: string;
+    };
+
+    // agenthook.HookPingResult
+    type HookPingResult = {
+        provider: string;
+        ok: boolean;
+        hookPath?: string;
+        command?: string;
+        exitCode: number;
+        rttMs: number;
+        timedOut?: boolean;
+        stdout?: string;
+        stderr?: string;
+        error?: string;
+        at: number;
+    };
+
+    // agenthook.HookStatus
     type HookStatus = {
         provider: string;
         supported: boolean;
@@ -3085,9 +3158,40 @@ declare global {
         configHooksEnabled?: boolean;
     };
 
-    // agentstatus.HookStatusResult
+    // agenthook.HookStatusResult
     type HookStatusResult = {
         statuses: HookStatus[];
+    };
+
+    // agenthook.HookTelemetryEvent
+    type HookTelemetryEvent = {
+        at: number;
+        provider?: string;
+        event: string;
+        blockId?: string;
+        sessionId?: string;
+        state?: string;
+        phase?: string;
+        source?: string;
+        exitCode?: number;
+        durationMs?: number;
+        error?: string;
+    };
+
+    // wshrpc.HookUninstallRequest
+    type HookUninstallRequest = {
+        provider: string;
+        restoreBackup?: boolean;
+        confirm: boolean;
+    };
+
+    // agenthook.HookUninstallResult
+    type HookUninstallResult = {
+        provider: string;
+        removedFiles?: string[];
+        restoredFiles?: string[];
+        prunedFiles?: string[];
+        warnings?: string[];
     };
 
     // wshrpc.HubActionDef
@@ -3277,6 +3381,21 @@ declare global {
     type LeafOrderEntry = {
         nodeid: string;
         blockid: string;
+    };
+
+    // agenthook.ManagedFileFootprint
+    type ManagedFileFootprint = {
+        provider: string;
+        path: string;
+        kind: string;
+        exists: boolean;
+        installed: boolean;
+        current?: boolean;
+        installedVersion?: number;
+        requiredVersion?: number;
+        managedEntries?: boolean;
+        backupPath?: string;
+        backupAt?: number;
     };
 
     // aisessions.Message
@@ -3655,6 +3774,20 @@ declare global {
         name?: string;
         sessionId?: string;
         ts?: string;
+    };
+
+    // agenthook.ProviderFootprint
+    type ProviderFootprint = {
+        provider: string;
+        supported: boolean;
+        installed: boolean;
+        current: boolean;
+        needsInstall: boolean;
+        reason?: string;
+        installedVersion?: number;
+        requiredVersion?: number;
+        hookPath?: string;
+        files?: ManagedFileFootprint[];
     };
 
     // syncproto.PushItemResult

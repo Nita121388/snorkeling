@@ -9,6 +9,7 @@ import (
 	"github.com/wavetermdev/waveterm/pkg/aiusechat/uctypes"
 	"github.com/wavetermdev/waveterm/pkg/agentcatalog"
 	"github.com/wavetermdev/waveterm/pkg/agentdispatch"
+	"github.com/wavetermdev/waveterm/pkg/agenthook"
 	"github.com/wavetermdev/waveterm/pkg/agentstatus"
 	"github.com/wavetermdev/waveterm/pkg/baseds"
 	"github.com/wavetermdev/waveterm/pkg/ccswitch"
@@ -821,6 +822,42 @@ func HeroChatResetCommand(w *wshutil.WshRpc, data wshrpc.HeroChatGetRequest, opt
 // command "herochatsend", wshserver.HeroChatSendCommand
 func HeroChatSendCommand(w *wshutil.WshRpc, data wshrpc.HeroChatSendRequest, opts *wshrpc.RpcOpts) (*wshrpc.HeroChatState, error) {
 	resp, err := sendRpcRequestCallHelper[*wshrpc.HeroChatState](w, "herochatsend", data, opts)
+	return resp, err
+}
+
+// command "hookdiff", wshserver.HookDiffCommand
+func HookDiffCommand(w *wshutil.WshRpc, data wshrpc.HookDiffRequest, opts *wshrpc.RpcOpts) ([]agenthook.HookDiffResult, error) {
+	resp, err := sendRpcRequestCallHelper[[]agenthook.HookDiffResult](w, "hookdiff", data, opts)
+	return resp, err
+}
+
+// command "hookevents", wshserver.HookEventsCommand
+func HookEventsCommand(w *wshutil.WshRpc, data wshrpc.HookEventsRequest, opts *wshrpc.RpcOpts) (*agenthook.HookEventsResult, error) {
+	resp, err := sendRpcRequestCallHelper[*agenthook.HookEventsResult](w, "hookevents", data, opts)
+	return resp, err
+}
+
+// command "hookfootprint", wshserver.HookFootprintCommand
+func HookFootprintCommand(w *wshutil.WshRpc, data wshrpc.HookFootprintRequest, opts *wshrpc.RpcOpts) (*agenthook.HookFootprintResult, error) {
+	resp, err := sendRpcRequestCallHelper[*agenthook.HookFootprintResult](w, "hookfootprint", data, opts)
+	return resp, err
+}
+
+// command "hookinstall", wshserver.HookInstallCommand
+func HookInstallCommand(w *wshutil.WshRpc, data wshrpc.HookInstallRequest, opts *wshrpc.RpcOpts) ([]agenthook.HookInstallResult, error) {
+	resp, err := sendRpcRequestCallHelper[[]agenthook.HookInstallResult](w, "hookinstall", data, opts)
+	return resp, err
+}
+
+// command "hookping", wshserver.HookPingCommand
+func HookPingCommand(w *wshutil.WshRpc, data wshrpc.HookPingRequest, opts *wshrpc.RpcOpts) (*agenthook.HookPingResult, error) {
+	resp, err := sendRpcRequestCallHelper[*agenthook.HookPingResult](w, "hookping", data, opts)
+	return resp, err
+}
+
+// command "hookuninstall", wshserver.HookUninstallCommand
+func HookUninstallCommand(w *wshutil.WshRpc, data wshrpc.HookUninstallRequest, opts *wshrpc.RpcOpts) ([]agenthook.HookUninstallResult, error) {
+	resp, err := sendRpcRequestCallHelper[[]agenthook.HookUninstallResult](w, "hookuninstall", data, opts)
 	return resp, err
 }
 

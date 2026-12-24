@@ -215,6 +215,41 @@ Flags: `--json`
 
 - Prints actionable fix commands without exposing token secrets.
 
+### `wsh hook status`
+
+List the managed-hook footprint per provider: files, versions, managed entries, backup snapshots.
+
+Flags: `--provider <codex|claude|opencode|pi|antigravity|all>`, `--json`
+
+- Read-only: it answers exactly which host files Snorkeling wrote, and which can be reverted from a backup.
+- opencode and pi are single plugin files; codex/claude/antigravity also merge entries into host hook configs.
+
+### `wsh hook diff`
+
+Dry-run unified diff of what an install (or uninstall) would change in host configs. Never writes.
+
+Flags: `<provider>`, `--action install|uninstall`
+
+- Computed in memory: the on-disk bytes are guaranteed unchanged.
+- After a current install, `--action install` reports no changes.
+
+### `wsh hook logs`
+
+Read the live hook event ring (last 200 reports, probes, installs).
+
+Flags: `--provider <p>`, `--errors-only`, `--limit <n>`
+
+- In-memory ring only; it resets when the backend restarts.
+
+### `wsh hook ping`
+
+Run an installed hook script as a real probe (exit code, stdout/stderr, round-trip ms).
+
+Flags: `<codex|claude|antigravity>`
+
+- 5s timeout; SNORKELING_HOOK_PROBE=1 is injected and block identity is stripped, so a probe never reports status for a real block.
+- opencode/pi are TypeScript plugins with no standalone executable; ping them is unsupported by design.
+
 
 ## Navigate
 
