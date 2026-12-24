@@ -1096,6 +1096,7 @@ declare global {
         state: string;
         prevState?: string;
         phase?: string;
+        agentActive: boolean;
         toolName?: string;
         turnCount: number;
         lastSeq?: number;
@@ -3883,6 +3884,7 @@ declare global {
         title?: string;
         state: string;
         prevState?: string;
+        agentActive: boolean;
         phase?: string;
         toolName?: string;
         turnCount: number;

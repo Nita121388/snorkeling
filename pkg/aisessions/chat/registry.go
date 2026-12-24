@@ -25,6 +25,7 @@ var providerFactories = map[string]ProviderFactory{
 	SourceClaude:      NewClaudeAdapter,
 	SourceCodex:       NewCodexAdapter,
 	SourceAntigravity: NewAntigravityAdapter,
+	SourceOpencode:    NewOpencodeAdapter,
 }
 
 // RegisterProviderFactory overrides the adapter factory for one source and

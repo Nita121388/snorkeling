@@ -78,6 +78,7 @@ func agentRunSnapshotToRPC(s agentrun.RunSnapshot) wshrpc.AgentRunSnapshot {
 		State:             string(s.State),
 		PrevState:         string(s.PrevState),
 		Phase:             string(s.Phase),
+		AgentActive:       s.AgentActive,
 		ToolName:          s.ToolName,
 		TurnCount:         s.TurnCount,
 		LastSeq:           s.LastSeq,

@@ -320,3 +320,103 @@ func TestClaudeEndToEndTurnThroughSession(t *testing.T) {
 		t.Fatalf("assistant text = %q, want %q", text, "hi there")
 	}
 }
+
+// ---------------------------------------------------------------------------
+// P2: image content-block passthrough (design §2.5)
+// ---------------------------------------------------------------------------
+
+// TestClaudeUserFrameShape pins the user frame content blocks: a plain-text
+// turn encodes one text block, and an image turn appends one base64 image
+// content block per attachment.
+func TestClaudeUserFrameShape(t *testing.T) {
+	d := &claudeDialect{}
+
+	plain := d.userFrame("hello")
+	plainContent, ok := plain["message"].(map[string]any)["content"].([]any)
+	if !ok || len(plainContent) != 1 {
+		t.Fatalf("text-only frame content = %#v, want exactly one block", plain["message"])
+	}
+	textBlock, _ := plainContent[0].(map[string]any)
+	if textBlock["type"] != "text" || textBlock["text"] != "hello" {
+		t.Fatalf("text block = %#v", textBlock)
+	}
+
+	images := []ImageContent{
+		{Type: "image", Data: "aGVsbG8=", MimeType: "image/png"},
+		{Type: "image", Data: "e29c82=", MimeType: "image/jpeg"},
+	}
+	withImgs := d.userFrameWithImages("look at this", images)
+	msg, _ := withImgs["message"].(map[string]any)
+	if msg["role"] != "user" {
+		t.Fatalf("frame role = %#v", msg)
+	}
+	content, ok := msg["content"].([]any)
+	if !ok || len(content) != 3 {
+		t.Fatalf("image frame content = %#v, want 3 blocks", msg["content"])
+	}
+	first, _ := content[0].(map[string]any)
+	if first["type"] != "text" || first["text"] != "look at this" {
+		t.Fatalf("first content block = %#v, want the text block", first)
+	}
+	for i, want := range []string{"image/png", "image/jpeg"} {
+		block, _ := content[i+1].(map[string]any)
+		if block["type"] != "image" {
+			t.Fatalf("content block %d = %#v, want image", i+1, block)
+		}
+		source, _ := block["source"].(map[string]any)
+		if source["type"] != "base64" || source["media_type"] != want || source["data"] == "" {
+			t.Fatalf("image source block %d = %#v", i+1, source)
+		}
+	}
+}
+
+// TestClaudePromptForwardsImages drives the full pipeline: PromptWithOptions
+// with attachments must reach the claude bridge's stdin as one user frame
+// whose content array carries the text block plus the image blocks.
+func TestClaudePromptForwardsImages(t *testing.T) {
+	h := newClaudeBridgeHarness(t)
+	err := h.sess.PromptWithOptions(context.Background(), PromptOptions{
+		Message: "what is in this picture",
+		Images: []ImageContent{
+			{Type: "image", Data: "cGljdHVyZQ==", MimeType: "image/png"},
+		},
+	})
+	if err != nil {
+		t.Fatalf("prompt with images: %v", err)
+	}
+	frame := h.nextStdin(t, 5*time.Second)
+	if frame["type"] != "user" {
+		t.Fatalf("stdin frame type = %#v, want user", frame["type"])
+	}
+	msg, _ := frame["message"].(map[string]any)
+	content, ok := msg["content"].([]any)
+	if !ok || len(content) != 2 {
+		t.Fatalf("stdin frame content = %#v, want text + image blocks", msg["content"])
+	}
+	textBlock, _ := content[0].(map[string]any)
+	if textBlock["type"] != "text" || textBlock["text"] != "what is in this picture" {
+		t.Fatalf("text block = %#v", textBlock)
+	}
+	imgBlock, _ := content[1].(map[string]any)
+	if imgBlock["type"] != "image" {
+		t.Fatalf("image block = %#v", imgBlock)
+	}
+	source, _ := imgBlock["source"].(map[string]any)
+	if source["type"] != "base64" || source["media_type"] != "image/png" || source["data"] != "cGljdHVyZQ==" {
+		t.Fatalf("image source = %#v", source)
+	}
+}
+
+// TestStreamBridgeRejectsImagesForNonImageDialect pins the guard: a dialect
+// without image support (agy) rejects an image prompt clearly instead of
+// silently dropping the attachments.
+func TestStreamBridgeRejectsImagesForNonImageDialect(t *testing.T) {
+	h := newStreamBridgeTestHarness(t, SourceAntigravity, &agyDialect{})
+	err := h.sess.PromptWithOptions(context.Background(), PromptOptions{
+		Message: "with a picture",
+		Images:  []ImageContent{{Type: "image", Data: "aGk=", MimeType: "image/png"}},
+	})
+	if err == nil || !strings.Contains(err.Error(), "image") {
+		t.Fatalf("image prompt on a non-image dialect must be rejected clearly, got %v", err)
+	}
+}

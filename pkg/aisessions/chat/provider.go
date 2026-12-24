@@ -14,13 +14,14 @@ import (
 // session ids).
 const SourcePi = "pi"
 
-// SourceClaude / SourceCodex / SourceAntigravity are the multi-harness
-// (F-1213 Pack 4/4b) source identifiers. They must keep matching
+// SourceClaude / SourceCodex / SourceAntigravity / SourceOpencode are the
+// multi-harness (F-1213 Pack 4/4b) source identifiers. They must keep matching
 // aisessions.SessionSummary.Source values.
 const (
 	SourceClaude      = "claude"
 	SourceCodex       = "codex"
 	SourceAntigravity = "antigravity"
+	SourceOpencode    = "opencode"
 )
 
 // Provider is the "对话层" abstraction shared by all agents. It only knows how

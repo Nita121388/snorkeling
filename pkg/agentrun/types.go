@@ -145,6 +145,13 @@ type RunSnapshot struct {
 	Title             string          `json:"title,omitempty"`
 	State             RunState        `json:"state"`
 	PrevState         RunState        `json:"prevState,omitempty"`
+	// AgentActive is true while the underlying chat session is still alive
+	// (process not closed). A turn-end moves the run to StateIdle but keeps
+	// AgentActive true: the session stays warm and an autonomous multi-round
+	// worker may continue with more turns, so controllers must not treat a
+	// transient idle as run completion. Only the session/process exit clears
+	// it (turn_idle vs run_idle, design B5).
+	AgentActive       bool            `json:"agentActive"`
 	Phase             RunPhase        `json:"phase,omitempty"`
 	ToolName          string          `json:"toolName,omitempty"`
 	TurnCount         int             `json:"turnCount"`

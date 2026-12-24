@@ -980,6 +980,21 @@ func isActiveRunState(s RunState) bool {
 	return s == StateQueued || s == StateSending || s == StateStreaming
 }
 
+// agentActiveLocked reports whether the run's underlying agent session is
+// still alive: a closed run or a chat session whose process already exited
+// clears AgentActive, while any warm session (including StateIdle after a
+// turn-end) keeps it true. Callers must hold m.mu; the session pointer is
+// immutable after Start and State() takes only the session's own state lock.
+func (r *agentRun) agentActiveLocked() bool {
+	if r.State == StateClosed {
+		return false
+	}
+	if r.session != nil && r.session.State() == chat.StateClosed {
+		return false
+	}
+	return true
+}
+
 // snapshotLocked builds the read-only view of a run. Callers must hold m.mu.
 func (r *agentRun) snapshotLocked() RunSnapshot {
 	var usage *chat.ChatUsage
@@ -1000,6 +1015,7 @@ func (r *agentRun) snapshotLocked() RunSnapshot {
 		Title:             r.Title,
 		State:             r.State,
 		PrevState:         r.PrevState,
+		AgentActive:       r.agentActiveLocked(),
 		Phase:             r.Phase,
 		ToolName:          r.ToolName,
 		TurnCount:         r.TurnCount,

@@ -202,7 +202,7 @@ func TestCodexTurnEventMapping(t *testing.T) {
 	h.codexWrite(t, map[string]any{"type": "item.started", "item": map[string]any{
 		"id": "item_2", "type": "command_execution", "command": "go test ./...",
 	}})
-	if evt, _ := h.nextEvent(t, ToolCallStart, 5*time.Second); evt.ToolName != "command_execution" || evt.ToolCallID != "item_2" {
+	if evt, _ := h.nextEvent(t, ToolCallStart, 5*time.Second); evt.ToolName != "bash" || evt.ToolCallID != "item_2" {
 		t.Fatalf("command_execution start not mapped: %+v", evt)
 	}
 	h.codexWrite(t, map[string]any{"type": "item.completed", "item": map[string]any{
@@ -377,4 +377,272 @@ func TestCodexSecondTurnResumesThread(t *testing.T) {
 		time.Sleep(5 * time.Millisecond)
 	}
 	t.Fatal("second turn was never spawned")
+}
+
+// ---------------------------------------------------------------------------
+// P2: full NDJSON item mapping fixtures (design §2.4)
+// ---------------------------------------------------------------------------
+
+// collectDeltas drains every AssistantDelta/ThinkingDelta published from now
+// on until one of them matches stopAt, and returns the deltas in order.
+func (h *codexTestHarness) collectDeltas(t *testing.T, kind ChatEventType, stopAt func(ChatEvent) bool, timeout time.Duration) []string {
+	t.Helper()
+	deadline := time.After(timeout)
+	var deltas []string
+	for {
+		select {
+		case evt := <-h.events:
+			if evt.Type != kind {
+				continue
+			}
+			deltas = append(deltas, evt.Text)
+			if stopAt(evt) {
+				return deltas
+			}
+		case <-deadline:
+			t.Fatalf("timed out collecting %s deltas (got %q)", kind, deltas)
+			return nil
+		}
+	}
+}
+
+// TestCodexReasoningSummaryAndIncrementalDeltas pins the reasoning mapping:
+// the summary array is concatenated with newlines, and repeated item.updated
+// frames stream only the incremental suffix (never the full text again).
+func TestCodexReasoningSummaryAndIncrementalDeltas(t *testing.T) {
+	h := newCodexHarness(t, "")
+	if err := h.sess.Prompt(context.Background(), "think"); err != nil {
+		t.Fatalf("prompt: %v", err)
+	}
+	h.waitForSpawn(t, 5*time.Second)
+	h.nextEvent(t, TurnStart, 5*time.Second)
+
+	// item.updated reasoning: stream only the suffix of the growing text.
+	h.codexWrite(t, map[string]any{"type": "item.updated", "item": map[string]any{
+		"id": "item_r", "type": "reasoning", "text": "think",
+	}})
+	if evt, _ := h.nextEvent(t, ThinkingDelta, 5*time.Second); evt.Text != "think" {
+		t.Fatalf("first reasoning delta = %q, want %q", evt.Text, "think")
+	}
+	h.codexWrite(t, map[string]any{"type": "item.completed", "item": map[string]any{
+		"id": "item_r", "type": "reasoning", "text": "think more",
+	}})
+	if evt, _ := h.nextEvent(t, ThinkingDelta, 5*time.Second); evt.Text != " more" {
+		t.Fatalf("incremental reasoning delta = %q, want %q", evt.Text, " more")
+	}
+
+	// reasoning without text but with a summary array: joined with newlines.
+	h.codexWrite(t, map[string]any{"type": "item.completed", "item": map[string]any{
+		"id": "item_r2", "type": "reasoning",
+		"summary": []any{
+			map[string]any{"type": "summary_text", "text": "first thought"},
+			map[string]any{"type": "summary_text", "text": "second thought"},
+		},
+	}})
+	if evt, _ := h.nextEvent(t, ThinkingDelta, 5*time.Second); evt.Text != "first thought\nsecond thought" {
+		t.Fatalf("summary concat = %q", evt.Text)
+	}
+}
+
+// TestCodexAgentMessageIncrementalDiff pins the agent_message mapping: the
+// full text arrives across item.updated frames; only new suffixes are emitted
+// so the transcript never duplicates the whole message.
+func TestCodexAgentMessageIncrementalDiff(t *testing.T) {
+	h := newCodexHarness(t, "")
+	if err := h.sess.Prompt(context.Background(), "reply"); err != nil {
+		t.Fatalf("prompt: %v", err)
+	}
+	h.waitForSpawn(t, 5*time.Second)
+	h.nextEvent(t, TurnStart, 5*time.Second)
+
+	h.codexWrite(t, map[string]any{"type": "item.started", "item": map[string]any{
+		"id": "msg_1", "type": "agent_message",
+	}})
+	h.codexWrite(t, map[string]any{"type": "item.updated", "item": map[string]any{
+		"id": "msg_1", "type": "agent_message", "text": "Hel",
+	}})
+	h.codexWrite(t, map[string]any{"type": "item.updated", "item": map[string]any{
+		"id": "msg_1", "type": "agent_message", "text": "Hello world",
+	}})
+	h.codexWrite(t, map[string]any{"type": "item.completed", "item": map[string]any{
+		"id": "msg_1", "type": "agent_message", "text": "Hello world.",
+	}})
+	deltas := h.collectDeltas(t, AssistantDelta, func(e ChatEvent) bool { return e.Text == "." }, 5*time.Second)
+	want := []string{"Hel", "lo world", "."}
+	if len(deltas) != len(want) {
+		t.Fatalf("assistant deltas = %q, want %q", deltas, want)
+	}
+	for i := range want {
+		if deltas[i] != want[i] {
+			t.Fatalf("assistant deltas = %q, want %q", deltas, want)
+		}
+	}
+}
+
+// TestCodexCommandExecutionLifecycle pins the command_execution mapping:
+// ToolName "bash", the command in the start Detail, incremental output on
+// item.updated, and command + output-tail (head-truncated) on completion.
+func TestCodexCommandExecutionLifecycle(t *testing.T) {
+	h := newCodexHarness(t, "")
+	if err := h.sess.Prompt(context.Background(), "run it"); err != nil {
+		t.Fatalf("prompt: %v", err)
+	}
+	h.waitForSpawn(t, 5*time.Second)
+	h.nextEvent(t, TurnStart, 5*time.Second)
+
+	h.codexWrite(t, map[string]any{"type": "item.started", "item": map[string]any{
+		"id": "item_c", "type": "command_execution", "command": "go test ./...",
+	}})
+	evt, _ := h.nextEvent(t, ToolCallStart, 5*time.Second)
+	if evt.ToolName != "bash" || evt.ToolCallID != "item_c" {
+		t.Fatalf("command_execution start = %+v, want toolName bash", evt)
+	}
+	if !strings.Contains(evt.Detail, "go test ./...") {
+		t.Fatalf("command_execution start detail = %q, want the command", evt.Detail)
+	}
+
+	h.codexWrite(t, map[string]any{"type": "item.updated", "item": map[string]any{
+		"id": "item_c", "type": "command_execution", "command": "go test ./...", "aggregated_output": "running tests",
+	}})
+	upd, _ := h.nextEvent(t, ToolCallUpdate, 5*time.Second)
+	if upd.ToolCallID != "item_c" || !strings.Contains(upd.Detail, "running tests") {
+		t.Fatalf("command_execution update = %+v", upd)
+	}
+
+	longOutput := "HEADMARKER" + strings.Repeat("x", 5000) + "TAILMARKER"
+	h.codexWrite(t, map[string]any{"type": "item.completed", "item": map[string]any{
+		"id": "item_c", "type": "command_execution", "command": "go test ./...",
+		"status": "success", "aggregated_output": longOutput,
+	}})
+	end, _ := h.nextEvent(t, ToolCallEnd, 5*time.Second)
+	if end.ToolCallID != "item_c" || end.ToolStatus != "completed" {
+		t.Fatalf("command_execution end = %+v", end)
+	}
+	if !strings.Contains(end.Detail, "go test ./...") || !strings.Contains(end.Detail, "TAILMARKER") {
+		t.Fatalf("command_execution end detail must carry command + output tail, got %q", end.Detail)
+	}
+	if strings.Contains(end.Detail, "HEADMARKER") {
+		t.Fatalf("command_execution end detail must tail-truncate long output, got head marker in %q", end.Detail)
+	}
+}
+
+// TestCodexFileChangeMapping pins file_change: ToolName "file_change" with the
+// change paths in the Detail, start and end frames.
+func TestCodexFileChangeMapping(t *testing.T) {
+	h := newCodexHarness(t, "")
+	if err := h.sess.Prompt(context.Background(), "edit"); err != nil {
+		t.Fatalf("prompt: %v", err)
+	}
+	h.waitForSpawn(t, 5*time.Second)
+	h.nextEvent(t, TurnStart, 5*time.Second)
+
+	h.codexWrite(t, map[string]any{"type": "item.started", "item": map[string]any{
+		"id": "item_f", "type": "file_change",
+		"changes": []any{
+			map[string]any{"path": "pkg/a.go", "kind": "add"},
+			map[string]any{"path": "pkg/b.go", "kind": "edit"},
+		},
+	}})
+	evt, _ := h.nextEvent(t, ToolCallStart, 5*time.Second)
+	if evt.ToolName != "file_change" || evt.ToolCallID != "item_f" {
+		t.Fatalf("file_change start = %+v", evt)
+	}
+	if !strings.Contains(evt.Detail, "pkg/a.go") || !strings.Contains(evt.Detail, "pkg/b.go") {
+		t.Fatalf("file_change start detail = %q, want change paths", evt.Detail)
+	}
+
+	h.codexWrite(t, map[string]any{"type": "item.completed", "item": map[string]any{
+		"id": "item_f", "type": "file_change",
+		"changes": []any{map[string]any{"path": "pkg/a.go", "kind": "add"}},
+	}})
+	end, _ := h.nextEvent(t, ToolCallEnd, 5*time.Second)
+	if end.ToolCallID != "item_f" || end.ToolStatus != "completed" {
+		t.Fatalf("file_change end = %+v", end)
+	}
+	if !strings.Contains(end.Detail, "pkg/a.go") {
+		t.Fatalf("file_change end detail = %q, want path", end.Detail)
+	}
+}
+
+// TestCodexMcpToolCallMapping pins mcp_tool_call: ToolName "<server>/<tool>".
+func TestCodexMcpToolCallMapping(t *testing.T) {
+	h := newCodexHarness(t, "")
+	if err := h.sess.Prompt(context.Background(), "use mcp"); err != nil {
+		t.Fatalf("prompt: %v", err)
+	}
+	h.waitForSpawn(t, 5*time.Second)
+	h.nextEvent(t, TurnStart, 5*time.Second)
+
+	h.codexWrite(t, map[string]any{"type": "item.started", "item": map[string]any{
+		"id": "item_m", "type": "mcp_tool_call", "server": "docs", "tool": "search",
+		"arguments": map[string]any{"query": "wiring"},
+	}})
+	evt, _ := h.nextEvent(t, ToolCallStart, 5*time.Second)
+	if evt.ToolName != "docs/search" || evt.ToolCallID != "item_m" {
+		t.Fatalf("mcp_tool_call start = %+v, want docs/search", evt)
+	}
+	if !strings.Contains(evt.Detail, "wiring") {
+		t.Fatalf("mcp_tool_call start detail = %q, want arguments", evt.Detail)
+	}
+
+	h.codexWrite(t, map[string]any{"type": "item.completed", "item": map[string]any{
+		"id": "item_m", "type": "mcp_tool_call", "server": "docs", "tool": "search",
+		"status": "success", "aggregated_output": "found it",
+	}})
+	end, _ := h.nextEvent(t, ToolCallEnd, 5*time.Second)
+	if end.ToolCallID != "item_m" || end.ToolStatus != "completed" {
+		t.Fatalf("mcp_tool_call end = %+v", end)
+	}
+	if !strings.Contains(end.Detail, "found it") {
+		t.Fatalf("mcp_tool_call end detail = %q, want output", end.Detail)
+	}
+}
+
+// TestCodexUsageIncludesCachedInputTokens pins turn.completed usage:
+// cached_input_tokens must surface as CacheReadTokens.
+func TestCodexUsageIncludesCachedInputTokens(t *testing.T) {
+	h := newCodexHarness(t, "")
+	if err := h.sess.Prompt(context.Background(), "count"); err != nil {
+		t.Fatalf("prompt: %v", err)
+	}
+	h.waitForSpawn(t, 5*time.Second)
+	h.nextEvent(t, TurnStart, 5*time.Second)
+
+	h.codexWrite(t, map[string]any{"type": "turn.completed", "usage": map[string]any{
+		"input_tokens": 100.0, "output_tokens": 50.0, "cached_input_tokens": 70.0,
+	}})
+	endEvt, _ := h.nextEvent(t, TurnEnd, 5*time.Second)
+	if endEvt.Usage == nil || endEvt.Usage.InputTokens != 100 || endEvt.Usage.OutputTokens != 50 || endEvt.Usage.CacheReadTokens != 70 {
+		t.Fatalf("usage incl. cached_input_tokens not mapped: %+v", endEvt.Usage)
+	}
+}
+
+// TestCodexFailureFramesIncludeStderrTail pins turn.failed and top-level
+// error frames carrying the stderr tail summary (last 4 KiB).
+func TestCodexFailureFramesIncludeStderrTail(t *testing.T) {
+	t.Run("turn.failed", func(t *testing.T) {
+		h := newCodexHarness(t, "")
+		if err := h.sess.Prompt(context.Background(), "boom"); err != nil {
+			t.Fatalf("prompt: %v", err)
+		}
+		h.waitForSpawn(t, 5*time.Second)
+		h.sess.appendStderrTail([]byte("fatal: quota exhausted for org"))
+		h.codexWrite(t, map[string]any{"type": "turn.failed", "error": map[string]any{"message": "task failed"}})
+		if evt, _ := h.nextEvent(t, TurnFailed, 5*time.Second); !strings.Contains(evt.Error, "task failed") || !strings.Contains(evt.Error, "quota exhausted") {
+			t.Fatalf("turn.failed error = %q, want message + stderr tail", evt.Error)
+		}
+	})
+
+	t.Run("top-level error", func(t *testing.T) {
+		h := newCodexHarness(t, "")
+		if err := h.sess.Prompt(context.Background(), "fail fast"); err != nil {
+			t.Fatalf("prompt: %v", err)
+		}
+		h.waitForSpawn(t, 5*time.Second)
+		h.sess.appendStderrTail([]byte("panic: runtime error"))
+		h.codexWrite(t, map[string]any{"type": "error", "message": "transport exploded"})
+		if evt, _ := h.nextEvent(t, TurnFailed, 5*time.Second); !strings.Contains(evt.Error, "transport exploded") || !strings.Contains(evt.Error, "runtime error") {
+			t.Fatalf("error frame = %q, want message + stderr tail", evt.Error)
+		}
+	})
 }

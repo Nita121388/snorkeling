@@ -2063,6 +2063,7 @@ type AgentRunSnapshot struct {
 	State             string         `json:"state"`
 	PrevState         string         `json:"prevState,omitempty"`
 	Phase             string         `json:"phase,omitempty"`
+	AgentActive       bool           `json:"agentActive"`
 	ToolName          string         `json:"toolName,omitempty"`
 	TurnCount         int            `json:"turnCount"`
 	LastSeq           uint64         `json:"lastSeq,omitempty"`

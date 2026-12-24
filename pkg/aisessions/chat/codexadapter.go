@@ -12,6 +12,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"strings"
 	"sync"
 )
 
@@ -105,7 +106,11 @@ type codexTurnProc struct {
 	done func() // reap (cmd.Wait); safe after out reaches EOF
 }
 
-// codexSpawnTurn builds the production per-turn spawner.
+// codexSpawnTurn builds the production per-turn spawner. The child is put
+// in a process tree scope (process group on Unix, kill-on-close Job Object
+// on Windows) so abort terminates the whole spawned tree, not just the
+// `codex` process itself (codex spawns node/powershell/cargo children that
+// would otherwise survive a bare Process.Kill).
 func codexSpawnTurn(s *Session, opts StartOptions, currentThread func() string) func(prompt string) (*codexTurnProc, error) {
 	return func(prompt string) (*codexTurnProc, error) {
 		argv := codexBuildArgv(opts, currentThread(), prompt)
@@ -114,6 +119,7 @@ func codexSpawnTurn(s *Session, opts StartOptions, currentThread func() string) 
 			cmd.Dir = opts.ProjectPath
 		}
 		cmd.Env = MergeProcessEnv(os.Environ(), opts.Env)
+		SetupChildSysProc(cmd)
 		stdout, err := cmd.StdoutPipe()
 		if err != nil {
 			return nil, err
@@ -125,6 +131,7 @@ func codexSpawnTurn(s *Session, opts StartOptions, currentThread func() string) 
 		if err := cmd.Start(); err != nil {
 			return nil, fmt.Errorf("spawn codex: %w", err)
 		}
+		untrackTree := TrackProcessTree(cmd.Process.Pid)
 		go func() {
 			buf := make([]byte, 4096)
 			for {
@@ -138,9 +145,12 @@ func codexSpawnTurn(s *Session, opts StartOptions, currentThread func() string) 
 			}
 		}()
 		return &codexTurnProc{
-			out:  stdout,
-			kill: func() { _ = cmd.Process.Kill() },
-			done: func() { _, _ = cmd.Process.Wait() },
+			out: stdout,
+			kill: func() { _ = KillProcessTree(cmd.Process.Pid) },
+			done: func() {
+				_, _ = cmd.Process.Wait()
+				untrackTree()
+			},
 		}, nil
 	}
 }
@@ -156,6 +166,11 @@ type codexBridge struct {
 	threadID  string
 	cur       *codexTurnProc
 	curActive bool
+	// itemText / itemOut (guarded by mu) track per-item streaming state within
+	// the current turn: codex repeats the accumulated text/output on every
+	// item.updated frame, so only the growth is emitted as deltas.
+	itemText map[string]string
+	itemOut  map[string]int
 	// followUps holds messages queued while a turn ran (followUp semantics);
 	// each fires as its own turn when the current one ends.
 	followUps []string
@@ -271,6 +286,8 @@ func (b *codexBridge) startTurn(id string, message string, source string) {
 	b.mu.Lock()
 	b.cur = proc
 	b.curActive = true
+	b.itemText = nil
+	b.itemOut = nil
 	b.mu.Unlock()
 
 	b.respond(id, true, nil)
@@ -310,7 +327,7 @@ func (b *codexBridge) pumpTurn(proc *codexTurnProc) {
 	b.followUps = nil
 	b.mu.Unlock()
 	if !ended {
-		b.emit(map[string]any{"type": "turn_failed", "error": "codex exited before the turn completed"})
+		b.emit(map[string]any{"type": "turn_failed", "error": codexFailureError(b, "codex exited before the turn completed")})
 	}
 	// Fire queued follow-up messages as their own turns.
 	for _, msg := range queued {
@@ -319,7 +336,11 @@ func (b *codexBridge) pumpTurn(proc *codexTurnProc) {
 }
 
 // codexTranslateEvent maps one codex --json event onto pi frames. Returns true
-// when the event terminated the turn (turn.completed / turn.failed).
+// when the event terminated the turn (turn.completed / turn.failed / error).
+// Full mapping per design §2.4: reasoning / agent_message stream incremental
+// deltas (codex repeats the accumulated text), command_execution / file_change
+// / mcp_tool_call map onto the structured ToolCall lifecycle, and failure
+// frames carry the stderr tail summary.
 func codexTranslateEvent(raw map[string]any, b *codexBridge) bool {
 	switch typ, _ := raw["type"].(string); typ {
 	case "thread.started":
@@ -334,13 +355,59 @@ func codexTranslateEvent(raw map[string]any, b *codexBridge) bool {
 			return false
 		}
 		switch kind, _ := item["type"].(string); kind {
-		case "command_execution", "mcp_tool_call", "web_search", "file_change":
+		case "command_execution":
+			b.outputDeltaFor(str(item["id"]), str(item["aggregated_output"])) // baseline the output length
+			b.emit(map[string]any{
+				"type":       "tool_execution_start",
+				"toolCallId": str(item["id"]),
+				"toolName":   "bash",
+				"args":       str(item["command"]),
+			})
+		case "file_change":
+			b.emit(map[string]any{
+				"type":       "tool_execution_start",
+				"toolCallId": str(item["id"]),
+				"toolName":   "file_change",
+				"args":       codexFileChangePaths(item),
+			})
+		case "mcp_tool_call":
+			b.emit(map[string]any{
+				"type":       "tool_execution_start",
+				"toolCallId": str(item["id"]),
+				"toolName":   codexMcpToolName(item),
+				"args":       item["arguments"],
+			})
+		case "web_search":
 			b.emit(map[string]any{
 				"type":       "tool_execution_start",
 				"toolCallId": str(item["id"]),
 				"toolName":   kind,
 				"args":       item["command"],
 			})
+		}
+	case "item.updated":
+		item, _ := raw["item"].(map[string]any)
+		if item == nil {
+			return false
+		}
+		switch kind, _ := item["type"].(string); kind {
+		case "agent_message":
+			if d := b.textDeltaFor(str(item["id"]), str(item["text"])); d != "" {
+				b.emit(textDeltaFrame(d))
+			}
+		case "reasoning":
+			if d := b.textDeltaFor(str(item["id"]), codexReasoningText(item)); d != "" {
+				b.emit(thinkingDeltaFrame(d))
+			}
+		case "command_execution":
+			if d := b.outputDeltaFor(str(item["id"]), str(item["aggregated_output"])); d != "" {
+				b.emit(map[string]any{
+					"type":          "tool_execution_update",
+					"toolCallId":    str(item["id"]),
+					"toolName":      "bash",
+					"partialResult": d,
+				})
+			}
 		}
 	case "item.completed":
 		item, _ := raw["item"].(map[string]any)
@@ -349,25 +416,43 @@ func codexTranslateEvent(raw map[string]any, b *codexBridge) bool {
 		}
 		switch kind, _ := item["type"].(string); kind {
 		case "agent_message":
-			if text, _ := item["text"].(string); text != "" {
-				b.emit(textDeltaFrame(text))
+			if d := b.textDeltaFor(str(item["id"]), str(item["text"])); d != "" {
+				b.emit(textDeltaFrame(d))
 			}
 		case "reasoning":
-			if text := codexReasoningText(item); text != "" {
-				b.emit(thinkingDeltaFrame(text))
+			if d := b.textDeltaFor(str(item["id"]), codexReasoningText(item)); d != "" {
+				b.emit(thinkingDeltaFrame(d))
 			}
-		case "command_execution", "mcp_tool_call", "web_search", "file_change":
-			isError := false
-			if status, _ := item["status"].(string); status == "failed" || status == "error" {
-				isError = true
-			}
-			if exitCode, ok := item["exit_code"].(float64); ok && exitCode != 0 {
-				isError = true
-			}
+		case "command_execution":
 			b.emit(map[string]any{
 				"type":       "tool_execution_end",
 				"toolCallId": str(item["id"]),
-				"isError":    isError,
+				"toolName":   "bash",
+				"isError":    codexItemFailed(item),
+				"result":     codexCommandDetail(str(item["command"]), str(item["aggregated_output"])),
+			})
+		case "file_change":
+			b.emit(map[string]any{
+				"type":       "tool_execution_end",
+				"toolCallId": str(item["id"]),
+				"toolName":   "file_change",
+				"isError":    codexItemFailed(item),
+				"result":     codexFileChangePaths(item),
+			})
+		case "mcp_tool_call":
+			b.emit(map[string]any{
+				"type":       "tool_execution_end",
+				"toolCallId": str(item["id"]),
+				"toolName":   codexMcpToolName(item),
+				"isError":    codexItemFailed(item),
+				"result":     firstNonEmpty(str(item["aggregated_output"]), str(item["message"]), str(item["text"])),
+			})
+		case "web_search":
+			b.emit(map[string]any{
+				"type":       "tool_execution_end",
+				"toolCallId": str(item["id"]),
+				"toolName":   kind,
+				"isError":    codexItemFailed(item),
 				"result":     firstNonEmpty(str(item["aggregated_output"]), str(item["text"]), str(item["message"])),
 			})
 		case "error":
@@ -388,15 +473,147 @@ func codexTranslateEvent(raw map[string]any, b *codexBridge) bool {
 		if errMsg == "" {
 			errMsg = "codex turn failed"
 		}
-		b.emit(map[string]any{"type": "turn_failed", "error": errMsg})
+		b.emit(map[string]any{"type": "turn_failed", "error": codexFailureError(b, errMsg)})
 		return true
 	case "error":
-		// Top-level error frames are usually recoverable transport notices.
-		if msg := str(raw["message"]); msg != "" {
-			b.emit(map[string]any{"type": "command_output", "text": msg})
+		errMsg := str(raw["message"])
+		if errMsg == "" {
+			errMsg = "codex error"
 		}
+		b.emit(map[string]any{"type": "turn_failed", "error": codexFailureError(b, errMsg)})
+		return true
 	}
 	return false
+}
+
+// textDeltaFor returns the incremental text for one streaming item, tracking
+// the last emitted value per item id so codex's repeated accumulated-text
+// frames only emit the new suffix (never the full text again). Guarded by
+// the bridge mutex because startTurn resets the state from another
+// goroutine.
+func (b *codexBridge) textDeltaFor(itemID, text string) string {
+	if text == "" {
+		return ""
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.itemText == nil {
+		b.itemText = map[string]string{}
+	}
+	prev, seen := b.itemText[itemID]
+	b.itemText[itemID] = text
+	if seen && text == prev {
+		return ""
+	}
+	if seen && strings.HasPrefix(text, prev) {
+		return text[len(prev):]
+	}
+	return text
+}
+
+// outputDeltaFor returns the aggregated_output growth for one
+// command_execution item (the new tail since the last frame), used for
+// ToolCallUpdate partial results.
+func (b *codexBridge) outputDeltaFor(itemID, output string) string {
+	if output == "" {
+		return ""
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.itemOut == nil {
+		b.itemOut = map[string]int{}
+	}
+	prevLen := b.itemOut[itemID]
+	b.itemOut[itemID] = len(output)
+	if len(output) <= prevLen {
+		return ""
+	}
+	return output[prevLen:]
+}
+
+// codexItemFailed reports whether a completed item ended in a failure state.
+func codexItemFailed(item map[string]any) bool {
+	if status, _ := item["status"].(string); status == "failed" || status == "error" {
+		return true
+	}
+	if exitCode, ok := item["exit_code"].(float64); ok && exitCode != 0 {
+		return true
+	}
+	return false
+}
+
+// codexMcpToolName renders "<server>/<tool>" for one mcp_tool_call item.
+func codexMcpToolName(item map[string]any) string {
+	server := str(item["server"])
+	tool := str(item["tool"])
+	if server == "" {
+		return tool
+	}
+	return server + "/" + tool
+}
+
+// codexFileChangePaths renders the change list of one file_change item as
+// newline-joined paths.
+func codexFileChangePaths(item map[string]any) string {
+	changes, _ := item["changes"].([]any)
+	paths := make([]string, 0, len(changes))
+	for _, c := range changes {
+		if m, ok := c.(map[string]any); ok {
+			paths = append(paths, str(m["path"]))
+		}
+	}
+	return joinNonEmpty(paths)
+}
+
+// codexOutputDetailCap bounds the aggregated_output tail embedded in a
+// command_execution tool call Detail. Kept below previewAny's 2000-char cap
+// so the JSON-quoted detail (quotes + escaped newlines) is never re-truncated
+// from the head after we tail-truncated it.
+const codexOutputDetailCap = 1500
+
+// codexCommandDetail renders one bash tool call's Detail: the command line
+// followed by the tail of the aggregated output (tail-truncated so long runs
+// keep the most recent lines).
+func codexCommandDetail(command, output string) string {
+	if output == "" {
+		return command
+	}
+	budget := codexOutputDetailCap - len(command) - 1
+	if budget < 0 {
+		budget = 0
+	}
+	if len(output) > budget {
+		output = output[len(output)-budget:]
+	}
+	return command + "\n" + output
+}
+
+// codexStderrTailLimit bounds the stderr tail embedded in TurnFailed errors.
+const codexStderrTailLimit = 4 * 1024
+
+// codexStderrTailSummary renders the last codexStderrTailLimit bytes of the
+// session's bounded stderr buffer.
+func codexStderrTailSummary(s *Session) string {
+	tail := strings.TrimSpace(s.StderrTail())
+	if tail == "" {
+		return ""
+	}
+	if len(tail) > codexStderrTailLimit {
+		tail = tail[len(tail)-codexStderrTailLimit:]
+	}
+	return tail
+}
+
+// codexFailureError composes a TurnFailed error message with the session's
+// stderr tail (the process's last words) appended.
+func codexFailureError(b *codexBridge, msg string) string {
+	if b == nil || b.s == nil {
+		return msg
+	}
+	if tail := codexStderrTailSummary(b.s); tail != "" {
+		return msg + "\nstderr tail:\n" + tail
+	}
+	return msg
 }
 
 func codexReasoningText(item map[string]any) string {
@@ -416,20 +633,21 @@ func codexReasoningText(item map[string]any) string {
 }
 
 // codexUsageMessage builds the pi agent_end "messages" entry from codex usage
-// ({input_tokens, output_tokens}; some versions report arrays of per-turn
-// usage objects).
+// ({input_tokens, cached_input_tokens, output_tokens}; some versions report
+// arrays of per-turn usage objects).
 func codexUsageMessage(v any) map[string]any {
-	input, output := 0, 0
-	switch usage := v.(type) {
-	case map[string]any:
+	input, output, cached := 0, 0, 0
+	if usage, ok := v.(map[string]any); ok {
 		input = codexTokenCount(usage["input_tokens"])
 		output = codexTokenCount(usage["output_tokens"])
+		cached = codexTokenCount(usage["cached_input_tokens"])
 	}
 	return map[string]any{
 		"role": "assistant",
 		"usage": map[string]any{
-			"input":  input,
-			"output": output,
+			"input":     input,
+			"output":    output,
+			"cacheRead": cached,
 		},
 	}
 }

@@ -103,6 +103,14 @@ type streamJsonDialect interface {
 	translate(raw map[string]any, b *streamCmdBridge)
 }
 
+// imageSupportingDialect is the optional extension a dialect implements when
+// its harness accepts image attachments in user frames (claude stream-json
+// image content blocks). Dialects that do not implement it get a clear
+// "images not supported" rejection instead of a silently dropped image.
+type imageSupportingDialect interface {
+	userFrameWithImages(message string, images []ImageContent) map[string]any
+}
+
 // streamCmdBridge bridges one Session's pi-style JSONL-RPC pipes to a
 // persistent stream-json subprocess. Two goroutines:
 //
@@ -178,9 +186,21 @@ func (b *streamCmdBridge) pumpCommands(r io.Reader) {
 		switch typ {
 		case "prompt", "steer", "follow_up":
 			msg, _ := frame["message"].(string)
+			images := decodeImages(frame["images"])
+			var userFrame map[string]any
+			if len(images) > 0 {
+				imageDialect, ok := b.dialect.(imageSupportingDialect)
+				if !ok {
+					b.respond(id, false, map[string]any{"error": "agent does not support image attachments"})
+					continue
+				}
+				userFrame = imageDialect.userFrameWithImages(msg, images)
+			} else {
+				userFrame = b.dialect.userFrame(msg)
+			}
 			// Forward to the harness first; a dead stdin surfaces as a prompt
 			// rejection instead of a silent hang.
-			if err := writeJsonLine(b.procIn, b.dialect.userFrame(msg)); err != nil {
+			if err := writeJsonLine(b.procIn, userFrame); err != nil {
 				b.respond(id, false, map[string]any{"error": fmt.Sprintf("harness stdin closed: %v", err)})
 				continue
 			}
@@ -238,6 +258,35 @@ func writeJsonLine(w io.Writer, frame map[string]any) error {
 	}
 	_, err = w.Write(append(line, '\n'))
 	return err
+}
+
+// decodeImages rebuilds the []ImageContent attachments from a prompt RPC
+// frame (they arrive as generic JSON after the wire round-trip).
+func decodeImages(v any) []ImageContent {
+	arr, ok := v.([]any)
+	if !ok {
+		return nil
+	}
+	var out []ImageContent
+	for _, item := range arr {
+		m, ok := item.(map[string]any)
+		if !ok {
+			continue
+		}
+		img := ImageContent{
+			Type:     str(m["type"]),
+			Data:     str(m["data"]),
+			MimeType: str(m["mimeType"]),
+		}
+		if img.Data == "" {
+			continue
+		}
+		if img.Type == "" {
+			img.Type = "image"
+		}
+		out = append(out, img)
+	}
+	return out
 }
 
 // setBridgeMapper wraps the default pi mapper with the one extra frame the
@@ -322,11 +371,29 @@ func newStreamCmdSession(source string, opts StartOptions, cmd *exec.Cmd, dialec
 type claudeDialect struct{}
 
 func (d *claudeDialect) userFrame(message string) map[string]any {
+	return d.userFrameWithImages(message, nil)
+}
+
+// userFrameWithImages encodes one user turn as claude stream-json content
+// blocks: the text block first, then one image content block per attachment
+// (base64 source with media_type, the shape claude's input-format accepts).
+func (d *claudeDialect) userFrameWithImages(message string, images []ImageContent) map[string]any {
+	content := []any{map[string]any{"type": "text", "text": message}}
+	for _, img := range images {
+		content = append(content, map[string]any{
+			"type": "image",
+			"source": map[string]any{
+				"type":      "base64",
+				"media_type": img.MimeType,
+				"data":      img.Data,
+			},
+		})
+	}
 	return map[string]any{
 		"type": "user",
 		"message": map[string]any{
 			"role":    "user",
-			"content": []any{map[string]any{"type": "text", "text": message}},
+			"content": content,
 		},
 	}
 }
