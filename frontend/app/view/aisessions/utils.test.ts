@@ -4,6 +4,7 @@
 import { initI18n } from "@/i18n/config";
 import { AgentEmojiMetaKey } from "@/app/view/term/agent-logo";
 import { AgentHeroIdMetaKey, AgentHeroNameMetaKey } from "@/app/workspace/hero-launch";
+import { resetAgentPluginCatalogForTest, setAgentPluginCatalogSnapshot } from "@/app/workspace/agent-launch";
 import { PlatformMacOS, PlatformWindows, setPlatform } from "@/util/platformutil";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -1157,5 +1158,119 @@ describe("classifySnippet", () => {
     it("treats empty snippets as prose", () => {
         expect(classifySnippet("")).toBe("prose");
         expect(classifySnippet(null)).toBe("prose");
+    });
+});
+
+// ─────────────────────────────────────────────────────────────────────
+// Pack P5：resume 命令/元信息优先读插件目录（resumeTemplate），RPC 不可用/快照
+// 为空时静默回落静态表——既有五源行为零回归。
+// ─────────────────────────────────────────────────────────────────────
+
+function makeResumePlugin(partial: Partial<AgentPluginInfo> & { id: string }): AgentPluginInfo {
+    return {
+        version: "0.1.0",
+        origin: "external",
+        label: partial.label ?? partial.id,
+        trustState: "trusted",
+        hasLaunch: true,
+        hasHooks: false,
+        hasSessions: false,
+        hasChat: false,
+        ...partial,
+    } as AgentPluginInfo;
+}
+
+describe("plugin catalog driven resume commands (P5)", () => {
+    afterEach(() => {
+        resetAgentPluginCatalogForTest();
+    });
+
+    it("resumes a trusted external plugin through its resumeTemplate", () => {
+        setAgentPluginCatalogSnapshot([
+            makeResumePlugin({
+                id: "echo-acp",
+                cliBinary: "echo-agent",
+                resumeTemplate: ["resume", "{{sessionId}}"],
+            }),
+        ]);
+        expect(isResumableSource("echo-acp")).toBe(true);
+        const summary = { id: "es-42", source: "echo-acp" } as SessionSummary;
+        expect(restoreCommandForSession(summary)).toBe("echo-agent resume es-42");
+        const withCwd = {
+            id: "es-42",
+            source: "echo-acp",
+            projectPath: "E:/code/demo",
+        } as SessionSummary;
+        expect(restoreCommandForSession(withCwd)).toBe("cd E:/code/demo\necho-agent resume es-42");
+
+        const meta = restoreMetaForSession({ sessionid: "es-42", source: "echo-acp" });
+        expect(meta).toMatchObject({
+            cmd: "echo-agent",
+            "cmd:args": ["resume", "es-42"],
+            "agent:provider": "echo-acp",
+            "agent:sessionid": "es-42",
+        });
+    });
+
+    it("never resumes an external plugin that is untrusted or trust_stale", () => {
+        setAgentPluginCatalogSnapshot([
+            makeResumePlugin({
+                id: "cold-acp",
+                cliBinary: "cold-agent",
+                resumeTemplate: ["--resume", "{{sessionId}}"],
+                trustState: "untrusted",
+            }),
+            makeResumePlugin({
+                id: "stale-acp",
+                cliBinary: "stale-agent",
+                resumeTemplate: ["--resume", "{{sessionId}}"],
+                trustState: "trust_stale",
+            }),
+        ]);
+        expect(isResumableSource("cold-acp")).toBe(false);
+        expect(isResumableSource("stale-acp")).toBe(false);
+        expect(restoreCommandForSession({ id: "x1", source: "cold-acp" } as SessionSummary)).toBe("");
+        expect(() => restoreMetaForSession({ sessionid: "x1", source: "cold-acp" })).toThrow(
+            /no known resume command/
+        );
+    });
+
+    it("keeps the static five sources unchanged even when the catalog carries builtin entries", () => {
+        setAgentPluginCatalogSnapshot([
+            makeResumePlugin({ id: "codex", origin: "builtin", cliBinary: "codex", resumeTemplate: ["resume", "{{sessionId}}"], trustState: "" }),
+            makeResumePlugin({ id: "claude", origin: "builtin", cliBinary: "claude", resumeTemplate: ["--resume", "{{sessionId}}"], trustState: "" }),
+            makeResumePlugin({ id: "antigravity", origin: "builtin", cliBinary: "agy", resumeTemplate: ["--conversation", "{{sessionId}}"], trustState: "" }),
+            // 内置但没有 resumeTemplate（gemini）：不可恢复，与静态表一致。
+            makeResumePlugin({ id: "gemini", origin: "builtin", cliBinary: "gemini", trustState: "" }),
+        ]);
+        expect(isResumableSource("codex")).toBe(true);
+        expect(isResumableSource("gemini")).toBe(false);
+        expect(restoreCommandForSession({ id: "cx-1", source: "codex" } as SessionSummary)).toBe("codex resume cx-1");
+        // 静态分支的 configdir / cd 增强逻辑不受目录影响。
+        const claudeSummary = {
+            id: "cc-1",
+            source: "claude",
+            configdir: "/cfg/claude",
+            projectPath: "/repo/x",
+        } as SessionSummary;
+        expect(restoreCommandForSession(claudeSummary)).toContain("CLAUDE_CONFIG_DIR=/cfg/claude claude --resume cc-1");
+        expect(restoreCommandForSession(claudeSummary)).toContain("cd /repo/x");
+        // 静态元信息路径不变。
+        expect(restoreMetaForSession({ sessionid: "cx-1", source: "codex" })).toMatchObject({ cmd: "codex" });
+    });
+
+    it("falls back to the static table when the catalog snapshot is empty (RPC failed)", () => {
+        resetAgentPluginCatalogForTest();
+        expect(isResumableSource("claude")).toBe(true);
+        expect(isResumableSource("codex")).toBe(true);
+        expect(isResumableSource("opencode")).toBe(true);
+        expect(isResumableSource("pi")).toBe(true);
+        expect(isResumableSource("antigravity")).toBe(true);
+        expect(isResumableSource("custom-sqlite")).toBe(false);
+        expect(isResumableSource("echo-acp")).toBe(false);
+        expect(restoreCommandForSession({ id: "unknown-1", source: "echo-acp" } as SessionSummary)).toBe("");
+        expect(restoreCommandForSession({ id: "ag-1", source: "antigravity" } as SessionSummary)).toBe(
+            "agy --conversation ag-1"
+        );
     });
 });

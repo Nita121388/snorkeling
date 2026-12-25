@@ -1,5 +1,7 @@
 import { atoms, getApi, getFocusedBlockId, globalStore } from "@/app/store/global";
 import * as WOS from "@/app/store/wos";
+import { RpcApi } from "@/app/store/wshclientapi";
+import { TabRpcClient } from "@/app/store/wshrpcutil";
 import { PreviewExplorerRootMetaKey, PreviewPathIsDirMetaKey } from "@/app/view/preview/preview-navigation";
 import type { CcSwitchVendor } from "@/app/workspace/ccswitch-vendors";
 import { isBlank } from "@/util/util";
@@ -98,6 +100,132 @@ const BuiltinAgentProfileLabels: Record<string, string> = {
     opencode: "OpenCode",
     pi: "Pi",
 };
+
+// ── Agent plugin catalog（Pack P5，design §4.1/§4.3）──────────────────────
+//
+// AgentPluginListCommand 是插件身份/启动元数据/resume 模板的单一真理源（内置六家
+// + 外部插件 + 信任状态）。启动器与 aisessions 的恢复命令优先读它；RPC 失败或
+// 不可用时**静默回落**下面的编译期静态表（零回归红线），所以目录只是一个挂在
+// 模块级的 best-effort 覆盖层：快照为空时一切行为与 P5 之前完全一致。
+
+let agentPluginCatalogSnapshot: readonly AgentPluginInfo[] = [];
+let agentPluginCatalogPromise: Promise<readonly AgentPluginInfo[]> | null = null;
+
+function normalizeAgentPluginCatalog(
+    plugins: readonly AgentPluginInfo[] | null | undefined
+): AgentPluginInfo[] {
+    const out: AgentPluginInfo[] = [];
+    for (const plugin of plugins ?? []) {
+        if (plugin == null || typeof plugin !== "object") continue;
+        if (typeof plugin.id !== "string" || plugin.id.trim() === "") continue;
+        out.push(plugin);
+    }
+    return out;
+}
+
+/** 当前目录快照（RPC 成功前为空数组）。 */
+export function getAgentPluginCatalogSnapshot(): readonly AgentPluginInfo[] {
+    return agentPluginCatalogSnapshot;
+}
+
+/** 直接替换快照：插件中心（settings 页）拿到新目录后同步启动器；测试里用来注入/复位。 */
+export function setAgentPluginCatalogSnapshot(plugins: readonly AgentPluginInfo[] | null | undefined): void {
+    agentPluginCatalogSnapshot = normalizeAgentPluginCatalog(plugins);
+}
+
+/** 复位目录缓存（单测专用；生产代码不要调）。 */
+export function resetAgentPluginCatalogForTest(): void {
+    agentPluginCatalogSnapshot = [];
+    agentPluginCatalogPromise = null;
+}
+
+/**
+ * 全新拉取合并插件目录并刷新快照。RPC 不可用时 reject（调用方决定：设置页呈错、
+ * 启动器侧走 ensureAgentPluginCatalogLoaded 静默兜底）。
+ */
+export async function fetchAgentPluginCatalog(): Promise<readonly AgentPluginInfo[]> {
+    const result = await RpcApi.AgentPluginListCommand(TabRpcClient, {});
+    const plugins = normalizeAgentPluginCatalog(result?.plugins);
+    agentPluginCatalogSnapshot = plugins;
+    return plugins;
+}
+
+/**
+ * 单飞尽力加载：绝不 reject——RPC 失败时保留原快照，静态表继续兜底。
+ */
+export function ensureAgentPluginCatalogLoaded(): Promise<readonly AgentPluginInfo[]> {
+    if (agentPluginCatalogPromise == null) {
+        agentPluginCatalogPromise = fetchAgentPluginCatalog().catch(() => agentPluginCatalogSnapshot);
+    }
+    return agentPluginCatalogPromise;
+}
+
+function findAgentPluginInCatalog(
+    id: string,
+    catalog: readonly AgentPluginInfo[]
+): AgentPluginInfo | null {
+    const key = (id ?? "").trim();
+    if (key === "") return null;
+    for (const plugin of catalog) {
+        if (plugin.id.trim() === key) return plugin;
+    }
+    return null;
+}
+
+/** 从模块级快照按 id 查插件行（找不到返回 null）。 */
+export function findAgentPluginById(id: string): AgentPluginInfo | null {
+    return findAgentPluginInCatalog(id, agentPluginCatalogSnapshot);
+}
+
+/** 外部可信插件的启动规格。 */
+export type AgentPluginLaunchSpec = {
+    /** 主命令：identity.cliBinary；chat-only 插件为入口解释器（如 node）。 */
+    cmd: string;
+    /** launch.defaultArgs；chat-only 插件为钉死的绝对入口文件路径。 */
+    args: string[];
+    /** 预选模型 flag（launch.modelFlag），未声明为 undefined。 */
+    modelFlag?: string;
+};
+
+/**
+ * 解析一个插件的启动规格。
+ *
+ * 只对**已信任的外部插件**生效（design §4.1 先审后挂：untrusted / trust_stale /
+ * disabled / 隔离(parseError) 的外部插件绝不进启动器，只在设置页可见）；内置插件
+ * 返回 null——内置六家的启动命令仍由 BuiltinAgentProfiles 静态表 + settings
+ * 覆盖链负责（manifest 只是它的镜像，静态路径带用户 profile 覆盖语义）。
+ * 外部插件两条进启动器的路（design §4.3）：identity.cliBinary（launch 切片）或
+ * chat entry + 钉死的 entryPath（chat-only sidecar，如 echo-acp）。
+ */
+export function agentPluginLaunchSpec(
+    plugin: AgentPluginInfo | null | undefined
+): AgentPluginLaunchSpec | null {
+    if (plugin == null) return null;
+    if (plugin.parseError != null && plugin.parseError !== "") return null;
+    if (plugin.disabled === true) return null;
+    if (plugin.origin === "builtin") return null;
+    if (plugin.trustState !== "trusted") return null;
+    const binary = (plugin.cliBinary ?? "").trim();
+    const defaultArgs = Array.isArray(plugin.defaultArgs)
+        ? plugin.defaultArgs.filter((arg): arg is string => typeof arg === "string" && arg.trim() !== "")
+        : [];
+    if (binary !== "") {
+        const modelFlag = (plugin.modelFlag ?? "").trim();
+        return modelFlag === "" ? { cmd: binary, args: defaultArgs } : { cmd: binary, args: defaultArgs, modelFlag };
+    }
+    // chat-only sidecar 插件：解释器（entry[0]，如 node）+ 钉死的绝对 entryPath。
+    const entry = Array.isArray(plugin.chat?.entry) ? plugin.chat!.entry! : [];
+    const interpreter = typeof entry[0] === "string" ? entry[0].trim() : "";
+    const entryPath = (plugin.entryPath ?? "").trim();
+    if (interpreter !== "" && entryPath !== "") {
+        return { cmd: interpreter, args: [entryPath] };
+    }
+    return null;
+}
+
+function agentPluginLaunchSpecFor(profileName: string): AgentPluginLaunchSpec | null {
+    return agentPluginLaunchSpec(findAgentPluginById(profileName));
+}
 
 type AgentLaunchSource = "terminal" | "files" | "agent" | "home";
 
@@ -263,9 +391,23 @@ function getConfiguredDefaultProfileName(settings?: SettingsType): string {
     return settings["agent:defaultprofile"]!.trim().toLowerCase();
 }
 
+function getBuiltinProfileConfig(profileName: string): AgentProfileConfig {
+    const staticProfile = BuiltinAgentProfiles[profileName];
+    if (staticProfile != null) {
+        return staticProfile;
+    }
+    // P5 插件目录：非内置 profile（外部已信任插件）的启动命令来自插件声明；
+    // 没有插件数据时保持原回退（DefaultAgentProfile）——RPC 不可用即静态兜底。
+    const launchSpec = agentPluginLaunchSpecFor(profileName);
+    if (launchSpec != null) {
+        return { cmd: launchSpec.cmd, args: launchSpec.args, modelflag: launchSpec.modelFlag };
+    }
+    return BuiltinAgentProfiles[DefaultAgentProfile];
+}
+
 function getProfileConfig(settings?: SettingsType, profileName?: string): AgentProfileConfig {
     const selectedProfileName = isBlank(profileName) ? getConfiguredDefaultProfileName(settings) : profileName.trim();
-    const builtInProfile = BuiltinAgentProfiles[selectedProfileName] ?? BuiltinAgentProfiles[DefaultAgentProfile];
+    const builtInProfile = getBuiltinProfileConfig(selectedProfileName);
     const rawProfiles = settings?.["agent:profiles"];
     const rawSelected = rawProfiles?.[selectedProfileName];
     const selectedProfile = normalizeProfile(rawSelected);
@@ -362,8 +504,15 @@ function isDetectedAgentProfile(profileName: string, cmd: string, detectedComman
 
 export function getAgentProfileOptions(
     settings?: SettingsType,
-    availableCommands?: Record<string, string | null | undefined>
+    availableCommands?: Record<string, string | null | undefined>,
+    pluginCatalog?: readonly AgentPluginInfo[]
 ): AgentProfileOption[] {
+    // P5：目录优先用显式入参，其次模块级快照；并尽力触发一次单飞加载——RPC 失败
+    // 静默回落静态表（零回归：快照为空时本函数输出与 P5 之前逐字一致）。
+    const catalog = pluginCatalog ?? agentPluginCatalogSnapshot;
+    void ensureAgentPluginCatalogLoaded();
+    const catalogById = new Map(catalog.map((plugin) => [plugin.id.trim(), plugin] as const));
+    const knownProfileNames = new Set(getAgentProfileNames(settings));
     const defaultProfileName = getConfiguredDefaultProfileName(settings);
     const detectedCommands = makeDetectedAgentCommandSet(availableCommands);
     const options: AgentProfileOption[] = [];
@@ -378,11 +527,28 @@ export function getAgentProfileOptions(
         if (!isDetectedAgentProfile(profileName, profile.cmd!, detectedCommands)) {
             continue;
         }
+        // P5：内置插件元数据（label）优先于编译期静态 label；目录里没有时保持静态 label。
+        const plugin = catalogById.get(profileName);
+        const pluginLabel = (plugin?.label ?? "").trim();
         options.push({
             name: profileName,
-            label: profile.label ?? BuiltinAgentProfileLabels[profileName] ?? profileName,
+            label: pluginLabel !== "" ? pluginLabel : (profile.label ?? BuiltinAgentProfileLabels[profileName] ?? profileName),
             cmd: profile.cmd!.trim(),
             isDefault: profileName === defaultProfileName,
+        });
+    }
+    // P5：外部已信任插件追加进启动器（untrusted / trust_stale / 禁用 / 隔离的只在设置页出现）。
+    // 外部条目不经过 FindCommand 探测过滤：信任门禁 + manifest 声明即准入（design §4.3）。
+    for (const plugin of catalog) {
+        const launchSpec = agentPluginLaunchSpec(plugin);
+        if (launchSpec == null) continue;
+        if (knownProfileNames.has(plugin.id.trim())) continue;
+        const pluginLabel = (plugin.label ?? "").trim();
+        options.push({
+            name: plugin.id.trim(),
+            label: pluginLabel !== "" ? pluginLabel : plugin.id.trim(),
+            cmd: launchSpec.cmd,
+            isDefault: false,
         });
     }
     return options;
@@ -407,7 +573,15 @@ export function getAllAgentProfileOptions(settings?: SettingsType): AgentProfile
     return options;
 }
 
-function resolveAgentProvider(settings?: SettingsType, cmd?: string): string {
+function resolveAgentProvider(settings?: SettingsType, cmd?: string, profileName?: string): string {
+    // P5：外部已信任插件的 provider 就是插件 id——它的 cmd 可能是通用解释器
+    // （chat-only 侧车的 node），不能拿命令基名当 provider。
+    if (!isBlank(profileName)) {
+        const plugin = findAgentPluginById(profileName!);
+        if (plugin != null && agentPluginLaunchSpec(plugin) != null) {
+            return plugin.id;
+        }
+    }
     if (!isBlank(cmd)) {
         const base = extractCommandBaseName(cmd!);
         return base === "agy" ? "antigravity" : base;
@@ -1090,7 +1264,7 @@ function createAgentBlockDef(
     const contextMeta = resolveContextMeta(context);
     const profile = getProfileConfig(settings, profileName);
     const cmd = !isBlank(profile.cmd) ? profile.cmd : DefaultAgentCommand;
-    const provider = resolveAgentProvider(settings, cmd);
+    const provider = resolveAgentProvider(settings, cmd, profileName);
     const resolvedCmd = resolveAgentCommandForContext(cmd, provider, contextMeta);
     const cmdArgs = sanitizeArgs(profile.args);
     const profileModel = !isBlank(profile.model) ? profile.model!.trim() : null;

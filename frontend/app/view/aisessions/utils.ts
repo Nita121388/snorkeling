@@ -2,6 +2,10 @@
 // SPDX-License-Identifier: Apache-2.0
 import { copyText as writeTextToClipboard } from "@/util/clipboard";
 import { AgentEmojiMetaKey } from "@/app/view/term/agent-logo";
+import {
+    ensureAgentPluginCatalogLoaded,
+    getAgentPluginCatalogSnapshot,
+} from "@/app/workspace/agent-launch";
 import { AgentHeroIdMetaKey, AgentHeroNameMetaKey } from "@/app/workspace/hero-launch";
 import { formatFileSize } from "@/util/fileformat";
 import { formatDateTimeToSecond, normalizeTimestamp } from "@/util/datetimeutil";
@@ -744,14 +748,72 @@ const AgentResumeCmdBySource: Record<string, string> = {
     pi: "pi",
 };
 
+// P5：插件目录里的 resume 声明（AgentPluginListCommand 的 launch.resumeTemplate
+// + identity.cliBinary）。仅对「已信任」插件生效：外部插件未信任/trust_stale 一律
+// 不给恢复入口（与启动器同一信任门禁）；内置六家不需要信任 pin。
+type AgentPluginResumeSpec = {
+    cmd: string;
+    args: string[];
+};
+
+function findAgentPluginForSource(source: string): AgentPluginInfo | null {
+    const key = (source ?? "").trim();
+    if (key === "") return null;
+    for (const plugin of getAgentPluginCatalogSnapshot()) {
+        if (plugin.id.trim() === key) return plugin;
+    }
+    return null;
+}
+
+function pluginResumeSpec(source: string): AgentPluginResumeSpec | null {
+    const plugin = findAgentPluginForSource(source);
+    if (plugin == null) return null;
+    if (plugin.origin !== "builtin" && plugin.trustState !== "trusted") return null;
+    const template = Array.isArray(plugin.resumeTemplate)
+        ? plugin.resumeTemplate.filter((frag): frag is string => typeof frag === "string" && frag.trim() !== "")
+        : [];
+    const binary = (plugin.cliBinary ?? "").trim();
+    if (template.length === 0 || binary === "") return null;
+    return { cmd: binary, args: template };
+}
+
+function quoteResumeArg(arg: string): string {
+    if (/^[A-Za-z0-9_@%:,./=+-]+$/.test(arg)) {
+        return arg;
+    }
+    return `'${arg.replace(/'/g, `'"'"'`)}'`;
+}
+
+function buildPluginResumeCommand(spec: AgentPluginResumeSpec, sessionId: string, projectPath?: string | null): string {
+    const id = (sessionId ?? "").trim();
+    const resumeCommand = [
+        spec.cmd,
+        ...spec.args.map((frag) => quoteResumeArg(frag.replace(/\{\{sessionId\}\}/g, id))),
+    ].join(" ");
+    const path = (projectPath ?? "").trim();
+    if (path === "") return resumeCommand;
+    const quotedPath = isWindows() ? quoteWindowsPath(path) : quoteShellPath(path);
+    return `cd ${quotedPath}\n${resumeCommand}`;
+}
+
 /**
  * R8（aisessions 声明式 provider）：该来源的会话能否恢复。真源就是
- * AgentResumeCmdBySource 的键集，与后端 pkg/agentcontrol/restore.go 的
- * resumeCmdBySource 对齐（「the two tables must carry exactly these four
- * rows」）。声明式 provider（如 antigravity）没有恢复命令，UI 一律隐藏
- * Resume / 复制恢复命令入口，绝不静默回退 codex。
+ * AgentResumeCmdBySource 的键集（与后端 pkg/agentcontrol/restore.go 的
+ * resumeCmdBySource 对齐）；声明式/未知 provider 一律隐藏 Resume / 复制命令入口，
+ * 绝不静默回退 codex。
+ *
+ * P5：已信任插件（或带 resumeTemplate 的内置插件）优先于静态表；目录快照为空
+ * （RPC 失败/未加载）时完全退回静态表，零回归。
  */
 export function isResumableSource(source: string): boolean {
+    // 尽力单飞拉取插件目录（失败静默，静态表兜底）。
+    void ensureAgentPluginCatalogLoaded();
+    if (pluginResumeSpec(source) != null) return true;
+    const plugin = findAgentPluginForSource(source);
+    if (plugin != null && plugin.origin !== "builtin") {
+        // 插件行存在但未信任/trust_stale：绝不给恢复入口。
+        return false;
+    }
     return Object.prototype.hasOwnProperty.call(AgentResumeCmdBySource, source);
 }
 
@@ -760,14 +822,16 @@ export function restoreMetaForSession(context: AISessionsRestoreContextResponse)
     // 后端 CLI/MCP 恢复路径（agentcontrol.ResolveRestoreContext）对未知 source
     // 已经拒绝（E_USAGE），这里对齐：非四源之一直接拒绝构建 meta，让调用方的
     // try/catch 把错误呈给用户，而不是拉起一个错误 agent 的块。
+    // P5：静态表没有的外部来源，回落插件目录的 resumeTemplate（仅已信任插件）。
     const resumeCmd = AgentResumeCmdBySource[context.source];
-    if (resumeCmd == null) {
+    const pluginResume = resumeCmd == null ? pluginResumeSpec(context.source) : null;
+    if (resumeCmd == null && pluginResume == null) {
         throw new Error(`source "${context.source}" has no known resume command`);
     }
     const meta: MetaType & Record<string, unknown> = {
         view: "term",
         controller: "cmd",
-        cmd: resumeCmd,
+        cmd: resumeCmd ?? pluginResume!.cmd,
         "cmd:shell": false,
         "cmd:runonstart": true,
         "cmd:jwt": true,
@@ -775,6 +839,11 @@ export function restoreMetaForSession(context: AISessionsRestoreContextResponse)
         "agent:provider": context.source,
         "agent:sessionid": context.sessionid,
     };
+    if (pluginResume != null) {
+        meta["cmd:args"] = pluginResume.args.map((frag) =>
+            frag.replace(/\{\{sessionId\}\}/g, (context.sessionid ?? "").trim())
+        );
+    }
     if (context.projectpath) {
         meta["cmd:cwd"] = context.projectpath;
     }
@@ -845,6 +914,13 @@ export function restoreCommandForSession(summary: SessionSummary): string {
         if (!summary.projectPath) return resumeCommand;
         const quotedPath = isWindows() ? quoteWindowsPath(summary.projectPath) : quoteShellPath(summary.projectPath);
         return `cd ${quotedPath}\n${resumeCommand}`;
+    }
+    // P5：静态表之外，回落到插件目录的 resumeTemplate（仅已信任插件）。
+    // 静态五家走上面的静态分支：它们带 configdir/cd 增强逻辑，manifest 模板
+    // 只是其基础命令的镜像，静态分支保持权威（零回归红线）。
+    const pluginResume = pluginResumeSpec(summary.source);
+    if (pluginResume != null) {
+        return buildPluginResumeCommand(pluginResume, summary.id, summary.projectPath);
     }
     // R8：未知来源没有恢复命令，返回空串（调用方隐藏复制入口），
     // 绝不回退 `codex resume`——那是错误 agent 启动（与后端 D4 语义对齐）。

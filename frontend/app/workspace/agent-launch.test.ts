@@ -4,6 +4,7 @@
 import { describe, expect, it } from "vitest";
 import type { AgentLaunchTarget } from "./agent-launch";
 import {
+    agentPluginLaunchSpec,
     buildGuiChatBlockMeta,
     canSetLaunchTargetDefault,
     collectAgentLaunchTargetsInTab,
@@ -13,6 +14,7 @@ import {
     createDefaultAgentBlockDef,
     createTerminalBlockDefForTarget,
     extractTerminalContextMeta,
+    fetchAgentPluginCatalog,
     getAgentProfileDetectionCommands,
     getAgentProfileOptions,
     getAllAgentProfileOptions,
@@ -21,9 +23,11 @@ import {
     getSelectableLaunchTargets,
     isAgentProfileDisabled,
     buildAgentProfilesWithDisabled,
+    resetAgentPluginCatalogForTest,
     resolveAgentBlockCommandForLaunch,
     resolveDefaultLaunchTarget,
     resolveWorkspaceAgentContextMeta,
+    setAgentPluginCatalogSnapshot,
     withLaunchEnv,
 } from "./agent-launch";
 
@@ -1135,5 +1139,167 @@ describe("agent profile disable toggle", () => {
         );
         expect(blockDef.meta?.cmd).toBe("agy");
         expect((blockDef.meta as Record<string, unknown>)["agent:provider"]).toBe("antigravity");
+    });
+});
+
+// ─────────────────────────────────────────────────────────────────────
+// Pack P5：启动器改为插件目录驱动（AgentPluginListCommand 快照优先，
+// RPC 失败/快照为空时静默回落静态表——零回归红线）。
+// ─────────────────────────────────────────────────────────────────────
+
+function makePlugin(partial: Partial<AgentPluginInfo> & { id: string }): AgentPluginInfo {
+    return {
+        version: "0.1.0",
+        origin: "external",
+        label: partial.label ?? partial.id,
+        trustState: "trusted",
+        hasLaunch: true,
+        hasHooks: false,
+        hasSessions: false,
+        hasChat: false,
+        ...partial,
+    } as AgentPluginInfo;
+}
+
+describe("agent plugin catalog drives the launcher (P5)", () => {
+    it("falls back to the static table when the catalog snapshot is empty (RPC failed)", () => {
+        resetAgentPluginCatalogForTest();
+        const baseline = getAgentProfileOptions({}, null);
+        const after = getAgentProfileOptions({}, null, []);
+        expect(after).toEqual(baseline);
+        // 静态六家全在（availableCommands 传 null = 不做探测过滤，与既有语义一致）。
+        expect(after.map((o) => o.name)).toEqual([
+            "antigravity",
+            "codex",
+            "claude",
+            "gemini",
+            "opencode",
+            "pi",
+        ]);
+    });
+
+    it("appends only trusted external plugins; untrusted / trust_stale / disabled / quarantined stay out", () => {
+        const catalog = [
+            makePlugin({
+                id: "echo-acp",
+                label: "Echo ACP",
+                cliBinary: "echo-agent",
+                defaultArgs: ["--chat"],
+                modelFlag: "--model",
+            }),
+            makePlugin({ id: "untrusted-acp", cliBinary: "untrusted-cli", trustState: "untrusted" }),
+            makePlugin({ id: "stale-acp", cliBinary: "stale-cli", trustState: "trust_stale" }),
+            makePlugin({ id: "disabled-acp", cliBinary: "disabled-cli", disabled: true }),
+            makePlugin({ id: "broken-acp", cliBinary: "broken-cli", parseError: "invalid manifest: bad json" }),
+            makePlugin({ id: "identity-only" }),
+        ];
+        const options = getAgentProfileOptions({}, null, catalog);
+        const names = options.map((o) => o.name);
+        expect(names).toContain("echo-acp");
+        expect(names).not.toContain("untrusted-acp");
+        expect(names).not.toContain("stale-acp");
+        expect(names).not.toContain("disabled-acp");
+        expect(names).not.toContain("broken-acp");
+        // identity-only（无 launch 切片、无 chat entry）没有可启动的东西，不进启动器。
+        expect(names).not.toContain("identity-only");
+        const echoOption = options.find((o) => o.name === "echo-acp");
+        expect(echoOption).toMatchObject({ label: "Echo ACP", cmd: "echo-agent", isDefault: false });
+    });
+
+    it("resolves a chat-only sidecar external plugin through its pinned entry", () => {
+        const catalog = [
+            makePlugin({
+                id: "echo-acp",
+                cliBinary: "",
+                hasChat: true,
+                entryPath: "C:/plugins/agents/echo-acp/acp.mjs",
+                chat: { tier: "sidecar-acp", entry: ["node", "acp.mjs"], cliAvailable: true } as AgentPluginChatInfo,
+            }),
+        ];
+        const options = getAgentProfileOptions({}, null, catalog);
+        expect(options.find((o) => o.name === "echo-acp")).toMatchObject({
+            cmd: "node",
+            label: "echo-acp",
+        });
+    });
+
+    it("prefers builtin plugin metadata (label) over the compiled-in static label", () => {
+        const catalog = [
+            makePlugin({
+                id: "codex",
+                origin: "builtin",
+                label: "Codex (plugin meta)",
+                trustState: "",
+            }),
+        ];
+        const options = getAgentProfileOptions({}, null, catalog);
+        expect(options.find((o) => o.name === "codex")?.label).toBe("Codex (plugin meta)");
+        // 其余静态条目不受影响。
+        expect(options.find((o) => o.name === "pi")?.label).toBe("Pi");
+    });
+
+    it("does not duplicate an external plugin that also exists as a configured profile", () => {
+        const settings = {
+            "agent:profiles": { "echo-acp": { cmd: "my-echo" } },
+        } as SettingsType;
+        const catalog = [makePlugin({ id: "echo-acp", cliBinary: "echo-agent" })];
+        const options = getAgentProfileOptions(settings, { "echo-acp": "C:/bin/my-echo.exe" }, catalog);
+        expect(options.filter((o) => o.name === "echo-acp")).toHaveLength(1);
+        // 配置过的 profile 走静态/设置覆盖链，cmd 以 settings 覆盖为准。
+        expect(options.find((o) => o.name === "echo-acp")?.cmd).toBe("my-echo");
+    });
+
+    it("builds the launch block def for an external plugin profile (cmd/args/provider)", () => {
+        setAgentPluginCatalogSnapshot([
+            makePlugin({
+                id: "echo-acp",
+                cliBinary: "echo-agent",
+                defaultArgs: ["--chat"],
+                modelFlag: "--model",
+                resumeTemplate: ["resume", "{{sessionId}}"],
+            }),
+        ]);
+        try {
+            const blockDef = createAgentBlockDefForProfile("echo-acp", undefined, {
+                inheritWorkspaceContext: false,
+            });
+            const meta = blockDef.meta as Record<string, unknown>;
+            expect(meta.cmd).toBe("echo-agent");
+            expect(meta["cmd:args"]).toEqual(["--chat"]);
+            // provider 是插件 id，不是命令基名。
+            expect(meta["agent:provider"]).toBe("echo-acp");
+        } finally {
+            resetAgentPluginCatalogForTest();
+        }
+    });
+
+    it("agentPluginLaunchSpec gates externals on trust and skips builtins", () => {
+        expect(agentPluginLaunchSpec(makePlugin({ id: "x", cliBinary: "x" }))).toMatchObject({ cmd: "x" });
+        expect(agentPluginLaunchSpec(makePlugin({ id: "x", cliBinary: "x", trustState: "untrusted" }))).toBeNull();
+        expect(agentPluginLaunchSpec(makePlugin({ id: "x", cliBinary: "x", trustState: "trust_stale" }))).toBeNull();
+        expect(
+            agentPluginLaunchSpec(makePlugin({ id: "codex", origin: "builtin", cliBinary: "codex", trustState: "" }))
+        ).toBeNull();
+    });
+
+    it("fetchAgentPluginCatalog normalizes rows and ignores malformed ones", async () => {
+        // 没有真后端时（测试环境）直接驱动 normalize 逻辑的快照写入面。
+        setAgentPluginCatalogSnapshot([
+            makePlugin({ id: "echo-acp", cliBinary: "echo-agent" }),
+            { id: "" } as AgentPluginInfo,
+            null as unknown as AgentPluginInfo,
+        ]);
+        try {
+            const { getAgentPluginCatalogSnapshot } = await import("./agent-launch");
+            expect(getAgentPluginCatalogSnapshot()).toHaveLength(1);
+            expect(getAgentPluginCatalogSnapshot()[0].id).toBe("echo-acp");
+        } finally {
+            resetAgentPluginCatalogForTest();
+        }
+        // 静态表在目录复位后原样可用。
+        expect(getAgentProfileOptions({}, null).map((o) => o.name)).toContain("codex");
+        // fetchAgentPluginCatalog 本体在无 client 时 reject（静默兜底由 ensure 层负责，
+        // 交由 agent-launch.dom.test.tsx 的 RPC 失败回落用例覆盖）。
+        await expect(fetchAgentPluginCatalog()).rejects.toBeTruthy();
     });
 });

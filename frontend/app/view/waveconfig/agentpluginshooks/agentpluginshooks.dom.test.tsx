@@ -30,6 +30,8 @@ const H = vi.hoisted(() => ({
     workflowList: vi.fn(),
     workflowSave: vi.fn(),
     workflowPreview: vi.fn(),
+    pluginList: vi.fn(),
+    pluginTrust: vi.fn(),
 }));
 
 vi.mock("@/app/store/wshclientapi", () => ({
@@ -43,6 +45,8 @@ vi.mock("@/app/store/wshclientapi", () => ({
         WorkflowHookListCommand: H.workflowList,
         WorkflowHookSaveCommand: H.workflowSave,
         WorkflowHookPreviewCommand: H.workflowPreview,
+        AgentPluginListCommand: H.pluginList,
+        AgentPluginTrustCommand: H.pluginTrust,
     },
 }));
 vi.mock("@/app/store/wshrpcutil", () => ({ TabRpcClient: { __mockTabRpc: true } }));
@@ -169,6 +173,8 @@ beforeEach(() => {
     H.workflowList.mockResolvedValue({ rules: [{ ...sampleRule }] });
     H.workflowSave.mockResolvedValue({ rules: [{ ...sampleRule }] });
     H.workflowPreview.mockResolvedValue({ matched: true, reason: "" });
+    H.pluginList.mockResolvedValue({ plugins: [] });
+    H.pluginTrust.mockResolvedValue({ pluginId: "echo-acp", trustState: "trusted" });
 });
 
 afterEach(() => {
@@ -185,6 +191,8 @@ afterEach(() => {
 
 async function flushAsync(): Promise<void> {
     await act(async () => {
+        await Promise.resolve();
+        await new Promise((resolve) => setTimeout(resolve, 0));
         await Promise.resolve();
     });
 }
@@ -321,5 +329,146 @@ describe("AgentPluginsHooksContent", () => {
 
         const result = container.querySelector('[data-testid="aph-simulate-result"]');
         expect(result?.getAttribute("data-matched")).toBe("true");
+    });
+});
+
+// ─────────────────────────────────────────────────────────────────────
+// Pack P5：External 组由 AgentPluginListCommand 驱动——信任徽标 / Chat facet
+// 可用性 / trust_stale 重新审查 / 信任按钮 Confirm 路径 payload / RPC 失败回落。
+// ─────────────────────────────────────────────────────────────────────
+
+function makeExternalPlugin(partial: Partial<AgentPluginInfo> & { id: string }): AgentPluginInfo {
+    return {
+        version: "0.1.0",
+        origin: "external",
+        label: partial.label ?? partial.id,
+        trustState: "untrusted",
+        hasLaunch: false,
+        hasHooks: false,
+        hasSessions: false,
+        hasChat: false,
+        manifestSha256: "sha256-" + partial.id,
+        ...partial,
+    } as AgentPluginInfo;
+}
+
+const builtinCodexPlugin = makeExternalPlugin({
+    id: "codex",
+    origin: "builtin",
+    label: "Codex",
+    trustState: "",
+    hasLaunch: true,
+    cliBinary: "codex",
+});
+
+function mockExternalCatalog(): void {
+    H.pluginList.mockResolvedValue({
+        plugins: [
+            builtinCodexPlugin,
+            makeExternalPlugin({
+                id: "echo-acp",
+                label: "Echo ACP",
+                trustState: "trusted",
+                manifestSha256: "sha-echo",
+                hasChat: true,
+                chat: { tier: "sidecar-acp", entry: ["node", "acp.mjs"], cliAvailable: true } as AgentPluginChatInfo,
+            }),
+            makeExternalPlugin({
+                id: "cold-acp",
+                label: "Cold ACP",
+                trustState: "untrusted",
+                manifestSha256: "sha-cold",
+                hasChat: true,
+                chat: { tier: "sidecar-acp", entry: ["node", "acp.mjs"], cliAvailable: true } as AgentPluginChatInfo,
+            }),
+            makeExternalPlugin({
+                id: "stale-acp",
+                label: "Stale ACP",
+                trustState: "trust_stale",
+                manifestSha256: "sha-stale",
+                hasLaunch: true,
+                cliBinary: "stale-agent",
+                hasChat: true,
+                chat: { tier: "sidecar-acp", entry: ["node", "acp.mjs"], cliAvailable: false } as AgentPluginChatInfo,
+            }),
+        ],
+    });
+}
+
+describe("AgentPluginsHooksContent — external plugins (P5)", () => {
+    it("lists external plugins with source / trust badges / chat facet availability and keeps the built-in group static", async () => {
+        mockExternalCatalog();
+        const container = mountPanel();
+        await flushAsync();
+
+        expect(H.pluginList).toHaveBeenCalled();
+        // 内置组继续静态展示（不经目录渲染）。
+        expect(container.querySelector('[data-plugin-card="codex"]')).not.toBeNull();
+        expect(container.querySelector('[data-testid="aph-external-empty"]')).toBeNull();
+
+        // External 组：三条外部行都出现（含 untrusted / trust_stale —— 只在设置页可见）。
+        const echo = container.querySelector('[data-plugin-external="echo-acp"]');
+        const cold = container.querySelector('[data-plugin-external="cold-acp"]');
+        const stale = container.querySelector('[data-plugin-external="stale-acp"]');
+        expect(echo).not.toBeNull();
+        expect(cold).not.toBeNull();
+        expect(stale).not.toBeNull();
+        // 内置插件条目不出现在 External 组。
+        expect(container.querySelector('[data-plugin-external="codex"]')).toBeNull();
+
+        expect(echo?.getAttribute("data-trust-state")).toBe("trusted");
+        expect(cold?.getAttribute("data-trust-state")).toBe("untrusted");
+        expect(stale?.getAttribute("data-trust-state")).toBe("trust_stale");
+        expect(echo?.textContent).toContain("Echo ACP");
+        // Chat facet 可用性徽标。
+        expect(echo?.querySelector('[data-chat-facet="available"]')).not.toBeNull();
+        expect(stale?.querySelector('[data-chat-facet="unavailable"]')).not.toBeNull();
+        // trusted 行不再给信任按钮；untrusted 行给「审查并信任」。
+        expect(echo?.querySelector("[data-plugin-trust]")).toBeNull();
+        expect(cold?.querySelector('[data-plugin-trust="cold-acp"]')).not.toBeNull();
+    });
+
+    it("shows the trust_stale badge with a re-review button and the changed digest", async () => {
+        mockExternalCatalog();
+        const container = mountPanel();
+        await flushAsync();
+
+        const stale = container.querySelector('[data-plugin-external="stale-acp"]');
+        expect(stale?.getAttribute("data-trust-state")).toBe("trust_stale");
+        const reReview = stale?.querySelector('[data-plugin-trust="stale-acp"]');
+        expect(reReview).not.toBeNull();
+        // 与普通「审查并信任」文案不同（重新审查语义）。
+        expect(reReview?.textContent).not.toBe(
+            container.querySelector('[data-plugin-trust="cold-acp"]')?.textContent
+        );
+        expect(stale?.textContent).toContain("sha-stale");
+    });
+
+    it("calls AgentPluginTrustCommand with the Confirm path and pinned digest", async () => {
+        mockExternalCatalog();
+        const container = mountPanel();
+        await flushAsync();
+
+        click(container.querySelector('[data-plugin-trust="cold-acp"]'));
+        await flushAsync();
+
+        expect(H.pluginTrust).toHaveBeenCalledWith(
+            { __mockTabRpc: true },
+            { pluginId: "cold-acp", confirm: true, digest: "sha-cold" }
+        );
+        // 信任成功后刷新列表（目录 RPC 再次被调）。
+        expect(H.pluginList.mock.calls.length).toBeGreaterThanOrEqual(2);
+    });
+
+    it("keeps the built-in group static and shows the empty state when the catalog RPC fails", async () => {
+        H.pluginList.mockRejectedValue(new Error("rpc boom"));
+        const container = mountPanel();
+        await flushAsync();
+
+        expect(container.querySelector('[data-plugin-card="codex"]')).not.toBeNull();
+        expect(container.querySelector('[data-testid="aph-external-empty"]')).not.toBeNull();
+        const err = container.querySelector('[data-testid="aph-external-error"]');
+        expect(err).not.toBeNull();
+        expect(err?.textContent).toContain("rpc boom");
     });
 });
