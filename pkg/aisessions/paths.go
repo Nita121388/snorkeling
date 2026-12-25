@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/wavetermdev/waveterm/pkg/agentplugin"
 	"github.com/wavetermdev/waveterm/pkg/ccswitch"
 	"github.com/wavetermdev/waveterm/pkg/wconfig"
 )
@@ -198,6 +199,55 @@ func defaultProvidersWithSettings(settings wconfig.SettingsType) []Provider {
 			continue
 		}
 		providers = append(providers, NewDeclarativeSQLiteProvider(name, cfg))
+	}
+	// Plugin-manifest sessions providers (Pack P5): trusted external plugins
+	// with a jsonl or external-cmd sessions facet feed the two new declarative
+	// backends. Same trust gate as chat: a trust_stale or untrusted plugin
+	// never runs its scripts here. Compiled-in providers win same-source
+	// collisions (the dedupe below mirrors the source-authority chain).
+	seen := map[string]bool{}
+	for _, p := range providers {
+		seen[p.Source()] = true
+	}
+	for _, spec := range agentplugin.SessionProviderSpecs(settings) {
+		if seen[spec.Source] {
+			continue
+		}
+		seen[spec.Source] = true
+		switch spec.Mode {
+		case agentplugin.SessionsModeJSONL:
+			if spec.RootDir == "" {
+				continue
+			}
+			if info, err := os.Stat(spec.RootDir); err != nil || !info.IsDir() {
+				continue
+			}
+			providers = append(providers, NewDeclarativeJSONLProvider(DeclarativeJSONLConfig{
+				Source:       spec.Source,
+				Label:        spec.Label,
+				RootDir:      spec.RootDir,
+				Glob:         spec.Glob,
+				MaxScanFiles: spec.MaxScanFiles,
+				Fields: DeclarativeJSONLFields{
+					ID:          spec.Fields.ID,
+					Title:       spec.Fields.Title,
+					UpdatedAt:   spec.Fields.UpdatedAt,
+					ProjectPath: spec.Fields.ProjectPath,
+					MessageRole: spec.Fields.MessageRole,
+					MessageText: spec.Fields.MessageText,
+				},
+			}))
+		case agentplugin.SessionsModeExternalCmd:
+			if len(spec.ListCmd) == 0 || len(spec.ReadCmd) == 0 {
+				continue
+			}
+			providers = append(providers, NewDeclarativeCmdProvider(DeclarativeCmdConfig{
+				Source:  spec.Source,
+				Label:   spec.Label,
+				ListCmd: spec.ListCmd,
+				ReadCmd: spec.ReadCmd,
+			}))
+		}
 	}
 	return providers
 }

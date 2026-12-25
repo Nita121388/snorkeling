@@ -194,6 +194,15 @@ var commandScopes = map[string]string{
 	"workflowhooklist":    Observe,
 	"workflowhooksave":    Data,
 	"workflowhookpreview": Observe,
+
+	// Agent-plugin center (Pack P5, design §3.3.2). list is a read; trust
+	// pins the bytes that gate subprocess execution so it is admin — the
+	// strongest tier here is destructive, and the handler additionally
+	// demands Confirm (CLI --yes). toggle writes the settings
+	// agent:profiles.<id>.disabled flag: a data-scope settings write.
+	"agentpluginlist":   Observe,
+	"agentplugintrust":  Destructive,
+	"agentplugintoggle": Data,
 }
 
 // connectionCommands are transport plumbing, not capabilities: they carry no

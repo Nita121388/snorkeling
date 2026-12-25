@@ -106,6 +106,24 @@ func AgentMCPConfigCommand(w *wshutil.WshRpc, data string, opts *wshrpc.RpcOpts)
 	return resp, err
 }
 
+// command "agentpluginlist", wshserver.AgentPluginListCommand
+func AgentPluginListCommand(w *wshutil.WshRpc, data wshrpc.AgentPluginListRequest, opts *wshrpc.RpcOpts) (*wshrpc.AgentPluginListResult, error) {
+	resp, err := sendRpcRequestCallHelper[*wshrpc.AgentPluginListResult](w, "agentpluginlist", data, opts)
+	return resp, err
+}
+
+// command "agentplugintoggle", wshserver.AgentPluginToggleCommand
+func AgentPluginToggleCommand(w *wshutil.WshRpc, data wshrpc.AgentPluginToggleRequest, opts *wshrpc.RpcOpts) (*wshrpc.AgentPluginToggleResult, error) {
+	resp, err := sendRpcRequestCallHelper[*wshrpc.AgentPluginToggleResult](w, "agentplugintoggle", data, opts)
+	return resp, err
+}
+
+// command "agentplugintrust", wshserver.AgentPluginTrustCommand
+func AgentPluginTrustCommand(w *wshutil.WshRpc, data wshrpc.AgentPluginTrustRequest, opts *wshrpc.RpcOpts) (*wshrpc.AgentPluginTrustResult, error) {
+	resp, err := sendRpcRequestCallHelper[*wshrpc.AgentPluginTrustResult](w, "agentplugintrust", data, opts)
+	return resp, err
+}
+
 // command "agentprofilelist", wshserver.AgentProfileListCommand
 func AgentProfileListCommand(w *wshutil.WshRpc, opts *wshrpc.RpcOpts) ([]agentcatalog.ProfileInfo, error) {
 	resp, err := sendRpcRequestCallHelper[[]agentcatalog.ProfileInfo](w, "agentprofilelist", nil, opts)

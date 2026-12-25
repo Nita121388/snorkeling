@@ -161,6 +161,13 @@ func NewSession(source string, opts StartOptions, cmd *exec.Cmd) (*Session, erro
 	})
 	s.rpc.OnEvent(func(evt RpcEvent) {
 		if cevt := s.mapEvent(evt); cevt != nil {
+			// TurnEnd/TurnFailed reset the turn state centrally so mappers
+			// outside this package (agentplugin's ACP sidecar) do not need
+			// access to the private turnFinished hook. In-package mappers
+			// still call it; turnFinished is idempotent.
+			if cevt.Type == TurnEnd || cevt.Type == TurnFailed {
+				s.turnFinished()
+			}
 			s.publish(*cevt)
 		}
 	})
@@ -189,6 +196,10 @@ func NewSessionWithIO(source string, opts StartOptions, stdin io.WriteCloser, st
 	})
 	s.rpc.OnEvent(func(evt RpcEvent) {
 		if cevt := s.mapEvent(evt); cevt != nil {
+			// Same centralized turn-end reset as NewSession (see comment there).
+			if cevt.Type == TurnEnd || cevt.Type == TurnFailed {
+				s.turnFinished()
+			}
 			s.publish(*cevt)
 		}
 	})

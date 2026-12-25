@@ -102,6 +102,24 @@ export class RpcApiType {
         return client.wshRpcCall("agentmcpconfig", data, opts);
     }
 
+    // command "agentpluginlist" [call]
+    AgentPluginListCommand(client: WshClient, data: AgentPluginListRequest, opts?: RpcOpts): Promise<AgentPluginListResult> {
+        if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "agentpluginlist", data, opts);
+        return client.wshRpcCall("agentpluginlist", data, opts);
+    }
+
+    // command "agentplugintoggle" [call]
+    AgentPluginToggleCommand(client: WshClient, data: AgentPluginToggleRequest, opts?: RpcOpts): Promise<AgentPluginToggleResult> {
+        if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "agentplugintoggle", data, opts);
+        return client.wshRpcCall("agentplugintoggle", data, opts);
+    }
+
+    // command "agentplugintrust" [call]
+    AgentPluginTrustCommand(client: WshClient, data: AgentPluginTrustRequest, opts?: RpcOpts): Promise<AgentPluginTrustResult> {
+        if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "agentplugintrust", data, opts);
+        return client.wshRpcCall("agentplugintrust", data, opts);
+    }
+
     // command "agentprofilelist" [call]
     AgentProfileListCommand(client: WshClient, opts?: RpcOpts): Promise<ProfileInfo[]> {
         if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "agentprofilelist", null, opts);

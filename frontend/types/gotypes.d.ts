@@ -950,6 +950,94 @@ declare global {
         default?: boolean;
     };
 
+    // wshrpc.AgentPluginChatInfo
+    type AgentPluginChatInfo = {
+        tier: string;
+        protocol?: string;
+        entry?: string[];
+        dialect?: string;
+        supportsStreaming: boolean;
+        supportsAbort: boolean;
+        supportsStartupModel: boolean;
+        supportsAskUser: boolean;
+        persistedTranscriptMode?: string;
+        protocolStability?: string;
+        staticModels?: AgentPluginModelInfo[];
+        cliBinary?: string;
+        cliAvailable: boolean;
+    };
+
+    // wshrpc.AgentPluginInfo
+    type AgentPluginInfo = {
+        id: string;
+        version: string;
+        origin: string;
+        label: string;
+        emoji?: string;
+        accentColor?: string;
+        cliBinary?: string;
+        installHint?: string;
+        trustState: string;
+        disabled?: boolean;
+        dir?: string;
+        manifestSha256?: string;
+        entrySha256?: string;
+        entryPath?: string;
+        parseError?: string;
+        hasLaunch: boolean;
+        hasHooks: boolean;
+        hasSessions: boolean;
+        hasChat: boolean;
+        chat?: AgentPluginChatInfo;
+        resumeTemplate?: string[];
+        modelFlag?: string;
+        defaultArgs?: string[];
+    };
+
+    // wshrpc.AgentPluginListRequest
+    type AgentPluginListRequest = object;
+
+    // wshrpc.AgentPluginListResult
+    type AgentPluginListResult = {
+        plugins: AgentPluginInfo[];
+        warnings?: string[];
+    };
+
+    // wshrpc.AgentPluginModelInfo
+    type AgentPluginModelInfo = {
+        id: string;
+        name?: string;
+    };
+
+    // wshrpc.AgentPluginToggleRequest
+    type AgentPluginToggleRequest = {
+        pluginId: string;
+        enable: boolean;
+    };
+
+    // wshrpc.AgentPluginToggleResult
+    type AgentPluginToggleResult = {
+        pluginId: string;
+        disabled: boolean;
+    };
+
+    // wshrpc.AgentPluginTrustRequest
+    type AgentPluginTrustRequest = {
+        pluginId: string;
+        digest?: string;
+        revoke?: boolean;
+        approvedBy?: string;
+        confirm?: boolean;
+    };
+
+    // wshrpc.AgentPluginTrustResult
+    type AgentPluginTrustResult = {
+        pluginId: string;
+        trustState: string;
+        manifestSha256?: string;
+        entrySha256?: string;
+    };
+
     // wconfig.AgentProfileConfigType
     type AgentProfileConfigType = {
         label?: string;

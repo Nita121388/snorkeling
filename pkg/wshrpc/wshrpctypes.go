@@ -173,6 +173,12 @@ type WshRpcInterface interface {
 	WorkflowHookListCommand(ctx context.Context, data WorkflowHookListRequest) (*WorkflowHookListResult, error)
 	WorkflowHookSaveCommand(ctx context.Context, data WorkflowHookSaveRequest) (*WorkflowHookSaveResult, error)
 	WorkflowHookPreviewCommand(ctx context.Context, data WorkflowHookPreviewRequest) (*WorkflowHookPreviewResult, error)
+	// Agent-plugin center surface (Pack P5, design §3.3.2): list is observe;
+	// trust is admin (agentscope destructive + Confirm in the handler);
+	// toggle is a settings write (data scope).
+	AgentPluginListCommand(ctx context.Context, data AgentPluginListRequest) (*AgentPluginListResult, error)
+	AgentPluginTrustCommand(ctx context.Context, data AgentPluginTrustRequest) (*AgentPluginTrustResult, error)
+	AgentPluginToggleCommand(ctx context.Context, data AgentPluginToggleRequest) (*AgentPluginToggleResult, error)
 	// agent block launch + text injection (programmatic agent-block creation)
 	AgentLaunchCommand(ctx context.Context, data AgentLaunchRequest) (*AgentLaunchResult, error)
 	// AgentLaunchHeadlessCommand runs the profile's CLI once WITHOUT creating a
@@ -1885,6 +1891,107 @@ type WorkflowHookPreviewRequest struct {
 type WorkflowHookPreviewResult struct {
 	Matched bool   `json:"matched"`
 	Reason  string `json:"reason,omitempty"`
+}
+
+// AgentPluginListRequest returns the merged agent-plugin catalog: six
+// compiled-in plugins (antigravity/codex/claude/opencode/pi/gemini) plus every
+// external plugin under <WaveConfigDir>/plugins/agents with its trust state
+// (untrusted / trusted / trust_stale) and per-facet availability. Read-only.
+type AgentPluginListRequest struct{}
+
+// AgentPluginModelInfo mirrors the manifest's static model entry (agents
+// without a dynamic model registry).
+type AgentPluginModelInfo struct {
+	ID   string `json:"id"`
+	Name string `json:"name,omitempty"`
+}
+
+// AgentPluginChatInfo is the chat facet summary the launcher and chat UI
+// consume (tier, capabilities, static models).
+type AgentPluginChatInfo struct {
+	Tier                  string                 `json:"tier"`
+	Protocol              string                 `json:"protocol,omitempty"`
+	Entry                 []string               `json:"entry,omitempty"`
+	Dialect               string                 `json:"dialect,omitempty"`
+	SupportsStreaming      bool                   `json:"supportsStreaming"`
+	SupportsAbort          bool                   `json:"supportsAbort"`
+	SupportsStartupModel   bool                   `json:"supportsStartupModel"`
+	SupportsAskUser        bool                   `json:"supportsAskUser"`
+	PersistedTranscriptMode string                 `json:"persistedTranscriptMode,omitempty"`
+	ProtocolStability      string                 `json:"protocolStability,omitempty"`
+	StaticModels           []AgentPluginModelInfo `json:"staticModels,omitempty"`
+	CLIBinary              string                 `json:"cliBinary,omitempty"`
+	CLIAvailable           bool                   `json:"cliAvailable"`
+}
+
+// AgentPluginInfo is one merged plugin record (builtin or external).
+type AgentPluginInfo struct {
+	ID              string               `json:"id"`
+	Version         string               `json:"version"`
+	Origin          string               `json:"origin"` // builtin | external
+	Label           string               `json:"label"`
+	Emoji           string               `json:"emoji,omitempty"`
+	AccentColor     string               `json:"accentColor,omitempty"`
+	CLIBinary       string               `json:"cliBinary,omitempty"`
+	InstallHint     string               `json:"installHint,omitempty"`
+	TrustState      string               `json:"trustState"` // builtin | untrusted | trusted | trust_stale
+	Disabled        bool                 `json:"disabled,omitempty"`
+	Dir             string               `json:"dir,omitempty"`
+	ManifestSha256   string              `json:"manifestSha256,omitempty"`
+	EntrySha256      string              `json:"entrySha256,omitempty"`
+	EntryPath       string               `json:"entryPath,omitempty"`
+	ParseError      string               `json:"parseError,omitempty"`
+	HasLaunch       bool                 `json:"hasLaunch"`
+	HasHooks        bool                 `json:"hasHooks"`
+	HasSessions     bool                 `json:"hasSessions"`
+	HasChat        bool                 `json:"hasChat"`
+	Chat           *AgentPluginChatInfo `json:"chat,omitempty"`
+	ResumeTemplate  []string             `json:"resumeTemplate,omitempty"`
+	ModelFlag       string               `json:"modelFlag,omitempty"`
+	DefaultArgs     []string             `json:"defaultArgs,omitempty"`
+}
+
+// AgentPluginListResult always carries a non-nil (possibly empty) array.
+// Warnings surface quarantined/invalid external manifests and priority-merge
+// notes ("external codex is untrusted; builtin remains active").
+type AgentPluginListResult struct {
+	Plugins  []AgentPluginInfo `json:"plugins"`
+	Warnings []string          `json:"warnings,omitempty"`
+}
+
+// AgentPluginTrustRequest approves (or revokes) the trust pin of an external
+// plugin. Approval pins the current manifest + entry SHA-256 bytes; the
+// optional Digest must match the on-disk manifest hash (E_USAGE otherwise) so
+// a CLI caller can prove they reviewed the exact bytes. Confirm is required
+// for both approve and revoke (CLI --yes): trust changes gate subprocess
+// execution.
+type AgentPluginTrustRequest struct {
+	PluginID   string `json:"pluginId"`
+	Digest     string `json:"digest,omitempty"`
+	Revoke     bool   `json:"revoke,omitempty"`
+	ApprovedBy string `json:"approvedBy,omitempty"` // "user-ui" | "cli"
+	Confirm    bool   `json:"confirm,omitempty"`
+}
+
+// AgentPluginTrustResult reports the post-action trust state.
+type AgentPluginTrustResult struct {
+	PluginID       string `json:"pluginId"`
+	TrustState     string `json:"trustState"`
+	ManifestSha256 string `json:"manifestSha256,omitempty"`
+	EntrySha256    string `json:"entrySha256,omitempty"`
+}
+
+// AgentPluginToggleRequest enables/disables one plugin via the settings
+// `agent:profiles.<id>.disabled` flag (same semantics as agentcatalog: hidden
+// from launch/creation surfaces, listing and browsing unaffected).
+type AgentPluginToggleRequest struct {
+	PluginID string `json:"pluginId"`
+	Enable   bool   `json:"enable"`
+}
+
+type AgentPluginToggleResult struct {
+	PluginID string `json:"pluginId"`
+	Disabled bool   `json:"disabled"`
 }
 
 // AgentLaunchRequest is the programmatic agent-block creation surface. It
