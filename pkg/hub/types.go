@@ -201,7 +201,9 @@ func IsPendingApproval(rec Record) bool {
 	if rec.Status != StatusPending {
 		return false
 	}
-	return rec.Type == TypeProposal || rec.Type == TypeGate || rec.Type == TypeSchemaMount || (rec.Type == TypeText && rec.PendingReview)
+	return rec.Type == TypeProposal || rec.Type == TypeGate || rec.Type == TypeSchemaMount ||
+		rec.Type == TypeApproval || // loop "green" items awaiting G7 human acceptance
+		(rec.Type == TypeText && rec.PendingReview)
 }
 
 // ActionsFor derives legal actions purely from (rec.Type, rec.Status).
@@ -248,6 +250,22 @@ func ActionsFor(rec Record) []ActionDef {
 			out = append(out, ActionDef{Key: "mark_done", Label: "Mark Done", NextStatus: StatusDone})
 		}
 		return out
+	case TypeApproval:
+		if rec.Status != StatusPending {
+			return nil
+		}
+		return []ActionDef{
+			{Key: "accept_g7", Label: "Accept (G7)", Primary: true, NextStatus: StatusDone},
+			{Key: "reject_g7", Label: "Reject (G7)", Danger: true, NextStatus: StatusRejected, TriggersHero: true},
+		}
+	case TypeViewMount:
+		if rec.Status != StatusPending {
+			return nil
+		}
+		return []ActionDef{
+			{Key: "approve", Label: "Approve View", Primary: true, NextStatus: StatusDone},
+			{Key: "reject", Label: "Reject", Danger: true, NextStatus: StatusRejected},
+		}
 	default:
 		return nil
 	}

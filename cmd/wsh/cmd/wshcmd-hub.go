@@ -106,7 +106,7 @@ func init() {
 	hubProposeMountCmd.Flags().StringVar(&hubMountID, "id", "", "unique source id (required)")
 	hubProposeMountCmd.Flags().StringVar(&hubMountPath, "path", "", "path to external project INBOX/Markdown file (required)")
 	hubProposeMountCmd.Flags().StringVar(&hubMountName, "name", "", "display name")
-	hubProposeMountCmd.Flags().StringVar(&hubMountKind, "kind", "project-inbox", "source kind (project-inbox|project-md)")
+	hubProposeMountCmd.Flags().StringVar(&hubMountKind, "kind", "project-inbox", "source kind (project-inbox|project-md|loop-repo|trellis-repo)")
 	hubProposeMountCmd.Flags().StringVar(&hubMountProject, "project", "", "project name")
 	hubProposeMountCmd.Flags().StringVar(&hubHero, "hero", "", "default owner hero id")
 	hubProposeMountCmd.Flags().StringVar(&hubActor, "actor", "", "proposing actor (e.g. pi)")

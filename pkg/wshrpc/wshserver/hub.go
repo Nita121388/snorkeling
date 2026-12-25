@@ -22,10 +22,13 @@ import (
 // from wconfig (CommonText read-only + Hero Memory + configured external
 // Markdown files); tests swap it to verify the RPC surface offline.
 var (
-	hubManagerFn             = buildDefaultHubManager
-	hubProposalStoreFn       = func() *hub.ProposalStore { return hub.DefaultProposalStore() }
-	defaultHubTrigger        = hub.NewTriggerDispatcher(hub.DefaultTriggerCooldown, nil)
-	hubTriggerDispatcherFn   = func() *hub.TriggerDispatcher { return defaultHubTrigger }
+	hubManagerFn           = buildDefaultHubManager
+	hubProposalStoreFn     = func() *hub.ProposalStore { return hub.DefaultProposalStore() }
+	defaultHubTrigger      = hub.NewTriggerDispatcher(hub.DefaultTriggerCooldown, nil)
+	hubTriggerDispatcherFn = func() *hub.TriggerDispatcher { return defaultHubTrigger }
+	// hubLoopRunnerFn is the loop engine CLI runner seam; production spawns
+	// node, tests swap in an offline fake to assert exact argv.
+	hubLoopRunnerFn = func(loopBin string) hub.LoopRunner { return hub.NewExecLoopRunner(loopBin) }
 )
 
 func hubManager() (*hub.Manager, error) {
@@ -127,6 +130,13 @@ func applyApprovedMountToConfig(_ context.Context, m hub.MountSourceSpec) error 
 
 func buildDefaultHubManager() (*hub.Manager, error) {
 	cfg := wconfig.GetWatcher().GetFullConfig()
+	return buildHubManagerWithAudit(cfg, hub.DefaultAuditPath())
+}
+
+// buildHubManagerWithAudit resolves every mounted hub source from settings.
+// It is split from buildDefaultHubManager so tests can inject a full config and
+// a temp audit path without touching the watcher singleton or ~/.snorkeling.
+func buildHubManagerWithAudit(cfg wconfig.FullConfigType, auditPath string) (*hub.Manager, error) {
 	adapters := []hub.SourceAdapter{
 		hub.NewCommonTextBridge(&commonTextStoreBridge{}),
 		hub.NewProposalAdapter(hubProposalStoreFn(), applyApprovedMountToConfig),
@@ -144,17 +154,44 @@ func buildDefaultHubManager() (*hub.Manager, error) {
 			continue
 		}
 		kind := strings.TrimSpace(src.Kind)
-		if kind != "" && kind != "project-inbox" && kind != "project-md" {
+		switch kind {
+		case "loop-repo":
+			// One loop mount = read-only .trellis/ index + loop/ projection with
+			// writebacks routed through the engine CLI (single-writer contract).
+			trellisAd := hub.NewTrellisAdapter(hub.TrellisSourceConfig{
+				ID:       id + "-trellis",
+				Name:     strings.TrimSpace(src.Name),
+				Project:  src.Project,
+				RepoRoot: path,
+			})
+			loopAd := hub.NewLoopAdapter(hub.LoopSourceConfig{
+				ID:          id,
+				Name:        src.Name,
+				Project:     src.Project,
+				RepoRoot:    path,
+				LoopBin:     src.LoopBin,
+				DefaultHero: src.DefaultHero,
+			}, trellisAd, hubLoopRunnerFn(src.LoopBin))
+			adapters = append(adapters, trellisAd, loopAd)
+		case "trellis-repo":
+			adapters = append(adapters, hub.NewTrellisAdapter(hub.TrellisSourceConfig{
+				ID:       id,
+				Name:     src.Name,
+				Project:  src.Project,
+				RepoRoot: path,
+			}))
+		case "", "project-inbox", "project-md":
+			adapters = append(adapters, hub.NewProjectMarkdownAdapter(hub.ProjectSourceConfig{
+				ID:      id,
+				Name:    src.Name,
+				Project: src.Project,
+				Path:    path,
+			}))
+		default:
 			continue
 		}
-		adapters = append(adapters, hub.NewProjectMarkdownAdapter(hub.ProjectSourceConfig{
-			ID:      id,
-			Name:    src.Name,
-			Project: src.Project,
-			Path:    path,
-		}))
 	}
-	return hub.NewManager(hub.DefaultAuditPath(), adapters...), nil
+	return hub.NewManager(auditPath, adapters...), nil
 }
 
 // ---------------------------------------------------------------------------

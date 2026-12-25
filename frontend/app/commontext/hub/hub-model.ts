@@ -118,8 +118,11 @@ export function primaryApproveActionKey(r: HubRecord): string {
     if (r.type === "schema_mount") {
         return "approve";
     }
-    if (r.type === "gate" || r.type === "approval") {
+    if (r.type === "gate") {
         return "authorize";
+    }
+    if (r.type === "approval") {
+        return "accept_g7";
     }
     if (r.type === "proposal" || r.sourceId === "hero-memory") {
         return "approve";

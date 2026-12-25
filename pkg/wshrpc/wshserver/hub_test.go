@@ -7,10 +7,12 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
 	"github.com/wavetermdev/waveterm/pkg/hub"
+	"github.com/wavetermdev/waveterm/pkg/wconfig"
 	"github.com/wavetermdev/waveterm/pkg/wshrpc"
 )
 
@@ -176,5 +178,177 @@ func TestHubRecordToRPC_EngineeringMeta(t *testing.T) {
 	dto.Engineering.Gates["g1"] = "pass"
 	if src.Engineering.Gates["g1"] != "drift" {
 		t.Fatalf("DTO mutation leaked into source EngineeringMeta")
+	}
+}
+
+// fakeHubLoopRunner is an offline loop CLI runner used by the loop-repo
+// end-to-end test to assert exact argv without spawning node.
+type fakeHubLoopRunner struct {
+	Calls [][]string
+}
+
+func (f *fakeHubLoopRunner) Run(_ context.Context, _ string, args []string) (string, string, error) {
+	f.Calls = append(f.Calls, append([]string(nil), args...))
+	return "ok", "", nil
+}
+
+func TestHubLoopRepoEndToEnd(t *testing.T) {
+	tmp := t.TempDir()
+	repo := filepath.Join(tmp, "repo")
+
+	writeFixture := func(path, content string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// One blocked:g1 (drift), one parked human-wall ask, one green awaiting G7.
+	writeFixture(filepath.Join(repo, ".trellis", "tasks", "12-26-ade-blocked", "prd.md"),
+		"# Blocked\n\n## Goal\nDrifted goal text.\n")
+	writeFixture(filepath.Join(repo, "loop", "items", "N-3001-blocked.md"),
+		"---\nid: N-3001-blocked\ntitle: Blocked G1\ntype: feature\npriority: P1\ntask: 12-26-ade-blocked\ntouch: [pkg/hub/**]\n---\n\n# Blocked G1\n\n## 背景\n\nWaiting for G1 signature.\n")
+	writeFixture(filepath.Join(repo, "loop", "items", "N-3002-ask.md"),
+		"---\nid: N-3002-ask\ntitle: Human wall\ntype: bug\npriority: P1\nseverity: S0\ntask: 12-26-ade-ask\ntouch: [frontend/app/commontext/**]\n---\n\n# Human wall\n\n## 背景\n\nNeeds a human decision.\n")
+	writeFixture(filepath.Join(repo, "loop", "items", "N-3003-green.md"),
+		"---\nid: N-3003-green\ntitle: Green G7\ntype: fix-small\npriority: P2\ntask: 12-26-ade-green\ntouch: [pkg/hub/runner_exec.go]\n---\n\n# Green G7\n\n## 背景\n\nMachine green.\n")
+	writeFixture(filepath.Join(repo, "loop", "gates.json"),
+		`{"version":2,"gates":{"N-3001-blocked":{"g1":{"at":"2026-12-26T01:00:00Z","by":"nita","verdict":"confirmed","prdHash":"aaaaaaaaaaaa"}},`+
+			`"N-3003-green":{"g2":{"at":"2026-12-26T01:10:00Z","redProof":"go test failed as expected"}}}}`)
+	ledger := strings.Join([]string{
+		`{"ts":"2026-12-26T05:00:00Z","id":"N-3002-ask","action":"pick","from":"idle","to":"running"}`,
+		`{"ts":"2026-12-26T05:10:00Z","id":"N-3002-ask","action":"park","from":"running","to":"parked","verdict":"human-wall","ask":"Which target?","options":["staging","prod"]}`,
+		`{"ts":"2026-12-26T06:00:00Z","id":"N-3003-green","action":"pick","from":"idle","to":"running"}`,
+		`{"ts":"2026-12-26T06:30:00Z","id":"N-3003-green","action":"prove","from":"running","to":"green"}`,
+	}, "\n") + "\n"
+	writeFixture(filepath.Join(repo, "loop", "LEDGER-2026-12.jsonl"), ledger)
+
+	cfg := wconfig.FullConfigType{Settings: wconfig.SettingsType{
+		HeroRootDir: filepath.Join(tmp, "hero-root"), // isolate from any real hero memory dir
+		HubSources: []wconfig.HubSourceConfigType{{
+			ID:          "loop-fixture",
+			Kind:        "loop-repo",
+			Project:     "fixture",
+			Path:        repo,
+			DefaultHero: "fixture-hero",
+			LoopBin:     `C:\fake\loop\queue.mjs`,
+		}},
+	}}
+
+	fake := &fakeHubLoopRunner{}
+	origRunnerFn := hubLoopRunnerFn
+	hubLoopRunnerFn = func(string) hub.LoopRunner { return fake }
+	t.Cleanup(func() { hubLoopRunnerFn = origRunnerFn })
+
+	origPropFn := hubProposalStoreFn
+	hubProposalStoreFn = func() *hub.ProposalStore { return hub.NewProposalStore(filepath.Join(tmp, "proposals.json")) }
+	t.Cleanup(func() { hubProposalStoreFn = origPropFn })
+
+	mgr, err := buildHubManagerWithAudit(cfg, filepath.Join(tmp, "audit.jsonl"))
+	if err != nil {
+		t.Fatalf("buildHubManagerWithAudit failed: %v", err)
+	}
+
+	origFn := hubManagerFn
+	hubManagerFn = func() (*hub.Manager, error) { return mgr, nil }
+	t.Cleanup(func() { hubManagerFn = origFn })
+
+	ws := &WshServer{}
+	ctx := context.Background()
+
+	// Source wiring: loop-repo mounts both the loop adapter and its trellis index.
+	sources, err := ws.HubSourcesCommand(ctx)
+	if err != nil {
+		t.Fatalf("HubSourcesCommand failed: %v", err)
+	}
+	gotLoop, gotTrellis := false, false
+	for _, s := range sources {
+		if s.Id == "loop-fixture" && s.Parser == "loop-v2 (touch auto-map)" && s.Writeback == "loop CLI single-writer with hash check" {
+			gotLoop = true
+		}
+		if s.Id == "loop-fixture-trellis" {
+			gotTrellis = true
+		}
+	}
+	if !gotLoop || !gotTrellis {
+		t.Fatalf("expected loop-repo to mount loop + trellis adapters, sources: %+v", sources)
+	}
+
+	// Unified pending approval deck: blocked gate + parked ask + green G7.
+	recs, err := ws.HubListCommand(ctx, wshrpc.HubListRequest{PendingOnly: true})
+	if err != nil {
+		t.Fatalf("HubListCommand failed: %v", err)
+	}
+	if len(recs) != 3 {
+		t.Fatalf("expected 3 pending records from loop fixture, got %d", len(recs))
+	}
+	byItem := map[string]wshrpc.HubRecord{}
+	for _, r := range recs {
+		if r.Engineering == nil {
+			t.Fatalf("record %s missing engineering metadata", r.Id)
+		}
+		byItem[r.Engineering.ItemId] = r
+	}
+	if byItem["N-3001-blocked"].Type != "gate" || !byItem["N-3001-blocked"].Engineering.PrdDrift {
+		t.Fatalf("blocked item projection wrong: %+v", byItem["N-3001-blocked"])
+	}
+	if byItem["N-3002-ask"].Type != "proposal" || byItem["N-3002-ask"].Risk != "high" || byItem["N-3002-ask"].Engineering.Ask == "" {
+		t.Fatalf("parked ask item projection wrong: %+v", byItem["N-3002-ask"])
+	}
+	greenRec := byItem["N-3003-green"]
+	if greenRec.Type != "approval" || greenRec.Risk != "low" || greenRec.HeroId != "fixture-hero" {
+		t.Fatalf("green item projection wrong: %+v", greenRec)
+	}
+	if greenRec.Engineering.Gates["g2"] != "pass" || greenRec.Engineering.Gates["g7"] != "human" {
+		t.Fatalf("green gate matrix wrong: %+v", greenRec.Engineering)
+	}
+
+	// Dry-run: preview diff, zero CLI calls.
+	dryRes, err := ws.HubActCommand(ctx, wshrpc.HubApplyRequest{
+		RecordId:  greenRec.Id,
+		ActionKey: "accept_g7",
+		Actor:     "tester",
+	})
+	if err != nil {
+		t.Fatalf("dry-run HubActCommand failed: %v", err)
+	}
+	if !dryRes.DryRun || dryRes.Diff == nil || len(fake.Calls) != 0 {
+		t.Fatalf("dry-run wrong: %+v calls=%v", dryRes, fake.Calls)
+	}
+	if !strings.Contains(dryRes.Diff.After, "queue accept --id N-3003-green --by tester") {
+		t.Fatalf("dry-run diff should preview the CLI argv, got %+v", dryRes.Diff)
+	}
+
+	// Confirm: exactly one loop CLI call with strict argv (no shell interpolation).
+	applyRes, err := ws.HubActCommand(ctx, wshrpc.HubApplyRequest{
+		RecordId:  greenRec.Id,
+		ActionKey: "accept_g7",
+		Actor:     "tester",
+		Confirm:   true,
+	})
+	if err != nil {
+		t.Fatalf("confirmed HubActCommand failed: %v", err)
+	}
+	if applyRes.DryRun || !applyRes.Changed || applyRes.Status != "done" {
+		t.Fatalf("unexpected apply result: %+v", applyRes)
+	}
+	if len(fake.Calls) != 1 {
+		t.Fatalf("expected exactly 1 CLI call, got %v", fake.Calls)
+	}
+	want := []string{"queue", "accept", "--id", "N-3003-green", "--by", "tester"}
+	if !reflect.DeepEqual(fake.Calls[0], want) {
+		t.Fatalf("CLI argv mismatch:\n got: %v\nwant: %v", fake.Calls[0], want)
+	}
+
+	// Audit trail records the confirmed writeback.
+	auditRaw, err := os.ReadFile(filepath.Join(tmp, "audit.jsonl"))
+	if err != nil {
+		t.Fatalf("expected audit file after confirmed writeback: %v", err)
+	}
+	if !strings.Contains(string(auditRaw), `"actionKey":"accept_g7"`) {
+		t.Fatalf("audit entry missing accept_g7 action: %s", string(auditRaw))
 	}
 }

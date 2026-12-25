@@ -3394,6 +3394,8 @@ declare global {
         kind?: string;
         project?: string;
         path?: string;
+        defaultHero?: string;
+        loopBin?: string;
         disabled?: boolean;
     };
 

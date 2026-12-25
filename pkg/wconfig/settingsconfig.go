@@ -784,12 +784,14 @@ type MimeTypeConfigType struct {
 // HubSourceConfigType declares an external Markdown source mounted into the
 // federated Hub engine without taking ownership of the file.
 type HubSourceConfigType struct {
-	ID       string `json:"id"`
-	Name     string `json:"name,omitempty"`
-	Kind     string `json:"kind,omitempty" jsonschema:"enum=project-inbox,enum=project-md,enum=hero-memory,enum=commontext"`
-	Project  string `json:"project,omitempty"`
-	Path     string `json:"path,omitempty"`
-	Disabled bool   `json:"disabled,omitempty"`
+	ID          string `json:"id"`
+	Name        string `json:"name,omitempty"`
+	Kind        string `json:"kind,omitempty" jsonschema:"enum=project-inbox,enum=project-md,enum=hero-memory,enum=commontext,enum=loop-repo,enum=trellis-repo"`
+	Project     string `json:"project,omitempty"`
+	Path        string `json:"path,omitempty"`
+	DefaultHero string `json:"defaultHero,omitempty"`
+	LoopBin     string `json:"loopBin,omitempty"`
+	Disabled    bool   `json:"disabled,omitempty"`
 }
 
 type TermThemeType struct {
