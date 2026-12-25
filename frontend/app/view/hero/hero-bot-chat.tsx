@@ -5,8 +5,14 @@
 // by pkg/agentrun and HeroThreadStore, eliminating the need to spawn a PTY/TUI
 // block for routine Q&A or status checks while allowing one-click TUI handoff.
 
-import { RpcApi } from "@/app/store/wshclientapi";
+import {
+    materializePastedImages,
+    pickPastedImages,
+    spliceTextAtRange,
+    type PasteImageInsertResult,
+} from "@/app/commontext/commontext-paste-image";
 import { waveEventSubscribeSingle } from "@/app/store/wps";
+import { RpcApi } from "@/app/store/wshclientapi";
 import { TabRpcClient } from "@/app/store/wshrpcutil";
 import { MarkdownReadonly } from "@/app/element/markdown-readonly";
 import { WaveStreamdown } from "@/app/element/streamdown";
@@ -50,6 +56,11 @@ export type HeroBotChatPanelProps = {
     systemNotices?: Array<{ id: string; text: string }>;
     onSessionChange?: (info: HeroBotSessionInfo | null) => void;
     onBusyChange?: (busy: boolean) => void;
+    /**
+     * Overrides the paste-image pipeline (test injection); the default writes
+     * clipboard images to the attachment dir via commontext-paste-image.
+     */
+    pasteImageHandler?: (images: Blob[]) => Promise<PasteImageInsertResult>;
 };
 
 function continuedBadgeText(continued: string | undefined): string {
@@ -81,6 +92,7 @@ export function HeroBotChatPanel({
     systemNotices,
     onSessionChange,
     onBusyChange,
+    pasteImageHandler,
 }: HeroBotChatPanelProps): React.JSX.Element {
     useTranslation("hero");
     const isCompact = variant === "compact";
@@ -92,6 +104,17 @@ export function HeroBotChatPanel({
     const [errMsg, setErrMsg] = React.useState("");
     const [streamingSnapshot, setStreamingSnapshot] = React.useState<AgentRunSnapshot | null>(null);
     const scrollRef = React.useRef<HTMLDivElement>(null);
+    const textareaRef = React.useRef<HTMLTextAreaElement>(null);
+
+    // Auto-growing textarea: reset to content height, capped per variant
+    // (compact 160px / full 240px); the min-h classes keep the floor.
+    React.useLayoutEffect(() => {
+        const ta = textareaRef.current;
+        if (ta == null) return;
+        ta.style.height = "auto";
+        const maxHeight = isCompact ? 160 : 240;
+        ta.style.height = `${Math.min(ta.scrollHeight, maxHeight)}px`;
+    }, [draft, isCompact]);
 
     const refreshThread = React.useCallback(async () => {
         if (activeClient == null || heroId === "") {
@@ -147,7 +170,12 @@ export function HeroBotChatPanel({
                         return;
                     }
                     setStreamingSnapshot(snap);
-                    if (snap.state === "idle" || snap.state === "error" || snap.state === "aborted" || snap.state === "closed") {
+                    if (
+                        snap.state === "idle" ||
+                        snap.state === "error" ||
+                        snap.state === "aborted" ||
+                        snap.state === "closed"
+                    ) {
                         fireAndForget(refreshThread);
                     }
                 },
@@ -165,10 +193,9 @@ export function HeroBotChatPanel({
     }, [activeClient, client, heroId, refreshThread]);
 
     const effectiveRun = streamingSnapshot ?? chatState?.activeRun ?? null;
-    const isRunning = effectiveRun?.state === "sending" || effectiveRun?.state === "streaming" || effectiveRun?.state === "queued";
-    const liveStreamText = isRunning
-        ? effectiveRun?.lastAssistantText || chatState?.streamingText || ""
-        : "";
+    const isRunning =
+        effectiveRun?.state === "sending" || effectiveRun?.state === "streaming" || effectiveRun?.state === "queued";
+    const liveStreamText = isRunning ? effectiveRun?.lastAssistantText || chatState?.streamingText || "" : "";
     const runErrorText = effectiveRun?.state === "error" ? effectiveRun.error || "" : "";
 
     // Resilient polling fallback while the headless run is active so UI never
@@ -221,6 +248,39 @@ export function HeroBotChatPanel({
             setSending(false);
         }
     }, [activeClient, draft, heroId, modelOverride, projectPathOverride, sending, sourceOverride]);
+
+    // Paste images: intercept only when the clipboard carries supported image
+    // files; they go through the commontext-paste-image pipeline (write to the
+    // attachment dir, insert the markdown reference into the draft). Plain-text
+    // pastes fall through to the browser default untouched.
+    const handlePaste = React.useCallback(
+        async (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+            const images = pickPastedImages(e.clipboardData?.items);
+            if (images.length === 0) {
+                return;
+            }
+            e.preventDefault();
+            const handler = pasteImageHandler ?? ((imgs: Blob[]) => materializePastedImages(imgs));
+            try {
+                const result = await handler(images);
+                if (result.markdown !== "") {
+                    const ta = textareaRef.current;
+                    if (ta != null) {
+                        const { text } = spliceTextAtRange(draft, ta.selectionStart, ta.selectionEnd, result.markdown);
+                        setDraft(text);
+                    } else {
+                        setDraft((prev) => (prev === "" ? result.markdown : `${prev}\n${result.markdown}`));
+                    }
+                }
+                if (result.failures.length > 0) {
+                    setErrMsg(result.failures.join("\n"));
+                }
+            } catch (err) {
+                setErrMsg(err instanceof Error ? err.message : String(err));
+            }
+        },
+        [draft, pasteImageHandler]
+    );
 
     const handleReset = React.useCallback(async () => {
         if (activeClient == null || sending) {
@@ -312,16 +372,12 @@ export function HeroBotChatPanel({
             >
                 {!isCompact && (
                     <>
-                        <span className="text-[12px] font-medium text-primary">
-                            🤖 {i18n.t("hero:bot.title")}
-                        </span>
+                        <span className="text-[12px] font-medium text-primary">🤖 {i18n.t("hero:bot.title")}</span>
                         <span className="text-[10px] text-secondary">{i18n.t("hero:bot.subtitle")}</span>
                     </>
                 )}
                 {continuedLabel !== "" && (
-                    <span className="rounded bg-accentbg px-1.5 py-0.5 text-[10px] text-accent">
-                        {continuedLabel}
-                    </span>
+                    <span className="rounded bg-accentbg px-1.5 py-0.5 text-[10px] text-accent">{continuedLabel}</span>
                 )}
                 <div className="ml-auto flex items-center gap-1.5">
                     {isRunning && effectiveRun?.runId && (
@@ -460,6 +516,7 @@ export function HeroBotChatPanel({
 
             <div className="flex items-end gap-2 border-t border-border/60 bg-surface-soft px-3 py-2">
                 <textarea
+                    ref={textareaRef}
                     rows={isCompact ? 1 : 2}
                     value={draft}
                     disabled={activeClient == null}
@@ -467,6 +524,7 @@ export function HeroBotChatPanel({
                     onFocus={() => setFocused(true)}
                     onBlur={() => setFocused(false)}
                     onChange={(e) => setDraft(e.target.value)}
+                    onPaste={(e) => fireAndForget(() => handlePaste(e))}
                     onKeyDown={(e) => {
                         if (e.key === "Enter" && !e.shiftKey) {
                             e.preventDefault();
@@ -475,7 +533,7 @@ export function HeroBotChatPanel({
                     }}
                     className={clsx(
                         "flex-1 resize-none rounded border border-border bg-surface px-2.5 py-1.5 text-[12px] text-primary outline-none focus:border-accent",
-                        isCompact ? "min-h-[34px] max-h-[84px]" : "min-h-[42px]"
+                        isCompact ? "min-h-[34px]" : "min-h-[42px]"
                     )}
                 />
                 <button

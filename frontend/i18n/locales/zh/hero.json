@@ -37,7 +37,10 @@
         "charter": "CHARTER",
         "openCharter": "打开 .hero/CHARTER.md",
         "resumeTui": "续接到 TUI",
-        "resumeTuiTitle": "把当前 Bot 会话无缝切入独立 TUI 终端块"
+        "resumeTuiTitle": "把当前 Bot 会话无缝切入独立 TUI 终端块",
+        "resumeTuiFailed": "TUI 续接失败",
+        "retryResumeTui": "重试续接",
+        "launchNewTui": "新建 TUI"
     },
     "bot": {
         "title": "Bot 常驻对话",

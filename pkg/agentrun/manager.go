@@ -123,6 +123,12 @@ func NewManager(cfg ManagerConfig) *Manager {
 	if cfg.MaxConcurrent <= 0 {
 		cfg.MaxConcurrent = DefaultMaxConcurrentRuns
 	}
+	if cfg.MaxResident <= 0 {
+		cfg.MaxResident = DefaultMaxResidentRuns
+		if cfg.MaxConcurrent > cfg.MaxResident {
+			cfg.MaxResident = cfg.MaxConcurrent
+		}
+	}
 	if cfg.DefaultTimeout <= 0 {
 		cfg.DefaultTimeout = DefaultTurnTimeout
 	}
@@ -237,18 +243,42 @@ func (m *Manager) Start(ctx context.Context, req StartRequest) (RunSnapshot, err
 		return RunSnapshot{}, fmt.Errorf("%w: prompt is required", ErrUsage)
 	}
 
-	m.mu.Lock()
-	active := 0
-	for _, r := range m.runs {
-		if r.State != StateClosed {
-			active++
+	// Concurrency gate: executing runs (queued/sending/streaming) are bounded by
+	// MaxConcurrent; all non-closed runs (warm idle sessions included) are
+	// bounded by MaxResident. When the resident cap is hit, evict the oldest
+	// idle run to make room; if every resident is executing (or no idle run can
+	// be evicted), reject with ErrConcurrencyLimit.
+	for {
+		m.mu.Lock()
+		executing, resident := 0, 0
+		for _, r := range m.runs {
+			if r.State != StateClosed {
+				resident++
+			}
+			if isExecutingState(r.State) {
+				executing++
+			}
+		}
+		if executing >= m.cfg.MaxConcurrent {
+			summary := m.executingSummaryLocked()
+			m.mu.Unlock()
+			return RunSnapshot{}, fmt.Errorf("%w: max concurrent headless runs (%d) reached, active: %s", ErrConcurrencyLimit, m.cfg.MaxConcurrent, summary)
+		}
+		if resident < m.cfg.MaxResident {
+			m.mu.Unlock()
+			break
+		}
+		oldestIdleID, ok := m.oldestIdleRunIDLocked()
+		if !ok {
+			summary := m.executingSummaryLocked()
+			m.mu.Unlock()
+			return RunSnapshot{}, fmt.Errorf("%w: max resident headless runs (%d) reached and no idle run can be evicted, active: %s", ErrConcurrencyLimit, m.cfg.MaxResident, summary)
+		}
+		m.mu.Unlock()
+		if _, err := m.Close(oldestIdleID); err != nil {
+			return RunSnapshot{}, fmt.Errorf("evicting idle run %s at resident cap (%d): %w", oldestIdleID, m.cfg.MaxResident, err)
 		}
 	}
-	if active >= m.cfg.MaxConcurrent {
-		m.mu.Unlock()
-		return RunSnapshot{}, fmt.Errorf("%w: max concurrent headless runs (%d) reached", ErrConcurrencyLimit, m.cfg.MaxConcurrent)
-	}
-	m.mu.Unlock()
 
 	projectPath := wavebase.ExpandHomeDirSafe(req.ProjectPath)
 	sessionDir := wavebase.ExpandHomeDirSafe(req.SessionDir)
@@ -1000,8 +1030,56 @@ func (m *Manager) evictLocked() {
 	}
 }
 
-func isActiveRunState(s RunState) bool {
+// isExecutingState reports whether the run is actively executing a turn
+// (queued for dispatch, sending the prompt, or streaming output). Only
+// executing runs count against MaxConcurrent; warm idle/aborted/error runs
+// merely count toward MaxResident.
+func isExecutingState(s RunState) bool {
 	return s == StateQueued || s == StateSending || s == StateStreaming
+}
+
+// isActiveRunState reports whether the run is currently executing a turn.
+func isActiveRunState(s RunState) bool {
+	return isExecutingState(s)
+}
+
+// executingSummaryLocked renders a compact "active: ..." summary of executing
+// runs for the ErrConcurrencyLimit message. Callers must hold m.mu.
+func (m *Manager) executingSummaryLocked() string {
+	parts := make([]string, 0, len(m.order))
+	for _, runId := range m.order {
+		r := m.runs[runId]
+		if r == nil || !isExecutingState(r.State) {
+			continue
+		}
+		parts = append(parts, fmt.Sprintf("%s(hero=%s,state=%s)", r.RunID, r.HeroID, r.State))
+		if len(parts) >= 8 {
+			break
+		}
+	}
+	if len(parts) == 0 {
+		return "none"
+	}
+	return strings.Join(parts, ", ")
+}
+
+// oldestIdleRunIDLocked returns the id of the idle run with the oldest
+// UpdatedAt (creation order breaks ties), reporting whether one exists.
+// Callers must hold m.mu.
+func (m *Manager) oldestIdleRunIDLocked() (string, bool) {
+	var oldestID string
+	var oldestUpdated int64
+	for _, runId := range m.order {
+		r := m.runs[runId]
+		if r == nil || r.State != StateIdle {
+			continue
+		}
+		if oldestID == "" || r.UpdatedAt < oldestUpdated {
+			oldestID = runId
+			oldestUpdated = r.UpdatedAt
+		}
+	}
+	return oldestID, oldestID != ""
 }
 
 // agentActiveLocked reports whether the run's underlying agent session is

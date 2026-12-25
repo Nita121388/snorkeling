@@ -75,9 +75,15 @@ func CanTransition(from, to RunState) bool {
 
 // Guardrail defaults (design doc D5).
 const (
-	// DefaultMaxConcurrentRuns bounds how many non-closed headless runs may
-	// exist at once. One run == one agent subprocess == one model connection.
-	DefaultMaxConcurrentRuns = 6
+	// DefaultMaxConcurrentRuns bounds how many headless runs may be actively
+	// executing a turn at once (queued/sending/streaming). One executing run ==
+	// one agent subprocess == one model connection. Idle warm runs do NOT count
+	// here; they only count toward DefaultMaxResidentRuns.
+	DefaultMaxConcurrentRuns = 10
+	// DefaultMaxResidentRuns bounds how many non-closed headless runs (warm
+	// idle sessions included) may be resident at once. When the cap is hit, the
+	// oldest idle run is evicted to make room.
+	DefaultMaxResidentRuns = 16
 	// DefaultTurnTimeout bounds a single turn; expiry aborts the turn and
 	// records an E_TIMEOUT error.
 	DefaultTurnTimeout = 30 * time.Minute
@@ -186,8 +192,14 @@ type ManagerConfig struct {
 	// LogDir is where per-run JSONL event logs live (default:
 	// ~/.snorkeling/agent-runs).
 	LogDir string
-	// MaxConcurrent bounds non-closed runs (default DefaultMaxConcurrentRuns).
+	// MaxConcurrent bounds how many runs may be executing a turn at once
+	// (queued/sending/streaming). Idle warm runs do not count (default
+	// DefaultMaxConcurrentRuns).
 	MaxConcurrent int
+	// MaxResident bounds how many non-closed runs may be resident at once
+	// (default max(DefaultMaxResidentRuns, MaxConcurrent)). At the cap, the
+	// oldest idle run is evicted to make room for a new run.
+	MaxResident int
 	// DefaultTimeout bounds a turn when the request doesn't override.
 	DefaultTimeout time.Duration
 	// AbortGrace bounds how long an aborted run may keep its session before

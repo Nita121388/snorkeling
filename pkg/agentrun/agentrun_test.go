@@ -483,20 +483,21 @@ func TestAgentRun_ReadLogEventsLimits(t *testing.T) {
 func TestAgentRun_ConcurrencyLimit(t *testing.T) {
 	env := newTestEnv(t, "sess-conc-1", func(cfg *ManagerConfig) {
 		cfg.MaxConcurrent = 1
+		cfg.MaxResident = 4
 	})
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 
-	snap, err := env.m.Start(ctx, StartRequest{Source: "pi", SessionID: "sess-conc-1", Prompt: "hello"})
+	snap, err := env.m.Start(ctx, StartRequest{Source: "pi", SessionID: "sess-conc-1", HeroID: "coder", Prompt: "hello"})
 	if err != nil {
 		t.Fatalf("first Start: %v", err)
 	}
-	streamScript(t, env.agent(t), "t1")
-	if _, err := env.m.Wait(ctx, snap.RunID); err != nil {
-		t.Fatalf("Wait first: %v", err)
+	// Keep the first run genuinely executing (sending, no turn events pushed yet):
+	// only executing runs count against MaxConcurrent.
+	if snap.State != StateSending {
+		t.Fatalf("expected first run sending, got %s", snap.State)
 	}
 
-	// The idle run still counts against the cap.
 	_, err = env.m.Start(ctx, StartRequest{Source: "pi", SessionID: "sess-conc-2", Prompt: "second"})
 	if err == nil || !errors.Is(err, ErrConcurrencyLimit) {
 		t.Fatalf("expected E_CONCURRENCY_LIMIT, got %v", err)
@@ -504,8 +505,11 @@ func TestAgentRun_ConcurrencyLimit(t *testing.T) {
 	if !strings.Contains(err.Error(), "max concurrent headless runs (1) reached") {
 		t.Fatalf("unexpected error text: %v", err)
 	}
+	if !strings.Contains(err.Error(), "active: ") || !strings.Contains(err.Error(), "hero=coder,state=sending") {
+		t.Fatalf("expected executing-run summary in error, got: %v", err)
+	}
 
-	// Close the idle run: the slot frees up and a fresh session is spawned.
+	// Close the executing run: the slot frees up and a fresh session is spawned.
 	if _, err := env.m.Close(snap.RunID); err != nil {
 		t.Fatalf("Close: %v", err)
 	}
@@ -522,6 +526,119 @@ func TestAgentRun_ConcurrencyLimit(t *testing.T) {
 	}
 	if _, err := env.m.Start(ctx, StartRequest{Source: "", SessionID: "x", Prompt: "y"}); !errors.Is(err, ErrUsage) {
 		t.Fatalf("expected E_USAGE, got %v", err)
+	}
+}
+
+func TestAgentRun_IdleDoesNotBlockConcurrency(t *testing.T) {
+	env := newTestEnv(t, "sess-idle-1", func(cfg *ManagerConfig) {
+		cfg.MaxConcurrent = 2
+		cfg.MaxResident = 6
+	})
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+
+	snap1, err := env.m.Start(ctx, StartRequest{Source: "pi", SessionID: "sess-idle-1", Prompt: "run one"})
+	if err != nil {
+		t.Fatalf("first Start: %v", err)
+	}
+	agent1 := env.factory.current()
+	snap2, err := env.m.Start(ctx, StartRequest{Source: "pi", SessionID: "sess-idle-2", Prompt: "run two"})
+	if err != nil {
+		t.Fatalf("second Start: %v", err)
+	}
+	agent2 := env.factory.current()
+
+	streamScript(t, agent1, "t1")
+	streamScript(t, agent2, "t1")
+	waitForRunState(t, env.m, snap1.RunID, StateIdle, 5*time.Second)
+	waitForRunState(t, env.m, snap2.RunID, StateIdle, 5*time.Second)
+
+	// Both runs are warm idle (session alive, no turn in flight): they must NOT
+	// count against MaxConcurrent, so a third start succeeds immediately.
+	snap3, err := env.m.Start(ctx, StartRequest{Source: "pi", SessionID: "sess-idle-3", Prompt: "run three"})
+	if err != nil {
+		t.Fatalf("third Start must succeed while 2 runs are idle: %v", err)
+	}
+	if snap3.State != StateSending {
+		t.Fatalf("expected third run sending, got %s", snap3.State)
+	}
+	// The idle runs stay warm (not closed, not evicted: resident 3 <= 6).
+	for _, id := range []string{snap1.RunID, snap2.RunID} {
+		after, ok := env.m.Get(id)
+		if !ok || after.State != StateIdle {
+			t.Fatalf("expected %s to stay idle, got %+v (ok=%v)", id, after, ok)
+		}
+	}
+}
+
+func TestAgentRun_EvictsOldestIdleAtResidentCap(t *testing.T) {
+	env := newTestEnv(t, "sess-evict-1", func(cfg *ManagerConfig) {
+		cfg.MaxConcurrent = 4
+		cfg.MaxResident = 2
+	})
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+
+	snap1, err := env.m.Start(ctx, StartRequest{Source: "pi", SessionID: "sess-evict-1", Prompt: "old run"})
+	if err != nil {
+		t.Fatalf("first Start: %v", err)
+	}
+	agent1 := env.factory.current()
+	streamScript(t, agent1, "t1")
+	waitForRunState(t, env.m, snap1.RunID, StateIdle, 5*time.Second)
+	// Guarantee distinct UpdatedAt so "oldest" is unambiguous.
+	time.Sleep(5 * time.Millisecond)
+
+	snap2, err := env.m.Start(ctx, StartRequest{Source: "pi", SessionID: "sess-evict-2", Prompt: "newer run"})
+	if err != nil {
+		t.Fatalf("second Start: %v", err)
+	}
+	agent2 := env.factory.current()
+	streamScript(t, agent2, "t1")
+	waitForRunState(t, env.m, snap2.RunID, StateIdle, 5*time.Second)
+
+	// resident == MaxResident (2): starting a third run must evict the oldest
+	// idle run (snap1) and still succeed.
+	snap3, err := env.m.Start(ctx, StartRequest{Source: "pi", SessionID: "sess-evict-3", Prompt: "third"})
+	if err != nil {
+		t.Fatalf("third Start should evict oldest idle and succeed: %v", err)
+	}
+	if snap3.State != StateSending {
+		t.Fatalf("expected third run sending, got %s", snap3.State)
+	}
+
+	oldest, ok := env.m.Get(snap1.RunID)
+	if !ok {
+		t.Fatalf("evicted run %s record missing", snap1.RunID)
+	}
+	if oldest.State != StateClosed {
+		t.Fatalf("expected oldest idle run %s to be evicted to closed, got %s", snap1.RunID, oldest.State)
+	}
+	newer, ok := env.m.Get(snap2.RunID)
+	if !ok || newer.State != StateIdle {
+		t.Fatalf("expected newer idle run %s to stay idle, got %+v (ok=%v)", snap2.RunID, newer, ok)
+	}
+}
+
+func TestAgentRun_ResidentCapWithoutIdleRejects(t *testing.T) {
+	env := newTestEnv(t, "sess-res-1", func(cfg *ManagerConfig) {
+		cfg.MaxConcurrent = 4
+		cfg.MaxResident = 1
+	})
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+
+	if _, err := env.m.Start(ctx, StartRequest{Source: "pi", SessionID: "sess-res-1", Prompt: "busy"}); err != nil {
+		t.Fatalf("first Start: %v", err)
+	}
+	// The sole resident is executing (not idle), so the resident cap cannot be
+	// relieved by eviction: reject with ErrConcurrencyLimit.
+	_, err := env.m.Start(ctx, StartRequest{Source: "pi", SessionID: "sess-res-2", Prompt: "second"})
+	if err == nil || !errors.Is(err, ErrConcurrencyLimit) {
+		t.Fatalf("expected E_CONCURRENCY_LIMIT, got %v", err)
+	}
+	if !strings.Contains(err.Error(), "no idle run can be evicted") {
+		t.Fatalf("unexpected error text: %v", err)
 	}
 }
 
