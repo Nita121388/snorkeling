@@ -70,6 +70,8 @@ export type HubClient = {
     rejectCommonText: (id: string) => Promise<void>;
     listHeroes: () => Promise<HeroOverviewEntry[]>;
     listViews?: () => Promise<HubViewSpec[]>;
+    /** Dispatch a rendered CommonText prompt to a Hero bot (Pack A5). */
+    sendHeroPrompt?: (heroId: string, message: string) => Promise<void>;
     openHeroBot: (heroId: string) => void;
 };
 
@@ -104,6 +106,12 @@ export const DefaultHubClient: HubClient = {
         TabRpcClient != null
             ? RpcApi.HubViewsCommand(TabRpcClient).catch(() => [])
             : Promise.resolve([]),
+    sendHeroPrompt: async (heroId, message) => {
+        if (TabRpcClient == null) {
+            throw new Error("RPC client unavailable");
+        }
+        await RpcApi.HeroChatSendCommand(TabRpcClient, { heroId, message });
+    },
     openHeroBot: (heroId) => {
         modalsModel.popModal();
         modalsModel.pushModal("HeroRosterModal", { initialHeroId: heroId });

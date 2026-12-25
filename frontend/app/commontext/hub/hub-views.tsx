@@ -13,6 +13,7 @@ import { HubCapMap } from "./hub-capmap";
 import { HubCockpit } from "./hub-cockpit";
 import { HubDeck } from "./hub-deck";
 import { isCockpitRecord } from "./hub-engineering-utils";
+import { HubPromptDispatch } from "./hub-prompt-dispatch";
 import {
     DefaultHubClient,
     HubViewDefs,
@@ -257,6 +258,18 @@ export function HubWorkspace({
         [client, mountId, mountName, mountPath, mountProject, mountReason, mountSubmitting, refresh]
     );
 
+    // Pack A5: the cockpit prompt tab interpolates a recommended CommonText
+    // template against the inspected work item and dispatches it to a Hero.
+    const handleDispatchHeroPrompt = React.useCallback(
+        async (heroId: string, message: string): Promise<void> => {
+            if (client.sendHeroPrompt == null) {
+                throw new Error(i18n.t("commontext:hub.prompt.dispatchUnavailable"));
+            }
+            await client.sendHeroPrompt(heroId, message);
+        },
+        [client]
+    );
+
     // "Focus in Cockpit" from the Capability Map locally overrides the active
     // view until the parent switches to another hub view.
     const activeView: HubViewId = cockpitFocus != null ? "cockpit" : view;
@@ -317,6 +330,14 @@ export function HubWorkspace({
                     onAct={handleAct}
                     onOpenHeroBot={client.openHeroBot}
                     initialSubsystem={cockpitFocus ?? dynSpec?.filter?.subsystem}
+                    onRenderPromptTab={(rec) => (
+                        <HubPromptDispatch
+                            rec={rec}
+                            records={records}
+                            heroes={heroes}
+                            onDispatchToHero={handleDispatchHeroPrompt}
+                        />
+                    )}
                 />
             </div>
         );

@@ -322,6 +322,21 @@
       "dispatchHero": "Dispatch Hero",
       "markDone": "Mark Done"
     },
+    "prompt": {
+      "templatesTitle": "Recommended Templates",
+      "noTemplates": "No CommonText templates yet",
+      "pendingReviewBadge": "Pending",
+      "pendingReviewTitle": "Agent-created card — needs human approval before it can sync; preview only",
+      "previewTitle": "Interpolated Preview",
+      "missingVars": "Unresolved: {{vars}}",
+      "heroTargetLabel": "Hero target",
+      "dispatch": "🚀 Dispatch to Hero",
+      "copy": "Copy",
+      "copied": "Copied",
+      "dispatched": "Dispatched to {{hero}}",
+      "dispatchFailed": "Dispatch failed: {{error}}",
+      "dispatchUnavailable": "Hero dispatch is unavailable"
+    },
     "capmap": {
       "title": "Capability Map",
       "modeGrid": "Subsystem Heatmap",

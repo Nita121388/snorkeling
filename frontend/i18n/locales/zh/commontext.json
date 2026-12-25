@@ -322,6 +322,21 @@
       "dispatchHero": "派给 Hero",
       "markDone": "标记完成"
     },
+    "prompt": {
+      "templatesTitle": "推荐模板",
+      "noTemplates": "还没有常用文本模板",
+      "pendingReviewBadge": "待审批",
+      "pendingReviewTitle": "Agent 建卡，待人工批准后才能同步 —— 此处仅预览",
+      "previewTitle": "插值预览",
+      "missingVars": "未解析变量：{{vars}}",
+      "heroTargetLabel": "Hero 目标",
+      "dispatch": "🚀 派发给 Hero",
+      "copy": "复制",
+      "copied": "已复制",
+      "dispatched": "已派发给 {{hero}}",
+      "dispatchFailed": "派发失败：{{error}}",
+      "dispatchUnavailable": "当前会话不可派发 Hero"
+    },
     "capmap": {
       "title": "能力地图",
       "modeGrid": "子系统热力图",
