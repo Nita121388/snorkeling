@@ -3330,25 +3330,47 @@ type HubActionDef struct {
 	TriggersHero bool   `json:"triggersHero,omitempty"`
 }
 
+type HubEngineeringMeta struct {
+	ItemId        string            `json:"itemId,omitempty"`
+	ItemType      string            `json:"itemType,omitempty"`
+	Priority      string            `json:"priority,omitempty"`
+	Severity      string            `json:"severity,omitempty"`
+	Subsystem     string            `json:"subsystem,omitempty"`
+	MappedBy      string            `json:"mappedBy,omitempty"`
+	GateState     string            `json:"gateState,omitempty"`
+	RunState      string            `json:"runState,omitempty"`
+	ParkReason    string            `json:"parkReason,omitempty"`
+	Gates         map[string]string `json:"gates,omitempty"`
+	Ask           string            `json:"ask,omitempty"`
+	Options       []string          `json:"options,omitempty"`
+	Touch         []string          `json:"touch,omitempty"`
+	TrellisTask   string            `json:"trellisTask,omitempty"`
+	MatchedSpecs  []string          `json:"matchedSpecs,omitempty"`
+	ProveEvidence string            `json:"proveEvidence,omitempty"`
+	PrdDrift      bool              `json:"prdDrift,omitempty"`
+	ActiveBlockId string            `json:"activeBlockId,omitempty"`
+}
+
 type HubRecord struct {
-	Id            string            `json:"id"`
-	Title         string            `json:"title"`
-	Type          string            `json:"type"`
-	SourceId      string            `json:"sourceId"`
-	Project       string            `json:"project,omitempty"`
-	HeroId        string            `json:"heroId,omitempty"`
-	Status        string            `json:"status"`
-	Risk          string            `json:"risk,omitempty"`
-	PendingReview bool              `json:"pendingReview,omitempty"`
-	SourceUri     string            `json:"sourceUri"`
-	LineHash      string            `json:"lineHash,omitempty"`
-	Rev           int64             `json:"rev"`
-	Summary       string            `json:"summary,omitempty"`
-	Body          string            `json:"body,omitempty"`
-	Diff          *HubWritebackDiff `json:"diff,omitempty"`
-	Tags          []string          `json:"tags,omitempty"`
-	UpdatedAt     string            `json:"updatedAt,omitempty"`
-	Actions       []HubActionDef    `json:"actions,omitempty"`
+	Id            string              `json:"id"`
+	Title         string              `json:"title"`
+	Type          string              `json:"type"`
+	SourceId      string              `json:"sourceId"`
+	Project       string              `json:"project,omitempty"`
+	HeroId        string              `json:"heroId,omitempty"`
+	Status        string              `json:"status"`
+	Risk          string              `json:"risk,omitempty"`
+	PendingReview bool                `json:"pendingReview,omitempty"`
+	SourceUri     string              `json:"sourceUri"`
+	LineHash      string              `json:"lineHash,omitempty"`
+	Rev           int64               `json:"rev"`
+	Summary       string              `json:"summary,omitempty"`
+	Body          string              `json:"body,omitempty"`
+	Diff          *HubWritebackDiff   `json:"diff,omitempty"`
+	Tags          []string            `json:"tags,omitempty"`
+	UpdatedAt     string              `json:"updatedAt,omitempty"`
+	Actions       []HubActionDef      `json:"actions,omitempty"`
+	Engineering   *HubEngineeringMeta `json:"engineering,omitempty"`
 }
 
 type HubListRequest struct {

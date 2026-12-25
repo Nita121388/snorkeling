@@ -139,3 +139,42 @@ func TestWshServerHubRPCFlow(t *testing.T) {
 		t.Fatalf("unexpected schema_mount record: %+v", propRec)
 	}
 }
+
+func TestHubRecordToRPC_EngineeringMeta(t *testing.T) {
+	src := hub.Record{
+		ID:       "loop:N-1210",
+		Title:    "SessionWatch DAG",
+		Type:     hub.TypeGate,
+		SourceID: "snorkeling-loop",
+		Status:   hub.StatusPending,
+		Engineering: &hub.EngineeringMeta{
+			ItemID:       "N-1210",
+			ItemType:     "feature",
+			Priority:     "P1",
+			Subsystem:    "platform",
+			MappedBy:     "touch:trellis-spec",
+			GateState:    "blocked:g1",
+			RunState:     "parked",
+			ParkReason:   "gate-reopen",
+			Gates:        map[string]string{"g1": "drift", "g2": "pass"},
+			Touch:        []string{"pkg/sessionwatch/**"},
+			MatchedSpecs: []string{".trellis/spec/snorkeling-docs/backend/sessionwatch-contract.md"},
+			PrdDrift:     true,
+		},
+	}
+	dto := hubRecordToRPC(src)
+	if dto.Engineering == nil {
+		t.Fatalf("expected Engineering metadata on RPC DTO")
+	}
+	if dto.Engineering.ItemId != "N-1210" || dto.Engineering.Subsystem != "platform" || !dto.Engineering.PrdDrift {
+		t.Fatalf("unexpected Engineering DTO: %+v", dto.Engineering)
+	}
+	if dto.Engineering.Gates["g1"] != "drift" || len(dto.Engineering.MatchedSpecs) != 1 {
+		t.Fatalf("unexpected gates/specs in Engineering DTO: %+v", dto.Engineering)
+	}
+	// Mutating DTO maps/slices must not leak back to source.
+	dto.Engineering.Gates["g1"] = "pass"
+	if src.Engineering.Gates["g1"] != "drift" {
+		t.Fatalf("DTO mutation leaked into source EngineeringMeta")
+	}
+}

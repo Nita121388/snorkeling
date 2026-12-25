@@ -3319,6 +3319,28 @@ declare global {
         triggerSkipped?: string;
     };
 
+    // wshrpc.HubEngineeringMeta
+    type HubEngineeringMeta = {
+        itemId?: string;
+        itemType?: string;
+        priority?: string;
+        severity?: string;
+        subsystem?: string;
+        mappedBy?: string;
+        gateState?: string;
+        runState?: string;
+        parkReason?: string;
+        gates?: {[key: string]: string};
+        ask?: string;
+        options?: string[];
+        touch?: string[];
+        trellisTask?: string;
+        matchedSpecs?: string[];
+        proveEvidence?: string;
+        prdDrift?: boolean;
+        activeBlockId?: string;
+    };
+
     // wshrpc.HubListRequest
     type HubListRequest = {
         sourceId?: string;
@@ -3362,6 +3384,7 @@ declare global {
         tags?: string[];
         updatedAt?: string;
         actions?: HubActionDef[];
+        engineering?: HubEngineeringMeta;
     };
 
     // wconfig.HubSourceConfigType

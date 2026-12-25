@@ -205,6 +205,39 @@ func hubActionsToRPC(actions []hub.ActionDef) []wshrpc.HubActionDef {
 	return out
 }
 
+func hubEngineeringToRPC(e *hub.EngineeringMeta) *wshrpc.HubEngineeringMeta {
+	if e == nil {
+		return nil
+	}
+	var gates map[string]string
+	if len(e.Gates) > 0 {
+		gates = make(map[string]string, len(e.Gates))
+		for k, v := range e.Gates {
+			gates[k] = v
+		}
+	}
+	return &wshrpc.HubEngineeringMeta{
+		ItemId:        e.ItemID,
+		ItemType:      e.ItemType,
+		Priority:      e.Priority,
+		Severity:      e.Severity,
+		Subsystem:     e.Subsystem,
+		MappedBy:      e.MappedBy,
+		GateState:     e.GateState,
+		RunState:      e.RunState,
+		ParkReason:    e.ParkReason,
+		Gates:         gates,
+		Ask:           e.Ask,
+		Options:       append([]string(nil), e.Options...),
+		Touch:         append([]string(nil), e.Touch...),
+		TrellisTask:   e.TrellisTask,
+		MatchedSpecs:  append([]string(nil), e.MatchedSpecs...),
+		ProveEvidence: e.ProveEvidence,
+		PrdDrift:      e.PrdDrift,
+		ActiveBlockId: e.ActiveBlockID,
+	}
+}
+
 func hubRecordToRPC(r hub.Record) wshrpc.HubRecord {
 	return wshrpc.HubRecord{
 		Id:            r.ID,
@@ -225,6 +258,7 @@ func hubRecordToRPC(r hub.Record) wshrpc.HubRecord {
 		Tags:          append([]string(nil), r.Tags...),
 		UpdatedAt:     r.UpdatedAt,
 		Actions:       hubActionsToRPC(r.Actions),
+		Engineering:   hubEngineeringToRPC(r.Engineering),
 	}
 }
 

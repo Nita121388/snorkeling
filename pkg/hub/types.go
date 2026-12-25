@@ -85,26 +85,58 @@ type ActionDef struct {
 	TriggersHero bool   `json:"triggersHero,omitempty"`
 }
 
+// ADE federated engineering record types (Pack A1). Kept in a separate const
+// block from legacy types to avoid merge conflicts with parallel Hub packs.
+const (
+	TypeWorkItem  = "work_item"
+	TypeApproval  = "approval"
+	TypeViewMount = "view_mount"
+)
+
+// EngineeringMeta carries orthogonal loop + trellis metadata for ADE views
+// without flattening gateState x runState into a single status string.
+type EngineeringMeta struct {
+	ItemID        string            `json:"itemId,omitempty"`
+	ItemType      string            `json:"itemType,omitempty"`
+	Priority      string            `json:"priority,omitempty"`
+	Severity      string            `json:"severity,omitempty"`
+	Subsystem     string            `json:"subsystem,omitempty"`
+	MappedBy      string            `json:"mappedBy,omitempty"`
+	GateState     string            `json:"gateState,omitempty"`
+	RunState      string            `json:"runState,omitempty"`
+	ParkReason    string            `json:"parkReason,omitempty"`
+	Gates         map[string]string `json:"gates,omitempty"`
+	Ask           string            `json:"ask,omitempty"`
+	Options       []string          `json:"options,omitempty"`
+	Touch         []string          `json:"touch,omitempty"`
+	TrellisTask   string            `json:"trellisTask,omitempty"`
+	MatchedSpecs  []string          `json:"matchedSpecs,omitempty"`
+	ProveEvidence string            `json:"proveEvidence,omitempty"`
+	PrdDrift      bool              `json:"prdDrift,omitempty"`
+	ActiveBlockID string            `json:"activeBlockId,omitempty"`
+}
+
 // Record is the unified data-driven projection shared across all Hub views.
 type Record struct {
-	ID            string         `json:"id"`
-	Title         string         `json:"title"`
-	Type          string         `json:"type"`
-	SourceID      string         `json:"sourceId"`
-	Project       string         `json:"project,omitempty"`
-	HeroID        string         `json:"heroId,omitempty"`
-	Status        string         `json:"status"`
-	Risk          string         `json:"risk,omitempty"`
-	PendingReview bool           `json:"pendingReview,omitempty"`
-	SourceURI     string         `json:"sourceUri"`
-	LineHash      string         `json:"lineHash,omitempty"`
-	Rev           int64          `json:"rev"`
-	Summary       string         `json:"summary,omitempty"`
-	Body          string         `json:"body,omitempty"`
-	Diff          *WritebackDiff `json:"diff,omitempty"`
-	Tags          []string       `json:"tags,omitempty"`
-	UpdatedAt     string         `json:"updatedAt,omitempty"`
-	Actions       []ActionDef    `json:"actions,omitempty"`
+	ID            string           `json:"id"`
+	Title         string           `json:"title"`
+	Type          string           `json:"type"`
+	SourceID      string           `json:"sourceId"`
+	Project       string           `json:"project,omitempty"`
+	HeroID        string           `json:"heroId,omitempty"`
+	Status        string           `json:"status"`
+	Risk          string           `json:"risk,omitempty"`
+	PendingReview bool             `json:"pendingReview,omitempty"`
+	SourceURI     string           `json:"sourceUri"`
+	LineHash      string           `json:"lineHash,omitempty"`
+	Rev           int64            `json:"rev"`
+	Summary       string           `json:"summary,omitempty"`
+	Body          string           `json:"body,omitempty"`
+	Diff          *WritebackDiff   `json:"diff,omitempty"`
+	Tags          []string         `json:"tags,omitempty"`
+	UpdatedAt     string           `json:"updatedAt,omitempty"`
+	Actions       []ActionDef      `json:"actions,omitempty"`
+	Engineering   *EngineeringMeta `json:"engineering,omitempty"`
 }
 
 // ListFilter narrows Hub query results.
