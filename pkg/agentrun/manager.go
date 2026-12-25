@@ -56,10 +56,13 @@ type agentRun struct {
 
 	LastSeq           uint64
 	LastAssistantText string
-	Error             string
-	StderrTail        string
-	LogPath           string
-	Usage             *chat.ChatUsage
+	// ChainDepth is the delegation hop count inherited from StartRequest
+	// (AL-2a chain budget); guarded by Manager.mu.
+	ChainDepth int
+	Error      string
+	StderrTail string
+	LogPath    string
+	Usage      *chat.ChatUsage
 
 	CreatedAt int64
 	UpdatedAt int64
@@ -242,6 +245,11 @@ func (m *Manager) Start(ctx context.Context, req StartRequest) (RunSnapshot, err
 	if strings.TrimSpace(req.Prompt) == "" {
 		return RunSnapshot{}, fmt.Errorf("%w: prompt is required", ErrUsage)
 	}
+	// AL-2a chain budget: reject runaway delegation before anything is
+	// spawned. ErrChainDepthExceeded is non-retryable at the same depth.
+	if _, err := CheckChainDepth(req.ChainDepth, DefaultMaxChainDepth); err != nil {
+		return RunSnapshot{}, err
+	}
 
 	// Concurrency gate: executing runs (queued/sending/streaming) are bounded by
 	// MaxConcurrent; all non-closed runs (warm idle sessions included) are
@@ -371,6 +379,7 @@ func (m *Manager) Start(ctx context.Context, req StartRequest) (RunSnapshot, err
 		HeroID:      req.HeroID,
 		Requester:   req.Requester,
 		Title:       runTitle(req),
+		ChainDepth:  req.ChainDepth,
 		State:       StateQueued,
 		CreatedAt:   nowMS,
 		UpdatedAt:   nowMS,
@@ -438,6 +447,21 @@ func (m *Manager) Start(ctx context.Context, req StartRequest) (RunSnapshot, err
 	fresh := run.snapshotLocked()
 	m.mu.Unlock()
 	return fresh, nil
+}
+
+// ResetChainDepth zeroes the delegation hop count of an existing run so a
+// human can continue the chain after the budget was consumed (AL-2a). The
+// run's session stays warm; only the budget counter is reset.
+func (m *Manager) ResetChainDepth(runId string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	run, ok := m.runs[runId]
+	if !ok {
+		return fmt.Errorf("%w: run %q not found", ErrNotFound, runId)
+	}
+	run.ChainDepth = 0
+	run.UpdatedAt = m.now().UnixMilli()
+	return nil
 }
 
 // handleEvent consumes one mapped chat event for a run: it appends to the
@@ -1097,6 +1121,15 @@ func (r *agentRun) agentActiveLocked() bool {
 	return true
 }
 
+// chainBudgetLocked computes the advisory chain-budget view for a snapshot.
+// Callers must hold m.mu.
+func (r *agentRun) chainBudgetLocked() *ChainBudgetInfo {
+	if info, _ := CheckChainDepth(r.ChainDepth, DefaultMaxChainDepth); info != nil {
+		return info
+	}
+	return nil
+}
+
 // snapshotLocked builds the read-only view of a run. Callers must hold m.mu.
 func (r *agentRun) snapshotLocked() RunSnapshot {
 	var usage *chat.ChatUsage
@@ -1127,6 +1160,7 @@ func (r *agentRun) snapshotLocked() RunSnapshot {
 		StderrTail:        r.StderrTail,
 		LogPath:           r.LogPath,
 		Usage:             usage,
+		ChainBudget:       r.chainBudgetLocked(),
 		CreatedAt:         r.CreatedAt,
 		UpdatedAt:         r.UpdatedAt,
 		StartedAt:         r.StartedAt,

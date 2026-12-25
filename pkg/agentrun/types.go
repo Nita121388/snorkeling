@@ -100,15 +100,18 @@ const (
 
 // StartRequest starts a new headless run (one background turn).
 type StartRequest struct {
-	Source       string `json:"source"`                // agent source, e.g. "pi"
-	SessionID    string `json:"sessionId,omitempty"`   // resume an existing agent session
-	ProjectPath  string `json:"projectPath,omitempty"` // cwd (~ expanded)
-	Provider     string `json:"provider,omitempty"`    // model provider
-	Model        string `json:"model,omitempty"`       // model id
-	SessionDir   string `json:"sessionDir,omitempty"`  // agent session storage override
-	HeroID       string `json:"heroId,omitempty"`      // hero/persona selection
-	Requester    string `json:"requester,omitempty"`   // who started the run (diagnostics)
-	Prompt       string `json:"prompt"`                // first user message
+	Source      string `json:"source"`                // agent source, e.g. "pi"
+	SessionID   string `json:"sessionId,omitempty"`   // resume an existing agent session
+	ProjectPath string `json:"projectPath,omitempty"` // cwd (~ expanded)
+	Provider    string `json:"provider,omitempty"`    // model provider
+	Model       string `json:"model,omitempty"`       // model id
+	SessionDir  string `json:"sessionDir,omitempty"`  // agent session storage override
+	HeroID      string `json:"heroId,omitempty"`      // hero/persona selection
+	Requester   string `json:"requester,omitempty"`   // who started the run (diagnostics)
+	// ChainDepth is the delegation hop count: 0 for a top-level run, 1 for a
+	// run started by another run, and so on (AL-2a chain budget).
+	ChainDepth   int    `json:"chainDepth,omitempty"`
+	Prompt       string `json:"prompt"` // first user message
 	NoExtensions bool   `json:"noExtensions,omitempty"`
 	// Timeout bounds the turn; <= 0 falls back to the manager default.
 	Timeout time.Duration `json:"-"`
@@ -139,18 +142,18 @@ type ListFilter struct {
 
 // RunSnapshot is the read-only view of one run (all timestamps Unix ms).
 type RunSnapshot struct {
-	RunID             string          `json:"runId"`
-	Source            string          `json:"source"`
-	SessionID         string          `json:"sessionId,omitempty"`
-	SessionFile       string          `json:"sessionFile,omitempty"`
-	ProjectPath       string          `json:"projectPath,omitempty"`
-	Provider          string          `json:"provider,omitempty"`
-	Model             string          `json:"model,omitempty"`
-	HeroID            string          `json:"heroId,omitempty"`
-	Requester         string          `json:"requester,omitempty"`
-	Title             string          `json:"title,omitempty"`
-	State             RunState        `json:"state"`
-	PrevState         RunState        `json:"prevState,omitempty"`
+	RunID       string   `json:"runId"`
+	Source      string   `json:"source"`
+	SessionID   string   `json:"sessionId,omitempty"`
+	SessionFile string   `json:"sessionFile,omitempty"`
+	ProjectPath string   `json:"projectPath,omitempty"`
+	Provider    string   `json:"provider,omitempty"`
+	Model       string   `json:"model,omitempty"`
+	HeroID      string   `json:"heroId,omitempty"`
+	Requester   string   `json:"requester,omitempty"`
+	Title       string   `json:"title,omitempty"`
+	State       RunState `json:"state"`
+	PrevState   RunState `json:"prevState,omitempty"`
 	// AgentActive is true while the underlying chat session is still alive
 	// (process not closed). A turn-end moves the run to StateIdle but keeps
 	// AgentActive true: the session stays warm and an autonomous multi-round
@@ -167,10 +170,13 @@ type RunSnapshot struct {
 	StderrTail        string          `json:"stderrTail,omitempty"`
 	LogPath           string          `json:"logPath,omitempty"`
 	Usage             *chat.ChatUsage `json:"usage,omitempty"`
-	CreatedAt         int64           `json:"createdAt"`
-	UpdatedAt         int64           `json:"updatedAt"`
-	StartedAt         int64           `json:"startedAt,omitempty"`
-	EndedAt           int64           `json:"endedAt,omitempty"`
+	// ChainBudget is the advisory chain-depth view, present once the run's
+	// ChainDepth is at or past ChainBudgetSoftThreshold (AL-2a).
+	ChainBudget *ChainBudgetInfo `json:"chainBudget,omitempty"`
+	CreatedAt   int64            `json:"createdAt"`
+	UpdatedAt   int64            `json:"updatedAt"`
+	StartedAt   int64            `json:"startedAt,omitempty"`
+	EndedAt     int64            `json:"endedAt,omitempty"`
 }
 
 // ManagerConfig configures a Manager. Every field is optional; zero values

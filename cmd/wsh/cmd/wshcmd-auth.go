@@ -51,8 +51,9 @@ The token does not embed a socket address: wsh dials the address wavesrv
 publishes at every startup, so a token survives app restarts (including the
 random wsh RPC port rebinding on Windows) until it expires or is revoked.
 
-Lifetime defaults to 7 days (--ttl 168h) and is capped at 30 days (720h);
-revocation takes effect on the very next call either way (wsh auth revoke).
+Lifetime defaults to 7 days (--ttl 168h, or 7d) and is capped at 30 days
+(30d / 720h); revocation takes effect on the very next call either way
+(wsh auth revoke).
 
 The token is written 0600. Default scope is observe; data writes need
 --scope data; starting or messaging an agent block (wsh agent launch/send,
@@ -69,7 +70,7 @@ func init() {
 
 	authGrantCmd.Flags().StringVar(&authName, "name", "", "agent name (used in the route id and audit)")
 	authGrantCmd.Flags().StringSliceVar(&authScopes, "scope", []string{"observe"}, "scopes: observe,navigate,data,launch")
-	authGrantCmd.Flags().StringVar(&authTTL, "ttl", "168h", "token lifetime, e.g. 30m, 8h, 168h (7d), or plain seconds (default 7d, max 30d/720h)")
+	authGrantCmd.Flags().StringVar(&authTTL, "ttl", "168h", "token lifetime: 30m, 168h, 7d, 30d (days) or plain seconds (default 7d, max 30d/720h)")
 	authGrantCmd.Flags().StringVar(&authOut, "out", "", "output file (default ~/.config/snorkeling/agent-token.json)")
 
 	authListCmd.Flags().BoolVar(&authShowRevoked, "all", false, "include revoked tokens")
@@ -84,28 +85,51 @@ func init() {
 // read side of the token-file convention is part of the minimal wsh (the
 // wshremote build drops this file, but --token-file must keep working).
 
-// parseTTL accepts both a Go duration ("30m", "8h", "168h") and plain seconds
-// ("1800"). An empty value means the default tier (7 days, N66-1219).
-//
-// Both forms are supported because the docs and the panel say "30m" while the
-// flag started life as an integer; accepting only one silently broke the other.
-func parseTTL(raw string) (int, error) {
+// parseAuthTTL is the duration-level TTL parser (INBOX L71): it accepts a
+// Go duration ("30m", "168h"), a day-suffixed integer ("7d", "30d"), or plain
+// seconds ("1800"). An empty value means the default tier (7 days, N66-1219).
+// It is extracted from parseTTL so tests and future callers can share one
+// implementation.
+func parseAuthTTL(raw string) (time.Duration, error) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
-		return 7 * 24 * 3600, nil
+		return 7 * 24 * time.Hour, nil
 	}
 	if n, err := strconv.Atoi(raw); err == nil {
 		if n <= 0 {
 			return 0, fmt.Errorf("E_USAGE: --ttl must be positive (got %s)", raw)
 		}
-		return n, nil
+		return time.Duration(n) * time.Second, nil
+	}
+	// Day suffix (INBOX L71): "7d" -> 7*24h, "30d" -> 30*24h. Users write
+	// the panel's tier names, and time.ParseDuration rejects "d" outright.
+	if dayStr, ok := strings.CutSuffix(raw, "d"); ok {
+		if days, err := strconv.Atoi(dayStr); err == nil {
+			if days <= 0 {
+				return 0, fmt.Errorf("E_USAGE: --ttl must be positive (got %s)", raw)
+			}
+			return time.Duration(days) * 24 * time.Hour, nil
+		}
 	}
 	d, err := time.ParseDuration(raw)
 	if err != nil {
-		return 0, fmt.Errorf("E_USAGE: --ttl %q is not a duration (try 30m or 1800)", raw)
+		return 0, fmt.Errorf("E_USAGE: --ttl %q is not a duration (try 30m, 7d or 1800)", raw)
 	}
 	if d <= 0 {
 		return 0, fmt.Errorf("E_USAGE: --ttl must be positive (got %s)", raw)
+	}
+	return d, nil
+}
+
+// parseTTL accepts both a Go duration ("30m", "8h", "168h", "7d") and plain
+// seconds ("1800"). An empty value means the default tier (7 days, N66-1219).
+//
+// Both forms are supported because the docs and the panel say "30m" while the
+// flag started life as an integer; accepting only one silently broke the other.
+func parseTTL(raw string) (int, error) {
+	d, err := parseAuthTTL(raw)
+	if err != nil {
+		return 0, err
 	}
 	return int(d.Seconds()), nil
 }

@@ -5,6 +5,7 @@ package hub
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"sync"
@@ -18,6 +19,13 @@ const DefaultTriggerCooldown = 15 * time.Second
 // DefaultTriggerWakeTimeout bounds how long Dispatch waits for a wakeFn to
 // return before it gives up and releases its idempotency/cooldown reservations.
 const DefaultTriggerWakeTimeout = 5 * time.Second
+
+// ErrReverseWakeForbidden (AL-2b) is returned when a data-driven dispatch
+// would wake a Hero that currently has an active directed wake into the
+// dispatcher itself (B→A while A→B is live). Two runs mutually waking each
+// other is an infinite conversation loop that burns model budget; the only
+// exit is an external (human/system) turn, never another auto-trigger.
+var ErrReverseWakeForbidden = errors.New("E_REVERSE_WAKE_FORBIDDEN")
 
 // TriggerOutcome reports whether a Hero wake-up fired or was suppressed by
 // anti-ping-pong guardrails.
@@ -43,6 +51,9 @@ type TriggerDispatcher struct {
 	nowFn       func() time.Time
 	seenIdem    map[string]time.Time
 	lastByHero  map[string]time.Time
+	// activeLinks counts live directed wakes, keyed "<waker>-><target>"
+	// (AL-2b reverse-wake guard). Guarded by mu.
+	activeLinks map[string]int
 }
 
 // NewTriggerDispatcher builds a dispatcher with explicit cooldown and clock.
@@ -54,10 +65,11 @@ func NewTriggerDispatcher(cooldown time.Duration, nowFn func() time.Time) *Trigg
 		nowFn = time.Now
 	}
 	return &TriggerDispatcher{
-		cooldown:   cooldown,
-		nowFn:      nowFn,
-		seenIdem:   map[string]time.Time{},
-		lastByHero: map[string]time.Time{},
+		cooldown:    cooldown,
+		nowFn:       nowFn,
+		seenIdem:    map[string]time.Time{},
+		lastByHero:  map[string]time.Time{},
+		activeLinks: map[string]int{},
 	}
 }
 
@@ -192,4 +204,74 @@ func callWakeFn(ctx context.Context, wakeFn TriggerWakeFn, heroID, prompt string
 	case <-ctx.Done():
 		return "", ctx.Err()
 	}
+}
+
+// directedLinkKey builds the activeLinks key for a waker→target wake.
+func directedLinkKey(wakerHeroID, targetHeroID string) string {
+	return wakerHeroID + "->" + targetHeroID
+}
+
+// BeginDirectedWake marks a directed wake waker→target as live and returns
+// ErrReverseWakeForbidden if the reverse link target→waker is already
+// active (A→B live means B may not wake A, and vice versa). Reference
+// counted: N concurrent BeginDirectedWake(w, t) calls need N matching
+// EndDirectedWake calls before the link is considered closed.
+func (d *TriggerDispatcher) BeginDirectedWake(wakerHeroID, targetHeroID string) error {
+	waker := strings.TrimSpace(wakerHeroID)
+	target := strings.TrimSpace(targetHeroID)
+	if waker == "" || target == "" || waker == target {
+		return fmt.Errorf("%w: invalid directed wake link %q -> %q", ErrReverseWakeForbidden, wakerHeroID, targetHeroID)
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.activeLinks[directedLinkKey(target, waker)] > 0 {
+		return fmt.Errorf("%w: %s -> %s conflicts with active wake %s -> %s", ErrReverseWakeForbidden, waker, target, target, waker)
+	}
+	d.activeLinks[directedLinkKey(waker, target)]++
+	return nil
+}
+
+// EndDirectedWake decrements (and cleans up) one directed wake link opened
+// by BeginDirectedWake. Unknown or already-closed links are a no-op, so a
+// double-End can never drive the counter negative.
+func (d *TriggerDispatcher) EndDirectedWake(wakerHeroID, targetHeroID string) {
+	waker := strings.TrimSpace(wakerHeroID)
+	target := strings.TrimSpace(targetHeroID)
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	key := directedLinkKey(waker, target)
+	if n := d.activeLinks[key]; n > 1 {
+		d.activeLinks[key] = n - 1
+	} else {
+		delete(d.activeLinks, key)
+	}
+}
+
+// DispatchFrom is the directed-wake-aware entry point (AL-2b). It keeps
+// the plain Dispatch(ctx, res, wakeFn) signature 100% compatible; callers
+// that know the waking Hero pass its id here. If the target has an active
+// wake into the waker (reverse link), the dispatch is rejected with
+// ErrReverseWakeForbidden and SkippedBy="reverse-wake" BEFORE any
+// idempotency/cooldown bookkeeping — the suppression must not consume the
+// cooldown window, or a legitimate retry after the link closes would be
+// silently eaten by "cooldown".
+func (d *TriggerDispatcher) DispatchFrom(ctx context.Context, wakerHeroID string, res *ApplyResult, wakeFn TriggerWakeFn) (TriggerOutcome, error) {
+	if res == nil || res.DryRun || !res.Changed || !res.ShouldTriggerHero || strings.TrimSpace(res.HeroID) == "" {
+		// Nothing triggerable: fall through to the plain path so the
+		// not-triggerable semantics stay identical.
+		return d.Dispatch(ctx, res, wakeFn)
+	}
+	waker := strings.TrimSpace(wakerHeroID)
+	target := strings.TrimSpace(res.HeroID)
+	d.mu.Lock()
+	reverseActive := d.activeLinks[directedLinkKey(target, waker)] > 0
+	d.mu.Unlock()
+	if reverseActive {
+		return TriggerOutcome{
+			Triggered: false,
+			HeroID:    target,
+			SkippedBy: "reverse-wake",
+		}, ErrReverseWakeForbidden
+	}
+	return d.Dispatch(ctx, res, wakeFn)
 }

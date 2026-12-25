@@ -636,6 +636,60 @@ func lineContainsMatch(line []byte, matches [][]byte) bool {
 	return false
 }
 
+// KnownHostsLineWarning reports one malformed known_hosts line that the
+// tolerant filter skipped without touching the source file (W1 / INBOX L66).
+// Line is 1-based; Reason is the underlying parser error.
+type KnownHostsLineWarning struct {
+	File   string
+	Line   int
+	Reason string
+}
+
+// filterKnownHostsFile parses path line by line and returns the subset of
+// lines that form a valid known_hosts file. Blank lines and '#' comments are
+// preserved verbatim. Every other line is validated on its own with
+// ssh.ParseKnownHosts (markers and hashed hostnames included); invalid lines
+// are skipped and recorded as a KnownHostsLineWarning with the 1-based line
+// number. The file on disk is NEVER modified — the caller decides what to do
+// with the filtered bytes (usually write them into a 0600 temp copy).
+func filterKnownHostsFile(path string) (validContent []byte, warnings []KnownHostsLineWarning, err error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, nil, err
+	}
+	lines := bytes.Split(data, []byte("\n"))
+	// A trailing newline produces a final empty element; drop it so we do not
+	// append a spurious extra newline (the kept blank lines are re-terminated
+	// below, so the round trip stays byte-faithful for valid inputs).
+	if len(lines) > 0 && len(lines[len(lines)-1]) == 0 {
+		lines = lines[:len(lines)-1]
+	}
+	for idx, rawLine := range lines {
+		lineNo := idx + 1
+		trimmed := bytes.TrimSpace(rawLine)
+		if len(trimmed) == 0 || trimmed[0] == '#' {
+			validContent = append(validContent, rawLine...)
+			validContent = append(validContent, '\n')
+			continue
+		}
+		parseLine := bytes.TrimSuffix(rawLine, []byte("\r"))
+		probe := make([]byte, len(parseLine)+1)
+		copy(probe, parseLine)
+		probe[len(parseLine)] = '\n'
+		if _, _, _, _, _, parseErr := ssh.ParseKnownHosts(probe); parseErr != nil {
+			warnings = append(warnings, KnownHostsLineWarning{
+				File:   path,
+				Line:   lineNo,
+				Reason: parseErr.Error(),
+			})
+			continue
+		}
+		validContent = append(validContent, parseLine...)
+		validContent = append(validContent, '\n')
+	}
+	return validContent, warnings, nil
+}
+
 func createHostKeyCallback(ctx context.Context, sshKeywords *wconfig.ConnKeywords) (ssh.HostKeyCallback, HostKeyAlgorithms, error) {
 	globalKnownHostsFiles := sshKeywords.SshGlobalKnownHostsFile
 	userKnownHostsFiles := sshKeywords.SshUserKnownHostsFile
@@ -688,7 +742,66 @@ func createHostKeyCallback(ctx context.Context, sshKeywords *wconfig.ConnKeyword
 			}
 			knownHostsFiles = okFiles
 		} else if err != nil {
-			return nil, nil, utilds.Errorf(ConnErrCode_KnownHostsFmt, "known_hosts formatting error: %w", err)
+			// Non-PathError means at least one file has malformed lines: the
+			// knownhosts DB parser rejects the whole file for a single bad
+			// line. W1 (INBOX L66): salvage the valid lines into filtered 0600
+			// temp copies and retry, logging every skipped file:line. The
+			// user's known_hosts files are NEVER modified. Hosts that only
+			// appeared on skipped lines simply become unknown hosts below and
+			// still go through the normal unknown-key verification flow, so
+			// MITM protection is not weakened.
+			var filteredFiles []string
+			var tempPaths []string
+			for _, filename := range knownHostsFiles {
+				if _, statErr := os.Stat(filename); statErr != nil {
+					continue
+				}
+				validContent, warnings, filterErr := filterKnownHostsFile(filename)
+				if filterErr != nil {
+					log.Printf("sshclient: known_hosts file %s could not be read for line filtering: %v", filename, filterErr)
+					continue
+				}
+				for _, w := range warnings {
+					log.Printf("sshclient: skipping malformed known_hosts entry %s:%d (%s)", w.File, w.Line, w.Reason)
+				}
+				tmp, tmpErr := os.CreateTemp("", "snorkeling-kh-*")
+				if tmpErr != nil {
+					log.Printf("sshclient: known_hosts temp filter file failed for %s: %v", filename, tmpErr)
+					continue
+				}
+				// Cleanup is registered per temp file before any write so a
+				// failure in this loop never leaks a temp file.
+				tempPaths = append(tempPaths, tmp.Name())
+				if chErr := tmp.Chmod(0600); chErr != nil {
+					_, _ = tmp.Write(validContent)
+					_ = tmp.Close()
+					continue
+				}
+				if _, writeErr := tmp.Write(validContent); writeErr != nil {
+					_ = tmp.Close()
+					continue
+				}
+				if closeErr := tmp.Close(); closeErr != nil {
+					continue
+				}
+				filteredFiles = append(filteredFiles, tmp.Name())
+			}
+			defer func() {
+				for _, p := range tempPaths {
+					_ = os.Remove(p)
+				}
+			}()
+			if len(filteredFiles) == 0 {
+				return nil, nil, utilds.Errorf(ConnErrCode_KnownHostsFmt, "known_hosts formatting error: %w", err)
+			}
+			filteredDb, retryErr := knownhosts.NewDB(filteredFiles...)
+			if retryErr != nil {
+				return nil, nil, utilds.Errorf(ConnErrCode_KnownHostsFmt, "known_hosts formatting error: %w", retryErr)
+			}
+			log.Printf("sshclient: known_hosts format errors tolerated; using %d filtered file(s) with valid entries only", len(filteredFiles))
+			knownHostsFiles = filteredFiles
+			basicCallback = filteredDb.HostKeyCallback()
+			hostKeyAlgorithms = filteredDb.HostKeyAlgorithms
 		} else {
 			basicCallback = keyDb.HostKeyCallback()
 			hostKeyAlgorithms = keyDb.HostKeyAlgorithms
