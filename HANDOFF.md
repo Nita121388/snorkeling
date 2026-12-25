@@ -1,4 +1,14 @@
-# HANDOFF — 接手必读（2026-12-25 下午更新）
+# HANDOFF — 接手必读（2026-12-25 晚更新）
+
+## 2026-12-25（晚）：Pack P5 档 3 前端消费面落地（启动器/会话恢复读插件目录 + 插件中心 External 组填充）
+
+> **commit `9307de334` 已推 `origin/main`。** 本轮补齐 P5 的用户可见面：启动器与设置页现在真的消费 `AgentPluginListCommand`。
+> **agent-launch.ts**：`AgentPluginListCommand` 模块级单飞快照（失败静默回落静态表，零回归红线）；启动器合并内置元数据 + 已信任外部插件（untrusted/trust_stale/disabled/parseError 不进）；chat-only 侧车（echo-acp）以 `node <entryPath>` 建块。
+> **utils.ts**：静态五源保留权威分支（configdir/cd 增强）；其余来源回落插件 `launch.resumeTemplate`（`{{sessionId}}` 替换 + 引号/cd 处理），仅已信任插件生效。
+> **plugins-tab.tsx**：External 组填实——调目录 RPC 展示名称/版本/External 徽标/信任徽标/Chat facet/ manifest SHA-256；「审查并信任」（untrusted）与「重新审查并信任」（trust_stale）按钮调 `AgentPluginTrustCommand({pluginId, confirm:true, digest})` 成功后刷新；内置组继续静态展示。i18n en/zh 各 +18 键。
+> **验证**：vitest 波及面 **86 文件/1178 测试全绿**（80.62s）；主链路亲测 4 个目标测试文件 **175 例全过（11.87s）**；tsc **62=62**；i18n:check **0 违规/parity 0**；electron-vite build **exit 0**；detect-changes 21 files/43 symbols/medium（含并发会话改动，本包 8 tracked + 1 new = +949/−31）。
+> **诚实边界**：① 启动器/会话列表是同步函数读快照（消费方 hook `use-agent-profile-options.ts`/`session-row.tsx` 白名单外未动）——快照落地后随下一次重渲染生效，极端竞态下本次弹窗暂用静态表；② 单飞失败缓存到进程生命周期（设置页刷新可重置）；③ 外部同 id 覆盖内置的 resume 语义留 P6（静态五源保守优先）；④ 本轮期间另一会话在并发改 `frontend/app/tab/*`、`frontend/app/wave/*`、`frontend/app/wave.ts`、`design/plans/*` 等——本包未触碰未提交它们（留树）。
+> **下轮线索**：① Pack P6（AskUser→CommonText 审批牌桌 / 跨仓晨报 Hero / hub:views / 文件打开统一 / Block 原地并组 / FTS5+VACUUM）；② `use-agent-profile-options.ts`+`session-row.tsx` hook 级接线（需补签白名单）；③ CLI `wsh plugin list/trust/enable`；④ echo-acp 真机验收留 nita（G7）。
 
 ## 2026-12-25（下午）：多 Agent Pack P5 落地（`pkg/agentplugin` 插件架构：Manifest v1 + SHA-256 信任门禁 + ACP Sidecar + jsonl/cmd 会话后端）
 

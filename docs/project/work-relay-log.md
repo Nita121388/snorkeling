@@ -897,3 +897,13 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **验证数字（主链路亲测）**：`go test ./pkg/agentplugin/...` ok **6.810s / 24 PASS**；`./pkg/aisessions` 66.436s / `./pkg/aisessions/chat` 75.463s / `./pkg/wshrpc/wshserver` 31.066s / `./pkg/agentscope` 4.745s 全绿；vet 0；`go build ./pkg/...` 与 wsh 二进制 exit 0；tsc 62=62；i18n parity 0；detect-changes 9 files/81 symbols/low。新测试 39 函数。
 - **commit**：`8b83768af` 已推 `origin/main`。
 - **下轮线索**：① 前端消费面（utils.ts/agent-launch.ts 读 AgentPluginListCommand + P4 plugins-tab External 组填充）；② CLI `wsh plugin`；③ chat tier-1 declarative-cli 方言；④ Pack P6（AskUser→CommonText 牌桌、晨报 Hero、hub:views、文件打开统一/Block 并组/FTS5 收口）。
+
+## 第 73 轮 · 2026-12-25（晚）
+
+- **选中项**：Pack P5 档 3 前端消费面（P5 后端已落地后的自然收尾）——启动器/会话恢复改读 `AgentPluginListCommand` + 插件中心 External 组填实。执行模式：async worker 实现（一切顺利）→ 主链路复核目标面 → 提交推送。
+- **类型**：前端直接改（有 DOM/单元判据）。
+- **改动文件**（+949/−31，8 tracked + 1 new）：`frontend/app/workspace/agent-launch.ts`(+184)+`agent-launch.test.ts`(+166)+`agent-launch.dom.test.tsx`(新 166)、`frontend/app/view/aisessions/utils.ts`(+88)+`utils.test.ts`(+115)、`frontend/app/view/waveconfig/agentpluginshooks/plugins-tab.tsx`(+238/−21)+`agentpluginshooks.dom.test.tsx`(+149)、`i18n/locales/{en,zh}/waveconfig.json`(+18/−2 each)。
+- **验证数字**：vitest 波及面 **86 文件 / 1178 测试全绿**（80.62s）；主链路亲测目标 4 文件 **175 例全过**（11.87s）；tsc **62=62**；i18n 0/0；electron-vite build exit 0；detect-changes medium 无 HIGH。新增 18 用例 81 断言。
+- **诚实边界**：同步函数读快照（hook 级接线需补签消费方文件）；单飞失败缓存进程生命周期；外部同 id 覆盖内置留 P6；并发会话在改 tab/wave 文件未触碰。
+- **commit**：`9307de334` 已推 `origin/main`。
+- **下轮线索**：① Pack P6 高阶融合（AskUser→CommonText 牌桌 / 晨报 Hero / hub:views / 文件打开统一 / Block 并组 / FTS5+VACUUM）；② hook 级接线；③ CLI wsh plugin；④ echo-acp G7 真机验收留 nita。
