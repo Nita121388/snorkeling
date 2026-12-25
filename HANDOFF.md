@@ -1,4 +1,13 @@
-# HANDOFF — 接手必读（2026-12-26 凌晨更新）
+# HANDOFF — 接手必读（2026-12-26 早更新）
+
+## 2026-12-26（早）：多 Agent Pack P6b 落地（hub:views 先审后挂数据视图 + 06:50 晨报 Hero 模板 + Bot 重置记忆蒸馏）
+
+> **P6 仅剩工程收口杂项（文件打开统一 INBOX L50 / Block 原地并组 L52 / FTS5 trigram + 设置页一键 VACUUM）。** commit `59409e9fe` 已推 `origin/main`。
+> **hub:views**：`pkg/hub/views.go`（455 行）——ViewSpec/ViewStore（`<WaveDataDir>/hub-views.json`）；**先审后挂三重锁**：① SubmitView 载荷无 status 字段（新建恒 pending、重提交逐字保留人审结论）② ViewsAdapter.Apply 对 confirm 永拒（"must be reviewed from the desktop UI"）③ HubViewReviewCommand `requireInApp` 且不注册 agentscope（transport 默认拒外部 token）；bounds 24 列/200 行/512 rune；CLI `wsh hub view submit/list`（Data scope）；前端「📊 数据视图」标签仅渲染 approved（表格+agent 徽标），审批走既有牌桌。
+> **晨报 Hero**：`pkg/hero/morningbrief.go`——`morning-brief-pulse` 内置模板（Charter 四节 + 三数据源命令 + 06:50 daily headless 任务绑定），InstallCommand 预览→安装幂等；单仓+hub 最小集起步，跨仓 loop morning 聚合由 hero fire 期自行跑（跨仓扫描留扩展）。
+> **Bot 重置蒸馏**（档 3 顺带完成）：`thread.ResetDistillSummary` 纯函数 + herobot reset 时对旧记忆生成蒸馏快照（失败不阻断 reset）。
+> **验证（主链路亲测）**：`go test ./pkg/hub/... ./pkg/hero/... ./pkg/wshrpc/wshserver/... ./pkg/agentscope/... ./cmd/wsh/cmd/` 全绿（0.665s / 6.945s / 21.511s / 0.263s / 6.253s）+ vet **0**；vitest hub 面 **3 文件 13 用例全过**（worker 全量 21 文件/249）；i18n **0/0**；`go build ./pkg/...` 与 `-tags wshremote` 均 exit 0；detect-changes 30 files/47 symbols/low。新增 Go **22** 测试函数 + 前端 5 用例。
+> **诚实边界/下轮线索**：① 06:50 实跑链路未真机验证（深夜不起实例；白天用 `wsh scheduledtask run hero-morning-brief-pulse` 补一发，G7 留 nita）；② 跨仓聚合留 Charter 扩展；③ hub:views 用 JSON 存储（要进 sqlite 另开迁移包）；④ impact 查询 hub.ActionsFor/HubActCommand 未命中索引（文本检索交叉确认调用面）；⑤ 白名单补签：`pkg/agentscope/scope{,_test}.go`（agent 面 RPC 强制同 commit 注册点，hubviewreview 刻意不注册）。
 
 ## 2026-12-26（凌晨）：多 Agent Pack P6a 落地（AskUser 权限请求双向同步至 CommonText 审批牌桌）
 

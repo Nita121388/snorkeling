@@ -917,3 +917,12 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **诚实边界**：GUI AskUser 卡片渲染面不存在（只做牌桌侧）；headless 断连订阅归 headless-foundation；TTL 固定 30min。
 - **commit**：`8a2557fba` 已推 `origin/main`。
 - **下轮线索**：① P6 剩余：晨报 Hero + hub:views；② 文件打开统一（INBOX L50）/Block 原地并组（L52）/FTS5 trigram+VACUUM；③ 并发会话落了 loop N69/N70/N71 三包台账（非本链路）；④ echo-acp / 牌桌真机验收留 nita。
+
+## 第 75 轮 · 2026-12-26（早）
+
+- **选中项**：Pack P6b（`design/plans/agent-plugins-hooks-multichat-2026-12-21.md` §5 P6 第 2+3 项）——hub:views 先审后挂数据视图 + 06:50 晨报 Hero 模板 + Bot 重置记忆蒸馏。执行模式：async worker（一切顺利）→ 主链路复核 → 提交推送。
+- **改动文件**：新建 `pkg/hub/views.go`(455)+test(359)、`pkg/hero/morningbrief.go`+test、`wshserver/{hub_views,morningbrief}_test.go`、`hub-views-render.dom.test.tsx`(243)；修改 `pkg/hub/types.go`、`pkg/hero/thread{,_test}.go`（ResetDistillSummary）、`wshrpctypes.go`(+65)、`wshserver/{hub,herobot}{,_test}.go`、`wshcmd-hub{,_test}.go`+`wshcmd-hero.go`、`agentscope/scope{,_test}.go`（补签：agent 面 RPC 强制注册点）、前端 `hub-model.ts`/`hub-views.tsx`、i18n +9 键、机械重出 3 文件。
+- **验证数字（主链路亲测）**：go test hub 0.665s / hero 6.945s / wshserver 21.511s / agentscope 0.263s / cmd 6.253s 全绿 + vet 0；vitest hub 面 3 文件 13 用例（worker 全量 21 文件/249 用例）；i18n 0/0；pkg+wshremote build 0；detect-changes 30 files/47 symbols/low。新增 Go 22 测试 + 前端 5 用例。
+- **诚实边界**：06:50 实跑留白天 scheduledtask run 补测；跨仓聚合留扩展；hub:views JSON 存储。
+- **commit**：`59409e9fe` 已推 `origin/main`。
+- **下轮线索**：① P6 收口杂项（文件打开统一/Block 并组/FTS5+VACUUM）；② `wsh scheduledtask run hero-morning-brief-pulse` 白天实测；③ hub:views 真机验收留 nita（G7）。
