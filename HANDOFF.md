@@ -1,4 +1,14 @@
-# HANDOFF — 接手必读（2026-12-26 早更新）
+# HANDOFF — 接手必读（2026-12-26 晨更新）
+
+## 2026-12-26（晨）：多 Agent Pack P6c 落地（FTS5 trigram 预筛选 + 设置页一键 VACUUM）——**计划书 P1–P6 全部落地**
+
+> **commit `e672abe4c` 已推 `origin/main`。** 计划书 `design/plans/agent-plugins-hooks-multichat-2026-12-21.md` 六包（P1/P2/P2.5/P3/P4/P5/P6a/P6b/P6c）至此全部完成；P6 标注的「文件打开统一 INBOX L50 / Block 并组 L52」是分配给 task-dispatcher 的独立 INBOX 项，不属本链路。
+> **FTS5 预筛选**：`pkg/aisessions/fts5_index.go`（+373）——外部内容虚表 + trigram，schema 5→6 幂等迁移（探测→建表→分批可中断回填带 rowid 水位）；Search 先 MATCH 取候选、再走既有 Go `ToLower+Contains` 精确二次校验（FTS5 假阴由 Go 兜底，<3 字符 needle 回退全扫）；写删链同事务同步。
+> **驱动关键事实（留 nita 拍板）**：`.tools/go` 的 mattn/go-sqlite3 **默认构建不带 FTS5**——生产二进制按运行时探测降级走旧全扫（零功能回归、零性能变化）；`-tags sqlite_fts5` 构建下全链生效（无命中查询 61-100ms→**1.0-1.2ms**、扫描 2400 行→0、分配 ~48MB→0.10MB）。**启用需 build tag 决策：build 系统加 tag，或换默认带 FTS5 的驱动（modernc）**。
+> **设置页 VACUUM**：`AISessionsVacuumCommand`（Destructive+Confirm，busy 快速 E_BUSY 1.15s）+ `SessionIndexStatsCommand`（Observe）+ datadirsettings「维护」行（库大小/freelist/立即整理→二次确认→前后大小）；实测 3506176→1982464B（**-44%**，freelist 446→0）。
+> **验证（主链路亲测）**：`go test ./pkg/aisessions/` 默认 **ok 44.295s**、`-tags sqlite_fts5` **ok 54.050s**；vet **0**；vitest waveconfig **13 文件/111 全过**；真实 3.7GB 库 size+mtime 改前后**零触碰对拍**；20 形态 DeepEqual parity + 2000 轮随机 rune 模糊**零假阴**；detect-changes 27 files/90 symbols/low。
+> **白名单补签**：`agentscope/scope{,_test}.go`（sessionindexstats=Observe / sessionindexvacuum=Destructive）、`wshserver/session_commands.go`（两 handler 宿主）。
+> **下轮线索**：① FTS5 启用 build tag 决策（nita）；② 发版 0.0.160（未发布提交已积 10 个 feature 包）；③ P6c 真机验收：设置→数据位置→维护行 VACUUM；④ 晨报实跑 `wsh scheduledtask run hero-morning-brief-pulse`。
 
 ## 2026-12-26（早）：多 Agent Pack P6b 落地（hub:views 先审后挂数据视图 + 06:50 晨报 Hero 模板 + Bot 重置记忆蒸馏）
 

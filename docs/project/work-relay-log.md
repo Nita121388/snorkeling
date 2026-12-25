@@ -926,3 +926,13 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **诚实边界**：06:50 实跑留白天 scheduledtask run 补测；跨仓聚合留扩展；hub:views JSON 存储。
 - **commit**：`59409e9fe` 已推 `origin/main`。
 - **下轮线索**：① P6 收口杂项（文件打开统一/Block 并组/FTS5+VACUUM）；② `wsh scheduledtask run hero-morning-brief-pulse` 白天实测；③ hub:views 真机验收留 nita（G7）。
+
+## 第 76 轮 · 2026-12-26（晨）
+
+- **选中项**：Pack P6c（计划书 §5 P6 工程体验收口项）——FTS5 trigram 预筛选 + 设置页一键 VACUUM。执行模式：async worker（一次网关连接超时，复活后完成）→ 主链路复核 → 提交推送。
+- **改动文件**：新建 `pkg/aisessions/fts5_index.go`(373)、`p6c_fts5_test.go`(637)、`wshserver/session_index_commands_test.go`(136)；修改 `sqlite_index.go`、`wshrpctypes.go`、`wshserver/session_commands.go`、`agentscope/scope{,_test}.go`、`datadirsettings{,.test.tsx}`、i18n、机械重出 3 文件。
+- **验证数字（主链路亲测）**：`go test ./pkg/aisessions/` 默认 ok **44.295s** / `-tags sqlite_fts5` ok **54.050s**；vet 0；vitest waveconfig 13 文件/111；真实 3.7GB 库零触碰对拍；20 形态 parity + 2000 轮模糊零假阴；VACUUM 实测 -44%；detect-changes 27 files/90 symbols/low。
+- **关键决策点（留 nita）**：mattn/go-sqlite3 默认构建无 FTS5——生产降级旧全扫（零回归），启用需 build tag 或换 modernc 驱动。
+- **commit**：`e672abe4c` 已推 `origin/main`。
+- **里程碑**：**计划书六包 P1–P6 全部落地**（本轮次链累计第 69–76 轮共 8 轮：P2/P3/P4/P5/P5前端/P6a/P6b/P6c）。
+- **下轮线索**：① FTS5 build tag 决策；② 发版 0.0.160 拍板；③ G7 真机验收清单（见值勤汇报）；④ P6 两 INBOX 项属 task-dispatcher。
