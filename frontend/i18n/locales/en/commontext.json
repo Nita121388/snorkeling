@@ -44,6 +44,8 @@
     "editTags": "Edit tags",
     "tagsEmpty": "Empty",
     "textToInsert": "Text to insert",
+    "detailModeEdit": "Edit",
+    "detailModePreview": "Preview",
     "tagSearchPlaceholder": "Search or create tags",
     "copyThis": "Copy this text",
     "copy": "Copy",

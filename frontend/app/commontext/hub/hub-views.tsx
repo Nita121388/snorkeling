@@ -5,6 +5,7 @@
 // Note/Journal projection, Hero Studio, and Federated Sources inspector.
 
 import { i18n } from "@/i18n/config";
+import { MarkdownReadonly } from "@/app/element/markdown-readonly";
 import { fireAndForget } from "@/util/util";
 import clsx from "clsx";
 import * as React from "react";
@@ -678,9 +679,12 @@ export function HubWorkspace({
                                 </div>
 
                                 {(selectedRec.body || selectedRec.summary) && (
-                                    <pre className="whitespace-pre-wrap break-words rounded border border-border bg-surface p-2.5 font-mono text-[11px] leading-relaxed text-primary">
-                                        {selectedRec.body || selectedRec.summary}
-                                    </pre>
+                                    <MarkdownReadonly
+                                        text={selectedRec.body || selectedRec.summary}
+                                        compact
+                                        testId="hub-detail-markdown"
+                                        className="rounded border border-border bg-surface p-2.5 text-[11px] leading-relaxed text-primary"
+                                    />
                                 )}
 
                                 <div className="flex flex-wrap items-center gap-2">

@@ -8,6 +8,8 @@
 import { RpcApi } from "@/app/store/wshclientapi";
 import { waveEventSubscribeSingle } from "@/app/store/wps";
 import { TabRpcClient } from "@/app/store/wshrpcutil";
+import { MarkdownReadonly } from "@/app/element/markdown-readonly";
+import { WaveStreamdown } from "@/app/element/streamdown";
 import { i18n } from "@/i18n/config";
 import { fireAndForget } from "@/util/util";
 import clsx from "clsx";
@@ -414,7 +416,11 @@ export function HeroBotChatPanel({
                                     {!isUser && heroEmoji && (
                                         <span className="mr-1.5 text-[11px]">{heroEmoji}</span>
                                     )}
-                                    {turn.text}
+                                    {isUser ? (
+                                        turn.text
+                                    ) : (
+                                        <MarkdownReadonly text={turn.text} compact testId="hero-bot-turn-markdown" />
+                                    )}
                                 </div>
                             );
                         })}
@@ -427,9 +433,9 @@ export function HeroBotChatPanel({
                             </div>
                         ))}
                         {liveStreamText !== "" && (
-                            <div className="max-w-[88%] self-start whitespace-pre-wrap break-words rounded-md border border-accent/40 bg-surface-soft px-2.5 py-1.5 text-[12px] leading-relaxed text-primary">
+                            <div className="max-w-[88%] self-start rounded-md border border-accent/40 bg-surface-soft px-2.5 py-1.5 text-[12px] leading-relaxed text-primary">
                                 {heroEmoji && <span className="mr-1.5 text-[11px]">{heroEmoji}</span>}
-                                {liveStreamText}
+                                <WaveStreamdown text={liveStreamText} parseIncompleteMarkdown className="min-w-0" />
                             </div>
                         )}
                     </>

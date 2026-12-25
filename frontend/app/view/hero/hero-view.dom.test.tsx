@@ -144,6 +144,36 @@ describe("HeroView", () => {
         expect(container.textContent).toContain(i18n.t("hero:detail.confirm"));
     });
 
+    it("renders the charter body as real markdown elements (h1/ul) in the detail pane", () => {
+        const { model, store } = makeModel({
+            root: "/home/me/.snorkeling/heroes",
+            heroes: [makeEntry()],
+        });
+        render(model, store);
+        const md = container.querySelector('[data-testid="hero-charter-markdown"]');
+        expect(md).not.toBeNull();
+        expect(md!.querySelector("h1")).not.toBeNull();
+        expect(md!.querySelector("h1")!.textContent).toContain("职责书");
+        expect(md!.querySelector("ul")).not.toBeNull();
+        expect(md!.querySelector("li")!.textContent).toContain("管备份");
+    });
+
+    it("strips leading YAML frontmatter from the charter before rendering", () => {
+        const { model, store } = makeModel({
+            root: "/home/me/.snorkeling/heroes",
+            heroes: [
+                makeEntry({
+                    charter: "---\nid: charter-meta\n---\n# 守则\n\n- 第一条\n",
+                }),
+            ],
+        });
+        render(model, store);
+        const md = container.querySelector('[data-testid="hero-charter-markdown"]');
+        expect(md).not.toBeNull();
+        expect(md!.querySelector("h1")!.textContent).toContain("守则");
+        expect(md!.textContent).not.toContain("charter-meta");
+    });
+
     it("switches the detail pane when another row is selected", () => {
         const { model, store } = makeModel({
             root: "/home/me/.snorkeling/heroes",

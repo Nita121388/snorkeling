@@ -22,6 +22,7 @@ import type { WaveEnv, WaveEnvSubset } from "@/app/waveenv/waveenv";
 import { buildHeroLaunchBlockDef } from "@/app/workspace/hero-launch";
 import { i18n } from "@/i18n/config";
 import { localeTextAtom } from "@/i18n/i18nmodel";
+import { MarkdownReadonly } from "@/app/element/markdown-readonly";
 import { HeroBotChatPanel, type HeroBotSessionInfo } from "./hero-bot-chat";
 import { copyText } from "@/util/clipboard";
 import { displayPath, fireAndForget, isBlank } from "@/util/util";
@@ -392,9 +393,13 @@ function HeroDetail({
                     {charter === "" ? (
                         <div className="text-[11px] text-secondary">{emptyCharterText()}</div>
                     ) : (
-                        <pre className="whitespace-pre-wrap break-words rounded border border-border bg-surface px-3 py-2 font-mono text-[11px] leading-relaxed text-primary">
-                            {charter}
-                        </pre>
+                        <MarkdownReadonly
+                            text={charter}
+                            stripFrontmatter
+                            compact
+                            testId="hero-charter-markdown"
+                            className="rounded border border-border bg-surface px-3 py-2 text-[12px]"
+                        />
                     )}
                 </section>
             </div>

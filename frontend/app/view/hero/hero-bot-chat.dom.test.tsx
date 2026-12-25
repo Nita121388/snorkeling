@@ -9,6 +9,12 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { HeroBotChatPanel, type HeroBotClient, type HeroBotSessionInfo } from "./hero-bot-chat";
 
+// WaveStreamdown 依赖 app theme store，jsdom 下未初始化会抛 undefined（同
+// session-message.dom.test 先例）；用纯文本替身，流式 markdown 行为由其自身链路覆盖。
+vi.mock("@/app/element/streamdown", () => ({
+    WaveStreamdown: ({ text }: { text: string }) => <span data-testid="hero-bot-live-stream">{text}</span>,
+}));
+
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 let container: HTMLDivElement;
@@ -154,5 +160,41 @@ describe("HeroBotChatPanel", () => {
         });
         expect(resetMock).toHaveBeenCalledWith("nita");
         expect(container.textContent).toContain(i18n.t("hero:bot.empty"));
+    });
+
+    it("renders assistant turns as markdown but keeps user turns as raw text", async () => {
+        const assistantText = "# Status\n\n- ok\n\n```ts\nconst ok = true;\n```";
+        const userText = "# raw user text";
+        const client: HeroBotClient = {
+            get: vi.fn(async () => ({
+                heroId: "nita",
+                turns: [
+                    { role: "user", text: userText, timestamp: 100 },
+                    { role: "assistant", text: assistantText, timestamp: 200 },
+                ],
+            })),
+            send: vi.fn(),
+            abortRun: vi.fn(),
+            reset: vi.fn(),
+        };
+
+        await act(async () => {
+            root.render(<HeroBotChatPanel heroId="nita" heroName="Nita" client={client} />);
+            await flush();
+        });
+
+        // assistant 气泡：真实 markdown 标签（h1 / ul / code）
+        const md = container.querySelector('[data-testid="hero-bot-turn-markdown"]');
+        expect(md).not.toBeNull();
+        expect(md!.querySelector("h1")?.textContent).toBe("Status");
+        expect(md!.querySelector("ul li")).not.toBeNull();
+        expect(md!.querySelector("code")?.textContent).toContain("const ok = true;");
+
+        // user 气泡：按原文显示，不产生 markdown 元素
+        expect(container.textContent).toContain(userText);
+        const userBubble = Array.from(container.querySelectorAll("div")).find(
+            (d) => d.textContent === userText && d.children.length === 0
+        );
+        expect(userBubble).toBeDefined();
     });
 });

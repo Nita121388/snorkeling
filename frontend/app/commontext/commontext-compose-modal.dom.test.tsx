@@ -1013,3 +1013,47 @@ describe("CommonTextComposeModal — 打开自动聚焦不偷焦点 (12-16)", ()
         expect(document.activeElement).toBe(searchInput());
     });
 });
+
+// ── Pack MD-1：详情正文「预览 / 编辑」切换────────────────────────────────────
+// 弹窗详情默认编辑态（textarea 点选即编辑，既有测试零退化）。右上角轻量切换按钮
+// 可切到只读 Markdown 预览；切回编辑必须找回 textarea 且内容一字不丢。
+describe("CommonTextComposeModal — detail preview/edit toggle (MD-1)", () => {
+    const detailTextarea = () =>
+        document.querySelector(
+            ".commontext-compose-modal textarea:not([data-commontext-composer])"
+        ) as HTMLTextAreaElement | null;
+
+    const previewBtn = () => document.querySelector('[data-testid="commontext-detail-mode-preview"]');
+    const editBtn = () => document.querySelector('[data-testid="commontext-detail-mode-edit"]');
+
+    it("defaults to edit mode, previews markdown and restores the textarea intact", async () => {
+        await openModal();
+        await click(document.querySelector('[data-commontext-title="Alpha standup"]'));
+
+        // 默认编辑态：textarea 直接在，可直接输入
+        const ta = detailTextarea();
+        expect(ta).not.toBeNull();
+
+        const markdown = "# Refund policy\n\n- no refunds after 30 days\n\n```ts\nconst days = 30;\n```";
+        await act(async () => {
+            const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!;
+            setter.call(ta, markdown);
+            ta.dispatchEvent(new Event("input", { bubbles: true }));
+        });
+
+        // 切到预览：textarea 让位给只读 Markdown，渲染真实 h1 / li / code
+        await click(previewBtn());
+        expect(detailTextarea()).toBeNull();
+        const preview = document.querySelector('[data-testid="commontext-detail-markdown-preview"]');
+        expect(preview).not.toBeNull();
+        expect(preview!.querySelector("h1")!.textContent).toBe("Refund policy");
+        expect(preview!.querySelector("ul li")!.textContent).toContain("no refunds");
+        expect(preview!.querySelector("pre code")!.textContent).toContain("const days = 30;");
+
+        // 切回编辑：textarea 回来，内容一字不丢
+        await click(editBtn());
+        const restored = detailTextarea();
+        expect(restored).not.toBeNull();
+        expect(restored!.value).toBe(markdown);
+    });
+});

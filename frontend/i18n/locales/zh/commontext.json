@@ -44,6 +44,8 @@
     "editTags": "编辑标签",
     "tagsEmpty": "空",
     "textToInsert": "要插入的文本",
+    "detailModeEdit": "编辑",
+    "detailModePreview": "预览",
     "tagSearchPlaceholder": "搜索或新建标签",
     "copyThis": "复制这条文本",
     "copy": "复制",
