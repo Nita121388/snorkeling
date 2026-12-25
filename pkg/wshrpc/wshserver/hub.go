@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"github.com/wavetermdev/waveterm/pkg/commontextstore"
@@ -29,6 +30,12 @@ var (
 	// hubLoopRunnerFn is the loop engine CLI runner seam; production spawns
 	// node, tests swap in an offline fake to assert exact argv.
 	hubLoopRunnerFn = func(loopBin string) hub.LoopRunner { return hub.NewExecLoopRunner(loopBin) }
+	// hubViewsConfigFn is the settings read seam for HubViewsCommand;
+	// production reads the config watcher singleton, tests swap in a fixture
+	// so the RPC surface stays testable offline.
+	hubViewsConfigFn = func() []wconfig.HubViewConfigType {
+		return wconfig.GetWatcher().GetFullConfig().Settings.HubViews
+	}
 )
 
 func hubManager() (*hub.Manager, error) {
@@ -128,6 +135,46 @@ func applyApprovedMountToConfig(_ context.Context, m hub.MountSourceSpec) error 
 	})
 }
 
+// applyApprovedViewToConfig is the onApproveView hook for view_mount proposals:
+// upserts the approved view into settings hub:views by id.
+func applyApprovedViewToConfig(_ context.Context, v hub.MountViewSpec) error {
+	cfg := wconfig.GetWatcher().GetFullConfig()
+	existing := cfg.Settings.HubViews
+	next := make([]wconfig.HubViewConfigType, 0, len(existing)+1)
+	var filter map[string]string
+	if len(v.Filter) > 0 {
+		filter = make(map[string]string, len(v.Filter))
+		for k, val := range v.Filter {
+			filter[k] = val
+		}
+	}
+	entry := wconfig.HubViewConfigType{
+		ID:      v.ID,
+		Title:   v.Title,
+		Icon:    v.Icon,
+		Layout:  v.Layout,
+		Project: v.Project,
+		Filter:  filter,
+		Order:   v.Order,
+		Pinned:  v.Pinned,
+	}
+	replaced := false
+	for _, s := range existing {
+		if s.ID == v.ID {
+			next = append(next, entry)
+			replaced = true
+		} else {
+			next = append(next, s)
+		}
+	}
+	if !replaced {
+		next = append(next, entry)
+	}
+	return wconfig.SetBaseConfigValue(waveobj.MetaMapType{
+		wconfig.ConfigKey_HubViews: next,
+	})
+}
+
 func buildDefaultHubManager() (*hub.Manager, error) {
 	cfg := wconfig.GetWatcher().GetFullConfig()
 	return buildHubManagerWithAudit(cfg, hub.DefaultAuditPath())
@@ -139,7 +186,7 @@ func buildDefaultHubManager() (*hub.Manager, error) {
 func buildHubManagerWithAudit(cfg wconfig.FullConfigType, auditPath string) (*hub.Manager, error) {
 	adapters := []hub.SourceAdapter{
 		hub.NewCommonTextBridge(&commonTextStoreBridge{}),
-		hub.NewProposalAdapter(hubProposalStoreFn(), applyApprovedMountToConfig),
+		hub.NewProposalAdapter(hubProposalStoreFn(), applyApprovedMountToConfig).WithViewApprover(applyApprovedViewToConfig),
 	}
 	if heroRoot := resolveHubHeroRoot(cfg.Settings); heroRoot != "" {
 		adapters = append(adapters, hub.NewHeroMemoryAdapter(heroRoot))
@@ -431,6 +478,90 @@ func (ws *WshServer) HubProposeMountCommand(_ context.Context, data wshrpc.HubPr
 		Status:    prop.Status,
 		Risk:      hub.RiskMedium,
 		SourceURI: prop.Mount.Path,
+		Rev:       prop.Rev,
+		Summary:   prop.Reason,
+		UpdatedAt: prop.UpdatedAt,
+	}
+	rec.Actions = hub.ActionsFor(rec)
+	out := hubRecordToRPC(rec)
+	return &out, nil
+}
+
+// hubViewConfigToRPC converts a settings-configured view to the flat DTO.
+func hubViewConfigToRPC(v wconfig.HubViewConfigType) wshrpc.HubViewSpec {
+	var filter map[string]string
+	if len(v.Filter) > 0 {
+		filter = make(map[string]string, len(v.Filter))
+		for k, val := range v.Filter {
+			filter[k] = val
+		}
+	}
+	return wshrpc.HubViewSpec{
+		Id:      v.ID,
+		Title:   v.Title,
+		Icon:    v.Icon,
+		Layout:  v.Layout,
+		Project: v.Project,
+		Filter:  filter,
+		Order:   v.Order,
+		Pinned:  v.Pinned,
+	}
+}
+
+func (ws *WshServer) HubViewsCommand(_ context.Context) ([]wshrpc.HubViewSpec, error) {
+	views := hubViewsConfigFn()
+	out := make([]wshrpc.HubViewSpec, 0, len(views))
+	for _, v := range views {
+		out = append(out, hubViewConfigToRPC(v))
+	}
+	// Deterministic order: by declared order first, then id.
+	sort.SliceStable(out, func(i, j int) bool {
+		if out[i].Order != out[j].Order {
+			return out[i].Order < out[j].Order
+		}
+		return out[i].Id < out[j].Id
+	})
+	return out, nil
+}
+
+func (ws *WshServer) HubProposeViewCommand(_ context.Context, data wshrpc.HubProposeViewRequest) (*wshrpc.HubRecord, error) {
+	id := strings.TrimSpace(data.Id)
+	title := strings.TrimSpace(data.Title)
+	layout := strings.TrimSpace(data.Layout)
+	if id == "" || title == "" || layout == "" {
+		return nil, fmt.Errorf("E_USAGE: id, title and layout are required")
+	}
+	store := hubProposalStoreFn()
+	var filter map[string]string
+	if len(data.Filter) > 0 {
+		filter = make(map[string]string, len(data.Filter))
+		for k, val := range data.Filter {
+			filter[strings.TrimSpace(k)] = strings.TrimSpace(val)
+		}
+	}
+	prop, err := store.ProposeView(hub.MountViewSpec{
+		ID:      id,
+		Title:   title,
+		Icon:    strings.TrimSpace(data.Icon),
+		Layout:  layout,
+		Project: strings.TrimSpace(data.Project),
+		Filter:  filter,
+		Order:   data.Order,
+		Pinned:  data.Pinned,
+	}, data.Actor, data.HeroId, data.Reason)
+	if err != nil {
+		return nil, err
+	}
+	rec := hub.Record{
+		ID:        prop.ID,
+		Title:     fmt.Sprintf("挂载数据视图：%s (%s)", prop.View.Title, prop.View.Layout),
+		Type:      hub.TypeViewMount,
+		SourceID:  hub.ProposalSourceID,
+		Project:   prop.View.Project,
+		HeroID:    prop.HeroID,
+		Status:    prop.Status,
+		Risk:      hub.RiskLow,
+		SourceURI: fmt.Sprintf("%s#view:%s", filepath.ToSlash(store.Path()), prop.View.ID),
 		Rev:       prop.Rev,
 		Summary:   prop.Reason,
 		UpdatedAt: prop.UpdatedAt,

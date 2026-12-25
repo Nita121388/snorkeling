@@ -87,3 +87,88 @@ func TestHubApplyDryRunDefaultAndFlagMapping(t *testing.T) {
 		t.Fatal("expected --dry-run to override --yes and force Confirm=false")
 	}
 }
+
+func TestHubViewCmdRegistered(t *testing.T) {
+	wantSubs := []string{"views", "propose-view"}
+	hubFound := false
+	for _, sub := range rootCmd.Commands() {
+		if sub.Name() != "hub" {
+			continue
+		}
+		hubFound = true
+		got := map[string]bool{}
+		for _, s := range sub.Commands() {
+			got[s.Name()] = true
+		}
+		for _, w := range wantSubs {
+			if !got[w] {
+				t.Fatalf("hub command missing subcommand %q", w)
+			}
+		}
+	}
+	if !hubFound {
+		t.Fatal("rootCmd is missing subcommand \"hub\"")
+	}
+}
+
+func TestHubProposeViewFlagMapping(t *testing.T) {
+	restore := func() {
+		hubViewID = ""
+		hubViewTitle = ""
+		hubViewIcon = ""
+		hubViewLayout = ""
+		hubViewProject = ""
+		hubViewFilter = nil
+		hubViewOrder = 0
+		hubViewPinned = false
+		hubViewReason = ""
+		hubHero = ""
+		hubActor = ""
+	}
+	restore()
+	defer restore()
+
+	// Required flags must be validated.
+	if _, err := buildHubProposeViewRequest(); err == nil {
+		t.Fatal("expected error when --id/--title/--layout are missing")
+	}
+	hubViewID = "only-id"
+	hubViewTitle = "Only Title"
+	if _, err := buildHubProposeViewRequest(); err == nil {
+		t.Fatal("expected error when --layout is missing")
+	}
+
+	hubViewID = "ade-cockpit "
+	hubViewTitle = " ADE Cockpit "
+	hubViewLayout = " cockpit "
+	hubViewIcon = " gauge "
+	hubViewProject = " snorkeling "
+	hubViewFilter = []string{"type=gate", " status = pending "}
+	hubViewOrder = 3
+	hubViewPinned = true
+	hubViewReason = " at-a-glance engineering state "
+	hubHero = " nita "
+	hubActor = " pi "
+	req, err := buildHubProposeViewRequest()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if req.Id != "ade-cockpit" || req.Title != "ADE Cockpit" || req.Layout != "cockpit" {
+		t.Fatalf("unexpected trimmed mapping: %+v", req)
+	}
+	if req.Icon != "gauge" || req.Project != "snorkeling" || req.Order != 3 || !req.Pinned {
+		t.Fatalf("unexpected optional fields: %+v", req)
+	}
+	if req.Filter["type"] != "gate" || req.Filter["status"] != "pending" || len(req.Filter) != 2 {
+		t.Fatalf("unexpected filter mapping: %+v", req.Filter)
+	}
+	if req.Reason != "at-a-glance engineering state" || req.Actor != "pi" || req.HeroId != "nita" {
+		t.Fatalf("unexpected actor/reason mapping: %+v", req)
+	}
+
+	// Malformed filter flags are rejected.
+	hubViewFilter = []string{"type=gate", "noequals"}
+	if _, err := buildHubProposeViewRequest(); err == nil {
+		t.Fatal("expected error for malformed --filter entry")
+	}
+}

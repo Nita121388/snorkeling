@@ -76,6 +76,7 @@ func surfaceCommands() map[string]string {
 		"scheduledtasklist":           Observe,
 		"hubsources":                  Observe,
 		"hublist":                     Observe,
+		"hubviews":                    Observe,
 		"herochatget":                 Observe,
 		"agentrunwait":                Observe,
 		"getmeta":                     Observe,
@@ -105,6 +106,7 @@ func surfaceCommands() map[string]string {
 		"scheduledtaskcreate":    Data,
 		"hubact":                 Data,
 		"hubproposemount":        Data,
+		"hubproposeview":         Data,
 		"herochatreset":          Data,
 
 		// launch: start a process the user has to see

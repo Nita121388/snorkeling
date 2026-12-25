@@ -204,6 +204,10 @@ type WshRpcInterface interface {
 	HubListCommand(ctx context.Context, data HubListRequest) ([]HubRecord, error)
 	HubActCommand(ctx context.Context, data HubApplyRequest) (*HubApplyResult, error)
 	HubProposeMountCommand(ctx context.Context, data HubProposeMountRequest) (*HubRecord, error)
+	// Declarative Hub views (settings hub:views): reading is observe; a view
+	// mount only enters the pending approval queue, never writes settings.
+	HubViewsCommand(ctx context.Context) ([]HubViewSpec, error)
+	HubProposeViewCommand(ctx context.Context, data HubProposeViewRequest) (*HubRecord, error)
 	// Hero Bot headless conversation thread (Phase 2 dual-mode: Bot + TUI).
 	HeroChatGetCommand(ctx context.Context, data HeroChatGetRequest) (*HeroChatState, error)
 	HeroChatSendCommand(ctx context.Context, data HeroChatSendRequest) (*HeroChatState, error)
@@ -3417,6 +3421,35 @@ type HubProposeMountRequest struct {
 	Reason  string `json:"reason,omitempty"`
 	Actor   string `json:"actor,omitempty"`
 	HeroId  string `json:"heroId,omitempty"`
+}
+
+// HubViewSpec is the flat RPC DTO for a configured declarative Hub view
+// (mirrors wconfig.HubViewConfigType in settings hub:views).
+type HubViewSpec struct {
+	Id      string            `json:"id"`
+	Title   string            `json:"title"`
+	Icon    string            `json:"icon,omitempty"`
+	Layout  string            `json:"layout"` // cockpit | capmap | deck | approval | table | inbox
+	Project string            `json:"project,omitempty"`
+	Filter  map[string]string `json:"filter,omitempty"`
+	Order   int               `json:"order,omitempty"`
+	Pinned  bool              `json:"pinned,omitempty"`
+}
+
+// HubProposeViewRequest queues a view_mount proposal for human approval; it
+// never writes settings hub:views directly.
+type HubProposeViewRequest struct {
+	Id      string            `json:"id"`
+	Title   string            `json:"title"`
+	Icon    string            `json:"icon,omitempty"`
+	Layout  string            `json:"layout"`
+	Project string            `json:"project,omitempty"`
+	Filter  map[string]string `json:"filter,omitempty"`
+	Order   int               `json:"order,omitempty"`
+	Pinned  bool              `json:"pinned,omitempty"`
+	Reason  string            `json:"reason,omitempty"`
+	Actor   string            `json:"actor,omitempty"`
+	HeroId  string            `json:"heroId,omitempty"`
 }
 
 // ---------------------------------------------------------------------------

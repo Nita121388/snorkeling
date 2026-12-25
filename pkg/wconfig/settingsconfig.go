@@ -394,6 +394,7 @@ type SettingsType struct {
 	// Federated Hub external Markdown sources (design/plans/hero-bot-federated-hub-2026-12-20.md).
 	HubClear   bool                  `json:"hub:*,omitempty"`
 	HubSources []HubSourceConfigType `json:"hub:sources,omitempty"`
+	HubViews   []HubViewConfigType   `json:"hub:views,omitempty"`
 
 	AgentClear          bool                              `json:"agent:*,omitempty"`
 	AgentDefaultProfile string                            `json:"agent:defaultprofile,omitempty"`
@@ -792,6 +793,20 @@ type HubSourceConfigType struct {
 	DefaultHero string `json:"defaultHero,omitempty"`
 	LoopBin     string `json:"loopBin,omitempty"`
 	Disabled    bool   `json:"disabled,omitempty"`
+}
+
+// HubViewConfigType declares a data-driven view tab rendered inside the Hub.
+// Views are declared in settings under "hub:views" and mounted only after a
+// human approves the corresponding view_mount proposal.
+type HubViewConfigType struct {
+	ID      string            `json:"id"`
+	Title   string            `json:"title"`
+	Icon    string            `json:"icon,omitempty"`
+	Layout  string            `json:"layout" jsonschema:"enum=cockpit,enum=capmap,enum=deck,enum=approval,enum=table,enum=inbox"`
+	Project string            `json:"project,omitempty"`
+	Filter  map[string]string `json:"filter,omitempty"`
+	Order   int               `json:"order,omitempty"`
+	Pinned  bool              `json:"pinned,omitempty"`
 }
 
 type TermThemeType struct {

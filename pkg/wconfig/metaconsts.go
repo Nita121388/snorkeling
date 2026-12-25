@@ -53,6 +53,7 @@ const (
 
 	ConfigKey_HubClear                       = "hub:*"
 	ConfigKey_HubSources                     = "hub:sources"
+	ConfigKey_HubViews                       = "hub:views"
 
 	ConfigKey_AgentClear                     = "agent:*"
 	ConfigKey_AgentDefaultProfile            = "agent:defaultprofile"

@@ -894,10 +894,22 @@ export class RpcApiType {
         return client.wshRpcCall("hubproposemount", data, opts);
     }
 
+    // command "hubproposeview" [call]
+    HubProposeViewCommand(client: WshClient, data: HubProposeViewRequest, opts?: RpcOpts): Promise<HubRecord> {
+        if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "hubproposeview", data, opts);
+        return client.wshRpcCall("hubproposeview", data, opts);
+    }
+
     // command "hubsources" [call]
     HubSourcesCommand(client: WshClient, opts?: RpcOpts): Promise<HubSourceSpec[]> {
         if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "hubsources", null, opts);
         return client.wshRpcCall("hubsources", null, opts);
+    }
+
+    // command "hubviews" [call]
+    HubViewsCommand(client: WshClient, opts?: RpcOpts): Promise<HubViewSpec[]> {
+        if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "hubviews", null, opts);
+        return client.wshRpcCall("hubviews", null, opts);
     }
 
     // command "jobcmdexited" [call]

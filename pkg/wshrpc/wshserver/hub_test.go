@@ -5,6 +5,7 @@ package wshserver
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -350,5 +351,144 @@ func TestHubLoopRepoEndToEnd(t *testing.T) {
 	}
 	if !strings.Contains(string(auditRaw), `"actionKey":"accept_g7"`) {
 		t.Fatalf("audit entry missing accept_g7 action: %s", string(auditRaw))
+	}
+}
+
+// TestHubViewMountRPCFlow pins the view_mount approval contract end-to-end at
+// the RPC layer: proposing never touches settings; a dry-run previews the
+// hub:views diff; only a confirmed approve activates the view.
+func TestHubViewMountRPCFlow(t *testing.T) {
+	tmp := t.TempDir()
+	propStore := hub.NewProposalStore(filepath.Join(tmp, "proposals.json"))
+	origPropFn := hubProposalStoreFn
+	hubProposalStoreFn = func() *hub.ProposalStore { return propStore }
+	t.Cleanup(func() { hubProposalStoreFn = origPropFn })
+
+	var approvedViews []hub.MountViewSpec
+	var configuredViews []wconfig.HubViewConfigType
+	ad := hub.NewProposalAdapter(propStore, func(_ context.Context, _ hub.MountSourceSpec) error {
+		return fmt.Errorf("source mount approver must not fire for a view_mount proposal")
+	}).WithViewApprover(func(_ context.Context, v hub.MountViewSpec) error {
+		approvedViews = append(approvedViews, v)
+		// mirror what applyApprovedViewToConfig does to settings hub:views
+		configuredViews = append(configuredViews, wconfig.HubViewConfigType{
+			ID:      v.ID,
+			Title:   v.Title,
+			Icon:    v.Icon,
+			Layout:  v.Layout,
+			Project: v.Project,
+			Filter:  v.Filter,
+			Order:   v.Order,
+			Pinned:  v.Pinned,
+		})
+		return nil
+	})
+	mgr := hub.NewManager(filepath.Join(tmp, "audit.jsonl"), ad)
+	origFn := hubManagerFn
+	hubManagerFn = func() (*hub.Manager, error) { return mgr, nil }
+	t.Cleanup(func() { hubManagerFn = origFn })
+
+	origViewsFn := hubViewsConfigFn
+	hubViewsConfigFn = func() []wconfig.HubViewConfigType { return configuredViews }
+	t.Cleanup(func() { hubViewsConfigFn = origViewsFn })
+
+	ws := &WshServer{}
+	ctx := context.Background()
+
+	// No views configured yet.
+	views, err := ws.HubViewsCommand(ctx)
+	if err != nil || len(views) != 0 {
+		t.Fatalf("expected no configured views, got %+v err=%v", views, err)
+	}
+
+	// Illegal layout is rejected outright.
+	if _, err := ws.HubProposeViewCommand(ctx, wshrpc.HubProposeViewRequest{
+		Id: "bad-layout", Title: "Bad", Layout: "kanban",
+	}); err == nil {
+		t.Fatal("expected invalid layout to be rejected")
+	}
+
+	// A valid proposal is queued as pending without touching settings.
+	propRec, err := ws.HubProposeViewCommand(ctx, wshrpc.HubProposeViewRequest{
+		Id:      "ade-capmap",
+		Title:   "Capability Map",
+		Icon:    "map",
+		Layout:  "capmap",
+		Project: "snorkeling",
+		Filter:  map[string]string{"type": "gate"},
+		Order:   2,
+		Pinned:  true,
+		Reason:  "Need capability visibility",
+		Actor:   "pi",
+	})
+	if err != nil {
+		t.Fatalf("HubProposeViewCommand failed: %v", err)
+	}
+	if propRec.Type != hub.TypeViewMount || propRec.Status != hub.StatusPending || propRec.Risk != hub.RiskLow {
+		t.Fatalf("unexpected view_mount record: %+v", propRec)
+	}
+	if len(configuredViews) != 0 {
+		t.Fatalf("proposing a view must not write settings hub:views, got %+v", configuredViews)
+	}
+	pendingAfterPropose, err := ws.HubViewsCommand(ctx)
+	if err != nil || len(pendingAfterPropose) != 0 {
+		t.Fatalf("settings hub:views must be unchanged after propose, got %+v err=%v", pendingAfterPropose, err)
+	}
+
+	// The proposal surfaces in the unified pending approval queue.
+	recs, err := ws.HubListCommand(ctx, wshrpc.HubListRequest{PendingOnly: true})
+	if err != nil {
+		t.Fatalf("HubListCommand failed: %v", err)
+	}
+	if len(recs) != 1 || recs[0].Type != hub.TypeViewMount || recs[0].Id != "hub-proposals:view:ade-capmap" {
+		t.Fatalf("expected 1 pending view_mount record, got %+v", recs)
+	}
+
+	// Default dry-run previews the settings diff without approving.
+	dryRes, err := ws.HubActCommand(ctx, wshrpc.HubApplyRequest{
+		RecordId:  recs[0].Id,
+		ActionKey: "approve",
+	})
+	if err != nil {
+		t.Fatalf("dry-run HubActCommand failed: %v", err)
+	}
+	if !dryRes.DryRun || dryRes.Diff == nil || dryRes.Diff.File != "settings.json (hub:views)" {
+		t.Fatalf("expected dry-run hub:views preview, got %+v", dryRes)
+	}
+	if len(approvedViews) != 0 || len(configuredViews) != 0 {
+		t.Fatalf("dry-run must not approve the view, approved=%v configured=%v", approvedViews, configuredViews)
+	}
+
+	// Confirmed approve activates the view and clears the pending queue.
+	applyRes, err := ws.HubActCommand(ctx, wshrpc.HubApplyRequest{
+		RecordId:  recs[0].Id,
+		ActionKey: "approve",
+		Actor:     "tester",
+		Confirm:   true,
+	})
+	if err != nil {
+		t.Fatalf("confirmed HubActCommand failed: %v", err)
+	}
+	if applyRes.DryRun || applyRes.Status != hub.StatusDone {
+		t.Fatalf("unexpected apply result: %+v", applyRes)
+	}
+	if len(approvedViews) != 1 || approvedViews[0].ID != "ade-capmap" || approvedViews[0].Layout != "capmap" {
+		t.Fatalf("onApproveView received wrong spec: %+v", approvedViews)
+	}
+
+	views, err = ws.HubViewsCommand(ctx)
+	if err != nil || len(views) != 1 {
+		t.Fatalf("expected 1 configured view after approval, got %+v err=%v", views, err)
+	}
+	got := views[0]
+	if got.Id != "ade-capmap" || got.Title != "Capability Map" || got.Layout != "capmap" ||
+		got.Project != "snorkeling" || got.Icon != "map" || got.Order != 2 || !got.Pinned ||
+		got.Filter["type"] != "gate" || len(got.Filter) != 1 {
+		t.Fatalf("unexpected view DTO: %+v", got)
+	}
+
+	after, err := ws.HubListCommand(ctx, wshrpc.HubListRequest{PendingOnly: true})
+	if err != nil || len(after) != 0 {
+		t.Fatalf("expected no pending records after approval, got %+v err=%v", after, err)
 	}
 }

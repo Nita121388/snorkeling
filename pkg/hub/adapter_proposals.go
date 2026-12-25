@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -28,14 +29,44 @@ type MountSourceSpec struct {
 	Path    string `json:"path"`
 }
 
+// MountViewSpec mirrors wconfig.HubViewConfigType cleanly inside pkg/hub
+// without creating a package import cycle.
+type MountViewSpec struct {
+	ID      string            `json:"id"`
+	Title   string            `json:"title"`
+	Icon    string            `json:"icon,omitempty"`
+	Layout  string            `json:"layout"`
+	Project string            `json:"project,omitempty"`
+	Filter  map[string]string `json:"filter,omitempty"`
+	Order   int               `json:"order,omitempty"`
+	Pinned  bool              `json:"pinned,omitempty"`
+}
+
+// ValidHubViewLayouts is the closed set of layouts a declarative Hub view may
+// use (mirrors the settings jsonschema enum for hub:views).
+var ValidHubViewLayouts = []string{"cockpit", "capmap", "deck", "approval", "table", "inbox"}
+
+var validViewIDRe = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]*$`)
+
+// IsValidHubViewLayout reports whether layout is in the whitelist.
+func IsValidHubViewLayout(layout string) bool {
+	for _, l := range ValidHubViewLayouts {
+		if l == layout {
+			return true
+		}
+	}
+	return false
+}
+
 // SchemaProposal is an agent-initiated extension proposal (e.g. mounting an
 // external project INBOX file). It enters the approval queue with status=pending
 // and NEVER touches settings.json until approved by a human.
 type SchemaProposal struct {
 	ID        string          `json:"id"`
-	Kind      string          `json:"kind"` // schema_mount
+	Kind      string          `json:"kind"` // schema_mount | view_mount
 	Status    string          `json:"status"`
 	Mount     MountSourceSpec `json:"mount"`
+	View      *MountViewSpec  `json:"view,omitempty"`
 	Reason    string          `json:"reason,omitempty"`
 	Actor     string          `json:"actor,omitempty"`
 	HeroID    string          `json:"heroId,omitempty"`
@@ -174,6 +205,66 @@ func (s *ProposalStore) ProposeMount(spec MountSourceSpec, actor, heroID, reason
 	return prop, nil
 }
 
+// ProposeView queues a pending view_mount proposal for human approval. It
+// validates the view spec but NEVER writes settings.json directly; approval
+// later routes through the ProposalAdapter's onApproveView hook.
+func (s *ProposalStore) ProposeView(spec MountViewSpec, actor, heroID, reason string) (SchemaProposal, error) {
+	spec.ID = strings.TrimSpace(spec.ID)
+	spec.Title = strings.TrimSpace(spec.Title)
+	spec.Layout = strings.TrimSpace(spec.Layout)
+	spec.Project = strings.TrimSpace(spec.Project)
+	if spec.ID == "" || !validViewIDRe.MatchString(spec.ID) {
+		return SchemaProposal{}, fmt.Errorf("%w: view id must match ^[a-zA-Z0-9][a-zA-Z0-9._-]*$", ErrInvalidAction)
+	}
+	if spec.Title == "" {
+		return SchemaProposal{}, fmt.Errorf("%w: view title is required", ErrInvalidAction)
+	}
+	if !IsValidHubViewLayout(spec.Layout) {
+		return SchemaProposal{}, fmt.Errorf("%w: layout %q is not one of %v", ErrInvalidAction, spec.Layout, ValidHubViewLayouts)
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	items, err := s.loadLocked()
+	if err != nil {
+		return SchemaProposal{}, err
+	}
+	now := time.Now().UTC().Format(time.RFC3339)
+	recID := ProposalSourceID + ":view:" + spec.ID
+	for i := range items {
+		if items[i].ID == recID {
+			items[i].View = &spec
+			items[i].Reason = strings.TrimSpace(reason)
+			items[i].Actor = strings.TrimSpace(actor)
+			items[i].HeroID = strings.TrimSpace(heroID)
+			items[i].Status = StatusPending
+			items[i].UpdatedAt = now
+			items[i].Rev++
+			if err := s.saveLocked(items); err != nil {
+				return SchemaProposal{}, err
+			}
+			return items[i], nil
+		}
+	}
+	prop := SchemaProposal{
+		ID:        recID,
+		Kind:      TypeViewMount,
+		Status:    StatusPending,
+		View:      &spec,
+		Reason:    strings.TrimSpace(reason),
+		Actor:     strings.TrimSpace(actor),
+		HeroID:    strings.TrimSpace(heroID),
+		CreatedAt: now,
+		UpdatedAt: now,
+		Rev:       1,
+	}
+	items = append(items, prop)
+	if err := s.saveLocked(items); err != nil {
+		return SchemaProposal{}, err
+	}
+	return prop, nil
+}
+
 // List returns all recorded proposals.
 func (s *ProposalStore) List() ([]SchemaProposal, error) {
 	s.mu.Lock()
@@ -184,15 +275,28 @@ func (s *ProposalStore) List() ([]SchemaProposal, error) {
 // ApproveMountFn activates an approved mount (typically writing wconfig hub:sources).
 type ApproveMountFn func(ctx context.Context, mount MountSourceSpec) error
 
-// ProposalAdapter exposes ProposalStore entries as TypeSchemaMount Hub records.
+// ApproveViewFn activates an approved declarative view (typically writing wconfig hub:views).
+type ApproveViewFn func(ctx context.Context, view MountViewSpec) error
+
+// ProposalAdapter exposes ProposalStore entries as Hub records (schema_mount +
+// view_mount).
 type ProposalAdapter struct {
-	store     *ProposalStore
-	onApprove ApproveMountFn
+	store         *ProposalStore
+	onApprove     ApproveMountFn
+	onApproveView ApproveViewFn
 }
 
 // NewProposalAdapter creates a Hub SourceAdapter over ProposalStore.
 func NewProposalAdapter(store *ProposalStore, onApprove ApproveMountFn) *ProposalAdapter {
 	return &ProposalAdapter{store: store, onApprove: onApprove}
+}
+
+// WithViewApprover attaches the hub:views writeback hook. Kept as a
+// backward-compatible setter so existing NewProposalAdapter(store, onApprove)
+// callers keep compiling unchanged.
+func (a *ProposalAdapter) WithViewApprover(fn ApproveViewFn) *ProposalAdapter {
+	a.onApproveView = fn
+	return a
 }
 
 func (a *ProposalAdapter) Spec() SourceSpec {
@@ -208,7 +312,7 @@ func (a *ProposalAdapter) Spec() SourceSpec {
 		Ownership: OwnershipManaged,
 		Path:      path,
 		Parser:    "schema-mount-proposal",
-		Writeback: "apply approved source mounts to settings hub:sources",
+		Writeback: "apply approved source mounts to settings hub:sources and view mounts to hub:views",
 	}
 }
 
@@ -226,6 +330,12 @@ func (a *ProposalAdapter) List(ctx context.Context) ([]Record, error) {
 	out := make([]Record, 0, len(items))
 	for _, p := range items {
 		if p.Status != StatusPending {
+			continue
+		}
+		if p.Kind == TypeViewMount || p.View != nil {
+			rec := a.viewProposalRecord(p)
+			rec.Actions = ActionsFor(rec)
+			out = append(out, rec)
 			continue
 		}
 		rec := Record{
@@ -247,6 +357,27 @@ func (a *ProposalAdapter) List(ctx context.Context) ([]Record, error) {
 		out = append(out, rec)
 	}
 	return out, nil
+}
+
+// viewProposalRecord projects a pending view_mount proposal as a TypeViewMount
+// record for the unified approval queue.
+func (a *ProposalAdapter) viewProposalRecord(p SchemaProposal) Record {
+	v := p.View
+	return Record{
+		ID:        p.ID,
+		Title:     fmt.Sprintf("挂载数据视图：%s (%s)", v.Title, v.Layout),
+		Type:      TypeViewMount,
+		SourceID:  ProposalSourceID,
+		Project:   v.Project,
+		HeroID:    p.HeroID,
+		Status:    p.Status,
+		Risk:      RiskLow,
+		SourceURI: fmt.Sprintf("%s#view:%s", filepath.ToSlash(a.store.Path()), v.ID),
+		Rev:       p.Rev,
+		Summary:   p.Reason,
+		Body:      fmt.Sprintf("id=%s\nlayout=%s\nproject=%s\norder=%d\npinned=%v\nactor=%s", v.ID, v.Layout, v.Project, v.Order, v.Pinned, p.Actor),
+		UpdatedAt: p.UpdatedAt,
+	}
 }
 
 func (a *ProposalAdapter) Apply(ctx context.Context, rec Record, req ApplyRequest) (*ApplyResult, error) {
@@ -274,23 +405,41 @@ func (a *ProposalAdapter) Apply(ctx context.Context, rec Record, req ApplyReques
 		return nil, ErrNotFound
 	}
 	prop := items[idx]
+	isView := prop.Kind == TypeViewMount || prop.View != nil
 	var nextStatus string
 	var afterDiff string
 	switch req.ActionKey {
 	case "approve", "authorize":
 		nextStatus = StatusDone
-		afterDiff = fmt.Sprintf("settings[hub:sources] += {id:%q, path:%q, project:%q}", prop.Mount.ID, prop.Mount.Path, prop.Mount.Project)
+		if isView {
+			afterDiff = fmt.Sprintf("settings[hub:views] += {id:%q, title:%q, layout:%q, project:%q}", prop.View.ID, prop.View.Title, prop.View.Layout, prop.View.Project)
+		} else {
+			afterDiff = fmt.Sprintf("settings[hub:sources] += {id:%q, path:%q, project:%q}", prop.Mount.ID, prop.Mount.Path, prop.Mount.Project)
+		}
 	case "reject":
 		nextStatus = StatusRejected
-		afterDiff = fmt.Sprintf("proposal %s rejected (settings untouched)", prop.Mount.ID)
+		if isView {
+			afterDiff = fmt.Sprintf("proposal %s rejected (settings untouched)", prop.View.ID)
+		} else {
+			afterDiff = fmt.Sprintf("proposal %s rejected (settings untouched)", prop.Mount.ID)
+		}
 	default:
 		a.store.mu.Unlock()
 		return nil, fmt.Errorf("%w: %s", ErrInvalidAction, req.ActionKey)
 	}
-	diff := &WritebackDiff{
-		File:   "settings.json (hub:sources)",
-		Before: fmt.Sprintf("pending proposal %s (%s)", prop.Mount.ID, prop.Mount.Path),
-		After:  afterDiff,
+	var diff *WritebackDiff
+	if isView {
+		diff = &WritebackDiff{
+			File:   "settings.json (hub:views)",
+			Before: fmt.Sprintf("pending proposal %s (%s/%s)", prop.View.ID, prop.View.Title, prop.View.Layout),
+			After:  afterDiff,
+		}
+	} else {
+		diff = &WritebackDiff{
+			File:   "settings.json (hub:sources)",
+			Before: fmt.Sprintf("pending proposal %s (%s)", prop.Mount.ID, prop.Mount.Path),
+			After:  afterDiff,
+		}
 	}
 	if !req.Confirm {
 		a.store.mu.Unlock()
@@ -306,10 +455,16 @@ func (a *ProposalAdapter) Apply(ctx context.Context, rec Record, req ApplyReques
 		}, nil
 	}
 
-	if nextStatus == StatusDone && a.onApprove != nil {
+	if nextStatus == StatusDone && ((isView && a.onApproveView != nil) || (!isView && a.onApprove != nil)) {
 		a.store.mu.Unlock()
-		if err := a.onApprove(ctx, prop.Mount); err != nil {
-			return nil, err
+		if isView {
+			if err := a.onApproveView(ctx, *prop.View); err != nil {
+				return nil, err
+			}
+		} else {
+			if err := a.onApprove(ctx, prop.Mount); err != nil {
+				return nil, err
+			}
 		}
 		a.store.mu.Lock()
 		items, err = a.store.loadLocked()

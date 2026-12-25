@@ -30,10 +30,10 @@ const (
 )
 
 const (
-	TypeProposal = "proposal"
-	TypeGate     = "gate"
-	TypeInbox    = "inbox"
-	TypeReport   = "report"
+	TypeProposal    = "proposal"
+	TypeGate        = "gate"
+	TypeInbox       = "inbox"
+	TypeReport      = "report"
 	TypeText        = "text"
 	TypeNote        = "note"
 	TypeSchemaMount = "schema_mount"
@@ -202,6 +202,7 @@ func IsPendingApproval(rec Record) bool {
 		return false
 	}
 	return rec.Type == TypeProposal || rec.Type == TypeGate || rec.Type == TypeSchemaMount ||
+		rec.Type == TypeViewMount || // agent-declared data views awaiting human approval
 		rec.Type == TypeApproval || // loop "green" items awaiting G7 human acceptance
 		(rec.Type == TypeText && rec.PendingReview)
 }

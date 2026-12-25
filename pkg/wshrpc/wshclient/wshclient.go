@@ -897,9 +897,21 @@ func HubProposeMountCommand(w *wshutil.WshRpc, data wshrpc.HubProposeMountReques
 	return resp, err
 }
 
+// command "hubproposeview", wshserver.HubProposeViewCommand
+func HubProposeViewCommand(w *wshutil.WshRpc, data wshrpc.HubProposeViewRequest, opts *wshrpc.RpcOpts) (*wshrpc.HubRecord, error) {
+	resp, err := sendRpcRequestCallHelper[*wshrpc.HubRecord](w, "hubproposeview", data, opts)
+	return resp, err
+}
+
 // command "hubsources", wshserver.HubSourcesCommand
 func HubSourcesCommand(w *wshutil.WshRpc, opts *wshrpc.RpcOpts) ([]wshrpc.HubSourceSpec, error) {
 	resp, err := sendRpcRequestCallHelper[[]wshrpc.HubSourceSpec](w, "hubsources", nil, opts)
+	return resp, err
+}
+
+// command "hubviews", wshserver.HubViewsCommand
+func HubViewsCommand(w *wshutil.WshRpc, opts *wshrpc.RpcOpts) ([]wshrpc.HubViewSpec, error) {
+	resp, err := sendRpcRequestCallHelper[[]wshrpc.HubViewSpec](w, "hubviews", nil, opts)
 	return resp, err
 }
 

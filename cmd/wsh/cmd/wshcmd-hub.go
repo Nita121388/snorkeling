@@ -37,6 +37,16 @@ var (
 	hubMountProject string
 	hubMountPath    string
 	hubMountReason  string
+
+	hubViewID      string
+	hubViewTitle   string
+	hubViewIcon    string
+	hubViewLayout  string
+	hubViewProject string
+	hubViewFilter  []string
+	hubViewOrder   int
+	hubViewPinned  bool
+	hubViewReason  string
 )
 
 var hubCmd = &cobra.Command{
@@ -82,6 +92,22 @@ var hubProposeMountCmd = &cobra.Command{
 	RunE:    hubProposeMountRun,
 }
 
+var hubViewsCmd = &cobra.Command{
+	Use:     "views",
+	Short:   "List configured declarative Hub views (settings hub:views)",
+	Args:    cobra.NoArgs,
+	PreRunE: preRunSetupRpcClient,
+	RunE:    hubViewsRun,
+}
+
+var hubProposeViewCmd = &cobra.Command{
+	Use:     "propose-view",
+	Short:   "Propose mounting a declarative Hub view (queued for human approval)",
+	Args:    cobra.NoArgs,
+	PreRunE: preRunSetupRpcClient,
+	RunE:    hubProposeViewRun,
+}
+
 func init() {
 	hubSourcesCmd.Flags().BoolVar(&hubJSON, "json", false, "output mounted sources as JSON")
 
@@ -113,10 +139,27 @@ func init() {
 	hubProposeMountCmd.Flags().StringVar(&hubMountReason, "reason", "", "why this source should be mounted")
 	hubProposeMountCmd.Flags().BoolVar(&hubJSON, "json", false, "output proposal record as JSON")
 
+	hubViewsCmd.Flags().BoolVar(&hubJSON, "json", false, "output configured views as JSON")
+
+	hubProposeViewCmd.Flags().StringVar(&hubViewID, "id", "", "unique view id (required)")
+	hubProposeViewCmd.Flags().StringVar(&hubViewTitle, "title", "", "view title (required)")
+	hubProposeViewCmd.Flags().StringVar(&hubViewLayout, "layout", "", "view layout: cockpit|capmap|deck|approval|table|inbox (required)")
+	hubProposeViewCmd.Flags().StringVar(&hubViewIcon, "icon", "", "view icon name")
+	hubProposeViewCmd.Flags().StringVar(&hubViewProject, "project", "", "project name filter")
+	hubProposeViewCmd.Flags().StringArrayVar(&hubViewFilter, "filter", nil, "view filter as key=value (repeatable, e.g. --filter type=gate)")
+	hubProposeViewCmd.Flags().IntVar(&hubViewOrder, "order", 0, "tab sort order")
+	hubProposeViewCmd.Flags().BoolVar(&hubViewPinned, "pinned", false, "pin the view tab")
+	hubProposeViewCmd.Flags().StringVar(&hubViewReason, "reason", "", "why this view should be mounted")
+	hubProposeViewCmd.Flags().StringVar(&hubHero, "hero", "", "owner hero id")
+	hubProposeViewCmd.Flags().StringVar(&hubActor, "actor", "", "proposing actor (e.g. pi)")
+	hubProposeViewCmd.Flags().BoolVar(&hubJSON, "json", false, "output proposal record as JSON")
+
 	hubCmd.AddCommand(hubSourcesCmd)
 	hubCmd.AddCommand(hubListCmd)
 	hubCmd.AddCommand(hubActCmd)
 	hubCmd.AddCommand(hubProposeMountCmd)
+	hubCmd.AddCommand(hubViewsCmd)
+	hubCmd.AddCommand(hubProposeViewCmd)
 	rootCmd.AddCommand(hubCmd)
 }
 
@@ -246,6 +289,88 @@ func hubProposeMountRun(cmd *cobra.Command, args []string) (rtnErr error) {
 		return err
 	}
 	res, err := wshclient.HubProposeMountCommand(RpcClient, req, &wshrpc.RpcOpts{Timeout: 30000})
+	if err != nil {
+		return err
+	}
+	if hubJSON {
+		return writeJSONResult(res)
+	}
+	WriteStdout("proposed\t%s\t%s\t%s\n", res.Id, res.Status, res.Title)
+	return nil
+}
+
+func hubViewsRun(cmd *cobra.Command, args []string) (rtnErr error) {
+	defer func() {
+		sendActivity("hub views", rtnErr == nil)
+	}()
+	res, err := wshclient.HubViewsCommand(RpcClient, &wshrpc.RpcOpts{Timeout: 30000})
+	if err != nil {
+		return err
+	}
+	if hubJSON {
+		return writeJSONResult(res)
+	}
+	for _, v := range res {
+		WriteStdout("%s\t%s\t%s\t%s\t%v\n", v.Id, v.Layout, v.Title, v.Project, v.Pinned)
+	}
+	return nil
+}
+
+// parseHubViewFilters turns repeated --filter k=v flags into the request map.
+func parseHubViewFilters(raw []string) (map[string]string, error) {
+	if len(raw) == 0 {
+		return nil, nil
+	}
+	out := make(map[string]string, len(raw))
+	for _, kv := range raw {
+		idx := strings.Index(kv, "=")
+		if idx <= 0 {
+			return nil, fmt.Errorf("--filter must be key=value, got %q", kv)
+		}
+		key := strings.TrimSpace(kv[:idx])
+		if key == "" {
+			return nil, fmt.Errorf("--filter key must not be empty: %q", kv)
+		}
+		out[key] = strings.TrimSpace(kv[idx+1:])
+	}
+	return out, nil
+}
+
+func buildHubProposeViewRequest() (wshrpc.HubProposeViewRequest, error) {
+	id := strings.TrimSpace(hubViewID)
+	title := strings.TrimSpace(hubViewTitle)
+	layout := strings.TrimSpace(hubViewLayout)
+	if id == "" || title == "" || layout == "" {
+		return wshrpc.HubProposeViewRequest{}, fmt.Errorf("--id, --title and --layout are required")
+	}
+	filter, err := parseHubViewFilters(hubViewFilter)
+	if err != nil {
+		return wshrpc.HubProposeViewRequest{}, err
+	}
+	return wshrpc.HubProposeViewRequest{
+		Id:      id,
+		Title:   title,
+		Icon:    strings.TrimSpace(hubViewIcon),
+		Layout:  layout,
+		Project: strings.TrimSpace(hubViewProject),
+		Filter:  filter,
+		Order:   hubViewOrder,
+		Pinned:  hubViewPinned,
+		Reason:  strings.TrimSpace(hubViewReason),
+		Actor:   strings.TrimSpace(hubActor),
+		HeroId:  strings.TrimSpace(hubHero),
+	}, nil
+}
+
+func hubProposeViewRun(cmd *cobra.Command, args []string) (rtnErr error) {
+	defer func() {
+		sendActivity("hub propose-view", rtnErr == nil)
+	}()
+	req, err := buildHubProposeViewRequest()
+	if err != nil {
+		return err
+	}
+	res, err := wshclient.HubProposeViewCommand(RpcClient, req, &wshrpc.RpcOpts{Timeout: 30000})
 	if err != nil {
 		return err
 	}

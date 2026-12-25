@@ -3364,6 +3364,21 @@ declare global {
         heroId?: string;
     };
 
+    // wshrpc.HubProposeViewRequest
+    type HubProposeViewRequest = {
+        id: string;
+        title: string;
+        icon?: string;
+        layout: string;
+        project?: string;
+        filter?: {[key: string]: string};
+        order?: number;
+        pinned?: boolean;
+        reason?: string;
+        actor?: string;
+        heroId?: string;
+    };
+
     // wshrpc.HubRecord
     type HubRecord = {
         id: string;
@@ -3411,6 +3426,30 @@ declare global {
         parser: string;
         writeback: string;
         count?: number;
+    };
+
+    // wconfig.HubViewConfigType
+    type HubViewConfigType = {
+        id: string;
+        title: string;
+        icon?: string;
+        layout: string;
+        project?: string;
+        filter?: {[key: string]: string};
+        order?: number;
+        pinned?: boolean;
+    };
+
+    // wshrpc.HubViewSpec
+    type HubViewSpec = {
+        id: string;
+        title: string;
+        icon?: string;
+        layout: string;
+        project?: string;
+        filter?: {[key: string]: string};
+        order?: number;
+        pinned?: boolean;
     };
 
     // wshrpc.HubWritebackDiff
@@ -4951,6 +4990,7 @@ declare global {
         "hero:softlimitaction"?: string;
         "hub:*"?: boolean;
         "hub:sources"?: HubSourceConfigType[];
+        "hub:views"?: HubViewConfigType[];
         "agent:*"?: boolean;
         "agent:defaultprofile"?: string;
         "agent:profiles"?: {[key: string]: AgentProfileConfigType};
