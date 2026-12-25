@@ -168,6 +168,11 @@ type WshRpcInterface interface {
 	HookUninstallCommand(ctx context.Context, data HookUninstallRequest) ([]agenthook.HookUninstallResult, error)
 	HookEventsCommand(ctx context.Context, data HookEventsRequest) (*agenthook.HookEventsResult, error)
 	HookPingCommand(ctx context.Context, data HookPingRequest) (*agenthook.HookPingResult, error)
+	// workflow-hook rule surface (design §3.3.2): list/preview are observe,
+	// save is a data-scope settings write (validated by pkg/agenthook).
+	WorkflowHookListCommand(ctx context.Context, data WorkflowHookListRequest) (*WorkflowHookListResult, error)
+	WorkflowHookSaveCommand(ctx context.Context, data WorkflowHookSaveRequest) (*WorkflowHookSaveResult, error)
+	WorkflowHookPreviewCommand(ctx context.Context, data WorkflowHookPreviewRequest) (*WorkflowHookPreviewResult, error)
 	// agent block launch + text injection (programmatic agent-block creation)
 	AgentLaunchCommand(ctx context.Context, data AgentLaunchRequest) (*AgentLaunchResult, error)
 	// AgentLaunchHeadlessCommand runs the profile's CLI once WITHOUT creating a
@@ -1077,12 +1082,12 @@ type SessionWatchResult struct {
 // SessionWatchStats is the observable delivery bookkeeping (wsh session
 // watch --list). Throttled counts queue pressure, not loss.
 type SessionWatchStats struct {
-	Delivered       int64  `json:"delivered"`
-	Coalesced       int64  `json:"coalesced"`
-	Dropped         int64  `json:"dropped"`
-	NotifyFailures  int64  `json:"notifyfailures"`
-	Throttled       bool   `json:"throttled,omitempty"`
-	LastDeliveredAt int64  `json:"lastdeliveredat,omitempty"`
+	Delivered       int64 `json:"delivered"`
+	Coalesced       int64 `json:"coalesced"`
+	Dropped         int64 `json:"dropped"`
+	NotifyFailures  int64 `json:"notifyfailures"`
+	Throttled       bool  `json:"throttled,omitempty"`
+	LastDeliveredAt int64 `json:"lastdeliveredat,omitempty"`
 	// LastEid is the highest event id delivered so far (0 = nothing delivered yet).
 	// Lets a watchdog reconcile which wake-up actually landed (INBOX 2026-12-11 #17).
 	LastEid   int64  `json:"lasteid,omitempty"`
@@ -1846,6 +1851,40 @@ type HookEventsRequest struct {
 // Read-only in scope: it never writes user data.
 type HookPingRequest struct {
 	Provider string `json:"provider"`
+}
+
+// WorkflowHookListRequest reads the declarative workflow-automation rules
+// stored in settings.json["agent:workflowhooks"]. Read-only.
+type WorkflowHookListRequest struct{}
+
+// WorkflowHookListResult always carries a non-nil (possibly empty) array.
+type WorkflowHookListResult struct {
+	Rules []wconfig.WorkflowHookRuleType `json:"rules"`
+}
+
+// WorkflowHookSaveCommand atomically replaces the whole workflow-hook rule
+// set. Validation (known trigger events / actions, shell-hook explicit-enable,
+// unique ids) runs in pkg/agenthook.ValidateRules before anything is written.
+type WorkflowHookSaveRequest struct {
+	Rules []wconfig.WorkflowHookRuleType `json:"rules"`
+}
+
+type WorkflowHookSaveResult struct {
+	Rules []wconfig.WorkflowHookRuleType `json:"rules"`
+}
+
+// WorkflowHookPreviewRequest is the dry-run matcher input: one candidate
+// rule (typically the one being edited, unsaved) plus a sample event.
+type WorkflowHookPreviewRequest struct {
+	Rule   wconfig.WorkflowHookRuleType  `json:"rule"`
+	Sample agenthook.WorkflowSampleEvent `json:"sample"`
+}
+
+// WorkflowHookPreviewResult reports whether the rule would fire, plus a
+// stable reason code ("" when matched) the UI can translate.
+type WorkflowHookPreviewResult struct {
+	Matched bool   `json:"matched"`
+	Reason  string `json:"reason,omitempty"`
 }
 
 // AgentLaunchRequest is the programmatic agent-block creation surface. It

@@ -1,24 +1,24 @@
 // Copyright 2026, Command Line Inc.
 // SPDX-License-Identifier: Apache-2.0
 
+import { useAgentPersonas } from "@/app/agent-persona/use-agent-personas";
 import { Modal } from "@/app/modals/modal";
-import { atoms } from "@/app/store/global";
+import { atoms, createBlock } from "@/app/store/global";
 import { modalsModel } from "@/app/store/modalmodel";
 import { BlockServiceType } from "@/app/store/services";
 import { RpcApi } from "@/app/store/wshclientapi";
 import { TabRpcClient } from "@/app/store/wshrpcutil";
 import { getAgentIcon } from "@/app/view/term/agent-logo";
-import { useAgentPersonas } from "@/app/agent-persona/use-agent-personas";
 import { invalidateAgentCatalog } from "@/app/workspace/agent-catalog";
 import { buildAgentProfilesWithDisabled, getAllAgentProfileOptions } from "@/app/workspace/agent-launch";
 import type { CcSwitchAppType, CcSwitchVendor } from "@/app/workspace/ccswitch-vendors";
 import { loadCcSwitchVendors } from "@/app/workspace/ccswitch-vendors";
 import { useAgentCommandPaths } from "@/app/workspace/use-agent-profile-options";
+import { i18n } from "@/i18n/config";
 import { copyText } from "@/util/clipboard";
 import { offset as offsetMiddleware, useClick, useDismiss, useFloating, useInteractions } from "@floating-ui/react";
 import * as jotai from "jotai";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { i18n } from "@/i18n/config";
 import { useTranslation } from "react-i18next";
 import {
     agentHookActionLabel,
@@ -327,8 +327,35 @@ function AgentHookSettingsModal({ initialAppType = "claude", initialVendorId = "
             scrollBody={false}
         >
             <div className="flex min-h-0 flex-1 flex-col text-primary">
+                {/* 直达条：旧弹窗只保留状态上报的最小闭环；Diff / 卸载 / 探针 / 工作流
+                    钩子在设置页的完整中心里（P4，不动旧功能，只加一条出口）。 */}
+                <div
+                    className="mt-4 flex items-center justify-between gap-3 rounded border border-accent/40 bg-accent/10 px-3 py-2"
+                    data-testid="agent-hook-center-jump"
+                >
+                    <span className="min-w-0 text-xs text-primary">
+                        {i18n.t("waveconfig:agentPluginsHooks.jumpBar.openFullCenter")}
+                        <span className="ml-2 text-xxs text-muted">
+                            {i18n.t("waveconfig:agentPluginsHooks.jumpBar.openFullCenterDesc")}
+                        </span>
+                    </span>
+                    <button
+                        type="button"
+                        className="h-7 shrink-0 cursor-pointer rounded bg-action px-3 text-xs font-medium text-actiontext transition-colors hover:bg-actionhover focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+                        onClick={() => {
+                            void createBlock({ meta: { view: "waveconfig", file: "agentpluginshooks" } }, false, true);
+                            closeModal();
+                        }}
+                    >
+                        {i18n.t("waveconfig:agentPluginsHooks.jumpBar.openFullCenterButton")}
+                    </button>
+                </div>
                 <div className="shrink-0">
-                    <div className="mt-4 flex border-b border-border" role="tablist" aria-label={t("modals:agentHookSettings.tabsAriaLabel")}>
+                    <div
+                        className="mt-4 flex border-b border-border"
+                        role="tablist"
+                        aria-label={t("modals:agentHookSettings.tabsAriaLabel")}
+                    >
                         {(["hooks", "details"] as const).map((tab) => (
                             <button
                                 key={tab}
@@ -353,9 +380,7 @@ function AgentHookSettingsModal({ initialAppType = "claude", initialVendorId = "
                 <div className="min-h-0 flex-1 overflow-y-auto py-4">
                     {activeTab === "hooks" ? (
                         <div className="overflow-x-auto">
-                            <div className="mb-3 text-xs text-muted">
-                                {t("modals:agentHookSettings.toggleHint")}
-                            </div>
+                            <div className="mb-3 text-xs text-muted">{t("modals:agentHookSettings.toggleHint")}</div>
                             <div className="min-w-[560px]">
                                 <div className="grid grid-cols-[54px_minmax(150px,1fr)_72px_72px_130px_76px] gap-3 border-b border-border px-2 pb-2 text-xxs font-medium text-muted">
                                     <span>{t("modals:agentHookSettings.colEnabled")}</span>
@@ -515,9 +540,7 @@ function AgentHookSettingsModal({ initialAppType = "claude", initialVendorId = "
                                     </div>
                                 </div>
                                 <div className="min-w-0">
-                                    <label
-                                        className="mb-1 flex text-xxs font-medium text-muted"
-                                    >
+                                    <label className="mb-1 flex text-xxs font-medium text-muted">
                                         {t("modals:agentHookSettings.vendor")}
                                     </label>
                                     <VendorSelect
@@ -544,7 +567,9 @@ function AgentHookSettingsModal({ initialAppType = "claude", initialVendorId = "
                                         <span className="font-medium text-primary">
                                             {vendors.find((vendor) => vendor.id === selectedVendorId)?.name}
                                         </span>
-                                        <span className="text-success">{t("modals:agentHookSettings.currentSystemConfig")}</span>
+                                        <span className="text-success">
+                                            {t("modals:agentHookSettings.currentSystemConfig")}
+                                        </span>
                                     </div>
                                     <dl className="grid grid-cols-[120px_minmax(0,1fr)] gap-x-3 gap-y-2 text-secondary">
                                         <dt>{t("modals:agentHookSettings.configSource")}</dt>

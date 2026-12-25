@@ -153,6 +153,35 @@ type AgentPropertyDefType struct {
 	Scope string `json:"scope,omitempty"`
 }
 
+// WorkflowHookRuleType is one declarative workflow-automation rule
+// (settings.json -> "agent:workflowhooks"). It fires a software-level action
+// (notify / hub / hero) when an agent session event matches the filter set.
+// Validation lives in pkg/agenthook/workflow.go — wconfig only stores the
+// shape so the field stays a typed part of the settings schema.
+// The matching config key const is wconfig.ConfigKey_AgentWorkflowHooks
+// (generated into metaconsts.go from the json tag below).
+type WorkflowHookRuleType struct {
+	Id string `json:"id,omitempty"`
+	// Name is the user-facing rule title shown on the workflow-hook cards.
+	Name string `json:"name,omitempty"`
+	// Enabled gates matching AND execution; a disabled rule is inert.
+	Enabled bool `json:"enabled,omitempty"`
+	// TriggerEvent: onSessionDone | onSessionError | onRateLimited | onAskUser.
+	TriggerEvent string `json:"triggerevent,omitempty"`
+	// ProviderFilter matches the event provider when non-empty ("" = all).
+	ProviderFilter string `json:"providerfilter,omitempty"`
+	// ProjectGlob optionally restricts by project path glob.
+	ProjectGlob string `json:"projectglob,omitempty"`
+	// MinDurationSec suppresses short sessions (anti-noise floor). 0 = no floor.
+	MinDurationSec int `json:"mindurationsec,omitempty"`
+	// Action: system-notify | hub-enqueue | hero-dispatch | shell-hook.
+	Action string `json:"action,omitempty"`
+	// ActionTarget is the action's argument (e.g. hero id, shell command).
+	ActionTarget string `json:"actiontarget,omitempty"`
+	// CooldownSec overrides the anti-ping-pong cooldown window for this rule.
+	CooldownSec int `json:"cooldownsec,omitempty"`
+}
+
 // CommonTextCreatedByType records who authored an item.
 // Kind is human or agent; Name is the OS user name for humans and the agent name
 // (pi / claude / codex) for agents. Pointer-typed on the item so that legacy JSON
@@ -326,11 +355,11 @@ type SettingsType struct {
 	// userData). Empty = default locations, byte-identical legacy behavior.
 	// Takes effect on restart; the Electron main process injects the derived
 	// env vars before wavesrv launches.
-	AppDataDir                    string `json:"app:datadir,omitempty"`
-	TabAgentStatusMode            string `json:"tab:agent-status-mode,omitempty" jsonschema:"enum=avatars,enum=rail,enum=hybrid"`
-	TabWidth                      string `json:"tab:width,omitempty" jsonschema:"enum=narrow,enum=standard,enum=wide"`
-	UiLocale                      string `json:"ui:locale,omitempty" jsonschema:"enum=auto,enum=en,enum=zh"`
-	AppTheme                      string `json:"app:theme,omitempty" jsonschema:"enum=system,enum=dark,enum=light,enum=monochrome"`
+	AppDataDir         string `json:"app:datadir,omitempty"`
+	TabAgentStatusMode string `json:"tab:agent-status-mode,omitempty" jsonschema:"enum=avatars,enum=rail,enum=hybrid"`
+	TabWidth           string `json:"tab:width,omitempty" jsonschema:"enum=narrow,enum=standard,enum=wide"`
+	UiLocale           string `json:"ui:locale,omitempty" jsonschema:"enum=auto,enum=en,enum=zh"`
+	AppTheme           string `json:"app:theme,omitempty" jsonschema:"enum=system,enum=dark,enum=light,enum=monochrome"`
 
 	FeatureWaveAppBuilder bool `json:"feature:waveappbuilder,omitempty"`
 
@@ -382,6 +411,10 @@ type SettingsType struct {
 	// session props are additive values stored per-session. Empty/legacy configs
 	// simply have no custom definitions.
 	AgentPropertySchema []AgentPropertyDefType `json:"agent:propertyschema,omitempty"`
+	// AgentWorkflowHooks holds the declarative workflow-automation rules
+	// (design/plans/agent-plugins-hooks-multichat-2026-12-21.md §3.2 subview 4).
+	// Empty (the default) means no workflow automation is configured.
+	AgentWorkflowHooks []WorkflowHookRuleType `json:"agent:workflowhooks,omitempty"`
 
 	// agentstatus:osnotify — system (OS-level) notifications for agent state transitions.
 	// POC scope: done (non-idle → idle completion) and blocked. All flags default true except

@@ -1716,6 +1716,24 @@ export class RpcApiType {
         return client.wshRpcCall("webselector", data, opts);
     }
 
+    // command "workflowhooklist" [call]
+    WorkflowHookListCommand(client: WshClient, data: WorkflowHookListRequest, opts?: RpcOpts): Promise<WorkflowHookListResult> {
+        if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "workflowhooklist", data, opts);
+        return client.wshRpcCall("workflowhooklist", data, opts);
+    }
+
+    // command "workflowhookpreview" [call]
+    WorkflowHookPreviewCommand(client: WshClient, data: WorkflowHookPreviewRequest, opts?: RpcOpts): Promise<WorkflowHookPreviewResult> {
+        if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "workflowhookpreview", data, opts);
+        return client.wshRpcCall("workflowhookpreview", data, opts);
+    }
+
+    // command "workflowhooksave" [call]
+    WorkflowHookSaveCommand(client: WshClient, data: WorkflowHookSaveRequest, opts?: RpcOpts): Promise<WorkflowHookSaveResult> {
+        if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "workflowhooksave", data, opts);
+        return client.wshRpcCall("workflowhooksave", data, opts);
+    }
+
     // command "workspacelist" [call]
     WorkspaceListCommand(client: WshClient, opts?: RpcOpts): Promise<WorkspaceInfoData[]> {
         if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "workspacelist", null, opts);

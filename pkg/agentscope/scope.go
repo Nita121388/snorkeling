@@ -186,6 +186,14 @@ var commandScopes = map[string]string{
 	"hookping":      Observe,
 	"hookinstall":   Destructive,
 	"hookuninstall": Destructive,
+
+	// Workflow-hook rule surface (Pack P4, design §3.3.2): the list/read and
+	// dry-run preview are observe; save rewrites a slice of settings.json so
+	// it is a data-scope write. The rule store itself gates the high-risk
+	// shell-hook action behind explicit enable (pkg/agenthook.ValidateRules).
+	"workflowhooklist":    Observe,
+	"workflowhooksave":    Data,
+	"workflowhookpreview": Observe,
 }
 
 // connectionCommands are transport plumbing, not capabilities: they carry no

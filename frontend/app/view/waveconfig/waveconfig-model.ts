@@ -8,8 +8,9 @@ import { makeORef } from "@/app/store/wos";
 import { TabRpcClient } from "@/app/store/wshrpcutil";
 import { AgentAccessSettingsContent } from "@/app/view/waveconfig/agentaccesssettings";
 import { AgentNotifySettingsContent } from "@/app/view/waveconfig/agentnotifysettings";
-import { DataDirSettingsContent } from "@/app/view/waveconfig/datadirsettings";
+import { AgentPluginsHooksContent } from "@/app/view/waveconfig/agentpluginshooks";
 import { AIPromptsVisualContent } from "@/app/view/waveconfig/aipromptsettings";
+import { DataDirSettingsContent } from "@/app/view/waveconfig/datadirsettings";
 import { HeroSettingsContent } from "@/app/view/waveconfig/herosettings";
 import { LocalePickerContent } from "@/app/view/waveconfig/localepicker";
 import { SecretsContent } from "@/app/view/waveconfig/secretscontent";
@@ -44,6 +45,7 @@ export const ConfigFileIds = [
     "language",
     "agentNotifications",
     "agentAccess",
+    "agentPluginsHooks",
     "sync",
     "hero",
     "datadir",
@@ -64,6 +66,7 @@ export const ConfigFileDescribedIds = [
     "language",
     "agentNotifications",
     "agentAccess",
+    "agentPluginsHooks",
     "sync",
     "hero",
     "datadir",
@@ -151,6 +154,16 @@ function makeConfigFiles(isWindows: boolean): ConfigFile[] {
             descKey: "waveconfig:files.agentAccess.description",
             hasJsonView: false,
             visualComponent: AgentAccessSettingsContent,
+        },
+        {
+            // Plugins & Hooks center (design/plans/agent-plugins-hooks-multichat-2026-12-21.md §3.1):
+            // the full-page successor to the legacy agent-hook modal — plugin registry,
+            // managed-hook footprint with diff/uninstall, live probe logs and workflow rules.
+            nameKey: "waveconfig:files.agentPluginsHooks.name",
+            path: "agentpluginshooks",
+            descKey: "waveconfig:files.agentPluginsHooks.description",
+            hasJsonView: false,
+            visualComponent: AgentPluginsHooksContent,
         },
         {
             // Common Text cloud sync lives here rather than in its own modal: this is the app's

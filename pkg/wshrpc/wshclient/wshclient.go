@@ -1711,6 +1711,24 @@ func WebSelectorCommand(w *wshutil.WshRpc, data wshrpc.CommandWebSelectorData, o
 	return resp, err
 }
 
+// command "workflowhooklist", wshserver.WorkflowHookListCommand
+func WorkflowHookListCommand(w *wshutil.WshRpc, data wshrpc.WorkflowHookListRequest, opts *wshrpc.RpcOpts) (*wshrpc.WorkflowHookListResult, error) {
+	resp, err := sendRpcRequestCallHelper[*wshrpc.WorkflowHookListResult](w, "workflowhooklist", data, opts)
+	return resp, err
+}
+
+// command "workflowhookpreview", wshserver.WorkflowHookPreviewCommand
+func WorkflowHookPreviewCommand(w *wshutil.WshRpc, data wshrpc.WorkflowHookPreviewRequest, opts *wshrpc.RpcOpts) (*wshrpc.WorkflowHookPreviewResult, error) {
+	resp, err := sendRpcRequestCallHelper[*wshrpc.WorkflowHookPreviewResult](w, "workflowhookpreview", data, opts)
+	return resp, err
+}
+
+// command "workflowhooksave", wshserver.WorkflowHookSaveCommand
+func WorkflowHookSaveCommand(w *wshutil.WshRpc, data wshrpc.WorkflowHookSaveRequest, opts *wshrpc.RpcOpts) (*wshrpc.WorkflowHookSaveResult, error) {
+	resp, err := sendRpcRequestCallHelper[*wshrpc.WorkflowHookSaveResult](w, "workflowhooksave", data, opts)
+	return resp, err
+}
+
 // command "workspacelist", wshserver.WorkspaceListCommand
 func WorkspaceListCommand(w *wshutil.WshRpc, opts *wshrpc.RpcOpts) ([]wshrpc.WorkspaceInfoData, error) {
 	resp, err := sendRpcRequestCallHelper[[]wshrpc.WorkspaceInfoData](w, "workspacelist", nil, opts)

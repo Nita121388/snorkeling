@@ -60,6 +60,7 @@ const (
 	ConfigKey_AgentGateDetector              = "agent:gatedetector"
 	ConfigKey_AgentSessionProviders          = "agent:sessionproviders"
 	ConfigKey_AgentPropertySchema            = "agent:propertyschema"
+	ConfigKey_AgentWorkflowHooks             = "agent:workflowhooks"
 
 	ConfigKey_AgentStatusClear               = "agentstatus:*"
 	ConfigKey_AgentStatusOsNotify            = "agentstatus:osnotify"

@@ -4844,6 +4844,7 @@ declare global {
         "agent:gatedetector"?: AgentGateDetectorConfigType;
         "agent:sessionproviders"?: {[key: string]: AgentSessionProviderConfigType};
         "agent:propertyschema"?: AgentPropertyDefType[];
+        "agent:workflowhooks"?: WorkflowHookRuleType[];
         "agentstatus:*"?: boolean;
         "agentstatus:osnotify"?: boolean;
         "agentstatus:osnotifydone"?: boolean;
@@ -6051,6 +6052,59 @@ declare global {
     type WinSize = {
         width: number;
         height: number;
+    };
+
+    // wshrpc.WorkflowHookListRequest
+    type WorkflowHookListRequest = object;
+
+    // wshrpc.WorkflowHookListResult
+    type WorkflowHookListResult = {
+        rules: WorkflowHookRuleType[];
+    };
+
+    // wshrpc.WorkflowHookPreviewRequest
+    type WorkflowHookPreviewRequest = {
+        rule: WorkflowHookRuleType;
+        sample: WorkflowSampleEvent;
+    };
+
+    // wshrpc.WorkflowHookPreviewResult
+    type WorkflowHookPreviewResult = {
+        matched: boolean;
+        reason?: string;
+    };
+
+    // wconfig.WorkflowHookRuleType
+    type WorkflowHookRuleType = {
+        id?: string;
+        name?: string;
+        enabled?: boolean;
+        triggerevent?: string;
+        providerfilter?: string;
+        projectglob?: string;
+        mindurationsec?: number;
+        action?: string;
+        actiontarget?: string;
+        cooldownsec?: number;
+    };
+
+    // wshrpc.WorkflowHookSaveRequest
+    type WorkflowHookSaveRequest = {
+        rules: WorkflowHookRuleType[];
+    };
+
+    // wshrpc.WorkflowHookSaveResult
+    type WorkflowHookSaveResult = {
+        rules: WorkflowHookRuleType[];
+    };
+
+    // agenthook.WorkflowSampleEvent
+    type WorkflowSampleEvent = {
+        provider?: string;
+        projectPath?: string;
+        event: string;
+        durationSec?: number;
+        sessionId?: string;
     };
 
     // waveobj.Workspace

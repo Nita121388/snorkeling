@@ -10,6 +10,8 @@ import (
 	"testing"
 
 	"github.com/wavetermdev/waveterm/pkg/agenthook"
+	"github.com/wavetermdev/waveterm/pkg/wavebase"
+	"github.com/wavetermdev/waveterm/pkg/wconfig"
 	"github.com/wavetermdev/waveterm/pkg/wshrpc"
 )
 
@@ -110,5 +112,106 @@ func TestHookPingRequiresProvider(t *testing.T) {
 	ws := &WshServer{}
 	if _, err := ws.HookPingCommand(context.Background(), wshrpc.HookPingRequest{Provider: ""}); err == nil || !strings.Contains(err.Error(), "E_USAGE") {
 		t.Fatalf("ping without provider: got %v, want E_USAGE", err)
+	}
+}
+
+// Workflow-hook rule surface (Pack P4): list reads settings, save validates
+// before writing, preview is the pure matcher. Config isolation mirrors the
+// agenthook workflow tests so nothing here touches the real settings.json.
+func isolateWorkflowConfigHome(t *testing.T) {
+	t.Helper()
+	oldHome := wavebase.ConfigHome_VarCache
+	dir := t.TempDir()
+	wavebase.ConfigHome_VarCache = dir
+	t.Cleanup(func() {
+		wavebase.ConfigHome_VarCache = oldHome
+	})
+}
+
+func TestWorkflowHookListSaveRoundTrip(t *testing.T) {
+	isolateWorkflowConfigHome(t)
+	ws := &WshServer{}
+
+	initial, err := ws.WorkflowHookListCommand(context.Background(), wshrpc.WorkflowHookListRequest{})
+	if err != nil {
+		t.Fatalf("list: %v", err)
+	}
+	if initial.Rules == nil || len(initial.Rules) != 0 {
+		t.Fatalf("fresh config rules = %+v, want empty non-nil", initial.Rules)
+	}
+
+	rules := []wconfig.WorkflowHookRuleType{{
+		Id:             "wf-1",
+		Name:           "long task done",
+		Enabled:        true,
+		TriggerEvent:   "onSessionDone",
+		MinDurationSec: 60,
+		Action:         "hub-enqueue",
+	}}
+	saved, err := ws.WorkflowHookSaveCommand(context.Background(), wshrpc.WorkflowHookSaveRequest{Rules: rules})
+	if err != nil {
+		t.Fatalf("save: %v", err)
+	}
+	if len(saved.Rules) != 1 || saved.Rules[0].Id != "wf-1" {
+		t.Fatalf("saved = %+v", saved.Rules)
+	}
+
+	listed, err := ws.WorkflowHookListCommand(context.Background(), wshrpc.WorkflowHookListRequest{})
+	if err != nil {
+		t.Fatalf("list after save: %v", err)
+	}
+	if len(listed.Rules) != 1 || listed.Rules[0].MinDurationSec != 60 {
+		t.Fatalf("round trip = %+v", listed.Rules)
+	}
+}
+
+func TestWorkflowHookSaveRejectsInvalidRules(t *testing.T) {
+	isolateWorkflowConfigHome(t)
+	ws := &WshServer{}
+	bad := []wconfig.WorkflowHookRuleType{{
+		Id:           "wf-bad",
+		Enabled:      true,
+		TriggerEvent: "onSomethingElse",
+		Action:       "system-notify",
+	}}
+	if _, err := ws.WorkflowHookSaveCommand(context.Background(), wshrpc.WorkflowHookSaveRequest{Rules: bad}); err == nil || !strings.Contains(err.Error(), "E_USAGE") {
+		t.Fatalf("invalid save: got %v, want E_USAGE", err)
+	}
+	listed, err := ws.WorkflowHookListCommand(context.Background(), wshrpc.WorkflowHookListRequest{})
+	if err != nil {
+		t.Fatalf("list: %v", err)
+	}
+	if len(listed.Rules) != 0 {
+		t.Fatalf("invalid save must not persist anything, got %+v", listed.Rules)
+	}
+}
+
+func TestWorkflowHookPreviewDryRun(t *testing.T) {
+	ws := &WshServer{}
+	req := wshrpc.WorkflowHookPreviewRequest{
+		Rule: wconfig.WorkflowHookRuleType{
+			Id:             "wf-1",
+			Enabled:        true,
+			TriggerEvent:   "onSessionDone",
+			ProviderFilter: "codex",
+			MinDurationSec: 30,
+			Action:         "system-notify",
+		},
+		Sample: agenthook.WorkflowSampleEvent{Provider: "Codex", Event: "onSessionDone", DurationSec: 61},
+	}
+	res, err := ws.WorkflowHookPreviewCommand(context.Background(), req)
+	if err != nil {
+		t.Fatalf("preview: %v", err)
+	}
+	if !res.Matched {
+		t.Fatalf("preview should match, got %+v", res)
+	}
+	req.Sample.DurationSec = 10
+	if res, err = ws.WorkflowHookPreviewCommand(context.Background(), req); err != nil || res.Matched || res.Reason != "duration-below-min" {
+		t.Fatalf("short sample = (%+v, %v), want duration-below-min miss", res, err)
+	}
+	req.Rule.TriggerEvent = "bogus"
+	if _, err := ws.WorkflowHookPreviewCommand(context.Background(), req); err == nil || !strings.Contains(err.Error(), "E_USAGE") {
+		t.Fatalf("unknown event: got %v, want E_USAGE", err)
 	}
 }

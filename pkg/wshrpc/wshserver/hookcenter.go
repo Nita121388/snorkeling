@@ -85,3 +85,28 @@ func (ws *WshServer) HookPingCommand(ctx context.Context, data wshrpc.HookPingRe
 	}
 	return &result, nil
 }
+
+// WorkflowHookListCommand reads the stored workflow-hook rules.
+func (ws *WshServer) WorkflowHookListCommand(ctx context.Context, data wshrpc.WorkflowHookListRequest) (*wshrpc.WorkflowHookListResult, error) {
+	return &wshrpc.WorkflowHookListResult{Rules: agenthook.ListRules()}, nil
+}
+
+// WorkflowHookSaveCommand validates and atomically replaces the rule set.
+// A validation failure returns E_USAGE without touching settings.json.
+func (ws *WshServer) WorkflowHookSaveCommand(ctx context.Context, data wshrpc.WorkflowHookSaveRequest) (*wshrpc.WorkflowHookSaveResult, error) {
+	rules, err := agenthook.SaveRules(data.Rules)
+	if err != nil {
+		return nil, fmt.Errorf("E_USAGE: %v", err)
+	}
+	return &wshrpc.WorkflowHookSaveResult{Rules: rules}, nil
+}
+
+// WorkflowHookPreviewCommand is the pure dry-run matcher behind the settings
+// UI's "simulate trigger" button; it never reads or writes settings.
+func (ws *WshServer) WorkflowHookPreviewCommand(ctx context.Context, data wshrpc.WorkflowHookPreviewRequest) (*wshrpc.WorkflowHookPreviewResult, error) {
+	if !agenthook.ValidWorkflowTriggerEvent(data.Rule.TriggerEvent) {
+		return nil, fmt.Errorf("E_USAGE: unknown trigger event %q", data.Rule.TriggerEvent)
+	}
+	matched, reason := agenthook.PreviewMatchReason(data.Rule, data.Sample)
+	return &wshrpc.WorkflowHookPreviewResult{Matched: matched, Reason: reason}, nil
+}
