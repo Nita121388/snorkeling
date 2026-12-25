@@ -12,7 +12,7 @@ import { RpcApi } from "@/app/store/wshclientapi";
 import { TabRpcClient } from "@/app/store/wshrpcutil";
 import { i18n } from "@/i18n/config";
 
-export type HubViewId = "text" | "deck" | "approval" | "inbox" | "note" | "views" | "studio" | "sources";
+export type HubViewId = "text" | "deck" | "approval" | "runs" | "inbox" | "note" | "views" | "studio" | "sources";
 
 export type HubViewDef = {
     id: HubViewId;
@@ -21,6 +21,7 @@ export type HubViewDef = {
         | "commontext:hub.viewText"
         | "commontext:hub.viewDeck"
         | "commontext:hub.viewApproval"
+        | "commontext:hub.viewRuns"
         | "commontext:hub.viewInbox"
         | "commontext:hub.viewNote"
         | "commontext:hub.viewViews"
@@ -30,6 +31,7 @@ export type HubViewDef = {
         | "commontext:hub.viewTextDesc"
         | "commontext:hub.viewDeckDesc"
         | "commontext:hub.viewApprovalDesc"
+        | "commontext:hub.viewRunsDesc"
         | "commontext:hub.viewInboxDesc"
         | "commontext:hub.viewNoteDesc"
         | "commontext:hub.viewViewsDesc"
@@ -41,6 +43,7 @@ export const HubViewDefs: HubViewDef[] = [
     { id: "text", icon: "📝", labelKey: "commontext:hub.viewText", descKey: "commontext:hub.viewTextDesc" },
     { id: "deck", icon: "🃏", labelKey: "commontext:hub.viewDeck", descKey: "commontext:hub.viewDeckDesc" },
     { id: "approval", icon: "⚖️", labelKey: "commontext:hub.viewApproval", descKey: "commontext:hub.viewApprovalDesc" },
+    { id: "runs", icon: "⚙️", labelKey: "commontext:hub.viewRuns", descKey: "commontext:hub.viewRunsDesc" },
     { id: "inbox", icon: "📥", labelKey: "commontext:hub.viewInbox", descKey: "commontext:hub.viewInboxDesc" },
     { id: "note", icon: "📒", labelKey: "commontext:hub.viewNote", descKey: "commontext:hub.viewNoteDesc" },
     { id: "views", icon: "📊", labelKey: "commontext:hub.viewViews", descKey: "commontext:hub.viewViewsDesc" },

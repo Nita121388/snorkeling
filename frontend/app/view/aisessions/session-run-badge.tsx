@@ -25,7 +25,11 @@ import { AgentStatusStore } from "@/app/agent-status/agent-status-store";
 import type { AgentStatus } from "@/app/agent-status/agent-status-types";
 import { formatAgentChipRuntime } from "@/app/agent-status/agent-status-runtime";
 import { Tooltip } from "@/app/element/tooltip";
-import { waveEventSubscribeSingle } from "@/app/store/wps";
+import {
+    ensureHeadlessRunsHydrated,
+    useHeadlessRuns,
+    useSessionHeadlessRun,
+} from "@/app/store/headless-runs-store";
 import "@/app/view/aisessions/session-run-badge.scss";
 import { cn, useAtomValueSafe } from "@/util/util";
 import * as jotai from "jotai";
@@ -79,7 +83,7 @@ export type SessionRunBadgeProps = {
 
 /**
  * 后台无头运行态（wshrpc.AgentRunSnapshot 的最小形状，F-1213 Pack 5）。
- * 从 wps `agentrun` 事件流维护，不直接依赖生成的 gotypes（避免把 Go 生成物
+ * 数据来自共享水合 Store（`@/app/store/headless-runs-store`），不直接依赖生成的 gotypes（避免把 Go 生成物
  * 绑进组件 props）。 */
 export type HeadlessAgentRun = {
     runId: string;
@@ -166,53 +170,29 @@ export function buildHeadlessRunBadgeView(
 }
 
 // ---------------------------------------------------------------------------
-// wps agentrun 事件源（模块级，row/detail 共享，一次订阅全列表受益）
+// 后台无头运行订阅（复用共享水合 Store，本模块只做 session 过滤投影）
 // ---------------------------------------------------------------------------
 
-const agentRunsAtom = jotai.atom<Record<string, HeadlessAgentRun>>({});
-let agentRunsSubscribed = false;
-
-/** 终态运行从映射中剔除，避免历史 run 永远挂着徽章。 */
-function applyAgentRunEvent(run: HeadlessAgentRun): void {
-    jotai.getDefaultStore().set(agentRunsAtom, (current: Record<string, HeadlessAgentRun>) => {
-        const key = run.sessionId ?? run.runId;
-        if (run.state === "closed" || run.state === "aborted") {
-            if (current[key] == null) return current;
-            const next = { ...current };
-            delete next[key];
-            return next;
-        }
-        if (current[key] === run) return current;
-        return { ...current, [key]: run };
-    });
-}
-
-function ensureAgentRunSubscription(): void {
-    if (agentRunsSubscribed) return;
-    agentRunsSubscribed = true;
-    waveEventSubscribeSingle({
-        eventType: "agentrun",
-        handler: (event) => {
-            const run = event.data as HeadlessAgentRun | undefined;
-            if (run == null || typeof run.runId !== "string" || run.runId === "") return;
-            applyAgentRunEvent(run);
-        },
-    });
-}
-
-/** 订阅后台无头运行态（按 sessionId 键控；闭态自动剔除）。 */
+/** 订阅后台无头运行态（按 sessionId 键控；终态 run 自动剔除）。 */
 export function useHeadlessAgentRuns(): Record<string, HeadlessAgentRun> {
     React.useEffect(() => {
-        ensureAgentRunSubscription();
+        ensureHeadlessRunsHydrated();
     }, []);
-    return jotai.useAtomValue(agentRunsAtom);
+    const runs = useHeadlessRuns();
+    return React.useMemo(() => {
+        const bySession: Record<string, HeadlessAgentRun> = {};
+        for (const run of runs) {
+            if (run.state === "closed" || run.state === "aborted") continue;
+            if (run.sessionId == null || run.sessionId === "") continue;
+            bySession[run.sessionId] = run;
+        }
+        return bySession;
+    }, [runs]);
 }
 
-/** 单个会话的后台无头运行态（null = 无）。 */
+/** 单个会话的后台无头运行态（null = 无；同 sessionId 取最新非终态 run）。 */
 export function useSessionAgentRun(sessionId: string | null | undefined): HeadlessAgentRun | null {
-    const runs = useHeadlessAgentRuns();
-    if (sessionId == null || sessionId === "") return null;
-    return runs[sessionId] ?? null;
+    return useSessionHeadlessRun(sessionId);
 }
 
 /**

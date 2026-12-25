@@ -191,7 +191,9 @@ func (m *Manager) now() time.Time {
 }
 
 // runTitle derives the live-registry title: explicit override, else the first
-// non-empty prompt line, whitespace-normalized, bounded to 60 chars.
+// non-empty prompt line, whitespace-normalized, bounded to 48 runes. The bound
+// must be rune-based, never a byte slice: CJK/emoji titles sliced at 60 bytes
+// would split a UTF-8 sequence and emit U+FFFD in the UI.
 func runTitle(req StartRequest) string {
 	if t := strings.TrimSpace(req.Title); t != "" {
 		return t
@@ -202,8 +204,9 @@ func runTitle(req StartRequest) string {
 			continue
 		}
 		normalized := strings.Join(strings.Fields(trimmed), " ")
-		if len(normalized) > 60 {
-			normalized = normalized[:60]
+		runes := []rune(normalized)
+		if len(runes) > 48 {
+			normalized = string(runes[:48]) + "…"
 		}
 		return normalized
 	}

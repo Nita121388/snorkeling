@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 )
 
 // TestAgentRunCmdRegistered guards the wiring: `agent run` and all seven
@@ -156,5 +157,62 @@ func TestAgentRunRpcTimeout(t *testing.T) {
 	}
 	if got := agentRunRpcTimeoutMs(true, 2*60*60*1000); got < 2*60*60*1000 {
 		t.Fatalf("wait budget must cover the turn timeout, got %d", got)
+	}
+}
+
+// TestAgentRunStartTitleFlag pins the --title flag wiring: the flag is
+// registered as a string flag on `agent run start`, an explicit value wins
+// over the prompt-derived title, and empty falls back to the first prompt
+// line (rune-safe).
+func TestAgentRunStartTitleFlag(t *testing.T) {
+	restore := func() {
+		agentRunProfile = ""
+		agentRunPrompt = ""
+		agentRunTitle = ""
+	}
+	restore()
+	defer restore()
+
+	flag := agentRunStartCmd.Flags().Lookup("title")
+	if flag == nil {
+		t.Fatal("agent run start is missing the --title flag")
+	}
+	if flag.Value.Type() != "string" {
+		t.Fatalf("--title must be a string flag, got %q", flag.Value.Type())
+	}
+
+	if err := flag.Value.Set("flag-title"); err != nil {
+		t.Fatalf("setting --title failed: %v", err)
+	}
+	agentRunProfile = "pi"
+	agentRunPrompt = "first prompt line\nsecond"
+	req, err := buildAgentRunStartRequest()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if req.Title != "flag-title" {
+		t.Fatalf("--title must override the prompt-derived title, got %q", req.Title)
+	}
+
+	agentRunTitle = ""
+	req, err = buildAgentRunStartRequest()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if req.Title != "first prompt line" {
+		t.Fatalf("empty --title must fall back to the first prompt line, got %q", req.Title)
+	}
+
+	// Rune-safe fallback: 51 runes / 171 bytes, misaligned at byte 60.
+	agentRunPrompt = "a" + strings.Repeat("🚀", 20) + strings.Repeat("中", 30)
+	req, err = buildAgentRunStartRequest()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !utf8.ValidString(req.Title) || strings.ContainsRune(req.Title, '�') {
+		t.Fatalf("derived title must be rune-safe, got %q", req.Title)
+	}
+	if runes := []rune(req.Title); len(runes) != 49 {
+		t.Fatalf("derived title must cap at 48 runes + ellipsis, got %d runes", len(runes))
 	}
 }

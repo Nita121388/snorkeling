@@ -6,11 +6,13 @@
 
 import { i18n } from "@/i18n/config";
 import { MarkdownReadonly } from "@/app/element/markdown-readonly";
+import { useHeadlessRunCounts } from "@/app/store/headless-runs-store";
 import { fireAndForget } from "@/util/util";
 import clsx from "clsx";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { HubDeck } from "./hub-deck";
+import { HubRunsView } from "./hub-runs-view";
 import {
     DefaultHubClient,
     HubViewDefs,
@@ -38,11 +40,14 @@ export function HubViewSwitcherBar({
     onSelectView,
 }: HubViewSwitcherBarProps): React.JSX.Element {
     useTranslation("commontext");
+    // 后台运行计数角标（N71 HR-1）：有 run 在跑时在 ⚙️ 标签上显示数量。
+    const runCounts = useHeadlessRunCounts();
     return (
         <div className="flex flex-wrap items-center gap-1" data-testid="hub-view-switcher">
             {HubViewDefs.map((def) => {
                 const active = activeView === def.id;
                 const showBadge = (def.id === "deck" || def.id === "approval") && pendingCount > 0;
+                const showRunBadge = def.id === "runs" && runCounts.running > 0;
                 return (
                     <button
                         key={def.id}
@@ -61,6 +66,14 @@ export function HubViewSwitcherBar({
                         {showBadge && (
                             <span className="rounded-full bg-warning/20 px-1.5 text-[10px] text-warning">
                                 {pendingCount}
+                            </span>
+                        )}
+                        {showRunBadge && (
+                            <span
+                                data-testid="hub-runs-tab-badge"
+                                className="rounded-full bg-accentbg px-1.5 text-[10px] text-accent"
+                            >
+                                {runCounts.running}
                             </span>
                         )}
                     </button>
@@ -122,8 +135,12 @@ export function HubWorkspace({
     }, [client, onPendingCountChange]);
 
     React.useEffect(() => {
+        if (view === "runs") {
+            // ⚙️ 后台运行面板自带共享水合 Store，不走 Hub 源/记录 RPC。
+            return;
+        }
         fireAndForget(refresh);
-    }, [refresh]);
+    }, [refresh, view]);
 
     // hub:views render surface: fetch stored views when the tab is visible.
     // Depends on `loading` so a post-review refresh (approve/reject on the
@@ -286,6 +303,14 @@ export function HubWorkspace({
                     onAct={handleAct}
                     onOpenHeroBot={client.openHeroBot}
                 />
+            </div>
+        );
+    }
+
+    if (view === "runs") {
+        return (
+            <div className="flex min-h-0 flex-1 flex-col">
+                <HubRunsView />
             </div>
         );
     }

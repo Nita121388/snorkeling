@@ -16,6 +16,7 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/wavetermdev/waveterm/pkg/aisessions"
 	"github.com/wavetermdev/waveterm/pkg/aisessions/chat"
@@ -841,5 +842,40 @@ func TestAgentRun_MultiTurnResumeFromIdleAndProgress(t *testing.T) {
 	}
 	if !sawTool {
 		t.Fatalf("expected progress callback to report active bash tool, got %+v", progressEvents)
+	}
+}
+
+// TestRunTitleUTF8Safe locks the rune-safe title bound (N71): byte-slicing a
+// CJK/emoji prompt at 60 bytes split a UTF-8 sequence and pushed U+FFFD into
+// live session titles. The bound is 48 runes + "…" and must stay valid UTF-8.
+func TestRunTitleUTF8Safe(t *testing.T) {
+	// 51 runes / 171 bytes, and byte 60 lands mid-rune: the pre-fix byte slice
+	// (normalized[:60]) produced invalid UTF-8 with U+FFFD.
+	long := "a" + strings.Repeat("🚀", 20) + strings.Repeat("中", 30)
+	if len(long) <= 60 {
+		t.Fatalf("fixture must exceed 60 bytes, got %d", len(long))
+	}
+	if old := long[:60]; utf8.ValidString(old) {
+		t.Fatalf("fixture must be misaligned at byte 60 so the old byte slice is invalid UTF-8")
+	}
+	got := runTitle(StartRequest{Source: "pi", Prompt: long})
+	if !utf8.ValidString(got) {
+		t.Fatalf("title must stay valid UTF-8, got %q", got)
+	}
+	if strings.ContainsRune(got, '�') {
+		t.Fatalf("title must not contain U+FFFD, got %q", got)
+	}
+	if runes := []rune(got); len(runes) != 49 { // 48 runes + ellipsis
+		t.Fatalf("title must be capped at 48 runes + ellipsis, got %d runes", len(runes))
+	}
+
+	// Explicit title always wins over the prompt-derived one.
+	if got := runTitle(StartRequest{Source: "pi", Prompt: "derived", Title: "显式标题"}); got != "显式标题" {
+		t.Fatalf("explicit title must win, got %q", got)
+	}
+
+	// Short prompts pass through untouched (whitespace-normalized only).
+	if got := runTitle(StartRequest{Source: "pi", Prompt: "  中文  短标题\nsecond"}); got != "中文 短标题" {
+		t.Fatalf("short CJK title must pass through, got %q", got)
 	}
 }
