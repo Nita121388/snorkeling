@@ -877,3 +877,14 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **白名单补签**：generatego import + wshclient 机械重出、agentskill commands.md 机械重出、gotypes/wshclientapi 机械重出、主链路补两个测试文件。
 - **commit**：`95ef81282` 已推 `origin/main`。
 - **下轮线索**：① Pack P4 设置「插件与 Hook 中心」大标签页（消费本轮 hook RPC）；② 前端尚无 hook 消费面（gotypes 已就绪）；③ 真实机器跑 `wsh hook status/diff` 真机验收留 nita（G7）；④ Pack P5/P6 仍待排。
+
+## 第 71 轮 · 2026-12-25（上午）
+
+- **选中项**：多 Agent Pack P4（`design/plans/agent-plugins-hooks-multichat-2026-12-21.md` §5 排定）——设置「插件与 Hook 中心」大标签页 + 工作流钩子规则引擎。执行模式：async worker 实现（budget 180min，一切顺利）→ 主链路独立复核 → 提交推送。
+- **类型**：前端设置页（弱把握→直接实现，有 DOM 测试判据）+ 后端规则引擎有机器判据 → 直接改。
+- **改动文件**：新建 `frontend/app/view/waveconfig/agentpluginshooks/`（index/4 tabs/providers/scss/2 dom.test，约 2840 行）+ `pkg/agenthook/workflow.go`(318)+`workflow_test.go`(340)；修改 `waveconfig-model.ts`、`agenthooksettingsmodal.tsx`（跳转条）、`i18n/locales/{en,zh}/waveconfig.json`(+145 each)、`pkg/wconfig/settingsconfig.go`+`metaconsts.go`、`pkg/wshrpc/wshrpctypes.go`+`wshserver/hookcenter.go`+test、`pkg/agentscope/scope.go`、`wshclient.go`/`wshclientapi.ts`/`gotypes.d.ts`（机械重出）。
+- **验证数字（主链路亲测）**：vitest waveconfig **13 文件 / 102 测试全绿**（24.89s）；`i18n:check` allowlist 外 0 / parity 0；tsc **62=62**；`electron-vite build` **exit 0**；`go test ./pkg/agenthook/... ./pkg/wconfig/... ./pkg/agentscope/...` ok（6.967s/10.569s/0.442s）+ vet 0 行；`wshserver -run "TestHook|TestWorkflow"` ok；detect-changes 14 files/220 symbols/medium 无 HIGH。
+- **白名单补签**：hookcenter_test.go（handler 测试）、metaconsts.go（generatego 自动重出）、providers.ts（目录内明示）；预批内 wshrpctypes/hookcenter/wshclient/wshclientapi/gotypes/agentscope。
+- **诚实边界**：workflow 引擎是「已测规则库 + hub.TriggerDispatcher 守卫接线骨架」——事件发射器与 notify/hub-enqueue 投递未实现，DispatchHero 无生产调用方；CLI `wsh hook workflow` 未加（RPC-only）。
+- **commit**：`65c7392f1` 已推 `origin/main`。
+- **下轮线索**：① Pack P5 `pkg/agentplugin`（Manifest v1 + SHA-256 信任门禁 + ACP Sidecar + examples/agent-plugins/echo-acp 集成测试）；② 工作流钩子真实触发链 + CLI；③ 外部插件组 UI 待 P5 填充；④ G7 真机验收（设置页观感/卸载二次确认/Ping 探针）留 nita。

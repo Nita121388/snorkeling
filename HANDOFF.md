@@ -1,4 +1,15 @@
-# HANDOFF — 接手必读（2026-12-24 更新）
+# HANDOFF — 接手必读（2026-12-25 更新）
+
+## 2026-12-25（上午）：多 Agent Pack P4 落地（设置「插件与 Hook 中心」大标签页 + 工作流钩子规则引擎）
+
+> **本包为 `design/plans/agent-plugins-hooks-multichat-2026-12-21.md` §5 Pack P4（下一棒：P5 `pkg/agentplugin` 插件架构 Manifest v1 + SHA-256 信任门禁 + ACP Sidecar）。** commit `65c7392f1` 已推 `origin/main`。
+> **前端设置页**：`waveconfig-model.ts` 在 agentAccess 后注册 `agentPluginsHooks`（nameKey/visualComponent）；新建 `agentpluginshooks/`（~2,840 行）：顶部健康条（footprint+events 数据源实算）+ 4 子视图——①内置 5 家插件卡片（External 组 P5 空态）②Hook 足迹表 + 只读 unified Diff 弹窗 + 安装/卸载二次确认（含 `--restore-backup`）③实时探针（Ping 追加日志行）与事件流水（errors-only 筛选）④工作流钩子规则编辑 + dry-run 模拟触发；旧 `agenthooksettingsmodal` 顶部加跳转条（createBlock 直达，旧功能零改动）；i18n en/zh 各 +145 键。
+> **后端规则引擎**：`pkg/agenthook/workflow.go`（318 行）——schema 校验（未知事件/动作拒绝、id 唯一、shell-hook 须显式启用、hero-dispatch 须有 target）、settings.json[`agent:workflowhooks`] 类型化原子整存（校验失败不落盘）、`PreviewMatch(Reason)` 纯函数（事件/provider 大小写/glob/minDuration 过滤）；**反循环护栏**：`DispatchHero` 把 (SourceEventID, RuleID) 组幂等键强制经 `hub.TriggerDispatcher`（幂等 + per-Hero 冷却窗 + wake 失败释放预约）。
+> **诚实边界**：workflow 引擎为「已测规则库 + 守卫接线骨架」——事件发射器（onSessionDone 等真实事件源）与 system-notify/hub-enqueue 投递执行器未实现，`DispatchHero` 当前无生产调用方（P5+ 接线）；CLI `wsh hook workflow list/save` 未加（RPC-only，任务可选项）。
+> **验证（主链路亲测复核）**：vitest waveconfig **13 文件/102 测试全绿**（新增 2 文件 9 用例 45 断言，24.89s）；`i18n:check` allowlist 外 **0**/parity **0**；tsc **62=62** 基线；`electron-vite build` exit 0；`go test ./pkg/agenthook/... ./pkg/wconfig/... ./pkg/agentscope/...` 全绿（6.967s/10.569s/0.442s）+ vet **0 行**；`go test ./pkg/wshrpc/wshserver/ -run "TestHook|TestWorkflow"` ok；detect-changes 14 files/220 symbols/medium 无 HIGH。
+> **白名单补签（最小增量）**：`hookcenter_test.go`（handler 伴生测试 +3 例）、`pkg/wconfig/metaconsts.go`（generatego 自动重出 +1）、`agentpluginshooks/providers.ts`（目录 glob 内但超出点名清单，明示）；预批内：wshrpctypes/hookcenter/wshclient/wshclientapi/gotypes/agentscope 机械重出。
+> **插曲（如实记录）**：worker 排错中误执行 `git stash`，3 秒内 `git stash pop` 完整恢复，工作树零丢失（报告已声明；主链路复核 stash 列表仅 3 条历史旧条目）。
+> **下轮线索**：① Pack P5 `pkg/agentplugin`（Manifest v1 + 信任门禁 + ACP Sidecar + 外部插件填充 plugins-tab External 组）；② 工作流钩子真实触发链（事件源→匹配→投递执行器）+ CLI；③ Ping 探针真机验收留 nita（G7）。
 
 ## 2026-12-24（下午）：多 Agent Pack P3 落地（`pkg/agenthook` 引擎拆解 + footprint/diff/备份卸载/遥测环/探针 RPC & CLI）
 
