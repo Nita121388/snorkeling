@@ -12,7 +12,17 @@ import { RpcApi } from "@/app/store/wshclientapi";
 import { TabRpcClient } from "@/app/store/wshrpcutil";
 import { i18n } from "@/i18n/config";
 
-export type HubViewId = "text" | "deck" | "approval" | "inbox" | "note" | "studio" | "sources";
+export type HubViewId =
+    | "text"
+    | "deck"
+    | "approval"
+    | "inbox"
+    | "note"
+    | "studio"
+    | "sources"
+    | "cockpit"
+    | "capmap"
+    | (string & {});
 
 export type HubViewDef = {
     id: HubViewId;
@@ -24,7 +34,9 @@ export type HubViewDef = {
         | "commontext:hub.viewInbox"
         | "commontext:hub.viewNote"
         | "commontext:hub.viewStudio"
-        | "commontext:hub.viewSources";
+        | "commontext:hub.viewSources"
+        | "commontext:hub.viewCockpit"
+        | "commontext:hub.viewCapMap";
     descKey:
         | "commontext:hub.viewTextDesc"
         | "commontext:hub.viewDeckDesc"
@@ -32,7 +44,9 @@ export type HubViewDef = {
         | "commontext:hub.viewInboxDesc"
         | "commontext:hub.viewNoteDesc"
         | "commontext:hub.viewStudioDesc"
-        | "commontext:hub.viewSourcesDesc";
+        | "commontext:hub.viewSourcesDesc"
+        | "commontext:hub.viewCockpitDesc"
+        | "commontext:hub.viewCapMapDesc";
 };
 
 export const HubViewDefs: HubViewDef[] = [
@@ -43,6 +57,8 @@ export const HubViewDefs: HubViewDef[] = [
     { id: "note", icon: "📒", labelKey: "commontext:hub.viewNote", descKey: "commontext:hub.viewNoteDesc" },
     { id: "studio", icon: "🦸", labelKey: "commontext:hub.viewStudio", descKey: "commontext:hub.viewStudioDesc" },
     { id: "sources", icon: "🔌", labelKey: "commontext:hub.viewSources", descKey: "commontext:hub.viewSourcesDesc" },
+    { id: "cockpit", icon: "🎛️", labelKey: "commontext:hub.viewCockpit", descKey: "commontext:hub.viewCockpitDesc" },
+    { id: "capmap", icon: "🗺️", labelKey: "commontext:hub.viewCapMap", descKey: "commontext:hub.viewCapMapDesc" },
 ];
 
 export type HubClient = {
@@ -53,6 +69,7 @@ export type HubClient = {
     approveCommonText: (id: string) => Promise<void>;
     rejectCommonText: (id: string) => Promise<void>;
     listHeroes: () => Promise<HeroOverviewEntry[]>;
+    listViews?: () => Promise<HubViewSpec[]>;
     openHeroBot: (heroId: string) => void;
 };
 
@@ -83,6 +100,10 @@ export const DefaultHubClient: HubClient = {
             return [];
         }
     },
+    listViews: () =>
+        TabRpcClient != null
+            ? RpcApi.HubViewsCommand(TabRpcClient).catch(() => [])
+            : Promise.resolve([]),
     openHeroBot: (heroId) => {
         modalsModel.popModal();
         modalsModel.pushModal("HeroRosterModal", { initialHeroId: heroId });
@@ -148,7 +169,7 @@ export async function executeHubRecordAction(
     client: HubClient,
     rec: HubRecord,
     actionKey: string,
-    opts: { confirm: boolean; heroId?: string }
+    opts: { confirm: boolean; heroId?: string; editText?: string }
 ): Promise<{ message: string; diff?: HubWritebackDiff }> {
     if (rec.sourceId === "commontext" && rec.pendingReview) {
         if (!opts.confirm) {
@@ -176,6 +197,7 @@ export async function executeHubRecordAction(
         recordId: rec.id,
         actionKey,
         heroId: opts.heroId ?? "",
+        editText: opts.editText,
         expectedHash: rec.lineHash ?? "",
         expectedRev: rec.rev ?? 0,
         actor: "human",

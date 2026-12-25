@@ -9,7 +9,10 @@ import { fireAndForget } from "@/util/util";
 import clsx from "clsx";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
+import { HubCapMap } from "./hub-capmap";
+import { HubCockpit } from "./hub-cockpit";
 import { HubDeck } from "./hub-deck";
+import { isCockpitRecord } from "./hub-engineering-utils";
 import {
     DefaultHubClient,
     HubViewDefs,
@@ -27,24 +30,37 @@ export type HubViewSwitcherBarProps = {
     activeView: HubViewId;
     pendingCount: number;
     onSelectView: (view: HubViewId) => void;
+    dynamicViews?: HubViewSpec[];
 };
 
 export function HubViewSwitcherBar({
     activeView,
     pendingCount,
     onSelectView,
+    dynamicViews,
 }: HubViewSwitcherBarProps): React.JSX.Element {
     useTranslation("commontext");
+    const defs: { id: HubViewId; icon: string; label: string; hint: string }[] = HubViewDefs.map((d) => ({
+        id: d.id,
+        icon: d.icon,
+        label: i18n.t(d.labelKey),
+        hint: i18n.t(d.descKey),
+    }));
+    for (const spec of dynamicViews ?? []) {
+        if (!defs.some((d) => d.id === spec.id)) {
+            defs.push({ id: spec.id, icon: spec.icon || "🧩", label: spec.title, hint: spec.title });
+        }
+    }
     return (
         <div className="flex flex-wrap items-center gap-1" data-testid="hub-view-switcher">
-            {HubViewDefs.map((def) => {
+            {defs.map((def) => {
                 const active = activeView === def.id;
                 const showBadge = (def.id === "deck" || def.id === "approval") && pendingCount > 0;
                 return (
                     <button
                         key={def.id}
                         type="button"
-                        title={i18n.t(def.descKey)}
+                        title={def.hint}
                         onClick={() => onSelectView(def.id)}
                         className={clsx(
                             "flex cursor-pointer items-center gap-1 rounded px-2 py-0.5 text-[11px] transition-colors",
@@ -54,7 +70,7 @@ export function HubViewSwitcherBar({
                         )}
                     >
                         <span>{def.icon}</span>
-                        <span>{i18n.t(def.labelKey)}</span>
+                        <span>{def.label}</span>
                         {showBadge && (
                             <span className="rounded-full bg-warning/20 px-1.5 text-[10px] text-warning">
                                 {pendingCount}
@@ -96,18 +112,22 @@ export function HubWorkspace({
     const [mountPath, setMountPath] = React.useState("");
     const [mountReason, setMountReason] = React.useState("");
     const [mountSubmitting, setMountSubmitting] = React.useState(false);
+    const [viewSpecs, setViewSpecs] = React.useState<HubViewSpec[]>([]);
+    const [cockpitFocus, setCockpitFocus] = React.useState<string | null>(null);
 
     const refresh = React.useCallback(async () => {
         setLoading(true);
         try {
-            const [srcs, recs, heroEntries] = await Promise.all([
+            const [srcs, recs, heroEntries, specs] = await Promise.all([
                 client.listSources(),
                 client.listRecords({}),
                 client.listHeroes(),
+                client.listViews != null ? client.listViews() : Promise.resolve([]),
             ]);
             setSources(srcs ?? []);
             setRecords(recs ?? []);
             setHeroes(heroEntries ?? []);
+            setViewSpecs(specs ?? []);
             onPendingCountChange?.((recs ?? []).filter(isPendingApprovalRecord).length);
         } catch (e) {
             setStatusBanner({ text: e instanceof Error ? e.message : String(e), kind: "err" });
@@ -121,9 +141,14 @@ export function HubWorkspace({
     }, [refresh]);
 
     const handleAct = React.useCallback(
-        async (rec: HubRecord, actionKey: string, confirm: boolean): Promise<HubWritebackDiff | undefined> => {
+        async (
+            rec: HubRecord,
+            actionKey: string,
+            confirm: boolean,
+            editText?: string
+        ): Promise<HubWritebackDiff | undefined> => {
             try {
-                const res = await executeHubRecordAction(client, rec, actionKey, { confirm });
+                const res = await executeHubRecordAction(client, rec, actionKey, { confirm, editText });
                 setStatusBanner({ text: res.message, kind: "ok" });
                 if (res.diff != null) {
                     setDiffPreview(res.diff);
@@ -232,7 +257,16 @@ export function HubWorkspace({
         [client, mountId, mountName, mountPath, mountProject, mountReason, mountSubmitting, refresh]
     );
 
-    if (view === "deck") {
+    // "Focus in Cockpit" from the Capability Map locally overrides the active
+    // view until the parent switches to another hub view.
+    const activeView: HubViewId = cockpitFocus != null ? "cockpit" : view;
+    const dynSpec = viewSpecs.find((v) => v.id === activeView);
+
+    React.useEffect(() => {
+        setCockpitFocus(null);
+    }, [view]);
+
+    if (view === "deck" || activeView === "deck") {
         return (
             <div className="flex min-h-0 flex-1 flex-col">
                 {statusBanner != null && (
@@ -254,6 +288,48 @@ export function HubWorkspace({
                     onSelectHero={setSelectedHeroId}
                     onAct={handleAct}
                     onOpenHeroBot={client.openHeroBot}
+                />
+            </div>
+        );
+    }
+
+    const renderBanner = () =>
+        statusBanner != null ? (
+            <div
+                className={clsx(
+                    "border-b px-3 py-1 text-[11px]",
+                    statusBanner.kind === "err"
+                        ? "border-error/40 bg-error/10 text-error"
+                        : "border-success/40 bg-success/10 text-success"
+                )}
+            >
+                {statusBanner.text}
+            </div>
+        ) : null;
+
+    if (activeView === "cockpit" || dynSpec?.layout === "cockpit") {
+        return (
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden" data-testid="hub-view-cockpit">
+                {renderBanner()}
+                <HubCockpit
+                    key={cockpitFocus ?? dynSpec?.id ?? "cockpit"}
+                    records={records.filter(isCockpitRecord)}
+                    onAct={handleAct}
+                    onOpenHeroBot={client.openHeroBot}
+                    initialSubsystem={cockpitFocus ?? dynSpec?.filter?.subsystem}
+                />
+            </div>
+        );
+    }
+
+    if (activeView === "capmap" || dynSpec?.layout === "capmap") {
+        return (
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden" data-testid="hub-view-capmap">
+                {renderBanner()}
+                <HubCapMap
+                    records={records}
+                    onFocusInCockpit={(subsystemId) => setCockpitFocus(subsystemId)}
+                    onSelectRecord={(r) => setSelectedRecordId(r.id)}
                 />
             </div>
         );

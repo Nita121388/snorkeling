@@ -8,7 +8,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { HubClient } from "./hub-model";
-import { HubWorkspace } from "./hub-views";
+import { HubViewSwitcherBar, HubWorkspace } from "./hub-views";
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -40,12 +40,16 @@ afterEach(() => {
     container.remove();
 });
 
-function makeStubClient(): {
+function makeStubClient(
+    extraRecords: HubRecord[] = [],
+    views: HubViewSpec[] = []
+): {
     client: HubClient;
     applyMock: ReturnType<typeof vi.fn>;
     proposeMountMock: ReturnType<typeof vi.fn>;
     approveCTMock: ReturnType<typeof vi.fn>;
     openBotMock: ReturnType<typeof vi.fn>;
+    listViewsMock: ReturnType<typeof vi.fn>;
 } {
     const sources: HubSourceSpec[] = [
         {
@@ -111,6 +115,7 @@ function makeStubClient(): {
             rev: 1,
             body: "Verify go test and vitest",
         },
+        ...extraRecords,
     ];
     const heroes: HeroOverviewEntry[] = [
         {
@@ -164,6 +169,7 @@ function makeStubClient(): {
     }));
     const approveCTMock = vi.fn(async () => undefined);
     const openBotMock = vi.fn();
+    const listViewsMock = vi.fn(async (): Promise<HubViewSpec[]> => views);
 
     const client: HubClient = {
         listSources: vi.fn(async () => sources),
@@ -174,9 +180,10 @@ function makeStubClient(): {
         rejectCommonText: vi.fn(async () => undefined),
         listHeroes: vi.fn(async () => heroes),
         openHeroBot: openBotMock,
+        listViews: listViewsMock,
     };
 
-    return { client, applyMock, proposeMountMock, approveCTMock, openBotMock };
+    return { client, applyMock, proposeMountMock, approveCTMock, openBotMock, listViewsMock };
 }
 
 describe("HubWorkspace", () => {
@@ -306,5 +313,138 @@ describe("HubWorkspace", () => {
             })
         );
         expect(container.textContent).toContain("已提交挂载提案");
+    });
+});
+
+const engineeringRecords: HubRecord[] = [
+    {
+        id: "wi-human",
+        title: "Decide rollback path",
+        type: "work_item",
+        sourceId: "proj-loop",
+        status: "pending",
+        sourceUri: "loop/items/N-2001.md",
+        rev: 1,
+        heroId: "nita",
+        updatedAt: "2026-12-20T10:00:00Z",
+        engineering: {
+            itemId: "N-2001",
+            priority: "P0",
+            severity: "S1",
+            subsystem: "pkg/hub",
+            mappedBy: "touch:path-heuristic",
+            runState: "parked",
+            parkReason: "human-wall",
+            gates: { g1: "pass", g2: "pass", g3: "human", g4: "na", g5: "na", g6: "na", g7: "na" },
+            ask: "Roll back or patch forward?",
+            options: ["Roll back", "Patch forward"],
+        },
+    },
+    {
+        id: "wi-running",
+        title: "Cockpit view wiring",
+        type: "work_item",
+        sourceId: "proj-loop",
+        status: "doing",
+        sourceUri: "loop/items/N-2003.md",
+        rev: 1,
+        updatedAt: "2026-12-22T12:00:00Z",
+        engineering: {
+            itemId: "N-2003",
+            priority: "P2",
+            subsystem: "frontend/hub",
+            mappedBy: "touch:path-heuristic",
+            runState: "running",
+            gates: { g1: "pass", g2: "pass", g3: "pass", g4: "pass", g5: "na", g6: "na", g7: "na" },
+        },
+    },
+];
+
+describe("HubWorkspace engineering views", () => {
+    it("renders the Engineering Cockpit view with pulses, rail and gate pills", async () => {
+        const { client } = makeStubClient(engineeringRecords);
+
+        await act(async () => {
+            root.render(<HubWorkspace view="cockpit" client={client} />);
+            await flush();
+        });
+
+        expect(container.querySelector('[data-testid="hub-view-cockpit"]')).not.toBeNull();
+        expect(container.querySelector('[data-testid="cockpit-pulse-human"]')?.textContent).toContain("待人签");
+        expect(container.querySelector('[data-testid="cockpit-subsystem-pkg/hub"]')).not.toBeNull();
+        // every visible card carries the fixed 7-gate chain
+        const cards = Array.from(container.querySelectorAll('[data-testid="cockpit-card"]'));
+        expect(cards.length).toBeGreaterThan(0);
+        for (const card of cards) {
+            expect(card.querySelectorAll('[data-testid="cockpit-gate"]').length).toBe(7);
+        }
+    });
+
+    it("resolves a dynamic hub view with layout cockpit via listViews", async () => {
+        const { client, listViewsMock } = makeStubClient(engineeringRecords, [
+            {
+                id: "eng-cockpit",
+                title: "Engineering Cockpit",
+                icon: "🎛️",
+                layout: "cockpit",
+                filter: { subsystem: "pkg/hub" },
+            },
+        ]);
+
+        await act(async () => {
+            root.render(<HubWorkspace view="eng-cockpit" client={client} />);
+            await flush();
+        });
+
+        expect(listViewsMock).toHaveBeenCalled();
+        expect(container.querySelector('[data-testid="hub-view-cockpit"]')).not.toBeNull();
+        // the dynamic view filter seeds the subsystem rail selection
+        const railBtn = container.querySelector<HTMLButtonElement>(
+            '[data-testid="cockpit-subsystem-pkg/hub"]'
+        );
+        expect(railBtn?.className).toContain("bg-hoverbg");
+    });
+
+    it("renders Capability Map and focuses a subsystem back into the cockpit", async () => {
+        const { client } = makeStubClient(engineeringRecords);
+
+        await act(async () => {
+            root.render(<HubWorkspace view="capmap" client={client} />);
+            await flush();
+        });
+
+        expect(container.querySelector('[data-testid="hub-view-capmap"]')).not.toBeNull();
+        expect(container.querySelector('[data-testid="capmap-card-frontend/hub"]')).not.toBeNull();
+
+        act(() => {
+            container.querySelector<HTMLButtonElement>('[data-testid="capmap-card-frontend/hub"]').click();
+        });
+        expect(container.querySelector('[data-testid="capmap-drilldown"]').textContent).toContain(
+            "Cockpit view wiring"
+        );
+
+        await act(async () => {
+            container.querySelector<HTMLButtonElement>('[data-testid="capmap-focus-cockpit"]').click();
+            await flush();
+        });
+
+        expect(container.querySelector('[data-testid="hub-view-cockpit"]')).not.toBeNull();
+        expect(container.textContent).toContain("Cockpit view wiring");
+        expect(container.textContent).not.toContain("Decide rollback path");
+    });
+
+    it("switcher bar renders dynamic views alongside the built-in views", () => {
+        act(() => {
+            root.render(
+                <HubViewSwitcherBar
+                    activeView="text"
+                    pendingCount={0}
+                    onSelectView={() => {}}
+                    dynamicViews={[{ id: "eng-cockpit", title: "Engineering Cockpit", layout: "cockpit" }]}
+                />
+            );
+        });
+        expect(container.textContent).toContain("工程驾驶舱");
+        expect(container.textContent).toContain("Engineering Cockpit");
     });
 });
