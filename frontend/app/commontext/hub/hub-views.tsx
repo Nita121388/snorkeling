@@ -13,7 +13,9 @@ import { HubDeck } from "./hub-deck";
 import {
     DefaultHubClient,
     HubViewDefs,
+    askUserSessionFromTags,
     executeHubRecordAction,
+    hubTypeBadgeLabel,
     isInboxRecord,
     isNoteRecord,
     isPendingApprovalRecord,
@@ -532,9 +534,7 @@ export function HubWorkspace({
                                 <div>
                                     <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
                                         <span className="rounded bg-accentbg px-1.5 py-0.5 text-accent">
-                                            {selectedRec.type === "schema_mount"
-                                                ? i18n.t("commontext:hub.badgeSchemaMount")
-                                                : selectedRec.type}
+                                            {hubTypeBadgeLabel(selectedRec.type)}
                                         </span>
                                         <span className="rounded border border-border px-1.5 py-0.5 text-secondary">
                                             {selectedRec.status}
@@ -555,6 +555,23 @@ export function HubWorkspace({
                                         )}
                                     </div>
                                     <div className="mt-2 text-sm font-semibold text-primary">{selectedRec.title}</div>
+                                    {selectedRec.type === "ask_user" && (
+                                        <div
+                                            className="mt-1.5 flex flex-wrap items-center gap-1.5"
+                                            data-testid="hub-detail-askuser-meta"
+                                        >
+                                            <span className="rounded border border-border/70 bg-surface px-1.5 py-0.5 font-mono text-[10px] text-secondary">
+                                                🤖 {i18n.t("commontext:hub.askUserAgent", { agent: selectedRec.project || selectedRec.sourceId })}
+                                            </span>
+                                            {askUserSessionFromTags(selectedRec) !== "" && (
+                                                <span className="rounded border border-border/70 bg-surface px-1.5 py-0.5 font-mono text-[10px] text-secondary">
+                                                    {i18n.t("commontext:hub.askUserSession", {
+                                                        session: askUserSessionFromTags(selectedRec),
+                                                    })}
+                                                </span>
+                                            )}
+                                        </div>
+                                    )}
                                     <div className="mt-1 truncate font-mono text-[10px] text-muted" title={selectedRec.sourceUri}>
                                         📄 {selectedRec.sourceUri}
                                     </div>

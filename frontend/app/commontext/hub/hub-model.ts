@@ -95,12 +95,33 @@ export function isPendingApprovalRecord(r: HubRecord): boolean {
     }
     return (
         r.status === "pending" &&
-        (r.type === "gate" || r.type === "approval" || r.type === "proposal" || r.type === "schema_mount")
+        (r.type === "gate" ||
+            r.type === "approval" ||
+            r.type === "proposal" ||
+            r.type === "schema_mount" ||
+            r.type === "ask_user")
     );
 }
 
 export function isInboxRecord(r: HubRecord): boolean {
     return r.sourceId !== "commontext" && (r.type === "inbox" || r.type === "gate" || r.type === "proposal");
+}
+
+/** Localized type-chip label for the board cards (ask_user/schema_mount get a
+ * human label instead of the raw record type). */
+export function hubTypeBadgeLabel(type: string): string {
+    if (type === "schema_mount") {
+        return i18n.t("commontext:hub.badgeSchemaMount");
+    }
+    if (type === "ask_user") {
+        return i18n.t("commontext:hub.badgeAskUser");
+    }
+    return type;
+}
+
+/** ask_user cards carry "session:<id>" in tags; extract it for the session badge. */
+export function askUserSessionFromTags(r: HubRecord): string {
+    return (r.tags ?? []).find((tag) => tag.startsWith("session:"))?.slice("session:".length) ?? "";
 }
 
 export function isNoteRecord(r: HubRecord): boolean {
@@ -116,6 +137,9 @@ export function primaryApproveActionKey(r: HubRecord): string {
         return primary.key;
     }
     if (r.type === "schema_mount") {
+        return "approve";
+    }
+    if (r.type === "ask_user") {
         return "approve";
     }
     if (r.type === "gate" || r.type === "approval") {
@@ -134,6 +158,9 @@ export function rejectActionKey(r: HubRecord): string {
     const danger = r.actions?.find((a) => a.danger);
     if (danger != null) {
         return danger.key;
+    }
+    if (r.type === "ask_user") {
+        return "reject";
     }
     if (r.type === "proposal" || r.sourceId === "hero-memory") {
         return "dismiss";

@@ -37,6 +37,7 @@ const (
 	TypeText        = "text"
 	TypeNote        = "note"
 	TypeSchemaMount = "schema_mount"
+	TypeAskUser     = "ask_user" // Pack P6a: agent permission request synced to the approval board
 )
 
 const (
@@ -169,7 +170,7 @@ func IsPendingApproval(rec Record) bool {
 	if rec.Status != StatusPending {
 		return false
 	}
-	return rec.Type == TypeProposal || rec.Type == TypeGate || rec.Type == TypeSchemaMount || (rec.Type == TypeText && rec.PendingReview)
+	return rec.Type == TypeProposal || rec.Type == TypeGate || rec.Type == TypeSchemaMount || rec.Type == TypeAskUser || (rec.Type == TypeText && rec.PendingReview)
 }
 
 // ActionsFor derives legal actions purely from (rec.Type, rec.Status).
@@ -198,6 +199,17 @@ func ActionsFor(rec Record) []ActionDef {
 		return []ActionDef{
 			{Key: "authorize", Label: "Authorize", Primary: true, NextStatus: StatusDone, TriggersHero: true},
 			{Key: "reject", Label: "Block", Danger: true, NextStatus: StatusRejected},
+		}
+	case TypeAskUser:
+		// Agent permission request (ACP session/request_permission, Pack P6a):
+		// approving/denying writes back a permission/respond to the agent
+		// chat session; it never triggers a Hero run.
+		if rec.Status != StatusPending {
+			return nil
+		}
+		return []ActionDef{
+			{Key: "approve", Label: "Allow", Primary: true, NextStatus: StatusDone},
+			{Key: "reject", Label: "Deny", Danger: true, NextStatus: StatusRejected},
 		}
 	case TypeText:
 		if rec.PendingReview && rec.Status == StatusPending {

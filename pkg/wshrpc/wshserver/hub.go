@@ -130,6 +130,9 @@ func buildDefaultHubManager() (*hub.Manager, error) {
 	adapters := []hub.SourceAdapter{
 		hub.NewCommonTextBridge(&commonTextStoreBridge{}),
 		hub.NewProposalAdapter(hubProposalStoreFn(), applyApprovedMountToConfig),
+		// Pack P6a: live agent permission requests (chat AskUser events) sync
+		// onto the approval board; approve/deny writes back permission/respond.
+		hub.NewAskUserAdapter(),
 	}
 	if heroRoot := resolveHubHeroRoot(cfg.Settings); heroRoot != "" {
 		adapters = append(adapters, hub.NewHeroMemoryAdapter(heroRoot))

@@ -17,6 +17,25 @@
 // Other agents are wired as Provider implementations behind the same interface.
 package chat
 
+import "context"
+
+// Permission outcomes for answering an AskUser permission request. The wire
+// values match agentplugin's permission/respond outcomes
+// (agentplugin.PermissionAllow / PermissionDeny).
+const (
+	PermissionOutcomeAllow = "allow"
+	PermissionOutcomeDeny  = "deny"
+)
+
+// PermissionResponder is implemented by chat adapters whose agent answers
+// AskUser requests through an explicit permission/respond round-trip (the
+// ACP sidecar tier). It is the writeback channel of the CommonText approval
+// board (Pack P6a): HubActCommand approve/reject → RespondPermission.
+// Adapters without a permission protocol simply do not implement it.
+type PermissionResponder interface {
+	RespondPermission(ctx context.Context, session *Session, requestID, outcome string, args map[string]any) error
+}
+
 // ChatEventType is a small, stable vocabulary shared by every adapter and
 // rendered by the frontend. Adapters map their native events onto these.
 type ChatEventType string
