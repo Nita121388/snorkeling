@@ -73,9 +73,9 @@ type agentRun struct {
 	logWriter *runLogWriter
 	cleanupFn func()
 
-	timeoutTimer  *time.Timer
-	turnTimeout   time.Duration
-	waiters       []chan struct{}
+	timeoutTimer   *time.Timer
+	turnTimeout    time.Duration
+	waiters        []chan struct{}
 	lastProgressAt int64
 }
 
@@ -150,6 +150,27 @@ func (m *Manager) SetEnvProvider(fn func(StartRequest) ([]string, func())) {
 func (m *Manager) SetOnStateChange(fn func(RunSnapshot)) {
 	m.mu.Lock()
 	m.onStateChange = fn
+	m.mu.Unlock()
+}
+
+// ChainOnStateChange wraps the currently installed state-change observer: fn
+// runs first, then the previously installed observer (if any). Unlike
+// SetOnStateChange this never replaces an existing listener, so independent
+// consumers (e.g. the Event_AgentRun bridge and workflow-hook wiring) can
+// coexist regardless of install order. The callbacks fire only after
+// Manager.mu is released (same contract as SetOnStateChange).
+func (m *Manager) ChainOnStateChange(fn func(RunSnapshot)) {
+	if fn == nil {
+		return
+	}
+	m.mu.Lock()
+	prev := m.onStateChange
+	m.onStateChange = func(snap RunSnapshot) {
+		fn(snap)
+		if prev != nil {
+			prev(snap)
+		}
+	}
 	m.mu.Unlock()
 }
 

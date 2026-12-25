@@ -5,6 +5,7 @@ package hub
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 )
@@ -84,5 +85,55 @@ func TestTriggerDispatcherAntiPingPongAndCooldown(t *testing.T) {
 	outDry, err := disp.Dispatch(context.Background(), resDry, wake)
 	if err != nil || outDry.Triggered || outDry.SkippedBy != "not-triggerable" {
 		t.Fatalf("expected dry-run ignored, out=%+v err=%v", outDry, err)
+	}
+}
+
+func TestTriggerWakeTimeout(t *testing.T) {
+	now := time.Unix(1_700_000_000, 0)
+	disp := NewTriggerDispatcher(15*time.Second, func() time.Time { return now })
+	if got := disp.SetWakeTimeout(40 * time.Millisecond); got != disp {
+		t.Fatal("SetWakeTimeout must be chainable and return the dispatcher")
+	}
+
+	res := &ApplyResult{
+		RecordID:          "proj-a:L20",
+		ActionKey:         "dispatch_hero",
+		Changed:           true,
+		ShouldTriggerHero: true,
+		HeroID:            "nita",
+		RecordTitle:       "Slow wake",
+		RecordRev:         1,
+	}
+
+	// The wakeFn deliberately ignores ctx and blocks 300ms: Dispatch must
+	// still return at ~wakeTimeout (40ms) with the context timeout error.
+	slowWake := func(_ context.Context, _, _ string, _ *ApplyResult) (string, error) {
+		time.Sleep(300 * time.Millisecond)
+		return "late-run", nil
+	}
+	start := time.Now()
+	out, err := disp.Dispatch(context.Background(), res, slowWake)
+	elapsed := time.Since(start)
+	if err == nil {
+		t.Fatalf("expected timeout error, got outcome=%+v after %s", out, elapsed)
+	}
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("err = %v, want context.DeadlineExceeded", err)
+	}
+	if elapsed >= 150*time.Millisecond {
+		t.Fatalf("Dispatch blocked for %s, want ~40ms wake timeout", elapsed)
+	}
+	if out.Triggered {
+		t.Fatalf("timed-out dispatch must report Triggered=false: %+v", out)
+	}
+
+	// The timeout must release both the idempotency and cooldown reservations
+	// so an immediate retry of the exact same event with a healthy wakeFn
+	// fires.
+	out, err = disp.Dispatch(context.Background(), res, func(_ context.Context, heroID, _ string, _ *ApplyResult) (string, error) {
+		return "run-" + heroID, nil
+	})
+	if err != nil || !out.Triggered {
+		t.Fatalf("retry after wake timeout must succeed: outcome=%+v err=%v", out, err)
 	}
 }

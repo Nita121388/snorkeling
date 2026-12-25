@@ -15,6 +15,10 @@ import (
 // by Hub data-driven actions to avoid trigger loops / ping-pong cascades.
 const DefaultTriggerCooldown = 15 * time.Second
 
+// DefaultTriggerWakeTimeout bounds how long Dispatch waits for a wakeFn to
+// return before it gives up and releases its idempotency/cooldown reservations.
+const DefaultTriggerWakeTimeout = 5 * time.Second
+
 // TriggerOutcome reports whether a Hero wake-up fired or was suppressed by
 // anti-ping-pong guardrails.
 type TriggerOutcome struct {
@@ -33,11 +37,12 @@ type TriggerWakeFn func(ctx context.Context, heroID, prompt string, res *ApplyRe
 // TriggerDispatcher coordinates data-driven Hero wakeups with anti-ping-pong
 // deduplication (per (recordId, actionKey, rev)) and per-Hero cooldowns.
 type TriggerDispatcher struct {
-	mu         sync.Mutex
-	cooldown   time.Duration
-	nowFn      func() time.Time
-	seenIdem   map[string]time.Time
-	lastByHero map[string]time.Time
+	mu          sync.Mutex
+	cooldown    time.Duration
+	wakeTimeout time.Duration
+	nowFn       func() time.Time
+	seenIdem    map[string]time.Time
+	lastByHero  map[string]time.Time
 }
 
 // NewTriggerDispatcher builds a dispatcher with explicit cooldown and clock.
@@ -54,6 +59,27 @@ func NewTriggerDispatcher(cooldown time.Duration, nowFn func() time.Time) *Trigg
 		seenIdem:   map[string]time.Time{},
 		lastByHero: map[string]time.Time{},
 	}
+}
+
+// SetWakeTimeout overrides how long Dispatch waits for wakeFn (default
+// DefaultTriggerWakeTimeout). A non-positive value restores the default.
+// Returns the dispatcher so it can be chained onto construction.
+func (d *TriggerDispatcher) SetWakeTimeout(dur time.Duration) *TriggerDispatcher {
+	d.mu.Lock()
+	d.wakeTimeout = dur
+	d.mu.Unlock()
+	return d
+}
+
+// effectiveWakeTimeout resolves the zero value to DefaultTriggerWakeTimeout.
+func (d *TriggerDispatcher) effectiveWakeTimeout() time.Duration {
+	d.mu.Lock()
+	timeout := d.wakeTimeout
+	d.mu.Unlock()
+	if timeout <= 0 {
+		return DefaultTriggerWakeTimeout
+	}
+	return timeout
 }
 
 // BuildTriggerPrompt formats the data-driven wake-up instruction handed to Hero Bot.
@@ -120,9 +146,12 @@ func (d *TriggerDispatcher) Dispatch(ctx context.Context, res *ApplyResult, wake
 			PromptText: prompt,
 		}, nil
 	}
-	runID, err := wakeFn(ctx, heroID, prompt, res)
+	wakeCtx, cancel := context.WithTimeout(ctx, d.effectiveWakeTimeout())
+	defer cancel()
+	runID, err := callWakeFn(wakeCtx, wakeFn, heroID, prompt, res)
 	if err != nil {
-		// Release reservation on hard dispatch failure so human retry can succeed.
+		// Release reservation on hard dispatch failure / wake timeout so a
+		// human retry of the same event can succeed.
 		d.mu.Lock()
 		delete(d.seenIdem, idemKey)
 		delete(d.lastByHero, heroID)
@@ -141,4 +170,26 @@ func (d *TriggerDispatcher) Dispatch(ctx context.Context, res *ApplyResult, wake
 		RunID:      runID,
 		PromptText: prompt,
 	}, nil
+}
+
+// callWakeFn runs wakeFn under a context deadline and returns as soon as
+// either the call finishes or the context expires. The write goroutine is
+// buffered so a wakeFn that ignores ctx and finishes later never leaks or
+// blocks; its late result is simply discarded.
+func callWakeFn(ctx context.Context, wakeFn TriggerWakeFn, heroID, prompt string, res *ApplyResult) (string, error) {
+	type wakeResult struct {
+		runID string
+		err   error
+	}
+	ch := make(chan wakeResult, 1)
+	go func() {
+		runID, err := wakeFn(ctx, heroID, prompt, res)
+		ch <- wakeResult{runID: runID, err: err}
+	}()
+	select {
+	case r := <-ch:
+		return r.runID, r.err
+	case <-ctx.Done():
+		return "", ctx.Err()
+	}
 }

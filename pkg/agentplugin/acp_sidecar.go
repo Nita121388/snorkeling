@@ -71,6 +71,11 @@ const (
 type ACPAdapter struct {
 	manifest AgentPluginManifest
 	dir      string
+
+	// ArtifactBaseDir overrides where oversize tool output spills. Empty
+	// (the default) resolves to wavebase.GetWaveDataDir() at spill time.
+	// Tests inject a temp dir; production leaves it unset.
+	ArtifactBaseDir string
 }
 
 // NewACPAdapter builds the sidecar-acp provider for one plugin manifest.
@@ -147,6 +152,10 @@ type acpDriver struct {
 
 	childWriteMu sync.Mutex
 	evtWriteMu   sync.Mutex
+
+	// artifactBaseDir is the spill base dir forwarded to the event mapper
+	// (mirrors ACPAdapter.ArtifactBaseDir; empty = wave data dir).
+	artifactBaseDir string
 
 	mu        sync.Mutex
 	nextID    int
@@ -255,20 +264,21 @@ func (a *ACPAdapter) Start(ctx context.Context, opts chat.StartOptions) (*chat.S
 	evtR, evtW := io.Pipe()
 
 	sess := chat.NewSessionWithIO(a.manifest.ID, opts, reqW, evtR)
-	mapper := &acpMapper{}
+	mapper := &acpMapper{artifactBaseDir: a.ArtifactBaseDir}
 	sess.SetMapper(mapper.mapEvent)
 
 	drv := &acpDriver{
-		manifest:  a.manifest,
-		opts:      opts,
-		sess:      sess,
-		cmd:       cmd,
-		childIn:   childIn,
-		childOut:  childOut,
-		reqR:      reqR,
-		evtW:      evtW,
-		pending:   map[string]*pendingRequest{},
-		stderrBuf: stderrBuf,
+		manifest:        a.manifest,
+		opts:            opts,
+		sess:            sess,
+		cmd:             cmd,
+		childIn:         childIn,
+		childOut:        childOut,
+		reqR:            reqR,
+		evtW:            evtW,
+		pending:         map[string]*pendingRequest{},
+		stderrBuf:       stderrBuf,
+		artifactBaseDir: a.ArtifactBaseDir,
 	}
 	attachDriver(sess, drv)
 	go drv.run()
@@ -680,7 +690,19 @@ func (d *acpDriver) writeSessionResponse(id string, data map[string]any, success
 }
 
 // acpMapper turns ACP notification events into the ChatEvent vocabulary.
-type acpMapper struct{}
+// Tool call detail fields are routed through SpillToolOutput so an
+// oversized sidecar output can never balloon the in-memory event stream:
+// the inline Detail stays <= MaxInlineToolOutputBytes and the full payload
+// spills to <artifactBaseDir>/plugin-artifacts.
+type acpMapper struct {
+	artifactBaseDir string
+}
+
+// spillDetail caps one tool update's detail field (see SpillToolOutput).
+func (m *acpMapper) spillDetail(upd map[string]any) string {
+	detail, _, _ := SpillToolOutput(m.artifactBaseDir, acpString(upd["toolCallId"]), acpString(upd["detail"]))
+	return detail
+}
 
 func (m *acpMapper) mapEvent(evt chat.RpcEvent) *chat.ChatEvent {
 	params, _ := evt.Raw["params"].(map[string]any)
@@ -703,13 +725,13 @@ func (m *acpMapper) mapEvent(evt chat.RpcEvent) *chat.ChatEvent {
 			return &chat.ChatEvent{
 				Type: chat.ToolCallStart, ToolCallID: acpString(upd["toolCallId"]),
 				ToolName: acpString(upd["toolName"]), ToolStatus: "running",
-				Detail: acpString(upd["detail"]),
+				Detail: m.spillDetail(upd),
 			}
 		case "tool_update":
 			return &chat.ChatEvent{
 				Type: chat.ToolCallUpdate, ToolCallID: acpString(upd["toolCallId"]),
 				ToolName: acpString(upd["toolName"]), ToolStatus: "running",
-				Detail: acpString(upd["detail"]),
+				Detail: m.spillDetail(upd),
 			}
 		case "tool_end":
 			status := acpString(upd["status"])
@@ -719,7 +741,7 @@ func (m *acpMapper) mapEvent(evt chat.RpcEvent) *chat.ChatEvent {
 			return &chat.ChatEvent{
 				Type: chat.ToolCallEnd, ToolCallID: acpString(upd["toolCallId"]),
 				ToolName: acpString(upd["toolName"]), ToolStatus: status,
-				Detail: acpString(upd["detail"]),
+				Detail: m.spillDetail(upd),
 			}
 		default:
 			return nil // tolerate unknown update kinds
