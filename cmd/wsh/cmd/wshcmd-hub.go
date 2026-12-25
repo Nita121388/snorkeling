@@ -6,7 +6,10 @@
 package cmd
 
 import (
+	"encoding/json"
 	"fmt"
+	"io"
+	"os"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -37,6 +40,14 @@ var (
 	hubMountProject string
 	hubMountPath    string
 	hubMountReason  string
+
+	hubViewID       string
+	hubViewTitle    string
+	hubViewSummary  string
+	hubViewCols     string
+	hubViewRows     string
+	hubViewRowsFile string
+	hubViewAgent    string
 )
 
 var hubCmd = &cobra.Command{
@@ -82,6 +93,31 @@ var hubProposeMountCmd = &cobra.Command{
 	RunE:    hubProposeMountRun,
 }
 
+// Pack P6b hub:views: agent-built data views. `submit` is the agent creation
+// path (views land pending and stay invisible until a human approves them on
+// the hub board); `list` reads the store. Review is GUI-only by design: there
+// is deliberately no `wsh hub view approve`.
+var hubViewCmd = &cobra.Command{
+	Use:   "view",
+	Short: "Agent-built data views (hub:views, approve-before-mount)",
+}
+
+var hubViewSubmitCmd = &cobra.Command{
+	Use:     "submit",
+	Short:   "Submit a data view definition (always lands pending human approval)",
+	Args:    cobra.NoArgs,
+	PreRunE: preRunSetupRpcClient,
+	RunE:    hubViewSubmitRun,
+}
+
+var hubViewListCmd = &cobra.Command{
+	Use:     "list",
+	Short:   "List stored data views (pending + approved + rejected)",
+	Args:    cobra.NoArgs,
+	PreRunE: preRunSetupRpcClient,
+	RunE:    hubViewListRun,
+}
+
 func init() {
 	hubSourcesCmd.Flags().BoolVar(&hubJSON, "json", false, "output mounted sources as JSON")
 
@@ -113,10 +149,24 @@ func init() {
 	hubProposeMountCmd.Flags().StringVar(&hubMountReason, "reason", "", "why this source should be mounted")
 	hubProposeMountCmd.Flags().BoolVar(&hubJSON, "json", false, "output proposal record as JSON")
 
+	hubViewSubmitCmd.Flags().StringVar(&hubViewID, "id", "", "unique view id (required)")
+	hubViewSubmitCmd.Flags().StringVar(&hubViewTitle, "title", "", "view title (required)")
+	hubViewSubmitCmd.Flags().StringVar(&hubViewSummary, "summary", "", "one-line summary")
+	hubViewSubmitCmd.Flags().StringVar(&hubViewCols, "columns", "", "comma-separated column names (required)")
+	hubViewSubmitCmd.Flags().StringVar(&hubViewRows, "rows", "", "rows as a JSON array of string arrays, e.g. '[[\"a\",\"b\"]]'")
+	hubViewSubmitCmd.Flags().StringVar(&hubViewRowsFile, "rows-file", "", "read the rows JSON from a UTF-8 file, or '-' for stdin (recommended on Windows)")
+	hubViewSubmitCmd.Flags().StringVar(&hubViewAgent, "agent", "", "source agent name recorded on the view")
+	hubViewSubmitCmd.Flags().BoolVar(&hubJSON, "json", false, "output submitted view as JSON")
+
+	hubViewListCmd.Flags().StringVar(&hubStatus, "status", "", "filter by status (pending|approved|rejected); empty = all")
+	hubViewListCmd.Flags().BoolVar(&hubJSON, "json", false, "output views as JSON")
+
 	hubCmd.AddCommand(hubSourcesCmd)
 	hubCmd.AddCommand(hubListCmd)
 	hubCmd.AddCommand(hubActCmd)
 	hubCmd.AddCommand(hubProposeMountCmd)
+	hubViewCmd.AddCommand(hubViewSubmitCmd, hubViewListCmd)
+	hubCmd.AddCommand(hubViewCmd)
 	rootCmd.AddCommand(hubCmd)
 }
 
@@ -253,5 +303,91 @@ func hubProposeMountRun(cmd *cobra.Command, args []string) (rtnErr error) {
 		return writeJSONResult(res)
 	}
 	WriteStdout("proposed\t%s\t%s\t%s\n", res.Id, res.Status, res.Title)
+	return nil
+}
+
+// buildHubViewSubmitRequest assembles the wire request. Rows come from either
+// --rows (inline JSON) or --rows-file (file/stdin); columns are comma-split.
+func buildHubViewSubmitRequest() (wshrpc.HubViewSubmitRequest, error) {
+	id := strings.TrimSpace(hubViewID)
+	title := strings.TrimSpace(hubViewTitle)
+	cols := strings.TrimSpace(hubViewCols)
+	if id == "" || title == "" || cols == "" {
+		return wshrpc.HubViewSubmitRequest{}, fmt.Errorf("--id, --title and --columns are required")
+	}
+	rawRows := strings.TrimSpace(hubViewRows)
+	rowsFile := strings.TrimSpace(hubViewRowsFile)
+	if rawRows == "" && rowsFile == "" {
+		return wshrpc.HubViewSubmitRequest{}, fmt.Errorf("--rows or --rows-file is required")
+	}
+	if rawRows != "" && rowsFile != "" {
+		return wshrpc.HubViewSubmitRequest{}, fmt.Errorf("--rows and --rows-file are mutually exclusive")
+	}
+	if rowsFile != "" {
+		var data []byte
+		var err error
+		if rowsFile == "-" {
+			data, err = io.ReadAll(os.Stdin)
+		} else {
+			data, err = os.ReadFile(rowsFile)
+		}
+		if err != nil {
+			return wshrpc.HubViewSubmitRequest{}, fmt.Errorf("reading rows: %w", err)
+		}
+		rawRows = strings.TrimSpace(string(data))
+	}
+	var rows [][]string
+	if err := json.Unmarshal([]byte(rawRows), &rows); err != nil {
+		return wshrpc.HubViewSubmitRequest{}, fmt.Errorf("--rows must be a JSON array of string arrays: %w", err)
+	}
+	columns := make([]string, 0, 4)
+	for _, c := range strings.Split(cols, ",") {
+		if c = strings.TrimSpace(c); c != "" {
+			columns = append(columns, c)
+		}
+	}
+	return wshrpc.HubViewSubmitRequest{
+		Id:          id,
+		Title:       title,
+		Summary:     strings.TrimSpace(hubViewSummary),
+		Columns:     columns,
+		Rows:        rows,
+		SourceAgent: strings.TrimSpace(hubViewAgent),
+	}, nil
+}
+
+func hubViewSubmitRun(cmd *cobra.Command, args []string) (rtnErr error) {
+	defer func() {
+		sendActivity("hub view submit", rtnErr == nil)
+	}()
+	req, err := buildHubViewSubmitRequest()
+	if err != nil {
+		return err
+	}
+	res, err := wshclient.HubViewSubmitCommand(RpcClient, req, &wshrpc.RpcOpts{Timeout: 30000})
+	if err != nil {
+		return err
+	}
+	if hubJSON {
+		return writeJSONResult(res)
+	}
+	WriteStdout("submitted\t%s\t%s\t%d列x%d行\n", res.Id, res.Status, len(res.Columns), len(res.Rows))
+	return nil
+}
+
+func hubViewListRun(cmd *cobra.Command, args []string) (rtnErr error) {
+	defer func() {
+		sendActivity("hub view list", rtnErr == nil)
+	}()
+	res, err := wshclient.HubViewListCommand(RpcClient, wshrpc.HubViewListRequest{Status: strings.TrimSpace(hubStatus)}, &wshrpc.RpcOpts{Timeout: 30000})
+	if err != nil {
+		return err
+	}
+	if hubJSON {
+		return writeJSONResult(res)
+	}
+	for _, v := range res {
+		WriteStdout("%s\t%s\t%s\t%d列x%d行\n", v.Id, v.Status, v.Title, len(v.Columns), len(v.Rows))
+	}
 	return nil
 }

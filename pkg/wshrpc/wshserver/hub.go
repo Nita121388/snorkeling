@@ -22,10 +22,11 @@ import (
 // from wconfig (CommonText read-only + Hero Memory + configured external
 // Markdown files); tests swap it to verify the RPC surface offline.
 var (
-	hubManagerFn             = buildDefaultHubManager
-	hubProposalStoreFn       = func() *hub.ProposalStore { return hub.DefaultProposalStore() }
-	defaultHubTrigger        = hub.NewTriggerDispatcher(hub.DefaultTriggerCooldown, nil)
-	hubTriggerDispatcherFn   = func() *hub.TriggerDispatcher { return defaultHubTrigger }
+	hubManagerFn           = buildDefaultHubManager
+	hubProposalStoreFn     = func() *hub.ProposalStore { return hub.DefaultProposalStore() }
+	hubViewStoreFn         = func() *hub.ViewStore { return hub.DefaultViewStore() }
+	defaultHubTrigger      = hub.NewTriggerDispatcher(hub.DefaultTriggerCooldown, nil)
+	hubTriggerDispatcherFn = func() *hub.TriggerDispatcher { return defaultHubTrigger }
 )
 
 func hubManager() (*hub.Manager, error) {
@@ -133,6 +134,8 @@ func buildDefaultHubManager() (*hub.Manager, error) {
 		// Pack P6a: live agent permission requests (chat AskUser events) sync
 		// onto the approval board; approve/deny writes back permission/respond.
 		hub.NewAskUserAdapter(),
+		// Pack P6b hub:views: agent-built data views, approve-before-mount.
+		hub.NewViewsAdapter(hubViewStoreFn()),
 	}
 	if heroRoot := resolveHubHeroRoot(cfg.Settings); heroRoot != "" {
 		adapters = append(adapters, hub.NewHeroMemoryAdapter(heroRoot))
@@ -369,5 +372,88 @@ func (ws *WshServer) HubProposeMountCommand(_ context.Context, data wshrpc.HubPr
 	}
 	rec.Actions = hub.ActionsFor(rec)
 	out := hubRecordToRPC(rec)
+	return &out, nil
+}
+
+// ---------------------------------------------------------------------------
+// Pack P6b hub:views — agent-built data views (approve-before-mount)
+// ---------------------------------------------------------------------------
+
+func hubViewSpecToRPC(v hub.ViewSpec) wshrpc.HubViewSpec {
+	return wshrpc.HubViewSpec{
+		Id:          v.ID,
+		Title:       v.Title,
+		Summary:     v.Summary,
+		Columns:     append([]string(nil), v.Columns...),
+		Rows:        append([][]string(nil), v.Rows...),
+		SourceAgent: v.SourceAgent,
+		Tags:        append([]string(nil), v.Tags...),
+		Status:      v.Status,
+		Rev:         v.Rev,
+		CreatedAt:   v.CreatedAt,
+		UpdatedAt:   v.UpdatedAt,
+	}
+}
+
+// HubViewSubmitCommand is the agent-side creation path (`wsh hub view submit`).
+// A submitted view is always born pending: status is never read from the
+// request (the wire type has no status field), so an agent can never mint an
+// approved view or wash away a human rejection.
+func (ws *WshServer) HubViewSubmitCommand(_ context.Context, data wshrpc.HubViewSubmitRequest) (*wshrpc.HubViewSpec, error) {
+	spec, err := hubViewStoreFn().SubmitView(hub.ViewSpec{
+		ID:          data.Id,
+		Title:       data.Title,
+		Summary:     data.Summary,
+		Columns:     data.Columns,
+		Rows:        data.Rows,
+		SourceAgent: data.SourceAgent,
+		Tags:        data.Tags,
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := hubViewSpecToRPC(spec)
+	return &out, nil
+}
+
+// HubViewListCommand returns stored views. The render surface filters for
+// status=approved; pending views reach the approval board through the regular
+// Hub list, rejected views stay invisible everywhere.
+func (ws *WshServer) HubViewListCommand(_ context.Context, data wshrpc.HubViewListRequest) ([]wshrpc.HubViewSpec, error) {
+	var views []hub.ViewSpec
+	var err error
+	status := strings.TrimSpace(data.Status)
+	if status == "" {
+		views, err = hubViewStoreFn().List()
+	} else {
+		views, err = hubViewStoreFn().ListByStatus(status)
+	}
+	if err != nil {
+		return nil, err
+	}
+	out := make([]wshrpc.HubViewSpec, 0, len(views))
+	for _, v := range views {
+		out = append(out, hubViewSpecToRPC(v))
+	}
+	return out, nil
+}
+
+// HubViewReviewCommand is the human-only approval path (the desktop hub board).
+// It refuses external agent tokens outright (requireInApp): data-scope agents
+// can submit views but can never approve their own, and the command is
+// additionally absent from the agentscope surface (default-deny).
+func (ws *WshServer) HubViewReviewCommand(ctx context.Context, data wshrpc.HubViewReviewRequest) (*wshrpc.HubViewSpec, error) {
+	if err := requireInApp(ctx); err != nil {
+		return nil, err
+	}
+	viewID := strings.TrimSpace(data.ViewId)
+	if viewID == "" {
+		return nil, fmt.Errorf("E_USAGE: viewId is required")
+	}
+	spec, _, err := hubViewStoreFn().ReviewView(viewID, data.Approve)
+	if err != nil {
+		return nil, err
+	}
+	out := hubViewSpecToRPC(spec)
 	return &out, nil
 }

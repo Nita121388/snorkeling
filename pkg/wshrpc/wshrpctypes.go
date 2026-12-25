@@ -204,6 +204,16 @@ type WshRpcInterface interface {
 	HubListCommand(ctx context.Context, data HubListRequest) ([]HubRecord, error)
 	HubActCommand(ctx context.Context, data HubApplyRequest) (*HubApplyResult, error)
 	HubProposeMountCommand(ctx context.Context, data HubProposeMountRequest) (*HubRecord, error)
+	// Pack P6b hub:views: agent-submitted data views land pending; list is
+	// observe; review is the human-only approval path (refuses agent tokens,
+	// and the command is deliberately absent from the agentscope surface).
+	HubViewSubmitCommand(ctx context.Context, data HubViewSubmitRequest) (*HubViewSpec, error)
+	HubViewListCommand(ctx context.Context, data HubViewListRequest) ([]HubViewSpec, error)
+	HubViewReviewCommand(ctx context.Context, data HubViewReviewRequest) (*HubViewSpec, error)
+	// Pack P6b 档2: activate the built-in 06:50 cross-repo pulse morning-brief
+	// hero template (scaffold + daily scheduled task). Human-initiated only;
+	// deliberately absent from the agentscope surface.
+	MorningBriefInstallCommand(ctx context.Context, data MorningBriefInstallRequest) (*MorningBriefInstallResult, error)
 	// Hero Bot headless conversation thread (Phase 2 dual-mode: Bot + TUI).
 	HeroChatGetCommand(ctx context.Context, data HeroChatGetRequest) (*HeroChatState, error)
 	HeroChatSendCommand(ctx context.Context, data HeroChatSendRequest) (*HeroChatState, error)
@@ -3395,6 +3405,55 @@ type HubProposeMountRequest struct {
 	Reason  string `json:"reason,omitempty"`
 	Actor   string `json:"actor,omitempty"`
 	HeroId  string `json:"heroId,omitempty"`
+}
+
+// HubViewSpec is the wire shape of one agent-built data view (hub:views).
+type HubViewSpec struct {
+	Id          string     `json:"id"`
+	Title       string     `json:"title"`
+	Summary     string     `json:"summary,omitempty"`
+	Columns     []string   `json:"columns"`
+	Rows        [][]string `json:"rows"`
+	SourceAgent string     `json:"sourceAgent,omitempty"`
+	Tags        []string   `json:"tags,omitempty"`
+	Status      string     `json:"status"` // pending | approved | rejected
+	Rev         int64      `json:"rev"`
+	CreatedAt   string     `json:"createdAt"`
+	UpdatedAt   string     `json:"updatedAt"`
+}
+
+// HubViewSubmitRequest is the agent-side creation path. It deliberately has
+// no status field: a submitted view is always born pending (the one-way
+// human-approval gate mirrors the CommonText pendingreview precedent).
+type HubViewSubmitRequest struct {
+	Id          string     `json:"id"`
+	Title       string     `json:"title"`
+	Summary     string     `json:"summary,omitempty"`
+	Columns     []string   `json:"columns"`
+	Rows        [][]string `json:"rows"`
+	SourceAgent string     `json:"sourceAgent,omitempty"`
+	Tags        []string   `json:"tags,omitempty"`
+}
+
+type HubViewListRequest struct {
+	Status string `json:"status,omitempty"` // empty = all views
+}
+
+type HubViewReviewRequest struct {
+	ViewId  string `json:"viewId"`
+	Approve bool   `json:"approve"`
+}
+
+type MorningBriefInstallRequest struct {
+	// Empty for now: the hero root follows the production resolution chain.
+}
+
+type MorningBriefInstallResult struct {
+	HeroId         string `json:"heroId"`
+	HeroDir        string `json:"heroDir"`
+	TaskId         string `json:"taskId"`
+	ScheduleTime   string `json:"scheduleTime"`
+	PreviewMarkdown string `json:"previewMarkdown"`
 }
 
 // ---------------------------------------------------------------------------

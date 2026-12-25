@@ -167,6 +167,12 @@ var commandScopes = map[string]string{
 	"hublist":         Observe,
 	"hubact":          Data,
 	"hubproposemount": Data,
+	// Pack P6b hub:views: an external agent may submit data views (they land
+	// pending) and read them back. hubviewreview is deliberately NOT listed:
+	// approving a view is a human-only action, so the command stays default-
+	// deny for scoped tokens (and the handler refuses them too).
+	"hubviewsubmit": Data,
+	"hubviewlist":   Observe,
 
 	// Hero Bot headless conversation thread: read is observe, reset is data,
 	// send starts or drives an agent process so it requires launch.

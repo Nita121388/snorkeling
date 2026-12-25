@@ -38,6 +38,7 @@ const (
 	TypeNote        = "note"
 	TypeSchemaMount = "schema_mount"
 	TypeAskUser     = "ask_user" // Pack P6a: agent permission request synced to the approval board
+	TypeHubView     = "hub_view" // Pack P6b: agent-built data view (hub:views, approve-before-mount)
 )
 
 const (
@@ -170,7 +171,7 @@ func IsPendingApproval(rec Record) bool {
 	if rec.Status != StatusPending {
 		return false
 	}
-	return rec.Type == TypeProposal || rec.Type == TypeGate || rec.Type == TypeSchemaMount || rec.Type == TypeAskUser || (rec.Type == TypeText && rec.PendingReview)
+	return rec.Type == TypeProposal || rec.Type == TypeGate || rec.Type == TypeSchemaMount || rec.Type == TypeAskUser || rec.Type == TypeHubView || (rec.Type == TypeText && rec.PendingReview)
 }
 
 // ActionsFor derives legal actions purely from (rec.Type, rec.Status).
@@ -199,6 +200,17 @@ func ActionsFor(rec Record) []ActionDef {
 		return []ActionDef{
 			{Key: "authorize", Label: "Authorize", Primary: true, NextStatus: StatusDone, TriggersHero: true},
 			{Key: "reject", Label: "Block", Danger: true, NextStatus: StatusRejected},
+		}
+	case TypeHubView:
+		// Agent-built data view (P6b hub:views): the record appears on the
+		// board, but the generic hubact apply path is patch-locked; the real
+		// review runs through the human-only hubviewreview RPC.
+		if rec.Status != StatusPending {
+			return nil
+		}
+		return []ActionDef{
+			{Key: "approve", Label: "Approve View", Primary: true, NextStatus: StatusDone},
+			{Key: "reject", Label: "Reject", Danger: true, NextStatus: StatusRejected},
 		}
 	case TypeAskUser:
 		// Agent permission request (ACP session/request_permission, Pack P6a):

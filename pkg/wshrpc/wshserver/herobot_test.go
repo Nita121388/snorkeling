@@ -5,6 +5,7 @@ package wshserver
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"sync"
 	"testing"
@@ -257,5 +258,58 @@ func TestHeroChatSendRespectsExplicitSourceSwitch(t *testing.T) {
 	}
 	if s2.ActiveRun != nil {
 		_, _ = runMgr.Close(s2.ActiveRun.RunId)
+	}
+}
+
+// TestHeroChatResetAutoDistillsThread (Pack P6b 档3): resetting a hero bot with
+// conversation history distills the old thread into a pending CommonText card
+// BEFORE clearing; the distill write is best-effort and never blocks the reset.
+func TestHeroChatResetAutoDistillsThread(t *testing.T) {
+	origDistill := heroResetDistillFn
+	t.Cleanup(func() { heroResetDistillFn = origDistill })
+
+	var captured []hero.BotThread
+	var failNext bool
+	heroResetDistillFn = func(_ context.Context, heroID string, thread hero.BotThread) error {
+		if failNext {
+			return fmt.Errorf("simulated card write failure")
+		}
+		captured = append(captured, thread)
+		return nil
+	}
+
+	// Empty thread: nothing to distill.
+	ws := &WshServer{}
+	if _, err := ws.HeroChatResetCommand(context.Background(), wshrpc.HeroChatGetRequest{HeroId: "nita"}); err != nil {
+		t.Fatalf("empty-thread reset failed: %v", err)
+	}
+	if len(captured) != 0 {
+		t.Fatalf("empty thread must not trigger distill, got %+v", captured)
+	}
+
+	// Thread with turns: distill fires with the pre-clear snapshot.
+	if err := heroThreadStoreFn().Save(hero.BotThread{
+		HeroID: "nita",
+		Turns:  []hero.BotThreadTurn{{Role: "user", Text: "巡检一下"}, {Role: "assistant", Text: "全绿"}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ws.HeroChatResetCommand(context.Background(), wshrpc.HeroChatGetRequest{HeroId: "nita"}); err != nil {
+		t.Fatalf("reset failed: %v", err)
+	}
+	if len(captured) != 1 || len(captured[0].Turns) != 2 {
+		t.Fatalf("expected pre-clear thread snapshot, got %+v", captured)
+	}
+
+	// A failing distill write must not block the reset.
+	failNext = true
+	if err := heroThreadStoreFn().Save(hero.BotThread{
+		HeroID: "nita",
+		Turns:  []hero.BotThreadTurn{{Role: "user", Text: "再来一次"}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ws.HeroChatResetCommand(context.Background(), wshrpc.HeroChatGetRequest{HeroId: "nita"}); err != nil {
+		t.Fatalf("reset must survive distill failure: %v", err)
 	}
 }

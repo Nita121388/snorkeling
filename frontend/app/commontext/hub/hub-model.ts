@@ -12,7 +12,7 @@ import { RpcApi } from "@/app/store/wshclientapi";
 import { TabRpcClient } from "@/app/store/wshrpcutil";
 import { i18n } from "@/i18n/config";
 
-export type HubViewId = "text" | "deck" | "approval" | "inbox" | "note" | "studio" | "sources";
+export type HubViewId = "text" | "deck" | "approval" | "inbox" | "note" | "views" | "studio" | "sources";
 
 export type HubViewDef = {
     id: HubViewId;
@@ -23,6 +23,7 @@ export type HubViewDef = {
         | "commontext:hub.viewApproval"
         | "commontext:hub.viewInbox"
         | "commontext:hub.viewNote"
+        | "commontext:hub.viewViews"
         | "commontext:hub.viewStudio"
         | "commontext:hub.viewSources";
     descKey:
@@ -31,6 +32,7 @@ export type HubViewDef = {
         | "commontext:hub.viewApprovalDesc"
         | "commontext:hub.viewInboxDesc"
         | "commontext:hub.viewNoteDesc"
+        | "commontext:hub.viewViewsDesc"
         | "commontext:hub.viewStudioDesc"
         | "commontext:hub.viewSourcesDesc";
 };
@@ -41,6 +43,7 @@ export const HubViewDefs: HubViewDef[] = [
     { id: "approval", icon: "⚖️", labelKey: "commontext:hub.viewApproval", descKey: "commontext:hub.viewApprovalDesc" },
     { id: "inbox", icon: "📥", labelKey: "commontext:hub.viewInbox", descKey: "commontext:hub.viewInboxDesc" },
     { id: "note", icon: "📒", labelKey: "commontext:hub.viewNote", descKey: "commontext:hub.viewNoteDesc" },
+    { id: "views", icon: "📊", labelKey: "commontext:hub.viewViews", descKey: "commontext:hub.viewViewsDesc" },
     { id: "studio", icon: "🦸", labelKey: "commontext:hub.viewStudio", descKey: "commontext:hub.viewStudioDesc" },
     { id: "sources", icon: "🔌", labelKey: "commontext:hub.viewSources", descKey: "commontext:hub.viewSourcesDesc" },
 ];
@@ -52,6 +55,10 @@ export type HubClient = {
     proposeMount: (req: HubProposeMountRequest) => Promise<HubRecord>;
     approveCommonText: (id: string) => Promise<void>;
     rejectCommonText: (id: string) => Promise<void>;
+    // Pack P6b hub:views render + review surface. Optional so existing stub
+    // clients in tests keep compiling; HubWorkspace guards the call.
+    listViews?: () => Promise<HubViewSpec[]>;
+    reviewView?: (viewId: string, approve: boolean) => Promise<void>;
     listHeroes: () => Promise<HeroOverviewEntry[]>;
     openHeroBot: (heroId: string) => void;
 };
@@ -83,6 +90,16 @@ export const DefaultHubClient: HubClient = {
             return [];
         }
     },
+    listViews: () =>
+        TabRpcClient != null
+            ? RpcApi.HubViewListCommand(TabRpcClient, {})
+            : Promise.resolve([] as HubViewSpec[]),
+    reviewView: async (viewId: string, approve: boolean) => {
+        if (TabRpcClient == null) {
+            throw new Error("RPC client unavailable");
+        }
+        await RpcApi.HubViewReviewCommand(TabRpcClient, { viewId, approve });
+    },
     openHeroBot: (heroId) => {
         modalsModel.popModal();
         modalsModel.pushModal("HeroRosterModal", { initialHeroId: heroId });
@@ -99,7 +116,8 @@ export function isPendingApprovalRecord(r: HubRecord): boolean {
             r.type === "approval" ||
             r.type === "proposal" ||
             r.type === "schema_mount" ||
-            r.type === "ask_user")
+            r.type === "ask_user" ||
+            r.type === "hub_view")
     );
 }
 
@@ -116,12 +134,20 @@ export function hubTypeBadgeLabel(type: string): string {
     if (type === "ask_user") {
         return i18n.t("commontext:hub.badgeAskUser");
     }
+    if (type === "hub_view") {
+        return i18n.t("commontext:hub.badgeHubView");
+    }
     return type;
 }
 
 /** ask_user cards carry "session:<id>" in tags; extract it for the session badge. */
 export function askUserSessionFromTags(r: HubRecord): string {
     return (r.tags ?? []).find((tag) => tag.startsWith("session:"))?.slice("session:".length) ?? "";
+}
+
+/** hub_view record ids are "hub-views:view:<viewId>"; extract the raw view id. */
+export function hubViewIdFromRecord(r: HubRecord): string {
+    return r.id.startsWith("hub-views:view:") ? r.id.slice("hub-views:view:".length) : r.id;
 }
 
 export function isNoteRecord(r: HubRecord): boolean {
@@ -174,6 +200,34 @@ export async function executeHubRecordAction(
     actionKey: string,
     opts: { confirm: boolean; heroId?: string }
 ): Promise<{ message: string; diff?: HubWritebackDiff }> {
+    // Pack P6b hub:views: pending view cards review through the human-only
+    // hubviewreview RPC (the generic hubact apply path is patch-locked
+    // server-side, mirroring the CommonText pendingReview gate).
+    if (rec.sourceId === "hub-views" && rec.pendingReview) {
+        if (!opts.confirm) {
+            return {
+                message: i18n.t("commontext:hub.previewView"),
+                diff: {
+                    file: "hub-views.json",
+                    before: `${rec.title} [status=pending — hidden from render surface]`,
+                    after:
+                        actionKey === "reject" || actionKey === "dismiss"
+                            ? `${rec.title} [status=rejected — invisible]`
+                            : `${rec.title} [status=approved — rendered as a table]`,
+                },
+            };
+        }
+        if (client.reviewView == null) {
+            throw new Error("RPC client unavailable");
+        }
+        const approve = actionKey !== "reject" && actionKey !== "dismiss";
+        await client.reviewView(hubViewIdFromRecord(rec), approve);
+        return {
+            message: approve
+                ? i18n.t("commontext:hub.viewApprovedMsg", { title: rec.title })
+                : i18n.t("commontext:hub.viewRejectedMsg", { title: rec.title }),
+        };
+    }
     if (rec.sourceId === "commontext" && rec.pendingReview) {
         if (!opts.confirm) {
             return {

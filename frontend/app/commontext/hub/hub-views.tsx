@@ -98,6 +98,8 @@ export function HubWorkspace({
     const [mountPath, setMountPath] = React.useState("");
     const [mountReason, setMountReason] = React.useState("");
     const [mountSubmitting, setMountSubmitting] = React.useState(false);
+    // Pack P6b hub:views: approved agent-built views rendered as tables.
+    const [views, setViews] = React.useState<HubViewSpec[]>([]);
 
     const refresh = React.useCallback(async () => {
         setLoading(true);
@@ -121,6 +123,32 @@ export function HubWorkspace({
     React.useEffect(() => {
         fireAndForget(refresh);
     }, [refresh]);
+
+    // hub:views render surface: fetch stored views when the tab is visible.
+    // Depends on `loading` so a post-review refresh (approve/reject on the
+    // board) reloads the render set too.
+    const viewsVisible = view === "views";
+    React.useEffect(() => {
+        if (!viewsVisible) {
+            return;
+        }
+        let alive = true;
+        fireAndForget(async () => {
+            try {
+                const res = (await client.listViews?.()) ?? [];
+                if (alive) {
+                    setViews(res);
+                }
+            } catch (e) {
+                if (alive) {
+                    setStatusBanner({ text: e instanceof Error ? e.message : String(e), kind: "err" });
+                }
+            }
+        });
+        return () => {
+            alive = false;
+        };
+    }, [client, viewsVisible, loading]);
 
     const handleAct = React.useCallback(
         async (rec: HubRecord, actionKey: string, confirm: boolean): Promise<HubWritebackDiff | undefined> => {
@@ -274,7 +302,7 @@ export function HubWorkspace({
                     placeholder={i18n.t("commontext:hub.filterPlaceholder")}
                     className="min-w-[180px] flex-1 rounded border border-border bg-surface px-2 py-1 text-xs text-primary outline-none focus:border-accent"
                 />
-                {projects.length > 0 && view !== "sources" && view !== "studio" && (
+                {projects.length > 0 && view !== "sources" && view !== "studio" && view !== "views" && (
                     <select
                         value={selectedProject}
                         onChange={(e) => setSelectedProject(e.target.value)}
@@ -322,7 +350,79 @@ export function HubWorkspace({
                 </div>
             )}
 
-            {view === "sources" ? (
+            {view === "views" ? (
+                <div className="min-h-0 flex-1 overflow-y-auto p-3" data-testid="hub-view-views">
+                    <div className="mb-3 text-[11px] text-secondary">{i18n.t("commontext:hub.viewsIntro")}</div>
+                    {(() => {
+                        const approved = views.filter((v) => v.status === "approved");
+                        if (approved.length === 0) {
+                            return (
+                                <div className="p-6 text-center text-xs text-secondary">
+                                    {i18n.t("commontext:hub.viewsEmpty")}
+                                </div>
+                            );
+                        }
+                        return (
+                            <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
+                                {approved.map((v) => (
+                                    <div
+                                        key={v.id}
+                                        className="flex flex-col gap-2 rounded-lg border border-border bg-surface p-3"
+                                        data-testid="hub-view-card"
+                                        data-view-id={v.id}
+                                    >
+                                        <div className="flex items-center gap-2">
+                                            <span className="text-xs font-semibold text-primary">{v.title}</span>
+                                            {v.sourceAgent && (
+                                                <span className="rounded bg-surface-soft px-1.5 py-0.5 font-mono text-[10px] text-secondary">
+                                                    🤖 {v.sourceAgent}
+                                                </span>
+                                            )}
+                                            <span className="ml-auto font-mono text-[10px] text-muted">
+                                                {i18n.t("commontext:hub.viewMeta", {
+                                                    count: v.rows.length,
+                                                    rev: v.rev,
+                                                })}
+                                            </span>
+                                        </div>
+                                        {v.summary && <div className="text-[11px] text-secondary">{v.summary}</div>}
+                                        <div className="overflow-x-auto" data-testid="hub-view-table">
+                                            <table className="w-full border-collapse text-left text-[11px]">
+                                                <thead>
+                                                    <tr>
+                                                        {v.columns.map((c) => (
+                                                            <th
+                                                                key={c}
+                                                                className="border-b border-border px-2 py-1 font-medium text-secondary"
+                                                            >
+                                                                {c}
+                                                            </th>
+                                                        ))}
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    {v.rows.map((row, i) => (
+                                                        <tr key={i}>
+                                                            {v.columns.map((c, j) => (
+                                                                <td
+                                                                    key={j}
+                                                                    className="border-b border-border/50 px-2 py-1 text-primary"
+                                                                >
+                                                                    {row[j] ?? ""}
+                                                                </td>
+                                                            ))}
+                                                        </tr>
+                                                    ))}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        );
+                    })()}
+                </div>
+            ) : view === "sources" ? (
                 <div className="min-h-0 flex-1 overflow-y-auto p-3">
                     <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                         <div className="text-[11px] text-secondary">{i18n.t("commontext:hub.sourcesIntro")}</div>

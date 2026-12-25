@@ -903,6 +903,24 @@ func HubSourcesCommand(w *wshutil.WshRpc, opts *wshrpc.RpcOpts) ([]wshrpc.HubSou
 	return resp, err
 }
 
+// command "hubviewlist", wshserver.HubViewListCommand
+func HubViewListCommand(w *wshutil.WshRpc, data wshrpc.HubViewListRequest, opts *wshrpc.RpcOpts) ([]wshrpc.HubViewSpec, error) {
+	resp, err := sendRpcRequestCallHelper[[]wshrpc.HubViewSpec](w, "hubviewlist", data, opts)
+	return resp, err
+}
+
+// command "hubviewreview", wshserver.HubViewReviewCommand
+func HubViewReviewCommand(w *wshutil.WshRpc, data wshrpc.HubViewReviewRequest, opts *wshrpc.RpcOpts) (*wshrpc.HubViewSpec, error) {
+	resp, err := sendRpcRequestCallHelper[*wshrpc.HubViewSpec](w, "hubviewreview", data, opts)
+	return resp, err
+}
+
+// command "hubviewsubmit", wshserver.HubViewSubmitCommand
+func HubViewSubmitCommand(w *wshutil.WshRpc, data wshrpc.HubViewSubmitRequest, opts *wshrpc.RpcOpts) (*wshrpc.HubViewSpec, error) {
+	resp, err := sendRpcRequestCallHelper[*wshrpc.HubViewSpec](w, "hubviewsubmit", data, opts)
+	return resp, err
+}
+
 // command "jobcmdexited", wshserver.JobCmdExitedCommand
 func JobCmdExitedCommand(w *wshutil.WshRpc, data wshrpc.CommandJobCmdExitedData, opts *wshrpc.RpcOpts) error {
 	_, err := sendRpcRequestCallHelper[any](w, "jobcmdexited", data, opts)
@@ -1027,6 +1045,12 @@ func MakeDraftFromLocalCommand(w *wshutil.WshRpc, data wshrpc.CommandMakeDraftFr
 func MessageCommand(w *wshutil.WshRpc, data wshrpc.CommandMessageData, opts *wshrpc.RpcOpts) error {
 	_, err := sendRpcRequestCallHelper[any](w, "message", data, opts)
 	return err
+}
+
+// command "morningbriefinstall", wshserver.MorningBriefInstallCommand
+func MorningBriefInstallCommand(w *wshutil.WshRpc, data wshrpc.MorningBriefInstallRequest, opts *wshrpc.RpcOpts) (*wshrpc.MorningBriefInstallResult, error) {
+	resp, err := sendRpcRequestCallHelper[*wshrpc.MorningBriefInstallResult](w, "morningbriefinstall", data, opts)
+	return resp, err
 }
 
 // command "networkonline", wshserver.NetworkOnlineCommand

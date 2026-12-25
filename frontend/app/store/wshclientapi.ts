@@ -900,6 +900,24 @@ export class RpcApiType {
         return client.wshRpcCall("hubsources", null, opts);
     }
 
+    // command "hubviewlist" [call]
+    HubViewListCommand(client: WshClient, data: HubViewListRequest, opts?: RpcOpts): Promise<HubViewSpec[]> {
+        if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "hubviewlist", data, opts);
+        return client.wshRpcCall("hubviewlist", data, opts);
+    }
+
+    // command "hubviewreview" [call]
+    HubViewReviewCommand(client: WshClient, data: HubViewReviewRequest, opts?: RpcOpts): Promise<HubViewSpec> {
+        if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "hubviewreview", data, opts);
+        return client.wshRpcCall("hubviewreview", data, opts);
+    }
+
+    // command "hubviewsubmit" [call]
+    HubViewSubmitCommand(client: WshClient, data: HubViewSubmitRequest, opts?: RpcOpts): Promise<HubViewSpec> {
+        if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "hubviewsubmit", data, opts);
+        return client.wshRpcCall("hubviewsubmit", data, opts);
+    }
+
     // command "jobcmdexited" [call]
     JobCmdExitedCommand(client: WshClient, data: CommandJobCmdExitedData, opts?: RpcOpts): Promise<void> {
         if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "jobcmdexited", data, opts);
@@ -1024,6 +1042,12 @@ export class RpcApiType {
     MessageCommand(client: WshClient, data: CommandMessageData, opts?: RpcOpts): Promise<void> {
         if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "message", data, opts);
         return client.wshRpcCall("message", data, opts);
+    }
+
+    // command "morningbriefinstall" [call]
+    MorningBriefInstallCommand(client: WshClient, data: MorningBriefInstallRequest, opts?: RpcOpts): Promise<MorningBriefInstallResult> {
+        if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "morningbriefinstall", data, opts);
+        return client.wshRpcCall("morningbriefinstall", data, opts);
     }
 
     // command "networkonline" [call]

@@ -3388,6 +3388,43 @@ declare global {
         count?: number;
     };
 
+    // wshrpc.HubViewListRequest
+    type HubViewListRequest = {
+        status?: string;
+    };
+
+    // wshrpc.HubViewReviewRequest
+    type HubViewReviewRequest = {
+        viewId: string;
+        approve: boolean;
+    };
+
+    // wshrpc.HubViewSpec
+    type HubViewSpec = {
+        id: string;
+        title: string;
+        summary?: string;
+        columns: string[];
+        rows: string[][];
+        sourceAgent?: string;
+        tags?: string[];
+        status: string;
+        rev: number;
+        createdAt: string;
+        updatedAt: string;
+    };
+
+    // wshrpc.HubViewSubmitRequest
+    type HubViewSubmitRequest = {
+        id: string;
+        title: string;
+        summary?: string;
+        columns: string[];
+        rows: string[][];
+        sourceAgent?: string;
+        tags?: string[];
+    };
+
     // wshrpc.HubWritebackDiff
     type HubWritebackDiff = {
         file: string;
@@ -3672,6 +3709,18 @@ declare global {
         provider?: string;
         default?: boolean;
         source: string;
+    };
+
+    // wshrpc.MorningBriefInstallRequest
+    type MorningBriefInstallRequest = object;
+
+    // wshrpc.MorningBriefInstallResult
+    type MorningBriefInstallResult = {
+        heroId: string;
+        heroDir: string;
+        taskId: string;
+        scheduleTime: string;
+        previewMarkdown: string;
     };
 
     // waveobj.ORef

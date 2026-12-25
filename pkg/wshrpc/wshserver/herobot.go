@@ -6,11 +6,13 @@ package wshserver
 import (
 	"context"
 	"fmt"
+	"log"
 	"path/filepath"
 	"strings"
 	"time"
 
 	"github.com/wavetermdev/waveterm/pkg/agentrun"
+	"github.com/wavetermdev/waveterm/pkg/commontextstore"
 	"github.com/wavetermdev/waveterm/pkg/hero"
 	"github.com/wavetermdev/waveterm/pkg/wconfig"
 	"github.com/wavetermdev/waveterm/pkg/wshrpc"
@@ -23,6 +25,25 @@ var (
 		return resolveHubHeroRoot(cfg.Settings)
 	}
 )
+
+// heroResetDistillFn is the Bot-reset auto-distill hook (Pack P6b 档3): before
+// Clear wipes a hero bot thread with real conversation history, the old
+// memory is distilled into a PENDING CommonText summary card through the same
+// one-way gate as `wsh data create` — the card only becomes formal when a
+// human approves it on the hub board.
+var heroResetDistillFn = func(ctx context.Context, heroID string, thread hero.BotThread) error {
+	title, text, ok := hero.ResetDistillSummary(heroID, thread)
+	if !ok {
+		return nil
+	}
+	_, err := commontextstore.CreatePending(ctx, commontextstore.CreatePendingRequest{
+		Title:     title,
+		Text:      text,
+		Tags:      []string{"hero-reset-distill", "hero:" + heroID},
+		AgentName: "herobot:" + heroID,
+	})
+	return err
+}
 
 var headlessCapableSources = map[string]bool{
 	"pi":          true,
@@ -368,6 +389,14 @@ func (ws *WshServer) HeroChatResetCommand(ctx context.Context, data wshrpc.HeroC
 	thread, err := store.Get(heroID)
 	if err != nil {
 		return nil, err
+	}
+	// Pack P6b 档3: distill the old thread into a pending CommonText card
+	// before it is wiped. Best-effort: a failing card write must never block
+	// the user's explicit reset.
+	if len(thread.Turns) > 0 {
+		if err := heroResetDistillFn(ctx, heroID, thread); err != nil {
+			log.Printf("herobot reset auto-distill for %s failed: %v", heroID, err)
+		}
 	}
 	if active, ok := resolveActiveHeroRun(agentRunManager(), heroID, thread); ok {
 		_, _ = agentRunManager().Close(active.RunID)
