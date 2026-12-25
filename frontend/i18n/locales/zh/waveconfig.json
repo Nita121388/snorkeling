@@ -587,7 +587,8 @@
     "datadir": {
         "group": {
             "locations": "数据位置",
-            "migration": "迁移数据"
+            "migration": "迁移数据",
+            "maintenance": "索引维护"
         },
         "row": {
             "aiSessions": "AI 会话数据",
@@ -601,7 +602,8 @@
         },
         "action": {
             "change": "更改数据位置",
-            "migrate": "迁移数据到新位置"
+            "migrate": "迁移数据到新位置",
+            "vacuum": "立即整理 (VACUUM)"
         },
         "notice": {
             "restartRequired": "已保存。重启应用后新位置生效。"
@@ -627,6 +629,24 @@
         },
         "error": {
             "beginRefused": "迁移无法启动。"
+        },
+        "maintenance": {
+            "label": "AI Sessions 索引",
+            "description": "AI Sessions 索引文件只有在 VACUUM 重写时才会变小。这里显示当前大小和可回收空间估计。",
+            "sizeLine": "{{size}} · 可回收 ≈ {{reclaimable}}",
+            "sizeUnknown": "索引大小未知"
+        },
+        "vacuum": {
+            "confirmTitle": "重写 AI Sessions 索引（VACUUM）？",
+            "confirmBody": "索引文件将被原地重写。完成之前应用可能出现卡顿（大型库需要几十秒）。不会删除任何会话或消息——内容保持不变。",
+            "cancel": "取消",
+            "confirm": "立即整理",
+            "runningTitle": "整理中…",
+            "runningBody": "正在重写 AI Sessions 索引文件。期间应用仍可使用，但可能变慢。",
+            "doneTitle": "整理完成",
+            "doneBody": "{{before}} → {{after}}（回收 {{reclaimed}}）",
+            "done": "完成",
+            "failedTitle": "整理失败"
         }
     },
     "agentPluginsHooks": {
@@ -663,7 +683,7 @@
             "builtInGroup": "内置插件（{{count}}）",
             "builtInBadge": "内置",
             "externalGroup": "外部插件",
-                        "externalEmpty": "外部插件目录（~/.config/snorkeling/plugins/agents/）暂无插件。放入 manifest.json 后会出现在这里待审查。",
+            "externalEmpty": "外部插件目录（~/.config/snorkeling/plugins/agents/）暂无插件。放入 manifest.json 后会出现在这里待审查。",
             "loading": "正在加载外部插件…",
             "loadFailed": "外部插件加载失败：{{error}}",
             "retry": "重试",

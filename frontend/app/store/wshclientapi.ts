@@ -1452,6 +1452,18 @@ export class RpcApiType {
         return client.wshRpcCall("sessionget", data, opts);
     }
 
+    // command "sessionindexstats" [call]
+    SessionIndexStatsCommand(client: WshClient, data: SessionIndexStatsRequest, opts?: RpcOpts): Promise<SessionIndexStatsResult> {
+        if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "sessionindexstats", data, opts);
+        return client.wshRpcCall("sessionindexstats", data, opts);
+    }
+
+    // command "sessionindexvacuum" [call]
+    SessionIndexVacuumCommand(client: WshClient, data: SessionIndexVacuumRequest, opts?: RpcOpts): Promise<SessionIndexVacuumResult> {
+        if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "sessionindexvacuum", data, opts);
+        return client.wshRpcCall("sessionindexvacuum", data, opts);
+    }
+
     // command "sessioninfo" [call]
     SessionInfoCommand(client: WshClient, data: SessionInfoRequest, opts?: RpcOpts): Promise<SessionInfoResult> {
         if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "sessioninfo", data, opts);

@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/wavetermdev/waveterm/pkg/agentcontrol"
@@ -289,4 +290,70 @@ func normalizeMarkedFilter(marked string) string {
 		return "unstarred"
 	}
 	return marked
+}
+
+// sessionIndexVacuumRunning guards against two vacuums overlapping: the
+// SQLite lock would serialize them anyway, the flag just fails the second
+// caller fast with E_BUSY instead of parking it behind the rewrite.
+var sessionIndexVacuumRunning atomic.Bool
+
+func sessionIndexStatsResult(version int, stats aisessions.SQLiteIndexStorage) *wshrpc.SessionIndexStatsResult {
+	return &wshrpc.SessionIndexStatsResult{
+		Version:       version,
+		Path:          stats.Path,
+		FileBytes:     stats.FileBytes,
+		WalBytes:      stats.WalBytes,
+		PageBytes:     stats.PageBytes,
+		PageCount:     stats.PageCount,
+		FreelistPages: stats.FreelistPages,
+		FreelistBytes: stats.FreelistBytes,
+	}
+}
+
+// SessionIndexStatsCommand reads the AI Sessions index maintenance view
+// (file size + freelist estimate). Read-only.
+func (ws *WshServer) SessionIndexStatsCommand(ctx context.Context, data wshrpc.SessionIndexStatsRequest) (*wshrpc.SessionIndexStatsResult, error) {
+	idx, err := aisessions.OpenSQLiteIndex("", "")
+	if err != nil {
+		return nil, fmt.Errorf("E_NOT_FOUND: open AI sessions index: %v", err)
+	}
+	defer idx.Close()
+	stats, err := idx.StorageStats(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return sessionIndexStatsResult(wshrpc.AgentControlVersion, stats), nil
+}
+
+// SessionIndexVacuumCommand rewrites the AI Sessions index file so freelist
+// pages return to the OS (P6c: the settings page's one-click VACUUM). It is an
+// admin write: it refuses without Confirm, and E_BUSY is the busy answer —
+// the vacuum never hard-waits behind the app's write traffic.
+func (ws *WshServer) SessionIndexVacuumCommand(ctx context.Context, data wshrpc.SessionIndexVacuumRequest) (*wshrpc.SessionIndexVacuumResult, error) {
+	if !data.Confirm {
+		return nil, fmt.Errorf("E_CONFIRM_REQUIRED: session index vacuum is an admin maintenance write; pass confirm=true after the user accepted the prompt")
+	}
+	if !sessionIndexVacuumRunning.CompareAndSwap(false, true) {
+		return nil, fmt.Errorf("E_BUSY: a session index vacuum is already running")
+	}
+	defer sessionIndexVacuumRunning.Store(false)
+	idx, err := aisessions.OpenSQLiteIndex("", "")
+	if err != nil {
+		return nil, fmt.Errorf("E_NOT_FOUND: open AI sessions index: %v", err)
+	}
+	defer idx.Close()
+	result, err := idx.Vacuum(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return &wshrpc.SessionIndexVacuumResult{
+		Version:             wshrpc.AgentControlVersion,
+		Path:                result.After.Path,
+		BeforeFileBytes:     result.Before.FileBytes,
+		AfterFileBytes:      result.After.FileBytes,
+		BeforeFreelistBytes: result.Before.FreelistBytes,
+		AfterFreelistBytes:  result.After.FreelistBytes,
+		ReclaimedBytes:      result.ReclaimedBytes,
+		ElapsedMs:           result.ElapsedMs,
+	}, nil
 }

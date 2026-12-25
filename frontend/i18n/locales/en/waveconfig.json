@@ -587,7 +587,8 @@
     "datadir": {
         "group": {
             "locations": "Data locations",
-            "migration": "Migrate data"
+            "migration": "Migrate data",
+            "maintenance": "Index maintenance"
         },
         "row": {
             "aiSessions": "AI Sessions",
@@ -601,7 +602,8 @@
         },
         "action": {
             "change": "Change Data Location",
-            "migrate": "Migrate Data to a New Location"
+            "migrate": "Migrate Data to a New Location",
+            "vacuum": "Vacuum Now"
         },
         "notice": {
             "restartRequired": "Saved. Restart the app for the new location to take effect."
@@ -627,6 +629,24 @@
         },
         "error": {
             "beginRefused": "The migration could not be started."
+        },
+        "maintenance": {
+            "label": "AI Sessions index",
+            "description": "The AI Sessions index file only shrinks in a VACUUM rewrite. This shows the current size and the pages a vacuum can reclaim.",
+            "sizeLine": "{{size}} · reclaimable ≈ {{reclaimable}}",
+            "sizeUnknown": "index size unknown"
+        },
+        "vacuum": {
+            "confirmTitle": "Rewrite the AI Sessions index (VACUUM)?",
+            "confirmBody": "The index file is rewritten in place. The app may feel sluggish until it finishes (tens of seconds on a large library). No sessions or messages are deleted — the content stays identical.",
+            "cancel": "Cancel",
+            "confirm": "Vacuum",
+            "runningTitle": "Vacuuming…",
+            "runningBody": "Rewriting the AI Sessions index file. The app stays usable but may be slower until this finishes.",
+            "doneTitle": "Vacuum complete",
+            "doneBody": "{{before}} → {{after}} (reclaimed {{reclaimed}})",
+            "done": "Done",
+            "failedTitle": "Vacuum failed"
         }
     },
     "agentPluginsHooks": {
@@ -663,7 +683,7 @@
             "builtInGroup": "Built-in plugins ({{count}})",
             "builtInBadge": "Built-in",
             "externalGroup": "External plugins",
-                        "externalEmpty": "No external plugins found under ~/.config/snorkeling/plugins/agents/. Drop a manifest.json there and it shows up here for review.",
+            "externalEmpty": "No external plugins found under ~/.config/snorkeling/plugins/agents/. Drop a manifest.json there and it shows up here for review.",
             "loading": "Loading external plugins…",
             "loadFailed": "Failed to load external plugins: {{error}}",
             "retry": "Retry",

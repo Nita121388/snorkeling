@@ -32,6 +32,11 @@ const H = vi.hoisted(() => ({
     restartCalls: 0,
     setConfigCalls: [] as any[][],
     statusPromise: null as Promise<DataDirStatus> | null,
+    // P6c vacuum mocks
+    indexStatsPromise: null as Promise<any> | null,
+    vacuumResult: { beforefilebytes: 3500000, afterfilebytes: 2000000, reclaimedbytes: 1500000, elapsedms: 58 } as any,
+    vacuumCalls: [] as any[],
+    vacuumError: null as string | null,
 }));
 
 vi.mock("@/app/store/global", () => ({
@@ -61,6 +66,12 @@ vi.mock("@/app/store/wshclientapi", () => ({
         SetConfigCommand: vi.fn((...args: any[]) => {
             H.setConfigCalls.push(args);
             return Promise.resolve();
+        }),
+        SessionIndexStatsCommand: vi.fn(() => H.indexStatsPromise),
+        SessionIndexVacuumCommand: vi.fn((_client: any, data: any) => {
+            H.vacuumCalls.push(data);
+            if (H.vacuumError != null) return Promise.reject(new Error(H.vacuumError));
+            return Promise.resolve(H.vacuumResult);
         }),
     },
 }));
@@ -137,6 +148,19 @@ beforeEach(() => {
     H.restartCalls = 0;
     H.setConfigCalls.length = 0;
     H.statusPromise = Promise.resolve(fakeStatus());
+    H.indexStatsPromise = Promise.resolve({
+        version: 1,
+        path: "/home/u/.snorkeling/ai-sessions/index-v2.sqlite",
+        filebytes: 3728519168,
+        walbytes: 0,
+        pagebytes: 4096,
+        pagecount: 910283,
+        freelistpages: 589000,
+        freelistbytes: 589000 * 4096,
+    });
+    H.vacuumCalls.length = 0;
+    H.vacuumError = null;
+    H.vacuumResult = { beforefilebytes: 3500000, afterfilebytes: 2000000, reclaimedbytes: 1500000, elapsedms: 58 };
 });
 
 afterEach(() => {
@@ -206,6 +230,70 @@ describe("change data location", () => {
         await flushAsync();
         expect(H.setConfigCalls).toHaveLength(0);
         expect(container.querySelector("[data-datadir-change-notice]")).toBeNull();
+    });
+});
+
+describe("index maintenance (P6c vacuum)", () => {
+    it("renders the index size and reclaimable estimate from sessionindexstats", async () => {
+        const container = mountPanel();
+        await flushAsync();
+        const row = container.querySelector("[data-datadir-maintenance-row]");
+        expect(row).not.toBeNull();
+        expect(container.querySelector("[data-datadir-index-size]")?.textContent).toContain("3728519168B");
+        expect(container.querySelector("[data-datadir-index-size]")?.textContent).toContain(`${589000 * 4096}B`);
+    });
+
+    it("renders the unknown placeholder when the stats probe fails", async () => {
+        H.indexStatsPromise = Promise.reject(new Error("E_NOT_FOUND"));
+        const container = mountPanel();
+        await flushAsync();
+        expect(container.querySelector("[data-datadir-index-size]")?.textContent).not.toContain("NaN");
+    });
+
+    it("walks idle → confirming → running → done and sends confirm:true", async () => {
+        const container = mountPanel();
+        await flushAsync();
+        click(container.querySelector("[data-datadir-vacuum-btn]"));
+        await flushAsync();
+        expect(container.querySelector<HTMLElement>("[data-datadir-vacuum-state]")?.dataset.datadirVacuumState).toBe("confirming");
+        expect(container.querySelector("[data-datadir-vacuum-confirm]")?.textContent).toContain("sluggish");
+        click(container.querySelector("[data-datadir-vacuum-confirm-btn]"));
+        await flushAsync();
+        expect(H.vacuumCalls).toEqual([{ confirm: true }]);
+        expect(container.querySelector<HTMLElement>("[data-datadir-vacuum-state]")?.dataset.datadirVacuumState).toBe("done");
+        const done = container.querySelector("[data-datadir-vacuum-done]");
+        expect(done?.textContent).toContain("3500000B");
+        expect(done?.textContent).toContain("2000000B");
+        expect(done?.textContent).toContain("1500000B");
+        // the size row refreshes to the post-vacuum numbers
+        expect(container.querySelector("[data-datadir-index-size]")?.textContent).toContain("2000000B");
+        click(container.querySelector("[data-datadir-vacuum-done-btn]"));
+        await flushAsync();
+        expect(container.querySelector("[data-datadir-vacuum-state]")).toBeNull();
+    });
+
+    it("canceling the confirmation never calls the vacuum command", async () => {
+        const container = mountPanel();
+        await flushAsync();
+        click(container.querySelector("[data-datadir-vacuum-btn]"));
+        await flushAsync();
+        click(container.querySelectorAll("[data-datadir-vacuum-confirm] button")[0]);
+        await flushAsync();
+        expect(H.vacuumCalls).toHaveLength(0);
+        expect(container.querySelector("[data-datadir-vacuum-state]")).toBeNull();
+    });
+
+    it("shows a failed vacuum (e.g. E_BUSY) with the reason verbatim", async () => {
+        H.vacuumError = "E_BUSY: sqlite AI session index is locked by concurrent access";
+        const container = mountPanel();
+        await flushAsync();
+        click(container.querySelector("[data-datadir-vacuum-btn]"));
+        await flushAsync();
+        click(container.querySelector("[data-datadir-vacuum-confirm-btn]"));
+        await flushAsync();
+        expect(container.querySelector<HTMLElement>("[data-datadir-vacuum-state]")?.dataset.datadirVacuumState).toBe("failed");
+        expect(container.querySelector("[data-datadir-vacuum-fail-reason]")?.textContent).toContain("E_BUSY");
+        expect(container.querySelector("[data-datadir-vacuum-retry-btn]")).not.toBeNull();
     });
 });
 

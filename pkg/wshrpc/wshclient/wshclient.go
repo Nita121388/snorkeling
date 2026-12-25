@@ -1451,6 +1451,18 @@ func SessionGetCommand(w *wshutil.WshRpc, data wshrpc.SessionGetRequest, opts *w
 	return resp, err
 }
 
+// command "sessionindexstats", wshserver.SessionIndexStatsCommand
+func SessionIndexStatsCommand(w *wshutil.WshRpc, data wshrpc.SessionIndexStatsRequest, opts *wshrpc.RpcOpts) (*wshrpc.SessionIndexStatsResult, error) {
+	resp, err := sendRpcRequestCallHelper[*wshrpc.SessionIndexStatsResult](w, "sessionindexstats", data, opts)
+	return resp, err
+}
+
+// command "sessionindexvacuum", wshserver.SessionIndexVacuumCommand
+func SessionIndexVacuumCommand(w *wshutil.WshRpc, data wshrpc.SessionIndexVacuumRequest, opts *wshrpc.RpcOpts) (*wshrpc.SessionIndexVacuumResult, error) {
+	resp, err := sendRpcRequestCallHelper[*wshrpc.SessionIndexVacuumResult](w, "sessionindexvacuum", data, opts)
+	return resp, err
+}
+
 // command "sessioninfo", wshserver.SessionInfoCommand
 func SessionInfoCommand(w *wshutil.WshRpc, data wshrpc.SessionInfoRequest, opts *wshrpc.RpcOpts) (*wshrpc.SessionInfoResult, error) {
 	resp, err := sendRpcRequestCallHelper[*wshrpc.SessionInfoResult](w, "sessioninfo", data, opts)

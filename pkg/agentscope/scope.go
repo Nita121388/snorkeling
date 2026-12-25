@@ -161,6 +161,12 @@ var commandScopes = map[string]string{
 
 	"sessionmark": Data,
 
+	// Session index maintenance (P6c): the stats probe is a read; VACUUM
+	// rewrites the whole index file (admin maintenance), so it is destructive
+	// and the handler additionally demands Confirm=true (CLI --yes).
+	"sessionindexstats":  Observe,
+	"sessionindexvacuum": Destructive,
+
 	// Federated Hub: listing sources/records is observe; applying an action
 	// writes back to an external file or hero inbox, so it requires data.
 	"hubsources":      Observe,

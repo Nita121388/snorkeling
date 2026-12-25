@@ -29,6 +29,11 @@ import { i18n } from "@/i18n/config";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+// P6c: the vacuum wizard's states. The AI Sessions index file only shrinks in
+// a VACUUM (DROP INDEX/DELETE park pages on the freelist), so the maintenance
+// row exposes the reclaim estimate and the one-click rewrite.
+type VacuumState = "idle" | "confirming" | "running" | "done" | "failed";
+
 type WizardState = "idle" | "confirming" | "migrating" | "done" | "failed";
 
 type MigrationProgress = {
@@ -51,6 +56,10 @@ export const DataDirSettingsContent = memo(({ model: _model }: { model: WaveConf
     const [progress, setProgress] = useState<MigrationProgress>({});
     const [failReason, setFailReason] = useState<string | null>(null);
     const [changeNotice, setChangeNotice] = useState(false);
+    const [indexStats, setIndexStats] = useState<any | null>(null);
+    const [vacuum, setVacuum] = useState<VacuumState>("idle");
+    const [vacuumResult, setVacuumResult] = useState<any | null>(null);
+    const [vacuumError, setVacuumError] = useState<string | null>(null);
     const mountedRef = useRef(true);
 
     useEffect(() => {
@@ -100,6 +109,52 @@ export const DataDirSettingsContent = memo(({ model: _model }: { model: WaveConf
             }
         });
         return unsubscribe;
+    }, []);
+
+    // P6c: the AI Sessions index maintenance snapshot (file size + freelist
+    // estimate). A failed probe just leaves the row in its "unknown" state.
+    useEffect(() => {
+        let cancelled = false;
+        RpcApi.SessionIndexStatsCommand(TabRpcClient, {})
+            .then((stats) => {
+                if (!cancelled && stats != null) setIndexStats(stats);
+            })
+            .catch(() => {});
+        return () => {
+            cancelled = true;
+        };
+    }, []);
+
+    const handleVacuumReset = useCallback(() => {
+        setVacuum("idle");
+        setVacuumResult(null);
+        setVacuumError(null);
+    }, []);
+
+    const handleVacuumConfirm = useCallback(async () => {
+        setVacuum("running");
+        setVacuumError(null);
+        try {
+            const rtn = await RpcApi.SessionIndexVacuumCommand(TabRpcClient, { confirm: true });
+            setVacuumResult(rtn);
+            setVacuum("done");
+            // Refresh the displayed size with the post-vacuum snapshot.
+            if (rtn?.afterfilebytes != null) {
+                setIndexStats((s: any) =>
+                    s == null
+                        ? s
+                        : {
+                              ...s,
+                              filebytes: rtn.afterfilebytes,
+                              freelistbytes: rtn.afterfreelistbytes ?? 0,
+                              freelistpages: 0,
+                          }
+                );
+            }
+        } catch (e) {
+            setVacuum("failed");
+            setVacuumError(String(e));
+        }
     }, []);
 
     const handleChangeLocation = useCallback(async () => {
@@ -220,6 +275,91 @@ export const DataDirSettingsContent = memo(({ model: _model }: { model: WaveConf
                     </SettingButton>
                 </SettingRow>
             </SettingGroup>
+
+            <SettingGroup title={t("waveconfig:datadir.group.maintenance")}>
+                <SettingRow
+                    title={t("waveconfig:datadir.maintenance.label")}
+                    description={t("waveconfig:datadir.maintenance.description")}
+                    attrs={{ "data-datadir-maintenance-row": "true" }}
+                >
+                    <div className="flex flex-col items-end gap-1">
+                        <span data-datadir-index-size className="text-[11px] text-secondary">
+                            {indexStats != null
+                                ? i18n.t("waveconfig:datadir.maintenance.sizeLine", {
+                                      size: formatBytes(indexStats.filebytes ?? 0),
+                                      reclaimable: formatBytes(indexStats.freelistbytes ?? 0),
+                                  })
+                                : t("waveconfig:datadir.maintenance.sizeUnknown")}
+                        </span>
+                        <SettingButton
+                            onClick={() => setVacuum("confirming")}
+                            disabled={vacuum === "running"}
+                            attrs={{ "data-datadir-vacuum-btn": "true" }}
+                        >
+                            {t("waveconfig:datadir.action.vacuum")}
+                        </SettingButton>
+                    </div>
+                </SettingRow>
+            </SettingGroup>
+
+            {(vacuum === "confirming" || vacuum === "running" || vacuum === "done" || vacuum === "failed") && (
+                <div
+                    data-datadir-vacuum-state={vacuum}
+                    className="fixed inset-0 z-[80] flex items-center justify-center bg-[var(--overlay-bg-color)]"
+                >
+                    {vacuum === "confirming" && (
+                        <div data-datadir-vacuum-confirm className="m-8 w-full max-w-[480px] rounded-[10px] border border-border bg-surface p-5">
+                            <div className="text-[14px] font-medium">{t("waveconfig:datadir.vacuum.confirmTitle")}</div>
+                            <div className="mt-2 text-[12.5px] leading-relaxed text-secondary">{t("waveconfig:datadir.vacuum.confirmBody")}</div>
+                            <div className="mt-4 flex justify-end gap-2">
+                                <SettingButton onClick={handleVacuumReset}>{t("waveconfig:datadir.vacuum.cancel")}</SettingButton>
+                                <SettingButton onClick={handleVacuumConfirm} attrs={{ "data-datadir-vacuum-confirm-btn": "true" }}>
+                                    {t("waveconfig:datadir.vacuum.confirm")}
+                                </SettingButton>
+                            </div>
+                        </div>
+                    )}
+                    {vacuum === "running" && (
+                        <div className="m-8 w-full max-w-[480px] rounded-[10px] border border-border bg-surface p-5">
+                            <div className="text-[14px] font-medium">{t("waveconfig:datadir.vacuum.runningTitle")}</div>
+                            <div className="mt-2 text-[12.5px] leading-relaxed text-warning">{t("waveconfig:datadir.vacuum.runningBody")}</div>
+                        </div>
+                    )}
+                    {vacuum === "done" && (
+                        <div data-datadir-vacuum-done className="m-8 w-full max-w-[480px] rounded-[10px] border border-border bg-surface p-5">
+                            <div className="text-[14px] font-medium text-success">{t("waveconfig:datadir.vacuum.doneTitle")}</div>
+                            <div className="mt-2 text-[12.5px] leading-relaxed text-secondary">
+                                {i18n.t("waveconfig:datadir.vacuum.doneBody", {
+                                    before: formatBytes(vacuumResult?.beforefilebytes ?? 0),
+                                    after: formatBytes(vacuumResult?.afterfilebytes ?? 0),
+                                    reclaimed: formatBytes(vacuumResult?.reclaimedbytes ?? 0),
+                                })}
+                            </div>
+                            <div className="mt-4 flex justify-end">
+                                <SettingButton onClick={handleVacuumReset} attrs={{ "data-datadir-vacuum-done-btn": "true" }}>
+                                    {t("waveconfig:datadir.vacuum.done")}
+                                </SettingButton>
+                            </div>
+                        </div>
+                    )}
+                    {vacuum === "failed" && (
+                        <div className="m-8 w-full max-w-[480px] rounded-[10px] border border-border bg-surface p-5">
+                            <div className="text-[14px] font-medium text-error">{t("waveconfig:datadir.vacuum.failedTitle")}</div>
+                            <div
+                                data-datadir-vacuum-fail-reason
+                                className="mt-2 max-h-[240px] overflow-y-auto overflow-x-hidden whitespace-pre-wrap break-all rounded-[6px] bg-block-solid p-2 font-mono text-[11.5px] text-secondary"
+                            >
+                                {vacuumError ?? t("waveconfig:datadir.wizard.unknownError")}
+                            </div>
+                            <div className="mt-4 flex justify-end">
+                                <SettingButton onClick={handleVacuumReset} attrs={{ "data-datadir-vacuum-retry-btn": "true" }}>
+                                    {t("waveconfig:datadir.wizard.retry")}
+                                </SettingButton>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            )}
 
             {(wizard === "confirming" || wizard === "migrating" || wizard === "done" || wizard === "failed") && (
                 <div className="fixed inset-0 z-[80] flex items-center justify-center bg-[var(--overlay-bg-color)]">

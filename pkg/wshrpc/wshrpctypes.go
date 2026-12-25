@@ -220,6 +220,14 @@ type WshRpcInterface interface {
 	HeroChatResetCommand(ctx context.Context, data HeroChatGetRequest) (*HeroChatState, error)
 	// SessionMarkCommand stars/unstars a session (view state, design D5).
 	SessionMarkCommand(ctx context.Context, data SessionMarkRequest) (*SessionMarkResult, error)
+	// SessionIndexStatsCommand reads the AI Sessions index maintenance view
+	// (file size + freelist estimate). Read-only.
+	SessionIndexStatsCommand(ctx context.Context, data SessionIndexStatsRequest) (*SessionIndexStatsResult, error)
+	// SessionIndexVacuumCommand rewrites the AI Sessions index file to return
+	// freelist pages to the OS. Admin/destructive semantics: the handler
+	// demands Confirm and reports E_BUSY instead of hard-waiting on WAL
+	// contention.
+	SessionIndexVacuumCommand(ctx context.Context, data SessionIndexVacuumRequest) (*SessionIndexVacuumResult, error)
 	// agent dispatch queue (server-held delivery state; consumed by desktop UI,
 	// CLI, MCP and future mobile clients)
 	AgentDispatchListCommand(ctx context.Context, data AgentDispatchListRequest) ([]agentdispatch.Record, error)
@@ -2210,6 +2218,43 @@ type SessionMarkRequest struct {
 	Identifier string `json:"identifier,omitempty"` // session key / session id / "this"
 	BlockId    string `json:"blockid,omitempty"`
 	Marked     bool   `json:"marked"`
+}
+
+// SessionIndexStatsRequest has no parameters: it always reports the app's
+// default AI Sessions SQLite index.
+type SessionIndexStatsRequest struct{}
+
+// SessionIndexStatsResult is the maintenance snapshot of the AI Sessions
+// index database. FreelistBytes is the estimate a VACUUM can reclaim.
+type SessionIndexStatsResult struct {
+	Version       int    `json:"version"`
+	Path          string `json:"path"`
+	FileBytes     int64  `json:"filebytes"`
+	WalBytes     int64  `json:"walbytes"`
+	PageBytes     int64  `json:"pagebytes"`
+	PageCount     int64  `json:"pagecount"`
+	FreelistPages int64  `json:"freelistpages"`
+	FreelistBytes int64  `json:"freelistbytes"`
+}
+
+// SessionIndexVacuumRequest runs the maintenance VACUUM. Admin/destructive:
+// the handler refuses without Confirm=true (the settings UI asks twice, the
+// CLI surfaces --yes).
+type SessionIndexVacuumRequest struct {
+	Confirm bool `json:"confirm"`
+}
+
+// SessionIndexVacuumResult reports the file state before and after a
+// completed vacuum. ReclaimedBytes is the actual file shrink.
+type SessionIndexVacuumResult struct {
+	Version            int    `json:"version"`
+	Path               string `json:"path"`
+	BeforeFileBytes    int64  `json:"beforefilebytes"`
+	AfterFileBytes     int64  `json:"afterfilebytes"`
+	BeforeFreelistBytes int64 `json:"beforefreelistbytes"`
+	AfterFreelistBytes int64  `json:"afterfreelistbytes"`
+	ReclaimedBytes     int64  `json:"reclaimedbytes"`
+	ElapsedMs          int64  `json:"elapsedms"`
 }
 
 // SessionMarkResult is the updated session summary fields a caller can assert

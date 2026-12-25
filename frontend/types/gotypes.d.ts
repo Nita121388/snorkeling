@@ -4478,6 +4478,38 @@ declare global {
         includeidle?: boolean;
     };
 
+    // wshrpc.SessionIndexStatsRequest
+    type SessionIndexStatsRequest = object;
+
+    // wshrpc.SessionIndexStatsResult
+    type SessionIndexStatsResult = {
+        version: number;
+        path: string;
+        filebytes: number;
+        walbytes: number;
+        pagebytes: number;
+        pagecount: number;
+        freelistpages: number;
+        freelistbytes: number;
+    };
+
+    // wshrpc.SessionIndexVacuumRequest
+    type SessionIndexVacuumRequest = {
+        confirm: boolean;
+    };
+
+    // wshrpc.SessionIndexVacuumResult
+    type SessionIndexVacuumResult = {
+        version: number;
+        path: string;
+        beforefilebytes: number;
+        afterfilebytes: number;
+        beforefreelistbytes: number;
+        afterfreelistbytes: number;
+        reclaimedbytes: number;
+        elapsedms: number;
+    };
+
     // wshrpc.SessionInfoRequest
     type SessionInfoRequest = {
         identifier: string;
