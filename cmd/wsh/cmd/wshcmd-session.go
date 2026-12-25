@@ -68,6 +68,15 @@ var (
 
 	sessionMarkBlock  string
 	sessionMarkUnmark bool
+
+	sessionDAGWaitSession   string
+	sessionDAGWaitOutcome   string
+	sessionDAGThenAction    string
+	sessionDAGTargetHero    string
+	sessionDAGPrompt        string
+	sessionDAGOnFailure     string
+	sessionDAGCancelID      string
+	sessionDAGFilterSession string
 )
 
 var sessionCmd = &cobra.Command{
@@ -252,6 +261,58 @@ Toggling is idempotent (last write wins).
 	PreRunE: preRunSetupRpcClient,
 }
 
+var sessionDAGCmd = &cobra.Command{
+	Use:   "dag",
+	Short: "Manage persistent session DAG rules (choreograph downstream work)",
+	Long: `Manage persistent session DAG rules (ADE control plane A6).
+
+A rule waits for one session's TERMINAL outcome and then acts:
+  wait-outcome done    fire when the upstream session ends done;
+                      if it instead ends failed/error/timed-out/aborted, the
+                      Hero is NEVER woken -- a high-risk escalation is
+                      queued for a human instead (failed_escalated).
+  wait-outcome failed  fire when the upstream ends in the failure family.
+  wait-outcome any     fire on whichever terminal outcome arrives first.
+
+then-action:
+  hero-dispatch  wake --target-hero through the guarded trigger dispatcher
+                (idempotency + 15s per-Hero cooldown, no ping-pong).
+  hub-enqueue   queue a pending record for human action.
+
+Rules are persisted in session-dags.json: a fired rule survives restarts and
+never fires twice.
+
+Examples:
+  wsh session dag create --id handoff-1 --wait-session sess-abc --wait-outcome done --then-action hero-dispatch --target-hero steward
+  wsh session dag list --json
+  wsh session dag list --wait-session sess-abc
+  wsh session dag cancel --id handoff-1`,
+}
+
+var sessionDAGCreateCmd = &cobra.Command{
+	Use:     "create",
+	Short:   "Create one armed session DAG rule",
+	Args:    cobra.NoArgs,
+	PreRunE: preRunSetupRpcClient,
+	RunE:    sessionDAGCreateRun,
+}
+
+var sessionDAGListCmd = &cobra.Command{
+	Use:     "list",
+	Short:   "List persisted session DAG rules (all statuses)",
+	Args:    cobra.NoArgs,
+	PreRunE: preRunSetupRpcClient,
+	RunE:    sessionDAGListRun,
+}
+
+var sessionDAGCancelCmd = &cobra.Command{
+	Use:     "cancel",
+	Short:   "Disarm one armed session DAG rule by id",
+	Args:    cobra.NoArgs,
+	PreRunE: preRunSetupRpcClient,
+	RunE:    sessionDAGCancelRun,
+}
+
 var sessionTailCmd = &cobra.Command{
 	Use:   "tail <sessionKey|sessionId>",
 	Short: "Read trailing messages directly from an active session file (fast O(tail bytes))",
@@ -270,7 +331,8 @@ func init() {
 	sessionCmd.PersistentFlags().Int64Var(&sessionTimeoutMs, "timeout", 8000, "RPC timeout in milliseconds")
 	sessionCmd.AddCommand(sessionLiveCmd, sessionGetCmd, sessionListCmd, sessionForBlockCmd,
 		sessionInfoCmd, sessionUsersCmd, sessionTurnsCmd, sessionTurnCmd, sessionTailCmd, sessionWaitCmd,
-		sessionAnnotateCmd, sessionMarkCmd, sessionEmojiCmd, sessionWatchCmd)
+		sessionAnnotateCmd, sessionMarkCmd, sessionEmojiCmd, sessionWatchCmd, sessionDAGCmd)
+	sessionDAGCmd.AddCommand(sessionDAGCreateCmd, sessionDAGListCmd, sessionDAGCancelCmd)
 
 	sessionLiveCmd.Flags().BoolVar(&sessionIncludeIdle, "include-idle", false, "include idle sessions")
 	sessionLiveCmd.Flags().IntVar(&sessionMaxRows, "max-rows", 200, "maximum rows to return")
@@ -333,6 +395,18 @@ func init() {
 	sessionWatchCmd.Flags().StringVar(&sessionWatchCancel, "cancel", "", "cancel one watch (idempotent)")
 	sessionWatchCmd.Flags().BoolVar(&sessionWatchCancelAll, "cancel-all", false, "cancel every watch of --owner")
 	sessionWatchCmd.Flags().StringVar(&sessionWatchRenew, "renew", "", "explicitly extend one watch lease")
+
+	sessionDAGCreateCmd.Flags().StringVar(&sessionDAGWaitSession, "wait-session", "", "upstream session id to wait on (required)")
+	sessionDAGCreateCmd.Flags().StringVar(&sessionDAGWaitOutcome, "wait-outcome", "done", "terminal outcome to wait for: done | failed | any")
+	sessionDAGCreateCmd.Flags().StringVar(&sessionDAGThenAction, "then-action", "hero-dispatch", "action when the wait is satisfied: hero-dispatch | hub-enqueue")
+	sessionDAGCreateCmd.Flags().StringVar(&sessionDAGTargetHero, "target-hero", "", "target hero id (required for hero-dispatch)")
+	sessionDAGCreateCmd.Flags().StringVar(&sessionDAGPrompt, "prompt", "", "prompt context delivered with the trigger")
+	sessionDAGCreateCmd.Flags().StringVar(&sessionDAGOnFailure, "on-failure", "hub-enqueue", "escalation action when a done-wait fails: hub-enqueue (only)")
+	sessionDAGCreateCmd.Flags().StringVar(&sessionDAGCancelID, "id", "", "unique rule id (required)")
+
+	sessionDAGListCmd.Flags().StringVar(&sessionDAGFilterSession, "wait-session", "", "only rules waiting on this session id")
+
+	sessionDAGCancelCmd.Flags().StringVar(&sessionDAGCancelID, "id", "", "rule id to disarm (required)")
 
 	rootCmd.AddCommand(sessionCmd)
 }
@@ -1353,5 +1427,99 @@ func sessionTailRun(cmd *cobra.Command, args []string) error {
 			fmt.Fprintf(WrappedStdout, "%s: %s\n", r.Role, r.Text)
 		}
 	}
+	return nil
+}
+
+// buildSessionDAGCreateRequest validates the create flags (defaults:
+// wait-outcome=done, then-action=hero-dispatch, on-failure=hub-enqueue).
+func buildSessionDAGCreateRequest() (wshrpc.SessionDAGCreateRequest, error) {
+	id := strings.TrimSpace(sessionDAGCancelID)
+	waitSession := strings.TrimSpace(sessionDAGWaitSession)
+	if id == "" || waitSession == "" {
+		return wshrpc.SessionDAGCreateRequest{}, fmt.Errorf("--id and --wait-session are required")
+	}
+	req := wshrpc.SessionDAGCreateRequest{
+		Id:              id,
+		WaitSessionId:   waitSession,
+		WaitOutcome:     strings.TrimSpace(sessionDAGWaitOutcome),
+		ThenAction:      strings.TrimSpace(sessionDAGThenAction),
+		TargetHeroId:    strings.TrimSpace(sessionDAGTargetHero),
+		PromptText:      sessionDAGPrompt,
+		OnFailureAction: strings.TrimSpace(sessionDAGOnFailure),
+	}
+	if req.WaitOutcome == "" {
+		req.WaitOutcome = "done"
+	}
+	if req.ThenAction == "" {
+		req.ThenAction = "hero-dispatch"
+	}
+	if req.ThenAction == "hero-dispatch" && req.TargetHeroId == "" {
+		return wshrpc.SessionDAGCreateRequest{}, fmt.Errorf("--target-hero is required when --then-action is hero-dispatch")
+	}
+	return req, nil
+}
+
+func sessionDAGCreateRun(cmd *cobra.Command, args []string) (rtnErr error) {
+	defer func() {
+		sendActivity("session dag create", rtnErr == nil)
+	}()
+	req, err := buildSessionDAGCreateRequest()
+	if err != nil {
+		return err
+	}
+	res, err := wshclient.SessionDAGCreateCommand(RpcClient, req, sessionRpcOpts())
+	if err != nil {
+		return err
+	}
+	if sessionJSON {
+		return writeJSON(res)
+	}
+	fmt.Fprintf(WrappedStdout, "rule\t%s\n", res.Id)
+	fmt.Fprintf(WrappedStdout, "wait\t%s\t%s\n", res.WaitSessionId, res.WaitOutcome)
+	fmt.Fprintf(WrappedStdout, "then\t%s\t%s\n", res.ThenAction, res.TargetHeroId)
+	fmt.Fprintf(WrappedStdout, "status\t%s\n", res.Status)
+	return nil
+}
+
+func sessionDAGListRun(cmd *cobra.Command, args []string) (rtnErr error) {
+	defer func() {
+		sendActivity("session dag list", rtnErr == nil)
+	}()
+	res, err := wshclient.SessionDAGListCommand(RpcClient, wshrpc.SessionDAGListRequest{
+		WaitSessionId: strings.TrimSpace(sessionDAGFilterSession),
+	}, sessionRpcOpts())
+	if err != nil {
+		return err
+	}
+	if sessionJSON {
+		return writeJSON(res)
+	}
+	if len(res.Rules) == 0 {
+		fmt.Fprintln(WrappedStdout, "no dag rules")
+		return nil
+	}
+	w := tabwriter.NewWriter(WrappedStdout, 0, 2, 2, ' ', 0)
+	for _, r := range res.Rules {
+		fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\n", r.Id, r.WaitSessionId, r.WaitOutcome, r.ThenAction, r.TargetHeroId, r.Status)
+	}
+	return w.Flush()
+}
+
+func sessionDAGCancelRun(cmd *cobra.Command, args []string) (rtnErr error) {
+	defer func() {
+		sendActivity("session dag cancel", rtnErr == nil)
+	}()
+	id := strings.TrimSpace(sessionDAGCancelID)
+	if id == "" {
+		return fmt.Errorf("--id is required")
+	}
+	res, err := wshclient.SessionDAGCancelCommand(RpcClient, wshrpc.SessionDAGCancelRequest{Id: id}, sessionRpcOpts())
+	if err != nil {
+		return err
+	}
+	if sessionJSON {
+		return writeJSON(res)
+	}
+	fmt.Fprintf(WrappedStdout, "cancelled\t%s\t%s\n", res.Id, res.Status)
 	return nil
 }

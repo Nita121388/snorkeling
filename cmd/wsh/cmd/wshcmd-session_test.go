@@ -193,3 +193,93 @@ func TestSessionListCmdDocumentsTimestampMapping(t *testing.T) {
 		}
 	}
 }
+
+// TestSessionDAGCmdRegistered guards the `wsh session dag` group wiring.
+func TestSessionDAGCmdRegistered(t *testing.T) {
+	var dagFound bool
+	for _, sub := range sessionCmd.Commands() {
+		if sub.Name() != "dag" {
+			continue
+		}
+		dagFound = true
+		got := map[string]bool{}
+		for _, s := range sub.Commands() {
+			got[s.Name()] = true
+		}
+		for _, want := range []string{"create", "list", "cancel"} {
+			if !got[want] {
+				t.Fatalf("session dag command missing subcommand %q", want)
+			}
+		}
+	}
+	if !dagFound {
+		t.Fatal("sessionCmd is missing subcommand \"dag\"")
+	}
+	// The failure guard must be documented on the group (a done-wait rule
+	// never wakes the Hero on upstream failure).
+	if !strings.Contains(sessionDAGCmd.Long, "NEVER woken") {
+		t.Fatalf("sessionDAGCmd.Long must document the failure guard, got:\n%s", sessionDAGCmd.Long)
+	}
+}
+
+func TestSessionDAGFlagMapping(t *testing.T) {
+	restore := func() {
+		sessionDAGCancelID = ""
+		sessionDAGWaitSession = ""
+		sessionDAGWaitOutcome = ""
+		sessionDAGThenAction = ""
+		sessionDAGTargetHero = ""
+		sessionDAGPrompt = ""
+		sessionDAGOnFailure = ""
+	}
+	restore()
+	defer restore()
+
+	// Required flags.
+	if _, err := buildSessionDAGCreateRequest(); err == nil {
+		t.Fatal("expected error when --id/--wait-session are missing")
+	}
+	sessionDAGCancelID = "dag-1"
+	if _, err := buildSessionDAGCreateRequest(); err == nil {
+		t.Fatal("expected error when --wait-session is missing")
+	}
+
+	// hero-dispatch (default) requires a target hero.
+	sessionDAGWaitSession = "sess-up"
+	if _, err := buildSessionDAGCreateRequest(); err == nil {
+		t.Fatal("expected error when --target-hero is missing for hero-dispatch")
+	}
+
+	// Defaults: wait-outcome=done, then-action=hero-dispatch once target-hero is set.
+	sessionDAGTargetHero = "steward"
+	req, err := buildSessionDAGCreateRequest()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if req.WaitOutcome != "done" || req.ThenAction != "hero-dispatch" {
+		t.Fatalf("unexpected defaults: %+v", req)
+	}
+
+	// Full flag mapping.
+	sessionDAGWaitOutcome = "any"
+	sessionDAGThenAction = "hub-enqueue"
+	sessionDAGTargetHero = "steward"
+	sessionDAGPrompt = "take over"
+	sessionDAGOnFailure = "hub-enqueue"
+	req, err = buildSessionDAGCreateRequest()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := wshrpc.SessionDAGCreateRequest{
+		Id:              "dag-1",
+		WaitSessionId:   "sess-up",
+		WaitOutcome:     "any",
+		ThenAction:      "hub-enqueue",
+		TargetHeroId:    "steward",
+		PromptText:      "take over",
+		OnFailureAction: "hub-enqueue",
+	}
+	if req != want {
+		t.Fatalf("request mapping mismatch:\n got: %+v\nwant: %+v", req, want)
+	}
+}

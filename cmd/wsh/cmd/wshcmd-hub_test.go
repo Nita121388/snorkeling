@@ -5,7 +5,14 @@
 
 package cmd
 
-import "testing"
+import (
+	"os"
+	"path/filepath"
+	"reflect"
+	"testing"
+
+	"github.com/wavetermdev/waveterm/pkg/wshrpc"
+)
 
 func TestHubCmdRegistered(t *testing.T) {
 	wantSubs := []string{"sources", "list", "act", "propose-mount"}
@@ -170,5 +177,101 @@ func TestHubProposeViewFlagMapping(t *testing.T) {
 	hubViewFilter = []string{"type=gate", "noequals"}
 	if _, err := buildHubProposeViewRequest(); err == nil {
 		t.Fatal("expected error for malformed --filter entry")
+	}
+}
+
+// TestHubProposeSedimentCmdRegistered guards the wiring of the G8
+// sedimentation proposal command.
+func TestHubProposeSedimentCmdRegistered(t *testing.T) {
+	for _, sub := range rootCmd.Commands() {
+		if sub.Name() != "hub" {
+			continue
+		}
+		got := map[string]bool{}
+		for _, s := range sub.Commands() {
+			got[s.Name()] = true
+		}
+		if !got["propose-sediment"] {
+			t.Fatal("hub command missing subcommand \"propose-sediment\"")
+		}
+		return
+	}
+	t.Fatal("rootCmd is missing subcommand \"hub\"")
+}
+
+func TestHubProposeSedimentFlagMapping(t *testing.T) {
+	patchFile := filepath.Join(t.TempDir(), "patch.md")
+	patch := "\n## Windows Go tests\n\nDot-source use-local-env.ps1.\n"
+	if err := os.WriteFile(patchFile, []byte(patch), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	emptyFile := filepath.Join(t.TempDir(), "empty.md")
+	if err := os.WriteFile(emptyFile, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	restore := func() {
+		hubSedimentID = ""
+		hubSedimentVerdict = ""
+		hubSedimentSpecFile = ""
+		hubSedimentSpecPatchFile = ""
+		hubSedimentRepoRoot = ""
+		hubSedimentCTTitle = ""
+		hubSedimentCTBody = ""
+		hubSedimentCTTag = nil
+		hubSedimentReason = ""
+		hubHero = ""
+		hubActor = ""
+	}
+	restore()
+	defer restore()
+
+	// Required flags.
+	if _, err := buildHubProposeSedimentRequest(); err == nil {
+		t.Fatal("expected error when required flags are missing")
+	}
+	hubSedimentID = "sed-1"
+	hubSedimentVerdict = "v"
+	hubSedimentSpecFile = ".trellis/spec/x.md"
+	if _, err := buildHubProposeSedimentRequest(); err == nil {
+		t.Fatal("expected error when --spec-patch-file is missing")
+	}
+	hubSedimentSpecPatchFile = filepath.Join(t.TempDir(), "missing.md")
+	if _, err := buildHubProposeSedimentRequest(); err == nil {
+		t.Fatal("expected error when --spec-patch-file does not exist")
+	}
+	hubSedimentSpecPatchFile = emptyFile
+	if _, err := buildHubProposeSedimentRequest(); err == nil {
+		t.Fatal("expected error when --spec-patch-file is empty")
+	}
+
+	// Full flag mapping (the patch bytes are read from disk verbatim).
+	hubSedimentSpecPatchFile = patchFile
+	hubSedimentRepoRoot = "E:\repo"
+	hubSedimentCTTitle = "Windows Go test env"
+	hubSedimentCTBody = "Dot-source the env script."
+	hubSedimentCTTag = []string{"windows", "go"}
+	hubSedimentReason = "learned the hard way"
+	hubHero = "nita"
+	hubActor = "pi"
+	req, err := buildHubProposeSedimentRequest()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := wshrpc.HubProposeSedimentRequest{
+		Id:              "sed-1",
+		Verdict:         "v",
+		SpecFilePath:    ".trellis/spec/x.md",
+		SpecPatch:       patch,
+		CommonTextTitle: "Windows Go test env",
+		CommonTextBody:  "Dot-source the env script.",
+		CommonTextTags:  []string{"windows", "go"},
+		RepoRoot:        "E:\repo",
+		Reason:          "learned the hard way",
+		Actor:           "pi",
+		HeroId:          "nita",
+	}
+	if !reflect.DeepEqual(req, want) {
+		t.Fatalf("request mapping mismatch:\n got: %+v\nwant: %+v", req, want)
 	}
 }

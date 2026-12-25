@@ -3364,6 +3364,21 @@ declare global {
         heroId?: string;
     };
 
+    // wshrpc.HubProposeSedimentRequest
+    type HubProposeSedimentRequest = {
+        id: string;
+        verdict: string;
+        specFilePath: string;
+        specPatch: string;
+        commonTextTitle?: string;
+        commonTextBody?: string;
+        commonTextTags?: string[];
+        repoRoot?: string;
+        reason?: string;
+        actor?: string;
+        heroId?: string;
+    };
+
     // wshrpc.HubProposeViewRequest
     type HubProposeViewRequest = {
         id: string;
@@ -4322,6 +4337,46 @@ declare global {
         aiModel?: string;
         anchorHash?: string;
         updatedAt: number;
+    };
+
+    // wshrpc.SessionDAGCancelRequest
+    type SessionDAGCancelRequest = {
+        id: string;
+    };
+
+    // wshrpc.SessionDAGCreateRequest
+    type SessionDAGCreateRequest = {
+        id: string;
+        waitSessionId: string;
+        waitOutcome: string;
+        thenAction: string;
+        targetHeroId?: string;
+        promptText?: string;
+        onFailureAction?: string;
+    };
+
+    // wshrpc.SessionDAGListRequest
+    type SessionDAGListRequest = {
+        waitSessionId?: string;
+    };
+
+    // wshrpc.SessionDAGListResult
+    type SessionDAGListResult = {
+        rules: SessionDAGRuleDTO[];
+    };
+
+    // wshrpc.SessionDAGRuleDTO
+    type SessionDAGRuleDTO = {
+        id: string;
+        waitSessionId: string;
+        waitOutcome: string;
+        thenAction: string;
+        targetHeroId?: string;
+        promptText?: string;
+        onFailureAction?: string;
+        status: string;
+        createdAt?: string;
+        firedAt?: string;
     };
 
     // aisessions.SessionDetail

@@ -897,6 +897,12 @@ func HubProposeMountCommand(w *wshutil.WshRpc, data wshrpc.HubProposeMountReques
 	return resp, err
 }
 
+// command "hubproposesediment", wshserver.HubProposeSedimentCommand
+func HubProposeSedimentCommand(w *wshutil.WshRpc, data wshrpc.HubProposeSedimentRequest, opts *wshrpc.RpcOpts) (*wshrpc.HubRecord, error) {
+	resp, err := sendRpcRequestCallHelper[*wshrpc.HubRecord](w, "hubproposesediment", data, opts)
+	return resp, err
+}
+
 // command "hubproposeview", wshserver.HubProposeViewCommand
 func HubProposeViewCommand(w *wshutil.WshRpc, data wshrpc.HubProposeViewRequest, opts *wshrpc.RpcOpts) (*wshrpc.HubRecord, error) {
 	resp, err := sendRpcRequestCallHelper[*wshrpc.HubRecord](w, "hubproposeview", data, opts)
@@ -1382,6 +1388,24 @@ func SendTelemetryCommand(w *wshutil.WshRpc, opts *wshrpc.RpcOpts) error {
 // command "sessionannotate", wshserver.SessionAnnotateCommand
 func SessionAnnotateCommand(w *wshutil.WshRpc, data wshrpc.SessionAnnotateRequest, opts *wshrpc.RpcOpts) (*wshrpc.SessionAnnotateResult, error) {
 	resp, err := sendRpcRequestCallHelper[*wshrpc.SessionAnnotateResult](w, "sessionannotate", data, opts)
+	return resp, err
+}
+
+// command "sessiondagcancel", wshserver.SessionDAGCancelCommand
+func SessionDAGCancelCommand(w *wshutil.WshRpc, data wshrpc.SessionDAGCancelRequest, opts *wshrpc.RpcOpts) (*wshrpc.SessionDAGRuleDTO, error) {
+	resp, err := sendRpcRequestCallHelper[*wshrpc.SessionDAGRuleDTO](w, "sessiondagcancel", data, opts)
+	return resp, err
+}
+
+// command "sessiondagcreate", wshserver.SessionDAGCreateCommand
+func SessionDAGCreateCommand(w *wshutil.WshRpc, data wshrpc.SessionDAGCreateRequest, opts *wshrpc.RpcOpts) (*wshrpc.SessionDAGRuleDTO, error) {
+	resp, err := sendRpcRequestCallHelper[*wshrpc.SessionDAGRuleDTO](w, "sessiondagcreate", data, opts)
+	return resp, err
+}
+
+// command "sessiondaglist", wshserver.SessionDAGListCommand
+func SessionDAGListCommand(w *wshutil.WshRpc, data wshrpc.SessionDAGListRequest, opts *wshrpc.RpcOpts) (*wshrpc.SessionDAGListResult, error) {
+	resp, err := sendRpcRequestCallHelper[*wshrpc.SessionDAGListResult](w, "sessiondaglist", data, opts)
 	return resp, err
 }
 

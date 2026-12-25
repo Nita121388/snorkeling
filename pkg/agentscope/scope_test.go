@@ -61,6 +61,9 @@ func surfaceCommands() map[string]string {
 		"sessionwatchlist":            Observe,
 		"sessionwatchcancel":          Observe,
 		"sessionwatchrenew":           Observe,
+		"sessiondaglist":              Observe,
+		"sessiondagcreate":            Data,
+		"sessiondagcancel":            Data,
 		"sessionforblock":             Observe,
 		"agentcardget":                Observe,
 		"blockslist":                  Observe,
@@ -107,6 +110,7 @@ func surfaceCommands() map[string]string {
 		"hubact":                 Data,
 		"hubproposemount":        Data,
 		"hubproposeview":         Data,
+		"hubproposesediment":     Data,
 		"herochatreset":          Data,
 
 		// launch: start a process the user has to see
@@ -195,6 +199,11 @@ func TestRequiredForCommand(t *testing.T) {
 		"sessionwatchlist":   Observe,
 		"sessionwatchcancel": Observe,
 		"sessionwatchrenew":  Observe,
+		// session DAG (ADE control plane A6): list is read-only, create/cancel
+		// are data-scope writes over the persistent rule store.
+		"sessiondaglist":   Observe,
+		"sessiondagcreate": Data,
+		"sessiondagcancel": Data,
 	}
 	for cmd, want := range cases {
 		got, ok := RequiredForCommand(cmd)

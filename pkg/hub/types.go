@@ -91,6 +91,9 @@ const (
 	TypeWorkItem  = "work_item"
 	TypeApproval  = "approval"
 	TypeViewMount = "view_mount"
+	// TypeSediment is the G8 dual-proposal sedimentation record: an agent's
+	// lesson (spec patch + CommonText card) queued for human approval.
+	TypeSediment = "sediment_dual"
 )
 
 // EngineeringMeta carries orthogonal loop + trellis metadata for ADE views
@@ -203,6 +206,7 @@ func IsPendingApproval(rec Record) bool {
 	}
 	return rec.Type == TypeProposal || rec.Type == TypeGate || rec.Type == TypeSchemaMount ||
 		rec.Type == TypeViewMount || // agent-declared data views awaiting human approval
+		rec.Type == TypeSediment || // G8 dual-proposal sedimentation awaiting human approval
 		rec.Type == TypeApproval || // loop "green" items awaiting G7 human acceptance
 		(rec.Type == TypeText && rec.PendingReview)
 }
@@ -265,6 +269,17 @@ func ActionsFor(rec Record) []ActionDef {
 		}
 		return []ActionDef{
 			{Key: "approve", Label: "Approve View", Primary: true, NextStatus: StatusDone},
+			{Key: "reject", Label: "Reject", Danger: true, NextStatus: StatusRejected},
+		}
+	case TypeSediment:
+		if rec.Status != StatusPending {
+			return nil
+		}
+		// G8 sedimentation approval writes bytes into the repo's .trellis/spec
+		// tree, so the approve action is rated high risk like other disk
+		// writebacks and always goes through the dry-run/confirm contract.
+		return []ActionDef{
+			{Key: "approve", Label: "Approve Sediment", Primary: true, NextStatus: StatusDone},
 			{Key: "reject", Label: "Reject", Danger: true, NextStatus: StatusRejected},
 		}
 	default:

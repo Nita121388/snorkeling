@@ -492,3 +492,110 @@ func TestHubViewMountRPCFlow(t *testing.T) {
 		t.Fatalf("expected no pending records after approval, got %+v err=%v", after, err)
 	}
 }
+
+// TestHubProposeSedimentRPCFlow pins the G8 dual-proposal contract at the RPC
+// layer: proposing queues a pending high-risk sediment record and writes zero
+// bytes to the spec file; only a confirmed approve (through the manager wired
+// with hub.ApproveSedimentToDisk) appends the patch.
+func TestHubProposeSedimentRPCFlow(t *testing.T) {
+	tmp := t.TempDir()
+	repo := filepath.Join(tmp, "repo")
+	specRel := ".trellis/spec/frontend/quality-guidelines.md"
+	specAbs := filepath.Join(repo, filepath.FromSlash(specRel))
+	if err := os.MkdirAll(filepath.Dir(specAbs), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	initial := "# Quality Guidelines\n"
+	if err := os.WriteFile(specAbs, []byte(initial), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	store := hub.NewProposalStore(filepath.Join(tmp, "proposals.json"))
+	origPropFn := hubProposalStoreFn
+	hubProposalStoreFn = func() *hub.ProposalStore { return store }
+	t.Cleanup(func() { hubProposalStoreFn = origPropFn })
+
+	mgr, err := buildHubManagerWithAudit(wconfig.FullConfigType{}, filepath.Join(tmp, "audit.jsonl"))
+	if err != nil {
+		t.Fatalf("buildHubManagerWithAudit failed: %v", err)
+	}
+	origFn := hubManagerFn
+	hubManagerFn = func() (*hub.Manager, error) { return mgr, nil }
+	t.Cleanup(func() { hubManagerFn = origFn })
+
+	ws := &WshServer{}
+	ctx := context.Background()
+
+	// Usage errors: missing required fields and path traversal are refused
+	// at the RPC boundary.
+	if _, err := ws.HubProposeSedimentCommand(ctx, wshrpc.HubProposeSedimentRequest{
+		Id: "sed-1", Verdict: "v", SpecFilePath: specRel,
+	}); err == nil {
+		t.Fatal("missing specPatch must be a usage error")
+	}
+	if _, err := ws.HubProposeSedimentCommand(ctx, wshrpc.HubProposeSedimentRequest{
+		Id: "sed-1", Verdict: "v", SpecFilePath: "../escape.md", SpecPatch: "+ x",
+	}); err == nil {
+		t.Fatal("path traversal must be rejected")
+	}
+
+	prop, err := ws.HubProposeSedimentCommand(ctx, wshrpc.HubProposeSedimentRequest{
+		Id:              "sed-1",
+		Verdict:         "dot-source-env-before-go",
+		SpecFilePath:    specRel,
+		SpecPatch:       "\n## Windows Go tests\n\nDot-source use-local-env.ps1 first.\n",
+		CommonTextTitle: "Windows Go test env",
+		CommonTextBody:  "Dot-source scripts/use-local-env.ps1.",
+		CommonTextTags:  []string{"windows", "go"},
+		RepoRoot:        repo,
+		Reason:          "learned the hard way",
+		Actor:           "pi",
+		HeroId:          "nita",
+	})
+	if err != nil {
+		t.Fatalf("HubProposeSedimentCommand failed: %v", err)
+	}
+	if prop.Type != hub.TypeSediment || prop.Status != hub.StatusPending || prop.Risk != hub.RiskHigh {
+		t.Fatalf("unexpected proposal record: %+v", prop)
+	}
+	if prop.Actions[0].Key != "approve" || prop.Actions[1].Key != "reject" {
+		t.Fatalf("expected approve/reject actions, got %+v", prop.Actions)
+	}
+	// Zero bytes written to the spec file at propose time.
+	got, _ := os.ReadFile(specAbs)
+	if string(got) != initial {
+		t.Fatalf("propose wrote to the spec file: %q", string(got))
+	}
+
+	// The pending record surfaces in the unified approval queue.
+	recs, err := ws.HubListCommand(ctx, wshrpc.HubListRequest{PendingOnly: true})
+	if err != nil || len(recs) != 1 || recs[0].Id != prop.Id {
+		t.Fatalf("expected 1 pending sediment record, got %+v err=%v", recs, err)
+	}
+
+	// Dry-run approve previews the append without touching the file.
+	dry, err := ws.HubActCommand(ctx, wshrpc.HubApplyRequest{RecordId: prop.Id, ActionKey: "approve"})
+	if err != nil || !dry.DryRun || dry.Diff == nil {
+		t.Fatalf("dry-run wrong: %+v err=%v", dry, err)
+	}
+	got, _ = os.ReadFile(specAbs)
+	if string(got) != initial {
+		t.Fatalf("dry-run wrote to the spec file: %q", string(got))
+	}
+
+	// Confirmed approve appends the patch through hub.ApproveSedimentToDisk.
+	res, err := ws.HubActCommand(ctx, wshrpc.HubApplyRequest{RecordId: prop.Id, ActionKey: "approve", Confirm: true})
+	if err != nil || res.DryRun || res.Status != hub.StatusDone {
+		t.Fatalf("confirmed approve failed: %+v err=%v", res, err)
+	}
+	final, _ := os.ReadFile(specAbs)
+	want := initial + "\n## Windows Go tests\n\nDot-source use-local-env.ps1 first.\n"
+	if string(final) != want {
+		t.Fatalf("spec file after confirm:\n got: %q\nwant: %q", string(final), want)
+	}
+	// The queue is drained.
+	after, err := ws.HubListCommand(ctx, wshrpc.HubListRequest{PendingOnly: true})
+	if err != nil || len(after) != 0 {
+		t.Fatalf("expected no pending records after approve, got %+v err=%v", after, err)
+	}
+}

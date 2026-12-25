@@ -169,6 +169,17 @@ var commandScopes = map[string]string{
 	"hubact":          Data,
 	"hubproposemount": Data,
 	"hubproposeview":  Data,
+	// G8 dual-proposal sedimentation: proposing only queues a pending
+	// record (zero disk bytes until approved), but it is an agent asking for
+	// spec-file writes — same tier as the other hub proposals.
+	"hubproposesediment": Data,
+
+	// Session DAG (ADE control plane A6): listing is read-only; create/cancel
+	// write the persistent rule store and an armed rule can wake a Hero on a
+	// terminal session outcome, so they are data-scope writes.
+	"sessiondaglist":   Observe,
+	"sessiondagcreate": Data,
+	"sessiondagcancel": Data,
 
 	// Hero Bot headless conversation thread: read is observe, reset is data,
 	// send starts or drives an agent process so it requires launch.

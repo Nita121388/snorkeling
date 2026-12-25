@@ -894,6 +894,12 @@ export class RpcApiType {
         return client.wshRpcCall("hubproposemount", data, opts);
     }
 
+    // command "hubproposesediment" [call]
+    HubProposeSedimentCommand(client: WshClient, data: HubProposeSedimentRequest, opts?: RpcOpts): Promise<HubRecord> {
+        if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "hubproposesediment", data, opts);
+        return client.wshRpcCall("hubproposesediment", data, opts);
+    }
+
     // command "hubproposeview" [call]
     HubProposeViewCommand(client: WshClient, data: HubProposeViewRequest, opts?: RpcOpts): Promise<HubRecord> {
         if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "hubproposeview", data, opts);
@@ -1384,6 +1390,24 @@ export class RpcApiType {
     SessionAnnotateCommand(client: WshClient, data: SessionAnnotateRequest, opts?: RpcOpts): Promise<SessionAnnotateResult> {
         if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "sessionannotate", data, opts);
         return client.wshRpcCall("sessionannotate", data, opts);
+    }
+
+    // command "sessiondagcancel" [call]
+    SessionDAGCancelCommand(client: WshClient, data: SessionDAGCancelRequest, opts?: RpcOpts): Promise<SessionDAGRuleDTO> {
+        if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "sessiondagcancel", data, opts);
+        return client.wshRpcCall("sessiondagcancel", data, opts);
+    }
+
+    // command "sessiondagcreate" [call]
+    SessionDAGCreateCommand(client: WshClient, data: SessionDAGCreateRequest, opts?: RpcOpts): Promise<SessionDAGRuleDTO> {
+        if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "sessiondagcreate", data, opts);
+        return client.wshRpcCall("sessiondagcreate", data, opts);
+    }
+
+    // command "sessiondaglist" [call]
+    SessionDAGListCommand(client: WshClient, data: SessionDAGListRequest, opts?: RpcOpts): Promise<SessionDAGListResult> {
+        if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "sessiondaglist", data, opts);
+        return client.wshRpcCall("sessiondaglist", data, opts);
     }
 
     // command "sessionemojiget" [call]

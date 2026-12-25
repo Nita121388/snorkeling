@@ -5,10 +5,12 @@ package wshserver
 
 import (
 	"context"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
 
+	"github.com/wavetermdev/waveterm/pkg/hub"
 	"github.com/wavetermdev/waveterm/pkg/sessionwatch"
 	"github.com/wavetermdev/waveterm/pkg/wshrpc"
 	"github.com/wavetermdev/waveterm/pkg/wshutil"
@@ -151,4 +153,98 @@ func TestSessionWatchUnknownEventFails(t *testing.T) {
 	if !strings.Contains(err.Error(), "unknown watch event") {
 		t.Fatalf("err = %v, want unknown-event usage error", err)
 	}
+}
+
+// TestSessionDAGRPCTransfer pins the session DAG RPC surface (ADE control
+// plane A6): create validates and persists a rule (with sane defaults), list
+// round-trips it, cancel disarms it. The manager seam is swapped for an
+// offline store so the test never touches the real session-dags.json.
+func TestSessionDAGRPCTransfer(t *testing.T) {
+	ensureTestRouter()
+	ws := &WshServer{}
+	ctx := context.Background()
+
+	tmp := t.TempDir()
+	offlineMgr := sessionwatch.NewSessionDAGManager(
+		sessionwatch.NewSessionDAGStore(filepath.Join(tmp, "session-dags.json")),
+		hub.NewTriggerDispatcher(hub.DefaultTriggerCooldown, nil),
+		nil, nil,
+	)
+	origFn := sessionDAGManagerFn
+	sessionDAGManagerFn = func() *sessionwatch.SessionDAGManager { return offlineMgr }
+	sessionDAGManager = nil
+	t.Cleanup(func() {
+		sessionDAGManagerFn = origFn
+		sessionDAGManager = nil
+	})
+
+	// Unknown wait outcome / then action are rejected at the manager.
+	if _, err := ws.SessionDAGCreateCommand(ctx, wshrpc.SessionDAGCreateRequest{
+		Id: "dag-bad", WaitSessionId: "sess-1", WaitOutcome: "maybe",
+	}); err == nil {
+		t.Fatal("unknown waitOutcome must be rejected")
+	}
+
+	// Create with defaults: waitOutcome=done, thenAction=hero-dispatch,
+	// onFailureAction=hub-enqueue.
+	created, err := ws.SessionDAGCreateCommand(ctx, wshrpc.SessionDAGCreateRequest{
+		Id:            "dag-1",
+		WaitSessionId: "sess-upstream",
+		TargetHeroId:  "steward",
+		PromptText:    "take over",
+	})
+	if err != nil {
+		t.Fatalf("SessionDAGCreateCommand failed: %v", err)
+	}
+	if created.Status != "armed" || created.WaitOutcome != "done" || created.ThenAction != "hero-dispatch" ||
+		created.OnFailureAction != "hub-enqueue" || created.CreatedAt == "" {
+		t.Fatalf("unexpected created rule: %+v", created)
+	}
+
+	// hero-dispatch without a target is rejected.
+	if _, err := ws.SessionDAGCreateCommand(ctx, wshrpc.SessionDAGCreateRequest{
+		Id: "dag-2", WaitSessionId: "sess-x", ThenAction: "hero-dispatch",
+	}); err == nil {
+		t.Fatal("hero-dispatch without targetHeroId must be rejected")
+	}
+
+	// Create a hub-enqueue rule without a target hero.
+	second, err := ws.SessionDAGCreateCommand(ctx, wshrpc.SessionDAGCreateRequest{
+		Id: "dag-3", WaitSessionId: "sess-other", ThenAction: "hub-enqueue",
+	})
+	if err != nil {
+		t.Fatalf("hub-enqueue create failed: %v", err)
+	}
+
+	// List: both rules, newest first; the waitSessionId filter narrows it.
+	list, err := ws.SessionDAGListCommand(ctx, wshrpc.SessionDAGListRequest{})
+	if err != nil {
+		t.Fatalf("SessionDAGListCommand failed: %v", err)
+	}
+	if len(list.Rules) != 2 || list.Rules[0].Id != "dag-3" || list.Rules[1].Id != "dag-1" {
+		t.Fatalf("unexpected list: %+v", list.Rules)
+	}
+	filtered, err := ws.SessionDAGListCommand(ctx, wshrpc.SessionDAGListRequest{WaitSessionId: "sess-upstream"})
+	if err != nil || len(filtered.Rules) != 1 || filtered.Rules[0].Id != "dag-1" {
+		t.Fatalf("filtered list = %+v err=%v, want only dag-1", filtered, err)
+	}
+
+	// Cancel disarms the rule; cancelling twice is an explicit error.
+	cancelled, err := ws.SessionDAGCancelCommand(ctx, wshrpc.SessionDAGCancelRequest{Id: "dag-1"})
+	if err != nil || cancelled.Status != "cancelled" {
+		t.Fatalf("cancel = %+v err=%v, want cancelled", cancelled, err)
+	}
+	if _, err := ws.SessionDAGCancelCommand(ctx, wshrpc.SessionDAGCancelRequest{Id: "dag-1"}); err == nil {
+		t.Fatal("double cancel must be an error, not a silent success")
+	}
+	if _, err := ws.SessionDAGCancelCommand(ctx, wshrpc.SessionDAGCancelRequest{Id: ""}); err == nil {
+		t.Fatal("empty id must be a usage error")
+	}
+
+	// The armed rule survives: still one armed (dag-3) + one cancelled (dag-1).
+	final, err := ws.SessionDAGListCommand(ctx, wshrpc.SessionDAGListRequest{})
+	if err != nil || len(final.Rules) != 2 {
+		t.Fatalf("final list = %+v err=%v, want 2 rules", final, err)
+	}
+	_ = second
 }

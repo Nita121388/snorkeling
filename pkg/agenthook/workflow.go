@@ -10,28 +10,21 @@
 //     enabled),
 //   - ListRules / SaveRules over settings.json["agent:workflowhooks"],
 //   - PreviewMatch, the pure dry-run matcher behind the UI's "simulate"
-//     button,
-//   - the hero-dispatch seam: rule-driven Hero wake-ups MUST go through
-//     pkg/hub.TriggerDispatcher so the (SourceEventID, RuleID) idempotency
-//     key and the per-Hero cooldown window (design §6 risk 4) are enforced
-//     by one implementation, never duplicated here.
+//     button.
 //
-// What it deliberately does NOT own (left as P5+ wiring): the event emitters
-// that observe sessions and call DispatchHero, and the actual delivery of
-// system-notify / hub-enqueue actions. This file is the validated rule store
-// plus the guarded dispatch skeleton — not a pretend end-to-end automation
-// pipeline.
+// The dispatch runtime (everything that happens after a rule matches a real
+// event) lives in workflow_runtime.go, same package, split file, which is
+// the file to touch when changing guarded Hero wake-ups or the delivery
+// seams. This file is the validated rule store, not a pretend end-to-end
+// automation pipeline.
 
 package agenthook
 
 import (
-	"context"
 	"fmt"
 	"path"
 	"strings"
-	"time"
 
-	"github.com/wavetermdev/waveterm/pkg/hub"
 	"github.com/wavetermdev/waveterm/pkg/waveobj"
 	"github.com/wavetermdev/waveterm/pkg/wconfig"
 )
@@ -240,79 +233,4 @@ func normalizeProjectPath(p string) string {
 	p = strings.ReplaceAll(strings.TrimSpace(p), "\\", "/")
 	p = strings.TrimSuffix(p, "/")
 	return p
-}
-
-// workflowActionKeyPrefix namespaces a rule id inside the hub dispatcher's
-// action key so workflow dedup keys can never collide with hub writeback keys.
-const workflowActionKeyPrefix = "workflowhook:"
-
-// WorkflowIdemKey returns the (SourceEventID, RuleID) idempotency key for a
-// hero-dispatch, in exactly the format pkg/hub.TriggerDispatcher builds for
-// the ApplyResult DispatchHero produces (RecordID|ActionKey|rev=1). The
-// anti-loop guardrail (design §6 risk 4) is this key plus the dispatcher's
-// per-Hero cooldown: one source event can wake one Hero through one rule
-// exactly once.
-func WorkflowIdemKey(sourceEventID, ruleID string) string {
-	return fmt.Sprintf("%s|%s%s|1",
-		strings.TrimSpace(sourceEventID), workflowActionKeyPrefix, strings.TrimSpace(ruleID))
-}
-
-// WorkflowRuntime is the dispatch skeleton for executed rules. It wraps one
-// hub.TriggerDispatcher — the same anti-ping-pong machinery the Hub writeback
-// path uses — plus the wake function hero-dispatch actions resolve to.
-type WorkflowRuntime struct {
-	Dispatcher *hub.TriggerDispatcher
-	wakeFn     hub.TriggerWakeFn
-}
-
-// NewWorkflowRuntime builds a dispatch runtime with an explicit cooldown and
-// clock (both injectable for tests). A zero cooldown falls back to
-// hub.DefaultTriggerCooldown (15s, design §6 risk 4).
-func NewWorkflowRuntime(cooldown time.Duration, nowFn func() time.Time, wakeFn hub.TriggerWakeFn) *WorkflowRuntime {
-	return &WorkflowRuntime{
-		Dispatcher: hub.NewTriggerDispatcher(cooldown, nowFn),
-		wakeFn:     wakeFn,
-	}
-}
-
-// DispatchHero executes one hero-dispatch rule action through the guarded
-// seam. Callers that bypass this function (calling HeroBotSend directly)
-// lose both the idempotency key and the cooldown window — that is the bug
-// class this seam exists to prevent.
-//
-// The ApplyResult it synthesizes carries the (SourceEventID, RuleID) pair in
-// RecordID / ActionKey; the hero id lives in rule.ActionTarget; the wake
-// prompt is the shared hub trigger prompt (BuildTriggerPrompt), so Hero sees
-// one consistent trigger format no matter which path woke it.
-func (r *WorkflowRuntime) DispatchHero(ctx context.Context, sourceEventID string, rule wconfig.WorkflowHookRuleType, sample WorkflowSampleEvent) (hub.TriggerOutcome, error) {
-	if r == nil || r.Dispatcher == nil {
-		return hub.TriggerOutcome{}, fmt.Errorf("workflow runtime has no TriggerDispatcher configured")
-	}
-	if rule.Action != WorkflowActionHeroDispatch {
-		return hub.TriggerOutcome{}, fmt.Errorf("workflow hook rule %q: action %q is not %q", rule.Id, rule.Action, WorkflowActionHeroDispatch)
-	}
-	heroID := strings.TrimSpace(rule.ActionTarget)
-	if heroID == "" {
-		return hub.TriggerOutcome{}, fmt.Errorf("workflow hook rule %q: hero-dispatch requires actionTarget (hero id)", rule.Id)
-	}
-	if strings.TrimSpace(sourceEventID) == "" {
-		return hub.TriggerOutcome{}, fmt.Errorf("hero-dispatch requires a non-empty sourceEventID (idempotency key)")
-	}
-	source := strings.TrimSpace(sample.Provider)
-	if source == "" {
-		source = "unknown-provider"
-	}
-	res := &hub.ApplyResult{
-		RecordID:          strings.TrimSpace(sourceEventID),
-		SourceID:          "workflow-hook",
-		ActionKey:         workflowActionKeyPrefix + strings.TrimSpace(rule.Id),
-		Changed:           true,
-		Status:            "triggered",
-		ShouldTriggerHero: true,
-		HeroID:            heroID,
-		RecordTitle:       rule.Name,
-		RecordRev:         1,
-		SourceURI:         source,
-	}
-	return r.Dispatcher.Dispatch(ctx, res, r.wakeFn)
 }

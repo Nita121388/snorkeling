@@ -186,7 +186,12 @@ func buildDefaultHubManager() (*hub.Manager, error) {
 func buildHubManagerWithAudit(cfg wconfig.FullConfigType, auditPath string) (*hub.Manager, error) {
 	adapters := []hub.SourceAdapter{
 		hub.NewCommonTextBridge(&commonTextStoreBridge{}),
-		hub.NewProposalAdapter(hubProposalStoreFn(), applyApprovedMountToConfig).WithViewApprover(applyApprovedViewToConfig),
+		// G8 sedimentation approver: the confirmed approve path appends the
+		// spec patch into the repo's .trellis/spec (with its own traversal
+		// guard) — never the propose path.
+		hub.NewProposalAdapter(hubProposalStoreFn(), applyApprovedMountToConfig).
+			WithViewApprover(applyApprovedViewToConfig).
+			WithSedimentApprover(hub.ApproveSedimentToDisk),
 	}
 	if heroRoot := resolveHubHeroRoot(cfg.Settings); heroRoot != "" {
 		adapters = append(adapters, hub.NewHeroMemoryAdapter(heroRoot))
@@ -562,6 +567,58 @@ func (ws *WshServer) HubProposeViewCommand(_ context.Context, data wshrpc.HubPro
 		Status:    prop.Status,
 		Risk:      hub.RiskLow,
 		SourceURI: fmt.Sprintf("%s#view:%s", filepath.ToSlash(store.Path()), prop.View.ID),
+		Rev:       prop.Rev,
+		Summary:   prop.Reason,
+		UpdatedAt: prop.UpdatedAt,
+	}
+	rec.Actions = hub.ActionsFor(rec)
+	out := hubRecordToRPC(rec)
+	return &out, nil
+}
+
+// HubProposeSedimentCommand queues a G8 dual-proposal sedimentation (spec
+// patch + CommonText draft) for human approval. Validation (relative path
+// inside .trellis/spec/, no traversal, non-empty patch) happens in the
+// ProposalStore; zero bytes are written to the spec file here.
+func (ws *WshServer) HubProposeSedimentCommand(_ context.Context, data wshrpc.HubProposeSedimentRequest) (*wshrpc.HubRecord, error) {
+	id := strings.TrimSpace(data.Id)
+	verdict := strings.TrimSpace(data.Verdict)
+	specFile := strings.TrimSpace(data.SpecFilePath)
+	if id == "" || verdict == "" || specFile == "" {
+		return nil, fmt.Errorf("E_USAGE: id, verdict and specFile are required")
+	}
+	if strings.TrimSpace(data.SpecPatch) == "" {
+		return nil, fmt.Errorf("E_USAGE: specPatch is required (read --spec-patch-file with the CLI)")
+	}
+	store := hubProposalStoreFn()
+	var tags []string
+	for _, raw := range data.CommonTextTags {
+		if tag := strings.TrimSpace(raw); tag != "" {
+			tags = append(tags, tag)
+		}
+	}
+	prop, err := store.ProposeSediment(hub.SedimentSpec{
+		ID:              id,
+		Verdict:         verdict,
+		SpecFilePath:    specFile,
+		SpecPatch:       data.SpecPatch,
+		CommonTextTitle: strings.TrimSpace(data.CommonTextTitle),
+		CommonTextBody:  strings.TrimSpace(data.CommonTextBody),
+		CommonTextTags:  tags,
+		RepoRoot:        strings.TrimSpace(data.RepoRoot),
+	}, data.Actor, data.HeroId, data.Reason)
+	if err != nil {
+		return nil, err
+	}
+	rec := hub.Record{
+		ID:        prop.ID,
+		Title:     fmt.Sprintf("规范沉淀双提案：%s → %s", prop.Sediment.Verdict, prop.Sediment.SpecFilePath),
+		Type:      hub.TypeSediment,
+		SourceID:  hub.ProposalSourceID,
+		HeroID:    prop.HeroID,
+		Status:    prop.Status,
+		Risk:      hub.RiskHigh,
+		SourceURI: fmt.Sprintf("%s#sediment:%s", filepath.ToSlash(store.Path()), prop.Sediment.ID),
 		Rev:       prop.Rev,
 		Summary:   prop.Reason,
 		UpdatedAt: prop.UpdatedAt,

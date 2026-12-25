@@ -208,6 +208,16 @@ type WshRpcInterface interface {
 	// mount only enters the pending approval queue, never writes settings.
 	HubViewsCommand(ctx context.Context) ([]HubViewSpec, error)
 	HubProposeViewCommand(ctx context.Context, data HubProposeViewRequest) (*HubRecord, error)
+	// HubProposeSedimentCommand queues a G8 dual-proposal (spec patch +
+	// CommonText draft) for human approval; zero bytes are written to the
+	// repo's .trellis/spec until the pending record is approved.
+	HubProposeSedimentCommand(ctx context.Context, data HubProposeSedimentRequest) (*HubRecord, error)
+	// Session DAG (ADE control plane A6 part 2): persistent session-outcome
+	// rules. Create/Cancel are writes over the <WaveDataDir>/session-dags.json
+	// store; List is read-only.
+	SessionDAGCreateCommand(ctx context.Context, data SessionDAGCreateRequest) (*SessionDAGRuleDTO, error)
+	SessionDAGListCommand(ctx context.Context, data SessionDAGListRequest) (*SessionDAGListResult, error)
+	SessionDAGCancelCommand(ctx context.Context, data SessionDAGCancelRequest) (*SessionDAGRuleDTO, error)
 	// Hero Bot headless conversation thread (Phase 2 dual-mode: Bot + TUI).
 	HeroChatGetCommand(ctx context.Context, data HeroChatGetRequest) (*HeroChatState, error)
 	HeroChatSendCommand(ctx context.Context, data HeroChatSendRequest) (*HeroChatState, error)
@@ -3450,6 +3460,71 @@ type HubProposeViewRequest struct {
 	Reason  string            `json:"reason,omitempty"`
 	Actor   string            `json:"actor,omitempty"`
 	HeroId  string            `json:"heroId,omitempty"`
+}
+
+// HubProposeSedimentRequest queues a G8 dual-proposal sedimentation (spec
+// patch + CommonText draft) for human approval. SpecFilePath must be relative
+// and strictly inside .trellis/spec/; SpecPatch is the exact bytes appended
+// on approval (nothing is written before then).
+type HubProposeSedimentRequest struct {
+	Id              string   `json:"id"`
+	Verdict         string   `json:"verdict"`
+	SpecFilePath    string   `json:"specFilePath"`
+	SpecPatch       string   `json:"specPatch"`
+	CommonTextTitle string   `json:"commonTextTitle,omitempty"`
+	CommonTextBody  string   `json:"commonTextBody,omitempty"`
+	CommonTextTags  []string `json:"commonTextTags,omitempty"`
+	RepoRoot        string   `json:"repoRoot,omitempty"`
+	Reason          string   `json:"reason,omitempty"`
+	Actor           string   `json:"actor,omitempty"`
+	HeroId          string   `json:"heroId,omitempty"`
+}
+
+// ---------------------------------------------------------------------------
+// Session DAG (ADE control plane A6 part 2)
+// ---------------------------------------------------------------------------
+
+// SessionDAGRuleDTO is the flat RPC projection of a persisted
+// sessionwatch.SessionDAGRule.
+type SessionDAGRuleDTO struct {
+	Id              string `json:"id"`
+	WaitSessionId   string `json:"waitSessionId"`
+	WaitOutcome     string `json:"waitOutcome"`               // done | failed | any
+	ThenAction      string `json:"thenAction"`                // hero-dispatch | hub-enqueue
+	TargetHeroId    string `json:"targetHeroId,omitempty"`
+	PromptText      string `json:"promptText,omitempty"`
+	OnFailureAction string `json:"onFailureAction,omitempty"` // default hub-enqueue
+	Status          string `json:"status"`                    // armed | fired | failed_escalated | cancelled
+	CreatedAt       string `json:"createdAt,omitempty"`
+	FiredAt         string `json:"firedAt,omitempty"`
+}
+
+// SessionDAGCreateRequest creates (validates and persists) one armed DAG
+// rule. An armed rule with the same id is rejected.
+type SessionDAGCreateRequest struct {
+	Id              string `json:"id"`
+	WaitSessionId   string `json:"waitSessionId"`
+	WaitOutcome     string `json:"waitOutcome"`               // done | failed | any (default done)
+	ThenAction      string `json:"thenAction"`                // hero-dispatch | hub-enqueue (default hero-dispatch)
+	TargetHeroId    string `json:"targetHeroId,omitempty"`
+	PromptText      string `json:"promptText,omitempty"`
+	OnFailureAction string `json:"onFailureAction,omitempty"` // default hub-enqueue
+}
+
+// SessionDAGListRequest lists persisted rules (all statuses); an optional
+// waitSessionId filter narrows to one upstream session.
+type SessionDAGListRequest struct {
+	WaitSessionId string `json:"waitSessionId,omitempty"`
+}
+
+// SessionDAGListResult is the list response.
+type SessionDAGListResult struct {
+	Rules []SessionDAGRuleDTO `json:"rules"`
+}
+
+// SessionDAGCancelRequest disarms one armed rule by id.
+type SessionDAGCancelRequest struct {
+	Id string `json:"id"`
 }
 
 // ---------------------------------------------------------------------------

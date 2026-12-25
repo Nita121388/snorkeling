@@ -7,6 +7,7 @@ package cmd
 
 import (
 	"fmt"
+	"os"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -47,6 +48,16 @@ var (
 	hubViewOrder   int
 	hubViewPinned  bool
 	hubViewReason  string
+
+	hubSedimentID            string
+	hubSedimentVerdict       string
+	hubSedimentSpecFile      string
+	hubSedimentSpecPatchFile string
+	hubSedimentRepoRoot      string
+	hubSedimentCTTitle       string
+	hubSedimentCTBody        string
+	hubSedimentCTTag         []string
+	hubSedimentReason        string
 )
 
 var hubCmd = &cobra.Command{
@@ -108,6 +119,24 @@ var hubProposeViewCmd = &cobra.Command{
 	RunE:    hubProposeViewRun,
 }
 
+var hubProposeSedimentCmd = &cobra.Command{
+	Use:   "propose-sediment",
+	Short: "Propose a G8 dual-proposal sedimentation (spec patch + CommonText draft, queued for human approval)",
+	Long: `Queue a G8 dual-proposal sedimentation for human approval.
+
+The proposal carries a spec patch (the machine lesson) and a CommonText card
+draft (the human-readable twin). NOTHING is written to the repo's
+.trellis/spec until a human approves the pending record (wsh hub act with
+--yes); the approval appends the patch atomically.
+
+--spec-file must be a repo-relative path inside .trellis/spec/ (no '..').
+--spec-patch-file is read from disk so the exact bytes are pinned at
+propose time.`,
+	Args:    cobra.NoArgs,
+	PreRunE: preRunSetupRpcClient,
+	RunE:    hubProposeSedimentRun,
+}
+
 func init() {
 	hubSourcesCmd.Flags().BoolVar(&hubJSON, "json", false, "output mounted sources as JSON")
 
@@ -154,12 +183,26 @@ func init() {
 	hubProposeViewCmd.Flags().StringVar(&hubActor, "actor", "", "proposing actor (e.g. pi)")
 	hubProposeViewCmd.Flags().BoolVar(&hubJSON, "json", false, "output proposal record as JSON")
 
+	hubProposeSedimentCmd.Flags().StringVar(&hubSedimentID, "id", "", "unique sediment id (required)")
+	hubProposeSedimentCmd.Flags().StringVar(&hubSedimentVerdict, "verdict", "", "short lesson verdict, e.g. windows-go-tests-need-child-env (required)")
+	hubProposeSedimentCmd.Flags().StringVar(&hubSedimentSpecFile, "spec-file", "", "repo-relative spec file inside .trellis/spec/ (required)")
+	hubProposeSedimentCmd.Flags().StringVar(&hubSedimentSpecPatchFile, "spec-patch-file", "", "UTF-8 file with the exact patch bytes to append on approval (required)")
+	hubProposeSedimentCmd.Flags().StringVar(&hubSedimentRepoRoot, "repo-root", "", "absolute repo root resolving --spec-file at approve time")
+	hubProposeSedimentCmd.Flags().StringVar(&hubSedimentCTTitle, "common-text-title", "", "CommonText card draft title")
+	hubProposeSedimentCmd.Flags().StringVar(&hubSedimentCTBody, "common-text-body", "", "CommonText card draft body")
+	hubProposeSedimentCmd.Flags().StringArrayVar(&hubSedimentCTTag, "common-text-tag", nil, "CommonText card draft tag (repeatable)")
+	hubProposeSedimentCmd.Flags().StringVar(&hubSedimentReason, "reason", "", "why this lesson should be sedimented")
+	hubProposeSedimentCmd.Flags().StringVar(&hubHero, "hero", "", "owner hero id")
+	hubProposeSedimentCmd.Flags().StringVar(&hubActor, "actor", "", "proposing actor (e.g. pi)")
+	hubProposeSedimentCmd.Flags().BoolVar(&hubJSON, "json", false, "output proposal record as JSON")
+
 	hubCmd.AddCommand(hubSourcesCmd)
 	hubCmd.AddCommand(hubListCmd)
 	hubCmd.AddCommand(hubActCmd)
 	hubCmd.AddCommand(hubProposeMountCmd)
 	hubCmd.AddCommand(hubViewsCmd)
 	hubCmd.AddCommand(hubProposeViewCmd)
+	hubCmd.AddCommand(hubProposeSedimentCmd)
 	rootCmd.AddCommand(hubCmd)
 }
 
@@ -371,6 +414,57 @@ func hubProposeViewRun(cmd *cobra.Command, args []string) (rtnErr error) {
 		return err
 	}
 	res, err := wshclient.HubProposeViewCommand(RpcClient, req, &wshrpc.RpcOpts{Timeout: 30000})
+	if err != nil {
+		return err
+	}
+	if hubJSON {
+		return writeJSONResult(res)
+	}
+	WriteStdout("proposed\t%s\t%s\t%s\n", res.Id, res.Status, res.Title)
+	return nil
+}
+
+// buildHubProposeSedimentRequest validates the flags and reads the patch file
+// so the exact bytes proposed are pinned at request-build time.
+func buildHubProposeSedimentRequest() (wshrpc.HubProposeSedimentRequest, error) {
+	id := strings.TrimSpace(hubSedimentID)
+	verdict := strings.TrimSpace(hubSedimentVerdict)
+	specFile := strings.TrimSpace(hubSedimentSpecFile)
+	patchFile := strings.TrimSpace(hubSedimentSpecPatchFile)
+	if id == "" || verdict == "" || specFile == "" || patchFile == "" {
+		return wshrpc.HubProposeSedimentRequest{}, fmt.Errorf("--id, --verdict, --spec-file and --spec-patch-file are required")
+	}
+	patch, err := os.ReadFile(patchFile)
+	if err != nil {
+		return wshrpc.HubProposeSedimentRequest{}, fmt.Errorf("reading --spec-patch-file: %w", err)
+	}
+	if len(patch) == 0 {
+		return wshrpc.HubProposeSedimentRequest{}, fmt.Errorf("--spec-patch-file is empty (nothing to sediment)")
+	}
+	return wshrpc.HubProposeSedimentRequest{
+		Id:              id,
+		Verdict:         verdict,
+		SpecFilePath:    specFile,
+		SpecPatch:       string(patch),
+		CommonTextTitle: strings.TrimSpace(hubSedimentCTTitle),
+		CommonTextBody:  strings.TrimSpace(hubSedimentCTBody),
+		CommonTextTags:  hubSedimentCTTag,
+		RepoRoot:        strings.TrimSpace(hubSedimentRepoRoot),
+		Reason:          strings.TrimSpace(hubSedimentReason),
+		Actor:           strings.TrimSpace(hubActor),
+		HeroId:          strings.TrimSpace(hubHero),
+	}, nil
+}
+
+func hubProposeSedimentRun(cmd *cobra.Command, args []string) (rtnErr error) {
+	defer func() {
+		sendActivity("hub propose-sediment", rtnErr == nil)
+	}()
+	req, err := buildHubProposeSedimentRequest()
+	if err != nil {
+		return err
+	}
+	res, err := wshclient.HubProposeSedimentCommand(RpcClient, req, &wshrpc.RpcOpts{Timeout: 30000})
 	if err != nil {
 		return err
 	}
