@@ -907,3 +907,13 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **诚实边界**：同步函数读快照（hook 级接线需补签消费方文件）；单飞失败缓存进程生命周期；外部同 id 覆盖内置留 P6；并发会话在改 tab/wave 文件未触碰。
 - **commit**：`9307de334` 已推 `origin/main`。
 - **下轮线索**：① Pack P6 高阶融合（AskUser→CommonText 牌桌 / 晨报 Hero / hub:views / 文件打开统一 / Block 并组 / FTS5+VACUUM）；② hook 级接线；③ CLI wsh plugin；④ echo-acp G7 真机验收留 nita。
+
+## 第 74 轮 · 2026-12-26（凌晨）
+
+- **选中项**：Pack P6a（`design/plans/agent-plugins-hooks-multichat-2026-12-21.md` §5 P6 第 1 项）——AskUser 权限请求双向同步至 CommonText 审批牌桌。执行模式：async worker（首派起步即撞 ECONNRESET，复活后顺利完成）→ 主链路复核 → 提交推送。
+- **类型**：后端接线（机器判据）+ 轻前端卡面 → 直接修。
+- **改动文件**：新建 `pkg/hub/adapter_askuser.go`(361)+test(278)、`chatsse_askuser_test.go`(304)、`hub-askuser.dom.test.tsx`(249)；修改 `pkg/hub/types.go`、`pkg/aisessions/chat/events.go`、`pkg/agentplugin/acp_sidecar_test.go`、`chatsse.go`(+148)、`wshserver/hub.go`(+3 补签)、`hub-model.ts`/`hub-deck.tsx`/`hub-views.tsx`、i18n commontext en/zh +3 键。
+- **验证数字（主链路亲测）**：go test hub 0.593s / agentplugin 4.328s / aisessionsservice 24.234s / chat 39.256s 全绿；vet 0；vitest hub-askuser 5/5；i18n 0/0；go build ./pkg/... 0；detect-changes 25 files/39 symbols/low。新增 Go 10 + 前端 5 用例。
+- **诚实边界**：GUI AskUser 卡片渲染面不存在（只做牌桌侧）；headless 断连订阅归 headless-foundation；TTL 固定 30min。
+- **commit**：`8a2557fba` 已推 `origin/main`。
+- **下轮线索**：① P6 剩余：晨报 Hero + hub:views；② 文件打开统一（INBOX L50）/Block 原地并组（L52）/FTS5 trigram+VACUUM；③ 并发会话落了 loop N69/N70/N71 三包台账（非本链路）；④ echo-acp / 牌桌真机验收留 nita。

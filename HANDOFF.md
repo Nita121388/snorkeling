@@ -1,4 +1,13 @@
-# HANDOFF — 接手必读（2026-12-25 晚更新）
+# HANDOFF — 接手必读（2026-12-26 凌晨更新）
+
+## 2026-12-26（凌晨）：多 Agent Pack P6a 落地（AskUser 权限请求双向同步至 CommonText 审批牌桌）
+
+> **本包为 `design/plans/agent-plugins-hooks-multichat-2026-12-21.md` §5 Pack P6 第 1 项（P6 剩余：晨报 Hero + hub:views、文件打开统一/Block 并组/FTS5+VACUUM 收口）。** commit `8a2557fba` 已推 `origin/main`。
+> **后端**：`pkg/hub/adapter_askuser.go`（新 361 行）——`AskUserBoard` 进程级注册表（幂等注册、Resolve 二批 no-op、Liveness+TTL 30min 懒 GC）+ `AskUserAdapter`（SourceAdapter List/Apply 写回 permission/respond；风险映射 command→high/read→low/默认 medium）；`chatsse.go`（+148）AskUser 事件双通道（POST + follow）入桌，牌桌批准/拒绝 → `ProviderForSource` → `PermissionResponder` → `RespondPermission`（15s 超时）；会话关闭/TTL 自动撤提案；`chat/events.go` 加 `PermissionResponder` 接口与 Allow/Deny 常量；`wshserver/hub.go` 默认 Manager 挂 `NewAskUserAdapter()`（白名单补签 +3 行）。
+> **前端**：CommonText 牌桌 `hub-model.ts`/`hub-deck.tsx`/`hub-views.tsx`——`ask_user` 进 pending 判定、🔐 权限请求类型徽标、Agent/会话 meta 徽标（deck + approval 视图）；i18n en/zh 各 +3 键。
+> **验证（主链路亲测）**：`go test ./pkg/hub/... ./pkg/agentplugin/... ./pkg/service/aisessionsservice/... ./pkg/aisessions/chat/...` 全绿（0.593s / 4.328s / 24.234s / 39.256s）+ vet **0 行**；vitest `hub-askuser.dom.test.tsx` **5/5**；i18n **0 违规/parity 0**；`go build ./pkg/...` exit 0；detect-changes 25 files/39 symbols/low。
+> **新增测试**：Go 10（入桌→批准/拒绝→回写→幂等二批 no-op→会话关闭/TTL 撤销→跨 session 不串号→agentplugin deny 路径→turn state 复位）+ 前端 5（判定/deck payload/高风险二次确认门/Approval 视图）。worker 自报 3 例 commontext-compose-modal 既有 flake（隔离重跑 34/34 绿，非本包）。
+> **诚实边界/下轮线索**：① GUI AskUser 卡片渲染面前端尚不存在（只做牌桌侧）；② headless 断连后半程事件常驻订阅归 headless-foundation 包；③ TTL 30min 固定未做配置化；④ P6 剩余：晨报 Hero + hub:views、文件打开统一、Block 并组、FTS5+VACUUM；⑤ 期间另一会话并发落 loop 台账 N69/N70/N71 与 tab/wave 改动——本包未触碰。
 
 ## 2026-12-25（晚）：Pack P5 档 3 前端消费面落地（启动器/会话恢复读插件目录 + 插件中心 External 组填充）
 
