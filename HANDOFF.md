@@ -1,4 +1,17 @@
-# HANDOFF — 接手必读（2026-12-25 更新）
+# HANDOFF — 接手必读（2026-12-25 下午更新）
+
+## 2026-12-25（下午）：多 Agent Pack P5 落地（`pkg/agentplugin` 插件架构：Manifest v1 + SHA-256 信任门禁 + ACP Sidecar + jsonl/cmd 会话后端）
+
+> **本包为 `design/plans/agent-plugins-hooks-multichat-2026-12-21.md` §5 Pack P5（下一棒：P6 与 Hero Bot/CommonText 高阶融合收口）。** commit `8b83768af` 已推 `origin/main`。
+> **pkg/agentplugin**：Manifest v1（§4.2 完整 Schema，五切片除 identity 外可选）严格校验；加载优先级 `builtin < settings[agent:profiles] < 已信任外部插件`；外部目录 `<WaveConfigDir>/plugins/agents/<id>/`；**信任门禁** `<WaveDataDir>/plugin-trust.json`（manifest/entry 双 SHA-256，磁盘字节变化即 `trust_stale` 自动阻断拉起）；builtin 六家（含 gemini）。
+> **ACP Sidecar**：stdin/stdout 换行 JSON-RPC 子集（initialize/session/new/prompt/cancel/permission/respond ↔ session/update{text_delta,thinking_delta,tool_*}/request_permission/turn/done/turn/error），映射 ChatEvent 含 AskUser；import 方向 agentplugin→chat 单向（RegisterProviderFactory 注册）。
+> **echo-acp 示例插件**：`examples/agent-plugins/echo-acp/`（manifest + 145 行 Node 脚本）；集成测试证明**零修改 Go/TS 源码**即可出现在插件列表并完成完整对话闭环 + 篡改触发 trust_stale。
+> **会话浏览**：`provider_declarative_jsonl.go`（jsonl 模式 rootDir/glob/字段映射）+ `provider_declarative_cmd.go`（external-cmd 5s 超时/10MiB 上限）；`paths.go` 接入受信任插件（同源内置优先去重）。
+> **chat/session.go 集中 turnFinished**：TurnEnd/TurnFailed 在 NewSession/NewSessionWithIO 集中重置回合态，外部 mapper（ACP）无需访问私有钩子（in-package 幂等）。
+> **RPC**：AgentPluginList(Observe)/Trust(Destructive+Confirm 双闸门)/Toggle(Data)；wshserver handler + 测试；generatego/generatets 机械重出。
+> **验证（主链路接手复核，worker 两次断流：网关断流 + runner 进程消失，产物完整留树）**：`go test ./pkg/agentplugin/...` **ok 6.810s（24 PASS）**；`./pkg/aisessions` 66.436s / `./pkg/aisessions/chat` 75.463s / `./pkg/wshrpc/wshserver` 31.066s / `./pkg/agentscope` 4.745s 全绿；vet **0 行**；`go build ./pkg/...` 与 wsh 二进制 exit 0；tsc **62=62**；i18n parity **0**；detect-changes **9 files/81 symbols/low**。新测试 39 函数（agentplugin 24 PASS + declarative 11 + agentplugin RPC 4）。
+> **未做/留给 P6**：① 前端消费面（`utils.ts`/`agent-launch.ts` 改读 AgentPluginListCommand 元数据——worker 断流前未到档 3 前端段，whitelist 未动）② CLI `wsh plugin list/trust/enable` 未加（RPC-only）③ P4 plugins-tab External 组 UI 填充（读 AgentPluginList）④ chat tier-1 declarative-cli 方言复用（当前 sidecar-acp 已通，tier-1 留 P6 评估）。
+> **G7 留 nita**：装一个 echo-acp 插件实跑（copy 到 plugins/agents/ → wsh 或 UI 信任 → 出现在启动器）。
 
 ## 2026-12-25（上午）：多 Agent Pack P4 落地（设置「插件与 Hook 中心」大标签页 + 工作流钩子规则引擎）
 

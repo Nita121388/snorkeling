@@ -888,3 +888,12 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **诚实边界**：workflow 引擎是「已测规则库 + hub.TriggerDispatcher 守卫接线骨架」——事件发射器与 notify/hub-enqueue 投递未实现，DispatchHero 无生产调用方；CLI `wsh hook workflow` 未加（RPC-only）。
 - **commit**：`65c7392f1` 已推 `origin/main`。
 - **下轮线索**：① Pack P5 `pkg/agentplugin`（Manifest v1 + SHA-256 信任门禁 + ACP Sidecar + examples/agent-plugins/echo-acp 集成测试）；② 工作流钩子真实触发链 + CLI；③ 外部插件组 UI 待 P5 填充；④ G7 真机验收（设置页观感/卸载二次确认/Ping 探针）留 nita。
+
+## 第 72 轮 · 2026-12-25（下午）
+
+- **选中项**：多 Agent Pack P5（`design/plans/agent-plugins-hooks-multichat-2026-12-21.md` §5 排定）——`pkg/agentplugin` 插件式 Agent 架构。执行模式：async worker（两次断流：上游网关断流 + runner 进程消失，产物完整留树）→ 主链路接手复核全部判据 → 提交推送。
+- **类型**：后端架构 + 新能力（机器判据）→ 直接修。
+- **改动文件**：新建 `pkg/agentplugin/`（manifest/loader/trust/acp_sidecar/provider_register/sessions + builtin，~3300 行含测试）、`examples/agent-plugins/echo-acp/`、`pkg/aisessions/provider_declarative_{jsonl,cmd}.go`+tests、`pkg/wshrpc/wshserver/agentplugin.go`+test；修改 `pkg/aisessions/chat/session.go`（集中 turnFinished）、`pkg/aisessions/paths.go`（受信插件接入）、`pkg/wshrpc/wshrpctypes.go`、`pkg/agentscope/scope.go`、`wshclient.go`/`wshclientapi.ts`/`gotypes.d.ts`（机械重出）。
+- **验证数字（主链路亲测）**：`go test ./pkg/agentplugin/...` ok **6.810s / 24 PASS**；`./pkg/aisessions` 66.436s / `./pkg/aisessions/chat` 75.463s / `./pkg/wshrpc/wshserver` 31.066s / `./pkg/agentscope` 4.745s 全绿；vet 0；`go build ./pkg/...` 与 wsh 二进制 exit 0；tsc 62=62；i18n parity 0；detect-changes 9 files/81 symbols/low。新测试 39 函数。
+- **commit**：`8b83768af` 已推 `origin/main`。
+- **下轮线索**：① 前端消费面（utils.ts/agent-launch.ts 读 AgentPluginListCommand + P4 plugins-tab External 组填充）；② CLI `wsh plugin`；③ chat tier-1 declarative-cli 方言；④ Pack P6（AskUser→CommonText 牌桌、晨报 Hero、hub:views、文件打开统一/Block 并组/FTS5 收口）。
