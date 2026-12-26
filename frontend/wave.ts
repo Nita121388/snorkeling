@@ -36,6 +36,7 @@ import {
     revealBody,
     runTwoPhaseInitWaveLifecycle,
     waitForPaint,
+    waitForShellPaint,
 } from "@/app/wave/init-boot";
 import {
     executeBatchedWorkspaceTabReloads,
@@ -44,6 +45,7 @@ import {
     executeWorkspaceTabReloads,
 } from "@/app/wave/reinit-wave-executor";
 import {
+    buildColdInitBatchORefs,
     didReinitObjectsChange,
     planReinitWave,
     planWorkspaceTabReload,
@@ -283,9 +285,15 @@ async function initWaveWrap(initOpts: WaveInitOpts) {
         {
             reveal: () => revealBody(document.body),
             waitForPaint: () => {
-                // Pack 2（cold-tab-switch-perf）阶段打点：轻壳渲染完成到真正画一帧的耗时
+                // cold-tab-switch-perf：离屏视图用 waitForShellPaint（rAF 与两拍
+                // MessageChannel 竞速），避免 Chromium 1Hz 后台定时器把 100ms 兜底拉成
+                // 424~1351ms 空等；视图上屏到 (0,0) 后即刻全速绘制与水合。
                 const tPaint = Date.now();
-                return waitForPaint().finally(() => {
+                return waitForShellPaint({
+                    flushStyle: () => {
+                        void document.body.offsetHeight;
+                    },
+                }).finally(() => {
                     initLog(`[wave-init-stats] tabId=${initOpts.tabId} paintMs=${Date.now() - tPaint}`);
                 });
             },
@@ -555,9 +563,24 @@ async function initWaveShell(initOpts: WaveInitOpts, heavyCtx: HeavyHydrationCon
             );
         }
         initLog(`[wave-init-stats] tabId=${initOpts.tabId} coreObjectsMs=${Date.now() - t0}`);
-        // Pack 3（cold-tab-switch-perf）：阶段 2 需要的对象交给水合阶段（layout/prime
-        // 推迟到重型树挂载前）。layoutId 从 initialTab 即可拿到，不必等阶段 2 的
-        // layout 对象。
+        // cold-tab-switch-perf：在 root.render 挂载 <TabBar> 之前，把 layout + 当前 Tab 块 +
+        // Workspace 全部 tab:* 合并为单次 ObjectService.GetObjects 批量 RPC（~10ms）。
+        // 避免 <TabBar> 首帧挂载时瞬间打出 22+ 个散装 GetObject("tab:*") 塞爆 6 连接池，
+        // 反手把 Stage 2 的 layout 加载堵死 773~1395ms；同时骨架可直接读 layout 贴合真实分栏。
+        if (WAVE_INIT_BATCH_PRIME_ENABLED) {
+            const tShellPrime = Date.now();
+            const batchORefs = buildColdInitBatchORefs(ws, initialTab);
+            if (batchORefs.length > 0) {
+                await withTimeout(
+                    WOS.primeWaveObjects(batchORefs),
+                    InitRpcTimeoutMs,
+                    "prime cold init batch"
+                ).catch((e) => {
+                    console.warn("initWaveShell batch prime failed", e);
+                });
+            }
+            initLog(`[wave-init-stats] tabId=${initOpts.tabId} shellPrimeMs=${Date.now() - tShellPrime}`);
+        }
         heavyCtx.ws = ws;
         heavyCtx.initialTab = initialTab;
         heavyCtx.waveWindow = waveWindow;
@@ -635,23 +658,22 @@ async function hydrateWaveHeavy(initOpts: WaveInitOpts, heavyCtx: HeavyHydration
     const { ws, initialTab } = heavyCtx;
     const tHeavy = Date.now();
     initLog("Wave Heavy Hydration");
-    // layout 只服务重型树（TileLayout），失败只记日志（TabContent 对 layout 缺失
-    // 自带 tabLoading / selfHeal 兜底路径，与旧实现降级语义一致）。
+    // layout 已在阶段 1 批量预热命中时直接复用（0ms，不再二次 RPC）；
+    // 若预热失败/关闭开关导致缓存未命中，再走 reloadWaveObject 兜底。
     if (initialTab?.layoutstate != null) {
-        await withTimeout(
-            WOS.reloadWaveObject<LayoutState>(WOS.makeORef("layout", initialTab.layoutstate)),
-            InitRpcTimeoutMs,
-            "load layout object"
-        ).catch((e) => {
-            console.warn("hydrateWaveHeavy layout load failed", e);
-        });
+        const layoutORef = WOS.makeORef("layout", initialTab.layoutstate);
+        if (WOS.getObjectValue<LayoutState>(layoutORef) == null) {
+            await withTimeout(
+                WOS.reloadWaveObject<LayoutState>(layoutORef),
+                InitRpcTimeoutMs,
+                "load layout object"
+            ).catch((e) => {
+                console.warn("hydrateWaveHeavy layout load failed", e);
+            });
+        }
     }
-    // N-1209-perf-tabswitch Pack 2 + cold-tab-switch-perf Pack 2：冷切批量预热拆两段。
-    // 旧路径：loadAllWorkspaceTabs 逐个发 N 次 GetObject("tab:*")，随后 root.render
-    // 挂载当前页 13~26 个 Block 又逐个发 GetObject("block:*")，40+ 个独立请求
-    // 塞满 6 连接池（实测排队 608~643ms）。现在重型树挂载前只 await 当前 Tab 的块，
-    // workspace 其他未打开 Tab 的 tab:* 挂载后异步补齐（TabBar 悬浮卡等旁路数据，
-    // 单件懒加载仍是兜底）；失败静默。
+    // 兜底检查：阶段 1 已批量预热时 primeWaveObjects 命中缓存直接跳过（0 次 RPC）；
+    // 阶段 1 预热失败时在这里补拉首屏块。
     const tPrime = Date.now();
     let deferredPrimeORefs: string[] = null;
     if (WAVE_INIT_BATCH_PRIME_ENABLED) {
@@ -668,8 +690,9 @@ async function hydrateWaveHeavy(initOpts: WaveInitOpts, heavyCtx: HeavyHydration
         loadAllWorkspaceTabs(ws);
     }
     initLog(`[wave-init-stats] tabId=${initOpts.tabId} primeMs=${Date.now() - tPrime}`);
-    // 视图已在 (0,0)（主进程 finalizePositioning 已完成）—— 退出 Chromium 后台
-    // 节流后的下一帧全速挂载 TileLayout/Block/TermWrap/WebglAddon。
+    // 视图刚通过 wave-ready 被主进程切到 (0,0)：让出一帧（上限 50ms），确保前台先完整绘出
+    // 一帧带动画的骨架并脱离 Chromium 后台节流，随后全速水合 TileLayout/Block/TermWrap。
+    await waitForPaint({ timeoutMs: 50 });
     enableHeavyHydration();
     // 等重型树提交回执（HeavyHydrationSignal 的 onHeavyRender）。带硬上限：
     // 信号丢失（理论不会：闸门开着时 App 一定挂载信号组件）也不许把后置补齐永久卡住。

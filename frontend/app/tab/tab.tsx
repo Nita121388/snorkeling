@@ -56,6 +56,7 @@ interface TabVProps {
     tabWidth: number;
     isNew: boolean;
     unopenedThisLaunch: boolean;
+    isSwitching?: boolean;
     hidden?: boolean;
     badges?: Badge[] | null;
     agentDots?: TabAgentStatusDot[] | null;
@@ -84,6 +85,7 @@ const TabV = forwardRef<HTMLDivElement, TabVProps>((props, ref) => {
         tabWidth,
         isNew,
         unopenedThisLaunch,
+        isSwitching = false,
         hidden: isHidden = false,
         badges,
         agentDots,
@@ -224,6 +226,7 @@ const TabV = forwardRef<HTMLDivElement, TabVProps>((props, ref) => {
                 dragging: isDragging,
                 "new-tab": isNew,
                 "unopened-this-launch": unopenedThisLaunch,
+                "is-switching": isSwitching,
                 hidden: isHidden,
             })}
             onMouseDown={onDragStart}
@@ -280,6 +283,7 @@ interface TabProps {
     isDragging: boolean;
     tabWidth: number;
     isNew: boolean;
+    isSwitching?: boolean;
     hidden?: boolean;
     /** 所属 workspace 的 id（用于 Tab 悬浮卡的 workspace 图标/颜色/名称）。 */
     workspaceId?: string;
@@ -292,7 +296,7 @@ interface TabProps {
 }
 
 const TabInner = forwardRef<HTMLDivElement, TabProps>((props, ref) => {
-    const { id, active, showDivider, isDragging, tabWidth, isNew, hidden: isHidden, workspaceId, onLoaded, onSelect, onClose, onDragStart, collapseSwitchTarget } = props;
+    const { id, active, showDivider, isDragging, tabWidth, isNew, isSwitching = false, hidden: isHidden, workspaceId, onLoaded, onSelect, onClose, onDragStart, collapseSwitchTarget } = props;
     const env = useWaveEnv<TabEnv>();
     const [tabData, _] = env.wos.useWaveObjectValue<Tab>(makeORef("tab", id));
     const badges = useAtomValue(getTabBadgeAtom(id, env));
@@ -380,6 +384,7 @@ const TabInner = forwardRef<HTMLDivElement, TabProps>((props, ref) => {
             tabWidth={tabWidth}
             isNew={isNew}
             unopenedThisLaunch={unopenedThisLaunch}
+            isSwitching={isSwitching}
             hidden={isHidden}
             badges={badges}
             agentStatuses={agentStatuses}

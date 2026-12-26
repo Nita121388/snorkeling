@@ -26,6 +26,7 @@ import {
     runTwoPhaseInitWaveLifecycle,
     subscribeHeavyHydration,
     waitForPaint,
+    waitForShellPaint,
     WaveBootHooks,
 } from "./init-boot";
 
@@ -305,5 +306,50 @@ describe("runTwoPhaseInitWaveLifecycle 两阶段契约", () => {
         );
         expect(order).toContain("wave-ready");
         expect(order).toContain("heavy");
+    });
+});
+
+describe("waitForShellPaint（冷切离屏去 1Hz 节流空等）", () => {
+    it("rAF 不触发（离屏节流）时，先 flushStyle 再靠两拍宏任务快速 resolve，不等 timeout", async () => {
+        const events: string[] = [];
+        const queue: Array<() => void> = [];
+        const promise = waitForShellPaint({
+            flushStyle: () => events.push("flush"),
+            raf: () => {
+                // 模拟离屏 WebContentsView：rAF 永不回调
+            },
+            scheduleMacrotask: (cb) => {
+                events.push("macrotask");
+                queue.push(cb);
+            },
+            timeoutMs: 1000,
+        });
+        expect(events).toEqual(["flush", "macrotask"]);
+        expect(queue).toHaveLength(1);
+        // 第 1 拍触发第 2 拍
+        queue.shift()();
+        expect(events).toEqual(["flush", "macrotask", "macrotask"]);
+        expect(queue).toHaveLength(1);
+        // 第 2 拍 resolve
+        queue.shift()();
+        await promise;
+    });
+
+    it("前台场景 rAF 先触发时立刻 resolve，不再触发第 2 拍", async () => {
+        let macroCount = 0;
+        let rafCb: (() => void) | null = null;
+        const promise = waitForShellPaint({
+            raf: (cb) => {
+                rafCb = cb;
+            },
+            scheduleMacrotask: () => {
+                macroCount += 1;
+            },
+            timeoutMs: 1000,
+        });
+        expect(macroCount).toBe(1);
+        rafCb?.();
+        await promise;
+        expect(macroCount).toBe(1);
     });
 });
