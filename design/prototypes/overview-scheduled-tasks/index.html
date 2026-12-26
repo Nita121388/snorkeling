@@ -1,0 +1,828 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Overview 定时任务显示位置重设计 — 多方案对比原型</title>
+<style>
+  :root, [data-theme="dark"] {
+    --bg: #1a1b1a;
+    --panel: #222322;
+    --panel-elev: #292b29;
+    --surface-soft: rgba(255,255,255,0.035);
+    --surface: rgba(255,255,255,0.06);
+    --surface-strong: rgba(255,255,255,0.10);
+    --border: rgba(255,255,255,0.12);
+    --border-strong: rgba(255,255,255,0.22);
+    --text: #f4f5f4;
+    --text-2: #b9bfb8;
+    --text-3: #7f877e;
+    --accent: #58c142;
+    --accent-soft: rgba(88,193,66,0.14);
+    --accent-border: rgba(88,193,66,0.40);
+    --working: #3b82f6;
+    --working-soft: rgba(59,130,246,0.14);
+    --error: #e54d2e;
+    --error-soft: rgba(229,77,46,0.15);
+    --warning: #e0b956;
+    --warning-soft: rgba(224,185,86,0.15);
+    --purple: #a78bfa;
+    --cyan: #22d3ee;
+    --shadow: 0 18px 48px rgba(0,0,0,0.48);
+    --mono: ui-monospace, "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+    --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+  }
+  [data-theme="light"] {
+    --bg: #f1f3f0;
+    --panel: #ffffff;
+    --panel-elev: #ffffff;
+    --surface-soft: rgba(15,23,15,0.025);
+    --surface: rgba(15,23,15,0.05);
+    --surface-strong: rgba(15,23,15,0.09);
+    --border: rgba(15,23,15,0.11);
+    --border-strong: rgba(15,23,15,0.22);
+    --text: #151815;
+    --text-2: #4e564e;
+    --text-3: #7e867e;
+    --accent: #2f9624;
+    --accent-soft: rgba(47,150,36,0.11);
+    --accent-border: rgba(47,150,36,0.36);
+    --working: #2563eb;
+    --working-soft: rgba(37,99,235,0.10);
+    --error: #d0381e;
+    --error-soft: rgba(208,56,30,0.10);
+    --warning: #b88514;
+    --warning-soft: rgba(184,133,20,0.12);
+    --purple: #7c3aed;
+    --cyan: #0891b2;
+    --shadow: 0 18px 40px rgba(15,23,15,0.14);
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; font-family: var(--sans); background: var(--bg); color: var(--text); font-size: 13px; -webkit-font-smoothing: antialiased; }
+  button, input, select { font: inherit; color: inherit; }
+
+  /* ── Prototype Control Deck ── */
+  .proto-bar {
+    position: sticky; top: 0; z-index: 40;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+    padding: 8px 14px;
+    background: var(--panel-elev);
+    border-bottom: 1px solid var(--border-strong);
+  }
+  .proto-brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 12.5px; letter-spacing: 0.01em; margin-right: 4px; }
+  .proto-brand .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .proto-brand small { font-weight: 500; color: var(--text-3); font-size: 11px; }
+  .scheme-tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+  .scheme-btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 10px; border-radius: 7px;
+    border: 1px solid var(--border); background: var(--surface-soft);
+    cursor: pointer; font-size: 12px; transition: 120ms ease;
+  }
+  .scheme-btn:hover { background: var(--surface); border-color: var(--border-strong); }
+  .scheme-btn.is-active {
+    background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent); font-weight: 600;
+  }
+  .scheme-btn kbd {
+    font-family: var(--mono); font-size: 10px; padding: 1px 4px; border-radius: 4px;
+    background: var(--surface); border: 1px solid var(--border); color: var(--text-2);
+  }
+  .scheme-btn.is-rec::after {
+    content: "推荐"; font-size: 9.5px; padding: 1px 4px; border-radius: 4px;
+    background: var(--accent); color: #0c160a; font-weight: 700;
+  }
+  .proto-controls { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .seg { display: inline-flex; padding: 2px; border-radius: 7px; background: var(--surface); border: 1px solid var(--border); }
+  .seg button { border: 0; background: transparent; padding: 3px 8px; border-radius: 5px; font-size: 11.5px; cursor: pointer; color: var(--text-2); }
+  .seg button.is-active { background: var(--panel-elev); color: var(--text); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,0.2); }
+  .ghost-btn {
+    padding: 4px 9px; border-radius: 7px; border: 1px solid var(--border);
+    background: var(--surface-soft); cursor: pointer; font-size: 11.5px; color: var(--text-2);
+  }
+  .ghost-btn:hover { color: var(--text); background: var(--surface); }
+
+  /* ── Rationale Strip ── */
+  .rationale {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px;
+    padding: 7px 14px; font-size: 11.5px; color: var(--text-2);
+    background: var(--surface-soft); border-bottom: 1px solid var(--border);
+  }
+  .rationale strong { color: var(--text); }
+  .tag-pro { color: var(--accent); font-weight: 600; }
+  .tag-con { color: var(--warning); font-weight: 600; }
+  .tag-metric { margin-left: auto; font-family: var(--mono); font-size: 11px; color: var(--text-3); }
+
+  /* ── Simulated Electron Window ── */
+  .stage { padding: 14px; height: calc(100vh - 86px); min-height: 540px; }
+  .app-shell {
+    position: relative; display: flex; flex-direction: column;
+    height: 100%; border-radius: 10px; overflow: hidden;
+    background: var(--panel); border: 1px solid var(--border-strong);
+    box-shadow: var(--shadow);
+  }
+
+  /* ── Overview Toolbar ── */
+  .ov-toolbar {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+    padding: 8px 12px; min-height: 44px;
+    background: var(--panel); border-bottom: 1px solid var(--border);
+    position: relative; z-index: 20;
+  }
+  .ov-title { font-weight: 700; font-size: 13.5px; margin-right: 4px; display: inline-flex; align-items: center; gap: 6px; }
+  .ov-title .badge { font-size: 10px; font-weight: 600; padding: 1px 6px; border-radius: 99px; background: var(--surface); color: var(--text-2); }
+  .ov-tools-right { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .ov-view-btn {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 4px 9px; border-radius: 6px; border: 1px solid transparent;
+    background: transparent; cursor: pointer; font-size: 12px; color: var(--text-2);
+  }
+  .ov-view-btn:hover { background: var(--surface); color: var(--text); }
+  .ov-view-btn.is-active { background: var(--surface-strong); color: var(--text); font-weight: 600; border-color: var(--border); }
+  .ov-view-btn .count-pill {
+    font-family: var(--mono); font-size: 10px; padding: 0 5px; border-radius: 99px;
+    background: var(--surface); color: var(--text-2);
+  }
+  .ov-view-btn .err-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--error); }
+  .ov-chip-btn {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 4px 9px; border-radius: 6px; border: 1px solid var(--border);
+    background: var(--surface-soft); cursor: pointer; font-size: 11.5px; color: var(--text-2);
+  }
+  .ov-chip-btn:hover { background: var(--surface); color: var(--text); }
+  .ov-chip-btn.is-primary { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent); font-weight: 600; }
+
+  /* ── Scheme B: Toolbar Ticker Button + Popover ── */
+  .sched-ticker-btn {
+    position: relative; display: inline-flex; align-items: center; gap: 6px;
+    padding: 4px 10px; border-radius: 99px; border: 1px solid var(--border-strong);
+    background: var(--surface); cursor: pointer; font-size: 11.5px; transition: 120ms ease;
+  }
+  .sched-ticker-btn:hover, .sched-ticker-btn.is-open { background: var(--surface-strong); border-color: var(--accent-border); }
+  .sched-ticker-btn .next { font-family: var(--mono); font-size: 11px; color: var(--text-2); }
+  .sched-ticker-btn .err-badge {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 16px; height: 16px; padding: 0 4px; border-radius: 99px;
+    background: var(--error); color: #fff; font-size: 10px; font-weight: 700;
+  }
+  .sched-popover {
+    position: absolute; top: 48px; right: 12px; width: 410px; max-width: calc(100% - 24px);
+    max-height: 70%; display: flex; flex-direction: column;
+    background: var(--panel-elev); border: 1px solid var(--border-strong);
+    border-radius: 10px; box-shadow: var(--shadow); z-index: 30; overflow: hidden;
+  }
+
+  /* ── Scheme A: Current Baseline Strip (intentionally faithful to current SCSS!) ── */
+  .baseline-strip-wrap { padding: 4px 12px 6px; border-bottom: 1px dashed var(--warning); background: var(--warning-soft); }
+  .baseline-strip-title { display: flex; align-items: center; gap: 5px; font-size: 10px; font-weight: 600; color: var(--text-2); margin-bottom: 4px; }
+  .baseline-strip-title .warn-note { margin-left: auto; color: var(--warning); font-weight: 500; }
+  .baseline-strip { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+  .baseline-pill {
+    display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; max-width: 320px;
+    height: 24px; padding: 0 6px 0 8px; border-radius: 12px;
+    border: 1px solid var(--border); background: transparent; cursor: pointer; font-size: 10px;
+  }
+  .baseline-pill:hover { background: var(--surface-strong); }
+  .baseline-pill.is-disabled { opacity: 0.52; }
+  .baseline-pill .name { max-width: 118px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+  .baseline-pill .time { color: var(--text-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+  /* ── Main Content Layout ── */
+  .ov-workspace { display: flex; flex: 1; min-height: 0; overflow: hidden; position: relative; }
+  .ov-body { flex: 1; min-width: 0; overflow: auto; padding: 12px; }
+
+  /* ── Scheme C: Collapsible Right Rail ── */
+  .sched-rail {
+    width: 276px; flex: 0 0 auto; display: flex; flex-direction: column;
+    border-left: 1px solid var(--border); background: var(--surface-soft);
+    transition: width 160ms ease; overflow: hidden;
+  }
+  .sched-rail.is-collapsed { width: 42px; align-items: center; }
+  .rail-collapsed-bar {
+    display: flex; flex-direction: column; align-items: center; gap: 10px;
+    padding: 10px 0; cursor: pointer; height: 100%; width: 100%;
+  }
+  .rail-collapsed-bar .vert { writing-mode: vertical-rl; font-size: 11px; color: var(--text-2); letter-spacing: 0.1em; }
+
+  /* ── Scheme E: Bottom Collapsible Dock ── */
+  .sched-dock {
+    border-top: 1px solid var(--border-strong); background: var(--panel-elev);
+    display: flex; flex-direction: column; flex: 0 0 auto;
+  }
+  .dock-bar {
+    height: 36px; display: flex; align-items: center; gap: 10px;
+    padding: 0 12px; cursor: pointer; user-select: none; font-size: 12px;
+  }
+  .dock-bar:hover { background: var(--surface-soft); }
+  .dock-body { height: 196px; overflow: auto; border-top: 1px solid var(--border); padding: 10px 12px; background: var(--surface-soft); }
+  .dock-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(238px, 1fr)); gap: 8px; }
+
+  /* ── Shared Task Panel Pieces ── */
+  .sp-head {
+    display: flex; align-items: center; gap: 8px;
+    padding: 10px 12px; border-bottom: 1px solid var(--border);
+  }
+  .sp-head h3 { margin: 0; font-size: 12.5px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
+  .sp-head .sp-actions { margin-left: auto; display: flex; align-items: center; gap: 5px; }
+  .sp-filters { display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-bottom: 1px solid var(--border); }
+  .sp-search {
+    flex: 1; min-width: 80px; padding: 4px 8px; border-radius: 6px;
+    border: 1px solid var(--border); background: var(--panel); font-size: 11.5px; outline: none;
+  }
+  .sp-search:focus { border-color: var(--accent-border); }
+  .sp-list { flex: 1; overflow: auto; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+
+  /* ── Beautified Task Card ── */
+  .task-card {
+    display: flex; flex-direction: column; gap: 6px;
+    padding: 9px 10px; border-radius: 8px;
+    border: 1px solid var(--border); background: var(--panel);
+    cursor: pointer; transition: border-color 120ms, background 120ms, transform 120ms;
+  }
+  .task-card:hover { border-color: var(--border-strong); background: var(--surface); }
+  .task-card.is-error { border-left: 3px solid var(--error); }
+  .task-card.is-running { border-left: 3px solid var(--working); }
+  .task-card.is-disabled { opacity: 0.56; }
+  .tc-top { display: flex; align-items: center; gap: 7px; }
+  .tc-emoji { font-size: 14px; line-height: 1; }
+  .tc-name { font-weight: 600; font-size: 12.5px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tc-meta { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--text-2); }
+  .tc-next { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .tc-hero { color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .status-pill {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 1px 6px; border-radius: 99px; font-size: 10.5px; font-weight: 600; white-space: nowrap;
+  }
+  .status-pill.s-success { color: var(--accent); background: var(--accent-soft); }
+  .status-pill.s-error, .status-pill.s-timeout { color: var(--error); background: var(--error-soft); }
+  .status-pill.s-running { color: var(--working); background: var(--working-soft); }
+  .status-pill.s-pending { color: var(--text-2); background: var(--surface); }
+
+  /* ── Toggle Switch ── */
+  .toggle {
+    position: relative; width: 28px; height: 15px; border-radius: 99px; flex: 0 0 auto;
+    border: 1px solid var(--border-strong); background: var(--surface); cursor: pointer; padding: 0;
+  }
+  .toggle::after {
+    content: ""; position: absolute; top: 2px; left: 2px; width: 9px; height: 9px; border-radius: 50%;
+    background: var(--text-3); transition: transform 140ms ease, background 140ms ease;
+  }
+  .toggle.is-on { background: var(--accent-soft); border-color: var(--accent-border); }
+  .toggle.is-on::after { transform: translateX(13px); background: var(--accent); }
+  .toggle.sm { width: 18px; height: 10px; }
+  .toggle.sm::after { width: 6px; height: 6px; top: 1px; left: 1px; }
+  .toggle.sm.is-on::after { transform: translateX(8px); }
+
+  /* ── Scheme D: Dedicated Schedules Table View ── */
+  .sched-page-summary { display: grid; grid-template-columns: repeat(4, minmax(120px, 1fr)); gap: 10px; margin-bottom: 12px; }
+  .kpi {
+    padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-soft);
+  }
+  .kpi label { display: block; font-size: 11px; color: var(--text-3); margin-bottom: 3px; }
+  .kpi b { font-size: 20px; font-family: var(--mono); }
+  .kpi.is-err b { color: var(--error); }
+  .kpi.is-ok b { color: var(--accent); }
+  .sched-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .sched-table th {
+    text-align: left; font-weight: 600; font-size: 11px; color: var(--text-3);
+    padding: 7px 10px; border-bottom: 1px solid var(--border-strong);
+  }
+  .sched-table td { padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  .sched-table tr:hover td { background: var(--surface-soft); cursor: pointer; }
+  .sched-table tr.is-disabled td { opacity: 0.55; }
+
+  /* ── Mock Overview Views (List / Board / Timeline) ── */
+  .board-cols { display: grid; grid-template-columns: repeat(3, minmax(220px, 1fr)); gap: 10px; }
+  .board-col {
+    border: 1px solid var(--border); border-radius: 8px; background: var(--surface-soft);
+    padding: 8px; display: flex; flex-direction: column; gap: 7px;
+  }
+  .board-col h4 { margin: 0 0 2px; font-size: 11.5px; color: var(--text-2); display: flex; align-items: center; gap: 6px; }
+  .board-col h4 .cnt { margin-left: auto; font-family: var(--mono); font-size: 10.5px; color: var(--text-3); }
+  .agent-card {
+    padding: 9px; border-radius: 7px; border: 1px solid var(--border); background: var(--panel);
+    display: flex; flex-direction: column; gap: 5px;
+  }
+  .agent-card .ac-top { display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: 12px; }
+  .agent-card .ac-sub { font-size: 11px; color: var(--text-2); }
+  .agent-card .ac-foot { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--text-3); font-family: var(--mono); }
+  .sdot { width: 7px; height: 7px; border-radius: 50%; flex: 0 0 auto; }
+  .list-group { border: 1px solid var(--border); border-radius: 8px; margin-bottom: 10px; overflow: hidden; }
+  .list-group-head { padding: 7px 11px; background: var(--surface); font-weight: 600; font-size: 12px; display: flex; justify-content: space-between; }
+  .list-row { display: flex; align-items: center; gap: 10px; padding: 8px 11px; border-top: 1px solid var(--border); font-size: 12px; }
+  .list-row .meta { margin-left: auto; font-family: var(--mono); font-size: 11px; color: var(--text-3); }
+  .tl-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .tl-label { width: 170px; flex: 0 0 auto; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tl-track { flex: 1; height: 22px; border-radius: 5px; background: var(--surface); position: relative; overflow: hidden; }
+  .tl-seg { position: absolute; top: 3px; bottom: 3px; border-radius: 3px; }
+  .empty-state {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+    padding: 36px 16px; color: var(--text-2); text-align: center;
+  }
+
+  /* ── Modals (Editor & Compare Matrix) ── */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 60;
+    display: flex; align-items: center; justify-content: center; padding: 20px;
+  }
+  .modal {
+    width: 520px; max-width: 100%; background: var(--panel-elev);
+    border: 1px solid var(--border-strong); border-radius: 12px; box-shadow: var(--shadow); overflow: hidden;
+  }
+  .modal.wide { width: 820px; }
+  .modal-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+  .modal-head h3 { margin: 0; font-size: 14px; }
+  .modal-body { padding: 14px 16px; font-size: 12.5px; }
+  .modal-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--border); }
+  .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+  .field label { font-size: 11px; color: var(--text-2); }
+  .field input, .field select { padding: 6px 9px; border-radius: 6px; border: 1px solid var(--border); background: var(--panel); }
+  .cmp-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .cmp-table th, .cmp-table td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; }
+  .cmp-table th { color: var(--text-2); font-size: 11px; }
+  .cmp-table tr.is-current td { background: var(--accent-soft); }
+
+  @media (max-width: 960px) {
+    .board-cols { grid-template-columns: 1fr; }
+    .sched-page-summary { grid-template-columns: repeat(2, 1fr); }
+    .sched-rail { position: absolute; right: 0; top: 0; bottom: 0; z-index: 25; box-shadow: var(--shadow); }
+  }
+</style>
+</head>
+<body>
+
+<div class="proto-bar">
+  <div class="proto-brand">
+    <span class="dot"></span>
+    <span>Overview 定时任务布局重设计</span>
+    <small>原型 L74 · 按 1–5 一键切换</small>
+  </div>
+  <div class="scheme-tabs" id="schemeTabs"></div>
+  <div class="proto-controls">
+    <div class="seg" id="countSeg" title="模拟任务数量">
+      <button data-count="0">0 条</button>
+      <button data-count="4">4 条</button>
+      <button data-count="10" class="is-active">10 条</button>
+    </div>
+    <button class="ghost-btn" id="compareBtn">方案取舍对比</button>
+    <button class="ghost-btn" id="themeBtn">切换浅色</button>
+  </div>
+</div>
+
+<div class="rationale" id="rationaleBar"></div>
+
+<div class="stage">
+  <div class="app-shell" id="appShell"></div>
+</div>
+
+<div id="modalRoot"></div>
+
+<script>
+const SCHEMES = [
+  {
+    id: 'A', key: '1', label: 'A 现状基线',
+    pro: '改动 0，无任务时完全不占位',
+    con: '挤占首屏顶部、10px 透明胶囊层级弱、超过 4 条横向滚动截断、异常不突出',
+    metric: '首屏顶部占用: ~54px · 异常直觉度: 低'
+  },
+  {
+    id: 'B', key: '2', label: 'B 工具栏徽章+抽屉', rec: true,
+    pro: '主内容 0px 侵占、异常红点与下一条时间始终可见、展开空间大支持搜索/筛选/新建',
+    con: '需点一次展开全部任务列表（可与 D 视图 Tab 互补）',
+    metric: '首屏顶部占用: 0px · 异常直觉度: 高'
+  },
+  {
+    id: 'C', key: '3', label: 'C 右侧折叠细轨',
+    pro: '与列表/看板/时间线并行常驻、竖向卡片层次清晰、可收起到 42px 图标轨',
+    con: '窄屏（<960px）与多列看板抢宽度，需自动折叠/覆盖层',
+    metric: '首屏顶部占用: 0px · 右侧常驻: 276px / 42px'
+  },
+  {
+    id: 'D', key: '4', label: 'D 独立视图 Tab',
+    pro: '最完整的运维管理面（KPI、表格、分组、搜索），零污染其它 3 个主视图',
+    con: '不切到该 Tab 就看不到任务状态（建议搭配 B 的轻量徽章）',
+    metric: '首屏顶部占用: 0px · 管理深度: 最高'
+  },
+  {
+    id: 'E', key: '5', label: 'E 底部折叠停靠栏',
+    pro: '不打断顶部阅读流、常驻显示下一条执行倒计时与失败数、展开为自适应卡片网格',
+    con: '底部常驻 36px，略微压缩看板底部滚区',
+    metric: '首屏顶部占用: 0px · 底部常驻: 36px / 232px'
+  },
+];
+
+const BASE_TASKS = [
+  { id: 't1', heroEmoji: '🗂️', heroName: 'TabShelf Curator', name: '每日收藏去重与分类归档', cron: '0 9 * * *', nextRun: '09:00', nextIn: '18 分钟后', lastStatus: 'success', enabled: true, lastRun: '昨天 09:01' },
+  { id: 't2', heroEmoji: '🛰️', heroName: 'Sync Auditor', name: '巡检原型与源码漂移', cron: '*/30 * * * *', nextRun: '15:30', nextIn: '22 分钟后', lastStatus: 'error', enabled: true, lastRun: '15:00' },
+  { id: 't3', heroEmoji: '🤖', heroName: 'Task Dispatcher', name: '汇总跨 Hero 阻塞工单', cron: '0 */2 * * *', nextRun: '16:00', nextIn: '52 分钟后', lastStatus: 'running', enabled: true, lastRun: '14:00' },
+  { id: 't4', heroEmoji: '📦', heroName: 'Release Watcher', name: '检查 CI 资产与 tag 对账', cron: '0 22 * * 1-5', nextRun: '22:00', nextIn: '6 小时后', lastStatus: 'success', enabled: true, lastRun: '昨天 22:00' },
+  { id: 't5', heroEmoji: '🧹', heroName: 'Inbox Cleaner', name: '归档已完成 INBOX 条目', cron: '0 23 * * 0', nextRun: '周日 23:00', nextIn: '1 天后', lastStatus: 'timeout', enabled: true, lastRun: '上周日' },
+  { id: 't6', heroEmoji: '🧠', heroName: 'Memory Keeper', name: 'Obsidian 会话摘要沉淀', cron: '30 21 * * *', nextRun: '21:30', nextIn: '6 小时后', lastStatus: 'success', enabled: true, lastRun: '昨天 21:30' },
+  { id: 't7', heroEmoji: '📊', heroName: 'Metrics Bot', name: '拉取夜间 loop 吞吐日报', cron: '15 8 * * *', nextRun: '明天 08:15', nextIn: '17 小时后', lastStatus: 'pending', enabled: true, lastRun: '尚未运行' },
+  { id: 't8', heroEmoji: '🔍', heroName: 'Docs Verifier', name: 'README 死链检测', cron: '0 6 * * 3', nextRun: '周三 06:00', nextIn: '4 天后', lastStatus: 'success', enabled: false, lastRun: '3 天前' },
+  { id: 't9', heroEmoji: '🧪', heroName: 'Unit Tester', name: '跑 preview 纯函数回归', cron: '0 3 * * *', nextRun: '明天 03:00', nextIn: '12 小时后', lastStatus: 'success', enabled: false, lastRun: '昨天 03:00' },
+  { id: 't10', heroEmoji: '', heroName: '', name: '临时磁盘空间告警检查', cron: '0 * * * *', nextRun: '16:00', nextIn: '52 分钟后', lastStatus: 'error', enabled: true, lastRun: '15:00' },
+];
+
+const AGENT_CARDS = [
+  { col: 'working', title: 'Pi Worker · L50 审计', tab: 'snorkeling-main', status: 'Tool Call', color: 'var(--working)', ago: '12s' },
+  { col: 'working', title: 'Claude Code · Docs', tab: 'docs-cleanup', status: 'Thinking', color: 'var(--purple)', ago: '38s' },
+  { col: 'waiting', title: 'Task Dispatcher', tab: 'control-plane', status: '待批注', color: 'var(--warning)', ago: '4m' },
+  { col: 'done', title: 'Codex · TB-3 移动', tab: 'snorkeling-main', status: 'Completed', color: 'var(--accent)', ago: '19m' },
+  { col: 'done', title: 'Antigravity · 发布复核', tab: 'release-0.161', status: 'Completed', color: 'var(--accent)', ago: '42m' },
+];
+
+const state = {
+  scheme: 'B',
+  viewMode: 'board', // list | board | timeline | schedules (for D)
+  count: 10,
+  theme: 'dark',
+  popoverOpen: true,
+  railCollapsed: false,
+  dockOpen: false,
+  search: '',
+  filter: 'all', // all | enabled | error
+  tasks: BASE_TASKS.map(t => ({ ...t })),
+  editingId: null,
+  showCompare: false,
+};
+
+const statusLabel = s => ({ success: '成功', error: '失败', timeout: '超时', running: '运行中', pending: '待运行' }[s] || s || '待运行');
+const visibleTasks = () => state.tasks.slice(0, state.count);
+const statsOf = list => ({
+  total: list.length,
+  enabled: list.filter(t => t.enabled).length,
+  errors: list.filter(t => t.enabled && (t.lastStatus === 'error' || t.lastStatus === 'timeout')).length,
+  running: list.filter(t => t.lastStatus === 'running').length,
+  next: list.find(t => t.enabled) || null,
+});
+
+function filteredTasks(list) {
+  return list.filter(t => {
+    if (state.filter === 'enabled' && !t.enabled) return false;
+    if (state.filter === 'error' && !(t.lastStatus === 'error' || t.lastStatus === 'timeout')) return false;
+    if (state.search.trim()) {
+      const q = state.search.trim().toLowerCase();
+      return (t.name + ' ' + t.heroName + ' ' + t.cron).toLowerCase().includes(q);
+    }
+    return true;
+  }).sort((a, b) => Number(b.enabled) - Number(a.enabled));
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+}
+
+function renderTaskCard(t) {
+  const cls = [
+    'task-card',
+    !t.enabled ? 'is-disabled' : '',
+    (t.enabled && (t.lastStatus === 'error' || t.lastStatus === 'timeout')) ? 'is-error' : '',
+    t.lastStatus === 'running' ? 'is-running' : '',
+  ].join(' ');
+  return `
+    <div class="${cls}" data-edit="${t.id}">
+      <div class="tc-top">
+        ${t.heroEmoji ? `<span class="tc-emoji">${t.heroEmoji}</span>` : ''}
+        <span class="tc-name" title="${escapeHtml(t.name)}">${escapeHtml(t.name)}</span>
+        <button class="toggle ${t.enabled ? 'is-on' : ''}" data-toggle="${t.id}" aria-label="启停 ${escapeHtml(t.name)}"></button>
+      </div>
+      <div class="tc-meta">
+        <span class="status-pill s-${t.lastStatus}">${statusLabel(t.lastStatus)}</span>
+        <span class="tc-next">⏰ ${escapeHtml(t.nextRun)}</span>
+        <span class="tc-hero">${escapeHtml(t.heroName || '未绑定 Hero')}</span>
+      </div>
+    </div>`;
+}
+
+function renderPanelFilters() {
+  return `
+    <div class="sp-filters">
+      <input class="sp-search" id="schedSearch" placeholder="搜索任务 / Hero / cron…" value="${escapeHtml(state.search)}" />
+      <div class="seg">
+        <button data-filter="all" class="${state.filter==='all'?'is-active':''}">全部</button>
+        <button data-filter="enabled" class="${state.filter==='enabled'?'is-active':''}">启用</button>
+        <button data-filter="error" class="${state.filter==='error'?'is-active':''}">异常</button>
+      </div>
+    </div>`;
+}
+
+function renderMainView() {
+  if (state.scheme === 'D' && state.viewMode === 'schedules') {
+    const list = visibleTasks();
+    const st = statsOf(list);
+    if (list.length === 0) {
+      return `<div class="empty-state"><div style="font-size:28px">⏰</div><b>暂无定时任务</b><span style="font-size:12px">创建后可按 cron / 每日 / 每周自动唤醒对应 Hero。</span><button class="ov-chip-btn is-primary" id="newTaskEmpty">＋ 新建定时任务</button></div>`;
+    }
+    const rows = filteredTasks(list).map(t => `
+      <tr class="${t.enabled ? '' : 'is-disabled'}" data-edit="${t.id}">
+        <td><b>${t.heroEmoji ? t.heroEmoji + ' ' : ''}${escapeHtml(t.name)}</b></td>
+        <td>${escapeHtml(t.heroName || '未绑定')}</td>
+        <td style="font-family:var(--mono);font-size:11px;color:var(--text-2)">${escapeHtml(t.cron)}</td>
+        <td style="font-family:var(--mono)">${escapeHtml(t.nextRun)} <span style="color:var(--text-3);font-size:11px">(${escapeHtml(t.nextIn)})</span></td>
+        <td><span class="status-pill s-${t.lastStatus}">${statusLabel(t.lastStatus)}</span></td>
+        <td style="color:var(--text-3)">${escapeHtml(t.lastRun)}</td>
+        <td><button class="toggle ${t.enabled ? 'is-on' : ''}" data-toggle="${t.id}" aria-label="启停"></button></td>
+      </tr>`).join('');
+    return `
+      <div class="sched-page-summary">
+        <div class="kpi"><label>总任务数</label><b>${st.total}</b></div>
+        <div class="kpi is-ok"><label>已启用</label><b>${st.enabled}</b></div>
+        <div class="kpi ${st.errors ? 'is-err' : ''}"><label>最近异常</label><b>${st.errors}</b></div>
+        <div class="kpi"><label>下次触发</label><b style="font-size:16px">${st.next ? escapeHtml(st.next.nextRun) : '—'}</b></div>
+      </div>
+      <div style="border:1px solid var(--border);border-radius:8px;overflow:hidden;">
+        ${renderPanelFilters()}
+        <table class="sched-table">
+          <thead><tr><th>任务名称</th><th>Hero</th><th>Cron</th><th>下次运行</th><th>上次状态</th><th>上次运行</th><th>启用</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>`;
+  }
+
+  if (state.viewMode === 'list') {
+    const groups = ['snorkeling-main', 'control-plane', 'docs-cleanup'];
+    return groups.map(g => {
+      const cards = AGENT_CARDS.filter(c => c.tab === g);
+      if (!cards.length) return '';
+      return `<div class="list-group"><div class="list-group-head"><span>📁 ${g}</span><span style="color:var(--text-3);font-weight:500">${cards.length} 个会话</span></div>
+        ${cards.map(c => `<div class="list-row"><span class="sdot" style="background:${c.color}"></span><b>${c.title}</b><span style="color:var(--text-2)">${c.status}</span><span class="meta">${c.ago} 前</span></div>`).join('')}
+      </div>`;
+    }).join('');
+  }
+
+  if (state.viewMode === 'timeline') {
+    const bars = [
+      { label: 'Pi Worker · L50 审计', segs: [[5,30,'var(--purple)'],[36,42,'var(--working)'],[80,15,'var(--cyan)']] },
+      { label: 'Claude Code · Docs', segs: [[12,24,'var(--purple)'],[40,22,'var(--working)'],[66,18,'var(--accent)']] },
+      { label: 'Task Dispatcher', segs: [[8,18,'var(--working)'],[29,12,'var(--warning)'],[60,20,'var(--working)']] },
+      { label: 'Codex · TB-3 移动', segs: [[2,28,'var(--working)'],[32,20,'var(--accent)']] },
+    ];
+    return `<div style="padding:4px 0">
+      <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-3);margin-bottom:10px;padding-left:180px;font-family:var(--mono)">
+        <span>14:00</span><span>14:30</span><span>15:00</span><span>15:30</span><span>现在</span>
+      </div>
+      ${bars.map(b => `<div class="tl-row"><div class="tl-label">${b.label}</div><div class="tl-track">
+        ${b.segs.map(s => `<div class="tl-seg" style="left:${s[0]}%;width:${s[1]}%;background:${s[2]};opacity:0.88"></div>`).join('')}
+      </div></div>`).join('')}
+      <div style="display:flex;gap:14px;font-size:11px;color:var(--text-2);margin-top:14px;padding-left:180px">
+        <span><i class="sdot" style="display:inline-block;background:var(--purple);margin-right:4px"></i>思考</span>
+        <span><i class="sdot" style="display:inline-block;background:var(--working);margin-right:4px"></i>工具调用</span>
+        <span><i class="sdot" style="display:inline-block;background:var(--cyan);margin-right:4px"></i>Shell</span>
+        <span><i class="sdot" style="display:inline-block;background:var(--warning);margin-right:4px"></i>待审批</span>
+        <span><i class="sdot" style="display:inline-block;background:var(--accent);margin-right:4px"></i>已完成</span>
+      </div>
+    </div>`;
+  }
+
+  // Board
+  const cols = [
+    { key: 'working', title: '工作中', color: 'var(--working)' },
+    { key: 'waiting', title: '待关注', color: 'var(--warning)' },
+    { key: 'done', title: '已完成', color: 'var(--accent)' },
+  ];
+  return `<div class="board-cols">${cols.map(col => {
+    const cards = AGENT_CARDS.filter(c => c.col === col.key);
+    return `<div class="board-col"><h4><span class="sdot" style="background:${col.color}"></span>${col.title}<span class="cnt">${cards.length}</span></h4>
+      ${cards.map(c => `<div class="agent-card"><div class="ac-top"><span class="sdot" style="background:${c.color}"></span>${c.title}</div>
+        <div class="ac-sub">${c.status}</div><div class="ac-foot"><span>${c.tab}</span><span>${c.ago}</span></div></div>`).join('')}
+    </div>`;
+  }).join('')}</div>`;
+}
+
+function render() {
+  document.documentElement.dataset.theme = state.theme;
+  document.getElementById('themeBtn').textContent = state.theme === 'dark' ? '切换浅色' : '切换深色';
+  document.querySelectorAll('#countSeg button').forEach(b => b.classList.toggle('is-active', Number(b.dataset.count) === state.count));
+
+  const tabsEl = document.getElementById('schemeTabs');
+  tabsEl.innerHTML = SCHEMES.map(s => `
+    <button class="scheme-btn ${state.scheme===s.id?'is-active':''} ${s.rec?'is-rec':''}" data-scheme="${s.id}">
+      <kbd>${s.key}</kbd>${s.label}
+    </button>`).join('');
+
+  const cur = SCHEMES.find(s => s.id === state.scheme);
+  document.getElementById('rationaleBar').innerHTML = `
+    <span><strong>${cur.label}</strong></span>
+    <span class="tag-pro">✓ ${cur.pro}</span>
+    <span class="tag-con">⚠ ${cur.con}</span>
+    <span class="tag-metric">${cur.metric}</span>`;
+
+  const list = visibleTasks();
+  const st = statsOf(list);
+  const fList = filteredTasks(list);
+
+  // Toolbar view tabs
+  const viewTabs = [
+    { id: 'list', label: '列表' },
+    { id: 'board', label: '看板' },
+    { id: 'timeline', label: '时间线' },
+  ];
+  if (state.scheme === 'D') viewTabs.push({ id: 'schedules', label: '定时任务', count: st.total, err: st.errors > 0 });
+
+  const bTicker = (state.scheme === 'B' && st.total > 0) ? `
+    <button class="sched-ticker-btn ${state.popoverOpen?'is-open':''}" id="tickerBtn">
+      <span>⏰ 定时任务</span>
+      <span class="next">${st.next ? `下次 ${st.next.nextRun}` : `${st.total} 项`}</span>
+      ${st.errors ? `<span class="err-badge" title="${st.errors} 条异常">${st.errors}</span>` : ''}
+    </button>` : '';
+
+  const aStrip = (state.scheme === 'A' && st.total > 0) ? `
+    <div class="baseline-strip-wrap">
+      <div class="baseline-strip-title">
+        <span>🕒 定时任务 (${st.total})</span>
+        <span class="warn-note">现状问题：占顶部 ~54px · 10px 视觉弱 · 超 4 条横向截断</span>
+      </div>
+      <div class="baseline-strip">
+        ${list.map(t => `<div class="baseline-pill ${t.enabled?'':'is-disabled'}" data-edit="${t.id}">
+          ${t.heroEmoji ? `<span>${t.heroEmoji}</span>` : ''}
+          <span class="name">${escapeHtml(t.name)}</span>
+          <span class="time">${escapeHtml(t.nextRun)}</span>
+          <span style="color:${t.lastStatus==='error'||t.lastStatus==='timeout'?'var(--error)':t.lastStatus==='success'?'var(--accent)':'var(--text-3)'}">${t.lastStatus}</span>
+          <button class="toggle sm ${t.enabled?'is-on':''}" data-toggle="${t.id}"></button>
+        </div>`).join('')}
+      </div>
+    </div>` : '';
+
+  const bPopover = (state.scheme === 'B' && state.popoverOpen && st.total > 0) ? `
+    <div class="sched-popover">
+      <div class="sp-head">
+        <h3>⏰ 定时任务 <span style="font-size:11px;color:var(--text-3);font-weight:500">${st.enabled}/${st.total} 启用</span></h3>
+        <div class="sp-actions">
+          <button class="ov-chip-btn is-primary" id="newTaskBtn">＋ 新建</button>
+          <button class="ghost-btn" id="closePopoverBtn">✕</button>
+        </div>
+      </div>
+      ${renderPanelFilters()}
+      <div class="sp-list">${fList.length ? fList.map(renderTaskCard).join('') : '<div class="empty-state" style="padding:20px">没有匹配的任务</div>'}</div>
+    </div>` : '';
+
+  const cRail = (state.scheme === 'C' && st.total > 0) ? `
+    <aside class="sched-rail ${state.railCollapsed?'is-collapsed':''}">
+      ${state.railCollapsed
+        ? `<div class="rail-collapsed-bar" id="railToggleBtn" title="展开定时任务栏">
+            <span>⏰</span>
+            ${st.errors ? `<span class="status-pill s-error" style="padding:0 5px">${st.errors}</span>` : ''}
+            <span class="vert">定时任务 · ${st.enabled}/${st.total}</span>
+          </div>`
+        : `<div class="sp-head">
+            <h3>⏰ 定时任务</h3>
+            <div class="sp-actions">
+              <button class="ov-chip-btn" id="newTaskBtn">＋</button>
+              <button class="ghost-btn" id="railToggleBtn" title="收起">»</button>
+            </div>
+          </div>
+          ${renderPanelFilters()}
+          <div class="sp-list">${fList.length ? fList.map(renderTaskCard).join('') : '<div class="empty-state" style="padding:18px">无匹配</div>'}</div>`}
+    </aside>` : '';
+
+  const eDock = (state.scheme === 'E' && st.total > 0) ? `
+    <div class="sched-dock">
+      <div class="dock-bar" id="dockToggleBtn">
+        <span>${state.dockOpen ? '▾' : '▸'} <strong>⏰ 定时任务</strong></span>
+        <span style="color:var(--text-2)">${st.enabled}/${st.total} 启用</span>
+        ${st.next ? `<span style="font-family:var(--mono);font-size:11.5px;color:var(--text-2)">下一条：<b>${escapeHtml(st.next.name)}</b> · ${escapeHtml(st.next.nextRun)} (${escapeHtml(st.next.nextIn)})</span>` : ''}
+        ${st.errors ? `<span class="status-pill s-error">⚠ ${st.errors} 条异常</span>` : ''}
+        <span style="margin-left:auto;color:var(--text-3);font-size:11px">${state.dockOpen ? '点击收起' : '点击展开网格'}</span>
+      </div>
+      ${state.dockOpen ? `<div class="dock-body"><div class="dock-grid">${fList.map(renderTaskCard).join('')}</div></div>` : ''}
+    </div>` : '';
+
+  const shell = document.getElementById('appShell');
+  shell.innerHTML = `
+    <header class="ov-toolbar">
+      <div class="ov-title">Session Overview <span class="badge">5 活跃</span></div>
+      <div style="display:flex;align-items:center;gap:3px">
+        ${viewTabs.map(v => `<button class="ov-view-btn ${state.viewMode===v.id?'is-active':''}" data-view="${v.id}">
+          ${v.label}${v.count!=null?`<span class="count-pill">${v.count}</span>`:''}${v.err?`<span class="err-dot"></span>`:''}
+        </button>`).join('')}
+      </div>
+      <div class="ov-tools-right">
+        ${bTicker}
+        <button class="ov-chip-btn">仅 Agent</button>
+        <button class="ov-chip-btn is-primary">＋ 新建 Tab</button>
+      </div>
+      ${bPopover}
+    </header>
+    ${aStrip}
+    <div class="ov-workspace">
+      <main class="ov-body">${renderMainView()}</main>
+      ${cRail}
+    </div>
+    ${eDock}`;
+
+  renderModals();
+  bindDynamicEvents();
+}
+
+function renderModals() {
+  const root = document.getElementById('modalRoot');
+  if (state.editingId) {
+    const t = state.tasks.find(x => x.id === state.editingId) || { id: 'new', name: '新定时任务', heroName: 'Task Dispatcher', cron: '0 9 * * *', enabled: true };
+    root.innerHTML = `<div class="modal-backdrop" id="modalBackdrop"><div class="modal">
+      <div class="modal-head"><h3>编辑定时任务</h3><button class="ghost-btn" id="closeModal">✕</button></div>
+      <div class="modal-body">
+        <div class="field"><label>任务名称</label><input id="edName" value="${escapeHtml(t.name)}" /></div>
+        <div class="field"><label>Cron 表达式</label><input id="edCron" value="${escapeHtml(t.cron)}" style="font-family:var(--mono)" /></div>
+        <div class="field"><label>绑定 Hero</label><input value="${escapeHtml(t.heroName || '未绑定')}" readonly /></div>
+      </div>
+      <div class="modal-foot"><button class="ghost-btn" id="closeModal2">取消</button><button class="ov-chip-btn is-primary" id="saveEdit">保存</button></div>
+    </div></div>`;
+    return;
+  }
+  if (state.showCompare) {
+    root.innerHTML = `<div class="modal-backdrop" id="modalBackdrop"><div class="modal wide">
+      <div class="modal-head"><h3>五种布局方案取舍对比</h3><button class="ghost-btn" id="closeModal">✕</button></div>
+      <div class="modal-body">
+        <table class="cmp-table">
+          <thead><tr><th>方案</th><th>顶部占高</th><th>常驻可见</th><th>异常感知</th><th>管理能力</th><th>窄屏友好</th><th>推荐度</th></tr></thead>
+          <tbody>
+            <tr class="${state.scheme==='A'?'is-current':''}"><td><b>A 现状基线</b></td><td>~54px</td><td>部分（横滚）</td><td>低</td><td>低</td><td>中</td><td>参考基线</td></tr>
+            <tr class="${state.scheme==='B'?'is-current':''}"><td><b>B 工具栏徽章+抽屉</b></td><td><b>0px</b></td><td>汇总+异常红点</td><td><b>高</b></td><td>中</td><td><b>极高</b></td><td><b>★★★★★ 主推常态</b></td></tr>
+            <tr class="${state.scheme==='C'?'is-current':''}"><td><b>C 右侧折叠细轨</b></td><td>0px</td><td>完整竖排</td><td>高</td><td>中高</td><td>中（需折叠）</td><td>★★★★ 宽屏党</td></tr>
+            <tr class="${state.scheme==='D'?'is-current':''}"><td><b>D 独立视图 Tab</b></td><td>0px</td><td>仅切入时</td><td>中（靠徽章）</td><td><b>最高</b></td><td><b>极高</b></td><td><b>★★★★★ 主推管理面</b></td></tr>
+            <tr class="${state.scheme==='E'?'is-current':''}"><td><b>E 底部折叠停靠栏</b></td><td>0px（底 36px）</td><td>下一条+红点</td><td>高</td><td>中</td><td>高</td><td>★★★★ 折中派</td></tr>
+          </tbody>
+        </table>
+        <p style="margin:12px 0 0;color:var(--text-2);font-size:12px">建议组合：<b>B（顶栏徽章 + 抽屉）</b>作为日常零侵占入口，同时保留 <b>D（独立 Schedules 视图）</b>承接批量筛选与新建管理。</p>
+      </div>
+    </div></div>`;
+    return;
+  }
+  root.innerHTML = '';
+}
+
+function bindDynamicEvents() {
+  document.querySelectorAll('[data-scheme]').forEach(el => el.onclick = () => {
+    state.scheme = el.dataset.scheme;
+    if (state.scheme === 'D') state.viewMode = 'schedules';
+    else if (state.viewMode === 'schedules') state.viewMode = 'board';
+    render();
+  });
+  document.querySelectorAll('[data-view]').forEach(el => el.onclick = () => { state.viewMode = el.dataset.view; render(); });
+  document.querySelectorAll('[data-toggle]').forEach(el => el.onclick = e => {
+    e.stopPropagation();
+    const t = state.tasks.find(x => x.id === el.dataset.toggle);
+    if (t) t.enabled = !t.enabled;
+    render();
+  });
+  document.querySelectorAll('[data-edit]').forEach(el => el.onclick = () => { state.editingId = el.dataset.edit; render(); });
+  document.querySelectorAll('[data-filter]').forEach(el => el.onclick = () => { state.filter = el.dataset.filter; render(); });
+
+  const search = document.getElementById('schedSearch');
+  if (search) {
+    search.oninput = e => {
+      state.search = e.target.value;
+      const pos = e.target.selectionStart;
+      render();
+      const next = document.getElementById('schedSearch');
+      if (next) { next.focus(); next.setSelectionRange(pos, pos); }
+    };
+  }
+  const ticker = document.getElementById('tickerBtn');
+  if (ticker) ticker.onclick = () => { state.popoverOpen = !state.popoverOpen; render(); };
+  const closePop = document.getElementById('closePopoverBtn');
+  if (closePop) closePop.onclick = () => { state.popoverOpen = false; render(); };
+  const railBtn = document.getElementById('railToggleBtn');
+  if (railBtn) railBtn.onclick = () => { state.railCollapsed = !state.railCollapsed; render(); };
+  const dockBtn = document.getElementById('dockToggleBtn');
+  if (dockBtn) dockBtn.onclick = () => { state.dockOpen = !state.dockOpen; render(); };
+  const newBtn = document.getElementById('newTaskBtn') || document.getElementById('newTaskEmpty');
+  if (newBtn) newBtn.onclick = () => { state.editingId = 'new'; render(); };
+
+  const bd = document.getElementById('modalBackdrop');
+  if (bd) bd.onclick = e => { if (e.target === bd) { state.editingId = null; state.showCompare = false; render(); } };
+  ['closeModal', 'closeModal2'].forEach(id => {
+    const b = document.getElementById(id);
+    if (b) b.onclick = () => { state.editingId = null; state.showCompare = false; render(); };
+  });
+  const save = document.getElementById('saveEdit');
+  if (save) save.onclick = () => {
+    const t = state.tasks.find(x => x.id === state.editingId);
+    if (t) {
+      t.name = document.getElementById('edName').value.trim() || t.name;
+      t.cron = document.getElementById('edCron').value.trim() || t.cron;
+    }
+    state.editingId = null;
+    render();
+  };
+}
+
+document.querySelectorAll('#countSeg button').forEach(b => b.onclick = () => { state.count = Number(b.dataset.count); render(); });
+document.getElementById('themeBtn').onclick = () => { state.theme = state.theme === 'dark' ? 'light' : 'dark'; render(); };
+document.getElementById('compareBtn').onclick = () => { state.showCompare = true; render(); };
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  const hit = SCHEMES.find(s => s.key === e.key);
+  if (hit) {
+    state.scheme = hit.id;
+    if (state.scheme === 'D') state.viewMode = 'schedules';
+    else if (state.viewMode === 'schedules') state.viewMode = 'board';
+    render();
+  }
+  if (e.key === 'Escape') { state.editingId = null; state.showCompare = false; render(); }
+});
+
+render();
+</script>
+</body>
+</html>
