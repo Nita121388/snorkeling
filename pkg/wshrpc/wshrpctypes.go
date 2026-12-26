@@ -153,6 +153,7 @@ type WshRpcInterface interface {
 	UIStateCommand(ctx context.Context, data UIStateRequest) (*UIStateSnapshot, error)
 	BlockReadCommand(ctx context.Context, data BlockReadRequest) (*BlockReadResult, error)
 	BlockOpenCommand(ctx context.Context, data BlockOpenRequest) (*BlockOpenResult, error)
+	BlockMoveCommand(ctx context.Context, data BlockMoveRequest) (*BlockMoveResult, error)
 	BlockShotCommand(ctx context.Context, data BlockShotRequest) (*BlockShotResult, error)
 	BlockSendKeysCommand(ctx context.Context, data BlockSendKeysRequest) (*BlockSendKeysResult, error)
 	TabShotCommand(ctx context.Context, data TabShotRequest) (*TabShotResult, error)
@@ -1750,6 +1751,26 @@ type BlockOpenResult struct {
 	SyncState string   `json:"syncstate,omitempty"` // db-only | layout-applied
 	WaitedMs  int      `json:"waitedms,omitempty"`
 	Warnings  []string `json:"warnings,omitempty"`
+}
+
+// BlockMoveRequest moves an existing top-level block to a target tab and
+// optionally into an inline tab group at `Index` (-1 = append). (Pack TB-3 / L51)
+type BlockMoveRequest struct {
+	BlockId string `json:"blockId"`
+	Tab     string `json:"tab,omitempty"`   // active | new | <tabid> | <tab name>
+	Join    string `json:"join,omitempty"`  // target block id whose inline tab group to join
+	Index   *int   `json:"index,omitempty"` // nil or -1 = append; >= 0 = insert index
+	NoFocus bool   `json:"noFocus,omitempty"`
+}
+
+type BlockMoveResult struct {
+	Version       int    `json:"version"`
+	Ok            bool   `json:"ok"`
+	BlockId       string `json:"blockId"`
+	SourceTabId   string `json:"sourceTabId"`
+	TargetTabId   string `json:"targetTabId"`
+	JoinedBlockId string `json:"joinedBlockId,omitempty"`
+	Index         int    `json:"index"`
 }
 
 // BlockShotRequest captures the pixels of one block via the existing

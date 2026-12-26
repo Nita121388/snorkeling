@@ -6,8 +6,10 @@ import {
     findInlineTabMergeTarget,
     getLayoutDataActiveBlockId,
     getLayoutDataBlockIds,
+    insertBlockIdIntoInlineTabNode,
     mergeSourceNodeIntoTargetNode,
     moveBlockBetweenInlineTabNodes,
+    moveBlockBetweenInlineTabNodesAt,
     removeBlockIdFromInlineTabNode,
     reorderInlineTabNodeBlockIds,
     setInlineTabNodeBlockIds,
@@ -206,4 +208,30 @@ test("filter inline tab block ids degrades to single block", () => {
     setInlineTabNodeBlockIds(node, ["one"]);
 
     assert.deepEqual(node.data, { blockId: "one" });
+});
+
+test("insert and move inline tab block at explicit index with clamping (TB-3 / L51)", () => {
+    const source = newLayoutNode(undefined, undefined, undefined, {
+        blockIds: ["s1", "s2"],
+        activeBlockId: "s2",
+        blockTabTitles: { s2: "Moved" },
+    });
+    const target = newLayoutNode(undefined, undefined, undefined, {
+        blockIds: ["a", "b", "c"],
+        activeBlockId: "a",
+    });
+
+    assert(moveBlockBetweenInlineTabNodesAt(source, target, "s2", 1), "move at index 1 should succeed");
+    assert.deepEqual(source.data, { blockId: "s1" });
+    assert.deepEqual(getLayoutDataBlockIds(target.data), ["a", "s2", "b", "c"]);
+    assert(getLayoutDataActiveBlockId(target.data) === "s2");
+    assert.deepEqual(target.data.blockTabTitles, { s2: "Moved" });
+
+    // Negative index appends; out-of-range clamps to end; index 0 prepends.
+    insertBlockIdIntoInlineTabNode(target, "z", -1);
+    assert.deepEqual(getLayoutDataBlockIds(target.data), ["a", "s2", "b", "c", "z"]);
+    insertBlockIdIntoInlineTabNode(target, "head", 0);
+    assert.deepEqual(getLayoutDataBlockIds(target.data), ["head", "a", "s2", "b", "c", "z"]);
+    insertBlockIdIntoInlineTabNode(target, "tail", 999);
+    assert.deepEqual(getLayoutDataBlockIds(target.data), ["head", "a", "s2", "b", "c", "z", "tail"]);
 });

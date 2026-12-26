@@ -49,6 +49,11 @@ var (
 	blockKeysStepDelay int
 	blockKeysWaitAfter int
 	blockKeysReadTail  int
+
+	blockMoveTab     string
+	blockMoveGroup   string
+	blockMoveIndex   int
+	blockMoveNoFocus bool
 )
 
 var blockCmd = &cobra.Command{
@@ -72,10 +77,18 @@ var blockOpenCmd = &cobra.Command{
 	PreRunE: preRunSetupRpcClient,
 }
 
+var blockMoveCmd = &cobra.Command{
+	Use:     "move <block|this>",
+	Short:   "Move a top-level block to a tab and optionally join an inline tab group at an index",
+	Args:    cobra.ExactArgs(1),
+	RunE:    blockMoveRun,
+	PreRunE: preRunSetupRpcClient,
+}
+
 func init() {
 	blockCmd.PersistentFlags().BoolVar(&blockJSON, "json", false, "output as JSON")
 	blockCmd.PersistentFlags().Int64Var(&blockTimeout, "timeout", 8000, "RPC timeout in milliseconds")
-	blockCmd.AddCommand(blockReadCmd, blockOpenCmd, blockRefreshCmd, blockShotCmd, blockCloseCmd, blockKeyCmd)
+	blockCmd.AddCommand(blockReadCmd, blockOpenCmd, blockMoveCmd, blockRefreshCmd, blockShotCmd, blockCloseCmd, blockKeyCmd)
 
 	blockReadCmd.Flags().IntVar(&blockTail, "tail", 80, "lines to return for terminal blocks")
 	blockReadCmd.Flags().IntVar(&blockMaxBytes, "max-bytes", 65536, "content byte cap")
@@ -97,6 +110,11 @@ func init() {
 	blockOpenCmd.Flags().StringVar(&blockCwd, "cwd", "", "meta.cmd:cwd for term blocks")
 	blockOpenCmd.Flags().StringVar(&blockConn, "conn", "", "meta.connection")
 	blockOpenCmd.Flags().StringArrayVar(&blockMetaSets, "meta", nil, "extra meta key=value (repeatable)")
+
+	blockMoveCmd.Flags().StringVar(&blockMoveTab, "tab", "", "target tab: active | new | <tabid> | <tab name>")
+	blockMoveCmd.Flags().StringVar(&blockMoveGroup, "group", "", "target block id whose inline tab group to join")
+	blockMoveCmd.Flags().IntVar(&blockMoveIndex, "index", -1, "insert index inside target group/tab (-1 = append)")
+	blockMoveCmd.Flags().BoolVar(&blockMoveNoFocus, "no-focus", false, "do not focus the moved block")
 
 	blockShotCmd.Flags().StringVar(&blockShotOut, "out", "", "bare file name; writes <data-dir>/agent-shots/<name> and returns the path instead of a data url")
 	blockShotCmd.Flags().IntVar(&blockShotMaxBytes, "max-bytes", 0, "data-url cap in bytes (default 8 MiB; file writes are not capped)")
@@ -372,6 +390,66 @@ func blockOpenRun(cmd *cobra.Command, args []string) (rtnErr error) {
 		fmt.Fprintf(os.Stdout, "warning\t%s\n", warn)
 	}
 	return nil
+}
+
+func blockMoveRun(_ *cobra.Command, args []string) (rtnErr error) {
+	defer func() { sendActivity("block move", rtnErr == nil) }()
+	target := strings.TrimSpace(args[0])
+	var blockId string
+	if target == "this" {
+		blockId = strings.TrimSpace(os.Getenv("WAVETERM_BLOCKID"))
+		if blockId == "" {
+			return fmt.Errorf("no WAVETERM_BLOCKID and argument is 'this'")
+		}
+	} else {
+		resolved, err := resolveSimpleId(target)
+		if err != nil {
+			return fmt.Errorf("resolving block: %w", err)
+		}
+		blockId = resolved.OID
+	}
+	req, err := buildBlockMoveRequest(blockId, blockMoveTab, blockMoveGroup, blockMoveIndex, blockMoveNoFocus)
+	if err != nil {
+		return err
+	}
+	res, err := wshclient.BlockMoveCommand(RpcClient, req, &wshrpc.RpcOpts{Timeout: blockTimeout})
+	if err != nil {
+		return err
+	}
+	if blockJSON {
+		return blockWriteJSON(res)
+	}
+	fmt.Fprintf(os.Stdout, "block\t%s\n", res.BlockId)
+	fmt.Fprintf(os.Stdout, "sourcetab\t%s\n", res.SourceTabId)
+	fmt.Fprintf(os.Stdout, "targettab\t%s\n", res.TargetTabId)
+	if res.JoinedBlockId != "" {
+		fmt.Fprintf(os.Stdout, "group\t%s\n", res.JoinedBlockId)
+	}
+	if res.Index >= 0 {
+		fmt.Fprintf(os.Stdout, "index\t%d\n", res.Index)
+	}
+	return nil
+}
+
+func buildBlockMoveRequest(blockId, tab, group string, index int, noFocus bool) (wshrpc.BlockMoveRequest, error) {
+	trimmedId := strings.TrimSpace(blockId)
+	if trimmedId == "" {
+		return wshrpc.BlockMoveRequest{}, fmt.Errorf("E_USAGE: block id is required")
+	}
+	if index < -1 {
+		return wshrpc.BlockMoveRequest{}, fmt.Errorf("E_USAGE: --index must be >= 0 (got %d)", index)
+	}
+	req := wshrpc.BlockMoveRequest{
+		BlockId: trimmedId,
+		Tab:     strings.TrimSpace(tab),
+		Join:    strings.TrimSpace(group),
+		NoFocus: noFocus,
+	}
+	if index >= 0 {
+		idx := index
+		req.Index = &idx
+	}
+	return req, nil
 }
 
 func blockWriteJSON(v any) error {

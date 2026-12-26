@@ -1648,6 +1648,26 @@ declare global {
         cmdexitsignal?: string;
     };
 
+    // wshrpc.BlockMoveRequest
+    type BlockMoveRequest = {
+        blockId: string;
+        tab?: string;
+        join?: string;
+        index?: number;
+        noFocus?: boolean;
+    };
+
+    // wshrpc.BlockMoveResult
+    type BlockMoveResult = {
+        version: number;
+        ok: boolean;
+        blockId: string;
+        sourceTabId: string;
+        targetTabId: string;
+        joinedBlockId?: string;
+        index: number;
+    };
+
     // wshrpc.BlockOpenRequest
     type BlockOpenRequest = {
         view: string;

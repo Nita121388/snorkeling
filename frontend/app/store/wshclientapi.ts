@@ -270,6 +270,12 @@ export class RpcApiType {
         return client.wshRpcCall("blockjobstatus", data, opts);
     }
 
+    // command "blockmove" [call]
+    BlockMoveCommand(client: WshClient, data: BlockMoveRequest, opts?: RpcOpts): Promise<BlockMoveResult> {
+        if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "blockmove", data, opts);
+        return client.wshRpcCall("blockmove", data, opts);
+    }
+
     // command "blockopen" [call]
     BlockOpenCommand(client: WshClient, data: BlockOpenRequest, opts?: RpcOpts): Promise<BlockOpenResult> {
         if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "blockopen", data, opts);

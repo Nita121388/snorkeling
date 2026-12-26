@@ -126,6 +126,7 @@ var commandScopes = map[string]string{
 	"scheduledtaskrun":    Launch,
 
 	"blockopen":     Navigate,
+	"blockmove":     Navigate,
 	"blockshot":     Observe,
 	"blocksendkeys": Launch,
 	"tabshot":       Observe,

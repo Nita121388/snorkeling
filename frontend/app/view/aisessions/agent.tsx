@@ -25,7 +25,12 @@ import {
 import { mergeSessionTimeline } from "./session-timeline-sync";
 import { defaultChatSource } from "./sources";
 import { NewSessionKey } from "./types";
-import { getErrorMessage, isSessionNotFoundError, restoreMetaForSession } from "./utils";
+import {
+    getErrorMessage,
+    isSessionNotFoundError,
+    restoreMetaForSession,
+    type RestoreSessionTarget,
+} from "./utils";
 
 export class AgentViewModel implements ViewModel {
     blockId: string;
@@ -620,7 +625,7 @@ export class AgentViewModel implements ViewModel {
         }
     }
 
-    async restoreSession(session: SessionSummary): Promise<void> {
+    async restoreSession(session: SessionSummary, target?: RestoreSessionTarget): Promise<void> {
         if (!session?.id || !session?.source) return;
         globalStore.set(this.restoringAtom, true);
         globalStore.set(this.errorAtom, "");
@@ -630,10 +635,31 @@ export class AgentViewModel implements ViewModel {
                 connection: this.getConnection(),
                 origin: "",
             });
+            const meta = restoreMetaForSession(context);
             const { createBlock } = await import("@/store/global");
-            await createBlock({
-                meta: restoreMetaForSession(context),
-            });
+            const blockId = await createBlock({ meta });
+            // Pack TB-2 (L40): keep default left-click on current tab; when a
+            // caller picks an explicit target tab / new tab / inline group, route
+            // through BlockMoveCommand (or MoveBlockToTab / MoveBlockToNewTab) so
+            // cmd:* / agent:* meta keys remain intact.
+            if (target != null && blockId) {
+                if (target.joinBlockId?.trim()) {
+                    await RpcApi.BlockMoveCommand(TabRpcClient, {
+                        blockId,
+                        tab: target.tabId?.trim() || undefined,
+                        join: target.joinBlockId.trim(),
+                    });
+                } else if (target.newTab) {
+                    const targetTabId = await this.env.services.object.MoveBlockToNewTab(
+                        blockId,
+                        session.title || "Session"
+                    );
+                    this.env.electron.setActiveTab(targetTabId);
+                } else if (target.tabId?.trim()) {
+                    await this.env.services.object.MoveBlockToTab(blockId, target.tabId.trim(), true);
+                    this.env.electron.setActiveTab(target.tabId.trim());
+                }
+            }
         } catch (e) {
             globalStore.set(this.errorAtom, getErrorMessage(e));
         } finally {

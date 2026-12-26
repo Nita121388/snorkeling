@@ -57,7 +57,7 @@ vi.mock("@/app/block/block-minimize", () => ({
 }));
 
 import { initI18n } from "@/i18n/config";
-import { makeBlockMoveMenuItems, type MoveBlockMenuContext } from "./blockframe-header";
+import { makeBlockMoveMenuItems, makeInlineNewAgentMenuItems, type MoveBlockMenuContext } from "./blockframe-header";
 
 const blockEnv = { services: { object: {} } } as never;
 
@@ -110,5 +110,21 @@ describe("makeBlockMoveMenuItems — 入口收敛守卫", () => {
     it("returns an empty array when there is no move context (preview / ephemeral)", () => {
         expect(makeBlockMoveMenuItems("block-1", blockEnv, null)).toEqual([]);
         expect(makeBlockMoveMenuItems("block-1", blockEnv, undefined)).toEqual([]);
+    });
+});
+
+describe("makeInlineNewAgentMenuItems (TB-1 / L52)", () => {
+    it("emits inline new-agent submenu only for agent blocks and launches with join=blockId", () => {
+        expect(makeInlineNewAgentMenuItems("blk-1", false)).toEqual([]);
+        const calls: AgentLaunchRequest[] = [];
+        const items = makeInlineNewAgentMenuItems("blk-agent-1", true, "E:/code/snorkeling", async (req) => {
+            calls.push(req);
+        });
+        expect(items).toHaveLength(1);
+        expect(items[0].submenu?.length).toBeGreaterThanOrEqual(4);
+        const piItem = items[0].submenu?.find((s) => s.label === "pi");
+        expect(piItem).toBeDefined();
+        piItem?.click?.();
+        expect(calls).toEqual([{ profile: "pi", join: "blk-agent-1", cwd: "E:/code/snorkeling" }]);
     });
 });

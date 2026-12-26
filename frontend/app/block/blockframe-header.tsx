@@ -33,6 +33,7 @@ import {
 import { globalStore } from "@/app/store/jotaiStore";
 import { uxCloseBlock } from "@/app/store/keymodel";
 import { useTabModel } from "@/app/store/tab-model";
+import { RpcApi } from "@/app/store/wshclientapi";
 import { TabRpcClient } from "@/app/store/wshrpcutil";
 import { NewTabRowKey, TabRowAction, TabTargetModal } from "@/app/tab/tab-target-modal";
 import { openHeroCreateWizard } from "@/app/view/hero/hero-create-wizard";
@@ -148,6 +149,17 @@ export function showBlockContextMenu(
         });
         menu.push({ type: "separator" }, ...makeBlockMoveMenuItems(blockId, blockEnv, moveContext));
     }
+    const ctxBlockMeta = globalStore.get(
+        blockEnv.wos.getWaveObjectAtom<Block>(WOS.makeORef("block", blockId))
+    )?.meta as Record<string, unknown> | undefined;
+    const inlineNewAgentItems = makeInlineNewAgentMenuItems(
+        blockId,
+        !ephemeral && !minimizedPreview && isAgentCardMeta(ctxBlockMeta),
+        typeof ctxBlockMeta?.["cmd:cwd"] === "string" ? String(ctxBlockMeta["cmd:cwd"]) : undefined
+    );
+    if (inlineNewAgentItems.length > 0) {
+        menu.push({ type: "separator" }, ...inlineNewAgentItems);
+    }
     menu.push({
         label: i18n.t("block:headerMenu.setAsNewHero"),
         click: () => openHeroCreateWizard({ source: "block" }),
@@ -179,6 +191,37 @@ export function makeBlockMoveMenuItems(
     void blockId;
     void blockEnv;
     return [{ label: i18n.t("block:headerMenu.moveToTab"), click: () => moveContext.onOpenMoveModal() }];
+}
+
+const InlineGroupAgentProfiles = ["pi", "codex", "claude", "gemini", "opencode", "antigravity"] as const;
+
+export function makeInlineNewAgentMenuItems(
+    blockId: string,
+    isAgentBlock: boolean,
+    cwd?: string,
+    launchFn: (req: AgentLaunchRequest) => Promise<unknown> = (req) => RpcApi.AgentLaunchCommand(TabRpcClient, req)
+): ContextMenuItem[] {
+    if (!isAgentBlock || !blockId) {
+        return [];
+    }
+    const trimmedCwd = cwd?.trim() || undefined;
+    return [
+        {
+            label: i18n.t("block:headerMenu.newAgentInGroup"),
+            submenu: InlineGroupAgentProfiles.map((profile) => ({
+                label: profile,
+                click: () => {
+                    util.fireAndForget(() =>
+                        launchFn({
+                            profile,
+                            join: blockId,
+                            cwd: trimmedCwd,
+                        })
+                    );
+                },
+            })),
+        },
+    ];
 }
 
 type HeaderTextElemsProps = {

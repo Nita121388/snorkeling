@@ -15,6 +15,7 @@ import {
     getLayoutDataActiveBlockId,
     getLayoutDataBlockIds,
     InlineTabDragItem,
+    insertBlockIdIntoInlineTabNode,
     layoutDataContainsBlockId,
     mergeSourceNodeIntoTargetNode,
     moveBlockBetweenInlineTabNodes,
@@ -748,11 +749,11 @@ export class LayoutModel {
                 if (existingBlockIds.includes(action.blockid)) {
                     break;
                 }
-                targetNode.data = {
-                    ...targetNode.data,
-                    blockIds: [...existingBlockIds, action.blockid],
-                    activeBlockId: action.blockid,
-                };
+                const targetIndex =
+                    Array.isArray(action.indexarr) && typeof action.indexarr[0] === "number"
+                        ? action.indexarr[0]
+                        : -1;
+                insertBlockIdIntoInlineTabNode(targetNode, action.blockid, targetIndex);
                 this.commitInlineTabMutation(action.focused ? targetNode.id : undefined);
                 break;
             }

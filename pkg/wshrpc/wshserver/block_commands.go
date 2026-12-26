@@ -10,6 +10,7 @@ import (
 
 	"github.com/wavetermdev/waveterm/pkg/agentcontrol"
 	"github.com/wavetermdev/waveterm/pkg/waveobj"
+	"github.com/wavetermdev/waveterm/pkg/wcore"
 	"github.com/wavetermdev/waveterm/pkg/wshrpc"
 	"github.com/wavetermdev/waveterm/pkg/wstore"
 )
@@ -130,6 +131,42 @@ func (ws *WshServer) BlockOpenCommand(ctx context.Context, data wshrpc.BlockOpen
 		rtn.SyncState, rtn.WaitedMs, rtn.Warnings = waitForLayoutApplied(ctx, tabId, oref.OID, data.WaitMs, rtn.Warnings)
 	}
 	return rtn, nil
+}
+
+// BlockMoveCommand moves an existing top-level block to a target tab and
+// optionally into an existing block's inline tab group at an explicit index
+// (Pack TB-3 / L51). Reuses wcore.MoveBlockToPlacement so DB updates and
+// layout action queueing stay atomic.
+func (ws *WshServer) BlockMoveCommand(ctx context.Context, data wshrpc.BlockMoveRequest) (*wshrpc.BlockMoveResult, error) {
+	blockId := strings.TrimSpace(data.BlockId)
+	if blockId == "" {
+		return nil, fmt.Errorf("E_USAGE: blockId is required")
+	}
+	targetTabId, err := resolveTabTarget(ctx, data.Tab, "")
+	if err != nil {
+		return nil, err
+	}
+	joinBlockId := strings.TrimSpace(data.Join)
+	targetIndex := -1
+	if data.Index != nil {
+		targetIndex = *data.Index
+	}
+	if targetIndex < -1 {
+		return nil, fmt.Errorf("E_USAGE: --index must be >= 0 (got %d)", targetIndex)
+	}
+	sourceTabId, err := wcore.MoveBlockToPlacement(ctx, blockId, targetTabId, joinBlockId, targetIndex, !data.NoFocus)
+	if err != nil {
+		return nil, err
+	}
+	return &wshrpc.BlockMoveResult{
+		Version:       wshrpc.AgentControlVersion,
+		Ok:            true,
+		BlockId:       blockId,
+		SourceTabId:   sourceTabId,
+		TargetTabId:   targetTabId,
+		JoinedBlockId: joinBlockId,
+		Index:         targetIndex,
+	}, nil
 }
 
 // Sync states reported by block open. `layout-queued` exists because a block

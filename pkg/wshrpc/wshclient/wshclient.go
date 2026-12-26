@@ -274,6 +274,12 @@ func BlockJobStatusCommand(w *wshutil.WshRpc, data string, opts *wshrpc.RpcOpts)
 	return resp, err
 }
 
+// command "blockmove", wshserver.BlockMoveCommand
+func BlockMoveCommand(w *wshutil.WshRpc, data wshrpc.BlockMoveRequest, opts *wshrpc.RpcOpts) (*wshrpc.BlockMoveResult, error) {
+	resp, err := sendRpcRequestCallHelper[*wshrpc.BlockMoveResult](w, "blockmove", data, opts)
+	return resp, err
+}
+
 // command "blockopen", wshserver.BlockOpenCommand
 func BlockOpenCommand(w *wshutil.WshRpc, data wshrpc.BlockOpenRequest, opts *wshrpc.RpcOpts) (*wshrpc.BlockOpenResult, error) {
 	resp, err := sendRpcRequestCallHelper[*wshrpc.BlockOpenResult](w, "blockopen", data, opts)

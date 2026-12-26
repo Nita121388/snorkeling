@@ -282,6 +282,127 @@ func MoveBlockToTab(ctx context.Context, blockId string, targetTabId string, foc
 	return sourceTabId, nil
 }
 
+// MoveBlockToPlacement moves a top-level block to a target tab and optionally
+// joins an existing block's inline tab group at `targetIndex` (-1 = append).
+// Subblocks and cross-workspace moves are explicitly rejected (Pack TB-3 / L51).
+func MoveBlockToPlacement(
+	ctx context.Context,
+	blockId string,
+	targetTabId string,
+	targetGroupBlockId string,
+	targetIndex int,
+	focusMovedBlock bool,
+) (string, error) {
+	if blockId == "" {
+		return "", fmt.Errorf("blockId cannot be empty")
+	}
+	if targetTabId == "" {
+		return "", fmt.Errorf("targetTabId cannot be empty")
+	}
+	if targetIndex < -1 {
+		return "", fmt.Errorf("targetIndex must be >= -1 (got %d)", targetIndex)
+	}
+	if targetGroupBlockId != "" && targetGroupBlockId == blockId {
+		return "", fmt.Errorf("cannot join block %q into itself", blockId)
+	}
+	if targetGroupBlockId == "" && targetIndex < 0 {
+		return MoveBlockToTab(ctx, blockId, targetTabId, focusMovedBlock)
+	}
+
+	return wstore.WithTxRtn(ctx, func(tx *wstore.TxWrap) (string, error) {
+		block, err := wstore.DBGet[*waveobj.Block](tx.Context(), blockId)
+		if err != nil {
+			return "", fmt.Errorf("error getting block: %w", err)
+		}
+		if block == nil {
+			return "", fmt.Errorf("block not found: %q", blockId)
+		}
+		parentORef, err := waveobj.ParseORef(block.ParentORef)
+		if err != nil {
+			return "", fmt.Errorf("bad block parent oref: %w", err)
+		}
+		if parentORef.OType != waveobj.OType_Tab {
+			return "", fmt.Errorf("cannot move subblock %q with parent %q", blockId, block.ParentORef)
+		}
+		sourceTabId := parentORef.OID
+
+		sourceWorkspaceId, err := wstore.DBFindWorkspaceForTabId(tx.Context(), sourceTabId)
+		if err != nil {
+			return "", fmt.Errorf("error finding source workspace: %w", err)
+		}
+		targetWorkspaceId, err := wstore.DBFindWorkspaceForTabId(tx.Context(), targetTabId)
+		if err != nil {
+			return "", fmt.Errorf("error finding target workspace: %w", err)
+		}
+		if sourceWorkspaceId == "" || targetWorkspaceId == "" {
+			return "", fmt.Errorf("tab workspace missing for move")
+		}
+		if sourceWorkspaceId != targetWorkspaceId {
+			return "", fmt.Errorf("cannot move block across workspaces")
+		}
+
+		sourceTab, err := wstore.DBGet[*waveobj.Tab](tx.Context(), sourceTabId)
+		if err != nil || sourceTab == nil {
+			return "", fmt.Errorf("source tab not found: %q", sourceTabId)
+		}
+		targetTab, err := wstore.DBGet[*waveobj.Tab](tx.Context(), targetTabId)
+		if err != nil || targetTab == nil {
+			return "", fmt.Errorf("target tab not found: %q", targetTabId)
+		}
+		if targetGroupBlockId != "" && utilfn.FindStringInSlice(targetTab.BlockIds, targetGroupBlockId) == -1 {
+			return "", fmt.Errorf("target group block %q is not in tab %q", targetGroupBlockId, targetTabId)
+		}
+		if sourceTabId != targetTabId {
+			if utilfn.FindStringInSlice(sourceTab.BlockIds, blockId) == -1 {
+				return "", fmt.Errorf("source tab %q does not contain block %q", sourceTabId, blockId)
+			}
+			removeBlockIdFromTab(sourceTab, blockId)
+			if utilfn.FindStringInSlice(targetTab.BlockIds, blockId) == -1 {
+				targetTab.BlockIds = append(targetTab.BlockIds, blockId)
+			}
+			block.ParentORef = waveobj.MakeORef(waveobj.OType_Tab, targetTabId).String()
+			if err := wstore.DBUpdate(tx.Context(), sourceTab); err != nil {
+				return "", fmt.Errorf("error updating source tab: %w", err)
+			}
+			if err := wstore.DBUpdate(tx.Context(), targetTab); err != nil {
+				return "", fmt.Errorf("error updating target tab: %w", err)
+			}
+			if err := wstore.DBUpdate(tx.Context(), block); err != nil {
+				return "", fmt.Errorf("error updating block parent: %w", err)
+			}
+		}
+
+		if err := QueueLayoutActionForTab(tx.Context(), sourceTabId, waveobj.LayoutActionData{
+			ActionType: LayoutActionDataType_RemoveFromLayout,
+			BlockId:    blockId,
+		}); err != nil {
+			return "", fmt.Errorf("error queuing source layout action: %w", err)
+		}
+
+		targetAction := waveobj.LayoutActionData{
+			ActionType: LayoutActionDataType_Insert,
+			BlockId:    blockId,
+			Focused:    focusMovedBlock,
+		}
+		if targetGroupBlockId != "" {
+			targetAction.ActionType = LayoutActionDataType_MergeInlineTab
+			targetAction.TargetBlockId = targetGroupBlockId
+			if targetIndex >= 0 {
+				idx := []int{targetIndex}
+				targetAction.IndexArr = &idx
+			}
+		} else if targetIndex >= 0 {
+			targetAction.ActionType = LayoutActionDataType_InsertAtIndex
+			idx := []int{targetIndex}
+			targetAction.IndexArr = &idx
+		}
+		if err := QueueLayoutActionForTab(tx.Context(), targetTabId, targetAction); err != nil {
+			return "", fmt.Errorf("error queuing target layout action: %w", err)
+		}
+		return sourceTabId, nil
+	})
+}
+
 type copyBlockToTabRtn struct {
 	NewBlockId  string
 	SourceTabId string

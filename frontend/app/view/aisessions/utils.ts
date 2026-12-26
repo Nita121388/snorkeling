@@ -1364,3 +1364,43 @@ export function buildBatchCopyText(sessions: readonly SessionSummary[], kind: Ba
     }
     return lines.join("\n");
 }
+
+/**
+ * Target placement for restoring an AI session into a specific tab or inline
+ * tab group (INBOX L40 / Pack TB-2).
+ */
+export type RestoreSessionTarget = {
+    tabId?: string;
+    newTab?: boolean;
+    joinBlockId?: string;
+};
+
+/**
+ * Build a `BlockOpenRequest` for non-default restore targets while keeping
+ * `createBlock` for the default current-tab path.
+ */
+export function buildRestoreBlockOpenRequest(
+    meta: MetaType,
+    target?: RestoreSessionTarget
+): BlockOpenRequest | null {
+    if (target == null) return null;
+    const joinBlockId = target.joinBlockId?.trim();
+    const tabId = target.tabId?.trim();
+    if (!joinBlockId && !target.newTab && !tabId) {
+        return null;
+    }
+    const view = typeof meta?.view === "string" && meta.view.trim() !== "" ? meta.view : "term";
+    const req: BlockOpenRequest = {
+        view,
+        meta: meta as Record<string, unknown>,
+    };
+    if (joinBlockId) {
+        req.join = joinBlockId;
+        if (tabId) req.tab = tabId;
+    } else if (target.newTab) {
+        req.tab = "new";
+    } else if (tabId) {
+        req.tab = tabId;
+    }
+    return req;
+}

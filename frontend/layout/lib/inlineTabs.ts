@@ -224,6 +224,51 @@ export function moveBlockBetweenInlineTabNodes(
     return true;
 }
 
+/**
+ * Insert a block into an inline tab group node at an explicit index (Pack TB-3 / L51).
+ * Negative index appends at the end; out-of-range positive index clamps to the end.
+ */
+export function insertBlockIdIntoInlineTabNode(
+    node: LayoutNode,
+    blockId: string,
+    targetIndex: number = -1,
+    customTitle?: string
+): TabLayoutData {
+    const current = getLayoutDataBlockIds(node.data).filter((id) => id !== blockId);
+    const clampedIndex =
+        targetIndex < 0 ? current.length : Math.max(0, Math.min(current.length, Math.floor(targetIndex)));
+    const nextBlockIds = [...current];
+    nextBlockIds.splice(clampedIndex, 0, blockId);
+    const nextTitles = { ...(node.data?.blockTabTitles ?? {}) };
+    if (customTitle) {
+        nextTitles[blockId] = customTitle;
+    }
+    return setInlineTabNodeBlockIds(node, nextBlockIds, nextTitles, blockId);
+}
+
+/**
+ * Move a block between two inline tab group nodes and place it at `targetIndex`
+ * (negative = append, out-of-range clamped). Preserves custom tab title.
+ */
+export function moveBlockBetweenInlineTabNodesAt(
+    sourceNode: LayoutNode,
+    targetNode: LayoutNode,
+    blockId: string,
+    targetIndex: number = -1
+): boolean {
+    if (
+        sourceNode.id === targetNode.id ||
+        !layoutDataContainsBlockId(sourceNode.data, blockId) ||
+        layoutDataContainsBlockId(targetNode.data, blockId)
+    ) {
+        return false;
+    }
+    const customTitle = sourceNode.data?.blockTabTitles?.[blockId];
+    removeBlockIdFromInlineTabNode(sourceNode, blockId);
+    insertBlockIdIntoInlineTabNode(targetNode, blockId, targetIndex, customTitle);
+    return true;
+}
+
 export function removeBlockIdFromInlineTabNode(node: LayoutNode, blockId: string): TabLayoutData {
     const currentBlockIds = getLayoutDataBlockIds(node.data);
     const nextBlockIds = currentBlockIds.filter((id) => id !== blockId);
