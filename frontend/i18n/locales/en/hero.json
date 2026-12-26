@@ -37,7 +37,10 @@
         "charter": "CHARTER",
         "openCharter": "Open .hero/CHARTER.md",
         "resumeTui": "Open TUI",
-        "resumeTuiTitle": "Hand off the current Bot session cleanly into an interactive TUI block"
+        "resumeTuiTitle": "Hand off the current Bot session cleanly into an interactive TUI block",
+        "resumeTuiFailed": "TUI resume failed",
+        "retryResumeTui": "Retry resume",
+        "launchNewTui": "Launch new TUI"
     },
     "bot": {
         "title": "Bot Thread",

@@ -1,0 +1,2086 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="theme-color" content="#1a1a1a" />
+<title>PROTOTYPE · Snorkeling ADE 联邦工程控制面（loop × trellis × CommonText Hub）</title>
+<style>
+/* ==========================================================================
+   Snorkeling ADE 联邦工程控制面 — 样式总纲（对齐 Snorkeling theme.scss + data-driven-hub）
+   1. 够用的最弱分隔：留白 > 极细分割线 > 底色层级 > 外框（外框仅留给可操作对象）
+   2. 位置承担含义：左上类型/ID、右上时间/版本/门进度、右侧固定检视抽屉、动作沉底
+   3. 正交双维清晰可见：GateState（G1-G7 胶囊链）× RunState（执行态）绝不降维成红点
+   4. 4px 间距体系 + 等宽数字 tabular-nums + 克制语义色（仅风险/人墙/绿灯着色）
+   ========================================================================== */
+:root {
+  color-scheme: dark;
+  --bg: #1e1f22;
+  --bg-deep: #16171a;
+  --bg-chrome: #18191c;
+  --panel: #23252a;
+  --panel2: #2a2d34;
+  --panel-glass: rgba(29, 31, 36, 0.96);
+  --surface: rgba(255, 255, 255, 0.048);
+  --surface-soft: rgba(255, 255, 255, 0.025);
+  --hover: rgba(255, 255, 255, 0.075);
+  --border: rgba(255, 255, 255, 0.12);
+  --border-soft: rgba(255, 255, 255, 0.07);
+  --text: #f3f4f6;
+  --text2: #c5c9d1;
+  --muted: rgba(197, 201, 209, 0.56);
+  --accent: rgb(88, 193, 66);
+  --accent-bg: rgba(88, 193, 66, 0.13);
+  --accent-bd: rgba(88, 193, 66, 0.42);
+  --warn: rgb(228, 185, 78);
+  --warn-bg: rgba(228, 185, 78, 0.14);
+  --warn-bd: rgba(228, 185, 78, 0.44);
+  --danger: rgb(235, 87, 62);
+  --danger-bg: rgba(235, 87, 62, 0.14);
+  --danger-bd: rgba(235, 87, 62, 0.46);
+  --info: #53b4ea;
+  --info-bg: rgba(83, 180, 234, 0.13);
+  --info-bd: rgba(83, 180, 234, 0.42);
+  --purple: #b497ff;
+  --purple-bg: rgba(180, 151, 255, 0.13);
+  --purple-bd: rgba(180, 151, 255, 0.42);
+  --mono: "JetBrains Mono", "Cascadia Code", ui-monospace, SFMono-Regular, Consolas, monospace;
+  --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 20px; --sp-6: 24px;
+  --r-1: 4px; --r-2: 6px; --r-3: 8px; --r-4: 10px; --r-5: 12px;
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; overflow: hidden; }
+body {
+  background: var(--bg-deep);
+  color: var(--text);
+  font: 13px/1.55 var(--sans);
+  -webkit-font-smoothing: antialiased;
+}
+button, input, select, textarea { font: inherit; color: inherit; }
+button { background: none; border: none; cursor: pointer; padding: 0; }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+.mono { font-family: var(--mono); }
+.tnum { font-variant-numeric: tabular-nums; }
+.dim { color: var(--muted); }
+.trunc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+#app { display: flex; flex-direction: column; height: 100vh; width: 100vw; background: var(--bg); }
+
+/* ---------- 顶部原型演示栏（单行紧凑） ---------- */
+.proto-bar {
+  flex: none; height: 36px; display: flex; align-items: center; gap: 10px;
+  padding: 0 14px; background: #131417; border-bottom: 1px solid var(--border-soft);
+  font-size: 12px;
+}
+.proto-tag {
+  font: 600 10px/1 var(--mono); letter-spacing: .06em; padding: 3px 7px; border-radius: 999px;
+  color: var(--accent); background: var(--accent-bg); border: 1px solid var(--accent-bd);
+}
+.proto-title { font-weight: 600; color: var(--text); white-space: nowrap; }
+.proto-sub { color: var(--muted); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.proto-demos { margin-left: auto; display: flex; align-items: center; gap: 6px; flex: none; }
+.demo-btn {
+  display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: var(--r-2);
+  font-size: 11.5px; font-weight: 500; border: 1px solid var(--border); background: var(--surface);
+  color: var(--text2); transition: .15s;
+}
+.demo-btn:hover { background: var(--hover); color: var(--text); border-color: rgba(255,255,255,.24); }
+.demo-btn.hl { border-color: var(--warn-bd); background: var(--warn-bg); color: var(--warn); }
+.demo-btn.hl:hover { filter: brightness(1.1); }
+.demo-btn.info { border-color: var(--info-bd); background: var(--info-bg); color: var(--info); }
+.demo-btn.ghost { border-color: transparent; background: transparent; color: var(--muted); }
+.demo-btn.ghost:hover { color: var(--text); background: var(--surface); }
+
+/* ---------- Snorkeling 联邦中枢顶栏（hub:views 切换器） ---------- */
+.hub-bar {
+  flex: none; height: 46px; display: flex; align-items: center; gap: 12px;
+  padding: 0 16px; background: var(--bg-chrome); border-bottom: 1px solid var(--border-soft);
+}
+.repo-pill {
+  display: inline-flex; align-items: center; gap: 7px; padding: 4px 10px;
+  border-radius: var(--r-2); background: var(--surface); border: 1px solid var(--border-soft);
+  font-size: 12px; font-weight: 600; color: var(--text);
+}
+.repo-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px var(--accent-bg); }
+.repo-ver { font: 11px var(--mono); color: var(--muted); font-weight: 400; }
+
+.view-tabs { display: flex; align-items: center; gap: 4px; }
+.vtab {
+  display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: var(--r-2);
+  font-size: 12px; font-weight: 500; color: var(--text2); border: 1px solid transparent;
+  transition: .14s; white-space: nowrap;
+}
+.vtab:hover { background: var(--hover); color: var(--text); }
+.vtab.on { background: var(--accent-bg); border-color: var(--accent-bd); color: var(--accent); font-weight: 600; }
+.vbadge {
+  font: 600 10.5px/1 var(--mono); padding: 2px 6px; border-radius: 999px;
+  background: var(--surface); color: var(--text2);
+}
+.vbadge.warn { background: var(--warn-bg); color: var(--warn); }
+.vbadge.danger { background: var(--danger-bg); color: var(--danger); }
+.vbadge.info { background: var(--info-bg); color: var(--info); }
+
+.hub-right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.sync-pill {
+  display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 999px;
+  font: 11px var(--mono); color: var(--muted); background: var(--surface-soft); border: 1px solid var(--border-soft);
+}
+.sync-pill b { color: var(--accent); font-weight: 600; }
+
+/* ---------- 主舞台：工作区 + 右侧 Snorkeling WidgetsBar ---------- */
+#stage { flex: 1; min-height: 0; display: flex; position: relative; overflow: hidden; }
+.main-area { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+
+.widgetsbar {
+  flex: none; width: 52px; background: var(--bg-chrome); border-left: 1px solid var(--border-soft);
+  display: flex; flex-direction: column; align-items: center; padding: 10px 0; gap: 6px; z-index: 30;
+}
+.wbtn {
+  position: relative; width: 40px; height: 42px; border-radius: var(--r-3);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  color: var(--muted); font-size: 10px; border: 1px solid transparent; transition: .15s;
+}
+.wbtn:hover { background: var(--hover); color: var(--text); }
+.wbtn.on { background: var(--accent-bg); border-color: var(--accent-bd); color: var(--accent); }
+.wbtn .wico { font-size: 16px; line-height: 1; }
+.wbtn .wbadge {
+  position: absolute; top: 2px; right: 2px; min-width: 15px; height: 15px; padding: 0 4px;
+  border-radius: 999px; font: 700 9.5px/15px var(--mono); text-align: center;
+  background: var(--warn); color: #16171a;
+}
+.wbtn .wdot {
+  position: absolute; bottom: 5px; right: 5px; width: 6px; height: 6px; border-radius: 50%;
+  background: var(--info); box-shadow: 0 0 0 2px var(--bg-chrome);
+}
+.wsep { width: 24px; height: 1px; background: var(--border-soft); margin: 4px 0; }
+
+/* ---------- 通用按钮 & 标签 ---------- */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  padding: 5px 11px; border-radius: var(--r-2); font-size: 12px; font-weight: 500;
+  border: 1px solid var(--border); background: var(--surface); color: var(--text);
+  transition: .14s; white-space: nowrap;
+}
+.btn:hover { background: var(--hover); border-color: rgba(255,255,255,.24); }
+.btn.pri { background: var(--accent); border-color: transparent; color: #0f160d; font-weight: 600; }
+.btn.pri:hover { filter: brightness(1.08); }
+.btn.warn { background: var(--warn-bg); border-color: var(--warn-bd); color: var(--warn); }
+.btn.warn:hover { background: rgba(228, 185, 78, 0.22); }
+.btn.danger { background: var(--danger-bg); border-color: var(--danger-bd); color: var(--danger); }
+.btn.danger:hover { background: rgba(235, 87, 62, 0.22); }
+.btn.info { background: var(--info-bg); border-color: var(--info-bd); color: var(--info); }
+.btn.sm { padding: 3px 8px; font-size: 11px; }
+.btn.ghost { background: transparent; border-color: transparent; color: var(--text2); }
+.btn.ghost:hover { background: var(--hover); color: var(--text); }
+
+.pill {
+  display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; border-radius: 999px;
+  font: 500 10.5px/18px var(--mono); border: 1px solid var(--border-soft);
+  background: var(--surface); color: var(--text2); white-space: nowrap;
+}
+.pill.p0 { color: var(--danger); background: var(--danger-bg); border-color: var(--danger-bd); }
+.pill.p1 { color: var(--warn); background: var(--warn-bg); border-color: var(--warn-bd); }
+.pill.p2 { color: var(--info); background: var(--info-bg); border-color: var(--info-bd); }
+.pill.ok { color: var(--accent); background: var(--accent-bg); border-color: var(--accent-bd); }
+.pill.purple { color: var(--purple); background: var(--purple-bg); border-color: var(--purple-bd); }
+.pill.run { color: var(--info); background: var(--info-bg); border-color: var(--info-bd); }
+
+/* ---------- 视图 1：工程作战台（ADE Cockpit） ---------- */
+.pulse-strip {
+  flex: none; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px;
+  padding: 12px 16px; border-bottom: 1px solid var(--border-soft); background: var(--bg-deep);
+}
+.pulse-card {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 9px 12px; border-radius: var(--r-3); border: 1px solid var(--border-soft);
+  background: var(--panel); text-align: left; transition: .15s;
+}
+.pulse-card:hover { border-color: var(--border); background: var(--panel2); transform: translateY(-1px); }
+.pulse-card.on { border-color: var(--accent-bd); background: rgba(88, 193, 66, 0.08); }
+.pulse-card.warn.on { border-color: var(--warn-bd); background: var(--warn-bg); }
+.pulse-card.danger.on { border-color: var(--danger-bd); background: var(--danger-bg); }
+.pulse-card.info.on { border-color: var(--info-bd); background: var(--info-bg); }
+.pulse-card.purple.on { border-color: var(--purple-bd); background: var(--purple-bg); }
+.pulse-meta { min-width: 0; }
+.pulse-label { font-size: 11px; color: var(--muted); display: flex; align-items: center; gap: 5px; }
+.pulse-sub { font-size: 11px; color: var(--text2); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pulse-num { font: 700 22px/1 var(--mono); color: var(--text); flex: none; }
+.pulse-card.warn .pulse-num { color: var(--warn); }
+.pulse-card.ok .pulse-num { color: var(--accent); }
+.pulse-card.info .pulse-num { color: var(--info); }
+.pulse-card.danger .pulse-num { color: var(--danger); }
+.pulse-card.purple .pulse-num { color: var(--purple); }
+
+.cockpit-body { flex: 1; min-height: 0; display: flex; overflow: hidden; }
+
+/* 左栏：子系统健康树 */
+.mod-rail {
+  flex: none; width: 248px; border-right: 1px solid var(--border-soft);
+  background: var(--bg-chrome); display: flex; flex-direction: column; min-height: 0;
+}
+.rail-head {
+  padding: 10px 12px 8px; border-bottom: 1px solid var(--border-soft);
+  display: flex; flex-direction: column; gap: 7px;
+}
+.rail-title-row { display: flex; align-items: center; justify-content: space-between; font-size: 11.5px; font-weight: 600; color: var(--text2); }
+.rail-list { flex: 1; overflow-y: auto; padding: 6px; }
+.mod-item {
+  width: 100%; display: flex; align-items: center; gap: 8px; padding: 7px 9px;
+  border-radius: var(--r-2); text-align: left; color: var(--text2); transition: .12s;
+  border: 1px solid transparent; margin-bottom: 2px;
+}
+.mod-item:hover { background: var(--hover); color: var(--text); }
+.mod-item.on { background: var(--surface); border-color: var(--border); color: var(--text); font-weight: 500; }
+.hdot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+.hdot.ok { background: var(--accent); }
+.hdot.warn { background: var(--warn); }
+.hdot.danger { background: var(--danger); }
+.hdot.info { background: var(--info); }
+.mod-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; }
+.mod-stat { font: 11px var(--mono); color: var(--muted); display: flex; align-items: center; gap: 5px; flex: none; }
+.mod-need { color: var(--warn); font-weight: 600; }
+
+.rail-foot {
+  padding: 9px 12px; border-top: 1px solid var(--border-soft);
+  background: var(--surface-soft); font-size: 11px; color: var(--muted);
+}
+.cov-bar { height: 4px; border-radius: 999px; background: rgba(255,255,255,.08); overflow: hidden; margin: 5px 0 4px; }
+.cov-fill { height: 100%; background: var(--accent); border-radius: 999px; }
+
+/* 中栏：工作项 × 门链作战矩阵 */
+.work-pane { flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; background: var(--bg); }
+.toolbar {
+  flex: none; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  padding: 10px 14px; border-bottom: 1px solid var(--border-soft); background: var(--bg);
+}
+.search-box {
+  flex: 1; min-width: 180px; display: flex; align-items: center; gap: 7px;
+  padding: 5px 10px; border-radius: var(--r-2); background: var(--panel); border: 1px solid var(--border-soft);
+}
+.search-box:focus-within { border-color: var(--accent-bd); }
+.search-box input {
+  width: 100%; background: transparent; border: none; outline: none; font-size: 12.5px; color: var(--text);
+}
+.search-box input::placeholder { color: var(--muted); }
+.seg-group {
+  display: inline-flex; padding: 2px; border-radius: var(--r-2);
+  background: var(--panel); border: 1px solid var(--border-soft);
+}
+.seg-btn {
+  padding: 3px 9px; border-radius: var(--r-1); font-size: 11.5px; color: var(--muted); transition: .13s;
+}
+.seg-btn:hover { color: var(--text); }
+.seg-btn.on { background: var(--panel2); color: var(--text); font-weight: 600; }
+
+.item-list { flex: 1; overflow-y: auto; padding: 10px 14px 20px; }
+.item-card {
+  display: flex; flex-direction: column; gap: 7px; padding: 11px 13px;
+  border-radius: var(--r-3); border: 1px solid var(--border-soft); background: var(--panel);
+  margin-bottom: 8px; cursor: pointer; transition: .14s;
+}
+.item-card:hover { border-color: var(--border); background: var(--panel2); }
+.item-card.on { border-color: var(--accent-bd); box-shadow: inset 3px 0 0 var(--accent); background: rgba(88, 193, 66, 0.05); }
+.item-card.need-human { border-left: 3px solid var(--warn); }
+.item-card.is-blocker { border-left: 3px solid var(--danger); }
+.item-top { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.item-id { font: 600 11.5px var(--mono); color: var(--text2); }
+.item-title { font-size: 13px; font-weight: 600; color: var(--text); line-height: 1.4; }
+.item-bottom { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+
+/* 7 道门胶囊链 */
+.gate-chain { display: inline-flex; align-items: center; gap: 3px; }
+.gnode {
+  display: inline-flex; align-items: center; gap: 2px; padding: 1px 5px; border-radius: 4px;
+  font: 600 10px/15px var(--mono); border: 1px solid transparent;
+}
+.gnode.pass { color: var(--accent); background: var(--accent-bg); border-color: rgba(88,193,66,.26); }
+.gnode.human { color: var(--warn); background: var(--warn-bg); border-color: var(--warn-bd); }
+.gnode.drift { color: var(--danger); background: var(--danger-bg); border-color: var(--danger-bd); }
+.gnode.auto { color: var(--info); background: var(--info-bg); border-color: rgba(83,180,234,.28); }
+.gnode.na { color: rgba(255,255,255,.22); background: transparent; border-color: rgba(255,255,255,.05); }
+
+.item-actors { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--muted); }
+.actor-chip {
+  display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; border-radius: 999px;
+  background: var(--surface); border: 1px solid var(--border-soft); color: var(--text2); font-size: 11px;
+}
+
+/* 右栏：四层穿透固定检视抽屉 */
+.inspector {
+  flex: none; width: 396px; border-left: 1px solid var(--border-soft);
+  background: var(--bg-chrome); display: flex; flex-direction: column; min-height: 0;
+}
+.ins-head {
+  padding: 13px 15px 11px; border-bottom: 1px solid var(--border-soft);
+  background: var(--panel);
+}
+.ins-head-top { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; flex-wrap: wrap; }
+.ins-title { font-size: 14px; font-weight: 600; color: var(--text); margin: 0 0 6px; line-height: 1.4; }
+.ins-tabs {
+  display: flex; gap: 2px; padding: 8px 12px 0; border-bottom: 1px solid var(--border-soft);
+  background: var(--bg-chrome);
+}
+.itab {
+  padding: 6px 10px 8px; font-size: 11.5px; font-weight: 500; color: var(--muted);
+  border-bottom: 2px solid transparent; transition: .13s;
+}
+.itab:hover { color: var(--text); }
+.itab.on { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+.ins-body { flex: 1; overflow-y: auto; padding: 14px 15px 24px; }
+.ins-sec { margin-bottom: 16px; }
+.ins-sec-title {
+  font: 600 10.5px var(--mono); letter-spacing: .06em; text-transform: uppercase;
+  color: var(--muted); margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between;
+}
+.box {
+  padding: 10px 12px; border-radius: var(--r-3); background: var(--surface-soft);
+  border: 1px solid var(--border-soft); font-size: 12px;
+}
+.box.warn { background: var(--warn-bg); border-color: var(--warn-bd); }
+.box.ok { background: var(--accent-bg); border-color: var(--accent-bd); }
+.box.danger { background: var(--danger-bg); border-color: var(--danger-bd); }
+
+.opt-btn {
+  width: 100%; text-align: left; padding: 8px 10px; border-radius: var(--r-2);
+  border: 1px solid var(--border); background: var(--panel); color: var(--text);
+  margin-top: 6px; display: flex; align-items: flex-start; gap: 8px; transition: .14s;
+}
+.opt-btn:hover { border-color: var(--accent-bd); background: var(--accent-bg); }
+.opt-idx {
+  flex: none; width: 18px; height: 18px; border-radius: 50%; background: var(--surface);
+  font: 700 10.5px/18px var(--mono); text-align: center; color: var(--accent);
+}
+
+.diff-box {
+  font: 11px/1.5 var(--mono); padding: 8px 10px; border-radius: var(--r-2);
+  background: #121316; border: 1px solid var(--border-soft); overflow-x: auto; margin-top: 8px;
+}
+.diff-file { color: var(--muted); font-size: 10.5px; margin-bottom: 4px; }
+.diff-del { color: #f87171; background: rgba(248,113,113,.09); display: block; padding: 1px 4px; }
+.diff-add { color: #4ade80; background: rgba(74,222,128,.09); display: block; padding: 1px 4px; }
+
+.spec-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 7px 9px; border-radius: var(--r-2); background: var(--surface);
+  border: 1px solid var(--border-soft); margin-bottom: 6px; font-size: 11.5px;
+}
+.tpl-card {
+  padding: 9px 10px; border-radius: var(--r-2); background: var(--panel);
+  border: 1px solid var(--border-soft); margin-bottom: 7px;
+}
+.tpl-card:hover { border-color: var(--border); }
+
+/* ---------- 视图 2：重构能力地形图（Capability Map） ---------- */
+.cap-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.cap-head {
+  flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 12px 16px; border-bottom: 1px solid var(--border-soft); background: var(--bg-deep);
+  flex-wrap: wrap;
+}
+.cap-main { flex: 1; min-height: 0; display: flex; overflow: hidden; }
+.cap-grid-scroll { flex: 1; overflow-y: auto; padding: 16px; }
+.cap-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(265px, 1fr)); gap: 12px; }
+.cap-card {
+  padding: 13px 14px; border-radius: var(--r-4); border: 1px solid var(--border-soft);
+  background: var(--panel); cursor: pointer; transition: .16s; display: flex; flex-direction: column; gap: 9px;
+}
+.cap-card:hover { border-color: var(--border); transform: translateY(-2px); background: var(--panel2); }
+.cap-card.on { border-color: var(--accent-bd); box-shadow: 0 0 0 1px var(--accent-bd); }
+.cap-card.hot { border-top: 2px solid var(--warn); }
+.cap-card.crit { border-top: 2px solid var(--danger); }
+.cap-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.cap-card-title { font-weight: 600; font-size: 13.5px; display: flex; align-items: center; gap: 7px; }
+.cap-metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.cap-m { padding: 5px 7px; border-radius: var(--r-2); background: var(--surface-soft); }
+.cap-m span { display: block; font-size: 10px; color: var(--muted); }
+.cap-m b { font: 600 13px var(--mono); color: var(--text); }
+.cap-drill {
+  flex: none; width: 420px; border-left: 1px solid var(--border-soft);
+  background: var(--bg-chrome); display: flex; flex-direction: column; min-height: 0;
+}
+.timeline-mini { padding: 10px 12px; border-radius: var(--r-3); background: var(--panel); border: 1px solid var(--border-soft); }
+.tl-row { display: flex; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--border-soft); font-size: 11.5px; }
+.tl-row:last-child { border-bottom: none; }
+
+/* ---------- 视图 3：统一审批牌桌（Hub Deck） ---------- */
+.deck-wrap {
+  flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 16px; gap: 14px; overflow-y: auto;
+  background: radial-gradient(ellipse at 50% 35%, rgba(28, 62, 48, 0.34) 0%, var(--bg-deep) 74%);
+}
+.deck-stage {
+  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; min-height: 400px;
+}
+.deck-card {
+  width: min(580px, 100%); border-radius: 14px; background: var(--panel);
+  border: 1px solid var(--border); box-shadow: 0 24px 60px rgba(0,0,0,.55);
+  padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; position: relative;
+}
+.deck-card.risk-high { border-color: var(--danger-bd); }
+.deck-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 8px; border-top: 1px solid var(--border-soft); }
+
+/* ---------- 视图 4：常用文本弹药库 ---------- */
+.ct-wrap { flex: 1; min-height: 0; display: flex; overflow: hidden; }
+.ct-list { width: 340px; border-right: 1px solid var(--border-soft); background: var(--bg-chrome); overflow-y: auto; padding: 12px; }
+.ct-detail { flex: 1; overflow-y: auto; padding: 18px 22px; background: var(--bg); }
+.ct-item {
+  padding: 10px 12px; border-radius: var(--r-3); border: 1px solid var(--border-soft);
+  background: var(--panel); margin-bottom: 8px; cursor: pointer; transition: .14s;
+}
+.ct-item:hover { border-color: var(--border); }
+.ct-item.on { border-color: var(--accent-bd); background: rgba(88,193,66,.06); }
+.ct-item.pending { border-color: var(--warn-bd); }
+.code-pre {
+  font: 12px/1.6 var(--mono); padding: 12px 14px; border-radius: var(--r-3);
+  background: #131519; border: 1px solid var(--border-soft); white-space: pre-wrap; color: var(--text2);
+}
+
+/* ---------- 视图 5：联邦源与 ADE 架构 ---------- */
+.fed-wrap { flex: 1; overflow-y: auto; padding: 18px 22px; display: flex; flex-direction: column; gap: 18px; }
+.fed-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; }
+.fed-card {
+  padding: 14px; border-radius: var(--r-3); background: var(--panel);
+  border: 1px solid var(--border-soft); display: flex; flex-direction: column; gap: 8px;
+}
+.arch-flow {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px;
+  padding: 14px; border-radius: var(--r-4); background: var(--bg-chrome); border: 1px solid var(--border-soft);
+}
+.arch-step {
+  padding: 11px 12px; border-radius: var(--r-3); background: var(--panel); border: 1px solid var(--border-soft);
+}
+.arch-step h4 { margin: 0 0 4px; font-size: 12.5px; color: var(--text); }
+.arch-step p { margin: 0; font-size: 11.5px; color: var(--muted); line-height: 1.5; }
+
+/* ---------- 右侧 Hero Bot 伴随直聊抽屉（panel-a 风格） ---------- */
+.hero-drawer {
+  position: absolute; top: 8px; right: 60px; bottom: 8px; width: 390px; z-index: 40;
+  border-radius: 12px; background: var(--panel-glass); border: 1px solid var(--border);
+  box-shadow: 0 20px 54px rgba(0,0,0,.62); backdrop-filter: blur(18px);
+  display: none; flex-direction: column; overflow: hidden;
+}
+.hero-drawer.open { display: flex; }
+.hd-head {
+  padding: 11px 14px; border-bottom: 1px solid var(--border-soft);
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; background: var(--panel);
+}
+.hd-heroes {
+  display: flex; gap: 6px; padding: 8px 12px; border-bottom: 1px solid var(--border-soft); overflow-x: auto;
+}
+.hchip {
+  display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px;
+  font-size: 11.5px; border: 1px solid var(--border-soft); background: var(--surface); color: var(--text2); white-space: nowrap;
+}
+.hchip.on { border-color: var(--accent-bd); background: var(--accent-bg); color: var(--accent); font-weight: 600; }
+.hd-msgs { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 9px; }
+.msg {
+  padding: 9px 11px; border-radius: var(--r-3); font-size: 12px; line-height: 1.55; max-width: 94%;
+}
+.msg.bot { background: var(--panel2); border: 1px solid var(--border-soft); align-self: flex-start; }
+.msg.user { background: var(--accent-bg); border: 1px solid var(--accent-bd); align-self: flex-end; color: var(--text); }
+.msg.sys { background: var(--info-bg); border: 1px solid var(--info-bd); align-self: stretch; font-size: 11.5px; color: var(--info); }
+.hd-input {
+  padding: 10px 12px; border-top: 1px solid var(--border-soft); background: var(--panel);
+  display: flex; gap: 8px; align-items: flex-end;
+}
+.hd-input textarea {
+  flex: 1; min-height: 36px; max-height: 110px; resize: vertical;
+  background: var(--bg-deep); border: 1px solid var(--border); border-radius: var(--r-2);
+  padding: 7px 9px; font-size: 12px; outline: none;
+}
+.hd-input textarea:focus { border-color: var(--accent-bd); }
+
+/* ---------- 模态弹窗（旧 map.html 对比 / 快速建包 / INBOX 分诊） ---------- */
+.modal-mask {
+  position: fixed; inset: 0; background: rgba(0,0,0,.62); z-index: 80;
+  display: none; align-items: center; justify-content: center; padding: 20px;
+}
+.modal-mask.open { display: flex; }
+.modal {
+  width: min(720px, 100%); max-height: 84vh; overflow-y: auto; border-radius: 14px;
+  background: var(--panel); border: 1px solid var(--border); box-shadow: 0 28px 70px rgba(0,0,0,.65);
+  padding: 18px 20px;
+}
+.modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.modal-head h3 { margin: 0; font-size: 15px; }
+.cmp-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.cmp-table th, .cmp-table td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border-soft); vertical-align: top; }
+.cmp-table th { color: var(--muted); font: 600 11px var(--mono); }
+
+/* ---------- Toast ---------- */
+#toastHost {
+  position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 95;
+  display: flex; flex-direction: column; gap: 6px; pointer-events: none;
+}
+.toast {
+  padding: 8px 14px; border-radius: 999px; background: #121417; border: 1px solid var(--accent-bd);
+  color: var(--text); font-size: 12px; box-shadow: 0 12px 30px rgba(0,0,0,.55);
+  animation: fadeUp .18s ease;
+}
+@keyframes fadeUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+/* 滚动条 */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-thumb { background: rgba(255,255,255,.14); border-radius: 999px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,.24); }
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- 顶部原型演示控制栏 -->
+  <div class="proto-bar">
+    <span class="proto-tag">ADE PROTOTYPE</span>
+    <span class="proto-title">Snorkeling 联邦工程控制面</span>
+    <span class="proto-sub">替代静态 map.html · 打通 loop 门链 × trellis 规范 × CommonText 审批牌桌 × Hero 执行层</span>
+    <div class="proto-demos">
+      <button class="demo-btn hl" id="btnSimWall">⚡ 模拟 Agent 撞人墙</button>
+      <button class="demo-btn info" id="btnSimProve">🧪 模拟红证转绿→G7</button>
+      <button class="demo-btn" id="btnCompare">🧭 对比旧 map.html</button>
+      <button class="demo-btn ghost" id="btnReset">↺ 重置</button>
+    </div>
+  </div>
+
+  <!-- Snorkeling 联邦中枢顶栏（hub:views） -->
+  <header class="hub-bar">
+    <div class="repo-pill">
+      <span class="repo-dot"></span>
+      <span>snorkeling</span>
+      <span class="repo-ver">v0.0.159 · 5 联邦源</span>
+    </div>
+    <nav class="view-tabs" id="viewTabs"></nav>
+    <div class="hub-right">
+      <div class="sync-pill">touch 自动归属 <b id="covPct">96%</b> <span class="dim">(旧 map 21%)</span></div>
+      <button class="btn sm pri" id="btnQuickNew">＋ 新建工作项</button>
+    </div>
+  </header>
+
+  <!-- 主舞台 -->
+  <div id="stage">
+    <main class="main-area" id="mainArea"></main>
+    <aside class="widgetsbar" id="widgetsBar" aria-label="Snorkeling 右侧 WidgetsBar"></aside>
+
+    <!-- 右侧 Hero 伴随直聊抽屉（panel-a 联动） -->
+    <section class="hero-drawer" id="heroDrawer" aria-label="Hero Bot 伴随执行抽屉"></section>
+  </div>
+</div>
+
+<!-- 模态弹窗宿主 -->
+<div class="modal-mask" id="modalMask"><div class="modal" id="modalBox"></div></div>
+<div id="toastHost" aria-live="polite"></div>
+
+<script>
+/* ==========================================================================
+   真实数据建模：取材自 e:\code\snorkeling\loop\ + .trellis\ + pkg\hub\ 真实条目
+   ========================================================================== */
+const INITIAL_STATE = () => ({
+  activeView: 'cockpit', // cockpit | map | deck | commontext | federation
+  selectedModule: 'all',
+  selectedPulse: 'all',  // all | human | g7 | running | blocker | inbox
+  statusFilter: 'actionable', // actionable | all | done
+  search: '',
+  selectedItemId: 'N-1210-sessionwatch-core',
+  inspectorTab: 'gates', // gates | trellis | prompt | audit
+  mapSelectedModule: 'agents',
+  mapMode: 'grid', // grid | timeline
+  selectedTemplateId: 'tpl-g2-redproof',
+  templateContextItemId: 'W1-1225-ssh-knownhosts',
+  heroDrawerOpen: false,
+  activeHeroId: 'steward',
+
+  modules: [
+    { id: 'agents', name: 'Agent 会话与控制', emoji: '🤖', paths: ['pkg/agent*', 'pkg/aisessions/chat/**'], features: 28, shipped: 24, building: 4, specs: 6, lastRel: '0.0.159' },
+    { id: 'commontext', name: 'CommonText / 联邦中枢', emoji: '📝', paths: ['pkg/hub/**', 'frontend/app/commontext/**'], features: 16, shipped: 14, building: 2, specs: 2, lastRel: '0.0.157' },
+    { id: 'persona', name: 'Persona / Hero Bot', emoji: '🦸', paths: ['pkg/hero/**', 'frontend/app/view/hero/**'], features: 10, shipped: 7, building: 3, specs: 2, lastRel: '0.0.159' },
+    { id: 'workspace', name: 'Tab / 布局 / 主题', emoji: '🪟', paths: ['frontend/app/tab/**', 'pkg/wcore/**'], features: 17, shipped: 15, building: 2, specs: 3, lastRel: '0.0.159' },
+    { id: 'files', name: 'Files / Editor / Preview', emoji: '📂', paths: ['frontend/app/view/preview/**', 'pkg/remote/**'], features: 22, shipped: 20, building: 2, specs: 2, lastRel: '0.0.157' },
+    { id: 'aisessions', name: 'AI Sessions 索引与详情', emoji: '💬', paths: ['pkg/aisessions/**', 'frontend/app/view/aisessions/**'], features: 14, shipped: 13, building: 1, specs: 4, lastRel: '0.0.159' },
+    { id: 'overview', name: '会话总览与看板', emoji: '📊', paths: ['frontend/app/view/overview/**'], features: 7, shipped: 7, building: 0, specs: 2, lastRel: '0.0.157' },
+    { id: 'platform', name: '调度 / 稳定性 / i18n', emoji: '⚙️', paths: ['pkg/sessionwatch/**', 'pkg/datamigrate/**'], features: 12, shipped: 11, building: 1, specs: 3, lastRel: '0.0.159' },
+    { id: 'vcs', name: '版本控制 VCS', emoji: '🌿', paths: ['frontend/app/view/vcs/**', 'pkg/vcs/**'], features: 11, shipped: 11, building: 0, specs: 2, lastRel: '0.0.155' },
+    { id: 'engineering', name: '工程流程 / loop / 验证', emoji: '🔁', paths: ['loop/**', '.trellis/**'], features: 5, shipped: 4, building: 1, specs: 2, lastRel: '0.0.159' },
+  ],
+
+  items: [
+    {
+      id: 'N-1210-sessionwatch-core',
+      title: 'SessionWatch 会话终态 DAG 编排：wait → trigger → handoff',
+      module: 'platform', autoMappedBy: 'touch: pkg/sessionwatch/**',
+      type: 'feature', priority: 'P1', severity: null,
+      runState: 'parked', parkReason: 'gate-reopen',
+      gates: { g1: 'drift', g2: 'pass', g3: 'na', g4: 'na', g5: 'pass', g6: 'na', g7: 'human' },
+      heroId: 'steward', blockId: 'blk-4a91',
+      touch: ['pkg/sessionwatch/dag.go', 'pkg/hub/trigger.go'],
+      trellisTask: '.trellis/tasks/12-10-sessionwatch-core/',
+      specs: ['.trellis/spec/snorkeling-docs/backend/sessionwatch-contract.md'],
+      prdHash: 'e91f2a → 7c84d0 (drift)',
+      summary: 'prd.md 新增了「失败时自动生成高风险审批卡」一段，导致 G1 冻结哈希漂移，需要人重签 G1。',
+      proveEvidence: 'go test ./pkg/sessionwatch/... → 18/18 PASS (3.4s)',
+      updatedAt: '12-25 18:40',
+      ledger: [
+        { at: '12-25 18:40', actor: 'loop-engine', action: 'drift', msg: 'prdHash 变化，G1 自动降级为 blocked:g1' },
+        { at: '12-25 17:15', actor: 'hero:steward', action: 'prove', msg: 'go test ./pkg/sessionwatch/... 18/18 PASS' }
+      ]
+    },
+    {
+      id: 'H1-1225-agentrun-concurrency',
+      title: 'E_CONCURRENCY_LIMIT (6)：区分在跑与空闲热进程 + LRU 回收',
+      module: 'persona', autoMappedBy: 'touch: pkg/agentrun/**',
+      type: 'bug', priority: 'P0', severity: 'S1',
+      runState: 'parked', parkReason: 'human-wall',
+      gates: { g1: 'na', g2: 'pass', g3: 'na', g4: 'na', g5: 'pass', g6: 'na', g7: 'human' },
+      heroId: 'coder-hero', blockId: 'blk-8c12',
+      touch: ['pkg/agentrun/manager.go', 'pkg/agentrun/types.go'],
+      trellisTask: 'design/plans/hero-gui-suite-redesign-2026-12-25.md#H1',
+      specs: ['.trellis/spec/snorkeling-docs/backend/hero-store-contract.md', '.trellis/spec/snorkeling-docs/backend/agent-control-surface-contract.md'],
+      summary: '红证已复现：聊过 6 个 Hero 后全部停在 StateIdle 仍占并发槽位，第 7 个发消息直接报错。需拍板热进程回收策略。',
+      ask: '当常驻 StateIdle 热进程满 16 个时，是否允许自动优雅回收最久未活动的无观察者进程？',
+      options: [
+        '推荐：并发上限(10)只计活跃 run，另设 MaxResident=16 并按 LRU 回收空闲进程',
+        '保守：仅将并发上限调高至 16，不做自动 LRU 回收',
+        '激进：回合结束 5 分钟无对话自动关闭常驻进程'
+      ],
+      proveEvidence: '红证已落盘：TestAgentRun_7thIdleRejected FAIL (expected nil, got E_CONCURRENCY_LIMIT)',
+      updatedAt: '12-25 19:02',
+      ledger: [
+        { at: '12-25 19:02', actor: 'hero:coder-hero', action: 'park:human-wall', msg: '等待拍板 MaxResident LRU 回收策略' },
+        { at: '12-25 18:20', actor: 'hero:coder-hero', action: 'g2-redproof', msg: '构造 6 个 StateIdle 驻留成功复现第 7 个报错' }
+      ]
+    },
+    {
+      id: 'P5-1225-agentplugin-core',
+      title: '多 Agent 插件架构：Manifest v1 + SHA-256 信任门禁 + ACP Sidecar',
+      module: 'agents', autoMappedBy: 'touch: pkg/agentplugin/**',
+      type: 'arch', priority: 'P1', severity: null,
+      runState: 'green', parkReason: null,
+      gates: { g1: 'pass', g2: 'pass', g3: 'na', g4: 'na', g5: 'pass', g6: 'pass', g7: 'human' },
+      heroId: 'coder-hero', blockId: null,
+      touch: ['pkg/agentplugin/**', 'examples/agent-plugins/echo-acp/**'],
+      trellisTask: 'design/plans/agent-plugins-hooks-multichat-2026-12-21.md#P5',
+      specs: ['.trellis/spec/snorkeling-docs/backend/agent-catalog-contract.md'],
+      summary: '24 个 agentplugin 单测 + 11 个声明式会话单测 + 4 个 RPC 测试全绿，echo-acp 零改源码跑通闭环。等待 nita G7 验收。',
+      proveEvidence: 'go test ./pkg/agentplugin/... 24/24 PASS · vet 0 · tsc 62=62 · i18n parity 0',
+      updatedAt: '12-25 16:30',
+      ledger: [
+        { at: '12-25 16:30', actor: 'hero:coder-hero', action: 'green', msg: '全部判据 5/5 通过，commit 8b83768af 已推，待 G7 验收' }
+      ]
+    },
+    {
+      id: 'N68-1219-datadir-migration',
+      title: '数据目录可迁移：设置 app:datadir + 7 键 env 注入 + 一键安全迁移',
+      module: 'platform', autoMappedBy: 'touch: pkg/datamigrate/**',
+      type: 'feature', priority: 'P1', severity: null,
+      runState: 'green', parkReason: null,
+      gates: { g1: 'pass', g2: 'pass', g3: 'na', g4: 'na', g5: 'pass', g6: 'na', g7: 'human' },
+      heroId: 'steward', blockId: null,
+      touch: ['pkg/datamigrate/**', 'emain/emain-datadir-migration.ts'],
+      trellisTask: '.trellis/tasks/12-19-datadir-migration/',
+      specs: ['.trellis/spec/snorkeling-docs/backend/datadir-env-contract.md'],
+      summary: 'C 盘 3.6GB ai-sessions 急救方案。VACUUM INTO 快照 + 全表行数对拍 + 失败全量回滚已跑通真 wavesrv 夹具三连，待 G7 验收。',
+      proveEvidence: 'prove 4/4 PASS · vitest 126 PASS · fixture 7=7 行数对拍一致',
+      updatedAt: '12-20 03:10',
+      ledger: [
+        { at: '12-20 03:10', actor: 'hero:steward', action: 'green', msg: 'prove 4/4 绿，规范已沉淀至 datadir-env-contract.md' }
+      ]
+    },
+    {
+      id: 'W1-1225-ssh-knownhosts',
+      title: 'SSH known_hosts 单行格式错误逐行容错与精准诊断（L66）',
+      module: 'files', autoMappedBy: 'touch: pkg/remote/sshclient.go',
+      type: 'bug', priority: 'P1', severity: 'S1',
+      runState: 'running', parkReason: null,
+      gates: { g1: 'na', g2: 'auto', g3: 'na', g4: 'na', g5: 'na', g6: 'na', g7: 'na' },
+      heroId: 'coder-hero', blockId: 'blk-9f02',
+      touch: ['pkg/remote/sshclient.go', 'pkg/remote/sshclient_test.go'],
+      trellisTask: 'design/plans/inbox-workbench-and-infra-specs-2026-12-25.md#W1',
+      specs: ['.trellis/spec/snorkeling-docs/backend/index.md'],
+      summary: '正在编写逐行容错预解析测试：跳过坏行并报告精确行号，同时绝不降低正常主机密钥校验强度、不改原文件。',
+      proveEvidence: '运行中 · 正在跑 TestKnownHosts 红证校验…',
+      updatedAt: '12-25 19:20',
+      ledger: [
+        { at: '12-25 19:20', actor: 'hero:coder-hero', action: 'pick', msg: '已取件，在 TUI Block blk-9f02 编写红证用例' }
+      ]
+    },
+    {
+      id: 'W3-1225-commontext-sidebar',
+      title: 'CommonText 左侧列表拖拽调宽 + 折叠收起 + 宽度持久化（L54）',
+      module: 'commontext', autoMappedBy: 'touch: frontend/app/commontext/**',
+      type: 'redesign', priority: 'P1', severity: null,
+      runState: 'idle', parkReason: null,
+      gates: { g1: 'pass', g2: 'auto', g3: 'human', g4: 'human', g5: 'auto', g6: 'na', g7: 'na' },
+      heroId: 'ui-craft', blockId: null,
+      touch: ['frontend/app/commontext/commontext-compose-modal.tsx', 'frontend/app/commontext/commontext-sidebar-prefs.ts'],
+      trellisTask: 'design/plans/inbox-workbench-and-infra-specs-2026-12-25.md#W3',
+      specs: ['.trellis/spec/snorkeling-docs/frontend/quality-guidelines.md', '.trellis/spec/snorkeling-docs/frontend/component-guidelines.md'],
+      summary: '当前左右硬编码 50/50 平分。等待 G3 交互原型确认后进入机器通道开发。',
+      proveEvidence: '待过 G3/G4 人门后自动进入 G2',
+      updatedAt: '12-25 14:15',
+      ledger: [
+        { at: '12-25 14:15', actor: 'human:nita', action: 'gate:g1', msg: '已签 G1 需求确认' }
+      ]
+    },
+    {
+      id: 'W6-1225-block-move-group',
+      title: 'Block 跨 Agent 精确移动落位 + 原地新建并入 Inline Group（L51+L52）',
+      module: 'workspace', autoMappedBy: 'touch: pkg/wcore/block.go',
+      type: 'feature', priority: 'P2', severity: null,
+      runState: 'queued', parkReason: null,
+      gates: { g1: 'pass', g2: 'auto', g3: 'na', g4: 'na', g5: 'auto', g6: 'na', g7: 'na' },
+      heroId: 'steward', blockId: null,
+      touch: ['pkg/wcore/block.go', 'frontend/app/block/blockframe-header.tsx'],
+      trellisTask: 'design/plans/inbox-workbench-and-infra-specs-2026-12-25.md#W6',
+      specs: ['.trellis/spec/snorkeling-docs/frontend/overview-tab-grouping-contract.md'],
+      summary: '门已清零（G1 已签），已在机器就绪队列等待空闲 Hero 领件。',
+      proveEvidence: '排队中（优先级 P2）',
+      updatedAt: '12-25 12:00',
+      ledger: [
+        { at: '12-25 12:00', actor: 'human:nita', action: 'gate:g1', msg: '已签 G1，入机器就绪队列' }
+      ]
+    },
+    {
+      id: 'P6-1225-ade-hub-views',
+      title: '联邦中枢动态视图 hub:views + ADE 工程控制面先审后挂',
+      module: 'engineering', autoMappedBy: 'touch: pkg/hub/**, loop/**',
+      type: 'new-surface', priority: 'P1', severity: null,
+      runState: 'idle', parkReason: null,
+      gates: { g1: 'human', g2: 'auto', g3: 'human', g4: 'human', g5: 'auto', g6: 'na', g7: 'na' },
+      heroId: 'steward', blockId: null,
+      touch: ['pkg/hub/adapter_loop.go', 'frontend/app/commontext/hub/hub-views.tsx'],
+      trellisTask: 'design/prototypes/ade-control-plane/',
+      specs: ['.trellis/spec/guides/day-night-loop-contract.md'],
+      summary: '把 loop + trellis 面板直接作为 CommonText 联邦中枢一等视图挂载，彻底退役静态 map.html。',
+      proveEvidence: '本原型即 G3 交互方案草案',
+      updatedAt: '12-25 19:35',
+      ledger: [
+        { at: '12-25 19:35', actor: 'human:nita', action: 'create', msg: '发起 ADE 工程控制面原型评审' }
+      ]
+    },
+    {
+      id: 'N64-1219-commontext-gate',
+      title: 'CommonText Agent 建卡带人批闸门：wsh data create 落待批准卡',
+      module: 'commontext', autoMappedBy: 'touch: pkg/commontextstore/**',
+      type: 'feature', priority: 'P1', severity: null,
+      runState: 'released', parkReason: null,
+      gates: { g1: 'pass', g2: 'pass', g3: 'na', g4: 'na', g5: 'pass', g6: 'na', g7: 'pass' },
+      heroId: 'coder-hero', blockId: null,
+      touch: ['pkg/commontextstore/commontext_store.go', 'frontend/app/commontext/commontext-pending-review.dom.test.tsx'],
+      trellisTask: '.trellis/tasks/12-19-commontext-create-gate/',
+      specs: ['.trellis/spec/snorkeling-docs/backend/commontext-sync-realtime-contract.md'],
+      summary: '已随 v0.0.157 发布。Agent 建卡结构性锁死 pendingReview=true，人类批准后才上同步链路。',
+      proveEvidence: 'commontext 236 tests PASS · CLI e2e PASS',
+      updatedAt: '12-19 22:10',
+      ledger: [
+        { at: '12-21 01:00', actor: 'release-bot', action: 'release', msg: '随 v0.0.157 正式发布' }
+      ]
+    }
+  ],
+
+  /* INBOX 随手记（直接联动 loop/INBOX.md，支持 3 选 1 零摩擦分诊） */
+  inboxItems: [
+    { id: 'INB-L69', date: '2026-12-25', text: 'TabShelf 收藏变动自动触发 hero 整理：增加 wsh watch file <path> --hero <id> 事件唤醒原语', by: '@tabshelf-curator', suggestedModule: 'platform', status: 'open' },
+    { id: 'INB-L70', date: '2026-12-19', text: 'Terminal 粘贴图片变迁核查 + 鼠标悬浮本地图片路径 250ms 浮窗预览', by: '@task-dispatcher', suggestedModule: 'files', status: 'open' },
+    { id: 'INB-L56', date: '2026-12-18', text: 'Widget Hero 列表支持按使用次数排序 + 运行中 Hero Emoji 方块条', by: '@task-dispatcher', suggestedModule: 'persona', status: 'open' }
+  ],
+
+  /* 统一审批流（聚合 loop 门禁 + CommonText 待批卡 + Hero 记忆提案 + Schema 挂载） */
+  approvals: [
+    {
+      id: 'APR-01', kind: 'gate', source: 'loop/gates.json', project: 'snorkeling', risk: 'medium',
+      linkedItemId: 'N-1210-sessionwatch-core', heroId: 'steward',
+      title: '重签 G1 需求确认：SessionWatch 会话终态 DAG 编排',
+      summary: 'prd.md 新增了「上游失败时自动生成高风险审批卡，绝不盲目触发发版」条款，hash 发生漂移。批准后将写入新 prdHash 并唤醒 Steward 继续执行。',
+      diff: { file: '.trellis/tasks/12-10-sessionwatch-core/prd.md', before: 'Confirmed: nita (hash: e91f2a)', after: 'Confirmed: nita (hash: 7c84d0) [2026-12-25]' },
+      status: 'pending'
+    },
+    {
+      id: 'APR-02', kind: 'human-wall', source: 'loop/LEDGER-2026-12.jsonl', project: 'snorkeling', risk: 'high',
+      linkedItemId: 'H1-1225-agentrun-concurrency', heroId: 'coder-hero',
+      title: '人墙拍板：E_CONCURRENCY_LIMIT (6) 空闲热进程 LRU 回收策略',
+      summary: 'Coder Hero 已复现第 7 个 Hero 报错。推荐方案：并发配额(10)仅计活跃 run，另设 MaxResident=16 自动优雅回收最久未活动的 StateIdle 进程。',
+      diff: { file: 'loop/LEDGER-2026-12.jsonl', before: '{"id":"H1-1225-agentrun-concurrency","action":"park","verdict":"human-wall"}', after: '{"id":"H1-1225-agentrun-concurrency","action":"decide","pick":1,"by":"human:nita"}' },
+      status: 'pending'
+    },
+    {
+      id: 'APR-03', kind: 'commontext', source: 'db_common_text (pendingReview)', project: 'snorkeling', risk: 'low',
+      linkedTemplateId: 'tpl-g8-sediment', heroId: 'steward',
+      title: 'Agent 新建常用文本模板卡：「G8 重复踩坑沉淀到 .trellis/spec 模板」',
+      summary: 'Steward 发现过去 30 天出现 3 次相同类型的 IME/Hash 漂移，通过 wsh data create 生成了标准沉淀指令卡（当前锁死 pendingReview=true，未进入同步）。',
+      diff: { file: 'db_common_text#tpl-g8-sediment', before: 'pendingReview: true, syncEligible: false', after: 'pendingReview: false, syncEligible: true' },
+      status: 'pending'
+    },
+    {
+      id: 'APR-04', kind: 'schema_mount', source: 'settings.json["hub:views"]', project: 'snorkeling', risk: 'low',
+      linkedItemId: 'P6-1225-ade-hub-views', heroId: 'steward',
+      title: '挂载联邦工程视图：ADE Cockpit + LoopAdapter（不接管原文件）',
+      summary: 'Steward 提议把本仓库的 loop/ 与 .trellis/ 挂载为联邦只读+引擎回写源，在 CommonText 顶栏新增「工程作战台」动态视图。',
+      diff: { file: 'settings.json["hub:sources"]', before: '[commontext, hero-memory, snorkeling-inbox]', after: '[..., {id:"snorkeling-loop", parser:"loop-v2", writeback:"cli-atomic"}]' },
+      status: 'pending'
+    }
+  ],
+
+  /* 常用文本弹药库（ADE Prompt & SOP Templates） */
+  templates: [
+    {
+      id: 'tpl-g2-redproof', title: 'G2 器具红证复现指令（防假绿测试）', stage: 'G2 器具',
+      pendingReview: false, tags: ['loop', 'tdd', 'g2'],
+      body: '【ADE 派工 · G2 红证】\n工作项：{{item.id}} — {{item.title}}\n允许修改白名单：{{item.touch}}\n自动注入规范：{{trellis.specs}}\n\n要求：\n1. 先写最小复现测试并运行，捕获修前转红的真实输出落盘到 loop/red/{{item.id}}.txt；\n2. 严禁修改白名单外文件；\n3. 遇到架构分歧或人门限制，立即 park:human-wall 并给 2-3 个可执行选项，不要猜测代签。'
+    },
+    {
+      id: 'tpl-g7-verify', title: 'G7 验收自检与证据包汇总指令', stage: 'G7 验收',
+      pendingReview: false, tags: ['verify', 'g7', 'prove'],
+      body: '【ADE 验收汇总 · G7】\n工作项：{{item.id}} — {{item.title}}\n请运行 node loop/queue.mjs prove --id {{item.id}} 并汇总：\n- 实测命令与精确数字（禁止"我看了一下没问题"）\n- GitNexus detect-changes 影响面级别\n- 遗留边界与下一棒线索，直接推送至 Snorkeling 审批牌桌等待人类 G7 签收。'
+    },
+    {
+      id: 'tpl-g8-sediment', title: 'G8 重复踩坑沉淀到 .trellis/spec 模板', stage: 'G8 沉淀',
+      pendingReview: true, tags: ['spec', 'g8', 'agent-created'],
+      body: '【ADE 知识沉淀 · G8】\n触发工作项：{{item.id}}\n命中规范路径：{{trellis.specs}}\n\n请将本次根因提炼为 1 条可执行硬规则：\n- 规则必须带 paths: frontmatter，确保未来任意 Agent 触碰 {{item.touch}} 时自动注入；\n- 同步追加 ledger note --verdict "sediment:..." 解除 G8 门禁阻塞。'
+    },
+    {
+      id: 'tpl-code-review', title: '双轴 Code Review（Standards × Spec）', stage: 'Review',
+      pendingReview: false, tags: ['review', 'trellis'],
+      body: '【ADE 双轴审查】\n目标包：{{item.id}}（{{item.title}}）\n对照基准：{{trellis.task}} 与 {{trellis.specs}}\n请从「规范合规」和「PRD 验收一致」两条轴并行给出带行号证据的结论。'
+    }
+  ],
+
+  /* 常驻 Hero 团队 */
+  heroes: [
+    {
+      id: 'steward', name: 'Steward 晨报管家', emoji: '🧭', role: '跨仓编排 / 门禁巡检 / 晨报',
+      state: 'online', activeBlocks: ['blk-4a91'],
+      messages: [
+        { role: 'bot', text: '早上好！已扫描 snorkeling 的 5 个联邦源：当前有 2 个等拍板（1 个 G1 漂移、1 个 S1 人墙）、2 个已绿待 G7 验收、3 条 INBOX 待分诊。你可以直接在作战台或牌桌拍板，我会通过 TriggerDispatcher 自动推进。' }
+      ]
+    },
+    {
+      id: 'coder-hero', name: 'Coder 攻坚手', emoji: '🛠️', role: 'Go/TS 核心实现 / G2 红证',
+      state: 'running', activeBlocks: ['blk-8c12', 'blk-9f02'],
+      messages: [
+        { role: 'bot', text: '正在 blk-9f02 跑 W1-1225-ssh-knownhosts 的逐行容错红证测试。另外 H1 并发上限包已停泊在 human-wall，等你选完 LRU 策略我就立刻继续实现。' }
+      ]
+    },
+    {
+      id: 'ui-craft', name: 'UI Craft 交互匠', emoji: '🎨', role: '原型镜像 / 视觉规范 / CDP 验证',
+      state: 'idle', activeBlocks: [],
+      messages: [
+        { role: 'bot', text: '待命中。W3 CommonText 侧栏拖拽调宽已过 G1，需要我先出 G3 交互原型吗？' }
+      ]
+    }
+  ],
+
+  /* 联邦数据源 & 审计链 */
+  sources: [
+    { id: 'snorkeling-loop', name: 'Loop 台账与门链引擎', kind: 'project-file', ownership: 'external', path: 'E:/code/snorkeling/loop/{items,gates,LEDGER}', parser: 'loop-v2 (touch 自动归属)', writeback: '引擎 CLI 原子写 + hash 校验', records: 207 },
+    { id: 'snorkeling-trellis', name: 'Trellis 规范与任务目录', kind: 'project-file', ownership: 'external', path: 'E:/code/snorkeling/.trellis/{spec,tasks}', parser: 'trellis-spec (paths: 匹配)', writeback: '只读穿透 + G1 Confirmed 锚点写', records: 64 },
+    { id: 'snorkeling-inbox', name: '跨仓随手记 INBOX.md', kind: 'project-file', ownership: 'external', path: 'E:/code/snorkeling/loop/INBOX.md', parser: 'markdown-inbox', writeback: '行哈希乐观锁原地回写', records: 3 },
+    { id: 'commontext-db', name: 'CommonText 常用文本 & SOP 库', kind: 'native', ownership: 'managed', path: '<WaveDataDir>/db_common_text', parser: 'sqlite-store (pendingReview 闸门)', writeback: '事务落盘 + 多端实时同步', records: 42 },
+    { id: 'hero-memory', name: 'Hero 角色记忆与提案', kind: 'hero-file', ownership: 'external', path: '<WaveDataDir>/heroes/*/MEMORY/inbox.md', parser: 'hero-markdown', writeback: '审批通过后写回并触发 TriggerDispatcher', records: 12 }
+  ],
+
+  auditLog: [
+    { time: '19:20:11', actor: 'hero:coder-hero', source: 'snorkeling-loop', action: 'pick', target: 'W1-1225-ssh-knownhosts', detail: '领件开工，绑定 TUI Block blk-9f02' },
+    { time: '19:02:04', actor: 'hero:coder-hero', source: 'snorkeling-loop', action: 'park:human-wall', target: 'H1-1225-agentrun-concurrency', detail: '生成结构化审批卡 APR-02 推入牌桌' },
+    { time: '18:40:29', actor: 'loop-engine', source: 'snorkeling-trellis', action: 'hash-drift', target: 'N-1210-sessionwatch-core', detail: '检测到 prd.md 变更，自动挂起 G1 并投递审批卡 APR-01' }
+  ]
+});
+
+let state = INITIAL_STATE();
+
+/* ---------- 派生统计 ---------- */
+function needsHuman(item) {
+  if (item.runState === 'parked') return true;
+  return ['g1', 'g3', 'g4', 'g6'].some(g => item.gates[g] === 'human' || item.gates[g] === 'drift');
+}
+function needsG7(item) {
+  return item.runState === 'green' && item.gates.g7 === 'human';
+}
+function isBlocker(item) {
+  return (item.severity === 'S0' || item.severity === 'S1') && !['accepted', 'released', 'dropped'].includes(item.runState);
+}
+function isRunning(item) {
+  return item.runState === 'running' || item.runState === 'queued';
+}
+function pendingApprovals() {
+  return state.approvals.filter(a => a.status === 'pending');
+}
+function openInbox() {
+  return state.inboxItems.filter(i => i.status === 'open');
+}
+function getCounts() {
+  return {
+    human: state.items.filter(needsHuman).length,
+    g7: state.items.filter(needsG7).length,
+    running: state.items.filter(isRunning).length,
+    blocker: state.items.filter(isBlocker).length,
+    inbox: openInbox().length,
+    approvals: pendingApprovals().length,
+    pendingTemplates: state.templates.filter(t => t.pendingReview).length
+  };
+}
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+}
+function nowTime() {
+  const d = new Date();
+  return [d.getHours(), d.getMinutes(), d.getSeconds()].map(n => String(n).padStart(2, '0')).join(':');
+}
+function toast(msg) {
+  const host = document.getElementById('toastHost');
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.textContent = msg;
+  host.appendChild(el);
+  setTimeout(() => el.remove(), 3000);
+}
+function pushAudit(actor, source, action, target, detail) {
+  state.auditLog.unshift({ time: nowTime(), actor, source, action, target, detail });
+}
+function wakeHero(heroId, sysMsg, botReply) {
+  const h = state.heroes.find(x => x.id === heroId) || state.heroes[0];
+  h.messages.push({ role: 'sys', text: `⚡ TriggerDispatcher（幂等校验通过 · 冷却窗 15s）→ 唤醒 ${h.name}：${sysMsg}` });
+  if (botReply) h.messages.push({ role: 'bot', text: botReply });
+  h.state = 'running';
+}
+
+/* ---------- 渲染顶栏 & 右侧 WidgetsBar ---------- */
+function renderChrome() {
+  const c = getCounts();
+  const tabs = [
+    { id: 'cockpit', ico: '🎛️', label: '工程作战台', badge: c.human + c.g7, badgeCls: (c.human + c.g7) ? 'warn' : '' },
+    { id: 'map', ico: '🗺️', label: '能力地形图', badge: state.modules.length + '域', badgeCls: '' },
+    { id: 'deck', ico: '🃏', label: '审批牌桌', badge: c.approvals, badgeCls: c.approvals ? 'warn' : '' },
+    { id: 'commontext', ico: '📝', label: '常用文本 × SOP', badge: c.pendingTemplates ? `待批 ${c.pendingTemplates}` : state.templates.length, badgeCls: c.pendingTemplates ? 'warn' : '' },
+    { id: 'federation', ico: '🔌', label: '联邦源 & ADE', badge: state.sources.length, badgeCls: 'info' }
+  ];
+  document.getElementById('viewTabs').innerHTML = tabs.map(t => `
+    <button class="vtab ${state.activeView === t.id ? 'on' : ''}" data-view="${t.id}">
+      <span>${t.ico}</span><span>${t.label}</span>
+      ${t.badge !== 0 ? `<span class="vbadge ${t.badgeCls} tnum">${t.badge}</span>` : ''}
+    </button>
+  `).join('');
+
+  const runningHeroes = state.heroes.filter(h => h.state === 'running').length;
+  document.getElementById('widgetsBar').innerHTML = `
+    <button class="wbtn ${state.activeView === 'cockpit' ? 'on' : ''}" data-view="cockpit" title="ADE 工程作战台">
+      <span class="wico">🎛️</span><span>作战</span>
+      ${c.human + c.g7 > 0 ? `<span class="wbadge">${c.human + c.g7}</span>` : ''}
+    </button>
+    <button class="wbtn ${state.activeView === 'deck' ? 'on' : ''}" data-view="deck" title="统一审批牌桌（loop + CommonText + Hero）">
+      <span class="wico">🃏</span><span>审批</span>
+      ${c.approvals > 0 ? `<span class="wbadge">${c.approvals}</span>` : ''}
+    </button>
+    <button class="wbtn ${state.activeView === 'commontext' ? 'on' : ''}" data-view="commontext" title="常用文本 × SOP 弹药库">
+      <span class="wico">📝</span><span>文本</span>
+      ${c.pendingTemplates > 0 ? `<span class="wbadge">${c.pendingTemplates}</span>` : ''}
+    </button>
+    <button class="wbtn ${state.activeView === 'map' ? 'on' : ''}" data-view="map" title="子系统能力地形图">
+      <span class="wico">🗺️</span><span>地形</span>
+    </button>
+    <div class="wsep"></div>
+    <button class="wbtn ${state.heroDrawerOpen ? 'on' : ''}" id="btnToggleHero" title="Hero Bot 伴随直聊（${runningHeroes} 个运行中）">
+      <span class="wico">🦸</span><span>Hero</span>
+      ${runningHeroes > 0 ? `<span class="wdot"></span>` : ''}
+    </button>
+  `;
+}
+
+/* ---------- 视图 1：工程作战台 ---------- */
+function renderCockpit() {
+  const c = getCounts();
+  const pulses = [
+    { id: 'human', cls: 'warn', label: '🙋 等我拍板', sub: 'H 门签字 / 漂移 / 人墙', num: c.human },
+    { id: 'g7', cls: 'ok', label: '✅ 待我 G7 验收', sub: '机器已绿 · 带实测数字', num: c.g7 },
+    { id: 'running', cls: 'info', label: '🤖 机器在跑 / 就绪', sub: 'Hero 无头或 TUI 块执行中', num: c.running },
+    { id: 'blocker', cls: 'danger', label: '🔥 发版阻断 S0/S1', sub: '未关闭将拦住 release gate', num: c.blocker },
+    { id: 'inbox', cls: 'purple', label: '📥 INBOX 待分诊', sub: '随手记 · 三选一零摩擦', num: c.inbox }
+  ];
+
+  // 子系统统计
+  const modRows = state.modules.map(m => {
+    const its = state.items.filter(x => x.module === m.id && !['accepted', 'released', 'dropped'].includes(x.runState));
+    const nh = its.filter(x => needsHuman(x) || needsG7(x)).length;
+    const blk = its.filter(isBlocker).length;
+    const dot = blk > 0 ? 'danger' : nh > 0 ? 'warn' : its.length > 0 ? 'info' : 'ok';
+    return { ...m, openCount: its.length, needHuman: nh, dot };
+  });
+
+  // 过滤工作项
+  let list = state.items.slice();
+  if (state.selectedModule !== 'all') list = list.filter(x => x.module === state.selectedModule);
+  if (state.selectedPulse === 'human') list = list.filter(needsHuman);
+  else if (state.selectedPulse === 'g7') list = list.filter(needsG7);
+  else if (state.selectedPulse === 'running') list = list.filter(isRunning);
+  else if (state.selectedPulse === 'blocker') list = list.filter(isBlocker);
+  else if (state.statusFilter === 'actionable') list = list.filter(x => !['accepted', 'released', 'dropped'].includes(x.runState));
+  else if (state.statusFilter === 'done') list = list.filter(x => ['accepted', 'released'].includes(x.runState));
+
+  if (state.search.trim()) {
+    const q = state.search.trim().toLowerCase();
+    list = list.filter(x =>
+      (x.id + ' ' + x.title + ' ' + x.touch.join(' ') + ' ' + x.specs.join(' ') + ' ' + x.module).toLowerCase().includes(q)
+    );
+  }
+
+  const selItem = state.items.find(x => x.id === state.selectedItemId) || list[0] || state.items[0];
+  if (selItem) state.selectedItemId = selItem.id;
+
+  const isInboxMode = state.selectedPulse === 'inbox';
+
+  return `
+    <div class="pulse-strip">
+      ${pulses.map(p => `
+        <button class="pulse-card ${p.cls} ${state.selectedPulse === p.id ? 'on' : ''}" data-pulse="${p.id}">
+          <div class="pulse-meta">
+            <div class="pulse-label">${p.label}</div>
+            <div class="pulse-sub">${p.sub}</div>
+          </div>
+          <div class="pulse-num tnum">${p.num}</div>
+        </button>
+      `).join('')}
+    </div>
+    <div class="cockpit-body">
+      <!-- 左侧：子系统健康拓扑树 -->
+      <aside class="mod-rail">
+        <div class="rail-head">
+          <div class="rail-title-row">
+            <span>子系统能力域</span>
+            <span class="mono dim">${state.modules.length} 域</span>
+          </div>
+        </div>
+        <div class="rail-list">
+          <button class="mod-item ${state.selectedModule === 'all' ? 'on' : ''}" data-mod="all">
+            <span class="hdot ok"></span>
+            <span class="mod-name">全部子系统</span>
+            <span class="mod-stat tnum">${state.items.filter(x => !['accepted','released'].includes(x.runState)).length} 活</span>
+          </button>
+          ${modRows.map(m => `
+            <button class="mod-item ${state.selectedModule === m.id ? 'on' : ''}" data-mod="${m.id}">
+              <span class="hdot ${m.dot}"></span>
+              <span class="mod-name">${m.emoji} ${esc(m.name)}</span>
+              <span class="mod-stat tnum">
+                ${m.needHuman > 0 ? `<span class="mod-need">⚡${m.needHuman}</span>` : ''}
+                <span>${m.openCount}</span>
+              </span>
+            </button>
+          `).join('')}
+        </div>
+        <div class="rail-foot">
+          <div style="display:flex;justify-content:space-between">
+            <span>touch → 子系统自动归属</span><b style="color:var(--accent)">96%</b>
+          </div>
+          <div class="cov-bar"><div class="cov-fill" style="width:96%"></div></div>
+          <div>替代手工填 feature:（旧 map.html 孤儿 78.7%）</div>
+        </div>
+      </aside>
+
+      <!-- 中间：工作项 × 门链作战矩阵 或 INBOX 三选一分诊 -->
+      <section class="work-pane">
+        <div class="toolbar">
+          <div class="search-box">
+            <span class="dim">⌕</span>
+            <input id="searchInput" type="text" value="${esc(state.search)}" placeholder="秒搜 ID / 标题 / touch 路径 / .trellis spec…" />
+          </div>
+          <div class="seg-group">
+            <button class="seg-btn ${state.statusFilter === 'actionable' && !isInboxMode ? 'on' : ''}" data-sf="actionable">活跃待办</button>
+            <button class="seg-btn ${state.statusFilter === 'all' && !isInboxMode ? 'on' : ''}" data-sf="all">全部</button>
+            <button class="seg-btn ${state.statusFilter === 'done' && !isInboxMode ? 'on' : ''}" data-sf="done">已验收/发版</button>
+          </div>
+          ${state.selectedPulse !== 'all' ? `<button class="btn sm ghost" data-pulse="all">✕ 清除脉冲筛选</button>` : ''}
+        </div>
+        <div class="item-list">
+          ${isInboxMode ? renderInboxTriageList() : (list.length ? list.map(item => renderWorkCard(item, selItem && selItem.id === item.id)).join('') : `<div class="box" style="text-align:center;padding:30px;color:var(--muted)">当前筛选条件下没有工作项 🎉</div>`)}
+        </div>
+      </section>
+
+      <!-- 右侧：四层穿透固定检视抽屉 -->
+      <aside class="inspector">
+        ${selItem ? renderInspector(selItem) : ''}
+      </aside>
+    </div>
+  `;
+}
+
+function renderInboxTriageList() {
+  const open = openInbox();
+  if (!open.length) {
+    return `<div class="box ok" style="text-align:center;padding:28px">🍵 INBOX.md 全部清零！每条想法都已有归宿。</div>`;
+  }
+  return `
+    <div class="box" style="margin-bottom:10px;display:flex;align-items:center;justify-content:space-between">
+      <span>📥 联邦直读 <code class="mono">loop/INBOX.md</code> · 原地乐观锁回写 · 铁律：每条必须三选一</span>
+      <span class="pill purple">${open.length} 条待分诊</span>
+    </div>
+    ${open.map(row => `
+      <div class="item-card">
+        <div class="item-top">
+          <span class="pill purple">${esc(row.id)}</span>
+          <span class="mono dim" style="font-size:11px">${esc(row.date)} · ${esc(row.by)}</span>
+          <span class="pill" style="margin-left:auto">建议归属：${esc(row.suggestedModule)}</span>
+        </div>
+        <div class="item-title">${esc(row.text)}</div>
+        <div class="item-bottom">
+          <span class="dim" style="font-size:11px">写入动作经 loop queue triage + INBOX.md 行哈希回写</span>
+          <div style="display:flex;gap:6px">
+            <button class="btn sm pri" data-triage-pkg="${row.id}">→ 转为 loop 包</button>
+            <button class="btn sm info" data-triage-hero="${row.id}">🦸 交给 Hero 出方案</button>
+            <button class="btn sm ghost" data-triage-drop="${row.id}">✕ 丢弃归档</button>
+          </div>
+        </div>
+      </div>
+    `).join('')}
+  `;
+}
+
+function renderGatePills(gates) {
+  const keys = ['g1', 'g2', 'g3', 'g4', 'g5', 'g6', 'g7'];
+  const lbl = { pass: '✓', human: 'H', drift: '⚠', auto: 'A', na: '·' };
+  return `<div class="gate-chain" title="G1需求 G2器具 G3原型 G4评审 G5合规 G6方案 G7验收">
+    ${keys.map(k => `<span class="gnode ${gates[k]}">${k.toUpperCase()}${lbl[gates[k]]}</span>`).join('')}
+  </div>`;
+}
+
+function runStatePill(item) {
+  const map = {
+    parked: { cls: 'p1', text: `parked:${item.parkReason || 'wall'}` },
+    green: { cls: 'ok', text: 'green · 待 G7' },
+    running: { cls: 'run', text: '● running' },
+    queued: { cls: 'p2', text: 'queued · 机器就绪' },
+    idle: { cls: '', text: 'idle · 等前置门' },
+    accepted: { cls: 'ok', text: 'accepted ✓' },
+    released: { cls: 'ok', text: 'released 🚀' }
+  };
+  const m = map[item.runState] || { cls: '', text: item.runState };
+  return `<span class="pill ${m.cls}">${m.text}</span>`;
+}
+
+function renderWorkCard(item, selected) {
+  const mod = state.modules.find(m => m.id === item.module);
+  const hero = state.heroes.find(h => h.id === item.heroId);
+  const cardCls = [
+    'item-card',
+    selected ? 'on' : '',
+    isBlocker(item) ? 'is-blocker' : (needsHuman(item) || needsG7(item) ? 'need-human' : '')
+  ].join(' ');
+  return `
+    <div class="${cardCls}" data-select-item="${item.id}">
+      <div class="item-top">
+        <span class="pill ${item.priority === 'P0' ? 'p0' : item.priority === 'P1' ? 'p1' : 'p2'}">${item.priority}${item.severity ? ' · ' + item.severity : ''}</span>
+        <span class="pill">${item.type}</span>
+        <span class="item-id">${esc(item.id)}</span>
+        <span style="margin-left:auto">${runStatePill(item)}</span>
+      </div>
+      <div class="item-title">${esc(item.title)}</div>
+      <div class="item-bottom">
+        ${renderGatePills(item.gates)}
+        <div class="item-actors">
+          <span>${mod ? mod.emoji + ' ' + mod.id : item.module}</span>
+          ${hero ? `<span class="actor-chip">${hero.emoji} ${esc(hero.name.split(' ')[0])}${item.blockId ? ` · <code class="mono">${item.blockId}</code>` : ''}</span>` : ''}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderInspector(item) {
+  const mod = state.modules.find(m => m.id === item.module);
+  const hero = state.heroes.find(h => h.id === item.heroId);
+  const tab = state.inspectorTab;
+  let body = '';
+
+  if (tab === 'gates') {
+    let actionPanel = '';
+    if (item.gates.g1 === 'drift' || item.gates.g1 === 'human') {
+      actionPanel = `
+        <div class="box warn">
+          <div style="font-weight:600;color:var(--warn);margin-bottom:4px">
+            ${item.gates.g1 === 'drift' ? '⚠ G1 需求哈希漂移（已自动阻塞机器取件）' : '🙋 等待人类签字 G1 需求确认'}
+          </div>
+          <div style="color:var(--text2);margin-bottom:8px">${esc(item.summary)}</div>
+          <div class="diff-box">
+            <div class="diff-file">${esc(item.trellisTask)}prd.md · 乐观锁写回预览</div>
+            <span class="diff-del">- Confirmed: ${item.prdHash || 'unsigned'}</span>
+            <span class="diff-add">+ Confirmed: human:nita (sha256 冻结 · 2026-12-25)</span>
+          </div>
+          <div style="display:flex;gap:8px;margin-top:10px">
+            <button class="btn pri" data-act-sign-g1="${item.id}">✍️ 签 G1 并唤醒 Hero</button>
+            <button class="btn sm" data-view="deck">🃏 去牌桌处理</button>
+          </div>
+        </div>`;
+    } else if (item.runState === 'parked' && item.options) {
+      actionPanel = `
+        <div class="box warn">
+          <div style="font-weight:600;color:var(--warn);margin-bottom:4px">🙋 人墙拍板（park:human-wall · 严禁 Agent 代签）</div>
+          <div style="margin-bottom:6px">${esc(item.ask)}</div>
+          ${item.options.map((opt, idx) => `
+            <button class="opt-btn" data-act-decide="${item.id}" data-pick="${idx + 1}">
+              <span class="opt-idx">${idx + 1}</span>
+              <span>${esc(opt)}</span>
+            </button>
+          `).join('')}
+        </div>`;
+    } else if (needsG7(item)) {
+      actionPanel = `
+        <div class="box ok">
+          <div style="font-weight:600;color:var(--accent);margin-bottom:4px">✅ 机器判据全绿 · 等待 G7 人类验收</div>
+          <div class="mono" style="font-size:11px;color:var(--text);margin:6px 0">${esc(item.proveEvidence)}</div>
+          <div style="display:flex;gap:8px;margin-top:10px">
+            <button class="btn pri" data-act-accept="${item.id}">🎉 G7 验收通过</button>
+            <button class="btn danger sm" data-act-reject="${item.id}">↩ 打回补红证</button>
+          </div>
+        </div>`;
+    } else if (item.gates.g3 === 'human') {
+      actionPanel = `
+        <div class="box warn">
+          <div style="font-weight:600;color:var(--warn);margin-bottom:4px">🎨 等待 G3 原型确认</div>
+          <div style="color:var(--text2);margin-bottom:8px">${esc(item.summary)}</div>
+          <div style="display:flex;gap:8px">
+            <button class="btn pri" data-act-sign-g3="${item.id}">✓ 签 G3/G4 放行机器开发</button>
+            <button class="btn sm info" data-open-hero="${item.heroId}">🦸 呼叫 UI Craft 改原型</button>
+          </div>
+        </div>`;
+    } else {
+      actionPanel = `
+        <div class="box">
+          <div style="color:var(--text2)">${esc(item.summary)}</div>
+          <div class="mono dim" style="font-size:11px;margin-top:6px">证据：${esc(item.proveEvidence)}</div>
+        </div>`;
+    }
+
+    body = `
+      <div class="ins-sec">
+        <div class="ins-sec-title"><span>当前阻塞与决策动作</span><span>双维正交状态</span></div>
+        ${actionPanel}
+      </div>
+      <div class="ins-sec">
+        <div class="ins-sec-title"><span>7 道门凭据（loop/gates.json）</span></div>
+        <div class="box" style="display:flex;flex-direction:column;gap:8px">
+          ${renderGatePills(item.gates)}
+          <div class="dim" style="font-size:11px">
+            自动归属来源：<code class="mono" style="color:var(--accent)">${esc(item.autoMappedBy)}</code>
+          </div>
+          <div class="dim" style="font-size:11px">
+            touch 白名单：<code class="mono">${esc(item.touch.join(', '))}</code>
+          </div>
+        </div>
+      </div>
+      <div class="ins-sec">
+        <div class="ins-sec-title"><span>活的执行层（Hero × TUI Block）</span></div>
+        <div class="box" style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+          <div>
+            <div style="font-weight:600">${hero ? hero.emoji + ' ' + esc(hero.name) : '未指派'}</div>
+            <div class="dim" style="font-size:11px">${item.blockId ? `绑定 TUI 块 ${item.blockId} · 运行中` : '无头常驻模式（可一键升格 TUI）'}</div>
+          </div>
+          <button class="btn sm info" data-open-hero="${item.heroId}">打开直聊 →</button>
+        </div>
+      </div>
+    `;
+  } else if (tab === 'trellis') {
+    body = `
+      <div class="ins-sec">
+        <div class="ins-sec-title"><span>.trellis/ 任务真源</span><span class="pill ok">唯一跨系统引用</span></div>
+        <div class="box">
+          <div class="mono" style="font-size:11.5px;color:var(--info)">${esc(item.trellisTask)}</div>
+          <div class="dim" style="font-size:11.5px;margin-top:6px">职责边界：.trellis 管「任务是什么 / 怎么做 / 硬约束」；loop 管「等谁 / 门清不清 / 证据够不够」。</div>
+        </div>
+      </div>
+      <div class="ins-sec">
+        <div class="ins-sec-title"><span>按 touch 路径自动命中的 Spec 契约</span><span>${item.specs.length} 条</span></div>
+        ${item.specs.map(s => `
+          <div class="spec-row">
+            <span class="mono trunc" title="${esc(s)}">📐 ${esc(s.split('/').pop())}</span>
+            <span class="pill ok">自动注入</span>
+          </div>
+        `).join('')}
+        <div class="dim" style="font-size:11px;margin-top:6px">
+          当 Hero 领取本包并编辑白名单文件时，上述 Spec 会随 paths: 自动注入上下文，减少 80% 重复返工。
+        </div>
+      </div>
+    `;
+  } else if (tab === 'prompt') {
+    body = `
+      <div class="ins-sec">
+        <div class="ins-sec-title"><span>CommonText 弹药库联动</span><span>变量自动填充</span></div>
+        <div class="dim" style="font-size:11.5px;margin-bottom:8px">点击即可把当前工作项的 ID、touch 白名单与 .trellis spec 注入模板，直发给右侧 Hero Bot！</div>
+        ${state.templates.map(t => `
+          <div class="tpl-card">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:5px">
+              <b style="font-size:12px">${esc(t.title)}</b>
+              ${t.pendingReview ? '<span class="pill p1">待批准</span>' : `<span class="pill">${esc(t.stage)}</span>`}
+            </div>
+            <div class="dim" style="font-size:11px;margin-bottom:8px">${esc(t.body.slice(0, 72))}…</div>
+            <div style="display:flex;gap:6px">
+              <button class="btn sm pri" data-dispatch-tpl="${t.id}" data-item="${item.id}">🚀 注入并派发 Hero</button>
+              <button class="btn sm ghost" data-preview-tpl="${t.id}" data-item="${item.id}">预览全文</button>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    `;
+  } else {
+    body = `
+      <div class="ins-sec">
+        <div class="ins-sec-title"><span>Append-Only 台账事件（LEDGER）</span></div>
+        ${item.ledger.map(ev => `
+          <div class="spec-row" style="flex-direction:column;align-items:flex-start;gap:3px">
+            <div style="width:100%;display:flex;justify-content:space-between;font-size:11px">
+              <b class="mono" style="color:var(--info)">${esc(ev.action)}</b>
+              <span class="mono dim">${esc(ev.at)} · ${esc(ev.actor)}</span>
+            </div>
+            <div style="font-size:11.5px;color:var(--text2)">${esc(ev.msg)}</div>
+          </div>
+        `).join('')}
+      </div>
+    `;
+  }
+
+  return `
+    <div class="ins-head">
+      <div class="ins-head-top">
+        <span class="pill ${item.priority === 'P0' ? 'p0' : item.priority === 'P1' ? 'p1' : 'p2'}">${item.priority}${item.severity ? ' · ' + item.severity : ''}</span>
+        <span class="mono" style="font-size:11.5px;color:var(--text2)">${esc(item.id)}</span>
+        <span style="margin-left:auto">${runStatePill(item)}</span>
+      </div>
+      <h3 class="ins-title">${esc(item.title)}</h3>
+      <div class="dim" style="font-size:11px">${mod ? mod.emoji + ' ' + esc(mod.name) : ''} · 更新于 ${esc(item.updatedAt)}</div>
+    </div>
+    <div class="ins-tabs">
+      <button class="itab ${tab === 'gates' ? 'on' : ''}" data-itab="gates">🚦 门禁决策</button>
+      <button class="itab ${tab === 'trellis' ? 'on' : ''}" data-itab="trellis">📐 Trellis</button>
+      <button class="itab ${tab === 'prompt' ? 'on' : ''}" data-itab="prompt">📝 模板派发</button>
+      <button class="itab ${tab === 'audit' ? 'on' : ''}" data-itab="audit">📜 台账</button>
+    </div>
+    <div class="ins-body">${body}</div>
+  `;
+}
+
+/* ---------- 视图 2：重构能力地形图（告别 158 行死 SVG！） ---------- */
+function renderCapMap() {
+  const selMod = state.modules.find(m => m.id === state.mapSelectedModule) || state.modules[0];
+  const modItems = state.items.filter(x => x.module === selMod.id);
+
+  return `
+    <div class="cap-wrap">
+      <div class="cap-head">
+        <div>
+          <b style="font-size:14px">🗺️ 子系统能力地形图（渐进披露 · 替代 158 行静态 SVG）</b>
+          <div class="dim" style="font-size:11.5px">第一层只看 10 个子系统健康与热度，点击钻取功能点与活跃演进；通过 <code class="mono">touch</code> 路径自动归属，彻底消灭 78.7% 孤儿黑洞。</div>
+        </div>
+        <div class="seg-group">
+          <button class="seg-btn ${state.mapMode === 'grid' ? 'on' : ''}" data-mapmode="grid">🔲 热力地形网格</button>
+          <button class="seg-btn ${state.mapMode === 'timeline' ? 'on' : ''}" data-mapmode="timeline">📈 近 30 天活跃演进</button>
+        </div>
+      </div>
+      <div class="cap-main">
+        <div class="cap-grid-scroll">
+          ${state.mapMode === 'grid' ? `
+            <div class="cap-grid">
+              ${state.modules.map(m => {
+                const its = state.items.filter(x => x.module === m.id && !['accepted','released'].includes(x.runState));
+                const nh = its.filter(x => needsHuman(x) || needsG7(x)).length;
+                const blk = its.filter(isBlocker).length;
+                const pct = Math.round((m.shipped / Math.max(m.features, 1)) * 100);
+                return `
+                  <div class="cap-card ${selMod.id === m.id ? 'on' : ''} ${blk ? 'crit' : nh ? 'hot' : ''}" data-mapmod="${m.id}">
+                    <div class="cap-card-head">
+                      <div class="cap-card-title"><span>${m.emoji}</span><span>${esc(m.name)}</span></div>
+                      <span class="pill ${blk ? 'p0' : nh ? 'p1' : 'ok'}">${blk ? `🔥 阻断 ${blk}` : nh ? `⚡ 等我 ${nh}` : '健康'}</span>
+                    </div>
+                    <div class="mono dim" style="font-size:10.5px">${esc(m.paths.join(' · '))}</div>
+                    <div class="cap-metrics">
+                      <div class="cap-m"><span>功能点</span><b>${m.shipped}/${m.features}</b></div>
+                      <div class="cap-m"><span>活跃包</span><b>${its.length}</b></div>
+                      <div class="cap-m"><span>Spec 契约</span><b>${m.specs}</b></div>
+                    </div>
+                    <div>
+                      <div style="display:flex;justify-content:space-between;font-size:10.5px;color:var(--muted)">
+                        <span>成熟度 ${pct}%</span><span class="mono">最近发版 v${m.lastRel}</span>
+                      </div>
+                      <div class="cov-bar"><div class="cov-fill" style="width:${pct}%"></div></div>
+                    </div>
+                  </div>`;
+              }).join('')}
+            </div>
+          ` : `
+            <div class="timeline-mini">
+              <div style="font-weight:600;margin-bottom:10px">📈 近 30 天真实活跃演进（只渲染有未闭环或版本变更的包，过滤掉 139 个历史僵尸行）</div>
+              ${state.items.map(x => `
+                <div class="tl-row">
+                  <span class="mono dim" style="width:92px;flex:none">${esc(x.updatedAt)}</span>
+                  <span class="pill ${x.priority === 'P0' ? 'p0' : 'p1'}" style="flex:none">${x.priority}</span>
+                  <span style="flex:1;font-weight:500">${esc(x.title)}</span>
+                  ${renderGatePills(x.gates)}
+                  <button class="btn sm ghost" data-jump-item="${x.id}">检视 →</button>
+                </div>
+              `).join('')}
+            </div>
+          `}
+        </div>
+        <aside class="cap-drill">
+          <div class="ins-head">
+            <div class="ins-head-top">
+              <span class="pill ok">v${selMod.lastRel}</span>
+              <span class="mono dim" style="font-size:11px">${selMod.specs} 份 Trellis Spec</span>
+            </div>
+            <h3 class="ins-title">${selMod.emoji} ${esc(selMod.name)}</h3>
+            <div class="mono dim" style="font-size:11px">路径映射：${esc(selMod.paths.join(', '))}</div>
+          </div>
+          <div class="ins-body">
+            <div class="ins-sec">
+              <div class="ins-sec-title"><span>自动归属到本域的 loop 工作项</span><span>${modItems.length} 个</span></div>
+              ${modItems.length ? modItems.map(x => `
+                <div class="tpl-card" style="cursor:pointer" data-jump-item="${x.id}">
+                  <div style="display:flex;justify-content:space-between;gap:6px;margin-bottom:4px">
+                    <span class="mono" style="font-size:11px;color:var(--info)">${esc(x.id)}</span>
+                    ${runStatePill(x)}
+                  </div>
+                  <div style="font-size:12px;font-weight:500;margin-bottom:6px">${esc(x.title)}</div>
+                  ${renderGatePills(x.gates)}
+                </div>
+              `).join('') : `<div class="box dim">本域当前无未闭环工作项，全部 ${selMod.shipped} 项功能稳定运行中。</div>`}
+            </div>
+            <button class="btn pri" style="width:100%" data-filter-mod-cockpit="${selMod.id}">在工程作战台聚焦本子系统 →</button>
+          </div>
+        </aside>
+      </div>
+    </div>
+  `;
+}
+
+/* ---------- 视图 3：统一审批牌桌（CommonText Hub Deck 同构） ---------- */
+function renderDeck() {
+  const queue = pendingApprovals();
+  const top = queue[0];
+  const kindLabel = { gate: '🚦 Loop 门禁签字', 'human-wall': '🙋 Loop 人墙拍板', commontext: '📝 CommonText Agent 待批卡', schema_mount: '🔌 联邦视图/源挂载' };
+
+  return `
+    <div class="deck-wrap">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
+        <div>
+          <b style="font-size:15px">🃏 统一审批牌桌（Round-Table Hub Deck）</b>
+          <div class="dim" style="font-size:12px">loop H 门签字 × 人墙拍板 × CommonText Agent 待批卡 × 联邦挂载 —— 唯一人类审批口，批准即乐观锁写回原文件并自动唤醒 Hero</div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <span class="pill warn tnum">剩余 ${queue.length} 张牌</span>
+          <span class="dim mono" style="font-size:11px">快捷键：← 驳回 · → 准了</span>
+        </div>
+      </div>
+
+      <div class="deck-stage">
+        ${!top ? `
+          <div class="deck-card" style="text-align:center;padding:42px 24px">
+            <div style="font-size:36px">🍵</div>
+            <div style="font-size:16px;font-weight:600">今日审批牌桌已清空！</div>
+            <div class="dim">所有 loop 门禁、CommonText 待批卡与挂载提案均已回写原文件并推入机器通道。</div>
+            <div style="margin-top:8px"><button class="btn pri" data-view="cockpit">返回工程作战台</button></div>
+          </div>
+        ` : `
+          <div class="deck-card ${top.risk === 'high' ? 'risk-high' : ''}">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <span class="pill ${top.kind === 'human-wall' ? 'p0' : top.kind === 'gate' ? 'p1' : 'purple'}">${kindLabel[top.kind] || top.kind}</span>
+              <span class="pill ${top.risk === 'high' ? 'p0' : top.risk === 'medium' ? 'p1' : 'ok'}">风险：${top.risk.toUpperCase()}</span>
+              <span class="mono dim" style="margin-left:auto;font-size:11px">${esc(top.source)}</span>
+            </div>
+            <h2 style="margin:2px 0 0;font-size:16px;line-height:1.4">${esc(top.title)}</h2>
+            <div style="color:var(--text2);font-size:13px;line-height:1.6">${esc(top.summary)}</div>
+            <div class="diff-box">
+              <div class="diff-file">📄 原文件乐观锁写回预览（不接管原文件）：${esc(top.diff.file)}</div>
+              <span class="diff-del">- ${esc(top.diff.before)}</span>
+              <span class="diff-add">+ ${esc(top.diff.after)}</span>
+            </div>
+            <div class="dim" style="font-size:11.5px">
+              ⚡ 批准后动作：写入审计链 <code class="mono">hub-audit.jsonl</code> → 经 <code class="mono">TriggerDispatcher</code> 自动唤醒 <b>${esc(top.heroId)}</b>
+            </div>
+            <div class="deck-actions">
+              <button class="btn danger" data-deck-act="reject" data-id="${top.id}">✕ 驳回 / 退回修改 (←)</button>
+              <button class="btn pri" data-deck-act="approve" data-id="${top.id}">✓ 准了 · 写回并唤醒 Hero (→)</button>
+            </div>
+          </div>
+          ${queue.length > 1 ? `
+            <div class="dim" style="font-size:11.5px">下一张：${esc(queue[1].title)}</div>
+          ` : ''}
+        `}
+      </div>
+    </div>
+  `;
+}
+
+/* ---------- 视图 4：常用文本 × SOP 弹药库 ---------- */
+function renderCommonText() {
+  const tpl = state.templates.find(t => t.id === state.selectedTemplateId) || state.templates[0];
+  const ctxItem = state.items.find(x => x.id === state.templateContextItemId) || state.items[0];
+  const rendered = tpl.body
+    .replaceAll('{{item.id}}', ctxItem.id)
+    .replaceAll('{{item.title}}', ctxItem.title)
+    .replaceAll('{{item.touch}}', ctxItem.touch.join(', '))
+    .replaceAll('{{trellis.specs}}', ctxItem.specs.join(', '))
+    .replaceAll('{{trellis.task}}', ctxItem.trellisTask);
+
+  return `
+    <div class="ct-wrap">
+      <aside class="ct-list">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+          <b>📝 CommonText × ADE 弹药库</b>
+          <span class="dim mono" style="font-size:11px">${state.templates.length} 条</span>
+        </div>
+        <div class="dim" style="font-size:11.5px;margin-bottom:10px">不再只是静态剪贴板：支持注入当前 loop 工作项与 .trellis spec 变量，直接驱动 Hero 执行。</div>
+        ${state.templates.map(t => `
+          <div class="ct-item ${tpl.id === t.id ? 'on' : ''} ${t.pendingReview ? 'pending' : ''}" data-select-tpl="${t.id}">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px">
+              <b style="font-size:12.5px">${esc(t.title)}</b>
+              ${t.pendingReview ? '<span class="pill p1">待审批</span>' : `<span class="pill ok">${esc(t.stage)}</span>`}
+            </div>
+            <div class="dim" style="font-size:11px">${t.tags.map(x => '#' + x).join(' ')}</div>
+          </div>
+        `).join('')}
+      </aside>
+      <section class="ct-detail">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;flex-wrap:wrap">
+          <div>
+            <h2 style="margin:0 0 4px;font-size:16px">${esc(tpl.title)}</h2>
+            <div class="dim" style="font-size:12px">
+              ${tpl.pendingReview ? '⚠️ 该卡由 Steward 通过 wsh data create 创建，当前锁死 pendingReview=true（不推送同步），批准后正式生效。' : '已生效正式卡片 · 支持多端实时同步'}
+            </div>
+          </div>
+          <div style="display:flex;gap:8px">
+            ${tpl.pendingReview ? `<button class="btn warn" data-approve-tpl="${tpl.id}">✓ 批准转正并同步</button>` : ''}
+            <button class="btn pri" data-dispatch-tpl="${tpl.id}" data-item="${ctxItem.id}">🚀 发送给 Hero 执行</button>
+          </div>
+        </div>
+
+        <div class="box" style="margin-bottom:14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <span style="font-size:12px;font-weight:600">绑定上下文工作项（自动插值）：</span>
+          <select id="tplCtxSelect" style="background:var(--panel2);border:1px solid var(--border);border-radius:6px;padding:4px 9px;font-size:12px">
+            ${state.items.map(x => `<option value="${x.id}" ${x.id === ctxItem.id ? 'selected' : ''}>${esc(x.id)} · ${esc(x.title.slice(0, 36))}</option>`).join('')}
+          </select>
+        </div>
+
+        <div class="ins-sec-title"><span>实时渲染后的上下文指令（已注入 touch 白名单 + .trellis spec）</span></div>
+        <div class="code-pre">${esc(rendered)}</div>
+      </section>
+    </div>
+  `;
+}
+
+/* ---------- 视图 5：联邦数据源 & ADE 基础设施架构 ---------- */
+function renderFederation() {
+  return `
+    <div class="fed-wrap">
+      <div>
+        <h2 style="margin:0 0 4px;font-size:16px">🔌 联邦数据中枢 × ADE 开发基础设施</h2>
+        <div class="dim" style="font-size:12px">核心原则：Git 文本（loop/ + .trellis/ + INBOX.md）永远是唯一真相源，Snorkeling 联邦挂载但不接管原文件，通过统一审批与事件总线驱动多 Agent 闭环。</div>
+      </div>
+
+      <div class="arch-flow">
+        <div class="arch-step">
+          <h4>① 联邦挂载（零搬运）</h4>
+          <p>LoopAdapter + TrellisAdapter + ProjectInbox 挂入 <code class="mono">pkg/hub</code>；用 <code class="mono">touch</code> 自动归属子系统。</p>
+        </div>
+        <div class="arch-step">
+          <h4>② 数据驱动视图</h4>
+          <p><code class="mono">hub:views</code> 声明式渲染作战台/地形图/审批牌桌；Agent 可提议扩展新视图（先审后挂）。</p>
+        </div>
+        <div class="arch-step">
+          <h4>③ 唯一审批与事件唤醒</h4>
+          <p>G1/G4/G7/人墙/CommonText 待批卡统一进牌桌；拍板后乐观锁写回 + <code class="mono">TriggerDispatcher</code> 唤醒 Hero。</p>
+        </div>
+        <div class="arch-step">
+          <h4>④ 知识复利飞轮</h4>
+          <p>G8 沉淀门 → 生成 <code class="mono">.trellis/spec</code> 路径规范 + CommonText 模板卡，下次开工自动注入上下文。</p>
+        </div>
+      </div>
+
+      <div>
+        <div class="ins-sec-title"><span>已挂载联邦数据源（${state.sources.length}）</span></div>
+        <div class="fed-grid">
+          ${state.sources.map(s => `
+            <div class="fed-card">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+                <b>${esc(s.name)}</b>
+                <span class="pill ${s.ownership === 'external' ? 'p2' : 'ok'}">${s.ownership === 'external' ? '外部原文件(不接管)' : '内置托管'}</span>
+              </div>
+              <div class="mono dim" style="font-size:11px">${esc(s.path)}</div>
+              <div style="font-size:11.5px;color:var(--text2)">解析器：${esc(s.parser)}</div>
+              <div style="font-size:11.5px;color:var(--muted)">写回策略：${esc(s.writeback)}</div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+
+      <div>
+        <div class="ins-sec-title"><span>实时写回审计链（hub-audit.jsonl · Append-Only）</span><span>${state.auditLog.length} 条</span></div>
+        <div class="box">
+          ${state.auditLog.map(a => `
+            <div class="tl-row">
+              <span class="mono dim" style="width:70px;flex:none">${esc(a.time)}</span>
+              <span class="pill p2" style="flex:none">${esc(a.action)}</span>
+              <span class="mono trunc" style="font-size:11px;color:var(--text);width:190px;flex:none">${esc(a.target)}</span>
+              <span style="flex:1;color:var(--text2)">${esc(a.detail)}</span>
+              <span class="mono dim" style="font-size:10.5px">${esc(a.actor)}</span>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+/* ---------- 右侧 Hero 伴随直聊抽屉 ---------- */
+function renderHeroDrawer() {
+  const el = document.getElementById('heroDrawer');
+  el.classList.toggle('open', state.heroDrawerOpen);
+  if (!state.heroDrawerOpen) return;
+  const h = state.heroes.find(x => x.id === state.activeHeroId) || state.heroes[0];
+  el.innerHTML = `
+    <div class="hd-head">
+      <div style="display:flex;align-items:center;gap:7px">
+        <span style="font-size:16px">${h.emoji}</span>
+        <div>
+          <div style="font-weight:600;font-size:13px">${esc(h.name)}</div>
+          <div class="dim" style="font-size:10.5px">${esc(h.role)} · ${h.state === 'running' ? '● 执行中' : '空闲待命'}</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:5px">
+        <button class="btn sm info" id="btnPromoteTui" title="复用 AgentResumeCommand 升格为终端 TUI 块（禁静默新建）">↗ 升格 TUI</button>
+        <button class="btn sm ghost" id="btnCloseHero">✕</button>
+      </div>
+    </div>
+    <div class="hd-heroes">
+      ${state.heroes.map(x => `
+        <button class="hchip ${x.id === h.id ? 'on' : ''}" data-pick-hero="${x.id}">
+          <span>${x.emoji}</span><span>${esc(x.name.split(' ')[0])}</span>
+          ${x.state === 'running' ? '<span style="color:var(--info)">●</span>' : ''}
+        </button>
+      `).join('')}
+    </div>
+    <div class="hd-msgs" id="heroMsgs">
+      ${h.messages.map(m => `<div class="msg ${m.role}">${esc(m.text).replace(/\n/g, '<br>')}</div>`).join('')}
+    </div>
+    <div class="hd-input">
+      <textarea id="heroInput" placeholder="直接和 ${esc(h.name)} 对话，或在作战台点「模板派发」自动注入上下文…"></textarea>
+      <button class="btn pri" id="btnHeroSend">发送</button>
+    </div>
+  `;
+  const msgs = document.getElementById('heroMsgs');
+  if (msgs) msgs.scrollTop = msgs.scrollHeight;
+}
+
+/* ---------- 主渲染 ---------- */
+function render() {
+  renderChrome();
+  const main = document.getElementById('mainArea');
+  if (state.activeView === 'cockpit') main.innerHTML = renderCockpit();
+  else if (state.activeView === 'map') main.innerHTML = renderCapMap();
+  else if (state.activeView === 'deck') main.innerHTML = renderDeck();
+  else if (state.activeView === 'commontext') main.innerHTML = renderCommonText();
+  else main.innerHTML = renderFederation();
+  renderHeroDrawer();
+}
+
+/* ---------- 核心业务动作（闭环联动） ---------- */
+function signG1(itemId) {
+  const it = state.items.find(x => x.id === itemId);
+  if (!it) return;
+  it.gates.g1 = 'pass';
+  if (it.runState === 'parked' && it.parkReason === 'gate-reopen') {
+    it.runState = 'queued'; it.parkReason = null;
+  }
+  it.ledger.unshift({ at: nowTime(), actor: 'human:nita', action: 'gate:g1', msg: '签字确认并冻结新 prdHash，包重回机器通道' });
+  state.approvals.forEach(a => { if (a.linkedItemId === itemId && a.kind === 'gate') a.status = 'done'; });
+  pushAudit('human:nita', 'snorkeling-trellis', 'gate:g1', itemId, '写入 Confirmed 行并刷新 prdHash');
+  wakeHero(it.heroId, `G1 已签（${itemId}）`, `收到！${itemId} 的 G1 新哈希已冻结，门状态转 clear，我已自动领件继续跑后续判据。`);
+  toast(`✓ 已签 G1（${itemId}），原文件已回写并唤醒 ${it.heroId}`);
+  render();
+}
+
+function decideHumanWall(itemId, pick) {
+  const it = state.items.find(x => x.id === itemId);
+  if (!it) return;
+  const chosen = (it.options && it.options[pick - 1]) || `选项 ${pick}`;
+  it.runState = 'running'; it.parkReason = null;
+  it.ledger.unshift({ at: nowTime(), actor: 'human:nita', action: 'decide', msg: `拍板选 #${pick}：${chosen}` });
+  state.approvals.forEach(a => { if (a.linkedItemId === itemId && a.kind === 'human-wall') a.status = 'done'; });
+  pushAudit('human:nita', 'snorkeling-loop', 'decide', itemId, `选定方案 #${pick}，解除 human-wall`);
+  wakeHero(it.heroId, `人墙已拍板（${itemId} 选 #${pick}）`, `明白！按方案 #${pick} 执行，我现在继续编写 LRU 回收逻辑并补齐回归单测。`);
+  state.heroDrawerOpen = true;
+  state.activeHeroId = it.heroId;
+  toast(`✓ 已拍板 #${pick}，${itemId} 已恢复运行并唤醒 ${it.heroId}`);
+  render();
+}
+
+function acceptG7(itemId) {
+  const it = state.items.find(x => x.id === itemId);
+  if (!it) return;
+  it.gates.g7 = 'pass';
+  it.runState = 'accepted';
+  it.ledger.unshift({ at: nowTime(), actor: 'human:nita', action: 'accept:g7', msg: '证据达标，G7 验收通过' });
+  pushAudit('human:nita', 'snorkeling-loop', 'accept', itemId, 'G7 验收通过，可进入发版 gate');
+  toast(`🎉 ${itemId} 已通过 G7 验收！`);
+  render();
+}
+
+function handleDeckAction(approvalId, decision) {
+  const apr = state.approvals.find(a => a.id === approvalId);
+  if (!apr) return;
+  apr.status = decision === 'approve' ? 'done' : 'rejected';
+  if (decision === 'approve') {
+    if (apr.kind === 'gate' && apr.linkedItemId) { signG1(apr.linkedItemId); return; }
+    if (apr.kind === 'human-wall' && apr.linkedItemId) { decideHumanWall(apr.linkedItemId, 1); return; }
+    if (apr.kind === 'commontext' && apr.linkedTemplateId) {
+      const t = state.templates.find(x => x.id === apr.linkedTemplateId);
+      if (t) t.pendingReview = false;
+      pushAudit('human:nita', 'commontext-db', 'approve_text', apr.linkedTemplateId, '解除 pendingReview 并开启多端同步');
+      toast('✓ CommonText 模板卡已批准转正并开启同步');
+    } else {
+      pushAudit('human:nita', 'settings.json', 'approve_mount', apr.id, '批准联邦视图挂载');
+      wakeHero(apr.heroId, `批准挂载 ${apr.title}`, '联邦视图挂载已生效！以后新仓库只需放 loop/ + .trellis/ 即可零代码接入。');
+      toast('✓ 联邦挂载已批准，配置已写入');
+    }
+  } else {
+    pushAudit('human:nita', apr.source, 'reject', apr.id, '牌桌驳回，未修改目标状态');
+    toast(`已驳回：${apr.title}`);
+  }
+  render();
+}
+
+function dispatchTemplate(tplId, itemId) {
+  const tpl = state.templates.find(t => t.id === tplId);
+  const it = state.items.find(x => x.id === itemId);
+  if (!tpl || !it) return;
+  const filled = tpl.body
+    .replaceAll('{{item.id}}', it.id)
+    .replaceAll('{{item.title}}', it.title)
+    .replaceAll('{{item.touch}}', it.touch.join(', '))
+    .replaceAll('{{trellis.specs}}', it.specs.join(', '))
+    .replaceAll('{{trellis.task}}', it.trellisTask);
+  const h = state.heroes.find(x => x.id === it.heroId) || state.heroes[0];
+  h.messages.push({ role: 'user', text: filled });
+  h.messages.push({ role: 'bot', text: `已收到注入上下文的「${tpl.title}」（白名单 ${it.touch.length} 处、规范 ${it.specs.length} 份），开始按规程执行并回写 loop 台账！` });
+  h.state = 'running';
+  state.activeHeroId = h.id;
+  state.heroDrawerOpen = true;
+  pushAudit('human:nita', 'commontext-db', 'dispatch-template', `${tpl.id} → ${it.id}`, `注入上下文并派发给 ${h.id}`);
+  toast(`🚀 已将「${tpl.title}」注入上下文并派发给 ${h.name}`);
+  render();
+}
+
+/* ---------- 模态弹窗 ---------- */
+function openModal(html) {
+  document.getElementById('modalBox').innerHTML = html;
+  document.getElementById('modalMask').classList.add('open');
+}
+function closeModal() {
+  document.getElementById('modalMask').classList.remove('open');
+}
+
+function openCompareModal() {
+  openModal(`
+    <div class="modal-head">
+      <h3>🧭 为什么旧 map.html 不易用？与新 ADE 控制面逐项对比</h3>
+      <button class="btn sm ghost" data-close-modal>✕</button>
+    </div>
+    <table class="cmp-table">
+      <thead><tr><th style="width:18%">维度</th><th style="width:40%">旧 loop/map.html（走过的弯路）</th><th style="width:42%">新 ADE 联邦控制面（本原型）</th></tr></thead>
+      <tbody>
+        <tr><td><b>产品定位</b></td><td>静态考古海报（158 行全铺 SVG，147 个历史已发布淹没 11 个开发中）</td><td><b>行动优先作战台</b>（默认聚焦等我拍板/待 G7/在跑/阻断；地形图渐进披露）</td></tr>
+        <tr><td><b>数据保真度</b></td><td>把 207 个 loop 包降维成 3.2px 红/蓝点，丢失 gateState / runState / drift</td><td><b>正交双维完整呈现</b>（7 道门胶囊链 × RunState × 实测数字证据）</td></tr>
+        <tr><td><b>归属与维护</b></td><td>手写 158 个 feature.md + 手填 feature:，结果 <b>163/207 (78.7%) 沦为 _orphan</b></td><td><b>touch 路径白名单自动归属</b>到 10 大代码子系统（自动归属率 96%+）</td></tr>
+        <tr><td><b>交互与写回</b></td><td>点 4.5px 小圆点折叠 + 336px 瞬逝浮卡 + 浏览器草稿条复制粘贴再 build</td><td><b>固定右侧四层穿透抽屉</b> + 乐观锁 Diff 预览原地回写 + 实时搜索筛选</td></tr>
+        <tr><td><b>与 Snorkeling 联动</b></td><td>完全孤立的 HTML 文件，与审批中心/常用文本/Hero/TUI 断联</td><td>作为 <code class="mono">hub:views</code> 原生视图：直通 <b>审批牌桌</b>、<b>CommonText 模板注入</b>、<b>Hero 自动唤醒</b></td></tr>
+      </tbody>
+    </table>
+    <div style="margin-top:14px;text-align:right"><button class="btn pri" data-close-modal>知道了，继续体验</button></div>
+  `);
+}
+
+function openQuickNewModal() {
+  openModal(`
+    <div class="modal-head">
+      <h3>＋ 快速新建工作项（自动按 touch 路径归属子系统）</h3>
+      <button class="btn sm ghost" data-close-modal>✕</button>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <label style="font-size:12px">标题
+        <input id="qnTitle" style="width:100%;margin-top:4px;padding:7px 9px;background:var(--bg-deep);border:1px solid var(--border);border-radius:6px" placeholder="例如：Files Block 文件夹重命名尾斜杠不对称修复" />
+      </label>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">
+        <label style="font-size:12px">类型（决定门链）
+          <select id="qnType" style="width:100%;margin-top:4px;padding:6px;background:var(--bg-deep);border:1px solid var(--border);border-radius:6px">
+            <option value="bug">bug（G2→G7）</option>
+            <option value="feature">feature（G1→G2→G5→G7）</option>
+            <option value="redesign">redesign（含 G3/G4）</option>
+            <option value="arch">arch（含 G6）</option>
+          </select>
+        </label>
+        <label style="font-size:12px">优先级
+          <select id="qnPri" style="width:100%;margin-top:4px;padding:6px;background:var(--bg-deep);border:1px solid var(--border);border-radius:6px">
+            <option value="P0">P0</option><option value="P1" selected>P1</option><option value="P2">P2</option>
+          </select>
+        </label>
+        <label style="font-size:12px">子系统（可由 touch 推导）
+          <select id="qnMod" style="width:100%;margin-top:4px;padding:6px;background:var(--bg-deep);border:1px solid var(--border);border-radius:6px">
+            ${state.modules.map(m => `<option value="${m.id}">${m.emoji} ${esc(m.name)}</option>`).join('')}
+          </select>
+        </label>
+      </div>
+      <label style="font-size:12px">touch 路径白名单（自动匹配 .trellis/spec 注入）
+        <input id="qnTouch" style="width:100%;margin-top:4px;padding:7px 9px;background:var(--bg-deep);border:1px solid var(--border);border-radius:6px;font-family:var(--mono)" value="frontend/app/view/preview/preview-directory-utils.tsx" />
+      </label>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:6px">
+        <button class="btn ghost" data-close-modal>取消</button>
+        <button class="btn pri" id="btnSubmitNew">写入 loop/items 并入队</button>
+      </div>
+    </div>
+  `);
+}
+
+/* ---------- 事件委托 ---------- */
+document.addEventListener('click', e => {
+  const el = e.target.closest('button, [data-select-item], [data-mapmod], [data-select-tpl], [data-jump-item]');
+  if (!el) return;
+
+  if (el.id === 'btnCompare') { openCompareModal(); return; }
+  if (el.id === 'btnQuickNew') { openQuickNewModal(); return; }
+  if (el.id === 'btnReset') { state = INITIAL_STATE(); toast('↺ 已重置所有演示状态'); render(); return; }
+  if (el.id === 'btnToggleHero') { state.heroDrawerOpen = !state.heroDrawerOpen; render(); return; }
+  if (el.id === 'btnCloseHero') { state.heroDrawerOpen = false; render(); return; }
+  if (el.hasAttribute('data-close-modal')) { closeModal(); return; }
+
+  if (el.id === 'btnSimWall') {
+    const id = 'W2-1225-files-rename-wall';
+    if (!state.items.some(x => x.id === id)) {
+      state.items.unshift({
+        id, title: 'Files 文件夹重命名：是否允许重命名当前预览根路径并自动重定向？',
+        module: 'files', autoMappedBy: 'touch: frontend/app/view/preview/**',
+        type: 'bug', priority: 'P0', severity: 'S1', runState: 'parked', parkReason: 'human-wall',
+        gates: { g1: 'na', g2: 'pass', g3: 'na', g4: 'na', g5: 'na', g6: 'na', g7: 'human' },
+        heroId: 'coder-hero', blockId: 'blk-9f02',
+        touch: ['frontend/app/view/preview/preview-directory-utils.tsx'],
+        trellisTask: 'design/plans/inbox-workbench-and-infra-specs-2026-12-25.md#W2',
+        specs: ['.trellis/spec/snorkeling-docs/frontend/preview-edit-harness.md'],
+        summary: '复现发现当用户重命名当前打开目录本身时，model.refresh() 会请求旧路径报错。',
+        ask: '重命名当前浏览目录后，Preview 块应如何处理？',
+        options: ['推荐：同步 SetMetaCommand 更新 meta.file 为新路径后刷新', '关闭当前预览块并回到父目录'],
+        proveEvidence: '红证已复现：handleRename 尾斜杠不对称 + 旧路径 404',
+        updatedAt: '刚刚',
+        ledger: [{ at: nowTime(), actor: 'hero:coder-hero', action: 'park:human-wall', msg: '遇到产品行为边界，停泊并推入审批牌桌' }]
+      });
+      state.approvals.unshift({
+        id: 'APR-SIM-' + Date.now(), kind: 'human-wall', source: 'loop/LEDGER-2026-12.jsonl',
+        project: 'snorkeling', risk: 'medium', linkedItemId: id, heroId: 'coder-hero',
+        title: '人墙拍板：Files 重命名当前浏览目录后的预览行为',
+        summary: '推荐：同步更新 meta.file 为新路径后刷新，零报错且不中断浏览。',
+        diff: { file: 'loop/LEDGER-2026-12.jsonl', before: 'park:human-wall (W2)', after: 'decide pick=1 by=human:nita' },
+        status: 'pending'
+      });
+      state.selectedItemId = id;
+      state.activeView = 'cockpit';
+      state.selectedPulse = 'human';
+      pushAudit('hero:coder-hero', 'snorkeling-loop', 'park:human-wall', id, '生成新的人墙审批卡，牌桌徽标 +1');
+      toast('⚡ Coder Hero 撞人墙！已同步点亮作战台与审批牌桌');
+      render();
+    } else { toast('该模拟人墙包已在队列中'); }
+    return;
+  }
+
+  if (el.id === 'btnSimProve') {
+    const w1 = state.items.find(x => x.id === 'W1-1225-ssh-knownhosts');
+    if (w1 && w1.runState !== 'green') {
+      w1.gates.g2 = 'pass'; w1.gates.g7 = 'human'; w1.runState = 'green';
+      w1.proveEvidence = 'go test ./pkg/remote/... -run TestKnownHosts 6/6 PASS · 原文件字节零修改 · vet 0';
+      w1.updatedAt = '刚刚';
+      w1.ledger.unshift({ at: nowTime(), actor: 'hero:coder-hero', action: 'green', msg: 'prove 全绿，已转入待 G7 验收' });
+      state.selectedItemId = w1.id;
+      state.activeView = 'cockpit';
+      state.selectedPulse = 'g7';
+      pushAudit('hero:coder-hero', 'snorkeling-loop', 'prove:green', w1.id, '红证转绿 6/6 PASS，等待人类 G7 验收');
+      toast('🧪 W1-1225-ssh-knownhosts 判据全绿！已进入「待我 G7 验收」');
+      render();
+    } else { toast('W1 已处于 G7 待验收态'); }
+    return;
+  }
+
+  if (el.dataset.view) { state.activeView = el.dataset.view; render(); return; }
+  if (el.dataset.pulse) { state.selectedPulse = state.selectedPulse === el.dataset.pulse ? 'all' : el.dataset.pulse; render(); return; }
+  if (el.dataset.mod) { state.selectedModule = el.dataset.mod; if (state.selectedPulse === 'inbox') state.selectedPulse = 'all'; render(); return; }
+  if (el.dataset.sf) { state.statusFilter = el.dataset.sf; state.selectedPulse = 'all'; render(); return; }
+  if (el.dataset.selectItem) { state.selectedItemId = el.dataset.selectItem; render(); return; }
+  if (el.dataset.itab) { state.inspectorTab = el.dataset.itab; render(); return; }
+  if (el.dataset.mapmod) { state.mapSelectedModule = el.dataset.mapmod; render(); return; }
+  if (el.dataset.mapmode) { state.mapMode = el.dataset.mapmode; render(); return; }
+  if (el.dataset.jumpItem) { state.selectedItemId = el.dataset.jumpItem; state.activeView = 'cockpit'; state.selectedPulse = 'all'; state.statusFilter = 'all'; render(); return; }
+  if (el.dataset.filterModCockpit) { state.selectedModule = el.dataset.filterModCockpit; state.activeView = 'cockpit'; state.selectedPulse = 'all'; render(); return; }
+  if (el.dataset.selectTpl) { state.selectedTemplateId = el.dataset.selectTpl; render(); return; }
+  if (el.dataset.openHero) { state.activeHeroId = el.dataset.openHero; state.heroDrawerOpen = true; render(); return; }
+  if (el.dataset.pickHero) { state.activeHeroId = el.dataset.pickHero; render(); return; }
+
+  if (el.dataset.actSignG1) { signG1(el.dataset.actSignG1); return; }
+  if (el.dataset.actSignG3) {
+    const it = state.items.find(x => x.id === el.dataset.actSignG3);
+    if (it) {
+      it.gates.g3 = 'pass'; it.gates.g4 = 'pass'; it.runState = 'queued';
+      it.ledger.unshift({ at: nowTime(), actor: 'human:nita', action: 'gate:g3+g4', msg: '原型与评审签字通过，转入机器就绪队列' });
+      pushAudit('human:nita', 'snorkeling-loop', 'gate:g3+g4', it.id, '签过 G3/G4，放行机器开发');
+      wakeHero(it.heroId, `G3/G4 已签（${it.id}）`, `收到！${it.id} 原型已锁定，我已排队准备写红证与实现。`);
+      toast(`✓ ${it.id} 已过 G3/G4，自动进入机器队列`);
+      render();
+    }
+    return;
+  }
+  if (el.dataset.actDecide) { decideHumanWall(el.dataset.actDecide, Number(el.dataset.pick)); return; }
+  if (el.dataset.actAccept) { acceptG7(el.dataset.actAccept); return; }
+  if (el.dataset.actReject) {
+    const it = state.items.find(x => x.id === el.dataset.actReject);
+    if (it) {
+      it.runState = 'running'; it.gates.g2 = 'auto';
+      it.ledger.unshift({ at: nowTime(), actor: 'human:nita', action: 'reject:g7', msg: 'G7 验收打回，需补边界测试' });
+      wakeHero(it.heroId, `G7 打回（${it.id}）`, `收到打回意见，我会补充边界单测并重跑 prove。`);
+      toast(`已打回 ${it.id} 并通知 ${it.heroId}`);
+      render();
+    }
+    return;
+  }
+  if (el.dataset.deckAct) { handleDeckAction(el.dataset.id, el.dataset.deckAct); return; }
+  if (el.dataset.dispatchTpl) { dispatchTemplate(el.dataset.dispatchTpl, el.dataset.item); return; }
+  if (el.dataset.previewTpl) { state.selectedTemplateId = el.dataset.previewTpl; state.templateContextItemId = el.dataset.item; state.activeView = 'commontext'; render(); return; }
+  if (el.dataset.approveTpl) {
+    const t = state.templates.find(x => x.id === el.dataset.approveTpl);
+    if (t) {
+      t.pendingReview = false;
+      state.approvals.forEach(a => { if (a.linkedTemplateId === t.id) a.status = 'done'; });
+      pushAudit('human:nita', 'commontext-db', 'approve_text', t.id, '批准 Agent 模板卡转正');
+      toast('✓ 模板卡已批准转正并开启同步');
+      render();
+    }
+    return;
+  }
+
+  // INBOX 三选一分诊
+  if (el.dataset.triagePkg) {
+    const row = state.inboxItems.find(x => x.id === el.dataset.triagePkg);
+    if (row) {
+      row.status = 'done';
+      const nid = 'N-1225-' + row.id.toLowerCase();
+      state.items.unshift({
+        id: nid, title: row.text, module: row.suggestedModule, autoMappedBy: 'INBOX triage 自动归属',
+        type: 'feature', priority: 'P1', severity: null, runState: 'idle', parkReason: null,
+        gates: { g1: 'human', g2: 'auto', g3: 'na', g4: 'na', g5: 'auto', g6: 'na', g7: 'na' },
+        heroId: 'steward', blockId: null, touch: ['pkg/' + row.suggestedModule + '/**'],
+        trellisTask: '待生成 .trellis/tasks/' + nid, specs: ['.trellis/spec/snorkeling-docs/backend/index.md'],
+        summary: '从 loop/INBOX.md 分诊转包，待签 G1 需求确认。', proveEvidence: '待 G1 后进机器通道',
+        updatedAt: '刚刚', ledger: [{ at: nowTime(), actor: 'human:nita', action: 'triage:to-package', msg: `由 ${row.id} 转化入队` }]
+      });
+      state.selectedItemId = nid; state.selectedPulse = 'all';
+      pushAudit('human:nita', 'snorkeling-inbox', 'triage:to-package', row.id, `原地勾掉 INBOX 并建包 ${nid}`);
+      toast(`✓ ${row.id} 已转为工作项 ${nid}，INBOX.md 已原地回写`);
+      render();
+    }
+    return;
+  }
+  if (el.dataset.triageHero) {
+    const row = state.inboxItems.find(x => x.id === el.dataset.triageHero);
+    if (row) {
+      row.status = 'done';
+      wakeHero('steward', `INBOX 分诊交办：${row.text}`, `收到！我已读取 ${row.id}，先帮你调研现状并产出 prd.md 草案，准备好后会推送 G1 签字卡到审批牌桌。`);
+      state.heroDrawerOpen = true; state.activeHeroId = 'steward';
+      pushAudit('human:nita', 'snorkeling-inbox', 'dispatch_hero', row.id, '行内标 [~] 并唤醒 Steward');
+      toast(`🦸 已将 ${row.id} 交给 Steward 出方案`);
+      render();
+    }
+    return;
+  }
+  if (el.dataset.triageDrop) {
+    const row = state.inboxItems.find(x => x.id === el.dataset.triageDrop);
+    if (row) {
+      row.status = 'dropped';
+      pushAudit('human:nita', 'snorkeling-inbox', 'triage:drop', row.id, '原地归档丢弃');
+      toast(`已归档丢弃 ${row.id}`);
+      render();
+    }
+    return;
+  }
+
+  if (el.id === 'btnHeroSend') {
+    const ta = document.getElementById('heroInput');
+    const txt = (ta && ta.value || '').trim();
+    if (!txt) return;
+    const h = state.heroes.find(x => x.id === state.activeHeroId) || state.heroes[0];
+    h.messages.push({ role: 'user', text: txt });
+    h.messages.push({ role: 'bot', text: `收到指令！我会同步检索当前工作项的 .trellis spec 与 loop 门状态后给出结构化提案（绝不绕过人类门禁）。` });
+    render();
+    return;
+  }
+  if (el.id === 'btnPromoteTui') {
+    const h = state.heroes.find(x => x.id === state.activeHeroId) || state.heroes[0];
+    toast(`↗ 调用 AgentResumeCommand 续接 ${h.name} 的 TUI 会话块（严格禁静默新建）`);
+    return;
+  }
+  if (el.id === 'btnSubmitNew') {
+    const title = (document.getElementById('qnTitle').value || '').trim();
+    if (!title) { toast('请填写标题'); return; }
+    const type = document.getElementById('qnType').value;
+    const priority = document.getElementById('qnPri').value;
+    const mod = document.getElementById('qnMod').value;
+    const touch = (document.getElementById('qnTouch').value || '').trim() || `pkg/${mod}/**`;
+    const id = 'N-1225-' + Math.floor(100 + Math.random() * 899);
+    const needG1 = ['feature', 'redesign', 'arch'].includes(type);
+    state.items.unshift({
+      id, title, module: mod, autoMappedBy: 'touch: ' + touch,
+      type, priority, severity: type === 'bug' ? 'S2' : null,
+      runState: needG1 ? 'idle' : 'queued', parkReason: null,
+      gates: {
+        g1: needG1 ? 'human' : 'na', g2: 'auto',
+        g3: type === 'redesign' ? 'human' : 'na', g4: type === 'redesign' ? 'human' : 'na',
+        g5: needG1 ? 'auto' : 'na', g6: type === 'arch' ? 'human' : 'na', g7: 'na'
+      },
+      heroId: 'coder-hero', blockId: null, touch: [touch],
+      trellisTask: `.trellis/tasks/${id}/`, specs: ['.trellis/spec/snorkeling-docs/frontend/quality-guidelines.md'],
+      summary: '通过 ADE 控制面快速建包，已按 touch 白名单自动归属子系统。',
+      proveEvidence: '等待进入机器通道', updatedAt: '刚刚',
+      ledger: [{ at: nowTime(), actor: 'human:nita', action: 'create', msg: `经引擎原子写入 loop/items/${id}.md` }]
+    });
+    state.selectedItemId = id; state.activeView = 'cockpit'; state.selectedPulse = 'all';
+    pushAudit('human:nita', 'snorkeling-loop', 'queue:add', id, `新建工作项并自动归属至 ${mod}`);
+    closeModal();
+    toast(`✓ 已写入 loop/items/${id}.md 并自动归属到 ${mod}`);
+    render();
+    return;
+  }
+});
+
+document.addEventListener('input', e => {
+  if (e.target && e.target.id === 'searchInput') {
+    state.search = e.target.value;
+    const pos = e.target.selectionStart;
+    render();
+    const next = document.getElementById('searchInput');
+    if (next) { next.focus(); next.setSelectionRange(pos, pos); }
+  }
+});
+document.addEventListener('change', e => {
+  if (e.target && e.target.id === 'tplCtxSelect') {
+    state.templateContextItemId = e.target.value;
+    render();
+  }
+});
+document.getElementById('modalMask').addEventListener('click', e => {
+  if (e.target.id === 'modalMask') closeModal();
+});
+window.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    if (document.getElementById('modalMask').classList.contains('open')) { closeModal(); return; }
+    if (state.heroDrawerOpen) { state.heroDrawerOpen = false; render(); return; }
+  }
+  if (state.activeView === 'deck' && !/INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || '')) {
+    const top = pendingApprovals()[0];
+    if (!top) return;
+    if (e.key === 'ArrowRight') { e.preventDefault(); handleDeckAction(top.id, 'approve'); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); handleDeckAction(top.id, 'reject'); }
+  }
+});
+
+render();
+</script>
+</body>
+</html>

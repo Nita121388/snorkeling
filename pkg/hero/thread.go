@@ -239,3 +239,67 @@ func (s *ThreadStore) Clear(heroID string) error {
 	}
 	return err
 }
+
+// ResetDistillSummary renders the pre-reset snapshot of a bot thread as a
+// CommonText summary card (Pack P6b 档3: Bot 重置记忆自动蒸馏). It is a pure
+// function over the thread; the caller persists it through the pending-review
+// gate so an auto-distilled card is never a formal card until a human approves
+// it. ok=false means the thread carries nothing worth distilling.
+func ResetDistillSummary(heroID string, t BotThread) (title, text string, ok bool) {
+	if len(t.Turns) == 0 {
+		return "", "", false
+	}
+	first, last := t.Turns[0], t.Turns[len(t.Turns)-1]
+	title = fmt.Sprintf("Hero %s 对话重置蒸馏（%d 轮）", heroID, len(t.Turns))
+	var b strings.Builder
+	fmt.Fprintf(&b, "Hero `%s` 的 Bot 会话被重置；重置前对话自动蒸馏如下。\n\n", heroID)
+	fmt.Fprintf(&b, "- 轮次：%d（用户 %d / 助手 %d）\n", len(t.Turns), countRole(t.Turns, "user"), countRole(t.Turns, "assistant"))
+	if first.SessionID != "" || last.SessionID != "" {
+		fmt.Fprintf(&b, "- 会话：%s → %s\n", first.SessionID, last.SessionID)
+	}
+	if t.Provider != "" || t.Model != "" {
+		fmt.Fprintf(&b, "- 模型：%s / %s\n", t.Provider, t.Model)
+	}
+	if firstUser := firstRoleText(t.Turns, "user"); firstUser != "" {
+		fmt.Fprintf(&b, "\n## 首条用户消息\n\n%s\n", firstUser)
+	}
+	if lastAssistant := lastRoleText(t.Turns, "assistant"); lastAssistant != "" {
+		fmt.Fprintf(&b, "\n## 末条助手回复（结论快照）\n\n%s\n", lastAssistant)
+	}
+	return title, b.String(), true
+}
+
+func countRole(turns []BotThreadTurn, role string) int {
+	count := 0
+	for _, turn := range turns {
+		if turn.Role == role {
+			count++
+		}
+	}
+	return count
+}
+
+func firstRoleText(turns []BotThreadTurn, role string) string {
+	for _, turn := range turns {
+		if turn.Role == role {
+			return clipRunes(turn.Text, 500)
+		}
+	}
+	return ""
+}
+
+func lastRoleText(turns []BotThreadTurn, role string) string {
+	for i := len(turns) - 1; i >= 0; i-- {
+		if turns[i].Role == role {
+			return clipRunes(turns[i].Text, 1500)
+		}
+	}
+	return ""
+}
+
+func clipRunes(s string, max int) string {
+	if len(s) <= max {
+		return s
+	}
+	return s[:max] + "…(截断)"
+}

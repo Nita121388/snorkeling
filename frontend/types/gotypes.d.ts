@@ -1766,6 +1766,13 @@ declare global {
         secretbindingscomplete: boolean;
     };
 
+    // agentrun.ChainBudgetInfo
+    type ChainBudgetInfo = {
+        current: number;
+        max: number;
+        remaining: number;
+    };
+
     // chat.ChatUsage
     type ChatUsage = {
         it?: number;
@@ -3341,6 +3348,18 @@ declare global {
         activeBlockId?: string;
     };
 
+    // wshrpc.HubLayoutViewSpec
+    type HubLayoutViewSpec = {
+        id: string;
+        title: string;
+        icon?: string;
+        layout: string;
+        project?: string;
+        filter?: {[key: string]: string};
+        order?: number;
+        pinned?: boolean;
+    };
+
     // wshrpc.HubListRequest
     type HubListRequest = {
         sourceId?: string;
@@ -3455,16 +3474,41 @@ declare global {
         pinned?: boolean;
     };
 
+    // wshrpc.HubViewListRequest
+    type HubViewListRequest = {
+        status?: string;
+    };
+
+    // wshrpc.HubViewReviewRequest
+    type HubViewReviewRequest = {
+        viewId: string;
+        approve: boolean;
+    };
+
     // wshrpc.HubViewSpec
     type HubViewSpec = {
         id: string;
         title: string;
-        icon?: string;
-        layout: string;
-        project?: string;
-        filter?: {[key: string]: string};
-        order?: number;
-        pinned?: boolean;
+        summary?: string;
+        columns: string[];
+        rows: string[][];
+        sourceAgent?: string;
+        tags?: string[];
+        status: string;
+        rev: number;
+        createdAt: string;
+        updatedAt: string;
+    };
+
+    // wshrpc.HubViewSubmitRequest
+    type HubViewSubmitRequest = {
+        id: string;
+        title: string;
+        summary?: string;
+        columns: string[];
+        rows: string[][];
+        sourceAgent?: string;
+        tags?: string[];
     };
 
     // wshrpc.HubWritebackDiff
@@ -3751,6 +3795,18 @@ declare global {
         provider?: string;
         default?: boolean;
         source: string;
+    };
+
+    // wshrpc.MorningBriefInstallRequest
+    type MorningBriefInstallRequest = object;
+
+    // wshrpc.MorningBriefInstallResult
+    type MorningBriefInstallResult = {
+        heroId: string;
+        heroDir: string;
+        taskId: string;
+        scheduleTime: string;
+        previewMarkdown: string;
     };
 
     // waveobj.ORef
@@ -4194,6 +4250,7 @@ declare global {
         stderrTail?: string;
         logPath?: string;
         usage?: ChatUsage;
+        chainBudget?: ChainBudgetInfo;
         createdAt: number;
         updatedAt: number;
         startedAt?: number;
@@ -4546,6 +4603,38 @@ declare global {
         identifier: string;
         blockid?: string;
         includeidle?: boolean;
+    };
+
+    // wshrpc.SessionIndexStatsRequest
+    type SessionIndexStatsRequest = object;
+
+    // wshrpc.SessionIndexStatsResult
+    type SessionIndexStatsResult = {
+        version: number;
+        path: string;
+        filebytes: number;
+        walbytes: number;
+        pagebytes: number;
+        pagecount: number;
+        freelistpages: number;
+        freelistbytes: number;
+    };
+
+    // wshrpc.SessionIndexVacuumRequest
+    type SessionIndexVacuumRequest = {
+        confirm: boolean;
+    };
+
+    // wshrpc.SessionIndexVacuumResult
+    type SessionIndexVacuumResult = {
+        version: number;
+        path: string;
+        beforefilebytes: number;
+        afterfilebytes: number;
+        beforefreelistbytes: number;
+        afterfreelistbytes: number;
+        reclaimedbytes: number;
+        elapsedms: number;
     };
 
     // wshrpc.SessionInfoRequest

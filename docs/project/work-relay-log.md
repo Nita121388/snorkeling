@@ -907,3 +907,32 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **诚实边界**：同步函数读快照（hook 级接线需补签消费方文件）；单飞失败缓存进程生命周期；外部同 id 覆盖内置留 P6；并发会话在改 tab/wave 文件未触碰。
 - **commit**：`9307de334` 已推 `origin/main`。
 - **下轮线索**：① Pack P6 高阶融合（AskUser→CommonText 牌桌 / 晨报 Hero / hub:views / 文件打开统一 / Block 并组 / FTS5+VACUUM）；② hook 级接线；③ CLI wsh plugin；④ echo-acp G7 真机验收留 nita。
+
+## 第 74 轮 · 2026-12-26（凌晨）
+
+- **选中项**：Pack P6a（`design/plans/agent-plugins-hooks-multichat-2026-12-21.md` §5 P6 第 1 项）——AskUser 权限请求双向同步至 CommonText 审批牌桌。执行模式：async worker（首派起步即撞 ECONNRESET，复活后顺利完成）→ 主链路复核 → 提交推送。
+- **类型**：后端接线（机器判据）+ 轻前端卡面 → 直接修。
+- **改动文件**：新建 `pkg/hub/adapter_askuser.go`(361)+test(278)、`chatsse_askuser_test.go`(304)、`hub-askuser.dom.test.tsx`(249)；修改 `pkg/hub/types.go`、`pkg/aisessions/chat/events.go`、`pkg/agentplugin/acp_sidecar_test.go`、`chatsse.go`(+148)、`wshserver/hub.go`(+3 补签)、`hub-model.ts`/`hub-deck.tsx`/`hub-views.tsx`、i18n commontext en/zh +3 键。
+- **验证数字（主链路亲测）**：go test hub 0.593s / agentplugin 4.328s / aisessionsservice 24.234s / chat 39.256s 全绿；vet 0；vitest hub-askuser 5/5；i18n 0/0；go build ./pkg/... 0；detect-changes 25 files/39 symbols/low。新增 Go 10 + 前端 5 用例。
+- **诚实边界**：GUI AskUser 卡片渲染面不存在（只做牌桌侧）；headless 断连订阅归 headless-foundation；TTL 固定 30min。
+- **commit**：`8a2557fba` 已推 `origin/main`。
+- **下轮线索**：① P6 剩余：晨报 Hero + hub:views；② 文件打开统一（INBOX L50）/Block 原地并组（L52）/FTS5 trigram+VACUUM；③ 并发会话落了 loop N69/N70/N71 三包台账（非本链路）；④ echo-acp / 牌桌真机验收留 nita。
+
+## 第 75 轮 · 2026-12-26（早）
+
+- **选中项**：Pack P6b（`design/plans/agent-plugins-hooks-multichat-2026-12-21.md` §5 P6 第 2+3 项）——hub:views 先审后挂数据视图 + 06:50 晨报 Hero 模板 + Bot 重置记忆蒸馏。执行模式：async worker（一切顺利）→ 主链路复核 → 提交推送。
+- **改动文件**：新建 `pkg/hub/views.go`(455)+test(359)、`pkg/hero/morningbrief.go`+test、`wshserver/{hub_views,morningbrief}_test.go`、`hub-views-render.dom.test.tsx`(243)；修改 `pkg/hub/types.go`、`pkg/hero/thread{,_test}.go`（ResetDistillSummary）、`wshrpctypes.go`(+65)、`wshserver/{hub,herobot}{,_test}.go`、`wshcmd-hub{,_test}.go`+`wshcmd-hero.go`、`agentscope/scope{,_test}.go`（补签：agent 面 RPC 强制注册点）、前端 `hub-model.ts`/`hub-views.tsx`、i18n +9 键、机械重出 3 文件。
+- **验证数字（主链路亲测）**：go test hub 0.665s / hero 6.945s / wshserver 21.511s / agentscope 0.263s / cmd 6.253s 全绿 + vet 0；vitest hub 面 3 文件 13 用例（worker 全量 21 文件/249 用例）；i18n 0/0；pkg+wshremote build 0；detect-changes 30 files/47 symbols/low。新增 Go 22 测试 + 前端 5 用例。
+- **诚实边界**：06:50 实跑留白天 scheduledtask run 补测；跨仓聚合留扩展；hub:views JSON 存储。
+- **commit**：`59409e9fe` 已推 `origin/main`。
+- **下轮线索**：① P6 收口杂项（文件打开统一/Block 并组/FTS5+VACUUM）；② `wsh scheduledtask run hero-morning-brief-pulse` 白天实测；③ hub:views 真机验收留 nita（G7）。
+
+## 第 76 轮 · 2026-12-26（晨）
+
+- **选中项**：Pack P6c（计划书 §5 P6 工程体验收口项）——FTS5 trigram 预筛选 + 设置页一键 VACUUM。执行模式：async worker（一次网关连接超时，复活后完成）→ 主链路复核 → 提交推送。
+- **改动文件**：新建 `pkg/aisessions/fts5_index.go`(373)、`p6c_fts5_test.go`(637)、`wshserver/session_index_commands_test.go`(136)；修改 `sqlite_index.go`、`wshrpctypes.go`、`wshserver/session_commands.go`、`agentscope/scope{,_test}.go`、`datadirsettings{,.test.tsx}`、i18n、机械重出 3 文件。
+- **验证数字（主链路亲测）**：`go test ./pkg/aisessions/` 默认 ok **44.295s** / `-tags sqlite_fts5` ok **54.050s**；vet 0；vitest waveconfig 13 文件/111；真实 3.7GB 库零触碰对拍；20 形态 parity + 2000 轮模糊零假阴；VACUUM 实测 -44%；detect-changes 27 files/90 symbols/low。
+- **关键决策点（留 nita）**：mattn/go-sqlite3 默认构建无 FTS5——生产降级旧全扫（零回归），启用需 build tag 或换 modernc 驱动。
+- **commit**：`e672abe4c` 已推 `origin/main`。
+- **里程碑**：**计划书六包 P1–P6 全部落地**（本轮次链累计第 69–76 轮共 8 轮：P2/P3/P4/P5/P5前端/P6a/P6b/P6c）。
+- **下轮线索**：① FTS5 build tag 决策；② 发版 0.0.160 拍板；③ G7 真机验收清单（见值勤汇报）；④ P6 两 INBOX 项属 task-dispatcher。

@@ -9,6 +9,7 @@
 
 // @vitest-environment jsdom
 
+import { RpcApi } from "@/app/store/wshclientapi";
 import { i18n, initI18n } from "@/i18n/config";
 import { Provider, atom, createStore } from "jotai";
 import { act } from "react";
@@ -16,6 +17,30 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { HeroView, type HeroViewModel } from "./hero";
 import { HeroCreateCommand, deriveRosterRows } from "./hero-model";
+
+// HeroDetail's resume path needs a live TabRpcClient + a bot session. Stub the
+// bot chat panel to report a live session immediately and force TabRpcClient
+// non-null so AgentResumeCommand is reachable from jsdom.
+vi.mock("@/app/store/wshrpcutil", async (importOriginal) => {
+    const actual = await importOriginal<Record<string, unknown>>();
+    return { ...actual, TabRpcClient: {} };
+});
+
+vi.mock("@/app/view/hero/hero-bot-chat", async () => {
+    const React = await import("react");
+    return {
+        HeroBotChatPanel: ({
+            onSessionChange,
+        }: {
+            onSessionChange?: (info: { sessionId: string; source: string } | null) => void;
+        }) => {
+            React.useEffect(() => {
+                onSessionChange?.({ sessionId: "sess-live-1", source: "pi" });
+            }, [onSessionChange]);
+            return React.createElement("div", { "data-testid": "fake-bot-chat" });
+        },
+    };
+});
 
 function makeEntry(overrides: Partial<HeroOverviewEntry> = {}): HeroOverviewEntry {
     return {
@@ -64,7 +89,18 @@ beforeEach(() => {
 afterEach(() => {
     act(() => root.unmount());
     container.remove();
+    vi.restoreAllMocks();
 });
+
+async function flush() {
+    for (let i = 0; i < 6; i++) {
+        await Promise.resolve();
+    }
+    await new Promise((r) => setTimeout(r, 0));
+    for (let i = 0; i < 6; i++) {
+        await Promise.resolve();
+    }
+}
 
 function makeModel(overview: AISessionsHeroOverviewResponse) {
     const store = createStore();
@@ -144,6 +180,36 @@ describe("HeroView", () => {
         expect(container.textContent).toContain(i18n.t("hero:detail.confirm"));
     });
 
+    it("renders the charter body as real markdown elements (h1/ul) in the detail pane", () => {
+        const { model, store } = makeModel({
+            root: "/home/me/.snorkeling/heroes",
+            heroes: [makeEntry()],
+        });
+        render(model, store);
+        const md = container.querySelector('[data-testid="hero-charter-markdown"]');
+        expect(md).not.toBeNull();
+        expect(md!.querySelector("h1")).not.toBeNull();
+        expect(md!.querySelector("h1")!.textContent).toContain("职责书");
+        expect(md!.querySelector("ul")).not.toBeNull();
+        expect(md!.querySelector("li")!.textContent).toContain("管备份");
+    });
+
+    it("strips leading YAML frontmatter from the charter before rendering", () => {
+        const { model, store } = makeModel({
+            root: "/home/me/.snorkeling/heroes",
+            heroes: [
+                makeEntry({
+                    charter: "---\nid: charter-meta\n---\n# 守则\n\n- 第一条\n",
+                }),
+            ],
+        });
+        render(model, store);
+        const md = container.querySelector('[data-testid="hero-charter-markdown"]');
+        expect(md).not.toBeNull();
+        expect(md!.querySelector("h1")!.textContent).toContain("守则");
+        expect(md!.textContent).not.toContain("charter-meta");
+    });
+
     it("switches the detail pane when another row is selected", () => {
         const { model, store } = makeModel({
             root: "/home/me/.snorkeling/heroes",
@@ -173,5 +239,51 @@ describe("HeroView", () => {
         });
         expect(container.textContent).toContain("night-watch");
         expect(container.textContent).toContain(i18n.t("hero:detail.noPendingProposals"));
+    });
+
+    it("surfaces a resume-to-TUI failure with explicit retry / new-TUI choices instead of auto-launching", async () => {
+        const { model, store } = makeModel({
+            root: "/home/me/.snorkeling/heroes",
+            heroes: [makeEntry()],
+        });
+        const resumeMock = vi.spyOn(RpcApi, "AgentResumeCommand").mockRejectedValue(new Error("resume pipe broke"));
+        render(model, store);
+
+        // The fake bot panel reported a live session, so the resume button renders.
+        const resumeBtn = Array.from(container.querySelectorAll("button")).find((button) =>
+            (button.textContent ?? "").includes("🖥")
+        ) as HTMLButtonElement;
+        expect(resumeBtn).toBeTruthy();
+        expect(resumeBtn.disabled).toBe(false);
+        expect(model.launch).not.toHaveBeenCalled();
+
+        await act(async () => {
+            resumeBtn.click();
+            await flush();
+        });
+
+        // Failure shows the error bar; it must NOT silently fall back to a fresh launch.
+        const errorBar = container.querySelector('[data-testid="hero-detail-resume-error"]');
+        expect(errorBar).not.toBeNull();
+        expect(errorBar!.textContent).toContain("resume pipe broke");
+        expect(model.launch).not.toHaveBeenCalled();
+
+        // Retry re-attempts the resume (and fails again) without launching.
+        const retryBtn = container.querySelector('[data-testid="hero-detail-resume-retry"]') as HTMLButtonElement;
+        await act(async () => {
+            retryBtn.click();
+            await flush();
+        });
+        expect(resumeMock).toHaveBeenCalledTimes(2);
+        expect(model.launch).not.toHaveBeenCalled();
+
+        // Only the explicit "Launch new TUI" button launches.
+        const newTuiBtn = container.querySelector('[data-testid="hero-detail-resume-launch-new"]') as HTMLButtonElement;
+        await act(async () => {
+            newTuiBtn.click();
+            await flush();
+        });
+        expect(model.launch).toHaveBeenCalledTimes(1);
+        expect(resumeMock).toHaveBeenCalledTimes(2);
     });
 });

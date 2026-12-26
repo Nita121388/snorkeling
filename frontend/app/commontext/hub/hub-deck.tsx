@@ -9,7 +9,7 @@ import { i18n } from "@/i18n/config";
 import clsx from "clsx";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
-import { primaryApproveActionKey, rejectActionKey } from "./hub-model";
+import { askUserSessionFromTags, hubTypeBadgeLabel, primaryApproveActionKey, rejectActionKey } from "./hub-model";
 
 export type HubDeckProps = {
     cards: HubRecord[];
@@ -261,9 +261,7 @@ export function HubDeck({
                                                         {card.project || card.sourceId}
                                                     </span>
                                                     <span className="rounded bg-accentbg px-1.5 py-0.5 text-accent">
-                                                        {card.type === "schema_mount"
-                                                            ? i18n.t("commontext:hub.badgeSchemaMount")
-                                                            : card.type}
+                                                        {hubTypeBadgeLabel(card.type)}
                                                     </span>
                                                     {card.risk === "high" && (
                                                         <span className="rounded bg-error/15 px-1.5 py-0.5 font-medium text-error">
@@ -283,6 +281,23 @@ export function HubDeck({
                                                 <div className="mt-2.5 line-clamp-2 text-[14px] font-semibold text-primary">
                                                     {card.title}
                                                 </div>
+                                                {card.type === "ask_user" && (
+                                                    <div
+                                                        className="mt-1.5 flex flex-wrap items-center gap-1.5"
+                                                        data-testid="hub-deck-askuser-meta"
+                                                    >
+                                                        <span className="rounded border border-border/70 bg-surface px-1.5 py-0.5 font-mono text-[10px] text-secondary">
+                                                            🤖 {i18n.t("commontext:hub.askUserAgent", { agent: card.project || card.sourceId })}
+                                                        </span>
+                                                        {askUserSessionFromTags(card) !== "" && (
+                                                            <span className="rounded border border-border/70 bg-surface px-1.5 py-0.5 font-mono text-[10px] text-secondary">
+                                                                {i18n.t("commontext:hub.askUserSession", {
+                                                                    session: askUserSessionFromTags(card),
+                                                                })}
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                )}
                                                 {(card.summary || card.body) && (
                                                     <div className="mt-1.5 line-clamp-3 text-[11px] leading-relaxed text-secondary">
                                                         {card.body || card.summary}

@@ -1,0 +1,17 @@
+{
+  "g2": {
+    "redProof": "loop/red/N71-1226-hr1-headless-runs-hub.txt",
+    "at": "2026-12-25T16:44:26Z"
+  },
+  "g5": {
+    "ok": true,
+    "executedAt": "2026-12-25T16:44:27Z",
+    "by": "antigravity"
+  },
+  "g1": {
+    "at": "2026-12-25T16:44:26Z",
+    "by": "nita",
+    "verdict": "confirmed",
+    "prdHash": "7af1730a1711"
+  }
+}

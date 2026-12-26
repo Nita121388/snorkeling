@@ -5,6 +5,7 @@ import { globalStore } from "@/app/store/jotaiStore";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
     clearOptimisticActiveTab,
+    isOptimisticSwitchingTab,
     optimisticActiveTabClearTimeoutMs,
     optimisticActiveTabIdAtom,
     resolveHighlightTabId,
@@ -48,5 +49,12 @@ describe("optimistic active tab highlight", () => {
     it("resolves highlight as optimistic value first, static tab id otherwise", () => {
         expect(resolveHighlightTabId("t1", "t0")).toBe("t1");
         expect(resolveHighlightTabId(null, "t0")).toBe("t0");
+    });
+
+    it("marks only a different optimistically selected tab as switching", () => {
+        expect(isOptimisticSwitchingTab("t2", "t1", "t2")).toBe(true);
+        expect(isOptimisticSwitchingTab("t2", "t1", "t1")).toBe(false);
+        expect(isOptimisticSwitchingTab("t1", "t1", "t1")).toBe(false);
+        expect(isOptimisticSwitchingTab(null, "t1", "t2")).toBe(false);
     });
 });

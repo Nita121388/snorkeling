@@ -25,6 +25,7 @@ var (
 	agentRunCwd        string
 	agentRunSession    string
 	agentRunPrompt     string
+	agentRunTitle      string
 	agentRunStdin      bool
 	agentRunPromptFile string
 	agentRunTimeout    time.Duration
@@ -142,6 +143,7 @@ func init() {
 	agentRunStartCmd.Flags().StringVar(&agentRunCwd, "cwd", "", "working directory for the run")
 	agentRunStartCmd.Flags().StringVar(&agentRunSession, "session", "", "existing agent session id to resume")
 	agentRunStartCmd.Flags().StringVar(&agentRunPrompt, "prompt", "", "first message text")
+	agentRunStartCmd.Flags().StringVar(&agentRunTitle, "title", "", "explicit run title (default: first prompt line, bounded to 48 runes)")
 	agentRunStartCmd.Flags().BoolVar(&agentRunStdin, "stdin", false, "read the first message from stdin")
 	agentRunStartCmd.Flags().StringVar(&agentRunPromptFile, "prompt-file", "", "read the first message from a UTF-8 file, or '-' for stdin (recommended on Windows, where argv can corrupt non-ASCII text)")
 	agentRunStartCmd.Flags().DurationVar(&agentRunTimeout, "timeout", 0, "per-turn timeout (e.g. 30m, 90s); 0 = default 30m")
@@ -193,7 +195,7 @@ func buildAgentRunStartRequest() (wshrpc.AgentRunStartRequest, error) {
 		Model:     strings.TrimSpace(agentRunModel),
 		Cwd:       strings.TrimSpace(agentRunCwd),
 		SessionId: strings.TrimSpace(agentRunSession),
-		Title:     strings.TrimSpace(agentRunPromptTitle()),
+		Title:     strings.TrimSpace(agentRunStartTitle()),
 		Wait:      agentRunWait,
 	}
 	if agentRunTimeout > 0 {
@@ -209,15 +211,24 @@ func buildAgentRunStartRequest() (wshrpc.AgentRunStartRequest, error) {
 	return req, nil
 }
 
+// agentRunStartTitle resolves the run title: an explicit --title wins; when
+// empty, the server derives it from the first prompt line.
+func agentRunStartTitle() string {
+	if t := strings.TrimSpace(agentRunTitle); t != "" {
+		return t
+	}
+	return agentRunPromptTitle()
+}
+
 // agentRunPromptTitle derives the run title from the prompt's first line
-// (bounded) unless an explicit title flag exists (none today: title follows
-// the first prompt line server-side when empty).
+// (rune-safe, bounded to 48 runes) unless an explicit --title was given.
 func agentRunPromptTitle() string {
 	for _, line := range strings.Split(agentRunPrompt, "\n") {
 		trimmed := strings.TrimSpace(line)
 		if trimmed != "" {
-			if len(trimmed) > 60 {
-				trimmed = trimmed[:60]
+			runes := []rune(trimmed)
+			if len(runes) > 48 {
+				trimmed = string(runes[:48]) + "…"
 			}
 			return trimmed
 		}

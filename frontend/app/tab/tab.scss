@@ -57,6 +57,34 @@
         }
     }
 
+    // 冷切乐观过渡态：点击目标 Tab 第 0ms 起底部出现 2px 极轻扫光条，
+    // 确认点击已响应；视图切上屏后自动消失，零常驻开销。
+    &.is-switching {
+        .tab-inner {
+            overflow: hidden;
+
+            &::after {
+                content: "";
+                position: absolute;
+                left: 6px;
+                right: 6px;
+                bottom: 0;
+                height: 2px;
+                border-radius: 1px;
+                background: linear-gradient(
+                    90deg,
+                    transparent 0%,
+                    rgb(from var(--accent-color) r g b / 0.85) 50%,
+                    transparent 100%
+                );
+                transform: translateX(-100%);
+                animation: tab-switching-sweep 0.9s ease-in-out infinite;
+                will-change: transform;
+                pointer-events: none;
+            }
+        }
+    }
+
     &.unopened-this-launch {
         .name,
         .tab-badges {
@@ -540,5 +568,22 @@ body.nohover .tab.active .close {
     &:focus-visible {
         outline: none;
         box-shadow: inset 0 0 0 1px var(--accent-color);
+    }
+}
+
+@keyframes tab-switching-sweep {
+    0% {
+        transform: translateX(-100%);
+    }
+    100% {
+        transform: translateX(100%);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .tab.is-switching .tab-inner::after {
+        animation: none;
+        transform: translateX(0);
+        opacity: 0.65;
     }
 }

@@ -915,9 +915,27 @@ func HubSourcesCommand(w *wshutil.WshRpc, opts *wshrpc.RpcOpts) ([]wshrpc.HubSou
 	return resp, err
 }
 
+// command "hubviewlist", wshserver.HubViewListCommand
+func HubViewListCommand(w *wshutil.WshRpc, data wshrpc.HubViewListRequest, opts *wshrpc.RpcOpts) ([]wshrpc.HubViewSpec, error) {
+	resp, err := sendRpcRequestCallHelper[[]wshrpc.HubViewSpec](w, "hubviewlist", data, opts)
+	return resp, err
+}
+
+// command "hubviewreview", wshserver.HubViewReviewCommand
+func HubViewReviewCommand(w *wshutil.WshRpc, data wshrpc.HubViewReviewRequest, opts *wshrpc.RpcOpts) (*wshrpc.HubViewSpec, error) {
+	resp, err := sendRpcRequestCallHelper[*wshrpc.HubViewSpec](w, "hubviewreview", data, opts)
+	return resp, err
+}
+
 // command "hubviews", wshserver.HubViewsCommand
-func HubViewsCommand(w *wshutil.WshRpc, opts *wshrpc.RpcOpts) ([]wshrpc.HubViewSpec, error) {
-	resp, err := sendRpcRequestCallHelper[[]wshrpc.HubViewSpec](w, "hubviews", nil, opts)
+func HubViewsCommand(w *wshutil.WshRpc, opts *wshrpc.RpcOpts) ([]wshrpc.HubLayoutViewSpec, error) {
+	resp, err := sendRpcRequestCallHelper[[]wshrpc.HubLayoutViewSpec](w, "hubviews", nil, opts)
+	return resp, err
+}
+
+// command "hubviewsubmit", wshserver.HubViewSubmitCommand
+func HubViewSubmitCommand(w *wshutil.WshRpc, data wshrpc.HubViewSubmitRequest, opts *wshrpc.RpcOpts) (*wshrpc.HubViewSpec, error) {
+	resp, err := sendRpcRequestCallHelper[*wshrpc.HubViewSpec](w, "hubviewsubmit", data, opts)
 	return resp, err
 }
 
@@ -1045,6 +1063,12 @@ func MakeDraftFromLocalCommand(w *wshutil.WshRpc, data wshrpc.CommandMakeDraftFr
 func MessageCommand(w *wshutil.WshRpc, data wshrpc.CommandMessageData, opts *wshrpc.RpcOpts) error {
 	_, err := sendRpcRequestCallHelper[any](w, "message", data, opts)
 	return err
+}
+
+// command "morningbriefinstall", wshserver.MorningBriefInstallCommand
+func MorningBriefInstallCommand(w *wshutil.WshRpc, data wshrpc.MorningBriefInstallRequest, opts *wshrpc.RpcOpts) (*wshrpc.MorningBriefInstallResult, error) {
+	resp, err := sendRpcRequestCallHelper[*wshrpc.MorningBriefInstallResult](w, "morningbriefinstall", data, opts)
+	return resp, err
 }
 
 // command "networkonline", wshserver.NetworkOnlineCommand
@@ -1460,6 +1484,18 @@ func SessionEmojiSetCommand(w *wshutil.WshRpc, data wshrpc.SessionEmojiSetReques
 // command "sessionget", wshserver.SessionGetCommand
 func SessionGetCommand(w *wshutil.WshRpc, data wshrpc.SessionGetRequest, opts *wshrpc.RpcOpts) (*wshrpc.SessionLiveRecord, error) {
 	resp, err := sendRpcRequestCallHelper[*wshrpc.SessionLiveRecord](w, "sessionget", data, opts)
+	return resp, err
+}
+
+// command "sessionindexstats", wshserver.SessionIndexStatsCommand
+func SessionIndexStatsCommand(w *wshutil.WshRpc, data wshrpc.SessionIndexStatsRequest, opts *wshrpc.RpcOpts) (*wshrpc.SessionIndexStatsResult, error) {
+	resp, err := sendRpcRequestCallHelper[*wshrpc.SessionIndexStatsResult](w, "sessionindexstats", data, opts)
+	return resp, err
+}
+
+// command "sessionindexvacuum", wshserver.SessionIndexVacuumCommand
+func SessionIndexVacuumCommand(w *wshutil.WshRpc, data wshrpc.SessionIndexVacuumRequest, opts *wshrpc.RpcOpts) (*wshrpc.SessionIndexVacuumResult, error) {
+	resp, err := sendRpcRequestCallHelper[*wshrpc.SessionIndexVacuumResult](w, "sessionindexvacuum", data, opts)
 	return resp, err
 }
 

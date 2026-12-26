@@ -1,0 +1,6 @@
+=== G2 RED PROOF: N70-1226-md1-readonly-surfaces (HEAD 20fe22d5d) ===
+1. frontend/app/element/markdown-readonly.tsx exists? false
+2. Hero Charter (hero.tsx) uses <pre> for charter? true
+3. Hero Bot Chat (hero-bot-chat.tsx) imports MarkdownReadonly/WaveStreamdown? false
+4. CommonText Hub detail (hub-views.tsx) imports MarkdownReadonly? false
+VERDICT: RED (all 4 target surfaces render raw text/pre at HEAD 20fe22d5d)

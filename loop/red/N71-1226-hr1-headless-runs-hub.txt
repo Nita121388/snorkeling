@@ -1,0 +1,7 @@
+=== G2 RED PROOF: N71-1226-hr1-headless-runs-hub (HEAD 20fe22d5d) ===
+1. frontend/app/store/headless-runs-store.ts exists? false
+2. hub-model.ts HubViewId includes "runs"? false
+3. session-run-badge.tsx calls AgentRunListCommand for hydration? false
+4. pkg/agentrun/manager.go runTitle slices bytes [:60] (corrupts UTF-8)? true
+5. cmd/wsh/cmd/wshcmd-agent-run.go supports --title flag? false
+VERDICT: RED (all 5 target behaviors missing/broken at HEAD 20fe22d5d)

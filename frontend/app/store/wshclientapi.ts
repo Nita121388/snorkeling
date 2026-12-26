@@ -912,10 +912,28 @@ export class RpcApiType {
         return client.wshRpcCall("hubsources", null, opts);
     }
 
+    // command "hubviewlist" [call]
+    HubViewListCommand(client: WshClient, data: HubViewListRequest, opts?: RpcOpts): Promise<HubViewSpec[]> {
+        if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "hubviewlist", data, opts);
+        return client.wshRpcCall("hubviewlist", data, opts);
+    }
+
+    // command "hubviewreview" [call]
+    HubViewReviewCommand(client: WshClient, data: HubViewReviewRequest, opts?: RpcOpts): Promise<HubViewSpec> {
+        if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "hubviewreview", data, opts);
+        return client.wshRpcCall("hubviewreview", data, opts);
+    }
+
     // command "hubviews" [call]
-    HubViewsCommand(client: WshClient, opts?: RpcOpts): Promise<HubViewSpec[]> {
+    HubViewsCommand(client: WshClient, opts?: RpcOpts): Promise<HubLayoutViewSpec[]> {
         if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "hubviews", null, opts);
         return client.wshRpcCall("hubviews", null, opts);
+    }
+
+    // command "hubviewsubmit" [call]
+    HubViewSubmitCommand(client: WshClient, data: HubViewSubmitRequest, opts?: RpcOpts): Promise<HubViewSpec> {
+        if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "hubviewsubmit", data, opts);
+        return client.wshRpcCall("hubviewsubmit", data, opts);
     }
 
     // command "jobcmdexited" [call]
@@ -1042,6 +1060,12 @@ export class RpcApiType {
     MessageCommand(client: WshClient, data: CommandMessageData, opts?: RpcOpts): Promise<void> {
         if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "message", data, opts);
         return client.wshRpcCall("message", data, opts);
+    }
+
+    // command "morningbriefinstall" [call]
+    MorningBriefInstallCommand(client: WshClient, data: MorningBriefInstallRequest, opts?: RpcOpts): Promise<MorningBriefInstallResult> {
+        if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "morningbriefinstall", data, opts);
+        return client.wshRpcCall("morningbriefinstall", data, opts);
     }
 
     // command "networkonline" [call]
@@ -1462,6 +1486,18 @@ export class RpcApiType {
     SessionGetCommand(client: WshClient, data: SessionGetRequest, opts?: RpcOpts): Promise<SessionLiveRecord> {
         if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "sessionget", data, opts);
         return client.wshRpcCall("sessionget", data, opts);
+    }
+
+    // command "sessionindexstats" [call]
+    SessionIndexStatsCommand(client: WshClient, data: SessionIndexStatsRequest, opts?: RpcOpts): Promise<SessionIndexStatsResult> {
+        if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "sessionindexstats", data, opts);
+        return client.wshRpcCall("sessionindexstats", data, opts);
+    }
+
+    // command "sessionindexvacuum" [call]
+    SessionIndexVacuumCommand(client: WshClient, data: SessionIndexVacuumRequest, opts?: RpcOpts): Promise<SessionIndexVacuumResult> {
+        if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "sessionindexvacuum", data, opts);
+        return client.wshRpcCall("sessionindexvacuum", data, opts);
     }
 
     // command "sessioninfo" [call]

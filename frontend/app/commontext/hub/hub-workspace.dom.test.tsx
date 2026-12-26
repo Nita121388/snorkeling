@@ -42,7 +42,7 @@ afterEach(() => {
 
 function makeStubClient(
     extraRecords: HubRecord[] = [],
-    views: HubViewSpec[] = []
+    views: HubLayoutViewSpec[] = []
 ): {
     client: HubClient;
     applyMock: ReturnType<typeof vi.fn>;
@@ -113,7 +113,7 @@ function makeStubClient(
             pendingReview: true,
             sourceUri: "commontext://ct-pending-1",
             rev: 1,
-            body: "Verify go test and vitest",
+            body: "# Release checklist\n\n- run `go test`\n\n```ts\nconst ok = true;\n```",
         },
         ...extraRecords,
     ];
@@ -169,7 +169,7 @@ function makeStubClient(
     }));
     const approveCTMock = vi.fn(async () => undefined);
     const openBotMock = vi.fn();
-    const listViewsMock = vi.fn(async (): Promise<HubViewSpec[]> => views);
+    const listViewsMock = vi.fn(async (): Promise<HubLayoutViewSpec[]> => views);
 
     const client: HubClient = {
         listSources: vi.fn(async () => sources),
@@ -180,7 +180,7 @@ function makeStubClient(
         rejectCommonText: vi.fn(async () => undefined),
         listHeroes: vi.fn(async () => heroes),
         openHeroBot: openBotMock,
-        listViews: listViewsMock,
+        listLayoutViews: listViewsMock,
     };
 
     return { client, applyMock, proposeMountMock, approveCTMock, openBotMock, listViewsMock };
@@ -263,6 +263,31 @@ describe("HubWorkspace", () => {
 
         expect(approveCTMock).toHaveBeenCalledWith("ct-pending-1");
         expect(applyMock).not.toHaveBeenCalled();
+    });
+
+    it("renders the approval detail body as real markdown elements", async () => {
+        const { client } = makeStubClient();
+
+        await act(async () => {
+            root.render(<HubWorkspace view="approval" client={client} />);
+            await flush();
+        });
+
+        const ctRow = Array.from(container.querySelectorAll("button")).find((b) =>
+            b.textContent?.includes("Release checklist template")
+        );
+        expect(ctRow).toBeDefined();
+        act(() => {
+            ctRow.click();
+        });
+
+        const md = container.querySelector('[data-testid="hub-detail-markdown"]');
+        expect(md).not.toBeNull();
+        expect(md!.querySelector("h1")?.textContent).toBe("Release checklist");
+        expect(md!.querySelector("ul li")?.textContent).toContain("run");
+        expect(md!.querySelector("pre code")?.textContent).toContain("const ok = true;");
+        // diff 区仍是等宽原文，不受 markdown 化影响
+        expect(md!.className).not.toContain("font-mono");
     });
 
     it("renders Federated Sources view and submits a schema_mount proposal cleanly", async () => {

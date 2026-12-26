@@ -113,6 +113,7 @@ describe("planWorkspaceTabReload", () => {
 // ---------------------------------------------------------------------------
 
 import {
+    buildColdInitBatchORefs,
     buildInitWavePrimeORefs,
     didReinitObjectsChange,
     REINITWAVE_COALESCE_ENABLED,
@@ -235,5 +236,20 @@ describe("splitInitWavePrimeORefs（cold-tab-switch-perf Pack 2：冷切首屏 p
         const plan = splitInitWavePrimeORefs({ tabids: ["t1"] }, { oid: "t1" });
         expect(plan.firstScreenORefs).toEqual([]);
         expect(plan.deferredORefs).toEqual([]);
+    });
+});
+
+describe("buildColdInitBatchORefs（Stage 1 渲染前单次批量预热）", () => {
+    it("按 layout → 当前 Tab block:* → 其他 Tab tab:* 优先级合并且去重", () => {
+        const orefs = buildColdInitBatchORefs(
+            { tabids: ["t1", "t2", "t3"], pinnedtabids: ["t9", "t1"] },
+            { oid: "t2", layoutstate: "lay-2", blockids: ["b1", "b2", "b1"] }
+        );
+        expect(orefs).toEqual(["layout:lay-2", "block:b1", "block:b2", "tab:t1", "tab:t3", "tab:t9"]);
+    });
+
+    it("缺少 layoutstate 或空输入时安全降级", () => {
+        expect(buildColdInitBatchORefs({ tabids: ["t1", "t2"] }, { oid: "t1" })).toEqual(["tab:t2"]);
+        expect(buildColdInitBatchORefs(null, null)).toEqual([]);
     });
 });

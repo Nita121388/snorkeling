@@ -1,0 +1,61 @@
+// Copyright 2026, Command Line Inc.
+// SPDX-License-Identifier: Apache-2.0
+
+// 冷切轻壳骨架动画（cold-tab-switch-perf）：
+// - 仅使用 transform（GPU 合成层），零 layout / paint 重排；
+// - 仅在 !heavyHydration 时挂载，重块就绪后骨架 DOM 整体卸载，零常驻开销；
+// - 自动跟随三主题（dark / light / monochrome）的 --main-text-color 低透明度扫光。
+
+@keyframes tab-shell-shimmer-sweep {
+    0% {
+        transform: translateX(-100%);
+    }
+    100% {
+        transform: translateX(100%);
+    }
+}
+
+@keyframes tab-shell-hydrated-fade {
+    from {
+        opacity: 0.86;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+.tab-shell-shimmer {
+    position: relative;
+    overflow: hidden;
+
+    &::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(
+            90deg,
+            transparent 0%,
+            rgb(from var(--main-text-color) r g b / 0.07) 50%,
+            transparent 100%
+        );
+        transform: translateX(-100%);
+        animation: tab-shell-shimmer-sweep 1.25s ease-in-out infinite;
+        will-change: transform;
+        pointer-events: none;
+    }
+}
+
+.tab-shell-hydrated-enter {
+    animation: tab-shell-hydrated-fade 120ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .tab-shell-shimmer::after {
+        animation: none;
+        display: none;
+    }
+
+    .tab-shell-hydrated-enter {
+        animation: none;
+    }
+}

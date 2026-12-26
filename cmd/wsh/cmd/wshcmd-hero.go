@@ -303,6 +303,29 @@ var heroDistillCmd = &cobra.Command{
 	RunE:  heroDistillRun,
 }
 
+// heroMorningBriefCmd activates the built-in 06:50 cross-repo pulse
+// morning-brief hero template (Pack P6b 档2): scaffold + daily scheduled task.
+// The template is never auto-activated — this explicit install path is the only
+// activation surface.
+var heroMorningBriefCmd = &cobra.Command{
+	Use:   "morning-brief",
+	Short: "Built-in 06:50 cross-repo pulse morning-brief hero template",
+	Long: `Activate the built-in 06:50 cross-repo pulse morning-brief hero template.
+
+` + "`install`" + ` scaffolds the "Pulse Morning Brief" hero home base (with its
+distributable CHARTER.md) and creates the 06:50 daily hero-bound scheduled
+task. Installing twice is idempotent: the existing home is reused and the
+task is updated in place.`,
+}
+
+var heroMorningBriefInstallCmd = &cobra.Command{
+	Use:     "install",
+	Short:   "Scaffold the pulse hero and create the 06:50 daily scheduled task",
+	Args:    cobra.NoArgs,
+	PreRunE: preRunSetupRpcClient,
+	RunE:    heroMorningBriefInstallRun,
+}
+
 var heroMemoryAddCmd = &cobra.Command{
 	Use:   "add <id>",
 	Short: "Append memory (journal direct; facts/lessons become inbox proposals)",
@@ -370,6 +393,8 @@ func init() {
 	heroProposeCmd.AddCommand(heroProposeListCmd)
 	heroCmd.AddCommand(heroCreateCmd, heroListCmd, heroGetCmd, heroRenameCmd,
 		heroProposeCmd, heroApproveCmd, heroRejectCmd, heroMemoryCmd, heroSyncCmd)
+	heroMorningBriefCmd.AddCommand(heroMorningBriefInstallCmd)
+	heroCmd.AddCommand(heroMorningBriefCmd)
 	heroCmd.AddCommand(heroWhereCmd)
 	heroSyncCmd.AddCommand(heroSyncInitCmd, heroSyncStatusCmd, heroSyncPullCmd,
 		heroSyncPushCmd, heroSyncRebuildCmd, heroSyncModeCmd)
@@ -1466,5 +1491,22 @@ func heroJournalRotateRun(cmd *cobra.Command, args []string) (rtnErr error) {
 		return writeJSONObj(map[string]any{"id": args[0], "rotated": rotated, "archive": archive})
 	}
 	WriteStdout("rotated %d line(s) → %s\n", rotated, archive)
+	return nil
+}
+
+func heroMorningBriefInstallRun(cmd *cobra.Command, args []string) (rtnErr error) {
+	defer func() {
+		sendActivity("hero morning-brief install", rtnErr == nil)
+	}()
+	res, err := wshclient.MorningBriefInstallCommand(RpcClient, wshrpc.MorningBriefInstallRequest{}, &wshrpc.RpcOpts{Timeout: 30000})
+	if err != nil {
+		return err
+	}
+	if heroJSON {
+		return writeJSONObj(res)
+	}
+	WriteStdout("hero\t%s\t%s\n", res.HeroId, res.HeroDir)
+	WriteStdout("task\t%s\tdaily %s (headless, hero-bound)\n", res.TaskId, res.ScheduleTime)
+	WriteStdout("--- preview (first brief shape) ---\n%s\n", res.PreviewMarkdown)
 	return nil
 }

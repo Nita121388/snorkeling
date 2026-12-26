@@ -56,10 +56,13 @@ type agentRun struct {
 
 	LastSeq           uint64
 	LastAssistantText string
-	Error             string
-	StderrTail        string
-	LogPath           string
-	Usage             *chat.ChatUsage
+	// ChainDepth is the delegation hop count inherited from StartRequest
+	// (AL-2a chain budget); guarded by Manager.mu.
+	ChainDepth int
+	Error      string
+	StderrTail string
+	LogPath    string
+	Usage      *chat.ChatUsage
 
 	CreatedAt int64
 	UpdatedAt int64
@@ -73,9 +76,9 @@ type agentRun struct {
 	logWriter *runLogWriter
 	cleanupFn func()
 
-	timeoutTimer  *time.Timer
-	turnTimeout   time.Duration
-	waiters       []chan struct{}
+	timeoutTimer   *time.Timer
+	turnTimeout    time.Duration
+	waiters        []chan struct{}
 	lastProgressAt int64
 }
 
@@ -123,6 +126,12 @@ func NewManager(cfg ManagerConfig) *Manager {
 	if cfg.MaxConcurrent <= 0 {
 		cfg.MaxConcurrent = DefaultMaxConcurrentRuns
 	}
+	if cfg.MaxResident <= 0 {
+		cfg.MaxResident = DefaultMaxResidentRuns
+		if cfg.MaxConcurrent > cfg.MaxResident {
+			cfg.MaxResident = cfg.MaxConcurrent
+		}
+	}
 	if cfg.DefaultTimeout <= 0 {
 		cfg.DefaultTimeout = DefaultTurnTimeout
 	}
@@ -153,6 +162,27 @@ func (m *Manager) SetOnStateChange(fn func(RunSnapshot)) {
 	m.mu.Unlock()
 }
 
+// ChainOnStateChange wraps the currently installed state-change observer: fn
+// runs first, then the previously installed observer (if any). Unlike
+// SetOnStateChange this never replaces an existing listener, so independent
+// consumers (e.g. the Event_AgentRun bridge and workflow-hook wiring) can
+// coexist regardless of install order. The callbacks fire only after
+// Manager.mu is released (same contract as SetOnStateChange).
+func (m *Manager) ChainOnStateChange(fn func(RunSnapshot)) {
+	if fn == nil {
+		return
+	}
+	m.mu.Lock()
+	prev := m.onStateChange
+	m.onStateChange = func(snap RunSnapshot) {
+		fn(snap)
+		if prev != nil {
+			prev(snap)
+		}
+	}
+	m.mu.Unlock()
+}
+
 // SetOnProgress installs a live progress observer that fires on phase/tool/
 // sessionId changes and throttled streaming text updates without altering
 // OnStateChange's strict state-transition contract.
@@ -170,7 +200,9 @@ func (m *Manager) now() time.Time {
 }
 
 // runTitle derives the live-registry title: explicit override, else the first
-// non-empty prompt line, whitespace-normalized, bounded to 60 chars.
+// non-empty prompt line, whitespace-normalized, bounded to 48 runes. The bound
+// must be rune-based, never a byte slice: CJK/emoji titles sliced at 60 bytes
+// would split a UTF-8 sequence and emit U+FFFD in the UI.
 func runTitle(req StartRequest) string {
 	if t := strings.TrimSpace(req.Title); t != "" {
 		return t
@@ -181,8 +213,9 @@ func runTitle(req StartRequest) string {
 			continue
 		}
 		normalized := strings.Join(strings.Fields(trimmed), " ")
-		if len(normalized) > 60 {
-			normalized = normalized[:60]
+		runes := []rune(normalized)
+		if len(runes) > 48 {
+			normalized = string(runes[:48]) + "…"
 		}
 		return normalized
 	}
@@ -212,19 +245,48 @@ func (m *Manager) Start(ctx context.Context, req StartRequest) (RunSnapshot, err
 	if strings.TrimSpace(req.Prompt) == "" {
 		return RunSnapshot{}, fmt.Errorf("%w: prompt is required", ErrUsage)
 	}
+	// AL-2a chain budget: reject runaway delegation before anything is
+	// spawned. ErrChainDepthExceeded is non-retryable at the same depth.
+	if _, err := CheckChainDepth(req.ChainDepth, DefaultMaxChainDepth); err != nil {
+		return RunSnapshot{}, err
+	}
 
-	m.mu.Lock()
-	active := 0
-	for _, r := range m.runs {
-		if r.State != StateClosed {
-			active++
+	// Concurrency gate: executing runs (queued/sending/streaming) are bounded by
+	// MaxConcurrent; all non-closed runs (warm idle sessions included) are
+	// bounded by MaxResident. When the resident cap is hit, evict the oldest
+	// idle run to make room; if every resident is executing (or no idle run can
+	// be evicted), reject with ErrConcurrencyLimit.
+	for {
+		m.mu.Lock()
+		executing, resident := 0, 0
+		for _, r := range m.runs {
+			if r.State != StateClosed {
+				resident++
+			}
+			if isExecutingState(r.State) {
+				executing++
+			}
+		}
+		if executing >= m.cfg.MaxConcurrent {
+			summary := m.executingSummaryLocked()
+			m.mu.Unlock()
+			return RunSnapshot{}, fmt.Errorf("%w: max concurrent headless runs (%d) reached, active: %s", ErrConcurrencyLimit, m.cfg.MaxConcurrent, summary)
+		}
+		if resident < m.cfg.MaxResident {
+			m.mu.Unlock()
+			break
+		}
+		oldestIdleID, ok := m.oldestIdleRunIDLocked()
+		if !ok {
+			summary := m.executingSummaryLocked()
+			m.mu.Unlock()
+			return RunSnapshot{}, fmt.Errorf("%w: max resident headless runs (%d) reached and no idle run can be evicted, active: %s", ErrConcurrencyLimit, m.cfg.MaxResident, summary)
+		}
+		m.mu.Unlock()
+		if _, err := m.Close(oldestIdleID); err != nil {
+			return RunSnapshot{}, fmt.Errorf("evicting idle run %s at resident cap (%d): %w", oldestIdleID, m.cfg.MaxResident, err)
 		}
 	}
-	if active >= m.cfg.MaxConcurrent {
-		m.mu.Unlock()
-		return RunSnapshot{}, fmt.Errorf("%w: max concurrent headless runs (%d) reached", ErrConcurrencyLimit, m.cfg.MaxConcurrent)
-	}
-	m.mu.Unlock()
 
 	projectPath := wavebase.ExpandHomeDirSafe(req.ProjectPath)
 	sessionDir := wavebase.ExpandHomeDirSafe(req.SessionDir)
@@ -317,6 +379,7 @@ func (m *Manager) Start(ctx context.Context, req StartRequest) (RunSnapshot, err
 		HeroID:      req.HeroID,
 		Requester:   req.Requester,
 		Title:       runTitle(req),
+		ChainDepth:  req.ChainDepth,
 		State:       StateQueued,
 		CreatedAt:   nowMS,
 		UpdatedAt:   nowMS,
@@ -384,6 +447,21 @@ func (m *Manager) Start(ctx context.Context, req StartRequest) (RunSnapshot, err
 	fresh := run.snapshotLocked()
 	m.mu.Unlock()
 	return fresh, nil
+}
+
+// ResetChainDepth zeroes the delegation hop count of an existing run so a
+// human can continue the chain after the budget was consumed (AL-2a). The
+// run's session stays warm; only the budget counter is reset.
+func (m *Manager) ResetChainDepth(runId string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	run, ok := m.runs[runId]
+	if !ok {
+		return fmt.Errorf("%w: run %q not found", ErrNotFound, runId)
+	}
+	run.ChainDepth = 0
+	run.UpdatedAt = m.now().UnixMilli()
+	return nil
 }
 
 // handleEvent consumes one mapped chat event for a run: it appends to the
@@ -976,8 +1054,56 @@ func (m *Manager) evictLocked() {
 	}
 }
 
-func isActiveRunState(s RunState) bool {
+// isExecutingState reports whether the run is actively executing a turn
+// (queued for dispatch, sending the prompt, or streaming output). Only
+// executing runs count against MaxConcurrent; warm idle/aborted/error runs
+// merely count toward MaxResident.
+func isExecutingState(s RunState) bool {
 	return s == StateQueued || s == StateSending || s == StateStreaming
+}
+
+// isActiveRunState reports whether the run is currently executing a turn.
+func isActiveRunState(s RunState) bool {
+	return isExecutingState(s)
+}
+
+// executingSummaryLocked renders a compact "active: ..." summary of executing
+// runs for the ErrConcurrencyLimit message. Callers must hold m.mu.
+func (m *Manager) executingSummaryLocked() string {
+	parts := make([]string, 0, len(m.order))
+	for _, runId := range m.order {
+		r := m.runs[runId]
+		if r == nil || !isExecutingState(r.State) {
+			continue
+		}
+		parts = append(parts, fmt.Sprintf("%s(hero=%s,state=%s)", r.RunID, r.HeroID, r.State))
+		if len(parts) >= 8 {
+			break
+		}
+	}
+	if len(parts) == 0 {
+		return "none"
+	}
+	return strings.Join(parts, ", ")
+}
+
+// oldestIdleRunIDLocked returns the id of the idle run with the oldest
+// UpdatedAt (creation order breaks ties), reporting whether one exists.
+// Callers must hold m.mu.
+func (m *Manager) oldestIdleRunIDLocked() (string, bool) {
+	var oldestID string
+	var oldestUpdated int64
+	for _, runId := range m.order {
+		r := m.runs[runId]
+		if r == nil || r.State != StateIdle {
+			continue
+		}
+		if oldestID == "" || r.UpdatedAt < oldestUpdated {
+			oldestID = runId
+			oldestUpdated = r.UpdatedAt
+		}
+	}
+	return oldestID, oldestID != ""
 }
 
 // agentActiveLocked reports whether the run's underlying agent session is
@@ -993,6 +1119,15 @@ func (r *agentRun) agentActiveLocked() bool {
 		return false
 	}
 	return true
+}
+
+// chainBudgetLocked computes the advisory chain-budget view for a snapshot.
+// Callers must hold m.mu.
+func (r *agentRun) chainBudgetLocked() *ChainBudgetInfo {
+	if info, _ := CheckChainDepth(r.ChainDepth, DefaultMaxChainDepth); info != nil {
+		return info
+	}
+	return nil
 }
 
 // snapshotLocked builds the read-only view of a run. Callers must hold m.mu.
@@ -1025,6 +1160,7 @@ func (r *agentRun) snapshotLocked() RunSnapshot {
 		StderrTail:        r.StderrTail,
 		LogPath:           r.LogPath,
 		Usage:             usage,
+		ChainBudget:       r.chainBudgetLocked(),
 		CreatedAt:         r.CreatedAt,
 		UpdatedAt:         r.UpdatedAt,
 		StartedAt:         r.StartedAt,

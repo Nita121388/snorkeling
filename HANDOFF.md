@@ -1,4 +1,32 @@
-# HANDOFF — 接手必读（2026-12-25 晚更新）
+# HANDOFF — 接手必读（2026-12-26 晨更新）
+
+## 2026-12-26（晨）：多 Agent Pack P6c 落地（FTS5 trigram 预筛选 + 设置页一键 VACUUM）——**计划书 P1–P6 全部落地**
+
+> **commit `e672abe4c` 已推 `origin/main`。** 计划书 `design/plans/agent-plugins-hooks-multichat-2026-12-21.md` 六包（P1/P2/P2.5/P3/P4/P5/P6a/P6b/P6c）至此全部完成；P6 标注的「文件打开统一 INBOX L50 / Block 并组 L52」是分配给 task-dispatcher 的独立 INBOX 项，不属本链路。
+> **FTS5 预筛选**：`pkg/aisessions/fts5_index.go`（+373）——外部内容虚表 + trigram，schema 5→6 幂等迁移（探测→建表→分批可中断回填带 rowid 水位）；Search 先 MATCH 取候选、再走既有 Go `ToLower+Contains` 精确二次校验（FTS5 假阴由 Go 兜底，<3 字符 needle 回退全扫）；写删链同事务同步。
+> **驱动关键事实（留 nita 拍板）**：`.tools/go` 的 mattn/go-sqlite3 **默认构建不带 FTS5**——生产二进制按运行时探测降级走旧全扫（零功能回归、零性能变化）；`-tags sqlite_fts5` 构建下全链生效（无命中查询 61-100ms→**1.0-1.2ms**、扫描 2400 行→0、分配 ~48MB→0.10MB）。**启用需 build tag 决策：build 系统加 tag，或换默认带 FTS5 的驱动（modernc）**。
+> **设置页 VACUUM**：`AISessionsVacuumCommand`（Destructive+Confirm，busy 快速 E_BUSY 1.15s）+ `SessionIndexStatsCommand`（Observe）+ datadirsettings「维护」行（库大小/freelist/立即整理→二次确认→前后大小）；实测 3506176→1982464B（**-44%**，freelist 446→0）。
+> **验证（主链路亲测）**：`go test ./pkg/aisessions/` 默认 **ok 44.295s**、`-tags sqlite_fts5` **ok 54.050s**；vet **0**；vitest waveconfig **13 文件/111 全过**；真实 3.7GB 库 size+mtime 改前后**零触碰对拍**；20 形态 DeepEqual parity + 2000 轮随机 rune 模糊**零假阴**；detect-changes 27 files/90 symbols/low。
+> **白名单补签**：`agentscope/scope{,_test}.go`（sessionindexstats=Observe / sessionindexvacuum=Destructive）、`wshserver/session_commands.go`（两 handler 宿主）。
+> **下轮线索**：① FTS5 启用 build tag 决策（nita）；② 发版 0.0.160（未发布提交已积 10 个 feature 包）；③ P6c 真机验收：设置→数据位置→维护行 VACUUM；④ 晨报实跑 `wsh scheduledtask run hero-morning-brief-pulse`。
+
+## 2026-12-26（早）：多 Agent Pack P6b 落地（hub:views 先审后挂数据视图 + 06:50 晨报 Hero 模板 + Bot 重置记忆蒸馏）
+
+> **P6 仅剩工程收口杂项（文件打开统一 INBOX L50 / Block 原地并组 L52 / FTS5 trigram + 设置页一键 VACUUM）。** commit `59409e9fe` 已推 `origin/main`。
+> **hub:views**：`pkg/hub/views.go`（455 行）——ViewSpec/ViewStore（`<WaveDataDir>/hub-views.json`）；**先审后挂三重锁**：① SubmitView 载荷无 status 字段（新建恒 pending、重提交逐字保留人审结论）② ViewsAdapter.Apply 对 confirm 永拒（"must be reviewed from the desktop UI"）③ HubViewReviewCommand `requireInApp` 且不注册 agentscope（transport 默认拒外部 token）；bounds 24 列/200 行/512 rune；CLI `wsh hub view submit/list`（Data scope）；前端「📊 数据视图」标签仅渲染 approved（表格+agent 徽标），审批走既有牌桌。
+> **晨报 Hero**：`pkg/hero/morningbrief.go`——`morning-brief-pulse` 内置模板（Charter 四节 + 三数据源命令 + 06:50 daily headless 任务绑定），InstallCommand 预览→安装幂等；单仓+hub 最小集起步，跨仓 loop morning 聚合由 hero fire 期自行跑（跨仓扫描留扩展）。
+> **Bot 重置蒸馏**（档 3 顺带完成）：`thread.ResetDistillSummary` 纯函数 + herobot reset 时对旧记忆生成蒸馏快照（失败不阻断 reset）。
+> **验证（主链路亲测）**：`go test ./pkg/hub/... ./pkg/hero/... ./pkg/wshrpc/wshserver/... ./pkg/agentscope/... ./cmd/wsh/cmd/` 全绿（0.665s / 6.945s / 21.511s / 0.263s / 6.253s）+ vet **0**；vitest hub 面 **3 文件 13 用例全过**（worker 全量 21 文件/249）；i18n **0/0**；`go build ./pkg/...` 与 `-tags wshremote` 均 exit 0；detect-changes 30 files/47 symbols/low。新增 Go **22** 测试函数 + 前端 5 用例。
+> **诚实边界/下轮线索**：① 06:50 实跑链路未真机验证（深夜不起实例；白天用 `wsh scheduledtask run hero-morning-brief-pulse` 补一发，G7 留 nita）；② 跨仓聚合留 Charter 扩展；③ hub:views 用 JSON 存储（要进 sqlite 另开迁移包）；④ impact 查询 hub.ActionsFor/HubActCommand 未命中索引（文本检索交叉确认调用面）；⑤ 白名单补签：`pkg/agentscope/scope{,_test}.go`（agent 面 RPC 强制同 commit 注册点，hubviewreview 刻意不注册）。
+
+## 2026-12-26（凌晨）：多 Agent Pack P6a 落地（AskUser 权限请求双向同步至 CommonText 审批牌桌）
+
+> **本包为 `design/plans/agent-plugins-hooks-multichat-2026-12-21.md` §5 Pack P6 第 1 项（P6 剩余：晨报 Hero + hub:views、文件打开统一/Block 并组/FTS5+VACUUM 收口）。** commit `8a2557fba` 已推 `origin/main`。
+> **后端**：`pkg/hub/adapter_askuser.go`（新 361 行）——`AskUserBoard` 进程级注册表（幂等注册、Resolve 二批 no-op、Liveness+TTL 30min 懒 GC）+ `AskUserAdapter`（SourceAdapter List/Apply 写回 permission/respond；风险映射 command→high/read→low/默认 medium）；`chatsse.go`（+148）AskUser 事件双通道（POST + follow）入桌，牌桌批准/拒绝 → `ProviderForSource` → `PermissionResponder` → `RespondPermission`（15s 超时）；会话关闭/TTL 自动撤提案；`chat/events.go` 加 `PermissionResponder` 接口与 Allow/Deny 常量；`wshserver/hub.go` 默认 Manager 挂 `NewAskUserAdapter()`（白名单补签 +3 行）。
+> **前端**：CommonText 牌桌 `hub-model.ts`/`hub-deck.tsx`/`hub-views.tsx`——`ask_user` 进 pending 判定、🔐 权限请求类型徽标、Agent/会话 meta 徽标（deck + approval 视图）；i18n en/zh 各 +3 键。
+> **验证（主链路亲测）**：`go test ./pkg/hub/... ./pkg/agentplugin/... ./pkg/service/aisessionsservice/... ./pkg/aisessions/chat/...` 全绿（0.593s / 4.328s / 24.234s / 39.256s）+ vet **0 行**；vitest `hub-askuser.dom.test.tsx` **5/5**；i18n **0 违规/parity 0**；`go build ./pkg/...` exit 0；detect-changes 25 files/39 symbols/low。
+> **新增测试**：Go 10（入桌→批准/拒绝→回写→幂等二批 no-op→会话关闭/TTL 撤销→跨 session 不串号→agentplugin deny 路径→turn state 复位）+ 前端 5（判定/deck payload/高风险二次确认门/Approval 视图）。worker 自报 3 例 commontext-compose-modal 既有 flake（隔离重跑 34/34 绿，非本包）。
+> **诚实边界/下轮线索**：① GUI AskUser 卡片渲染面前端尚不存在（只做牌桌侧）；② headless 断连后半程事件常驻订阅归 headless-foundation 包；③ TTL 30min 固定未做配置化；④ P6 剩余：晨报 Hero + hub:views、文件打开统一、Block 并组、FTS5+VACUUM；⑤ 期间另一会话并发落 loop 台账 N69/N70/N71 与 tab/wave 改动——本包未触碰。
 
 ## 2026-12-25（晚）：Pack P5 档 3 前端消费面落地（启动器/会话恢复读插件目录 + 插件中心 External 组填充）
 

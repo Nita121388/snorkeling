@@ -12,6 +12,8 @@ import * as services from "@/store/services";
 import * as WOS from "@/store/wos";
 import { fireAndForget } from "@/util/util";
 import { isHeavyHydrationEnabled, subscribeHeavyHydration } from "@/app/wave/init-boot";
+import { inferSkeletonLayout } from "@/app/tab/tab-skeleton-layout";
+import "./tab-skeleton.scss";
 import { PLATFORM, PlatformMacOS } from "@/util/platformutil";
 import { atom, useAtomValue } from "jotai";
 import * as React from "react";
@@ -94,28 +96,36 @@ const TabContent = React.memo(({ tabId, noTopPadding }: { tabId: string; noTopPa
     let innerContent;
 
     if (!heavyHydration) {
-        // Pack 3（cold-tab-switch-perf）：轻壳骨架 —— 用主题色块边框与头栏条构成
-        // 结构化占位，避免切上屏到重块水合之间露出整片暗色空白（观感像闪黑）。
-        const skeletonCount = Math.min(3, Math.max(1, tabData?.blockids?.length ?? 1));
+        // Pack 3（cold-tab-switch-perf）：轻壳骨架 —— 用主题已定义 token（border-border / bg-block /
+        // bg-secondary）+ GPU 合成层 shimmer 扫光构成结构化占位，并按阶段 1 已预热的 layout
+        // 对象贴合真实分栏方向与比例；绝不使用未定义 CSS 变量（避免暗色主题回退成纯白边）。
+        const layoutStateId = tabData?.layoutstate;
+        const cachedLayout =
+            layoutStateId != null ? WOS.getObjectValue<LayoutState>(WOS.makeORef("layout", layoutStateId)) : null;
+        const skeletonLayout = inferSkeletonLayout(cachedLayout, tabData?.blockids?.length);
+        const containerDirClass = skeletonLayout.direction === "column" ? "flex-col" : "flex-row";
         innerContent = (
             <div
                 data-testid="tab-shell-placeholder"
+                data-skeleton-direction={skeletonLayout.direction}
                 aria-label={t("tab:content.tabLoading")}
-                className="flex h-full w-full gap-1 p-1 select-none"
+                className={`flex h-full w-full ${containerDirClass} gap-1 p-1 select-none`}
             >
-                {Array.from({ length: skeletonCount }, (_, idx) => (
+                {skeletonLayout.panes.map((pane, idx) => (
                     <div
                         key={idx}
-                        className="flex flex-1 min-w-0 flex-col rounded-[6px] border border-[var(--block-border-color)] bg-[var(--block-bg-color)] overflow-hidden"
+                        style={{ flexGrow: pane.flexGrow, flexBasis: 0 }}
+                        className="flex min-h-0 min-w-0 flex-col rounded-[var(--block-border-radius)] border border-border/50 bg-block overflow-hidden"
                     >
-                        <div className="flex h-8 shrink-0 items-center gap-2 border-b border-[var(--block-border-color)] px-3">
-                            <div className="h-2.5 w-20 rounded bg-[var(--secondary-text-color)]/15" />
-                            <div className="h-2 w-12 rounded bg-[var(--secondary-text-color)]/10" />
+                        <div className="flex h-[var(--header-height)] shrink-0 items-center gap-2 border-b border-border/60 px-3">
+                            <div className="tab-shell-shimmer h-2.5 w-20 rounded bg-secondary/15" />
+                            <div className="tab-shell-shimmer h-2 w-12 rounded bg-secondary/10" />
                         </div>
                         <div className="flex flex-1 flex-col gap-2.5 p-3">
-                            <div className="h-2.5 w-2/5 rounded bg-[var(--secondary-text-color)]/12" />
-                            <div className="h-2.5 w-3/5 rounded bg-[var(--secondary-text-color)]/8" />
-                            <div className="h-2.5 w-1/3 rounded bg-[var(--secondary-text-color)]/8" />
+                            <div className="tab-shell-shimmer h-2.5 w-2/5 rounded bg-secondary/12" />
+                            <div className="tab-shell-shimmer h-2.5 w-3/5 rounded bg-secondary/8" />
+                            <div className="tab-shell-shimmer h-2.5 w-1/3 rounded bg-secondary/8" />
+                            <div className="tab-shell-shimmer h-2.5 w-1/2 rounded bg-secondary/6" />
                         </div>
                     </div>
                 ))}
@@ -155,12 +165,14 @@ const TabContent = React.memo(({ tabId, noTopPadding }: { tabId: string; noTopPa
         );
     } else {
         innerContent = (
-            <TileLayout
-                key={tabId}
-                contents={tileLayoutContents}
-                tabAtom={tabAtom}
-                getCursorPoint={getApi().getCursorPoint}
-            />
+            <div className="tab-shell-hydrated-enter flex h-full w-full flex-1 min-h-0 min-w-0">
+                <TileLayout
+                    key={tabId}
+                    contents={tileLayoutContents}
+                    tabAtom={tabAtom}
+                    getCursorPoint={getApi().getCursorPoint}
+                />
+            </div>
         );
     }
 

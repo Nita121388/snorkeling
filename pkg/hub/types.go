@@ -37,6 +37,8 @@ const (
 	TypeText        = "text"
 	TypeNote        = "note"
 	TypeSchemaMount = "schema_mount"
+	TypeAskUser     = "ask_user" // Pack P6a: agent permission request synced to the approval board
+	TypeHubView     = "hub_view" // Pack P6b: agent-built data view (hub:views, approve-before-mount)
 )
 
 const (
@@ -205,9 +207,11 @@ func IsPendingApproval(rec Record) bool {
 		return false
 	}
 	return rec.Type == TypeProposal || rec.Type == TypeGate || rec.Type == TypeSchemaMount ||
-		rec.Type == TypeViewMount || // agent-declared data views awaiting human approval
-		rec.Type == TypeSediment || // G8 dual-proposal sedimentation awaiting human approval
-		rec.Type == TypeApproval || // loop "green" items awaiting G7 human acceptance
+		rec.Type == TypeAskUser || // Pack P6a: live agent permission requests
+		rec.Type == TypeHubView || // Pack P6b: agent-built data views awaiting approval
+		rec.Type == TypeViewMount || // Pack A3: agent-declared layout views awaiting human approval
+		rec.Type == TypeSediment || // Pack A6: G8 dual-proposal sedimentation awaiting human approval
+		rec.Type == TypeApproval || // Pack A2: loop "green" items awaiting G7 human acceptance
 		(rec.Type == TypeText && rec.PendingReview)
 }
 
@@ -237,6 +241,28 @@ func ActionsFor(rec Record) []ActionDef {
 		return []ActionDef{
 			{Key: "authorize", Label: "Authorize", Primary: true, NextStatus: StatusDone, TriggersHero: true},
 			{Key: "reject", Label: "Block", Danger: true, NextStatus: StatusRejected},
+		}
+	case TypeHubView:
+		// Agent-built data view (P6b hub:views): the record appears on the
+		// board, but the generic hubact apply path is patch-locked; the real
+		// review runs through the human-only hubviewreview RPC.
+		if rec.Status != StatusPending {
+			return nil
+		}
+		return []ActionDef{
+			{Key: "approve", Label: "Approve View", Primary: true, NextStatus: StatusDone},
+			{Key: "reject", Label: "Reject", Danger: true, NextStatus: StatusRejected},
+		}
+	case TypeAskUser:
+		// Agent permission request (ACP session/request_permission, Pack P6a):
+		// approving/denying writes back a permission/respond to the agent
+		// chat session; it never triggers a Hero run.
+		if rec.Status != StatusPending {
+			return nil
+		}
+		return []ActionDef{
+			{Key: "approve", Label: "Allow", Primary: true, NextStatus: StatusDone},
+			{Key: "reject", Label: "Deny", Danger: true, NextStatus: StatusRejected},
 		}
 	case TypeText:
 		if rec.PendingReview && rec.Status == StatusPending {

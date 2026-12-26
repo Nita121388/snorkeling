@@ -5,6 +5,8 @@
 // Note/Journal projection, Hero Studio, and Federated Sources inspector.
 
 import { i18n } from "@/i18n/config";
+import { MarkdownReadonly } from "@/app/element/markdown-readonly";
+import { useHeadlessRunCounts } from "@/app/store/headless-runs-store";
 import { fireAndForget } from "@/util/util";
 import clsx from "clsx";
 import * as React from "react";
@@ -14,10 +16,13 @@ import { HubCockpit } from "./hub-cockpit";
 import { HubDeck } from "./hub-deck";
 import { isCockpitRecord } from "./hub-engineering-utils";
 import { HubPromptDispatch } from "./hub-prompt-dispatch";
+import { HubRunsView } from "./hub-runs-view";
 import {
     DefaultHubClient,
     HubViewDefs,
+    askUserSessionFromTags,
     executeHubRecordAction,
+    hubTypeBadgeLabel,
     isInboxRecord,
     isNoteRecord,
     isPendingApprovalRecord,
@@ -31,7 +36,7 @@ export type HubViewSwitcherBarProps = {
     activeView: HubViewId;
     pendingCount: number;
     onSelectView: (view: HubViewId) => void;
-    dynamicViews?: HubViewSpec[];
+    dynamicViews?: HubLayoutViewSpec[];
 };
 
 export function HubViewSwitcherBar({
@@ -52,11 +57,14 @@ export function HubViewSwitcherBar({
             defs.push({ id: spec.id, icon: spec.icon || "🧩", label: spec.title, hint: spec.title });
         }
     }
+    // 后台运行计数角标（N71 HR-1）：有 run 在跑时在 ⚙️ 标签上显示数量。
+    const runCounts = useHeadlessRunCounts();
     return (
         <div className="flex flex-wrap items-center gap-1" data-testid="hub-view-switcher">
             {defs.map((def) => {
                 const active = activeView === def.id;
                 const showBadge = (def.id === "deck" || def.id === "approval") && pendingCount > 0;
+                const showRunBadge = def.id === "runs" && runCounts.running > 0;
                 return (
                     <button
                         key={def.id}
@@ -75,6 +83,14 @@ export function HubViewSwitcherBar({
                         {showBadge && (
                             <span className="rounded-full bg-warning/20 px-1.5 text-[10px] text-warning">
                                 {pendingCount}
+                            </span>
+                        )}
+                        {showRunBadge && (
+                            <span
+                                data-testid="hub-runs-tab-badge"
+                                className="rounded-full bg-accentbg px-1.5 text-[10px] text-accent"
+                            >
+                                {runCounts.running}
                             </span>
                         )}
                     </button>
@@ -113,8 +129,10 @@ export function HubWorkspace({
     const [mountPath, setMountPath] = React.useState("");
     const [mountReason, setMountReason] = React.useState("");
     const [mountSubmitting, setMountSubmitting] = React.useState(false);
-    const [viewSpecs, setViewSpecs] = React.useState<HubViewSpec[]>([]);
+    const [viewSpecs, setViewSpecs] = React.useState<HubLayoutViewSpec[]>([]);
     const [cockpitFocus, setCockpitFocus] = React.useState<string | null>(null);
+    // Pack P6b hub:views: approved agent-built views rendered as tables.
+    const [views, setViews] = React.useState<HubViewSpec[]>([]);
 
     const refresh = React.useCallback(async () => {
         setLoading(true);
@@ -123,7 +141,7 @@ export function HubWorkspace({
                 client.listSources(),
                 client.listRecords({}),
                 client.listHeroes(),
-                client.listViews != null ? client.listViews() : Promise.resolve([]),
+                client.listLayoutViews != null ? client.listLayoutViews() : Promise.resolve([]),
             ]);
             setSources(srcs ?? []);
             setRecords(recs ?? []);
@@ -138,8 +156,38 @@ export function HubWorkspace({
     }, [client, onPendingCountChange]);
 
     React.useEffect(() => {
+        if (view === "runs") {
+            // ⚙️ 后台运行面板自带共享水合 Store，不走 Hub 源/记录 RPC。
+            return;
+        }
         fireAndForget(refresh);
-    }, [refresh]);
+    }, [refresh, view]);
+
+    // hub:views render surface: fetch stored views when the tab is visible.
+    // Depends on `loading` so a post-review refresh (approve/reject on the
+    // board) reloads the render set too.
+    const viewsVisible = view === "views";
+    React.useEffect(() => {
+        if (!viewsVisible) {
+            return;
+        }
+        let alive = true;
+        fireAndForget(async () => {
+            try {
+                const res = (await client.listViews?.()) ?? [];
+                if (alive) {
+                    setViews(res);
+                }
+            } catch (e) {
+                if (alive) {
+                    setStatusBanner({ text: e instanceof Error ? e.message : String(e), kind: "err" });
+                }
+            }
+        });
+        return () => {
+            alive = false;
+        };
+    }, [client, viewsVisible, loading]);
 
     const handleAct = React.useCallback(
         async (
@@ -320,6 +368,14 @@ export function HubWorkspace({
             </div>
         ) : null;
 
+    if (view === "runs") {
+        return (
+            <div className="flex min-h-0 flex-1 flex-col">
+                <HubRunsView />
+            </div>
+        );
+    }
+
     if (activeView === "cockpit" || dynSpec?.layout === "cockpit") {
         return (
             <div className="flex min-h-0 flex-1 flex-col overflow-hidden" data-testid="hub-view-cockpit">
@@ -369,7 +425,7 @@ export function HubWorkspace({
                     placeholder={i18n.t("commontext:hub.filterPlaceholder")}
                     className="min-w-[180px] flex-1 rounded border border-border bg-surface px-2 py-1 text-xs text-primary outline-none focus:border-accent"
                 />
-                {projects.length > 0 && view !== "sources" && view !== "studio" && (
+                {projects.length > 0 && view !== "sources" && view !== "studio" && view !== "views" && (
                     <select
                         value={selectedProject}
                         onChange={(e) => setSelectedProject(e.target.value)}
@@ -417,7 +473,79 @@ export function HubWorkspace({
                 </div>
             )}
 
-            {view === "sources" ? (
+            {view === "views" ? (
+                <div className="min-h-0 flex-1 overflow-y-auto p-3" data-testid="hub-view-views">
+                    <div className="mb-3 text-[11px] text-secondary">{i18n.t("commontext:hub.viewsIntro")}</div>
+                    {(() => {
+                        const approved = views.filter((v) => v.status === "approved");
+                        if (approved.length === 0) {
+                            return (
+                                <div className="p-6 text-center text-xs text-secondary">
+                                    {i18n.t("commontext:hub.viewsEmpty")}
+                                </div>
+                            );
+                        }
+                        return (
+                            <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
+                                {approved.map((v) => (
+                                    <div
+                                        key={v.id}
+                                        className="flex flex-col gap-2 rounded-lg border border-border bg-surface p-3"
+                                        data-testid="hub-view-card"
+                                        data-view-id={v.id}
+                                    >
+                                        <div className="flex items-center gap-2">
+                                            <span className="text-xs font-semibold text-primary">{v.title}</span>
+                                            {v.sourceAgent && (
+                                                <span className="rounded bg-surface-soft px-1.5 py-0.5 font-mono text-[10px] text-secondary">
+                                                    🤖 {v.sourceAgent}
+                                                </span>
+                                            )}
+                                            <span className="ml-auto font-mono text-[10px] text-muted">
+                                                {i18n.t("commontext:hub.viewMeta", {
+                                                    count: v.rows.length,
+                                                    rev: v.rev,
+                                                })}
+                                            </span>
+                                        </div>
+                                        {v.summary && <div className="text-[11px] text-secondary">{v.summary}</div>}
+                                        <div className="overflow-x-auto" data-testid="hub-view-table">
+                                            <table className="w-full border-collapse text-left text-[11px]">
+                                                <thead>
+                                                    <tr>
+                                                        {v.columns.map((c) => (
+                                                            <th
+                                                                key={c}
+                                                                className="border-b border-border px-2 py-1 font-medium text-secondary"
+                                                            >
+                                                                {c}
+                                                            </th>
+                                                        ))}
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    {v.rows.map((row, i) => (
+                                                        <tr key={i}>
+                                                            {v.columns.map((c, j) => (
+                                                                <td
+                                                                    key={j}
+                                                                    className="border-b border-border/50 px-2 py-1 text-primary"
+                                                                >
+                                                                    {row[j] ?? ""}
+                                                                </td>
+                                                            ))}
+                                                        </tr>
+                                                    ))}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        );
+                    })()}
+                </div>
+            ) : view === "sources" ? (
                 <div className="min-h-0 flex-1 overflow-y-auto p-3">
                     <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                         <div className="text-[11px] text-secondary">{i18n.t("commontext:hub.sourcesIntro")}</div>
@@ -629,9 +757,7 @@ export function HubWorkspace({
                                 <div>
                                     <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
                                         <span className="rounded bg-accentbg px-1.5 py-0.5 text-accent">
-                                            {selectedRec.type === "schema_mount"
-                                                ? i18n.t("commontext:hub.badgeSchemaMount")
-                                                : selectedRec.type}
+                                            {hubTypeBadgeLabel(selectedRec.type)}
                                         </span>
                                         <span className="rounded border border-border px-1.5 py-0.5 text-secondary">
                                             {selectedRec.status}
@@ -652,15 +778,35 @@ export function HubWorkspace({
                                         )}
                                     </div>
                                     <div className="mt-2 text-sm font-semibold text-primary">{selectedRec.title}</div>
+                                    {selectedRec.type === "ask_user" && (
+                                        <div
+                                            className="mt-1.5 flex flex-wrap items-center gap-1.5"
+                                            data-testid="hub-detail-askuser-meta"
+                                        >
+                                            <span className="rounded border border-border/70 bg-surface px-1.5 py-0.5 font-mono text-[10px] text-secondary">
+                                                🤖 {i18n.t("commontext:hub.askUserAgent", { agent: selectedRec.project || selectedRec.sourceId })}
+                                            </span>
+                                            {askUserSessionFromTags(selectedRec) !== "" && (
+                                                <span className="rounded border border-border/70 bg-surface px-1.5 py-0.5 font-mono text-[10px] text-secondary">
+                                                    {i18n.t("commontext:hub.askUserSession", {
+                                                        session: askUserSessionFromTags(selectedRec),
+                                                    })}
+                                                </span>
+                                            )}
+                                        </div>
+                                    )}
                                     <div className="mt-1 truncate font-mono text-[10px] text-muted" title={selectedRec.sourceUri}>
                                         📄 {selectedRec.sourceUri}
                                     </div>
                                 </div>
 
                                 {(selectedRec.body || selectedRec.summary) && (
-                                    <pre className="whitespace-pre-wrap break-words rounded border border-border bg-surface p-2.5 font-mono text-[11px] leading-relaxed text-primary">
-                                        {selectedRec.body || selectedRec.summary}
-                                    </pre>
+                                    <MarkdownReadonly
+                                        text={selectedRec.body || selectedRec.summary}
+                                        compact
+                                        testId="hub-detail-markdown"
+                                        className="rounded border border-border bg-surface p-2.5 text-[11px] leading-relaxed text-primary"
+                                    />
                                 )}
 
                                 <div className="flex flex-wrap items-center gap-2">

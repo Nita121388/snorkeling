@@ -76,6 +76,83 @@ export function waitForPaint(deps: PaintWaitDeps = {}): Promise<void> {
     });
 }
 
+export interface ShellPaintWaitDeps extends PaintWaitDeps {
+    /** 同步强制样式刷新，确保 revealBody 在离开渲染进程前已写入 layout */
+    flushStyle?: () => void;
+    /** 注入不受 Chromium 1Hz 后台定时器节流钳制的宏任务调度器（默认 MessageChannel） */
+    scheduleMacrotask?: (cb: () => void) => void;
+}
+
+function defaultScheduleUnthrottledMacrotask(cb: () => void): void {
+    if (typeof MessageChannel === "function") {
+        const channel = new MessageChannel();
+        channel.port1.onmessage = () => {
+            channel.port1.onmessage = null;
+            channel.port1.close();
+            channel.port2.close();
+            cb();
+        };
+        channel.port2.postMessage(null);
+        return;
+    }
+    setTimeout(cb, 0);
+}
+
+/**
+ * 离屏轻壳提交等待（cold-tab-switch-perf）：
+ *
+ * 根因：WebContentsView 在离屏 (-15000,-15000) 且 backgroundThrottling:true 时，
+ * Chromium 会暂停 rAF 并把 setTimeout(100) 对齐到 1Hz（实测 paintMs = 424~1351ms），
+ * 导致主进程迟迟拿不到 wave-ready、用户点完冷 Tab 干等 1~2 秒不跳转。
+ *
+ * 解决：先同步 flushStyle 把 revealBody 落进布局，再让 rAF 与「两拍 MessageChannel 宏任务」
+ * 竞速（MessageChannel 不受 Chromium 1Hz 后台定时器钳制；两拍足以排空 React 副作用/布局提交）：
+ * - 视图已在前台时 rAF 在 ≤16ms 内胜出；
+ * - 视图在离屏被节流时，两拍 MessageChannel 在 ~2~4ms 胜出，立刻发 wave-ready 让主进程
+ *   把视图拉到 (0,0) 退出后台节流，随后在前台全速首绘与水合。
+ */
+export function waitForShellPaint(deps: ShellPaintWaitDeps = {}): Promise<void> {
+    try {
+        deps.flushStyle?.();
+    } catch {
+        // 样式刷新异常不许阻断首屏
+    }
+    const timeoutMs = deps.timeoutMs ?? PaintFallbackTimeoutMs;
+    const raf =
+        deps.raf ??
+        ((cb: () => void) => {
+            if (typeof requestAnimationFrame === "function") {
+                requestAnimationFrame(cb);
+            } else {
+                setTimeout(cb, 0);
+            }
+        });
+    const scheduleMacrotask = deps.scheduleMacrotask ?? defaultScheduleUnthrottledMacrotask;
+    return new Promise<void>((resolve) => {
+        let done = false;
+        let timer: ReturnType<typeof setTimeout> = null;
+        const finish = () => {
+            if (done) {
+                return;
+            }
+            done = true;
+            if (timer != null) {
+                clearTimeout(timer);
+            }
+            resolve();
+        };
+        timer = setTimeout(finish, timeoutMs);
+        raf(finish);
+        // 两拍宏任务：第 1 拍让 React 自身 MessageChannel 队列排空，第 2 拍确认 DOM 提交落定
+        scheduleMacrotask(() => {
+            if (done) {
+                return;
+            }
+            scheduleMacrotask(finish);
+        });
+    });
+}
+
 /**
  * 发 "ready"（主进程 initPromise）不等字体就绪。
  *

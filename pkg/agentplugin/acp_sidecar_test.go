@@ -365,3 +365,60 @@ func TestEchoACPUntrustedRefusesSpawn(t *testing.T) {
 		t.Fatalf("refusal error = %q", err)
 	}
 }
+
+// TestEchoACPPermissionDenied is the P6a deny path: answering the AskUser
+// request with deny must send permission/respond {outcome: "deny"} and end
+// the turn with TurnFailed (the echo sidecar reports turn/error on denial),
+// and the turn state must reset so the next prompt still works.
+func TestEchoACPPermissionDenied(t *testing.T) {
+	setupEchoACP(t)
+	rec := approveEchoACP(t)
+
+	adapter := NewACPAdapter(rec.Manifest, rec.Dir)
+	prevFactory := chat.RegisterProviderFactory("echo-acp", func() chat.Provider { return adapter })
+	defer chat.RegisterProviderFactory("echo-acp", prevFactory)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	session, err := adapter.Start(ctx, chat.StartOptions{ProjectPath: t.TempDir()})
+	if err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	defer session.Close()
+
+	collector := newEventCollector()
+	unsub := session.OnEvent(collector.onEvent)
+	defer unsub()
+
+	if err := session.Prompt(ctx, "guarded permission echo"); err != nil {
+		t.Fatalf("prompt: %v", err)
+	}
+	ask := collector.waitFor(t, chat.AskUser, 15*time.Second)
+	if ask.AskUserID == "" {
+		t.Fatalf("AskUser event malformed: %+v", ask)
+	}
+
+	// Deny through the same writeback channel the Hub approval board uses.
+	if err := adapter.RespondPermission(ctx, session, ask.AskUserID, PermissionDeny, nil); err != nil {
+		t.Fatalf("RespondPermission(deny): %v", err)
+	}
+	fail := collector.waitFor(t, chat.TurnFailed, 15*time.Second)
+	if !strings.Contains(fail.Error, "denied") {
+		t.Fatalf("TurnFailed error = %q, want it to mention denial", fail.Error)
+	}
+
+	// The turn state must have reset: a plain second prompt is accepted.
+	if err := session.Prompt(ctx, "second plain echo"); err != nil {
+		t.Fatalf("prompt 2 (turn state must reset after denial): %v", err)
+	}
+	collector.waitFor(t, chat.TurnEnd, 15*time.Second)
+	var text2 strings.Builder
+	for _, evt := range collector.snapshot() {
+		if evt.Type == chat.AssistantDelta {
+			text2.WriteString(evt.Text)
+		}
+	}
+	if !strings.Contains(text2.String(), "echo: second plain echo") {
+		t.Fatalf("turn 2 assistant text = %q", text2.String())
+	}
+}

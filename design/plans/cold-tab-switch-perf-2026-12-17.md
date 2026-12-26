@@ -156,3 +156,8 @@
   1. `emain/emain-tabview.ts` `computeBgColor` 改为按 `app:theme`（`light=#f2eee5` / `monochrome=#f7f6f3` / `dark=#222222` / `system` 跟随 `nativeTheme.shouldUseDarkColors`）设置原生底色并新增 `syncBackgroundColor`，`emain-window.ts` `initializeTab` 在离屏挂载前同步一次最新主题色，避免浅色/单色主题切屏露 `#222222` 黑底；
   2. `frontend/app/tab/tabcontent.tsx` 将轻壳阶段 `tab-shell-placeholder` 从纯空底色小字升级为按块数（1~3）渲染的主题色结构化块骨架（边框+头栏条+内容条），消除跳上屏到水合之间的“暗空闪一下”；
   3. `emain/emain-window.ts` 修复等待期连点同一冷 Tab 被 `switchGen` 自废 `superseded` 的竞态（`latestDecoupledTabId` 同 Tab 合并去重 + `retainTabViewOffScreen` 禁止将 `activeTabView` 反手踢回离屏）。
+- 2026-12-25 真机日志深挖与 4 项零开销优化（针对用户反馈「白边」与「冷切仍偏慢、需要平滑骨架动画」）：
+  1. 修复 `frontend/app/tab/tabcontent.tsx` 轻壳骨架误用未定义 `--block-border-color` 导致暗色主题回退成 `#f7f7f7` 刺眼白边，统一改为 `@theme inline` 主题 token（`border-border/50`、`bg-block`、`bg-secondary/*`、`--block-border-radius`、`--header-height`）。
+  2. 消除离屏 `paintMs` 424–1351ms 1Hz 节流空等：新增 `waitForShellPaint`（`frontend/app/wave/init-boot.ts`），同步 `flushStyle` 后用 `rAF` 与两拍 `MessageChannel` 宏任务竞速（不受 Chromium 1Hz 后台定时器钳制），第一时间回报 `wave-ready` 让视图切到 `(0,0)` 退出节流。
+  3. 消除 Stage 2 `layout` 被堵 773–1395ms：新增 `buildColdInitBatchORefs`（`frontend/app/wave/reinit-wave-plan.ts`），在 `initWaveShell` 的 `root.render` 之前单次批量预热 `layout:* + block:* + ws.tabids`，避免 `<TabBar>` 首帧发出 22+ 个散装 `GetObject("tab:*")` 塞爆 6 连接池；Stage 2 命中 `layout` 缓存直接跳过二次 `reloadWaveObject`，并在前台让出 1 帧（上限 50ms）后全速水合。
+  4. 0ms 点击乐观扫光 + 布局感知 GPU 骨架动画：`tab-optimistic-active.ts` / `tab.tsx` / `tab.scss` 为被点冷 Tab 增加 2px 底部 accent 扫光条；`tab-skeleton-layout.ts` / `tab-skeleton.scss` / `tabcontent.tsx` 按已预热的 `layout` 方向与比例渲染 GPU 合成层 shimmer 骨架（尊重 `prefers-reduced-motion`，重块水合后卸载，并带 120ms 柔和淡入）。

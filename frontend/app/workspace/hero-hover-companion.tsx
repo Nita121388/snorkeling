@@ -134,6 +134,7 @@ export const HeroHoverCompanionPanel = React.memo(function HeroHoverCompanionPan
     const [activeTab, setActiveTab] = React.useState<HeroHoverTab>("chat");
     const [botSession, setBotSession] = React.useState<HeroBotSessionInfo | null>(null);
     const [resumingTui, setResumingTui] = React.useState(false);
+    const [resumeError, setResumeError] = React.useState("");
     const [localPending, setLocalPending] = React.useState<HubRecord[]>([]);
     const [localNotices, setLocalNotices] = React.useState<HubRecord[]>([]);
     const [snoozedIds, setSnoozedIds] = React.useState<Set<string>>(() => new Set());
@@ -147,6 +148,7 @@ export const HeroHoverCompanionPanel = React.memo(function HeroHoverCompanionPan
         setReadNoticeIds(loadReadNoticeIds(hero.id));
         setConfirmHighId(null);
         setActionError("");
+        setResumeError("");
         setSystemNotices([]);
         setBotSession(null);
     }, [hero.id]);
@@ -179,11 +181,12 @@ export const HeroHoverCompanionPanel = React.memo(function HeroHoverCompanionPan
 
     const handleUpgradeToTui = React.useCallback(() => {
         if (resumingTui) return;
-        const homeBase = makeHeroHomeBase(rosterRoot, hero.id);
         if (botSession == null || activeClient == null) {
-            onFallbackLaunchTui();
+            // No live Bot session: never silently fall back to a fresh TUI launch.
+            setResumeError(t("workspace:heroLaunch.companion.resumeTuiNoSession"));
             return;
         }
+        const homeBase = makeHeroHomeBase(rosterRoot, hero.id);
         setResumingTui(true);
         fireAndForget(async () => {
             try {
@@ -191,14 +194,22 @@ export const HeroHoverCompanionPanel = React.memo(function HeroHoverCompanionPan
                     identifier: `${botSession.source}:${botSession.sessionId}`,
                     cwd: homeBase || undefined,
                 });
+                setResumeError("");
                 onCloseAll();
-            } catch {
-                onFallbackLaunchTui();
+            } catch (e) {
+                // Never auto-launch a fresh TUI on resume failure; the error bar
+                // offers explicit "Retry" / "Launch new TUI" choices instead.
+                setResumeError(e instanceof Error ? e.message : String(e));
             } finally {
                 setResumingTui(false);
             }
         });
-    }, [activeClient, botSession, hero.id, onCloseAll, onFallbackLaunchTui, resumingTui, rosterRoot]);
+    }, [activeClient, botSession, hero.id, onCloseAll, resumingTui, rosterRoot, t]);
+
+    const handleFallbackLaunchTui = React.useCallback(() => {
+        setResumeError("");
+        onFallbackLaunchTui();
+    }, [onFallbackLaunchTui]);
 
     const handleDecide = React.useCallback(
         async (rec: HubRecord, actionKey: "approve" | "reject") => {
@@ -290,6 +301,11 @@ export const HeroHoverCompanionPanel = React.memo(function HeroHoverCompanionPan
                         type="button"
                         data-testid="hero-hover-pin-btn"
                         aria-pressed={isPinnedVisual}
+                        aria-label={
+                            isPinnedVisual
+                                ? t("workspace:heroLaunch.companion.unpinTitle")
+                                : t("workspace:heroLaunch.companion.pinTitle")
+                        }
                         onClick={onTogglePin}
                         title={
                             isPinnedVisual
@@ -297,22 +313,28 @@ export const HeroHoverCompanionPanel = React.memo(function HeroHoverCompanionPan
                                 : t("workspace:heroLaunch.companion.pinTitle")
                         }
                         className={clsx(
-                            "cursor-pointer rounded border px-1.5 py-0.5 text-[10px] transition-colors",
-                            isPinnedVisual
-                                ? "border-accent/50 bg-accent/15 text-accent"
-                                : "border-border/70 bg-surface text-secondary hover:border-accent hover:text-foreground"
+                            "flex h-6 w-6 cursor-pointer items-center justify-center rounded-sm transition-colors hover:bg-hoverbg",
+                            isPinnedVisual ? "text-accent" : "text-muted hover:text-foreground"
                         )}
                     >
-                        {isPinnedVisual
-                            ? t("workspace:heroLaunch.companion.pinned")
-                            : t("workspace:heroLaunch.companion.pin")}
+                        <i
+                            className={clsx(
+                                "fa fa-solid fa-thumbtack text-[11px] transition-transform",
+                                !isPinnedVisual && "-rotate-45"
+                            )}
+                            aria-hidden="true"
+                        />
                     </button>
                     <button
                         type="button"
                         data-testid="hero-hover-upgrade-tui"
-                        disabled={resumingTui}
+                        disabled={resumingTui || botSession == null}
                         onClick={handleUpgradeToTui}
-                        title={t("workspace:heroLaunch.companion.upgradeTuiTitle")}
+                        title={
+                            botSession == null
+                                ? t("workspace:heroLaunch.companion.upgradeTuiNoSessionTitle")
+                                : t("workspace:heroLaunch.companion.upgradeTuiTitle")
+                        }
                         className="cursor-pointer rounded border border-border/70 bg-surface px-1.5 py-0.5 text-[10px] text-primary transition-colors hover:border-accent hover:text-accent disabled:opacity-50"
                     >
                         🖥 {t("workspace:heroLaunch.companion.upgradeTui")}
@@ -341,8 +363,40 @@ export const HeroHoverCompanionPanel = React.memo(function HeroHoverCompanionPan
                 </div>
             </div>
 
+            {/* Resume-to-TUI failure bar: explicit retry / launch-new choices only. */}
+            {resumeError !== "" && (
+                <div
+                    data-testid="hero-hover-resume-error"
+                    className="flex shrink-0 flex-wrap items-center gap-2 border-b border-error/40 bg-error/10 px-3 py-1.5 text-[11px] text-error"
+                >
+                    <span className="min-w-0 flex-1 break-words">
+                        {t("workspace:heroLaunch.companion.resumeTuiFailed")}: {resumeError}
+                    </span>
+                    <button
+                        type="button"
+                        data-testid="hero-hover-resume-retry"
+                        disabled={resumingTui || botSession == null}
+                        onClick={handleUpgradeToTui}
+                        className="cursor-pointer rounded border border-error/50 bg-error/10 px-2 py-0.5 text-[10px] text-error transition-colors hover:bg-error/20 disabled:opacity-50"
+                    >
+                        {t("workspace:heroLaunch.companion.retryResumeTui")}
+                    </button>
+                    <button
+                        type="button"
+                        data-testid="hero-hover-resume-launch-new"
+                        onClick={handleFallbackLaunchTui}
+                        className="cursor-pointer rounded border border-border/70 bg-surface px-2 py-0.5 text-[10px] text-primary transition-colors hover:border-accent hover:text-accent"
+                    >
+                        {t("workspace:heroLaunch.companion.fallbackLaunchTui")}
+                    </button>
+                </div>
+            )}
+
             {/* 3 Tabs: Chat / Approvals / Notices */}
-            <div className="flex shrink-0 items-center gap-1 border-b border-border/60 bg-surface-soft/50 px-2.5" role="tablist">
+            <div
+                className="flex shrink-0 items-center gap-1 border-b border-border/60 bg-surface-soft/50 px-2.5"
+                role="tablist"
+            >
                 <button
                     type="button"
                     role="tab"
@@ -453,9 +507,7 @@ export const HeroHoverCompanionPanel = React.memo(function HeroHoverCompanionPan
                                     data-testid={`hero-hover-ask-${rec.id}`}
                                     className={clsx(
                                         "flex flex-col gap-2 rounded-lg border p-2.5",
-                                        isSnoozed
-                                            ? "border-warning/40 bg-warning/5"
-                                            : "border-border/70 bg-surface"
+                                        isSnoozed ? "border-warning/40 bg-warning/5" : "border-border/70 bg-surface"
                                     )}
                                 >
                                     <div className="flex items-center gap-1.5">

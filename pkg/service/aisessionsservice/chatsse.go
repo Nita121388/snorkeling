@@ -16,6 +16,7 @@ import (
 
 	"github.com/wavetermdev/waveterm/pkg/aisessions"
 	"github.com/wavetermdev/waveterm/pkg/aisessions/chat"
+	"github.com/wavetermdev/waveterm/pkg/hub"
 	"github.com/wavetermdev/waveterm/pkg/wavebase"
 	"github.com/wavetermdev/waveterm/pkg/web/sse"
 )
@@ -270,6 +271,10 @@ func AISessionsChatStreamHandler(w http.ResponseWriter, r *http.Request) {
 	// Wire mapped ChatEvents to the SSE stream.
 	turnDone := make(chan struct{})
 	var endType chat.ChatEventType
+	// hubSessionID tracks the promoted real session id for the AskUser→Hub
+	// board sync (Pack P6a). Written and read only on the session reader
+	// goroutine (the OnEvent callback below), so no extra lock is needed.
+	hubSessionID := req.SessionID
 	unsub := session.OnEvent(func(evt chat.ChatEvent) {
 		if evt.Type == chat.TurnEnd || evt.Type == chat.TurnFailed {
 			endType = evt.Type
@@ -290,7 +295,14 @@ func AISessionsChatStreamHandler(w http.ResponseWriter, r *http.Request) {
 			if mirror != nil {
 				mirror.ObserveSessionID(evt.SessionID)
 			}
+			hubSessionID = evt.SessionID
 			registerLiveChatSession(req, &chat.SessionStateInfo{SessionID: evt.SessionID}, projectPath)
+		}
+		// P6a: an AskUser permission request is mirrored into the Hub approval
+		// board (CommonText 审批牌桌). The in-session SSE card path stays the
+		// primary channel; the board is an additive, idempotent second channel.
+		if evt.Type == chat.AskUser {
+			syncAskUserToHub(req.Source, session, hubSessionID, evt)
 		}
 		_ = sseHandler.WriteJsonData(evt)
 	})
@@ -412,6 +424,11 @@ func handleChatFollowStream(sseHandler *sse.SSEHandlerCh, r *http.Request, req A
 		_ = sseHandler.WriteJsonData(chat.ChatEvent{Type: chat.SystemNotice, Notice: "earlier events truncated"})
 	}
 	for i := range replayed {
+		// P6a: replayed AskUser events register idempotently on the Hub board
+		// (resolved requests are never resurrected).
+		if replayed[i].Type == chat.AskUser {
+			syncAskUserToHub(req.Source, session, req.SessionID, replayed[i])
+		}
 		_ = sseHandler.WriteJsonData(replayed[i])
 	}
 	closeTicker := time.NewTicker(chatFollowClosePoll)
@@ -419,6 +436,9 @@ func handleChatFollowStream(sseHandler *sse.SSEHandlerCh, r *http.Request, req A
 	for {
 		select {
 		case evt := <-evCh:
+			if evt.Type == chat.AskUser {
+				syncAskUserToHub(req.Source, session, req.SessionID, evt)
+			}
 			_ = sseHandler.WriteJsonData(evt)
 		case <-r.Context().Done():
 			// Client went away: drop the stream, keep the session alive.
@@ -481,4 +501,132 @@ func provisionalChatTitle(message string) string {
 // touching the browsing service file in this experimental branch).
 func svrDebugf(format string, args ...any) {
 	log.Printf("[aisessions-chat] "+format, args...)
+}
+
+// ---------------------------------------------------------------------------
+// Pack P6a: AskUser permission requests ↔ CommonText approval board
+// ---------------------------------------------------------------------------
+
+// askUserRespondTimeout bounds the permission/respond writeback triggered by
+// a confirmed board action (HubActCommand).
+const askUserRespondTimeout = 15 * time.Second
+
+// syncAskUserToHub mirrors one ChatEvent{AskUser} onto the process-wide Hub
+// AskUser board so the permission request appears on the CommonText approval
+// deck. Registration is idempotent: a replayed or re-observed event refreshes
+// the pending entry, and an already-answered request is never resurrected.
+//
+// It must stay non-blocking: it runs on the session event-reader goroutine.
+func syncAskUserToHub(source string, session *chat.Session, sessionID string, evt chat.ChatEvent) {
+	if session == nil || strings.TrimSpace(evt.AskUserID) == "" {
+		return
+	}
+	body := evt.AskUserBody
+	if sid := askUserString(body["sessionId"]); sid != "" {
+		sessionID = sid
+	}
+	kind := askUserString(body["kind"])
+	title := askUserString(body["title"])
+	if title == "" {
+		if kind != "" {
+			title = fmt.Sprintf("权限请求（%s）", kind)
+		} else {
+			title = "Agent 权限请求"
+		}
+	}
+	options := askUserOptionLabels(body["options"])
+	entry := hub.AskUserEntry{
+		Source:    source,
+		SessionID: sessionID,
+		AskUserID: evt.AskUserID,
+		Title:     title,
+		Kind:      kind,
+		Options:   options,
+		Body:      formatAskUserBody(source, sessionID, kind, options),
+		CreatedAt: time.Now(),
+		Resolve: func(allow bool) error {
+			return respondChatPermission(source, session, evt.AskUserID, allow)
+		},
+		Liveness: func() bool { return session.State() != chat.StateClosed },
+	}
+	if _, err := hub.DefaultAskUserBoard().RegisterAskUser(entry); err != nil {
+		svrDebugf("askuser hub sync failed: %v", err)
+	}
+}
+
+// respondChatPermission writes a board decision back into the live chat
+// session through the adapter's permission/respond round-trip.
+func respondChatPermission(source string, session *chat.Session, requestID string, allow bool) error {
+	provider, err := chat.ProviderForSource(source)
+	if err != nil {
+		return fmt.Errorf("chat source %q unavailable: %w", source, err)
+	}
+	responder, ok := provider.(chat.PermissionResponder)
+	if !ok {
+		return fmt.Errorf("chat source %q cannot answer permission requests", source)
+	}
+	outcome := chat.PermissionOutcomeDeny
+	if allow {
+		outcome = chat.PermissionOutcomeAllow
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), askUserRespondTimeout)
+	defer cancel()
+	return responder.RespondPermission(ctx, session, requestID, outcome, nil)
+}
+
+func askUserString(v any) string {
+	if s, ok := v.(string); ok {
+		return strings.TrimSpace(s)
+	}
+	return ""
+}
+
+// askUserOptionLabels normalizes the ACP options list ({id, name} objects or
+// bare strings) into human labels for the board card.
+func askUserOptionLabels(v any) []string {
+	items, ok := v.([]any)
+	if !ok {
+		return nil
+	}
+	out := make([]string, 0, len(items))
+	for _, item := range items {
+		switch opt := item.(type) {
+		case string:
+			if s := strings.TrimSpace(opt); s != "" {
+				out = append(out, s)
+			}
+		case map[string]any:
+			id := askUserString(opt["id"])
+			name := askUserString(opt["name"])
+			switch {
+			case id != "" && name != "" && id != name:
+				out = append(out, fmt.Sprintf("%s (%s)", id, name))
+			case id != "":
+				out = append(out, id)
+			case name != "":
+				out = append(out, name)
+			}
+		}
+	}
+	return out
+}
+
+func formatAskUserBody(source, sessionID, kind string, options []string) string {
+	var b strings.Builder
+	if kind != "" {
+		fmt.Fprintf(&b, "kind: %s\n", kind)
+	}
+	if len(options) > 0 {
+		b.WriteString("options:\n")
+		for _, opt := range options {
+			fmt.Fprintf(&b, "  - %s\n", opt)
+		}
+	}
+	if sessionID != "" {
+		fmt.Fprintf(&b, "session: %s\n", sessionID)
+	}
+	if source != "" {
+		fmt.Fprintf(&b, "agent: %s", source)
+	}
+	return strings.TrimRight(b.String(), "\n")
 }

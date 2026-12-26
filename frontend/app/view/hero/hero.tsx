@@ -15,20 +15,21 @@
 // (buildHeroLaunchBlockDef) and deliberately does NOT inject a main workdir:
 // the roster has no "today's project" semantics.
 
+import { globalStore } from "@/app/store/jotaiStore";
 import { RpcApi } from "@/app/store/wshclientapi";
 import { TabRpcClient } from "@/app/store/wshrpcutil";
-import { globalStore } from "@/app/store/jotaiStore";
 import type { WaveEnv, WaveEnvSubset } from "@/app/waveenv/waveenv";
 import { buildHeroLaunchBlockDef } from "@/app/workspace/hero-launch";
 import { i18n } from "@/i18n/config";
 import { localeTextAtom } from "@/i18n/i18nmodel";
-import { HeroBotChatPanel, type HeroBotSessionInfo } from "./hero-bot-chat";
+import { MarkdownReadonly } from "@/app/element/markdown-readonly";
 import { copyText } from "@/util/clipboard";
 import { displayPath, fireAndForget, isBlank } from "@/util/util";
 import clsx from "clsx";
 import * as jotai from "jotai";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
+import { HeroBotChatPanel, type HeroBotSessionInfo } from "./hero-bot-chat";
 import {
     HeroCreateCommand,
     deriveRosterRows,
@@ -247,10 +248,16 @@ function HeroDetail({
     const charter = isBlank(row.charter) ? "" : row.charter;
     const [botSession, setBotSession] = React.useState<HeroBotSessionInfo | null>(null);
     const [resumingTui, setResumingTui] = React.useState(false);
+    const [resumeError, setResumeError] = React.useState("");
+
+    React.useEffect(() => {
+        setResumeError("");
+    }, [row.id]);
 
     const onResumeTui = React.useCallback(() => {
-        if (botSession == null || resumingTui || TabRpcClient == null) {
-            onLaunch(row);
+        if (resumingTui) return;
+        if (botSession == null || TabRpcClient == null) {
+            setResumeError(i18n.t("hero:detail.resumeTuiFailed"));
             return;
         }
         setResumingTui(true);
@@ -260,14 +267,21 @@ function HeroDetail({
                     identifier: `${botSession.source}:${botSession.sessionId}`,
                     cwd: homeBase,
                 });
+                setResumeError("");
             } catch (e) {
-                console.warn("hero bot resume to TUI failed, falling back to fresh launch", e);
-                onLaunch(row);
+                // Never silently launch a fresh TUI on resume failure; the error
+                // bar offers explicit "Retry" / "Launch new TUI" choices.
+                setResumeError(e instanceof Error ? e.message : String(e));
             } finally {
                 setResumingTui(false);
             }
         });
-    }, [botSession, homeBase, onLaunch, resumingTui, row]);
+    }, [botSession, homeBase, resumingTui]);
+
+    const onLaunchNewTui = React.useCallback(() => {
+        setResumeError("");
+        onLaunch(row);
+    }, [onLaunch, row]);
 
     return (
         <div className="flex min-h-0 flex-1 flex-col">
@@ -316,6 +330,34 @@ function HeroDetail({
                     </button>
                 </div>
             </div>
+
+            {resumeError !== "" && (
+                <div
+                    data-testid="hero-detail-resume-error"
+                    className="flex shrink-0 flex-wrap items-center gap-2 border-b border-error/40 bg-error/10 px-4 py-1.5 text-[11px] text-error"
+                >
+                    <span className="min-w-0 flex-1 break-words">
+                        {i18n.t("hero:detail.resumeTuiFailed")}: {resumeError}
+                    </span>
+                    <button
+                        type="button"
+                        data-testid="hero-detail-resume-retry"
+                        disabled={resumingTui}
+                        onClick={onResumeTui}
+                        className="shrink-0 cursor-pointer rounded border border-error/50 bg-error/10 px-2 py-0.5 text-[10px] text-error transition-colors hover:bg-error/20 disabled:opacity-50"
+                    >
+                        {i18n.t("hero:detail.retryResumeTui")}
+                    </button>
+                    <button
+                        type="button"
+                        data-testid="hero-detail-resume-launch-new"
+                        onClick={onLaunchNewTui}
+                        className="shrink-0 cursor-pointer rounded border border-border/70 bg-surface px-2 py-0.5 text-[10px] text-primary transition-colors hover:border-accent hover:text-accent"
+                    >
+                        {i18n.t("hero:detail.launchNewTui")}
+                    </button>
+                </div>
+            )}
 
             <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
                 <HeroBotChatPanel
@@ -392,9 +434,13 @@ function HeroDetail({
                     {charter === "" ? (
                         <div className="text-[11px] text-secondary">{emptyCharterText()}</div>
                     ) : (
-                        <pre className="whitespace-pre-wrap break-words rounded border border-border bg-surface px-3 py-2 font-mono text-[11px] leading-relaxed text-primary">
-                            {charter}
-                        </pre>
+                        <MarkdownReadonly
+                            text={charter}
+                            stripFrontmatter
+                            compact
+                            testId="hero-charter-markdown"
+                            className="rounded border border-border bg-surface px-3 py-2 text-[12px]"
+                        />
                     )}
                 </section>
             </div>
@@ -448,9 +494,7 @@ function HeroView({ model, showTitle = true }: HeroViewProps) {
     return (
         <div className="flex h-full min-h-0 w-full flex-col overflow-hidden bg-block">
             <div className="flex items-center gap-2 border-b border-border/60 px-3 py-1.5">
-                {showTitle && (
-                    <span className="text-[11px] font-medium text-primary">{i18n.t("hero:viewName")}</span>
-                )}
+                {showTitle && <span className="text-[11px] font-medium text-primary">{i18n.t("hero:viewName")}</span>}
                 <span className="truncate font-mono text-[10px] text-secondary" title={overview?.root ?? ""}>
                     {overview?.root ?? ""}
                 </span>

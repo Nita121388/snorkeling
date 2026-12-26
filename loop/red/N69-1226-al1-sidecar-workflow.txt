@@ -1,0 +1,7 @@
+=== G2 RED PROOF: N69-1226-al1-sidecar-workflow (HEAD 20fe22d5d) ===
+1. pkg/agentplugin/artifact_spill.go exists? false
+   acp_sidecar.go contains MaxInline/artifact_spill/inlineMax? false
+2. pkg/agenthook/workflow_runner.go exists? false
+   DispatchHero callers in pkg/wshrpc/wshserver/? 0
+3. pkg/hub/trigger.go contains WakeTimeout? false
+VERDICT: RED (all 3 target behaviors missing at HEAD 20fe22d5d)

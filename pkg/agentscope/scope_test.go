@@ -80,6 +80,7 @@ func surfaceCommands() map[string]string {
 		"hubsources":                  Observe,
 		"hublist":                     Observe,
 		"hubviews":                    Observe,
+		"hubviewlist":                 Observe,
 		"herochatget":                 Observe,
 		"agentrunwait":                Observe,
 		"getmeta":                     Observe,
@@ -111,6 +112,7 @@ func surfaceCommands() map[string]string {
 		"hubproposemount":        Data,
 		"hubproposeview":         Data,
 		"hubproposesediment":     Data,
+		"hubviewsubmit":          Data,
 		"herochatreset":          Data,
 
 		// launch: start a process the user has to see
@@ -123,6 +125,26 @@ func surfaceCommands() map[string]string {
 		// destructive: host agent config writes (design §3.3.2 "Admin")
 		"hookinstall":   Destructive,
 		"hookuninstall": Destructive,
+
+		// session index maintenance (P6c): stats is a read; VACUUM rewrites the
+		// whole index file (admin), gated on Confirm inside the handler.
+		"sessionindexstats":  Observe,
+		"sessionindexvacuum": Destructive,
+	}
+}
+
+// TestSessionIndexMaintenanceScopes pins the P6c registration: the stats
+// probe must never require a write scope, while the vacuum must stay above
+// launch (it rewrites a multi-GB user database file).
+func TestSessionIndexMaintenanceScopes(t *testing.T) {
+	if scope, ok := RequiredForCommand("sessionindexstats"); !ok || scope != Observe {
+		t.Errorf("sessionindexstats scope = (%q, %v), want (observe, true)", scope, ok)
+	}
+	if scope, ok := RequiredForCommand("sessionindexvacuum"); !ok || scope != Destructive {
+		t.Errorf("sessionindexvacuum scope = (%q, %v), want (destructive, true)", scope, ok)
+	}
+	if Allows([]string{Launch}, "sessionindexvacuum") {
+		t.Error("sessionindexvacuum must not pass on a launch-only token")
 	}
 }
 

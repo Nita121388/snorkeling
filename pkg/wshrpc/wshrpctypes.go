@@ -204,14 +204,24 @@ type WshRpcInterface interface {
 	HubListCommand(ctx context.Context, data HubListRequest) ([]HubRecord, error)
 	HubActCommand(ctx context.Context, data HubApplyRequest) (*HubApplyResult, error)
 	HubProposeMountCommand(ctx context.Context, data HubProposeMountRequest) (*HubRecord, error)
-	// Declarative Hub views (settings hub:views): reading is observe; a view
-	// mount only enters the pending approval queue, never writes settings.
-	HubViewsCommand(ctx context.Context) ([]HubViewSpec, error)
+	// Declarative Hub layout views (settings hub:views): reading is observe; a
+	// view mount only enters the pending approval queue, never writes settings.
+	HubViewsCommand(ctx context.Context) ([]HubLayoutViewSpec, error)
 	HubProposeViewCommand(ctx context.Context, data HubProposeViewRequest) (*HubRecord, error)
 	// HubProposeSedimentCommand queues a G8 dual-proposal (spec patch +
 	// CommonText draft) for human approval; zero bytes are written to the
 	// repo's .trellis/spec until the pending record is approved.
 	HubProposeSedimentCommand(ctx context.Context, data HubProposeSedimentRequest) (*HubRecord, error)
+	// Pack P6b hub:views: agent-submitted data views land pending; list is
+	// observe; review is the human-only approval path (refuses agent tokens,
+	// and the command is deliberately absent from the agentscope surface).
+	HubViewSubmitCommand(ctx context.Context, data HubViewSubmitRequest) (*HubViewSpec, error)
+	HubViewListCommand(ctx context.Context, data HubViewListRequest) ([]HubViewSpec, error)
+	HubViewReviewCommand(ctx context.Context, data HubViewReviewRequest) (*HubViewSpec, error)
+	// Pack P6b 档2: activate the built-in 06:50 cross-repo pulse morning-brief
+	// hero template (scaffold + daily scheduled task). Human-initiated only;
+	// deliberately absent from the agentscope surface.
+	MorningBriefInstallCommand(ctx context.Context, data MorningBriefInstallRequest) (*MorningBriefInstallResult, error)
 	// Session DAG (ADE control plane A6 part 2): persistent session-outcome
 	// rules. Create/Cancel are writes over the <WaveDataDir>/session-dags.json
 	// store; List is read-only.
@@ -224,6 +234,14 @@ type WshRpcInterface interface {
 	HeroChatResetCommand(ctx context.Context, data HeroChatGetRequest) (*HeroChatState, error)
 	// SessionMarkCommand stars/unstars a session (view state, design D5).
 	SessionMarkCommand(ctx context.Context, data SessionMarkRequest) (*SessionMarkResult, error)
+	// SessionIndexStatsCommand reads the AI Sessions index maintenance view
+	// (file size + freelist estimate). Read-only.
+	SessionIndexStatsCommand(ctx context.Context, data SessionIndexStatsRequest) (*SessionIndexStatsResult, error)
+	// SessionIndexVacuumCommand rewrites the AI Sessions index file to return
+	// freelist pages to the OS. Admin/destructive semantics: the handler
+	// demands Confirm and reports E_BUSY instead of hard-waiting on WAL
+	// contention.
+	SessionIndexVacuumCommand(ctx context.Context, data SessionIndexVacuumRequest) (*SessionIndexVacuumResult, error)
 	// agent dispatch queue (server-held delivery state; consumed by desktop UI,
 	// CLI, MCP and future mobile clients)
 	AgentDispatchListCommand(ctx context.Context, data AgentDispatchListRequest) ([]agentdispatch.Record, error)
@@ -2216,6 +2234,43 @@ type SessionMarkRequest struct {
 	Marked     bool   `json:"marked"`
 }
 
+// SessionIndexStatsRequest has no parameters: it always reports the app's
+// default AI Sessions SQLite index.
+type SessionIndexStatsRequest struct{}
+
+// SessionIndexStatsResult is the maintenance snapshot of the AI Sessions
+// index database. FreelistBytes is the estimate a VACUUM can reclaim.
+type SessionIndexStatsResult struct {
+	Version       int    `json:"version"`
+	Path          string `json:"path"`
+	FileBytes     int64  `json:"filebytes"`
+	WalBytes     int64  `json:"walbytes"`
+	PageBytes     int64  `json:"pagebytes"`
+	PageCount     int64  `json:"pagecount"`
+	FreelistPages int64  `json:"freelistpages"`
+	FreelistBytes int64  `json:"freelistbytes"`
+}
+
+// SessionIndexVacuumRequest runs the maintenance VACUUM. Admin/destructive:
+// the handler refuses without Confirm=true (the settings UI asks twice, the
+// CLI surfaces --yes).
+type SessionIndexVacuumRequest struct {
+	Confirm bool `json:"confirm"`
+}
+
+// SessionIndexVacuumResult reports the file state before and after a
+// completed vacuum. ReclaimedBytes is the actual file shrink.
+type SessionIndexVacuumResult struct {
+	Version            int    `json:"version"`
+	Path               string `json:"path"`
+	BeforeFileBytes    int64  `json:"beforefilebytes"`
+	AfterFileBytes     int64  `json:"afterfilebytes"`
+	BeforeFreelistBytes int64 `json:"beforefreelistbytes"`
+	AfterFreelistBytes int64  `json:"afterfreelistbytes"`
+	ReclaimedBytes     int64  `json:"reclaimedbytes"`
+	ElapsedMs          int64  `json:"elapsedms"`
+}
+
 // SessionMarkResult is the updated session summary fields a caller can assert
 // on after a mark toggle (a subset of the card/record surface).
 type SessionMarkResult struct {
@@ -3433,9 +3488,9 @@ type HubProposeMountRequest struct {
 	HeroId  string `json:"heroId,omitempty"`
 }
 
-// HubViewSpec is the flat RPC DTO for a configured declarative Hub view
-// (mirrors wconfig.HubViewConfigType in settings hub:views).
-type HubViewSpec struct {
+// HubLayoutViewSpec is the flat RPC DTO for a configured declarative Hub layout
+// view (mirrors wconfig.HubViewConfigType in settings hub:views, Pack A3).
+type HubLayoutViewSpec struct {
 	Id      string            `json:"id"`
 	Title   string            `json:"title"`
 	Icon    string            `json:"icon,omitempty"`
@@ -3478,6 +3533,55 @@ type HubProposeSedimentRequest struct {
 	Reason          string   `json:"reason,omitempty"`
 	Actor           string   `json:"actor,omitempty"`
 	HeroId          string   `json:"heroId,omitempty"`
+}
+
+// HubViewSpec is the wire shape of one agent-built data view (Pack P6b hub:views).
+type HubViewSpec struct {
+	Id          string     `json:"id"`
+	Title       string     `json:"title"`
+	Summary     string     `json:"summary,omitempty"`
+	Columns     []string   `json:"columns"`
+	Rows        [][]string `json:"rows"`
+	SourceAgent string     `json:"sourceAgent,omitempty"`
+	Tags        []string   `json:"tags,omitempty"`
+	Status      string     `json:"status"` // pending | approved | rejected
+	Rev         int64      `json:"rev"`
+	CreatedAt   string     `json:"createdAt"`
+	UpdatedAt   string     `json:"updatedAt"`
+}
+
+// HubViewSubmitRequest is the agent-side creation path. It deliberately has
+// no status field: a submitted view is always born pending (the one-way
+// human-approval gate mirrors the CommonText pendingreview precedent).
+type HubViewSubmitRequest struct {
+	Id          string     `json:"id"`
+	Title       string     `json:"title"`
+	Summary     string     `json:"summary,omitempty"`
+	Columns     []string   `json:"columns"`
+	Rows        [][]string `json:"rows"`
+	SourceAgent string     `json:"sourceAgent,omitempty"`
+	Tags        []string   `json:"tags,omitempty"`
+}
+
+type HubViewListRequest struct {
+	Status string `json:"status,omitempty"` // empty = all views
+}
+
+type HubViewReviewRequest struct {
+	ViewId  string `json:"viewId"`
+	Approve bool   `json:"approve"`
+}
+
+type MorningBriefInstallRequest struct {
+	// Empty for now: the hero root follows the production resolution chain.
+}
+
+type MorningBriefInstallResult struct {
+	HeroId          string `json:"heroId"`
+	HeroDir         string `json:"heroDir"`
+	TaskId          string `json:"taskId"`
+	ScheduleTime    string `json:"scheduleTime"`
+	PreviewMarkdown string `json:"previewMarkdown"`
 }
 
 // ---------------------------------------------------------------------------

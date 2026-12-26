@@ -25,6 +25,7 @@ import { OpenCommonTextSearchEvent, type CommonTextSearchDetail } from "./common
 // 标签属性浮层：与 md 预览属性卡 / AISessions 属性面板共用的 Wolai 风格编辑器，
 // 避免同一个标签交互在三个面各自漂移。
 import { PropertyTagEditor, PropertyValuePopover } from "@/app/element/property-editor";
+import { MarkdownReadonly } from "@/app/element/markdown-readonly";
 import { i18n } from "@/i18n/config";
 import { useTranslation } from "react-i18next";
 import { commonTextFreshnessTier, formatCommonTextFreshnessCompact } from "./commontext-freshness";
@@ -528,6 +529,8 @@ const CommonTextComposeModal = memo(() => {
     const [propertiesExpanded, setPropertiesExpanded] = useState(false);
     // Tags 属性行的浮层编辑态：锚定值单元格，PropertyValuePopover portal 到 body。
     const [tagsEditing, setTagsEditing] = useState(false);
+    // 详情正文默认编辑态（既有测试/快捷输入零退化）；右上角轻量切换可只读预览 Markdown。
+    const [detailPreviewMode, setDetailPreviewMode] = useState<"edit" | "preview">("edit");
     const tagsValueRef = useRef<HTMLDivElement>(null);
     // 详情区最后聚焦的可编辑控件：弹窗内点死区（页脚/属性行空白/外边距）会把焦点掉到 body，
     // 由 onBlurCapture 回收到这里（任务 11-23-commontext-modal-focus，AC3）。
@@ -2768,28 +2771,71 @@ const CommonTextComposeModal = memo(() => {
                                         ))}
                                 </div>
 
-                                {/* 详情 body：永远 textarea 形态（点选即编辑），卡片样式对齐原型尺寸。
+                                {/* 详情 body：默认永远 textarea 形态（点选即编辑），卡片样式对齐原型尺寸；
+                                    右上角轻量「预览/编辑」切换：预览态用只读 Markdown 渲染，
+                                    切回编辑态 textarea 内容完整保留。
                                     最小高度挂在**包裹层**上（flex 项），不能挂 textarea 自己：
                                     后者拿到 `h-full` 后会用 min-height 硬撞出 flex 槽位，
                                     在窗口变矮时把下面属性行 / 按钮直接盖住（内容不会被自身裁掉）。
                                     包裹层长到 200px 后，超出部分由详情列的 `overflow-y-auto` 接管滚动。 */}
-                                <div className="flex-1 min-h-[200px]">
-                                    <textarea
-                                        ref={detailTextRef}
-                                        value={state.detailText}
-                                        onChange={(e) =>
-                                            setState((cur) => ({
-                                                ...cur,
-                                                detailText: e.target.value,
-                                                detailDirty: true,
-                                            }))
+                                <div className="flex items-center justify-end gap-1">
+                                    <button
+                                        type="button"
+                                        data-testid="commontext-detail-mode-edit"
+                                        aria-pressed={detailPreviewMode === "edit"}
+                                        onClick={() => setDetailPreviewMode("edit")}
+                                        className={
+                                            "cursor-pointer rounded border px-1.5 py-0.5 text-[10px] transition-colors " +
+                                            (detailPreviewMode === "edit"
+                                                ? "border-accent/50 bg-accentbg text-accent"
+                                                : "border-border text-secondary hover:text-primary")
                                         }
-                                        onCompositionStart={handleDetailCompositionStart}
-                                        onCompositionEnd={handleDetailCompositionEnd}
-                                        placeholder={t("commontext:compose.textToInsert")}
-                                        className="w-full h-full min-h-0 resize-none rounded-lg border border-border bg-[var(--form-element-bg-color)] text-[var(--form-element-text-color)] text-[13.5px] font-mono p-[14px_16px] leading-[1.7] focus:outline-none focus:border-accent"
-                                        spellCheck={false}
-                                    />
+                                    >
+                                        {t("commontext:compose.detailModeEdit")}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        data-testid="commontext-detail-mode-preview"
+                                        aria-pressed={detailPreviewMode === "preview"}
+                                        onClick={() => setDetailPreviewMode("preview")}
+                                        className={
+                                            "cursor-pointer rounded border px-1.5 py-0.5 text-[10px] transition-colors " +
+                                            (detailPreviewMode === "preview"
+                                                ? "border-accent/50 bg-accentbg text-accent"
+                                                : "border-border text-secondary hover:text-primary")
+                                        }
+                                    >
+                                        {t("commontext:compose.detailModePreview")}
+                                    </button>
+                                </div>
+                                <div className="flex-1 min-h-[200px]">
+                                    {detailPreviewMode === "preview" ? (
+                                        <div className="h-full min-h-0 overflow-y-auto overflow-x-hidden rounded-lg border border-border bg-[var(--form-element-bg-color)] p-[14px_16px]">
+                                            <MarkdownReadonly
+                                                text={state.detailText}
+                                                compact
+                                                testId="commontext-detail-markdown-preview"
+                                                className="text-[13.5px] leading-[1.7] text-[var(--form-element-text-color)]"
+                                            />
+                                        </div>
+                                    ) : (
+                                        <textarea
+                                            ref={detailTextRef}
+                                            value={state.detailText}
+                                            onChange={(e) =>
+                                                setState((cur) => ({
+                                                    ...cur,
+                                                    detailText: e.target.value,
+                                                    detailDirty: true,
+                                                }))
+                                            }
+                                            onCompositionStart={handleDetailCompositionStart}
+                                            onCompositionEnd={handleDetailCompositionEnd}
+                                            placeholder={t("commontext:compose.textToInsert")}
+                                            className="w-full h-full min-h-0 resize-none rounded-lg border border-border bg-[var(--form-element-bg-color)] text-[var(--form-element-text-color)] text-[13.5px] font-mono p-[14px_16px] leading-[1.7] focus:outline-none focus:border-accent"
+                                            spellCheck={false}
+                                        />
+                                    )}
                                 </div>
 
                                 {/* Tags 属性浮层：共享 Wolai 式编辑器（md 预览/AISessions 同源）。

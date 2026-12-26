@@ -161,6 +161,12 @@ var commandScopes = map[string]string{
 
 	"sessionmark": Data,
 
+	// Session index maintenance (P6c): the stats probe is a read; VACUUM
+	// rewrites the whole index file (admin maintenance), so it is destructive
+	// and the handler additionally demands Confirm=true (CLI --yes).
+	"sessionindexstats":  Observe,
+	"sessionindexvacuum": Destructive,
+
 	// Federated Hub: listing sources/records is observe; applying an action
 	// writes back to an external file or hero inbox, so it requires data.
 	"hubsources":      Observe,
@@ -168,11 +174,18 @@ var commandScopes = map[string]string{
 	"hubviews":        Observe,
 	"hubact":          Data,
 	"hubproposemount": Data,
-	"hubproposeview":  Data,
+	"hubproposeview": Data,
 	// G8 dual-proposal sedimentation: proposing only queues a pending
 	// record (zero disk bytes until approved), but it is an agent asking for
 	// spec-file writes — same tier as the other hub proposals.
 	"hubproposesediment": Data,
+
+	// Pack P6b hub:views: an external agent may submit data views (they land
+	// pending) and read them back. hubviewreview is deliberately NOT listed:
+	// approving a view is a human-only action, so the command stays default-
+	// deny for scoped tokens (and the handler refuses them too).
+	"hubviewsubmit": Data,
+	"hubviewlist":   Observe,
 
 	// Session DAG (ADE control plane A6): listing is read-only; create/cancel
 	// write the persistent rule store and an armed rule can wake a Hero on a

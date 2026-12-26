@@ -262,3 +262,41 @@ export function splitInitWavePrimeORefs(
     }
     return { firstScreenORefs, deferredORefs };
 }
+
+/**
+ * 冷切阶段 1（root.render 之前）的单次批量预热清单（cold-tab-switch-perf）：
+ *
+ * 实测发现若把 ws.tabids 推迟到 Stage 2 再 prime，Stage 1 挂载 <TabBar> 会立刻触发
+ * 22+ 个散装 GetObject("tab:*") 塞满 6 连接池，反手把 Stage 2 的 layout 加载堵死 773~1395ms。
+ * 改为在 root.render 前合并进单次 ObjectService.GetObjects 批量 RPC（本地 SQLite ~10ms）：
+ *   1. layout:<layoutstate>（最优先：Stage 1 骨架按真实分栏渲染 + Stage 2 免二次 reload）
+ *   2. block:<id>（当前 Tab 的块：Stage 2 打开闸门 0ms 缓存命中）
+ *   3. tab:<id>（Workspace 其他 Tab：TabBar 渲染 0 次散装请求、0 次二次重绘）
+ *
+ * 即使超大型工作区（>64 对象）需要分批，layout 与当前 Tab 的 block:* 仍保证排在第 1 批。
+ */
+export function buildColdInitBatchORefs(
+    ws: { tabids?: string[]; pinnedtabids?: string[] } | null | undefined,
+    initialTab: { oid?: string; layoutstate?: string; blockids?: string[] } | null | undefined
+): string[] {
+    const orefs: string[] = [];
+    const seen = new Set<string>();
+    const add = (oref: string) => {
+        if (!oref || seen.has(oref)) {
+            return;
+        }
+        seen.add(oref);
+        orefs.push(oref);
+    };
+    if (typeof initialTab?.layoutstate === "string" && initialTab.layoutstate !== "") {
+        add(`layout:${initialTab.layoutstate}`);
+    }
+    const plan = splitInitWavePrimeORefs(ws, initialTab);
+    for (const oref of plan.firstScreenORefs) {
+        add(oref);
+    }
+    for (const oref of plan.deferredORefs) {
+        add(oref);
+    }
+    return orefs;
+}

@@ -56,6 +56,19 @@ export function resolveHighlightTabId(optimisticTabId: string | null, staticTabI
     return optimisticTabId ?? staticTabId;
 }
 
+/**
+ * 当前 Tab 是否处于「已点击、等待目标视图切上屏」的乐观过渡态。
+ * 热切在 ~10ms 内即切视图；冷切期间用于在被点 Tab 底部展示极轻的加载扫光条，
+ * 让用户从第 0ms 就确认点击已响应。
+ */
+export function isOptimisticSwitchingTab(
+    optimisticTabId: string | null,
+    staticTabId: string,
+    tabId: string
+): boolean {
+    return optimisticTabId != null && optimisticTabId === tabId && tabId !== staticTabId;
+}
+
 /** React 侧便捷 hook：订阅乐观值并解析出高亮 Tab。 */
 export function useHighlightTabId(staticTabId: string): string {
     const optimisticTabId = useAtomValue(optimisticActiveTabIdAtom);

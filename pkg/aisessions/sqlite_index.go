@@ -24,7 +24,7 @@ import (
 )
 
 const (
-	sqliteIndexSchemaVersion = "5"
+	sqliteIndexSchemaVersion = "6"
 	summaryParserVersionKey  = "summary_parser_version"
 	summaryParserVersion     = "3"
 )
@@ -33,6 +33,10 @@ type SQLiteIndex struct {
 	path     string
 	metaPath string
 	db       *sqlx.DB
+	// ftsState is the FTS5 trigram prefilter state resolved by init (see
+	// fts5_index.go). The zero value is fts5StateOff, so any open that never
+	// reaches the FTS setup degrades to the legacy full scan.
+	ftsState fts5State
 }
 
 func OpenSQLiteIndex(path string, metaPath string) (*SQLiteIndex, error) {
@@ -162,6 +166,10 @@ func (idx *SQLiteIndex) init(ctx context.Context, existedBeforeOpen bool) error 
 	if existedBeforeOpen {
 		if cached, ok := sqliteInitCache.Load(cacheKey); ok && cached.(sqliteInitStamp) == metaStamp {
 			if existingVer, verOk, err := idx.schemaMeta(ctx, "schema_version"); err == nil && verOk && existingVer == sqliteIndexSchemaVersion {
+				// Cache hit on a current database: the only per-open work left is
+				// resolving the FTS5 prefilter state (two ai_schema_meta point reads,
+				// plus a bounded backfill budget while a backfill is pending).
+				idx.ensureFTS5FastPath(ctx)
 				return nil
 			}
 		}
@@ -382,6 +390,12 @@ func (idx *SQLiteIndex) init(ctx context.Context, existedBeforeOpen bool) error 
 		return err
 	}
 	if err := idx.migrateMessageIndexes(ctx, existingSchemaVersion); err != nil {
+		return err
+	}
+	// P6c (schema v5 → v6): FTS5 trigram prefilter. Runs after the message
+	// cache migrations so a rebuilt backfill always sees the post-migration
+	// rows (migrateThinkingMessageCache may have dropped every message).
+	if err := idx.migrateFTS5Index(ctx, existingSchemaVersion); err != nil {
 		return err
 	}
 	if err := idx.MigrateMetaJSON(ctx); err != nil {
@@ -1482,6 +1496,11 @@ func (idx *SQLiteIndex) DeleteSessionDataPermanently(ctx context.Context, summar
 	defer func() {
 		_ = tx.Rollback()
 	}()
+	// FTS rows must be removed while the message rows still exist (the delete
+	// derives its rowid set from ai_session_messages).
+	if err := idx.ftsDeleteSessionTx(ctx, tx, key); err != nil {
+		return err
+	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM ai_session_messages WHERE session_key = ?`, key); err != nil {
 		return err
 	}
@@ -1691,6 +1710,11 @@ func (idx *SQLiteIndex) SaveMessages(ctx context.Context, summary SessionSummary
 	defer func() {
 		_ = tx.Rollback()
 	}()
+	// FTS rows must be removed while the message rows still exist (the delete
+	// derives its rowid set from ai_session_messages).
+	if err := idx.ftsDeleteSessionTx(ctx, tx, summary.Key); err != nil {
+		return err
+	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM ai_session_messages WHERE session_key = ?`, summary.Key); err != nil {
 		return err
 	}
@@ -1705,6 +1729,9 @@ func (idx *SQLiteIndex) SaveMessages(ctx context.Context, summary SessionSummary
 			return ctx.Err()
 		}
 		if _, err := stmt.ExecContext(ctx, summary.Key, message.Seq, message.Role, message.Text, message.Timestamp, message.ToolName, message.Thinking, message.CharCount); err != nil {
+			return err
+		}
+		if err := idx.ftsInsertMessageTx(ctx, tx, message.Text); err != nil {
 			return err
 		}
 	}
@@ -2109,12 +2136,29 @@ func (idx *SQLiteIndex) Search(ctx context.Context, opts SearchOptions) ([]Sessi
 		}), nil
 	}
 	var filtered []SessionSummary
+	// P6c FTS5 trigram prefilter: fetch the candidate session set once, and
+	// only sessions in it get the exact Go sessionTextMatches pass. The
+	// index is false-negative-free by construction (pre-lowered text on both
+	// sides + remove_diacritics 0, see fts5_index.go); any error or a not-ready
+	// index degrades to the legacy scan of every session.
+	var ftsCandidates map[string]bool
+	if idx.ftsPrefilterUsable(query) {
+		candidates, ftsErr := idx.ftsCandidateSessions(ctx, query)
+		if ftsErr != nil {
+			debugf("SQLiteIndex.Search fts prefilter failed, falling back to full scan: %v", ftsErr)
+		} else {
+			ftsCandidates = candidates
+		}
+	}
 	for _, summary := range summaries {
 		if ctx.Err() != nil {
 			return filtered, ctx.Err()
 		}
 		if summaryMatchesQuery(summary, query) {
 			filtered = append(filtered, summary)
+			continue
+		}
+		if ftsCandidates != nil && !ftsCandidates[summary.Key] {
 			continue
 		}
 		matched, err := idx.sessionTextMatches(ctx, summary.Key, query)
@@ -2161,6 +2205,115 @@ func (idx *SQLiteIndex) sessionTextMatches(ctx context.Context, sessionKey, quer
 		return false, err
 	}
 	return false, nil
+}
+
+// SQLiteIndexStorage is the maintenance view of the index database: file
+// sizes plus the freelist snapshot. VACUUM is what returns freelist pages to
+// the OS (the file only shrinks there — DROP INDEX/DELETE never do).
+type SQLiteIndexStorage struct {
+	Path          string `json:"path"`
+	FileBytes     int64  `json:"filebytes"`
+	WalBytes      int64  `json:"walbytes"`
+	PageBytes     int64  `json:"pagebytes"`
+	PageCount     int64  `json:"pagecount"`
+	FreelistPages int64  `json:"freelistpages"`
+	FreelistBytes int64  `json:"freelistbytes"`
+}
+
+func (idx *SQLiteIndex) fileSizes() (fileBytes int64, walBytes int64) {
+	if info, err := os.Stat(idx.path); err == nil {
+		fileBytes = info.Size()
+	}
+	if info, err := os.Stat(idx.path + "-wal"); err == nil {
+		walBytes = info.Size()
+	}
+	return fileBytes, walBytes
+}
+
+// StorageStats reads the current file sizes and the freelist estimate. The
+// freelist estimate is what "VACUUM now" can be expected to reclaim.
+func (idx *SQLiteIndex) StorageStats(ctx context.Context) (SQLiteIndexStorage, error) {
+	var storage SQLiteIndexStorage
+	if idx == nil || idx.db == nil {
+		return storage, fmt.Errorf("sqlite AI session index is closed")
+	}
+	storage.Path = idx.path
+	if err := idx.db.QueryRowxContext(ctx, `PRAGMA page_size`).Scan(&storage.PageBytes); err != nil {
+		return storage, err
+	}
+	if err := idx.db.QueryRowxContext(ctx, `PRAGMA page_count`).Scan(&storage.PageCount); err != nil {
+		return storage, err
+	}
+	if err := idx.db.QueryRowxContext(ctx, `PRAGMA freelist_count`).Scan(&storage.FreelistPages); err != nil {
+		return storage, err
+	}
+	storage.FreelistBytes = storage.FreelistPages * storage.PageBytes
+	storage.FileBytes, storage.WalBytes = idx.fileSizes()
+	return storage, nil
+}
+
+// SQLiteVacuumResult reports the file state before and after a completed
+// VACUUM. ReclaimedBytes is the file shrink, not just the freelist delta
+// (the wal is checkpointed best-effort before the after-measurement).
+type SQLiteVacuumResult struct {
+	Before         SQLiteIndexStorage `json:"before"`
+	After          SQLiteIndexStorage `json:"after"`
+	ReclaimedBytes int64             `json:"reclaimedbytes"`
+	ElapsedMs      int64             `json:"elapsedms"`
+}
+
+func isSQLiteBusyErr(err error) bool {
+	if err == nil {
+		return false
+	}
+	msg := err.Error()
+	return strings.Contains(msg, "database is locked") ||
+		strings.Contains(msg, "database table is locked") ||
+		strings.Contains(msg, "SQLITE_BUSY") ||
+		strings.Contains(msg, "SQLITE_LOCKED")
+}
+
+// Vacuum rewrites the database file, returning freelist pages to the OS.
+// Concurrency policy (P6c): the busy window is shortened to 1s for the
+// VACUUM statement so a busy database fails fast with an E_BUSY-style error
+// instead of hard-waiting behind the app's write traffic. A hard 10-minute
+// deadline bounds the rewrite on a multi-GB library.
+func (idx *SQLiteIndex) Vacuum(ctx context.Context) (SQLiteVacuumResult, error) {
+	if idx == nil || idx.db == nil {
+		return SQLiteVacuumResult{}, fmt.Errorf("sqlite AI session index is closed")
+	}
+	before, err := idx.StorageStats(ctx)
+	if err != nil {
+		return SQLiteVacuumResult{}, err
+	}
+	result := SQLiteVacuumResult{Before: before}
+	if _, err := idx.db.ExecContext(ctx, `PRAGMA busy_timeout=1000`); err != nil {
+		return result, err
+	}
+	defer func() {
+		_, _ = idx.db.ExecContext(context.Background(), `PRAGMA busy_timeout=5000`)
+	}()
+	start := time.Now()
+	vacuumCtx, cancel := context.WithTimeout(ctx, 10*time.Minute)
+	defer cancel()
+	if _, err := idx.db.ExecContext(vacuumCtx, `VACUUM`); err != nil {
+		result.ElapsedMs = time.Since(start).Milliseconds()
+		if isSQLiteBusyErr(err) {
+			return result, fmt.Errorf("E_BUSY: sqlite AI session index is locked by concurrent access; try again when idle: %w", err)
+		}
+		return result, err
+	}
+	// Best-effort checkpoint so the after-measurement (and the user's disk)
+	// reflect the shrunk file, not pages parked in the wal.
+	_, _ = idx.db.ExecContext(vacuumCtx, `PRAGMA wal_checkpoint(TRUNCATE)`)
+	result.ElapsedMs = time.Since(start).Milliseconds()
+	after, err := idx.StorageStats(ctx)
+	if err != nil {
+		return result, err
+	}
+	result.After = after
+	result.ReclaimedBytes = before.FileBytes - after.FileBytes
+	return result, nil
 }
 
 func (idx *SQLiteIndex) GetSession(ctx context.Context, identifier string) (SessionSummary, error) {

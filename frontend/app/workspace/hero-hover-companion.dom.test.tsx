@@ -3,10 +3,10 @@
 
 // @vitest-environment jsdom
 
-import { initI18n } from "@/i18n/config";
 import type { HeroHoverCompanionClient } from "@/app/workspace/hero-hover-companion";
-import { HeroLaunchFloatingWindow } from "@/app/workspace/hero-launch-window";
 import type { HeroRoster } from "@/app/workspace/hero-launch";
+import { HeroLaunchFloatingWindow } from "@/app/workspace/hero-launch-window";
+import { i18n, initI18n } from "@/i18n/config";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -89,23 +89,27 @@ describe("HeroLaunchFloatingWindow — Plan A direct chat companion", () => {
             },
         ];
 
-        const botSendMock = vi.fn(async (req: HeroChatSendRequest): Promise<HeroChatState> => ({
-            heroId: req.heroId,
-            lastSessionId: "agy-sess-88",
-            source: req.source || "antigravity",
-            model: req.model || "gemini-3.1-pro",
-            continued: "fresh",
-            turns: [
-                { role: "user", text: req.message, timestamp: 1000 },
-                { role: "assistant", text: "已收到，正在检查发版状态", timestamp: 1100 },
-            ],
-        }));
-        const botGetMock = vi.fn(async (heroId: string): Promise<HeroChatState> => ({
-            heroId,
-            lastSessionId: "agy-sess-88",
-            source: "antigravity",
-            turns: [],
-        }));
+        const botSendMock = vi.fn(
+            async (req: HeroChatSendRequest): Promise<HeroChatState> => ({
+                heroId: req.heroId,
+                lastSessionId: "agy-sess-88",
+                source: req.source || "antigravity",
+                model: req.model || "gemini-3.1-pro",
+                continued: "fresh",
+                turns: [
+                    { role: "user", text: req.message, timestamp: 1000 },
+                    { role: "assistant", text: "已收到，正在检查发版状态", timestamp: 1100 },
+                ],
+            })
+        );
+        const botGetMock = vi.fn(
+            async (heroId: string): Promise<HeroChatState> => ({
+                heroId,
+                lastSessionId: "agy-sess-88",
+                source: "antigravity",
+                turns: [],
+            })
+        );
         const applyMock = vi.fn(async (req: HubApplyRequest): Promise<HubApplyResult> => {
             const idx = records.findIndex((r) => r.id === req.recordId);
             if (idx >= 0) records.splice(idx, 1);
@@ -244,5 +248,181 @@ describe("HeroLaunchFloatingWindow — Plan A direct chat companion", () => {
             cwd: "E:/heroes/steward",
         });
         expect(onClose).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe("HeroLaunchFloatingWindow — pin button & TUI resume failure UX", () => {
+    function baseClient(
+        botGet: (heroId: string) => Promise<HeroChatState>,
+        resumeTui: (req: AgentResumeRequest) => Promise<unknown>
+    ): HeroHoverCompanionClient {
+        return {
+            listRecords: vi.fn(async () => []),
+            applyAction: vi.fn(
+                async (req: HubApplyRequest): Promise<HubApplyResult> => ({
+                    recordId: req.recordId,
+                    sourceId: "hero-memory",
+                    sourceUri: "",
+                    actionKey: req.actionKey,
+                    dryRun: false,
+                    changed: true,
+                    status: "done",
+                })
+            ),
+            resumeTui,
+            bot: {
+                get: botGet,
+                send: vi.fn(
+                    async (req: HeroChatSendRequest): Promise<HeroChatState> =>
+                        ({
+                            heroId: req.heroId,
+                            lastSessionId: "agy-sess-88",
+                            source: req.source || "antigravity",
+                            continued: "fresh",
+                            turns: [],
+                        }) as HeroChatState
+                ),
+                reset: vi.fn(
+                    async (heroId: string): Promise<HeroChatState> => ({ heroId, turns: [] }) as HeroChatState
+                ),
+                abortRun: vi.fn(async () => ({})),
+            },
+        };
+    }
+
+    async function renderWindow(client: HeroHoverCompanionClient, onLaunch: () => void, onClose: () => void) {
+        await act(async () => {
+            root.render(
+                <HeroLaunchFloatingWindow
+                    isOpen={true}
+                    onClose={onClose}
+                    referenceElement={anchor}
+                    profileOptions={[{ name: "antigravity", label: "Antigravity", cmd: "agy", isDefault: true }]}
+                    fetchRoster={async () => makeRoster()}
+                    getMainWorkdir={() => "E:/code/snorkeling"}
+                    onLaunch={onLaunch}
+                    companionClient={client}
+                />
+            );
+            await flush();
+        });
+    }
+
+    it("renders the pin button as an icon-only toggle with dual-state title", async () => {
+        const onLaunch = vi.fn();
+        const onClose = vi.fn();
+        await renderWindow(
+            baseClient(
+                async (heroId) => ({ heroId, turns: [] }) as HeroChatState,
+                vi.fn(async () => ({}))
+            ),
+            onLaunch,
+            onClose
+        );
+
+        const pinBtn = document.body.querySelector('[data-testid="hero-hover-pin-btn"]') as HTMLButtonElement;
+        expect(pinBtn).not.toBeNull();
+        // Icon-only: no visible text, just the thumbtack glyph.
+        expect(pinBtn.textContent?.trim()).toBe("");
+        expect(pinBtn.querySelector("i.fa-thumbtack")).not.toBeNull();
+        expect(pinBtn.getAttribute("aria-pressed")).toBe("false");
+        expect(pinBtn.title).toBe(i18n.t("workspace:heroLaunch.companion.pinTitle"));
+
+        await act(async () => {
+            pinBtn.click();
+            await flush();
+        });
+        expect(pinBtn.getAttribute("aria-pressed")).toBe("true");
+        expect(pinBtn.title).toBe(i18n.t("workspace:heroLaunch.companion.unpinTitle"));
+
+        await act(async () => {
+            pinBtn.click();
+            await flush();
+        });
+        expect(pinBtn.getAttribute("aria-pressed")).toBe("false");
+        expect(pinBtn.title).toBe(i18n.t("workspace:heroLaunch.companion.pinTitle"));
+    });
+
+    it("disables the TUI upgrade button until a live bot session exists and never silently launches a new TUI", async () => {
+        const resumeMock = vi.fn(async () => ({}));
+        const onLaunch = vi.fn();
+        const onClose = vi.fn();
+        await renderWindow(
+            baseClient(async (heroId) => ({ heroId, turns: [] }) as HeroChatState, resumeMock),
+            onLaunch,
+            onClose
+        );
+
+        const upgradeBtn = document.body.querySelector('[data-testid="hero-hover-upgrade-tui"]') as HTMLButtonElement;
+        expect(upgradeBtn).not.toBeNull();
+        expect(upgradeBtn.disabled).toBe(true);
+        expect(upgradeBtn.title).toBe(i18n.t("workspace:heroLaunch.companion.upgradeTuiNoSessionTitle"));
+
+        await act(async () => {
+            upgradeBtn.click();
+            await flush();
+        });
+        expect(resumeMock).not.toHaveBeenCalled();
+        expect(onLaunch).not.toHaveBeenCalled();
+        expect(document.body.querySelector('[data-testid="hero-hover-resume-error"]')).toBeNull();
+    });
+
+    it("shows explicit retry / launch-new choices when resumeTui fails instead of silently launching", async () => {
+        const resumeMock = vi.fn(async () => {
+            throw new Error("tui pipe broke");
+        });
+        const onLaunch = vi.fn();
+        const onClose = vi.fn();
+        await renderWindow(
+            baseClient(
+                async (heroId) =>
+                    ({ heroId, lastSessionId: "agy-sess-88", source: "antigravity", turns: [] }) as HeroChatState,
+                resumeMock
+            ),
+            onLaunch,
+            onClose
+        );
+
+        const upgradeBtn = document.body.querySelector('[data-testid="hero-hover-upgrade-tui"]') as HTMLButtonElement;
+        // Wait until the bot session lands and the button becomes enabled.
+        for (let i = 0; i < 20 && upgradeBtn.disabled; i++) {
+            await act(async () => {
+                await new Promise((r) => setTimeout(r, 10));
+            });
+        }
+        expect(upgradeBtn.disabled).toBe(false);
+
+        await act(async () => {
+            upgradeBtn.click();
+            await flush();
+        });
+        expect(resumeMock).toHaveBeenCalledTimes(1);
+        expect(onLaunch).not.toHaveBeenCalled();
+
+        const errorBar = document.body.querySelector('[data-testid="hero-hover-resume-error"]');
+        expect(errorBar).not.toBeNull();
+        expect(errorBar!.textContent).toContain("tui pipe broke");
+
+        // Retry: resumeTui is attempted again (still failing, still no auto-launch).
+        const retryBtn = errorBar!.querySelector('[data-testid="hero-hover-resume-retry"]') as HTMLButtonElement;
+        await act(async () => {
+            retryBtn.click();
+            await flush();
+        });
+        expect(resumeMock).toHaveBeenCalledTimes(2);
+        expect(onLaunch).not.toHaveBeenCalled();
+
+        // Only the explicit "Launch new TUI" button launches.
+        const errorBarAfterRetry = document.body.querySelector('[data-testid="hero-hover-resume-error"]');
+        expect(errorBarAfterRetry).not.toBeNull();
+        const launchNewBtn = errorBarAfterRetry!.querySelector(
+            '[data-testid="hero-hover-resume-launch-new"]'
+        ) as HTMLButtonElement;
+        await act(async () => {
+            launchNewBtn.click();
+            await flush();
+        });
+        expect(onLaunch).toHaveBeenCalledTimes(1);
+        expect(resumeMock).toHaveBeenCalledTimes(2);
     });
 });

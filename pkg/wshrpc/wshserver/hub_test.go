@@ -279,7 +279,7 @@ func TestHubLoopRepoEndToEnd(t *testing.T) {
 	}
 
 	// Unified pending approval deck: blocked gate + parked ask + green G7.
-	recs, err := ws.HubListCommand(ctx, wshrpc.HubListRequest{PendingOnly: true})
+	recs, err := ws.HubListCommand(ctx, wshrpc.HubListRequest{SourceId: "loop-fixture", PendingOnly: true})
 	if err != nil {
 		t.Fatalf("HubListCommand failed: %v", err)
 	}
@@ -568,7 +568,7 @@ func TestHubProposeSedimentRPCFlow(t *testing.T) {
 	}
 
 	// The pending record surfaces in the unified approval queue.
-	recs, err := ws.HubListCommand(ctx, wshrpc.HubListRequest{PendingOnly: true})
+	recs, err := ws.HubListCommand(ctx, wshrpc.HubListRequest{SourceId: hub.ProposalSourceID, PendingOnly: true})
 	if err != nil || len(recs) != 1 || recs[0].Id != prop.Id {
 		t.Fatalf("expected 1 pending sediment record, got %+v err=%v", recs, err)
 	}
@@ -594,7 +594,7 @@ func TestHubProposeSedimentRPCFlow(t *testing.T) {
 		t.Fatalf("spec file after confirm:\n got: %q\nwant: %q", string(final), want)
 	}
 	// The queue is drained.
-	after, err := ws.HubListCommand(ctx, wshrpc.HubListRequest{PendingOnly: true})
+	after, err := ws.HubListCommand(ctx, wshrpc.HubListRequest{SourceId: hub.ProposalSourceID, PendingOnly: true})
 	if err != nil || len(after) != 0 {
 		t.Fatalf("expected no pending records after approve, got %+v err=%v", after, err)
 	}

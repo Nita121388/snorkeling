@@ -51,6 +51,7 @@ import { measureTabNameWidth, resolveTabNameFont } from "./tab-name-measure";
 import { markTabOpenedThisLaunch, openedThisLaunchTabIdsAtom, wasTabOpenedThisLaunch } from "./tab-open-state";
 import {
     clearOptimisticActiveTab,
+    isOptimisticSwitchingTab,
     optimisticActiveTabIdAtom,
     setOptimisticActiveTab,
     useHighlightTabId,
@@ -1167,6 +1168,7 @@ const TabBar = memo(({ workspace, noTabs, onHeaderHoverChange }: TabBarProps) =>
                                     workspaceId={workspace?.oid}
                                     onSelect={() => handleSelectTab(tabId)}
                                     active={isActive}
+                                    isSwitching={isOptimisticSwitchingTab(optimisticActiveTabId, activeTabId, tabId)}
                                     onDragStart={(event) => handleDragStart(event, tabId, tabRefs.current[tabIndex])}
                                     onClose={(event) => handleCloseTab(event, tabId)}
                                     onLoaded={() => handleTabLoaded(tabId)}

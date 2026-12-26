@@ -11,6 +11,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/spf13/cobra"
 	"github.com/wavetermdev/waveterm/pkg/wshrpc"
 )
 
@@ -95,7 +96,7 @@ func TestHubApplyDryRunDefaultAndFlagMapping(t *testing.T) {
 	}
 }
 
-func TestHubViewCmdRegistered(t *testing.T) {
+func TestHubProposeViewCmdRegistered(t *testing.T) {
 	wantSubs := []string{"views", "propose-view"}
 	hubFound := false
 	for _, sub := range rootCmd.Commands() {
@@ -120,8 +121,8 @@ func TestHubViewCmdRegistered(t *testing.T) {
 
 func TestHubProposeViewFlagMapping(t *testing.T) {
 	restore := func() {
-		hubViewID = ""
-		hubViewTitle = ""
+		hubProposeViewID = ""
+		hubProposeViewTitle = ""
 		hubViewIcon = ""
 		hubViewLayout = ""
 		hubViewProject = ""
@@ -139,14 +140,14 @@ func TestHubProposeViewFlagMapping(t *testing.T) {
 	if _, err := buildHubProposeViewRequest(); err == nil {
 		t.Fatal("expected error when --id/--title/--layout are missing")
 	}
-	hubViewID = "only-id"
-	hubViewTitle = "Only Title"
+	hubProposeViewID = "only-id"
+	hubProposeViewTitle = "Only Title"
 	if _, err := buildHubProposeViewRequest(); err == nil {
 		t.Fatal("expected error when --layout is missing")
 	}
 
-	hubViewID = "ade-cockpit "
-	hubViewTitle = " ADE Cockpit "
+	hubProposeViewID = "ade-cockpit "
+	hubProposeViewTitle = " ADE Cockpit "
 	hubViewLayout = " cockpit "
 	hubViewIcon = " gauge "
 	hubViewProject = " snorkeling "
@@ -247,7 +248,7 @@ func TestHubProposeSedimentFlagMapping(t *testing.T) {
 
 	// Full flag mapping (the patch bytes are read from disk verbatim).
 	hubSedimentSpecPatchFile = patchFile
-	hubSedimentRepoRoot = "E:\repo"
+	hubSedimentRepoRoot = "E:\\repo"
 	hubSedimentCTTitle = "Windows Go test env"
 	hubSedimentCTBody = "Dot-source the env script."
 	hubSedimentCTTag = []string{"windows", "go"}
@@ -266,12 +267,106 @@ func TestHubProposeSedimentFlagMapping(t *testing.T) {
 		CommonTextTitle: "Windows Go test env",
 		CommonTextBody:  "Dot-source the env script.",
 		CommonTextTags:  []string{"windows", "go"},
-		RepoRoot:        "E:\repo",
+		RepoRoot:        "E:\\repo",
 		Reason:          "learned the hard way",
 		Actor:           "pi",
 		HeroId:          "nita",
 	}
 	if !reflect.DeepEqual(req, want) {
 		t.Fatalf("request mapping mismatch:\n got: %+v\nwant: %+v", req, want)
+	}
+}
+
+// Pack P6b hub:views CLI: `wsh hub view submit` builds the wire request from
+// flags, and there is deliberately no `wsh hub view approve` subcommand
+// (review is GUI-only by design).
+func TestHubViewCmdRegistered(t *testing.T) {
+	var hubSub *cobra.Command
+	for _, sub := range rootCmd.Commands() {
+		if sub.Name() == "hub" {
+			hubSub = sub
+			break
+		}
+	}
+	if hubSub == nil {
+		t.Fatal("rootCmd is missing subcommand \"hub\"")
+	}
+	var viewCmd *cobra.Command
+	for _, s := range hubSub.Commands() {
+		if s.Name() == "view" {
+			viewCmd = s
+			break
+		}
+	}
+	if viewCmd == nil {
+		t.Fatal("hub view subcommand missing")
+	}
+	got := map[string]bool{}
+	for _, s := range viewCmd.Commands() {
+		got[s.Name()] = true
+	}
+	for _, want := range []string{"submit", "list"} {
+		if !got[want] {
+			t.Fatalf("hub view missing subcommand %q", want)
+		}
+	}
+	for _, forbidden := range []string{"approve", "reject", "review"} {
+		if got[forbidden] {
+			t.Fatalf("hub view must not expose %q: reviewing a view is a GUI-only human action", forbidden)
+		}
+	}
+}
+
+func TestBuildHubViewSubmitRequest(t *testing.T) {
+	restore := func() {
+		hubViewID = ""
+		hubViewTitle = ""
+		hubViewSummary = ""
+		hubViewCols = ""
+		hubViewRows = ""
+		hubViewRowsFile = ""
+		hubViewAgent = ""
+	}
+	defer restore()
+
+	hubViewID = "deploy-pulse"
+	hubViewTitle = "Deploy pulse"
+	hubViewSummary = "nightly"
+	hubViewCols = "repo, state"
+	hubViewRows = `[["snorkeling","green"],["wave","red"]]`
+	hubViewAgent = "deploy-watcher"
+	req, err := buildHubViewSubmitRequest()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if req.Id != "deploy-pulse" || req.Title != "Deploy pulse" || req.SourceAgent != "deploy-watcher" {
+		t.Fatalf("unexpected request %+v", req)
+	}
+	if len(req.Columns) != 2 || req.Columns[0] != "repo" || req.Columns[1] != "state" {
+		t.Fatalf("columns = %+v", req.Columns)
+	}
+	if len(req.Rows) != 2 || req.Rows[1][0] != "wave" || req.Rows[1][1] != "red" {
+		t.Fatalf("rows = %+v", req.Rows)
+	}
+
+	// Missing required flags / malformed rows must fail loudly.
+	restore()
+	hubViewID = "x"
+	if _, err := buildHubViewSubmitRequest(); err == nil {
+		t.Fatal("expected missing title/columns error")
+	}
+	hubViewTitle = "t"
+	hubViewCols = "a"
+	if _, err := buildHubViewSubmitRequest(); err == nil {
+		t.Fatal("expected missing rows error")
+	}
+	hubViewRows = "not-json"
+	if _, err := buildHubViewSubmitRequest(); err == nil {
+		t.Fatal("expected malformed rows JSON error")
+	}
+	hubViewRows = `[["ok"]]`
+	hubViewRowsFile = "rows.json"
+	if _, err := buildHubViewSubmitRequest(); err == nil {
+		t.Fatal("expected mutually-exclusive rows flags error")
 	}
 }
