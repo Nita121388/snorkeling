@@ -1,0 +1,7 @@
+=== G2 RED PROOF: N72-1226-h1-hero-ux-concurrency (HEAD c7ff89d17) ===
+1. L64 agentrun manager.go counts all State != StateClosed against MaxConcurrent? true
+   MaxResident / evictIdle exists? false
+2. L59 hero-hover-companion.tsx silently calls onFallbackLaunchTui in catch? true
+3. L63 hero-hover-companion.tsx pin button renders text instead of icon? true
+4. L61 hero-bot-chat.tsx has onPaste image support? false
+VERDICT: RED (all 4 defects reproduced at HEAD c7ff89d17)

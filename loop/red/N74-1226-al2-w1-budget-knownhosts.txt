@@ -1,0 +1,6 @@
+=== G2 RED PROOF: N74-1226-al2-w1-budget-knownhosts (HEAD c7ff89d17) ===
+1. pkg/agentrun/chain_budget.go exists? false
+2. pkg/hub/trigger.go has ReverseWakeForbidden guard? false
+3. pkg/remote/sshclient.go hard-fails whole connection on any known_hosts formatting error? true
+4. cmd/wsh/cmd/wshcmd-auth.go supports 'd' suffix (e.g. 7d/30d) in parseDuration? false
+VERDICT: RED (all 4 capabilities missing/broken at HEAD c7ff89d17)

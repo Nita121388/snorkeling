@@ -1,0 +1,4 @@
+=== G2 RED PROOF: N73-1226-md3-block-fingerprint (HEAD c7ff89d17) ===
+1. pkg/mdblock directory exists? false
+2. cmd/wsh/cmd/wshcmd-md.go exists? false
+VERDICT: RED (block fingerprint & wsh md CLI missing at HEAD c7ff89d17)

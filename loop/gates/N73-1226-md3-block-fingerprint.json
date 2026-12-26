@@ -1,0 +1,17 @@
+{
+  "g1": {
+    "at": "2026-12-25T18:01:56Z",
+    "by": "nita",
+    "verdict": "confirmed",
+    "prdHash": "9d6074ee74c6"
+  },
+  "g2": {
+    "redProof": "loop/red/N73-1226-md3-block-fingerprint.txt",
+    "at": "2026-12-25T18:01:56Z"
+  },
+  "g5": {
+    "ok": true,
+    "executedAt": "2026-12-25T18:01:56Z",
+    "by": "antigravity"
+  }
+}
