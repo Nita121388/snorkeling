@@ -569,10 +569,10 @@ export function resolveBoardMetaLabel({
 // 校验只放行已实现值，未来版本写进来的 timeline 在旧版本降级成 list，而不是白屏。
 // ---------------------------------------------------------------------------
 
-export type OverviewViewMode = "list" | "board" | "timeline";
+export type OverviewViewMode = "list" | "board" | "timeline" | "schedules";
 
 /** 真正有渲染分支的视图。新增视图时：这里加值 + panel 加渲染分支 + validator 自动跟着放行。 */
-export const OverviewViewModesImplemented = ["list", "board", "timeline"] as const;
+export const OverviewViewModesImplemented = ["list", "board", "timeline", "schedules"] as const;
 
 export type OverviewViewModeImplemented = (typeof OverviewViewModesImplemented)[number];
 

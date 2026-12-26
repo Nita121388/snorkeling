@@ -11,7 +11,13 @@
 //     文案复用既有 `formatSessionDateCompact(..., withTime=true)`，不另写时间格式。
 
 import { describe, expect, it } from "vitest";
-import { buildScheduledTaskCards, computeNextRunAt } from "./overview-scheduled-tasks";
+import {
+    buildScheduledTaskCards,
+    computeNextRunAt,
+    filterScheduledTaskCards,
+    isScheduledTaskErrorStatus,
+    summarizeScheduledTaskCards,
+} from "./overview-scheduled-tasks";
 
 const NOW = new Date(2026, 10, 23, 15, 0, 0).getTime(); // 2026-11-23 15:00 本地时间
 
@@ -163,5 +169,45 @@ describe("computeNextRunAt（对齐 GetNextRunTime 口径）", () => {
         expect(computeNextRunAt(makeTask({ schedule: { type: "unknown" } }), NOW)).toBe(0);
         expect(computeNextRunAt(null as unknown as ScheduledTaskType, NOW)).toBe(0);
         expect(computeNextRunAt(makeTask({ schedule: null }), NOW)).toBe(0);
+    });
+});
+
+describe("summarizeScheduledTaskCards & filterScheduledTaskCards (Scheme D)", () => {
+    it("summarizes total, enabled, active errors, and earliest next run", () => {
+        const cards = buildScheduledTaskCards(
+            [
+                makeTask({ id: "ok", name: "Daily Backup", enabled: true, lastRunStatus: "success", schedule: { type: "interval", intervalMs: 600_000 } }),
+                makeTask({ id: "err", name: "Sync Audit", enabled: true, lastRunStatus: "error", schedule: { type: "interval", intervalMs: 120_000 } }),
+                makeTask({ id: "to", name: "Cleanup", enabled: true, lastRunStatus: "timeout", schedule: { type: "interval", intervalMs: 300_000 } }),
+                makeTask({ id: "off", name: "Old Err", enabled: false, lastRunStatus: "error", schedule: { type: "interval", intervalMs: 60_000 } }),
+            ],
+            { now: NOW }
+        );
+        const summary = summarizeScheduledTaskCards(cards);
+        expect(summary.total).toBe(4);
+        expect(summary.enabled).toBe(3);
+        expect(summary.errors).toBe(2); // disabled error is excluded from active error badge
+        expect(summary.nextRunAt).toBe(NOW + 120_000);
+        expect(isScheduledTaskErrorStatus("error")).toBe(true);
+        expect(isScheduledTaskErrorStatus("timeout")).toBe(true);
+        expect(isScheduledTaskErrorStatus("success")).toBe(false);
+    });
+
+    it("filters by enabled, error, and search query while preserving order", () => {
+        const cards = buildScheduledTaskCards(
+            [
+                makeTask({ id: "a", name: "Daily Sync", hero: "sync-bot", enabled: true, lastRunStatus: "success", schedule: { type: "interval", intervalMs: 60_000 } }),
+                makeTask({ id: "b", name: "Drift Audit", hero: "auditor", enabled: true, lastRunStatus: "error", schedule: { type: "interval", intervalMs: 120_000 } }),
+                makeTask({ id: "c", name: "Disabled Sync", hero: "sync-bot", enabled: false, lastRunStatus: "timeout", schedule: { type: "interval", intervalMs: 180_000 } }),
+            ],
+            {
+                now: NOW,
+                heroes: [{ id: "auditor", name: "Drift Watcher", emoji: "🛰️" }],
+            }
+        );
+        expect(filterScheduledTaskCards(cards, { filter: "enabled" }).map((c) => c.taskId)).toEqual(["a", "b"]);
+        expect(filterScheduledTaskCards(cards, { filter: "error" }).map((c) => c.taskId)).toEqual(["b", "c"]);
+        expect(filterScheduledTaskCards(cards, { query: "auditor" }).map((c) => c.taskId)).toEqual(["b"]);
+        expect(filterScheduledTaskCards(cards, { filter: "enabled", query: "sync" }).map((c) => c.taskId)).toEqual(["a"]);
     });
 });

@@ -63,7 +63,7 @@ import { OverviewAddAgentModal, type AddAgentSubmitRequest } from "./overview-ad
 import { OverviewNewTabModal, type NewTabSubmitRequest } from "./overview-new-tab-modal";
 import { createTabAndMarkOpened } from "./overview-new-tab";
 import { OverviewBoard } from "./overview-board";
-import { OverviewScheduledTasksSection } from "./overview-scheduled-tasks-panel";
+import { OverviewSchedulesView, useScheduledTasksSummary } from "./overview-scheduled-tasks-panel";
 import {
     normalizeBoardTags,
     OVERVIEW_BOARD_ENABLED,
@@ -2510,6 +2510,11 @@ const OverviewViewModeMeta = {
         labelKey: "session-overview:panel.viewTimeline",
         titleKey: "session-overview:panel.viewTimelineTitle",
     },
+    schedules: {
+        icon: "clock",
+        labelKey: "session-overview:panel.viewSchedules",
+        titleKey: "session-overview:panel.viewSchedulesTitle",
+    },
 } as const satisfies Record<OverviewViewModeImplemented, { icon: string; labelKey: string; titleKey: string }>;
 
 function SessionOverviewPanel({ blockId, model }: ViewComponentProps<SessionOverviewViewModel>) {
@@ -2526,6 +2531,7 @@ function SessionOverviewPanel({ blockId, model }: ViewComponentProps<SessionOver
     const showCollectedTabs = jotai.useAtomValue(overviewModel.showCollectedTabsAtom);
     const agentsOnly = jotai.useAtomValue(overviewModel.agentsOnlyAtom);
     const viewMode = jotai.useAtomValue(overviewViewModeAtom);
+    const { summary: schedSummary, setSummary: setSchedSummary } = useScheduledTasksSummary();
     const boardGroup = jotai.useAtomValue(overviewBoardGroupAtom);
     const timelineRange = jotai.useAtomValue(overviewTimelineRangeAtom) ?? OverviewTimelineRangeDefault;
     // 状态历史缓存版本（N-1211）：bump 后时间线 memo 重派生。
@@ -3353,6 +3359,27 @@ function SessionOverviewPanel({ blockId, model }: ViewComponentProps<SessionOver
                                     >
                                         <i className={makeIconClass(OverviewViewModeMeta[mode].icon, false)} />
                                         <span>{t(OverviewViewModeMeta[mode].labelKey)}</span>
+                                        {mode === "schedules" && schedSummary != null && schedSummary.total > 0 ? (
+                                            <>
+                                                <span
+                                                    className="session-overview-view-switch-count"
+                                                    data-overview-schedules-count=""
+                                                    title={i18n.t("session-overview:scheduledTasks.tabBadgeTitle", {
+                                                        total: schedSummary.total,
+                                                        errors: schedSummary.errors,
+                                                    })}
+                                                >
+                                                    {schedSummary.total}
+                                                </span>
+                                                {schedSummary.errors > 0 ? (
+                                                    <span
+                                                        className="session-overview-view-switch-errdot"
+                                                        data-overview-schedules-errdot=""
+                                                        aria-hidden="true"
+                                                    />
+                                                ) : null}
+                                            </>
+                                        ) : null}
                                     </button>
                                 ))}
                             </div>
@@ -3431,11 +3458,10 @@ function SessionOverviewPanel({ blockId, model }: ViewComponentProps<SessionOver
                         </label>
                     </div>
                 </div>
-                {/* 独立「定时任务」区（N-1123-hero-sched-ui）：视图切换之下、列表/看板之上；
-                    无任务时组件自身返回 null，0 视觉变化。 */}
-                <OverviewScheduledTasksSection />
                 <div className="session-overview-body">
-                    {OVERVIEW_BOARD_ENABLED && viewMode === "timeline" ? (
+                    {OVERVIEW_BOARD_ENABLED && viewMode === "schedules" ? (
+                        <OverviewSchedulesView onSummaryChange={setSchedSummary} />
+                    ) : OVERVIEW_BOARD_ENABLED && viewMode === "timeline" ? (
                         <OverviewTimeline
                             rows={timelineRows}
                             range={timelineRange}

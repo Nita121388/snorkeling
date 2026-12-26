@@ -611,9 +611,11 @@ describe("board group storage", () => {
 });
 
 describe("overview view mode — 已实现值与未来值", () => {
-    it("accepts timeline now that the view exists", () => {
+    it("accepts timeline and schedules now that the views exist", () => {
         expect(isOverviewViewMode("timeline")).toBe(true);
         expect(readOverviewViewMode({ getItem: () => "timeline", setItem: () => {} })).toBe("timeline");
+        expect(isOverviewViewMode("schedules")).toBe(true);
+        expect(readOverviewViewMode({ getItem: () => "schedules", setItem: () => {} })).toBe("schedules");
     });
 
     it("still rejects values this build does not render (no white screen on downgrade)", () => {

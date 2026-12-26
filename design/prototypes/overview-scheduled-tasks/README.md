@@ -1,4 +1,4 @@
-> 同步状态：▲ 设计活跃（未实现）
+> 同步状态：● 已落地（方案 D 已实现，真实组件已合入主线）
 > 镜像源：`frontend/app/session-overview/session-overview.tsx`、`frontend/app/session-overview/overview-scheduled-tasks-panel.tsx`、`frontend/app/session-overview/overview-scheduled-tasks.ts`、`frontend/app/session-overview/session-overview.scss`
 > 最后同步：2026-12-26
 > 对应任务：`loop/INBOX.md` L74 / `heros/task-dispatcher/work/tasks/snorkeling-overview-scheduled-tasks-redesign.md`

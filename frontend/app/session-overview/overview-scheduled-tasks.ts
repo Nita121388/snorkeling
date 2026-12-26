@@ -83,6 +83,69 @@ export function buildScheduledTaskCards(
     return cards.sort(compareCards);
 }
 
+export type ScheduledTaskFilterMode = "all" | "enabled" | "error";
+
+export type ScheduledTaskSummary = {
+    total: number;
+    enabled: number;
+    errors: number;
+    nextRunAt: number;
+    nextRunLabel: string;
+};
+
+export function isScheduledTaskErrorStatus(status: string | undefined | null): boolean {
+    return status === "error" || status === "timeout";
+}
+
+/** 汇总 KPI（Scheme D 顶部统计卡 + 视图 Tab 徽章/红点数据源）。 */
+export function summarizeScheduledTaskCards(cards: readonly ScheduledTaskCard[]): ScheduledTaskSummary {
+    let enabled = 0;
+    let errors = 0;
+    let nextCard: ScheduledTaskCard | null = null;
+    for (const card of cards) {
+        if (card.enabled) {
+            enabled += 1;
+            if (isScheduledTaskErrorStatus(card.lastStatus)) {
+                errors += 1;
+            }
+            if (card.nextRunAt > 0 && (nextCard == null || card.nextRunAt < nextCard.nextRunAt)) {
+                nextCard = card;
+            }
+        }
+    }
+    return {
+        total: cards.length,
+        enabled,
+        errors,
+        nextRunAt: nextCard?.nextRunAt ?? 0,
+        nextRunLabel: nextCard?.nextRunLabel ?? "",
+    };
+}
+
+/** 过滤任务卡片（保持 buildScheduledTaskCards 输出的稳定排序）。 */
+export function filterScheduledTaskCards(
+    cards: readonly ScheduledTaskCard[],
+    opts: { filter?: ScheduledTaskFilterMode; query?: string } = {}
+): ScheduledTaskCard[] {
+    const filter = opts.filter ?? "all";
+    const query = (opts.query ?? "").trim().toLowerCase();
+    return cards.filter((card) => {
+        if (filter === "enabled" && !card.enabled) {
+            return false;
+        }
+        if (filter === "error" && !isScheduledTaskErrorStatus(card.lastStatus)) {
+            return false;
+        }
+        if (query !== "") {
+            const hay = `${card.name} ${card.heroName} ${card.heroId} ${card.lastStatus}`.toLowerCase();
+            if (!hay.includes(query)) {
+                return false;
+            }
+        }
+        return true;
+    });
+}
+
 function compareCards(a: ScheduledTaskCard, b: ScheduledTaskCard): number {
     if (a.enabled !== b.enabled) {
         return a.enabled ? -1 : 1;

@@ -3774,6 +3774,334 @@
             background: var(--accent-color);
         }
     }
+
+    &.is-md {
+        width: 28px;
+        height: 15px;
+
+        &::after {
+            top: 2px;
+            left: 2px;
+            width: 9px;
+            height: 9px;
+        }
+
+        &.is-on::after {
+            transform: translateX(13px);
+        }
+    }
+}
+
+/* ── Scheme D: 顶栏 Schedules 视图 Tab 徽章 + 独立管理视图（L74） ── */
+.session-overview-view-switch-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 16px;
+    height: 15px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: var(--surface-strong-color);
+    color: var(--secondary-text-color);
+    font-family: var(--mono-font);
+    font-size: 10px;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+}
+
+.session-overview-view-switch-errdot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    flex: 0 0 auto;
+    background: var(--error-color);
+}
+
+.session-overview-schedules {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+    padding: 4px 2px 12px;
+}
+
+.session-overview-schedules-kpis {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(120px, 1fr));
+    gap: 10px;
+}
+
+.session-overview-schedules-kpi {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 10px 12px;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    background: var(--surface-soft-color);
+
+    &.is-ok .session-overview-schedules-kpi-value {
+        color: var(--accent-color);
+    }
+
+    &.is-error {
+        border-color: rgb(from var(--error-color) r g b / 0.45);
+        background: rgb(from var(--error-color) r g b / 0.08);
+
+        .session-overview-schedules-kpi-value {
+            color: var(--error-color);
+        }
+    }
+}
+
+.session-overview-schedules-kpi-label {
+    color: var(--secondary-text-color);
+    font-size: 11px;
+}
+
+.session-overview-schedules-kpi-value {
+    color: var(--main-text-color);
+    font-family: var(--mono-font);
+    font-size: 20px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+
+    &.is-time {
+        font-size: 15px;
+    }
+}
+
+.session-overview-schedules-card {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    background: var(--panel-bg-color);
+    overflow: hidden;
+}
+
+.session-overview-schedules-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 12px;
+    border-bottom: 1px solid var(--border-color);
+    background: var(--surface-soft-color);
+}
+
+.session-overview-schedules-search {
+    flex: 1 1 200px;
+    min-width: 150px;
+    max-width: 320px;
+    padding: 5px 9px;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    background: var(--main-bg-color);
+    color: var(--main-text-color);
+    font-size: 12px;
+    outline: none;
+
+    &:focus {
+        border-color: var(--accent-color);
+    }
+}
+
+.session-overview-schedules-filters {
+    display: inline-flex;
+    gap: 2px;
+    padding: 2px;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    background: var(--surface-color);
+}
+
+.session-overview-schedules-filter-btn {
+    padding: 3px 9px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--secondary-text-color);
+    cursor: pointer;
+    font-size: 11.5px;
+
+    &:hover {
+        color: var(--main-text-color);
+    }
+
+    &.is-active {
+        background: var(--surface-strong-color);
+        color: var(--main-text-color);
+        font-weight: 600;
+    }
+}
+
+.session-overview-schedules-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
+}
+
+.session-overview-schedules-table-wrap {
+    overflow-x: auto;
+}
+
+.session-overview-schedules-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+
+    th {
+        padding: 8px 10px;
+        border-bottom: 1px solid var(--border-color);
+        color: var(--secondary-text-color);
+        font-size: 11px;
+        font-weight: 600;
+        text-align: left;
+        white-space: nowrap;
+    }
+
+    td {
+        padding: 9px 10px;
+        border-bottom: 1px solid var(--border-color);
+        color: var(--main-text-color);
+        vertical-align: middle;
+
+        &.is-name {
+            max-width: 240px;
+            overflow: hidden;
+            font-weight: 600;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        &.is-hero {
+            white-space: nowrap;
+        }
+
+        &.is-mono {
+            font-family: var(--mono-font);
+            font-size: 11.5px;
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
+        }
+
+        &.is-muted {
+            color: var(--secondary-text-color);
+        }
+
+        &.is-actions {
+            white-space: nowrap;
+        }
+    }
+
+    tbody tr {
+        cursor: pointer;
+
+        &:last-child td {
+            border-bottom: 0;
+        }
+
+        &:hover td {
+            background: var(--surface-soft-color);
+        }
+
+        &.is-disabled td {
+            opacity: 0.56;
+        }
+
+        &.is-error td:first-child {
+            box-shadow: inset 3px 0 0 var(--error-color);
+        }
+    }
+}
+
+.session-overview-schedules-status-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: var(--surface-color);
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+
+    &.s-success {
+        background: rgb(from var(--accent-color) r g b / 0.14);
+    }
+
+    &.s-error,
+    &.s-timeout {
+        background: rgb(from var(--error-color) r g b / 0.15);
+    }
+
+    &.s-running {
+        background: rgb(from var(--agent-working-color) r g b / 0.15);
+    }
+}
+
+.session-overview-schedules-confirm {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.session-overview-schedules-row-btn {
+    padding: 2px 8px;
+    border: 1px solid var(--border-color);
+    border-radius: 5px;
+    background: transparent;
+    color: var(--secondary-text-color);
+    cursor: pointer;
+    font-size: 11px;
+
+    &:hover {
+        background: var(--surface-color);
+        color: var(--main-text-color);
+    }
+
+    &.is-danger {
+        border-color: rgb(from var(--error-color) r g b / 0.5);
+        background: rgb(from var(--error-color) r g b / 0.16);
+        color: var(--error-color);
+        font-weight: 600;
+    }
+}
+
+.session-overview-schedules-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 42px 16px;
+    color: var(--secondary-text-color);
+    text-align: center;
+
+    > i {
+        font-size: 28px;
+        opacity: 0.7;
+    }
+}
+
+.session-overview-schedules-empty-title {
+    color: var(--main-text-color);
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.session-overview-schedules-empty-hint {
+    max-width: 380px;
+    font-size: 12px;
+}
+
+@media (max-width: 900px) {
+    .session-overview-schedules-kpis {
+        grid-template-columns: repeat(2, minmax(120px, 1fr));
+    }
 }
 
 // ── 启动门提示条（F-1207 Pack 4）：waiting_user 不是失败，是"等你处理" ──
