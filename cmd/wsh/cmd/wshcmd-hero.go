@@ -390,9 +390,13 @@ func init() {
 	heroRelocateCmd.Flags().StringVar(&heroRelocateExclude, "exclude", "", "comma-separated hero ids that stay behind")
 	heroRelocateCmd.Flags().BoolVar(&heroRelocateCopyNotMove, "copy-not-move", false, "keep a copy at the old root (insurance)")
 	heroRelocateCmd.Flags().BoolVar(&heroDryRun, "dry-run", false, "explicitly force a preview (writes already default to dry-run)")
+	heroSendCmd.Flags().StringVar(&heroSendFrom, "from", "", "caller Hero id (enables AL-2b reverse-wake loop protection)")
+	heroSendCmd.Flags().StringVar(&heroSendPrompt, "prompt", "", "message text (prefer --prompt-file for non-ASCII on Windows)")
+	heroSendCmd.Flags().StringVar(&heroSendPromptFile, "prompt-file", "", "read message text from a UTF-8 file, or '-' for stdin")
+	heroSendCmd.Flags().BoolVar(&heroSendAsInbox, "as-inbox", false, "append to MEMORY/inbox.md instead of waking the Hero immediately")
 	heroProposeCmd.AddCommand(heroProposeListCmd)
 	heroCmd.AddCommand(heroCreateCmd, heroListCmd, heroGetCmd, heroRenameCmd,
-		heroProposeCmd, heroApproveCmd, heroRejectCmd, heroMemoryCmd, heroSyncCmd)
+		heroProposeCmd, heroApproveCmd, heroRejectCmd, heroMemoryCmd, heroSyncCmd, heroSendCmd)
 	heroMorningBriefCmd.AddCommand(heroMorningBriefInstallCmd)
 	heroCmd.AddCommand(heroMorningBriefCmd)
 	heroCmd.AddCommand(heroWhereCmd)
@@ -402,6 +406,64 @@ func init() {
 	heroMemoryCmd.AddCommand(heroMemoryAddCmd, heroMemoryInboxCmd, heroMemoryApproveCmd, heroMemoryRejectCmd)
 	heroCmd.AddCommand(heroJournalCmd, heroDistillCmd, heroRelocateCmd, heroStatsCmd)
 	rootCmd.AddCommand(heroCmd)
+}
+
+var (
+	heroSendFrom       string
+	heroSendPrompt     string
+	heroSendPromptFile string
+	heroSendAsInbox    bool
+)
+
+var heroSendCmd = &cobra.Command{
+	Use:   "send <heroId>",
+	Short: "Send a message to a Hero (via TriggerDispatcher or MEMORY/inbox.md)",
+	Long: `Deliver a message to a Hero by id (Pack HC-1 / L67).
+By default it wakes the Hero Bot through Hub TriggerDispatcher (idempotency,
+per-Hero cooldown, and AL-2b reverse-wake protection). Pass --as-inbox to append
+to the Hero's MEMORY/inbox.md without waking it immediately.`,
+	Args:    cobra.ExactArgs(1),
+	RunE:    heroSendRun,
+	PreRunE: preRunSetupRpcClient,
+}
+
+func heroSendRun(_ *cobra.Command, args []string) error {
+	heroID := strings.TrimSpace(args[0])
+	if heroID == "" {
+		return fmt.Errorf("E_USAGE: hero id is required")
+	}
+	msg, err := resolveTextPayload(heroSendPrompt, false, heroSendPromptFile, "prompt", "", "prompt-file")
+	if err != nil {
+		return err
+	}
+	if strings.TrimSpace(msg) == "" {
+		return fmt.Errorf("E_USAGE: --prompt or --prompt-file is required")
+	}
+	res, err := wshclient.HeroSendCommand(RpcClient, wshrpc.HeroSendRequest{
+		HeroId:     heroID,
+		FromHeroId: strings.TrimSpace(heroSendFrom),
+		Message:    msg,
+		AsInbox:    heroSendAsInbox,
+	}, &wshrpc.RpcOpts{Timeout: 30000})
+	if err != nil {
+		return err
+	}
+	if heroJSON {
+		data, err := json.MarshalIndent(res, "", "  ")
+		if err != nil {
+			return err
+		}
+		_, err = WrappedStdout.Write(append(data, '\n'))
+		return err
+	}
+	WriteStdout("hero\t%s\nmode\t%s\n", res.HeroId, res.Mode)
+	if res.RunId != "" {
+		WriteStdout("runid\t%s\n", res.RunId)
+	}
+	if res.SkippedBy != "" {
+		WriteStdout("skipped\t%s\n", res.SkippedBy)
+	}
+	return nil
 }
 
 // heroResolveAgent turns the CLI identity flags into an agent provenance.

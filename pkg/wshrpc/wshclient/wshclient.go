@@ -867,6 +867,12 @@ func HeroChatSendCommand(w *wshutil.WshRpc, data wshrpc.HeroChatSendRequest, opt
 	return resp, err
 }
 
+// command "herosend", wshserver.HeroSendCommand
+func HeroSendCommand(w *wshutil.WshRpc, data wshrpc.HeroSendRequest, opts *wshrpc.RpcOpts) (*wshrpc.HeroSendResult, error) {
+	resp, err := sendRpcRequestCallHelper[*wshrpc.HeroSendResult](w, "herosend", data, opts)
+	return resp, err
+}
+
 // command "hookdiff", wshserver.HookDiffCommand
 func HookDiffCommand(w *wshutil.WshRpc, data wshrpc.HookDiffRequest, opts *wshrpc.RpcOpts) ([]agenthook.HookDiffResult, error) {
 	resp, err := sendRpcRequestCallHelper[[]agenthook.HookDiffResult](w, "hookdiff", data, opts)

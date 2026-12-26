@@ -2,12 +2,20 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { formatFileSizeError, isAcceptableFile, validateFileSize } from "@/app/aipanel/ai-utils";
+import {
+    applyMentionReplacement,
+    filterMentionHeroes,
+    getActiveMentionQuery,
+    type ActiveMention,
+} from "@/app/aipanel/hero-mention";
 import { waveAIHasFocusWithin } from "@/app/aipanel/waveai-focus-utils";
 import { type WaveAIModel } from "@/app/aipanel/waveai-model";
+import { loadHeroRoster } from "@/app/store/hero-roster";
+import type { HeroRosterEntry } from "@/app/workspace/hero-launch";
 import { Tooltip } from "@/element/tooltip";
 import { cn } from "@/util/util";
 import { useAtom, useAtomValue } from "jotai";
-import { memo, useCallback, useEffect, useRef } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 interface AIPanelInputProps {
@@ -32,6 +40,47 @@ export const AIPanelInput = memo(({ onSubmit, status, model }: AIPanelInputProps
     const isComposingRef = useRef(false);
     const compositionEndTimerRef = useRef<number | null>(null);
     const isPanelOpen = useAtomValue(model.getPanelVisibleAtom());
+    const [mentionHeroes, setMentionHeroes] = useState<HeroRosterEntry[]>([]);
+    const [mentionLoaded, setMentionLoaded] = useState(false);
+    const [activeMention, setActiveMention] = useState<ActiveMention | null>(null);
+    const [mentionIndex, setMentionIndex] = useState(0);
+
+    const mentionCandidates = useMemo(
+        () => (activeMention ? filterMentionHeroes(mentionHeroes, activeMention.query) : []),
+        [activeMention, mentionHeroes]
+    );
+
+    const syncMention = useCallback(
+        (value: string, cursor: number) => {
+            const found = getActiveMentionQuery(value, cursor);
+            setActiveMention(found);
+            setMentionIndex(0);
+            if (found && !mentionLoaded) {
+                setMentionLoaded(true);
+                void loadHeroRoster().then((roster) => {
+                    setMentionHeroes(roster.heroes ?? []);
+                });
+            }
+        },
+        [mentionLoaded]
+    );
+
+    const selectMention = useCallback(
+        (hero: HeroRosterEntry) => {
+            if (!activeMention) return;
+            const { nextText, nextCursor } = applyMentionReplacement(input, activeMention, hero.id);
+            setInput(nextText);
+            setActiveMention(null);
+            window.requestAnimationFrame(() => {
+                const ta = textareaRef.current;
+                if (ta) {
+                    ta.focus();
+                    ta.setSelectionRange(nextCursor, nextCursor);
+                }
+            });
+        },
+        [activeMention, input, setInput]
+    );
 
     let placeholder: string;
     if (!isChatEmpty) {
@@ -73,6 +122,28 @@ export const AIPanelInput = memo(({ onSubmit, status, model }: AIPanelInputProps
     const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
         const isComposing =
             isComposingRef.current || e.nativeEvent?.isComposing || e.keyCode == 229 || e.key === "Process";
+        if (activeMention && mentionCandidates.length > 0 && !isComposing) {
+            if (e.key === "ArrowDown") {
+                e.preventDefault();
+                setMentionIndex((idx) => (idx + 1) % mentionCandidates.length);
+                return;
+            }
+            if (e.key === "ArrowUp") {
+                e.preventDefault();
+                setMentionIndex((idx) => (idx - 1 + mentionCandidates.length) % mentionCandidates.length);
+                return;
+            }
+            if (e.key === "Tab" || (e.key === "Enter" && !e.shiftKey)) {
+                e.preventDefault();
+                selectMention(mentionCandidates[mentionIndex] ?? mentionCandidates[0]);
+                return;
+            }
+            if (e.key === "Escape") {
+                e.preventDefault();
+                setActiveMention(null);
+                return;
+            }
+        }
         if (e.key === "Enter" && !e.shiftKey && !isComposing) {
             e.preventDefault();
             onSubmit(e as any);
@@ -175,10 +246,49 @@ export const AIPanelInput = memo(({ onSubmit, status, model }: AIPanelInputProps
             />
             <form onSubmit={onSubmit}>
                 <div className="relative">
+                    {activeMention && mentionCandidates.length > 0 && (
+                        <div
+                            role="listbox"
+                            data-testid="aipanel-hero-mention-menu"
+                            className="absolute bottom-full left-1 right-1 z-50 mb-1 max-h-48 overflow-y-auto rounded-lg border border-border bg-modalbg p-1 shadow-xl"
+                        >
+                            {mentionCandidates.map((hero, idx) => (
+                                <button
+                                    key={hero.id}
+                                    type="button"
+                                    role="option"
+                                    aria-selected={idx === mentionIndex}
+                                    onMouseDown={(e) => {
+                                        e.preventDefault();
+                                        selectMention(hero);
+                                    }}
+                                    className={cn(
+                                        "flex w-full cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-left text-xs transition-colors",
+                                        idx === mentionIndex
+                                            ? "bg-accent/15 text-foreground"
+                                            : "text-secondary hover:bg-hoverbg"
+                                    )}
+                                >
+                                    <span className="shrink-0">{hero.emoji || "🦸"}</span>
+                                    <span className="truncate font-medium">{hero.name || hero.id}</span>
+                                    <span className="shrink-0 font-mono text-[10px] text-muted">@{hero.id}</span>
+                                    {hero.role && (
+                                        <span className="ml-auto max-w-[40%] truncate text-[10px] text-muted">
+                                            {hero.role}
+                                        </span>
+                                    )}
+                                </button>
+                            ))}
+                        </div>
+                    )}
                     <textarea
                         ref={textareaRef}
                         value={input}
-                        onChange={(e) => setInput(e.target.value)}
+                        onChange={(e) => {
+                            const val = e.target.value;
+                            setInput(val);
+                            syncMention(val, e.target.selectionStart ?? val.length);
+                        }}
                         onKeyDown={handleKeyDown}
                         onCompositionStart={handleCompositionStart}
                         onCompositionEnd={handleCompositionEnd}

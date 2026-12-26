@@ -248,6 +248,26 @@ func (b rpcBackend) ScheduledTaskCreate(ctx context.Context, task wconfig.Schedu
 	return wshclient.ScheduledTaskCreateCommand(RpcClient, task, b.opts())
 }
 
+func (b rpcBackend) BlockMove(ctx context.Context, req wshrpc.BlockMoveRequest) (*wshrpc.BlockMoveResult, error) {
+	return wshclient.BlockMoveCommand(RpcClient, req, b.opts())
+}
+
+func (b rpcBackend) FileWatchAdd(ctx context.Context, req wshrpc.FileWatchAddRequest) (*wshrpc.FileWatchInfoDTO, error) {
+	return wshclient.FileWatchAddCommand(RpcClient, req, b.opts())
+}
+
+func (b rpcBackend) FileWatchList(ctx context.Context, req wshrpc.FileWatchListRequest) (*wshrpc.FileWatchListResult, error) {
+	return wshclient.FileWatchListCommand(RpcClient, req, b.opts())
+}
+
+func (b rpcBackend) FileWatchCancel(ctx context.Context, req wshrpc.FileWatchCancelRequest) (*wshrpc.FileWatchCancelResult, error) {
+	return wshclient.FileWatchCancelCommand(RpcClient, req, b.opts())
+}
+
+func (b rpcBackend) HeroSend(ctx context.Context, req wshrpc.HeroSendRequest) (*wshrpc.HeroSendResult, error) {
+	return wshclient.HeroSendCommand(RpcClient, req, b.opts())
+}
+
 func (b rpcBackend) ScheduledTaskRun(ctx context.Context, taskID string) (*wshrpc.ScheduledTaskRunResult, error) {
 	// A scheduled run can take up to 30 minutes; the MCP default (15s) would
 	// time out the moment the task actually starts.

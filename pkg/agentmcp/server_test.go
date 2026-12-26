@@ -201,6 +201,30 @@ func (f *fakeBackend) ScheduledTaskRun(ctx context.Context, taskID string) (*wsh
 	return &wshrpc.ScheduledTaskRunResult{TaskId: taskID, Status: "success", ExitCode: 0, DurationMs: 12}, nil
 }
 
+func (f *fakeBackend) BlockMove(ctx context.Context, req wshrpc.BlockMoveRequest) (*wshrpc.BlockMoveResult, error) {
+	return &wshrpc.BlockMoveResult{Version: wshrpc.AgentControlVersion, Ok: true, BlockId: req.BlockId, SourceTabId: "tab-1", TargetTabId: req.Tab, JoinedBlockId: req.Join}, nil
+}
+
+func (f *fakeBackend) FileWatchAdd(ctx context.Context, req wshrpc.FileWatchAddRequest) (*wshrpc.FileWatchInfoDTO, error) {
+	return &wshrpc.FileWatchInfoDTO{Id: "fw-1", Path: req.Path, HeroId: req.HeroId, DebounceMs: req.DebounceMs}, nil
+}
+
+func (f *fakeBackend) FileWatchList(ctx context.Context, req wshrpc.FileWatchListRequest) (*wshrpc.FileWatchListResult, error) {
+	return &wshrpc.FileWatchListResult{Watches: []wshrpc.FileWatchInfoDTO{}}, nil
+}
+
+func (f *fakeBackend) FileWatchCancel(ctx context.Context, req wshrpc.FileWatchCancelRequest) (*wshrpc.FileWatchCancelResult, error) {
+	return &wshrpc.FileWatchCancelResult{Id: req.Id, Removed: true}, nil
+}
+
+func (f *fakeBackend) HeroSend(ctx context.Context, req wshrpc.HeroSendRequest) (*wshrpc.HeroSendResult, error) {
+	mode := "wake"
+	if req.AsInbox {
+		mode = "inbox"
+	}
+	return &wshrpc.HeroSendResult{HeroId: req.HeroId, RunId: "run-hero", Mode: mode}, nil
+}
+
 func newServer(scopes []string) (*Server, *bytes.Buffer) {
 	out := &bytes.Buffer{}
 	return &Server{Backend: &fakeBackend{}, Scopes: scopes, Out: out}, out
@@ -254,8 +278,8 @@ func TestToolsListShapeAndScopes(t *testing.T) {
 	s, _ := newServer(nil)
 	res := resultMap(t, mustHandle(t, s, `{"jsonrpc":"2.0","id":2,"method":"tools/list"}`))
 	tools, _ := res["tools"].([]any)
-	if len(tools) != 39 {
-		t.Fatalf("expected 39 tools, got %d", len(tools))
+	if len(tools) != 42 {
+		t.Fatalf("expected 42 tools, got %d", len(tools))
 	}
 	seen := map[string]bool{}
 	for _, raw := range tools {
@@ -354,6 +378,9 @@ func toolRpcCommands() map[string]string {
 		"snorkeling_scheduledtask_list":            "scheduledtasklist",
 		"snorkeling_scheduledtask_create":          "scheduledtaskcreate",
 		"snorkeling_scheduledtask_run":             "scheduledtaskrun",
+		"snorkeling_block_move":                    "blockmove",
+		"snorkeling_file_watch":                    "filewatchadd",
+		"snorkeling_hero_send":                     "herosend",
 	}
 }
 

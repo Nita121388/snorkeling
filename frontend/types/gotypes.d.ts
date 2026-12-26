@@ -3219,6 +3219,22 @@ declare global {
         lastJournalLine?: string;
     };
 
+    // wshrpc.HeroSendRequest
+    type HeroSendRequest = {
+        heroId: string;
+        fromHeroId?: string;
+        message: string;
+        asInbox?: boolean;
+    };
+
+    // wshrpc.HeroSendResult
+    type HeroSendResult = {
+        heroId: string;
+        runId?: string;
+        mode: string;
+        skippedBy?: string;
+    };
+
     // aisessionsservice.HeroSummary
     type HeroSummary = {
         id: string;

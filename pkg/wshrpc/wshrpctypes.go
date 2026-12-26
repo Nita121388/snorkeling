@@ -238,6 +238,10 @@ type WshRpcInterface interface {
 	HeroChatGetCommand(ctx context.Context, data HeroChatGetRequest) (*HeroChatState, error)
 	HeroChatSendCommand(ctx context.Context, data HeroChatSendRequest) (*HeroChatState, error)
 	HeroChatResetCommand(ctx context.Context, data HeroChatGetRequest) (*HeroChatState, error)
+	// HeroSendCommand dispatches a message to a Hero through TriggerDispatcher
+	// (with AL-2b reverse-wake loop protection) or writes to MEMORY/inbox.md
+	// when AsInbox is true (Pack HC-1 / L67).
+	HeroSendCommand(ctx context.Context, data HeroSendRequest) (*HeroSendResult, error)
 	// SessionMarkCommand stars/unstars a session (view state, design D5).
 	SessionMarkCommand(ctx context.Context, data SessionMarkRequest) (*SessionMarkResult, error)
 	// SessionIndexStatsCommand reads the AI Sessions index maintenance view
@@ -3747,4 +3751,22 @@ type FileWatchCancelRequest struct {
 type FileWatchCancelResult struct {
 	Id      string `json:"id"`
 	Removed bool   `json:"removed"`
+}
+
+// ---------------------------------------------------------------------------
+// HeroSend (Pack HC-1 / L67): directed Hero messaging guarded by TriggerDispatcher.
+// ---------------------------------------------------------------------------
+
+type HeroSendRequest struct {
+	HeroId     string `json:"heroId"`
+	FromHeroId string `json:"fromHeroId,omitempty"`
+	Message    string `json:"message"`
+	AsInbox    bool   `json:"asInbox,omitempty"`
+}
+
+type HeroSendResult struct {
+	HeroId    string `json:"heroId"`
+	RunId     string `json:"runId,omitempty"`
+	Mode      string `json:"mode"` // "wake" | "inbox"
+	SkippedBy string `json:"skippedBy,omitempty"`
 }

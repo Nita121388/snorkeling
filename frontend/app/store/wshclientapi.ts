@@ -864,6 +864,12 @@ export class RpcApiType {
         return client.wshRpcCall("herochatsend", data, opts);
     }
 
+    // command "herosend" [call]
+    HeroSendCommand(client: WshClient, data: HeroSendRequest, opts?: RpcOpts): Promise<HeroSendResult> {
+        if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "herosend", data, opts);
+        return client.wshRpcCall("herosend", data, opts);
+    }
+
     // command "hookdiff" [call]
     HookDiffCommand(client: WshClient, data: HookDiffRequest, opts?: RpcOpts): Promise<HookDiffResult[]> {
         if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "hookdiff", data, opts);

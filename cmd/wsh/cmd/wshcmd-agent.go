@@ -7,14 +7,17 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"sort"
 	"text/tabwriter"
 
 	"github.com/spf13/cobra"
+	"github.com/wavetermdev/waveterm/pkg/agentscope"
 	"github.com/wavetermdev/waveterm/pkg/wshrpc"
 	"github.com/wavetermdev/waveterm/pkg/wshrpc/wshclient"
 )
 
 var agentListJSON bool
+var agentCapsJSON bool
 
 var agentCmd = &cobra.Command{
 	Use:   "agent",
@@ -36,8 +39,56 @@ can discover which profiles and models a new agent block should use.`,
 
 func init() {
 	agentListCmd.Flags().BoolVar(&agentListJSON, "json", false, "output the catalog as JSON")
-	agentCmd.AddCommand(agentListCmd)
+	agentCapabilitiesCmd.Flags().BoolVar(&agentCapsJSON, "json", false, "output capabilities as JSON")
+	agentCmd.AddCommand(agentListCmd, agentCapabilitiesCmd)
 	rootCmd.AddCommand(agentCmd)
+}
+
+var agentCapabilitiesCmd = &cobra.Command{
+	Use:   "capabilities",
+	Short: "List registered external-agent wsh commands and their required scopes",
+	Long: `Print every wsh RPC command registered on the external agent surface along
+with its minimum required scope (observe < navigate < data < launch < destructive).
+Runs locally without needing a running desktop app.`,
+	RunE: agentCapabilitiesRun,
+	Args: cobra.NoArgs,
+}
+
+type agentCapabilityEntry struct {
+	Command string `json:"command"`
+	Scope   string `json:"scope"`
+}
+
+func buildAgentCapabilities() []agentCapabilityEntry {
+	scopes := agentscope.AllCommandScopes()
+	keys := make([]string, 0, len(scopes))
+	for k := range scopes {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	out := make([]agentCapabilityEntry, 0, len(keys))
+	for _, k := range keys {
+		out = append(out, agentCapabilityEntry{Command: k, Scope: scopes[k]})
+	}
+	return out
+}
+
+func agentCapabilitiesRun(_ *cobra.Command, _ []string) error {
+	entries := buildAgentCapabilities()
+	if agentCapsJSON {
+		barr, err := json.MarshalIndent(map[string]any{"capabilities": entries}, "", "  ")
+		if err != nil {
+			return err
+		}
+		WriteStdout("%s\n", string(barr))
+		return nil
+	}
+	w := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
+	fmt.Fprintln(w, "COMMAND\tSCOPE")
+	for _, e := range entries {
+		fmt.Fprintf(w, "%s\t%s\n", e.Command, e.Scope)
+	}
+	return w.Flush()
 }
 
 func agentListRun(cmd *cobra.Command, args []string) (rtnErr error) {

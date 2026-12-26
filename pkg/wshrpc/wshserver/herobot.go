@@ -12,11 +12,50 @@ import (
 	"time"
 
 	"github.com/wavetermdev/waveterm/pkg/agentrun"
+	"github.com/wavetermdev/waveterm/pkg/aiusechat"
 	"github.com/wavetermdev/waveterm/pkg/commontextstore"
 	"github.com/wavetermdev/waveterm/pkg/hero"
 	"github.com/wavetermdev/waveterm/pkg/wconfig"
 	"github.com/wavetermdev/waveterm/pkg/wshrpc"
 )
+
+func init() {
+	aiusechat.HeroListFn = func(_ context.Context) ([]aiusechat.HeroToolSummary, error) {
+		root := heroBotRootFn()
+		entries, err := hero.List(root)
+		if err != nil {
+			return nil, err
+		}
+		out := make([]aiusechat.HeroToolSummary, 0, len(entries))
+		for _, h := range entries {
+			out = append(out, aiusechat.HeroToolSummary{
+				ID:       h.ID,
+				Name:     h.Name,
+				Emoji:    h.Emoji,
+				Role:     h.Role,
+				Provider: h.Provider,
+			})
+		}
+		return out, nil
+	}
+	aiusechat.HeroSendFn = func(ctx context.Context, heroID, message string, asInbox bool) (aiusechat.HeroToolDispatchResult, error) {
+		res, err := WshServerImpl.HeroSendCommand(ctx, wshrpc.HeroSendRequest{
+			HeroId:     heroID,
+			FromHeroId: "waveai",
+			Message:    message,
+			AsInbox:    asInbox,
+		})
+		if err != nil {
+			return aiusechat.HeroToolDispatchResult{}, err
+		}
+		return aiusechat.HeroToolDispatchResult{
+			HeroID:    res.HeroId,
+			RunID:     res.RunId,
+			Mode:      res.Mode,
+			SkippedBy: res.SkippedBy,
+		}, nil
+	}
+}
 
 var (
 	heroThreadStoreFn = func() *hero.ThreadStore { return hero.DefaultThreadStore() }

@@ -195,6 +195,14 @@ func GenerateTabStateAndTools(ctx context.Context, tabid string, widgetAccess bo
 		if viewTypes["web"] {
 			tools = append(tools, GetWebNavigateToolDefinition(tabid))
 		}
+		// Hero orchestration tools (Pack HC-1 / L67): let Wave AI handle both
+		// explicit @hero mentions and natural-language delegation without @.
+		if HeroListFn != nil {
+			tools = append(tools, GetListHeroesToolDefinition())
+		}
+		if HeroSendFn != nil {
+			tools = append(tools, GetSendToHeroToolDefinition())
+		}
 	}
 	return tabState, tools, nil
 }

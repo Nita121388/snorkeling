@@ -70,6 +70,11 @@ type Backend interface {
 	ScheduledTaskList(ctx context.Context) ([]wconfig.ScheduledTaskType, error)
 	ScheduledTaskCreate(ctx context.Context, task wconfig.ScheduledTaskType) (wconfig.ScheduledTaskType, error)
 	ScheduledTaskRun(ctx context.Context, taskID string) (*wshrpc.ScheduledTaskRunResult, error)
+	BlockMove(ctx context.Context, req wshrpc.BlockMoveRequest) (*wshrpc.BlockMoveResult, error)
+	FileWatchAdd(ctx context.Context, req wshrpc.FileWatchAddRequest) (*wshrpc.FileWatchInfoDTO, error)
+	FileWatchList(ctx context.Context, req wshrpc.FileWatchListRequest) (*wshrpc.FileWatchListResult, error)
+	FileWatchCancel(ctx context.Context, req wshrpc.FileWatchCancelRequest) (*wshrpc.FileWatchCancelResult, error)
+	HeroSend(ctx context.Context, req wshrpc.HeroSendRequest) (*wshrpc.HeroSendResult, error)
 }
 
 // toolSpec binds one MCP tool to one Backend call.
@@ -1000,6 +1005,116 @@ func toolSpecs() []toolSpec {
 					res.Output = res.Output[:8192] + "...(truncated)"
 				}
 				return res, nil
+			},
+		},
+		{
+			Name:        "snorkeling_block_move",
+			Description: "Move a top-level block to another tab and optionally join an existing block's inline tab group at an explicit index (-1 = append).",
+			Scope:       ScopeNavigate,
+			Annotations: &Annotations{Title: "Block: move / join group", DestructiveHint: false},
+			Schema: obj(map[string]any{
+				"blockid": str("block id to move (required)"),
+				"tab":     str("target tab: active|new|<tabid>|<tab-name>"),
+				"join":    str("target block id whose inline tab group to join"),
+				"index":   num("insert index (-1 = append, >= 0 = exact position)"),
+				"nofocus": boolean("do not focus the moved block"),
+			}, "blockid"),
+			Invoke: func(ctx context.Context, be Backend, args json.RawMessage) (any, error) {
+				var raw struct {
+					BlockId string `json:"blockid"`
+					Tab     string `json:"tab"`
+					Join    string `json:"join"`
+					Index   *int   `json:"index"`
+					NoFocus bool   `json:"nofocus"`
+				}
+				if err := json.Unmarshal(args, &raw); err != nil {
+					return nil, fmt.Errorf("invalid arguments: %w", err)
+				}
+				if strings.TrimSpace(raw.BlockId) == "" {
+					return nil, fmt.Errorf("E_USAGE: blockid is required")
+				}
+				return be.BlockMove(ctx, wshrpc.BlockMoveRequest{
+					BlockId: raw.BlockId,
+					Tab:     raw.Tab,
+					Join:    raw.Join,
+					Index:   raw.Index,
+					NoFocus: raw.NoFocus,
+				})
+			},
+		},
+		{
+			Name:        "snorkeling_file_watch",
+			Description: "Manage external file-watch -> Hero wake rules (action: add|list|cancel). Watches parent dir for atomic renames, debounces bursts, skips unchanged SHA-256 hashes, and routes wakes through TriggerDispatcher.",
+			Scope:       ScopeLaunch,
+			Annotations: &Annotations{Title: "File watch: Hero wake rules", DestructiveHint: false},
+			Schema: obj(map[string]any{
+				"action":     str("add | list | cancel (required)"),
+				"id":         str("rule id (required for cancel; optional stable id for add)"),
+				"path":       str("file path to watch (required for add)"),
+				"heroid":     str("target Hero id (required for add; optional filter for list)"),
+				"prompt":     str("wake prompt text (for add)"),
+				"debouncems": num("trailing debounce window in ms (default 2000)"),
+			}, "action"),
+			Invoke: func(ctx context.Context, be Backend, args json.RawMessage) (any, error) {
+				var raw struct {
+					Action     string `json:"action"`
+					Id         string `json:"id"`
+					Path       string `json:"path"`
+					HeroId     string `json:"heroid"`
+					Prompt     string `json:"prompt"`
+					DebounceMs int    `json:"debouncems"`
+				}
+				if err := json.Unmarshal(args, &raw); err != nil {
+					return nil, fmt.Errorf("invalid arguments: %w", err)
+				}
+				switch strings.ToLower(strings.TrimSpace(raw.Action)) {
+				case "add":
+					return be.FileWatchAdd(ctx, wshrpc.FileWatchAddRequest{
+						Id:         raw.Id,
+						Path:       raw.Path,
+						HeroId:     raw.HeroId,
+						Prompt:     raw.Prompt,
+						DebounceMs: raw.DebounceMs,
+					})
+				case "list":
+					return be.FileWatchList(ctx, wshrpc.FileWatchListRequest{HeroId: raw.HeroId})
+				case "cancel":
+					return be.FileWatchCancel(ctx, wshrpc.FileWatchCancelRequest{Id: raw.Id})
+				default:
+					return nil, fmt.Errorf("E_USAGE: action must be add, list, or cancel")
+				}
+			},
+		},
+		{
+			Name:        "snorkeling_hero_send",
+			Description: "Send a message to a Hero by id through TriggerDispatcher (with AL-2b reverse-wake protection and cooldowns), or append to MEMORY/inbox.md when asinbox=true.",
+			Scope:       ScopeLaunch,
+			Annotations: &Annotations{Title: "Hero: send message", DestructiveHint: true},
+			Schema: obj(map[string]any{
+				"heroid":     str("target Hero id (required)"),
+				"fromheroid": str("optional caller Hero id for reverse-wake loop protection"),
+				"message":    str("message text to deliver (required)"),
+				"asinbox":    boolean("append to MEMORY/inbox.md instead of waking immediately"),
+			}, "heroid", "message"),
+			Invoke: func(ctx context.Context, be Backend, args json.RawMessage) (any, error) {
+				var raw struct {
+					HeroId     string `json:"heroid"`
+					FromHeroId string `json:"fromheroid"`
+					Message    string `json:"message"`
+					AsInbox    bool   `json:"asinbox"`
+				}
+				if err := json.Unmarshal(args, &raw); err != nil {
+					return nil, fmt.Errorf("invalid arguments: %w", err)
+				}
+				if strings.TrimSpace(raw.HeroId) == "" || strings.TrimSpace(raw.Message) == "" {
+					return nil, fmt.Errorf("E_USAGE: heroid and message are required")
+				}
+				return be.HeroSend(ctx, wshrpc.HeroSendRequest{
+					HeroId:     raw.HeroId,
+					FromHeroId: raw.FromHeroId,
+					Message:    raw.Message,
+					AsInbox:    raw.AsInbox,
+				})
 			},
 		},
 	}

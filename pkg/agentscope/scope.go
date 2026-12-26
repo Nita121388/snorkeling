@@ -207,6 +207,7 @@ var commandScopes = map[string]string{
 	"herochatget":   Observe,
 	"herochatsend":  Launch,
 	"herochatreset": Data,
+	"herosend":      Launch,
 	"agentrunwait":  Observe,
 
 	// Managed-hook center (Pack P3). Footprint/diff/events/ping read host
@@ -257,4 +258,14 @@ func IsConnectionCommand(cmd string) bool {
 func RequiredForCommand(command string) (string, bool) {
 	scope, ok := commandScopes[command]
 	return scope, ok
+}
+
+// AllCommandScopes returns a copy of the registered command->scope map for
+// capability discovery (`wsh agent capabilities --json`, Pack AT-2 / L45).
+func AllCommandScopes() map[string]string {
+	out := make(map[string]string, len(commandScopes))
+	for k, v := range commandScopes {
+		out[k] = v
+	}
+	return out
 }
