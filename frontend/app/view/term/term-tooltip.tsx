@@ -1,10 +1,20 @@
 // Copyright 2025, Command Line Inc.
 // SPDX-License-Identifier: Apache-2.0
 
+import { RpcApi } from "@/app/store/wshclientapi";
+import { TabRpcClient } from "@/app/store/wshrpcutil";
 import { PLATFORM, PlatformMacOS } from "@/util/platformutil";
+import { formatRemoteUri } from "@/util/waveutil";
 import { FloatingPortal, VirtualElement, flip, offset, shift, useFloating } from "@floating-ui/react";
 import * as React from "react";
 import { terminalLinkHint } from "./term-file-url";
+import {
+    extractLocalImagePath,
+    getImageMimeForPath,
+    imageFileBasename,
+    MaxImagePreviewBytes,
+    sharedImagePreviewCache,
+} from "./term-image-preview";
 import type { TermWrap } from "./termwrap";
 
 // ── low-level primitive ──────────────────────────────────────────────────────
@@ -76,7 +86,32 @@ function clearTimeoutRef(ref: React.RefObject<number | null>) {
 
 const HoverDelayMs = 600;
 const MaxHoverTimeMs = 2200;
+const MaxImageHoverTimeMs = 8000;
 const modKey = PLATFORM === PlatformMacOS ? "Cmd" : "Ctrl";
+
+export type ImagePreviewLoader = (filePath: string) => Promise<string | null>;
+
+const defaultImagePreviewLoader: ImagePreviewLoader = async (filePath) => {
+    const mime = getImageMimeForPath(filePath);
+    if (!mime) return null;
+    const cached = sharedImagePreviewCache.get(filePath);
+    if (cached) return cached;
+    try {
+        const res = await RpcApi.FileReadCommand(TabRpcClient, {
+            info: { path: formatRemoteUri(filePath, "local"), mimetype: mime },
+        });
+        const data64 = res?.data64 ?? "";
+        if (!data64) return null;
+        // Rough decoded byte estimate from base64 length.
+        const estimatedBytes = Math.floor((data64.length * 3) / 4);
+        if (estimatedBytes > MaxImagePreviewBytes) return null;
+        const dataUrl = `data:${mime};base64,${data64}`;
+        sharedImagePreviewCache.set(filePath, dataUrl);
+        return dataUrl;
+    } catch {
+        return null;
+    }
+};
 
 interface TermLinkTooltipProps {
     /**
@@ -84,18 +119,25 @@ interface TermLinkTooltipProps {
      * React re-runs the effect when it changes (e.g. on terminal recreate).
      */
     termWrap: TermWrap | null;
+    /** Optional image loader seam for offline DOM tests. */
+    loadImagePreview?: ImagePreviewLoader;
 }
 
 /**
  * Self-contained sub-component that subscribes to the termWrap link-hover
- * callback and renders a tooltip after a short delay.  Keeping state here
- * prevents unnecessary re-renders of the parent TerminalView.
+ * callback and renders a tooltip (or image thumbnail preview for local image
+ * paths/links, L70 Pack IP-1/IP-2) after a short delay.
  */
-export const TermLinkTooltip = React.memo(function TermLinkTooltip({ termWrap }: TermLinkTooltipProps) {
+export const TermLinkTooltip = React.memo(function TermLinkTooltip({
+    termWrap,
+    loadImagePreview = defaultImagePreviewLoader,
+}: TermLinkTooltipProps) {
     const [mousePos, setMousePos] = React.useState<{ x: number; y: number } | null>(null);
     const [hoveredUri, setHoveredUri] = React.useState<string | null>(null);
+    const [imagePreview, setImagePreview] = React.useState<{ path: string; dataUrl: string } | null>(null);
     const timeoutRef = React.useRef<number | null>(null);
     const maxTimeoutRef = React.useRef<number | null>(null);
+    const requestTokenRef = React.useRef(0);
 
     React.useEffect(() => {
         if (termWrap == null) {
@@ -104,42 +146,74 @@ export const TermLinkTooltip = React.memo(function TermLinkTooltip({ termWrap }:
 
         termWrap.onLinkHover = (uri: string | null, mouseX: number, mouseY: number) => {
             clearTimeoutRef(timeoutRef);
+            const token = ++requestTokenRef.current;
 
             if (uri == null) {
                 clearTimeoutRef(maxTimeoutRef);
                 setMousePos(null);
                 setHoveredUri(null);
+                setImagePreview(null);
                 return;
             }
+
+            const imagePath = extractLocalImagePath(uri);
+            const maxVisibleMs = imagePath ? MaxImageHoverTimeMs : MaxHoverTimeMs;
 
             // Show after a short delay so fast mouse movements don't flicker.
             timeoutRef.current = window.setTimeout(() => {
                 timeoutRef.current = null;
                 setMousePos({ x: mouseX, y: mouseY });
                 setHoveredUri(uri);
-                // Auto-dismiss after MaxHoverTimeMs so the tooltip doesn't linger forever.
+                setImagePreview(null);
+
+                if (imagePath) {
+                    void loadImagePreview(imagePath).then((dataUrl) => {
+                        if (requestTokenRef.current !== token || !dataUrl) {
+                            return;
+                        }
+                        setImagePreview({ path: imagePath, dataUrl });
+                    });
+                }
+
+                // Auto-dismiss after maxVisibleMs so the tooltip doesn't linger forever.
                 clearTimeoutRef(maxTimeoutRef);
                 maxTimeoutRef.current = window.setTimeout(() => {
                     maxTimeoutRef.current = null;
                     setMousePos(null);
                     setHoveredUri(null);
-                }, MaxHoverTimeMs);
+                    setImagePreview(null);
+                }, maxVisibleMs);
             }, HoverDelayMs);
         };
 
         return () => {
+            requestTokenRef.current++;
             termWrap.onLinkHover = null;
             clearTimeoutRef(timeoutRef);
             clearTimeoutRef(maxTimeoutRef);
             setMousePos(null);
             setHoveredUri(null);
+            setImagePreview(null);
         };
-    }, [termWrap]);
+    }, [termWrap, loadImagePreview]);
 
-    return (
-        <TermTooltip
-            mousePos={mousePos}
-            content={<span>{hoveredUri == null ? "" : terminalLinkHint(hoveredUri, modKey)}</span>}
-        />
-    );
+    const hintText = hoveredUri == null ? "" : terminalLinkHint(hoveredUri, modKey);
+    const content =
+        imagePreview != null ? (
+            <div data-testid="term-image-hover-preview" className="flex flex-col gap-1 p-0.5">
+                <img
+                    src={imagePreview.dataUrl}
+                    alt={imageFileBasename(imagePreview.path)}
+                    className="max-h-[200px] max-w-[280px] rounded object-contain"
+                />
+                <div className="max-w-[280px] truncate font-mono text-[10px] text-secondary">
+                    {imageFileBasename(imagePreview.path)}
+                </div>
+                <div className="text-[10px] text-muted">{hintText}</div>
+            </div>
+        ) : (
+            <span>{hintText}</span>
+        );
+
+    return <TermTooltip mousePos={mousePos} content={content} />;
 });

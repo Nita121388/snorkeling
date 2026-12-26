@@ -58,6 +58,7 @@ import {
 } from "@/store/global";
 import * as services from "@/store/services";
 import { copyText } from "@/util/clipboard";
+import { detectIsPiAgentMeta } from "./term-paste";
 import * as keyutil from "@/util/keyutil";
 import { isMacOS, isWindows } from "@/util/platformutil";
 import { basename, boundNumber, fireAndForget, stringToBase64 } from "@/util/util";
@@ -470,12 +471,8 @@ export class TermViewModel implements ViewModel {
         // 参见 pi-tui issue #7321: Multi-line paste broken without bracketed paste.
         const rawBPAtom = getOverrideConfigAtom(blockId, "term:allowbracketedpaste");
         this.termBPMAtom = jotai.atom((get) => {
-            const blockMeta = get(this.blockAtom)?.meta;
-            const provider =
-                typeof blockMeta?.["agent:provider"] === "string"
-                    ? blockMeta["agent:provider"].trim().toLowerCase()
-                    : "";
-            if (provider === "pi") {
+            const blockMeta = get(this.blockAtom)?.meta as Record<string, unknown> | undefined;
+            if (detectIsPiAgentMeta(blockMeta)) {
                 return true; // pi agent block: always enable bracketed paste
             }
             return get(rawBPAtom) ?? true;

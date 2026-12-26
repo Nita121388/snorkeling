@@ -39,6 +39,7 @@ import {
     type ShellIntegrationStatus,
 } from "./osc-handlers";
 import { createTerminalLinkHandler } from "./term-link-handler";
+import { formatForcedBracketedPaste, shouldForceBracketedPaste } from "./term-paste";
 import { createWrappedTerminalLinkProvider } from "./term-wrapped-link-provider";
 import { isAgentTerminalMeta } from "./agent-meta";
 import {
@@ -110,6 +111,8 @@ type TermWrapOptions = {
     /** N65：resyncController（initial resize / 重连）RPC settle 后回调 view model，
      * 对「状态仍未知」的块补拉 controller 真值（成功路径零额外 RPC）。 */
     onControllerResynced?: (reason: string) => void;
+    /** True when this block hosts a Pi TUI agent (enables forced bracketed paste for multiline text). */
+    isPiBlock?: boolean;
 };
 
 export class TermWrap {
@@ -153,6 +156,7 @@ export class TermWrap {
     onSelectionTextChange?: (selectionText: string | null) => void;
     /** 由 waveOptions 注入：resync 完成后的补偿拉取钩子（N65 补丁 2）。 */
     onControllerResynced?: (reason: string) => void;
+    isPiBlock: boolean = false;
     lastResizeDebugTs: number = 0;
 
     // Paste deduplication
@@ -188,6 +192,7 @@ export class TermWrap {
         this.sendDataHandler = waveOptions.sendDataHandler;
         this.nodeModel = waveOptions.nodeModel;
         this.onControllerResynced = waveOptions.onControllerResynced;
+        this.isPiBlock = waveOptions.isPiBlock === true;
         this.ptyOffset = 0;
         this.dataBytesProcessed = 0;
         this.hasResized = false;
@@ -899,7 +904,17 @@ export class TermWrap {
                     firstImage = false;
                 }
                 if (data.text) {
-                    this.terminal.paste(data.text);
+                    if (
+                        shouldForceBracketedPaste({
+                            text: data.text,
+                            bpmActive: this.terminal.modes?.bracketedPasteMode === true,
+                            isPiBlock: this.isPiBlock,
+                        })
+                    ) {
+                        this.terminal.input(formatForcedBracketedPaste(data.text), true);
+                    } else {
+                        this.terminal.paste(data.text);
+                    }
                 }
             }
         } catch (err) {

@@ -45,6 +45,7 @@ import {
     shouldRoutePlainTermGesture,
     shouldSuppressTermMouseMove,
 } from "./term-selection-gesture";
+import { detectIsPiAgentMeta } from "./term-paste";
 import { TermLinkTooltip } from "./term-tooltip";
 import { TermStickers } from "./termsticker";
 import { TermThemeUpdater } from "./termtheme";
@@ -510,6 +511,7 @@ const TerminalView = ({ blockId, model }: ViewComponentProps<TermViewModel>) => 
                 // N65 补丁 2：resync（initial resize / 重连）完成后补偿拉取 controller 状态
                 //（仅前端状态仍未知时，成功路径零额外 RPC）。
                 onControllerResynced: model.handleControllerResynced.bind(model),
+                isPiBlock: detectIsPiAgentMeta(blockData?.meta as Record<string, unknown> | undefined),
             }
         );
         // 后台发送（CommonText Send）的隐藏挂载块：非本 Tab 的块不应写这个调试全局，
