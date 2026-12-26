@@ -1,6 +1,6 @@
 # Snorkeling ADE 联邦工程控制面（三阶段详细设计与 Agent 开发交接书）
 
-> 状态：◐ 落地中（Pack A1–A6 已在独立分支 `feat/ade-pack-a1` 全部实现并全绿自验，待合入 `main` 与 G7 真机验收）
+> 状态：✅ 已落地并合入 `main`（Pack A1–A6 已完成去重集成与全量构建测试校验，commit `2ebcaef21`；待真机 G7 验收）
 > 镜像源：`pkg/hub/types.go`, `pkg/hub/hub.go`, `pkg/hub/trigger.go`, `pkg/hub/adapter_project.go`, `pkg/hub/adapter_proposals.go`, `pkg/wshrpc/wshserver/hub.go`, `pkg/wshrpc/wshserver/herobot.go`, `pkg/wconfig/settingsconfig.go`, `pkg/agenthook/workflow.go`, `pkg/sessionwatch/deliver.go`, `cmd/wsh/cmd/wshcmd-hub.go`, `frontend/app/commontext/hub/hub-model.ts`, `frontend/app/commontext/hub/hub-views.tsx`, `frontend/app/commontext/hub/hub-deck.tsx`, `frontend/app/commontext/commontext-compose-modal.tsx`
 > 对应原型：`design/prototypes/ade-control-plane/index.html`（已就绪，零构建浏览器可交互）
 > 关联契约：`.trellis/spec/guides/day-night-loop-contract.md`, `design/plans/snorkeling-next-roadmap-2026-12-21.md`, `loop/INBOX.md`（L39, L53, L67, L69）

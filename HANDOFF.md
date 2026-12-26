@@ -1,4 +1,32 @@
-# HANDOFF — 接手必读（2026-12-26 晨更新）
+# HANDOFF — 接手必读（2026-12-26 上午合流更新）
+
+## 2026-12-26（上午）：主线大合流——Tab 冷切骨架 + 夜间 Wave1-2（6 包）+ ADE 联邦工程控制面（Pack A1–A6）全部合入 `main`
+
+> **合流 commit `2ebcaef21`（本地 `main`，尚未 push）。** 本轮将盘面 3 股已绿成果完整保留并合流至同一条 `main`，清理全部 9 个临时 worktree，零功能丢弃：
+> 1. **Tab 冷切骨架与两阶段启动**（`fdad5e639`）：`frontend/app/tab/*`、`frontend/app/wave/*`、`frontend/wave.ts`——轻壳先绘 + 重块水合闸门 + 骨架布局；vitest `tab/`+`wave/` **24 文件 / 245 用例全绿**。
+> 2. **夜间 Wave 1–2 六包**（`152665849..c975f9b7b`，详报告见 `docs/project/overnight-report-2026-12-26.md`）：
+>    - **AL-1**（ACP sidecar 16KiB spill、`pkg/agenthook/workflow_runner.go` 事件执行器、trigger 5s wake 超时）
+>    - **MD-3**（`pkg/mdblock` 块指纹 `#ref~fp` + rev 锁 + LCS diff + `wsh md` CLI）
+>    - **MD-1**（`MarkdownReadonly` 轻渲染器接入 Hero Charter / Bot / CommonText Hub）
+>    - **HR-1**（CommonText Hub `⚙️ 后台运行` Tab + 共享水合 store + `agentrun` UTF-8 标题修复）
+>    - **H1**（idle-exempt 并发上限 + LRU 回收 + Hero 悬浮面板图标钉住 + composer 粘贴优化）
+>    - **AL-2+W1**（16-hop 链预算 + 防反向唤醒 + `known_hosts` 容错解析 + `wsh auth grant --ttl 7d`）
+> 3. **ADE 联邦工程控制面 Pack A1–A6**（`46ff278b8..5af16e6ab` → `2ebcaef21`，设计书见 `design/plans/ade-control-plane-roadmap-and-handoff-2026-12-26.md`，交互原型见 `design/prototypes/ade-control-plane/index.html`）：
+>    - **A1** `pkg/hub/subsystem_mapper.go`（Path-First 自动归属，实测无 `feature:` 样本 19/20 = 95% 自动归属）+ 只读 `TrellisAdapter`（黄金 `prdHash` 与 `loop/lib/hash.mjs` 字节一致）+ `EngineeringMeta`
+>    - **A2** `pkg/hub/adapter_loop.go` + `ExecLoopRunner`（CLI 单写口 + `loop/gates/*.json` & L-0002 `.gates.last-good.json` 双读 + `prdDrift` 探测 + 审批牌桌接线）
+>    - **A3** `settings["hub:views"]` 声明式布局视图（`HubLayoutViewSpec` + `TypeViewMount` + `wsh hub views/propose-view`），与 P6b 静态表格视图（`HubViewSpec` + `wsh hub view submit/list`）双轨零冲突共存
+>    - **A4** `hub-cockpit.tsx`（五脉冲 + 子系统健康轨 + 七门链 + INBOX 三选一 + 4-Tab 检查器）+ `hub-capmap.tsx`（子系统热力图 + 演进时间线）
+>    - **A5** `commontext-template.ts`（13 变量静态白名单 SOP 插值）+ `hub-prompt-dispatch.tsx`（保留 `pendingReview` 警示，直发 Hero）
+>    - **A6** `pkg/agenthook/workflow_runtime.go` + 持久化 `pkg/sessionwatch/dag.go`（失败绝不唤醒下游 Hero 并升级 `hub-enqueue`）+ G8 双提案沉淀 `TypeSediment`（`.trellis/spec/` 路径穿越防护）+ `wsh session dag` / `wsh hub propose-sediment`
+> 4. **验证（全绿，按用户要求跳过本机 Electron 真机验证）**：
+>    - Go 13 包全绿（`hub`, `agenthook`, `sessionwatch`, `wconfig`, `agentscope`, `wshserver` 24.79s, `cmd/wsh/cmd`, `agentrun`, `agentplugin`, `mdblock`, `remote/...`）；`go vet` **0 告警**；`go build ./cmd/wsh` 与 `-tags wshremote` 均 **exit 0**
+>    - Vitest：`commontext/` + `markdown-readonly` + `headless-runs-store` **29 文件 / 316 用例全绿**；`tab/` + `wave/` **24 文件 / 245 用例全绿**
+>    - `npm run i18n:check`：**allowlist 外 0 条 / parity diff 0**；`tsc --noEmit`：**62 = 62 基线**；`electron-vite build`（4GB 堆）：**exit 0**（main + preload + renderer 7540 modules）
+>    - `gitnexus detect-changes --scope compare --base-ref c2bf900a1`：153 files / 331 symbols（`wshclient` 机械重出引发既有调用链行移）
+> 5. **留给下轮的诚实边界 / 待办**：
+>    - `pkg/hub/adapter_loop.go` `accept_g7` 当前传 `queue accept --id X --by actor [--solution ...]`，而实机 `loop/bin/queue.mjs` 要求 `--score 1..5`（下轮可顺手在前端/Adapter 补 `--score` 透传）
+>    - 两条 `wsh agent run wait` 主从编排痛点已投递至 `loop/INBOX.md` L73（瞬态 `turn_idle` 提前返回 + 长 `--timeout` RPC deadline 冲突）
+>    - 尚未 `git push origin main` / 打 `0.0.160` 发版 tag（待用户确认）；真机 G7 体验验收留高性能环境或发版后实测。
 
 ## 2026-12-26（晨）：多 Agent Pack P6c 落地（FTS5 trigram 预筛选 + 设置页一键 VACUUM）——**计划书 P1–P6 全部落地**
 
