@@ -10,19 +10,32 @@
 import { RpcApi } from "@/app/store/wshclientapi";
 import { TabRpcClient } from "@/app/store/wshrpcutil";
 import { HeroBotChatPanel, type HeroBotClient, type HeroBotSessionInfo } from "@/app/view/hero/hero-bot-chat";
-import { makeHeroHomeBase, type HeroRosterEntry } from "@/app/workspace/hero-launch";
+import {
+    buildHeroRunningIndex,
+    clampHeroPanelSize,
+    DefaultHeroPanelSize,
+    isAgentRunActive,
+    isLiveSessionWorking,
+    loadHeroPanelSize,
+    makeHeroHomeBase,
+    saveHeroPanelSize,
+    type HeroPanelSize,
+    type HeroRosterEntry,
+} from "@/app/workspace/hero-launch";
 import { i18n } from "@/i18n/config";
 import { fireAndForget, isBlank } from "@/util/util";
 import clsx from "clsx";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 
-export type HeroHoverTab = "chat" | "ask" | "note";
+export type HeroHoverTab = "chat" | "ask" | "note" | "sessions";
 
 export type HeroHoverCompanionClient = {
     listRecords: (req: HubListRequest) => Promise<HubRecord[]>;
     applyAction: (req: HubApplyRequest) => Promise<HubApplyResult>;
     resumeTui: (req: AgentResumeRequest) => Promise<unknown>;
+    listLiveSessions?: () => Promise<SessionLiveRecord[]>;
+    listAgentRuns?: () => Promise<AgentRunSnapshot[]>;
     bot?: HeroBotClient;
 };
 
@@ -45,6 +58,10 @@ export type HeroHoverCompanionPanelProps = {
     pendingRecords?: HubRecord[];
     /** Recent non-pending records / journal items for the notifications tab. */
     noticeRecords?: HubRecord[];
+    /** Live TUI sessions across the app (filtered to this hero). */
+    liveSessions?: SessionLiveRecord[];
+    /** Headless agentruns across the app (filtered to this hero). */
+    agentRuns?: AgentRunSnapshot[];
     pinned: boolean;
     autoPinned: boolean;
     onTogglePin: () => void;
@@ -52,6 +69,7 @@ export type HeroHoverCompanionPanelProps = {
     onRecordsChanged?: () => void;
     onOpenDetail: (heroId: string) => void;
     onFallbackLaunchTui: () => void;
+    onJumpToBlock?: (tabId: string, blockId: string) => void;
     onClosePanel: () => void;
     onCloseAll: () => void;
     client?: HeroHoverCompanionClient;
@@ -118,6 +136,8 @@ export const HeroHoverCompanionPanel = React.memo(function HeroHoverCompanionPan
     projectPathOverride,
     pendingRecords: externalPending,
     noticeRecords: externalNotices,
+    liveSessions: externalLiveSessions,
+    agentRuns: externalAgentRuns,
     pinned,
     autoPinned,
     onTogglePin,
@@ -125,6 +145,7 @@ export const HeroHoverCompanionPanel = React.memo(function HeroHoverCompanionPan
     onRecordsChanged,
     onOpenDetail,
     onFallbackLaunchTui,
+    onJumpToBlock,
     onClosePanel,
     onCloseAll,
     client,
@@ -132,6 +153,13 @@ export const HeroHoverCompanionPanel = React.memo(function HeroHoverCompanionPan
     const { t } = useTranslation("workspace");
     const activeClient = client ?? (TabRpcClient != null ? DefaultCompanionClient : null);
     const [activeTab, setActiveTab] = React.useState<HeroHoverTab>("chat");
+    const [panelSize, setPanelSize] = React.useState<HeroPanelSize>(() => loadHeroPanelSize());
+    const resizeDragRef = React.useRef<{
+        startX: number;
+        startY: number;
+        startWidth: number;
+        startHeight: number;
+    } | null>(null);
     const [botSession, setBotSession] = React.useState<HeroBotSessionInfo | null>(null);
     const [resumingTui, setResumingTui] = React.useState(false);
     const [resumeError, setResumeError] = React.useState("");
@@ -178,6 +206,57 @@ export const HeroHoverCompanionPanel = React.memo(function HeroHoverCompanionPan
         () => noticeList.filter((n) => !readNoticeIds.has(n.id)).length,
         [noticeList, readNoticeIds]
     );
+
+    const heroRunning = React.useMemo(() => {
+        const idx = buildHeroRunningIndex([hero], externalLiveSessions ?? [], externalAgentRuns ?? []);
+        return idx[hero.id] ?? { heroId: hero.id, workingCount: 0, idleCount: 0, totalCount: 0, liveSessions: [], agentRuns: [] };
+    }, [externalAgentRuns, externalLiveSessions, hero]);
+    const linkedSessionCount = heroRunning.liveSessions.length + heroRunning.agentRuns.length;
+
+    const handleResizePointerDown = React.useCallback(
+        (e: React.PointerEvent<HTMLDivElement>) => {
+            if (e.button !== 0) return;
+            e.preventDefault();
+            e.stopPropagation();
+            resizeDragRef.current = {
+                startX: e.clientX,
+                startY: e.clientY,
+                startWidth: panelSize.width,
+                startHeight: panelSize.height,
+            };
+            const handleMove = (ev: PointerEvent) => {
+                const drag = resizeDragRef.current;
+                if (drag == null) return;
+                // Panel sits to the LEFT of the picker card, so dragging left grows width.
+                const next = clampHeroPanelSize({
+                    width: drag.startWidth + (drag.startX - ev.clientX),
+                    height: drag.startHeight + (ev.clientY - drag.startY),
+                });
+                setPanelSize(next);
+            };
+            const handleUp = () => {
+                const drag = resizeDragRef.current;
+                resizeDragRef.current = null;
+                window.removeEventListener("pointermove", handleMove);
+                window.removeEventListener("pointerup", handleUp);
+                if (drag != null) {
+                    setPanelSize((cur) => {
+                        saveHeroPanelSize(cur);
+                        return cur;
+                    });
+                }
+            };
+            window.addEventListener("pointermove", handleMove);
+            window.addEventListener("pointerup", handleUp);
+        },
+        [panelSize.height, panelSize.width]
+    );
+
+    const handleResizeReset = React.useCallback(() => {
+        const next = { ...DefaultHeroPanelSize };
+        setPanelSize(next);
+        saveHeroPanelSize(next);
+    }, []);
 
     const handleUpgradeToTui = React.useCallback(() => {
         if (resumingTui) return;
@@ -275,8 +354,22 @@ export const HeroHoverCompanionPanel = React.memo(function HeroHoverCompanionPan
     return (
         <aside
             data-testid="hero-hover-companion-panel"
-            className="flex h-[min(74vh,560px)] w-[min(420px,calc(100vw-436px))] min-w-[320px] flex-col overflow-hidden rounded-xl border border-border/70 bg-modalbg/85 shadow-2xl backdrop-blur-2xl"
+            style={{
+                width: `min(${panelSize.width}px, calc(100vw - 436px))`,
+                height: `min(${panelSize.height}px, 78vh)`,
+            }}
+            className="relative flex min-w-[320px] flex-col overflow-hidden rounded-xl border border-border/70 bg-modalbg/85 shadow-2xl backdrop-blur-2xl"
         >
+            {/* Left-bottom resize handle (L57) */}
+            <div
+                data-testid="hero-hover-resize-handle"
+                role="separator"
+                aria-orientation="vertical"
+                title={t("workspace:heroLaunch.companion.resizeTitle")}
+                onPointerDown={handleResizePointerDown}
+                onDoubleClick={handleResizeReset}
+                className="absolute bottom-0 left-0 z-10 h-4 w-4 cursor-nesw-resize rounded-bl-xl hover:bg-accent/25"
+            />
             {/* Header */}
             <div className="flex shrink-0 items-start gap-2 border-b border-border/60 px-3 py-2">
                 <span className="text-lg leading-tight">{displayEmoji}</span>
@@ -392,9 +485,49 @@ export const HeroHoverCompanionPanel = React.memo(function HeroHoverCompanionPan
                 </div>
             )}
 
-            {/* 3 Tabs: Chat / Approvals / Notices */}
+            {/* Active TUI session strip (L60): jump straight to live blocks for this Hero */}
+            {heroRunning.liveSessions.length > 0 && (
+                <div
+                    data-testid="hero-hover-active-tui-strip"
+                    className="flex shrink-0 items-center gap-1.5 overflow-x-auto border-b border-border/50 bg-success/5 px-3 py-1"
+                >
+                    <span className="shrink-0 text-[10px] font-medium text-success">
+                        {t("workspace:heroLaunch.companion.activeBlocksLabel")}
+                    </span>
+                    {heroRunning.liveSessions.map((rec) => {
+                        const working = isLiveSessionWorking(rec);
+                        const label = rec.title || rec.provider || rec.blockid.slice(0, 8);
+                        return (
+                            <button
+                                key={rec.blockid}
+                                type="button"
+                                data-testid={`hero-hover-jump-block-${rec.blockid}`}
+                                disabled={!rec.tabid || !onJumpToBlock}
+                                onClick={() => {
+                                    if (rec.tabid && onJumpToBlock) {
+                                        onJumpToBlock(rec.tabid, rec.blockid);
+                                    }
+                                }}
+                                title={t("workspace:heroLaunch.companion.jumpToBlockTitle")}
+                                className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded border border-border/70 bg-surface px-1.5 py-0.5 text-[10px] text-foreground transition-colors hover:border-accent hover:text-accent disabled:cursor-default disabled:opacity-60"
+                            >
+                                <span
+                                    className={clsx(
+                                        "h-1.5 w-1.5 rounded-full",
+                                        working ? "animate-pulse bg-success" : "bg-muted/70"
+                                    )}
+                                    aria-hidden="true"
+                                />
+                                <span className="max-w-[120px] truncate">{label}</span>
+                            </button>
+                        );
+                    })}
+                </div>
+            )}
+
+            {/* 4 Tabs: Chat / Approvals / Notices / Sessions */}
             <div
-                className="flex shrink-0 items-center gap-1 border-b border-border/60 bg-surface-soft/50 px-2.5"
+                className="flex shrink-0 items-center gap-0.5 border-b border-border/60 bg-surface-soft/50 px-2"
                 role="tablist"
             >
                 <button
@@ -404,7 +537,7 @@ export const HeroHoverCompanionPanel = React.memo(function HeroHoverCompanionPan
                     aria-selected={activeTab === "chat"}
                     onClick={() => setActiveTab("chat")}
                     className={clsx(
-                        "cursor-pointer border-b-2 px-2.5 py-1.5 text-xs transition-colors",
+                        "cursor-pointer border-b-2 px-2 py-1.5 text-xs transition-colors",
                         activeTab === "chat"
                             ? "border-accent font-medium text-accent"
                             : "border-transparent text-secondary hover:text-foreground"
@@ -419,7 +552,7 @@ export const HeroHoverCompanionPanel = React.memo(function HeroHoverCompanionPan
                     aria-selected={activeTab === "ask"}
                     onClick={() => setActiveTab("ask")}
                     className={clsx(
-                        "inline-flex cursor-pointer items-center gap-1.5 border-b-2 px-2.5 py-1.5 text-xs transition-colors",
+                        "inline-flex cursor-pointer items-center gap-1 border-b-2 px-2 py-1.5 text-xs transition-colors",
                         activeTab === "ask"
                             ? "border-accent font-medium text-accent"
                             : "border-transparent text-secondary hover:text-foreground"
@@ -439,7 +572,7 @@ export const HeroHoverCompanionPanel = React.memo(function HeroHoverCompanionPan
                     aria-selected={activeTab === "note"}
                     onClick={() => setActiveTab("note")}
                     className={clsx(
-                        "inline-flex cursor-pointer items-center gap-1.5 border-b-2 px-2.5 py-1.5 text-xs transition-colors",
+                        "inline-flex cursor-pointer items-center gap-1 border-b-2 px-2 py-1.5 text-xs transition-colors",
                         activeTab === "note"
                             ? "border-accent font-medium text-accent"
                             : "border-transparent text-secondary hover:text-foreground"
@@ -449,6 +582,26 @@ export const HeroHoverCompanionPanel = React.memo(function HeroHoverCompanionPan
                     {unreadNoticeCount > 0 && (
                         <span className="rounded-full bg-accent/20 px-1.5 font-mono text-[10px] text-accent">
                             {unreadNoticeCount}
+                        </span>
+                    )}
+                </button>
+                <button
+                    type="button"
+                    role="tab"
+                    data-testid="hero-hover-tab-sessions"
+                    aria-selected={activeTab === "sessions"}
+                    onClick={() => setActiveTab("sessions")}
+                    className={clsx(
+                        "inline-flex cursor-pointer items-center gap-1 border-b-2 px-2 py-1.5 text-xs transition-colors",
+                        activeTab === "sessions"
+                            ? "border-accent font-medium text-accent"
+                            : "border-transparent text-secondary hover:text-foreground"
+                    )}
+                >
+                    <span>{t("workspace:heroLaunch.companion.tabSessions")}</span>
+                    {linkedSessionCount > 0 && (
+                        <span className="rounded-full bg-success/20 px-1.5 font-mono text-[10px] text-success">
+                            {linkedSessionCount}
                         </span>
                     )}
                 </button>
@@ -578,7 +731,7 @@ export const HeroHoverCompanionPanel = React.memo(function HeroHoverCompanionPan
                         })
                     )}
                 </div>
-            ) : (
+            ) : activeTab === "note" ? (
                 <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-3">
                     {noticeList.length === 0 ? (
                         <div className="my-auto text-center text-xs text-muted">
@@ -629,6 +782,131 @@ export const HeroHoverCompanionPanel = React.memo(function HeroHoverCompanionPan
                                     {t("workspace:heroLaunch.companion.allRead")}
                                 </div>
                             )}
+                        </>
+                    )}
+                </div>
+            ) : (
+                <div
+                    data-testid="hero-hover-sessions-list"
+                    className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-3"
+                >
+                    {linkedSessionCount === 0 ? (
+                        <div className="my-auto text-center text-xs text-muted">
+                            {i18n.t("workspace:heroLaunch.companion.noSessions", { name: displayName })}
+                        </div>
+                    ) : (
+                        <>
+                            {heroRunning.liveSessions.map((rec) => {
+                                const working = isLiveSessionWorking(rec);
+                                const title = rec.title || rec.sessionid || rec.blockid.slice(0, 8);
+                                const turns = rec.chat?.messagecount ?? 0;
+                                return (
+                                    <div
+                                        key={`live-${rec.blockid}`}
+                                        data-testid={`hero-session-card-${rec.blockid}`}
+                                        className="flex flex-col gap-1.5 rounded-lg border border-border/70 bg-surface p-2.5"
+                                    >
+                                        <div className="flex items-center gap-1.5">
+                                            <span
+                                                className={clsx(
+                                                    "h-1.5 w-1.5 shrink-0 rounded-full",
+                                                    working ? "animate-pulse bg-success" : "bg-muted/70"
+                                                )}
+                                                aria-hidden="true"
+                                            />
+                                            <span className="min-w-0 flex-1 truncate text-xs font-medium text-foreground">
+                                                {title}
+                                            </span>
+                                            <span
+                                                className={clsx(
+                                                    "shrink-0 rounded border px-1.5 py-0.5 text-[10px]",
+                                                    working
+                                                        ? "border-success/40 bg-success/10 text-success"
+                                                        : "border-border/70 text-muted"
+                                                )}
+                                            >
+                                                {working
+                                                    ? t("workspace:heroLaunch.companion.sessionStateWorking")
+                                                    : t("workspace:heroLaunch.companion.sessionStateIdle")}
+                                            </span>
+                                        </div>
+                                        <div className="flex items-center gap-2 text-[10px] text-muted">
+                                            {rec.provider && (
+                                                <span className="rounded bg-surface-soft px-1 py-0.5 font-mono">
+                                                    {rec.provider}
+                                                </span>
+                                            )}
+                                            {turns > 0 && (
+                                                <span>
+                                                    {i18n.t("workspace:heroLaunch.companion.sessionTurns", {
+                                                        count: turns,
+                                                    })}
+                                                </span>
+                                            )}
+                                            {rec.tabid && onJumpToBlock && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => onJumpToBlock(rec.tabid!, rec.blockid)}
+                                                    className="ml-auto cursor-pointer rounded border border-border/70 bg-surface-soft px-1.5 py-0.5 text-[10px] text-accent transition-colors hover:border-accent"
+                                                >
+                                                    {t("workspace:heroLaunch.companion.jumpToBlock")}
+                                                </button>
+                                            )}
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                            {heroRunning.agentRuns.map((run) => {
+                                const active = isAgentRunActive(run);
+                                const title = run.title || run.runId;
+                                return (
+                                    <div
+                                        key={`run-${run.runId}`}
+                                        data-testid={`hero-run-card-${run.runId}`}
+                                        className="flex flex-col gap-1.5 rounded-lg border border-border/70 bg-surface p-2.5"
+                                    >
+                                        <div className="flex items-center gap-1.5">
+                                            <span
+                                                className={clsx(
+                                                    "h-1.5 w-1.5 shrink-0 rounded-full",
+                                                    active ? "animate-pulse bg-success" : "bg-muted/70"
+                                                )}
+                                                aria-hidden="true"
+                                            />
+                                            <span className="min-w-0 flex-1 truncate text-xs font-medium text-foreground">
+                                                {title}
+                                            </span>
+                                            <span
+                                                className={clsx(
+                                                    "shrink-0 rounded border px-1.5 py-0.5 text-[10px]",
+                                                    active
+                                                        ? "border-success/40 bg-success/10 text-success"
+                                                        : "border-border/70 text-muted"
+                                                )}
+                                            >
+                                                {active
+                                                    ? t("workspace:heroLaunch.companion.sessionStateWorking")
+                                                    : t("workspace:heroLaunch.companion.sessionStateDone")}
+                                            </span>
+                                        </div>
+                                        <div className="flex items-center gap-2 text-[10px] text-muted">
+                                            <span className="rounded bg-surface-soft px-1 py-0.5 font-mono">
+                                                {run.provider || run.source}
+                                            </span>
+                                            <span className="rounded border border-border/60 px-1 py-0.5 font-mono">
+                                                {t("workspace:heroLaunch.companion.sessionHeadlessTag")}
+                                            </span>
+                                            {run.turnCount > 0 && (
+                                                <span>
+                                                    {i18n.t("workspace:heroLaunch.companion.sessionTurns", {
+                                                        count: run.turnCount,
+                                                    })}
+                                                </span>
+                                            )}
+                                        </div>
+                                    </div>
+                                );
+                            })}
                         </>
                     )}
                 </div>

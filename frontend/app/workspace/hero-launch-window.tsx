@@ -7,6 +7,8 @@
 // hero-launch.ts (pure); this component only renders and routes.
 
 import { useAgentPersonas } from "@/app/agent-persona/use-agent-personas";
+import { broadcastBlockJumpSignal } from "@/app/block/block-jump-signal";
+import { setActiveTab } from "@/app/store/global";
 import { modalsModel } from "@/app/store/modalmodel";
 import { RpcApi } from "@/app/store/wshclientapi";
 import { TabRpcClient } from "@/app/store/wshrpcutil";
@@ -18,7 +20,18 @@ import {
     matchRecordToHero,
     type HeroHoverCompanionClient,
 } from "@/app/workspace/hero-hover-companion";
-import { buildHeroLaunchBlockDef, resolveHeroProfileName, type HeroRoster } from "@/app/workspace/hero-launch";
+import {
+    buildHeroLaunchBlockDef,
+    buildHeroRunningIndex,
+    bumpHeroUsageCount,
+    loadHeroSortByUsage,
+    loadHeroUsageCounts,
+    resolveHeroProfileName,
+    saveHeroSortByUsage,
+    sortHeroesByUsage,
+    type HeroRoster,
+    type HeroUsageCounts,
+} from "@/app/workspace/hero-launch";
 import { i18n } from "@/i18n/config";
 import { fireAndForget, isBlank } from "@/util/util";
 import {
@@ -33,7 +46,7 @@ import {
     useInteractions,
 } from "@floating-ui/react";
 import clsx from "clsx";
-import { memo, useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 const ProfileLabels: Record<string, string> = {
@@ -124,6 +137,10 @@ export const HeroLaunchFloatingWindow = memo(function HeroLaunchFloatingWindow({
     const [manualPinned, setManualPinned] = useState(false);
     const [autoPinned, setAutoPinned] = useState(false);
     const [hubRecords, setHubRecords] = useState<HubRecord[]>([]);
+    const [liveSessions, setLiveSessions] = useState<SessionLiveRecord[]>([]);
+    const [agentRuns, setAgentRuns] = useState<AgentRunSnapshot[]>([]);
+    const [usageCounts, setUsageCounts] = useState<HeroUsageCounts>(() => loadHeroUsageCounts());
+    const [sortByUsage, setSortByUsage] = useState<boolean>(() => loadHeroSortByUsage());
     const listRef = useRef<HTMLDivElement>(null);
     const companionClientRef = useRef(companionClient);
     companionClientRef.current = companionClient;
@@ -151,6 +168,29 @@ export const HeroLaunchFloatingWindow = memo(function HeroLaunchFloatingWindow({
             setHubRecords(res ?? []);
         } catch {
             // Non-blocking: hero launch still works if Hub is unavailable.
+        }
+    }, []);
+
+    const refreshRuntimeStatus = useCallback(async () => {
+        try {
+            if (companionClientRef.current?.listLiveSessions != null) {
+                setLiveSessions((await companionClientRef.current.listLiveSessions()) ?? []);
+            } else if (companionClientRef.current == null && TabRpcClient != null) {
+                const liveRes = await RpcApi.SessionLiveCommand(TabRpcClient, { includeidle: true });
+                setLiveSessions(liveRes?.records ?? []);
+            }
+        } catch {
+            // Non-blocking: running indicators degrade silently.
+        }
+        try {
+            if (companionClientRef.current?.listAgentRuns != null) {
+                setAgentRuns((await companionClientRef.current.listAgentRuns()) ?? []);
+            } else if (companionClientRef.current == null && TabRpcClient != null) {
+                const runsRes = await RpcApi.AgentRunListCommand(TabRpcClient, {});
+                setAgentRuns(runsRes ?? []);
+            }
+        } catch {
+            // Non-blocking: running indicators degrade silently.
         }
     }, []);
 
@@ -192,9 +232,12 @@ export const HeroLaunchFloatingWindow = memo(function HeroLaunchFloatingWindow({
         setManualPinned(false);
         setAutoPinned(false);
         setMainWorkdir(getMainWorkdirRef.current?.() ?? null);
+        setUsageCounts(loadHeroUsageCounts());
+        setSortByUsage(loadHeroSortByUsage());
         setLoadError(null);
         setLoading(true);
         fireAndForget(refreshHubRecords);
+        fireAndForget(refreshRuntimeStatus);
         let cancelled = false;
         fetchRosterRef
             .current()
@@ -220,7 +263,18 @@ export const HeroLaunchFloatingWindow = memo(function HeroLaunchFloatingWindow({
         };
     }, [isOpen]);
 
-    const heroes = roster.heroes;
+    const heroes = useMemo(
+        () => (sortByUsage ? sortHeroesByUsage(roster.heroes, usageCounts) : roster.heroes),
+        [roster.heroes, sortByUsage, usageCounts]
+    );
+    const runningIndex = useMemo(
+        () => buildHeroRunningIndex(roster.heroes, liveSessions, agentRuns),
+        [agentRuns, liveSessions, roster.heroes]
+    );
+    const runningHeroes = useMemo(
+        () => heroes.filter((h) => (runningIndex[h.id]?.totalCount ?? 0) > 0),
+        [heroes, runningIndex]
+    );
     const selectedHero = heroes[selectedIdx] ?? null;
     const cardDefaultProfileName = resolveHeroProfileName(selectedHero, profileOptions);
     // The chip row shows: every detected profile, with the hero card's pick
@@ -232,6 +286,7 @@ export const HeroLaunchFloatingWindow = memo(function HeroLaunchFloatingWindow({
         if (selectedHero == null) {
             return;
         }
+        setUsageCounts(bumpHeroUsageCount(selectedHero.id));
         const { blockDef } = buildHeroLaunchBlockDef({
             settings,
             hero: selectedHero,
@@ -309,6 +364,8 @@ export const HeroLaunchFloatingWindow = memo(function HeroLaunchFloatingWindow({
                             projectPathOverride={injectWorkdir ? (mainWorkdir ?? undefined) : undefined}
                             pendingRecords={selectedHeroPending}
                             noticeRecords={selectedHeroNotices}
+                            liveSessions={liveSessions}
+                            agentRuns={agentRuns}
                             pinned={manualPinned}
                             autoPinned={autoPinned}
                             onTogglePin={() => {
@@ -323,6 +380,11 @@ export const HeroLaunchFloatingWindow = memo(function HeroLaunchFloatingWindow({
                             onRecordsChanged={() => fireAndForget(refreshHubRecords)}
                             onOpenDetail={(heroId) => modalsModel.pushModal("HeroRosterModal", { initialHeroId: heroId })}
                             onFallbackLaunchTui={launch}
+                            onJumpToBlock={(tabId, blockId) => {
+                                broadcastBlockJumpSignal(tabId, blockId);
+                                setActiveTab(tabId);
+                                onClose();
+                            }}
                             onClosePanel={() => {
                                 setCompanionOpen(false);
                                 setManualPinned(false);
@@ -414,11 +476,78 @@ export const HeroLaunchFloatingWindow = memo(function HeroLaunchFloatingWindow({
 
                 {/* ② 选 hero（谁登场） */}
                 <div className="shrink-0 px-3 pb-1.5 pt-2">
+                    {/* 运行中 Hero Emoji 方块条（L57） */}
+                    {runningHeroes.length > 0 && (
+                        <div data-testid="hero-running-tiles" className="mb-2 flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                            <span className="shrink-0 text-xxs text-muted">
+                                {t("workspace:heroLaunch.runningHeroesLabel")}
+                            </span>
+                            {runningHeroes.map((hero) => {
+                                const summary = runningIndex[hero.id];
+                                const heroIdx = heroes.findIndex((h) => h.id === hero.id);
+                                const isActiveTile = heroIdx === selectedIdx;
+                                const isWorking = (summary?.workingCount ?? 0) > 0;
+                                return (
+                                    <button
+                                        key={`tile-${hero.id}`}
+                                        type="button"
+                                        data-testid={`hero-running-tile-${hero.id}`}
+                                        title={i18n.t("workspace:heroLaunch.runningTileTitle", {
+                                            name: isBlank(hero.name) ? hero.id : hero.name,
+                                            working: summary?.workingCount ?? 0,
+                                            idle: summary?.idleCount ?? 0,
+                                        })}
+                                        onClick={() => {
+                                            if (heroIdx >= 0) {
+                                                setSelectedIdx(heroIdx);
+                                                setCompanionOpen(true);
+                                            }
+                                        }}
+                                        className={clsx(
+                                            "relative flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border text-sm transition-colors",
+                                            isActiveTile
+                                                ? "border-accent bg-accent/15"
+                                                : "border-border/70 bg-surface hover:border-accent/60"
+                                        )}
+                                    >
+                                        <span>{isBlank(hero.emoji) ? "🦸" : hero.emoji}</span>
+                                        <span
+                                            className={clsx(
+                                                "absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border border-modalbg",
+                                                isWorking ? "animate-pulse bg-success" : "bg-muted/80"
+                                            )}
+                                            aria-hidden="true"
+                                        />
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    )}
                     <div className="mb-1.5 flex items-center gap-2 text-xxs text-muted">
                         <span>{t("workspace:heroLaunch.selectHero")}</span>
                         {roster.root && heroes.length > 0 ? (
                             <span className="text-muted/60">({heroes.length})</span>
                         ) : null}
+                        <button
+                            type="button"
+                            data-testid="hero-sort-toggle"
+                            onClick={() => {
+                                setSortByUsage((prev) => {
+                                    const next = !prev;
+                                    saveHeroSortByUsage(next);
+                                    return next;
+                                });
+                            }}
+                            title={t("workspace:heroLaunch.sortToggleTitle")}
+                            className={clsx(
+                                "ml-auto cursor-pointer rounded border px-1.5 py-0.5 text-[10px] transition-colors",
+                                sortByUsage
+                                    ? "border-accent/50 bg-accent/10 text-accent"
+                                    : "border-border/60 bg-transparent text-muted hover:text-foreground"
+                            )}
+                        >
+                            {sortByUsage ? t("workspace:heroLaunch.sortByUsage") : t("workspace:heroLaunch.sortDefault")}
+                        </button>
                     </div>
                     <div
                         ref={listRef}
@@ -471,6 +600,9 @@ export const HeroLaunchFloatingWindow = memo(function HeroLaunchFloatingWindow({
                                 const pendingCount = hubRecords.filter(
                                     (r) => r.status === "pending" && matchRecordToHero(r, hero.id)
                                 ).length;
+                                const runSummary = runningIndex[hero.id];
+                                const isWorking = (runSummary?.workingCount ?? 0) > 0;
+                                const isIdleLive = !isWorking && (runSummary?.idleCount ?? 0) > 0;
                                 return (
                                     <div
                                         key={hero.id}
@@ -496,6 +628,32 @@ export const HeroLaunchFloatingWindow = memo(function HeroLaunchFloatingWindow({
                                         <span className="min-w-0 flex-1 truncate text-sm">
                                             {isBlank(hero.name) ? hero.id : hero.name}
                                         </span>
+                                        {(isWorking || isIdleLive) && (
+                                            <span
+                                                data-testid={`hero-row-running-${hero.id}`}
+                                                className={clsx(
+                                                    "inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 font-mono text-[10px]",
+                                                    isWorking
+                                                        ? "bg-success/15 text-success"
+                                                        : "bg-surface-soft text-muted"
+                                                )}
+                                            >
+                                                <span
+                                                    className={clsx(
+                                                        "h-1.5 w-1.5 rounded-full",
+                                                        isWorking ? "animate-pulse bg-success" : "bg-muted/70"
+                                                    )}
+                                                    aria-hidden="true"
+                                                />
+                                                {isWorking
+                                                    ? i18n.t("workspace:heroLaunch.rowWorkingBadge", {
+                                                          count: runSummary.workingCount,
+                                                      })
+                                                    : i18n.t("workspace:heroLaunch.rowIdleBadge", {
+                                                          count: runSummary.idleCount,
+                                                      })}
+                                            </span>
+                                        )}
                                         {pendingCount > 0 && (
                                             <span
                                                 data-testid={`hero-row-pending-${hero.id}`}

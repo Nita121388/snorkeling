@@ -425,4 +425,106 @@ describe("HeroLaunchFloatingWindow — pin button & TUI resume failure UX", () =
         expect(onLaunch).toHaveBeenCalledTimes(1);
         expect(resumeMock).toHaveBeenCalledTimes(2);
     });
+
+    it("renders running hero tiles, row indicators, active TUI strip, resize handle, usage sort toggle, and Sessions tab (L56/L57/L58/L60/L62)", async () => {
+        window.localStorage.setItem("hero.picker.usageCounts.v1", JSON.stringify({ coder: 3, steward: 1 }));
+        const liveSessions = [
+            {
+                blockid: "blk-coder-1",
+                tabid: "tab-coder-1",
+                view: "term",
+                provider: "codex",
+                title: "Refactor auth",
+                projectpath: "E:/heroes/coder",
+                issue: { state: "working", freshness: "fresh" },
+                chat: { state: "working", messagecount: 6 },
+                card: { props: { hero: { value: "coder" } } },
+            },
+        ] as SessionLiveRecord[];
+        const agentRuns = [
+            {
+                runId: "run-coder-bg",
+                source: "codex",
+                provider: "codex",
+                heroId: "coder",
+                title: "Nightly audit",
+                state: "running",
+                agentActive: true,
+                turnCount: 4,
+                createdAt: 1000,
+                updatedAt: 2000,
+            },
+        ] as AgentRunSnapshot[];
+
+        const client: HeroHoverCompanionClient = {
+            listRecords: vi.fn(async () => []),
+            applyAction: vi.fn(async () => ({}) as HubApplyResult),
+            resumeTui: vi.fn(async () => ({})),
+            listLiveSessions: vi.fn(async () => liveSessions),
+            listAgentRuns: vi.fn(async () => agentRuns),
+            bot: {
+                get: vi.fn(async (heroId: string) => ({ heroId, turns: [] })),
+                send: vi.fn(async (req: HeroChatSendRequest) => ({ heroId: req.heroId, turns: [] })),
+                reset: vi.fn(async (heroId: string) => ({ heroId, turns: [] })),
+                abortRun: vi.fn(async () => ({})),
+            },
+        };
+
+        await act(async () => {
+            root.render(
+                <HeroLaunchFloatingWindow
+                    isOpen={true}
+                    onClose={vi.fn()}
+                    referenceElement={anchor}
+                    profileOptions={[{ name: "codex", label: "Codex", cmd: "codex", isDefault: true }]}
+                    fetchRoster={async () => makeRoster()}
+                    onLaunch={vi.fn()}
+                    companionClient={client}
+                />
+            );
+            await flush();
+        });
+
+        // Default unpinned (L57)
+        const pinBtn = document.body.querySelector('[data-testid="hero-hover-pin-btn"]') as HTMLButtonElement;
+        expect(pinBtn.getAttribute("aria-pressed")).toBe("false");
+
+        // Usage sort puts coder first (3 > 1) (L56)
+        const rows = Array.from(document.body.querySelectorAll('[data-testid^="hero-picker-row-"]'));
+        expect(rows[0].getAttribute("data-testid")).toBe("hero-picker-row-coder");
+
+        // Toggle usage sort off -> returns to roster order (steward first)
+        const sortBtn = document.body.querySelector('[data-testid="hero-sort-toggle"]') as HTMLButtonElement;
+        await act(async () => {
+            sortBtn.click();
+            await flush();
+        });
+        const rowsAfterToggle = Array.from(document.body.querySelectorAll('[data-testid^="hero-picker-row-"]'));
+        expect(rowsAfterToggle[0].getAttribute("data-testid")).toBe("hero-picker-row-steward");
+
+        // Running tiles & row running badge visible (L57/L58)
+        const coderTile = document.body.querySelector('[data-testid="hero-running-tile-coder"]') as HTMLButtonElement;
+        expect(coderTile).not.toBeNull();
+        expect(document.body.querySelector('[data-testid="hero-row-running-coder"]')).not.toBeNull();
+
+        // Click running tile -> selects coder & shows active TUI strip (L60)
+        await act(async () => {
+            coderTile.click();
+            await flush();
+        });
+        expect(document.body.querySelector('[data-testid="hero-hover-active-tui-strip"]')).not.toBeNull();
+        expect(document.body.querySelector('[data-testid="hero-hover-jump-block-blk-coder-1"]')).not.toBeNull();
+
+        // Resize handle present (L57)
+        expect(document.body.querySelector('[data-testid="hero-hover-resize-handle"]')).not.toBeNull();
+
+        // Switch to Sessions tab -> shows live TUI card + headless run card (L62)
+        const sessionsTab = document.body.querySelector('[data-testid="hero-hover-tab-sessions"]') as HTMLButtonElement;
+        await act(async () => {
+            sessionsTab.click();
+            await flush();
+        });
+        expect(document.body.querySelector('[data-testid="hero-session-card-blk-coder-1"]')).not.toBeNull();
+        expect(document.body.querySelector('[data-testid="hero-run-card-run-coder-bg"]')).not.toBeNull();
+    });
 });

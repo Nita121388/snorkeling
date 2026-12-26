@@ -7,10 +7,17 @@ import {
     AgentHeroInjectWorkdirMetaKey,
     AgentHeroNameMetaKey,
     buildHeroLaunchBlockDef,
+    buildHeroRunningIndex,
+    bumpHeroUsageCount,
+    clampHeroPanelSize,
     heroInjectionPrompt,
     heroRosterLabel,
+    loadHeroPanelSize,
+    loadHeroUsageCounts,
     makeHeroHomeBase,
     resolveHeroProfileName,
+    saveHeroPanelSize,
+    sortHeroesByUsage,
     type HeroRosterEntry,
 } from "./hero-launch";
 
@@ -223,5 +230,104 @@ describe("hero meta keys shared with the restore path", () => {
         for (const key of [AgentHeroIdMetaKey, AgentHeroNameMetaKey, "display:name", AgentEmojiMetaKey]) {
             expect(restoreMeta[key]).toBe(launchMeta[key]);
         }
+    });
+});
+
+function createMemoryStorage(): Storage {
+    const map = new Map<string, string>();
+    return {
+        get length() {
+            return map.size;
+        },
+        clear: () => map.clear(),
+        getItem: (k: string) => map.get(k) ?? null,
+        key: (i: number) => Array.from(map.keys())[i] ?? null,
+        removeItem: (k: string) => {
+            map.delete(k);
+        },
+        setItem: (k: string, v: string) => {
+            map.set(k, String(v));
+        },
+    };
+}
+
+describe("Hero GUI Phase 2 pure helpers (L56/L57/L58/L60/L62)", () => {
+    it("bumps and sorts heroes stably by usage count", () => {
+        const storage = createMemoryStorage();
+        const list: HeroRosterEntry[] = [
+            { id: "a", name: "Alpha" },
+            { id: "b", name: "Beta" },
+            { id: "c", name: "Gamma" },
+        ];
+        bumpHeroUsageCount("c", storage);
+        bumpHeroUsageCount("b", storage);
+        bumpHeroUsageCount("b", storage);
+        const counts = loadHeroUsageCounts(storage);
+        expect(counts).toEqual({ c: 1, b: 2 });
+        expect(sortHeroesByUsage(list, counts).map((h) => h.id)).toEqual(["b", "c", "a"]);
+    });
+
+    it("clamps and persists companion panel size", () => {
+        const storage = createMemoryStorage();
+        expect(clampHeroPanelSize({ width: 100, height: 9999 })).toEqual({ width: 320, height: 780 });
+        saveHeroPanelSize({ width: 512, height: 640 }, storage);
+        expect(loadHeroPanelSize(storage)).toEqual({ width: 512, height: 640 });
+    });
+
+    it("builds running index matching hero prop/path and deduplicating runid", () => {
+        const heroes: HeroRosterEntry[] = [
+            { id: "steward", name: "Steward" },
+            { id: "coder", name: "Coder" },
+        ];
+        const liveSessions = [
+            {
+                blockid: "blk-1",
+                tabid: "tab-1",
+                view: "term",
+                projectpath: "E:/heroes/steward",
+                runid: "run-shared",
+                issue: { state: "working", freshness: "fresh" },
+                chat: { state: "working" },
+                card: {},
+            },
+            {
+                blockid: "blk-2",
+                tabid: "tab-2",
+                view: "term",
+                issue: { state: "idle", freshness: "fresh" },
+                chat: { state: "idle" },
+                card: { props: { hero: { value: "coder" } } },
+            },
+        ] as SessionLiveRecord[];
+        const agentRuns = [
+            {
+                runId: "run-shared",
+                source: "pi",
+                heroId: "steward",
+                state: "running",
+                agentActive: true,
+                turnCount: 2,
+                createdAt: 1,
+                updatedAt: 2,
+            },
+            {
+                runId: "run-bg",
+                source: "codex",
+                heroId: "steward",
+                state: "running",
+                agentActive: true,
+                turnCount: 1,
+                createdAt: 1,
+                updatedAt: 2,
+            },
+        ] as AgentRunSnapshot[];
+
+        const index = buildHeroRunningIndex(heroes, liveSessions, agentRuns);
+        // run-shared is deduplicated against blk-1; blk-1 + run-bg = 2 working.
+        expect(index.steward.workingCount).toBe(2);
+        expect(index.steward.liveSessions).toHaveLength(1);
+        expect(index.steward.agentRuns).toHaveLength(1);
+        expect(index.coder.workingCount).toBe(0);
+        expect(index.coder.idleCount).toBe(1);
     });
 });

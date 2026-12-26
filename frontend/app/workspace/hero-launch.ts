@@ -196,3 +196,202 @@ export function buildHeroLaunchBlockDef(params: BuildHeroLaunchBlockDefParams): 
 
     return { blockDef: { ...blockDef, meta }, homeBase, injectionApplied };
 }
+
+// ---------------------------------------------------------------------------
+// Hero GUI Phase 2 pure helpers (L56 / L57 / L58 / L60 / L62)
+// ---------------------------------------------------------------------------
+
+export const HeroUsageCountsStorageKey = "hero.picker.usageCounts.v1";
+export const HeroSortByUsageStorageKey = "hero.picker.sortByUsage.v1";
+export const HeroPanelSizeStorageKey = "hero.hover.panelSize.v1";
+
+export const DefaultHeroPanelSize = { width: 420, height: 560 } as const;
+export const MinHeroPanelWidth = 320;
+export const MaxHeroPanelWidth = 680;
+export const MinHeroPanelHeight = 360;
+export const MaxHeroPanelHeight = 780;
+
+export type HeroPanelSize = {
+    width: number;
+    height: number;
+};
+
+export type HeroUsageCounts = Record<string, number>;
+
+export type HeroRunningSummary = {
+    heroId: string;
+    workingCount: number;
+    idleCount: number;
+    totalCount: number;
+    liveSessions: SessionLiveRecord[];
+    agentRuns: AgentRunSnapshot[];
+};
+
+function safeStorage(): Storage | null {
+    try {
+        return typeof window !== "undefined" ? window.localStorage : null;
+    } catch {
+        return null;
+    }
+}
+
+export function loadHeroUsageCounts(storage: Storage | null = safeStorage()): HeroUsageCounts {
+    if (storage == null) return {};
+    try {
+        const raw = storage.getItem(HeroUsageCountsStorageKey);
+        if (!raw) return {};
+        const parsed = JSON.parse(raw);
+        if (parsed == null || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+        const out: HeroUsageCounts = {};
+        for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
+            if (typeof v === "number" && Number.isFinite(v) && v > 0) {
+                out[k] = Math.floor(v);
+            }
+        }
+        return out;
+    } catch {
+        return {};
+    }
+}
+
+export function bumpHeroUsageCount(heroId: string, storage: Storage | null = safeStorage()): HeroUsageCounts {
+    const id = (heroId ?? "").trim();
+    const current = loadHeroUsageCounts(storage);
+    if (id === "") return current;
+    const next: HeroUsageCounts = { ...current, [id]: (current[id] ?? 0) + 1 };
+    if (storage != null) {
+        try {
+            storage.setItem(HeroUsageCountsStorageKey, JSON.stringify(next));
+        } catch {
+            // Ignore quota / privacy mode errors.
+        }
+    }
+    return next;
+}
+
+export function loadHeroSortByUsage(storage: Storage | null = safeStorage()): boolean {
+    if (storage == null) return true;
+    try {
+        const raw = storage.getItem(HeroSortByUsageStorageKey);
+        if (raw == null) return true;
+        return raw === "1" || raw === "true";
+    } catch {
+        return true;
+    }
+}
+
+export function saveHeroSortByUsage(enabled: boolean, storage: Storage | null = safeStorage()): void {
+    if (storage == null) return;
+    try {
+        storage.setItem(HeroSortByUsageStorageKey, enabled ? "1" : "0");
+    } catch {
+        // Ignore quota / privacy mode errors.
+    }
+}
+
+/**
+ * Stable sort placing frequently used heroes first while preserving the
+ * original roster order for ties.
+ */
+export function sortHeroesByUsage(heroes: HeroRosterEntry[], counts: HeroUsageCounts): HeroRosterEntry[] {
+    return heroes
+        .map((hero, index) => ({ hero, index, count: counts[hero.id] ?? 0 }))
+        .sort((a, b) => (b.count !== a.count ? b.count - a.count : a.index - b.index))
+        .map((entry) => entry.hero);
+}
+
+export function clampHeroPanelSize(size: Partial<HeroPanelSize> | null | undefined): HeroPanelSize {
+    const rawW = typeof size?.width === "number" && Number.isFinite(size.width) ? size.width : DefaultHeroPanelSize.width;
+    const rawH =
+        typeof size?.height === "number" && Number.isFinite(size.height) ? size.height : DefaultHeroPanelSize.height;
+    return {
+        width: Math.max(MinHeroPanelWidth, Math.min(MaxHeroPanelWidth, Math.round(rawW))),
+        height: Math.max(MinHeroPanelHeight, Math.min(MaxHeroPanelHeight, Math.round(rawH))),
+    };
+}
+
+export function loadHeroPanelSize(storage: Storage | null = safeStorage()): HeroPanelSize {
+    if (storage == null) return { ...DefaultHeroPanelSize };
+    try {
+        const raw = storage.getItem(HeroPanelSizeStorageKey);
+        if (!raw) return { ...DefaultHeroPanelSize };
+        return clampHeroPanelSize(JSON.parse(raw) as Partial<HeroPanelSize>);
+    } catch {
+        return { ...DefaultHeroPanelSize };
+    }
+}
+
+export function saveHeroPanelSize(size: HeroPanelSize, storage: Storage | null = safeStorage()): void {
+    if (storage == null) return;
+    try {
+        storage.setItem(HeroPanelSizeStorageKey, JSON.stringify(clampHeroPanelSize(size)));
+    } catch {
+        // Ignore quota / privacy mode errors.
+    }
+}
+
+function pathEndsWithHeroId(projectPath: string | undefined, heroId: string): boolean {
+    if (!projectPath || !heroId) return false;
+    const norm = projectPath.replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
+    const target = heroId.trim().toLowerCase();
+    return norm === target || norm.endsWith(`/${target}`);
+}
+
+export function matchLiveSessionToHero(rec: SessionLiveRecord | null | undefined, heroId: string): boolean {
+    if (rec == null || !heroId) return false;
+    const propVal = rec.card?.props?.[AgentHeroIdMetaKey]?.value;
+    if (typeof propVal === "string" && propVal.trim().toLowerCase() === heroId.trim().toLowerCase()) {
+        return true;
+    }
+    return pathEndsWithHeroId(rec.projectpath, heroId);
+}
+
+export function matchAgentRunToHero(run: AgentRunSnapshot | null | undefined, heroId: string): boolean {
+    if (run == null || !heroId) return false;
+    if (typeof run.heroId === "string" && run.heroId.trim().toLowerCase() === heroId.trim().toLowerCase()) {
+        return true;
+    }
+    return pathEndsWithHeroId(run.projectPath, heroId);
+}
+
+export function isLiveSessionWorking(rec: SessionLiveRecord): boolean {
+    const state = (rec.issue?.state ?? rec.chat?.state ?? "").toLowerCase();
+    return state === "working" || state === "running" || state === "thinking" || rec.chat?.isstreaming === true;
+}
+
+export function isAgentRunActive(run: AgentRunSnapshot): boolean {
+    const state = (run.state ?? "").toLowerCase();
+    return run.agentActive === true || state === "running" || state === "starting" || state === "working";
+}
+
+export function buildHeroRunningIndex(
+    heroes: HeroRosterEntry[],
+    liveSessions: SessionLiveRecord[],
+    agentRuns: AgentRunSnapshot[]
+): Record<string, HeroRunningSummary> {
+    const out: Record<string, HeroRunningSummary> = {};
+    for (const hero of heroes) {
+        const matchedLive = liveSessions.filter((rec) => matchLiveSessionToHero(rec, hero.id));
+        const liveRunIds = new Set(matchedLive.map((rec) => rec.runid).filter((id): id is string => Boolean(id)));
+        const matchedRuns = agentRuns.filter((run) => matchAgentRunToHero(run, hero.id) && !liveRunIds.has(run.runId));
+
+        let workingCount = 0;
+        let idleCount = 0;
+        for (const rec of matchedLive) {
+            if (isLiveSessionWorking(rec)) workingCount++;
+            else idleCount++;
+        }
+        for (const run of matchedRuns) {
+            if (isAgentRunActive(run)) workingCount++;
+        }
+        out[hero.id] = {
+            heroId: hero.id,
+            workingCount,
+            idleCount,
+            totalCount: workingCount + idleCount,
+            liveSessions: matchedLive,
+            agentRuns: matchedRuns,
+        };
+    }
+    return out;
+}
