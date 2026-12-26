@@ -1789,6 +1789,12 @@ func WaitForRouteCommand(w *wshutil.WshRpc, data wshrpc.CommandWaitForRouteData,
 	return resp, err
 }
 
+// command "walkthrough", wshserver.WalkthroughCommand
+func WalkthroughCommand(w *wshutil.WshRpc, data wshrpc.WalkthroughEvent, opts *wshrpc.RpcOpts) error {
+	_, err := sendRpcRequestCallHelper[any](w, "walkthrough", data, opts)
+	return err
+}
+
 // command "waveaiaddcontext", wshserver.WaveAIAddContextCommand
 func WaveAIAddContextCommand(w *wshutil.WshRpc, data wshrpc.CommandWaveAIAddContextData, opts *wshrpc.RpcOpts) error {
 	_, err := sendRpcRequestCallHelper[any](w, "waveaiaddcontext", data, opts)

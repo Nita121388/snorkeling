@@ -41,6 +41,7 @@ const (
 	Event_AISessionsSessionsChanged  = "aisessions:sessionschanged"  // type: aisessions.SessionsChangedEvent
 	Event_AISessionsAnnotationAssist = "aisessions:annotationassist" // type: aisessions.AnnotationAssistEvent
 	Event_AgentRun                   = "agentrun"                    // type: agentrun.RunSnapshot
+	Event_Walkthrough                = "walkthrough"                 // type: wshrpc.WalkthroughEvent
 )
 
 // Event_SysInfoSubscribers is a backend-internal control event (W3-1b): the
@@ -82,6 +83,7 @@ var AllEvents []string = []string{
 	Event_AISessionsSessionsChanged,
 	Event_AISessionsAnnotationAssist,
 	Event_AgentRun,
+	Event_Walkthrough,
 }
 
 type WaveEvent struct {

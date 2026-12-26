@@ -5,6 +5,7 @@ import { AIPanel } from "@/app/aipanel/aipanel";
 import { ErrorBoundary } from "@/app/element/errorboundary";
 import { CenteredDiv } from "@/app/element/quickelems";
 import { ModalsRenderer } from "@/app/modals/modalsrenderer";
+import { WalkthroughCard } from "@/app/workspace/walkthrough-card";
 import { TabBar } from "@/app/tab/tabbar";
 import { TabContent } from "@/app/tab/tabcontent";
 import {
@@ -260,6 +261,7 @@ const WorkspaceElem = memo(() => {
                         </Panel>
                     </PanelGroup>
                     <ModalsRenderer />
+                    <WalkthroughCard />
                 </ErrorBoundary>
             </div>
         </div>

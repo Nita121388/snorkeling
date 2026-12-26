@@ -31,7 +31,8 @@ declare global {
         | "aisessions:generationstatus"
         | "aisessions:sessionschanged"
         | "aisessions:annotationassist"
-        | "agentrun";
+        | "agentrun"
+        | "walkthrough";
 
     type WaveEvent = {
         event: WaveEventName;
@@ -66,6 +67,7 @@ declare global {
         | { event: "aisessions:sessionschanged"; data?: SessionsChangedEvent }
         | { event: "aisessions:annotationassist"; data?: AnnotationAssistEvent }
         | { event: "agentrun"; data?: RunSnapshot }
+        | { event: "walkthrough"; data?: WalkthroughEvent }
     );
 }
 

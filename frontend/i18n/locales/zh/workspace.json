@@ -175,5 +175,20 @@
     },
     "workspace": {
         "noActiveTab": "没有活动 Tab"
+    },
+    "walkthrough": {
+        "dragHint": "拖动到窗口任意位置，靠边自动吸附；双击收起",
+        "resizeHint": "拖动调整大小",
+        "minimize": "收起为胶囊",
+        "expand": "展开讲解卡",
+        "close": "关闭导览",
+        "replayBadge": "回放中 · 回当前",
+        "backToLive": "回到最新步骤",
+        "prev": "◀ 上一步",
+        "next": "下一步 ▶",
+        "askStep": "复制追问上下文",
+        "copied": "已复制 ✓",
+        "openVSCode": "在 VS Code 中打开",
+        "vscodeLabel": "VS Code"
     }
 }

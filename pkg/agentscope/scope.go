@@ -127,6 +127,7 @@ var commandScopes = map[string]string{
 
 	"blockopen":     Navigate,
 	"blockmove":     Navigate,
+	"walkthrough":   Navigate,
 	"blockshot":     Observe,
 	"blocksendkeys": Launch,
 	"tabshot":       Observe,

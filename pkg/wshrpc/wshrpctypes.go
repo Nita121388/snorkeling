@@ -242,6 +242,9 @@ type WshRpcInterface interface {
 	// (with AL-2b reverse-wake loop protection) or writes to MEMORY/inbox.md
 	// when AsInbox is true (Pack HC-1 / L67).
 	HeroSendCommand(ctx context.Context, data HeroSendRequest) (*HeroSendResult, error)
+	// WalkthroughCommand drives the app-wide draggable AI Walkthrough Card
+	// (L65 Option 2 Step 1): show/update a guided step, jump to a step, or clear.
+	WalkthroughCommand(ctx context.Context, data WalkthroughEvent) error
 	// SessionMarkCommand stars/unstars a session (view state, design D5).
 	SessionMarkCommand(ctx context.Context, data SessionMarkRequest) (*SessionMarkResult, error)
 	// SessionIndexStatsCommand reads the AI Sessions index maintenance view
@@ -3769,4 +3772,37 @@ type HeroSendResult struct {
 	RunId     string `json:"runId,omitempty"`
 	Mode      string `json:"mode"` // "wake" | "inbox"
 	SkippedBy string `json:"skippedBy,omitempty"`
+}
+
+// ---------------------------------------------------------------------------
+// Walkthrough (L65 Option 2 Step 1): app-wide guided code walkthrough overlay.
+// ---------------------------------------------------------------------------
+
+type WalkthroughVar struct {
+	Name    string `json:"name"`
+	Value   string `json:"value"`
+	Prev    string `json:"prev,omitempty"`
+	Changed bool   `json:"changed,omitempty"`
+}
+
+type WalkthroughStep struct {
+	Id          string           `json:"id"`
+	Title       string           `json:"title,omitempty"`
+	File        string           `json:"file"`
+	Line        int              `json:"line"`
+	EndLine     int              `json:"endLine,omitempty"`
+	Note        string           `json:"note,omitempty"`
+	Explanation string           `json:"explanation"`
+	Vars        []WalkthroughVar `json:"vars,omitempty"`
+	Timestamp   string           `json:"timestamp,omitempty"`
+}
+
+type WalkthroughEvent struct {
+	Action    string            `json:"action"` // "show" | "goto" | "clear"
+	SessionId string            `json:"sessionId,omitempty"`
+	Title     string            `json:"title,omitempty"`
+	Step      *WalkthroughStep  `json:"step,omitempty"`
+	Index     *int              `json:"index,omitempty"`
+	Total     *int              `json:"total,omitempty"`
+	Steps     []WalkthroughStep `json:"steps,omitempty"`
 }

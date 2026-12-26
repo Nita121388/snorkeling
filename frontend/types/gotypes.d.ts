@@ -6262,6 +6262,38 @@ declare global {
         message: RpcMessage;
     };
 
+    // wshrpc.WalkthroughEvent
+    type WalkthroughEvent = {
+        action: string;
+        sessionId?: string;
+        title?: string;
+        step?: WalkthroughStep;
+        index?: number;
+        total?: number;
+        steps?: WalkthroughStep[];
+    };
+
+    // wshrpc.WalkthroughStep
+    type WalkthroughStep = {
+        id: string;
+        title?: string;
+        file: string;
+        line: number;
+        endLine?: number;
+        note?: string;
+        explanation: string;
+        vars?: WalkthroughVar[];
+        timestamp?: string;
+    };
+
+    // wshrpc.WalkthroughVar
+    type WalkthroughVar = {
+        name: string;
+        value: string;
+        prev?: string;
+        changed?: boolean;
+    };
+
     // wconfig.WatcherUpdate
     type WatcherUpdate = {
         fullconfig: FullConfigType;

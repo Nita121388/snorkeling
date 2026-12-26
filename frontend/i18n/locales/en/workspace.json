@@ -175,5 +175,20 @@
     },
     "workspace": {
         "noActiveTab": "No Active Tab"
+    },
+    "walkthrough": {
+        "dragHint": "Drag anywhere in the window; snaps near edges; double-click to minimize",
+        "resizeHint": "Drag to resize",
+        "minimize": "Minimize to pill",
+        "expand": "Expand walkthrough card",
+        "close": "Close walkthrough",
+        "replayBadge": "Replay · Live",
+        "backToLive": "Back to latest step",
+        "prev": "◀ Prev",
+        "next": "Next ▶",
+        "askStep": "Copy Ask Context",
+        "copied": "Copied ✓",
+        "openVSCode": "Open in VS Code",
+        "vscodeLabel": "VS Code"
     }
 }

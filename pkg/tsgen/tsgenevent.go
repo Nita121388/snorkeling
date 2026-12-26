@@ -52,6 +52,7 @@ var WaveEventDataTypes = map[string]reflect.Type{
 	wps.Event_AISessionsSessionsChanged:  reflect.TypeOf(aisessions.SessionsChangedEvent{}),
 	wps.Event_AISessionsAnnotationAssist: reflect.TypeOf(aisessions.AnnotationAssistEvent{}),
 	wps.Event_AgentRun:                   reflect.TypeOf(agentrun.RunSnapshot{}),
+	wps.Event_Walkthrough:                reflect.TypeOf(wshrpc.WalkthroughEvent{}),
 }
 
 func getWaveEventDataTSType(eventName string, tsTypesMap map[reflect.Type]string) string {
