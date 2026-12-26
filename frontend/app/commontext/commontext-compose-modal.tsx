@@ -531,6 +531,59 @@ const CommonTextComposeModal = memo(() => {
     const [tagsEditing, setTagsEditing] = useState(false);
     // 详情正文默认编辑态（既有测试/快捷输入零退化）；右上角轻量切换可只读预览 Markdown。
     const [detailPreviewMode, setDetailPreviewMode] = useState<"edit" | "preview">("edit");
+    const [sidebarWidth, setSidebarWidth] = useState<number>(() => {
+        try {
+            const raw = Number(globalThis.localStorage?.getItem("snorkeling:commontext:sidebar-width"));
+            if (Number.isFinite(raw) && raw >= 240 && raw <= 620) {
+                return Math.round(raw);
+            }
+        } catch {
+            // ignore storage errors
+        }
+        return 340;
+    });
+    const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
+        try {
+            return globalThis.localStorage?.getItem("snorkeling:commontext:sidebar-collapsed") === "1";
+        } catch {
+            return false;
+        }
+    });
+    const masterDetailRef = useRef<HTMLDivElement>(null);
+    const updateSidebarWidth = useCallback((next: number) => {
+        const clamped = Math.max(240, Math.min(620, Math.round(next)));
+        setSidebarWidth(clamped);
+        try {
+            globalThis.localStorage?.setItem("snorkeling:commontext:sidebar-width", String(clamped));
+        } catch {
+            // ignore storage errors
+        }
+    }, []);
+    const toggleSidebarCollapsed = useCallback((next: boolean) => {
+        setSidebarCollapsed(next);
+        try {
+            globalThis.localStorage?.setItem("snorkeling:commontext:sidebar-collapsed", next ? "1" : "0");
+        } catch {
+            // ignore storage errors
+        }
+    }, []);
+    const handleSidebarResizeStart = useCallback(
+        (event: React.MouseEvent<HTMLDivElement>) => {
+            event.preventDefault();
+            const startX = event.clientX;
+            const startWidth = sidebarWidth;
+            const onMove = (mv: MouseEvent) => {
+                updateSidebarWidth(startWidth + (mv.clientX - startX));
+            };
+            const onUp = () => {
+                window.removeEventListener("mousemove", onMove);
+                window.removeEventListener("mouseup", onUp);
+            };
+            window.addEventListener("mousemove", onMove);
+            window.addEventListener("mouseup", onUp);
+        },
+        [sidebarWidth, updateSidebarWidth]
+    );
     const tagsValueRef = useRef<HTMLDivElement>(null);
     // 详情区最后聚焦的可编辑控件：弹窗内点死区（页脚/属性行空白/外边距）会把焦点掉到 body，
     // 由 onBlurCapture 回收到这里（任务 11-23-commontext-modal-focus，AC3）。
@@ -2209,30 +2262,69 @@ const CommonTextComposeModal = memo(() => {
 
                 {/* Master-Detail: 左列表与右详情共用同一个圆角矩形容器，中间只一条 border-r 软分隔线
                     （对齐 .mockup/_to-keep/commontext-compose-modal-improved.html 的 .md-body）。 */}
-                <div className="min-h-0 flex-1 flex border border-border rounded overflow-hidden">
-                    {/* 左：列表 —— 去掉自己的 border/rounded，靠外层容器收口；右侧 border-r 作为内分隔线 */}
-                    <div className="flex-1 min-w-0 flex flex-col border-r border-border bg-modalbg overflow-hidden">
+                <div
+                    ref={masterDetailRef}
+                    className="min-h-0 flex-1 flex border border-border rounded overflow-hidden"
+                >
+                    {sidebarCollapsed ? (
                         <div
-                            className="shrink-0 p-2 border-b border-border"
-                            onCompositionStart={handleCompositionStart}
-                            onCompositionEnd={handleCompositionEnd}
+                            data-commontext-sidebar-collapsed="1"
+                            className="shrink-0 w-7 flex flex-col items-center pt-2 border-r border-border bg-modalbg"
                         >
-                            <InputGroup>
-                                <Input
-                                    ref={searchInputRef}
-                                    value={state.manualQuery}
-                                    onChange={setManualQuery}
-                                    onKeyDown={handleSearchKeyDown}
-                                    placeholder={
-                                        state.editor.trim() !== ""
-                                            ? t("commontext:compose.searchOverridePlaceholder")
-                                            : t("commontext:compose.searchPlaceholder")
-                                    }
-                                />
-                                <InputRightElement>
-                                    <i className="fa-regular fa-magnifying-glass" />
-                                </InputRightElement>
-                            </InputGroup>
+                            <button
+                                type="button"
+                                data-commontext-sidebar-expand=""
+                                title={t("commontext:compose.expandList")}
+                                aria-label={t("commontext:compose.expandList")}
+                                onClick={() => toggleSidebarCollapsed(false)}
+                                className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded text-secondary hover:bg-hover hover:text-primary"
+                            >
+                                <i className="fa fa-solid fa-angles-right text-[11px]" />
+                            </button>
+                        </div>
+                    ) : (
+                        <>
+                            {/* 左：列表 —— 支持拖拽调宽（240..620px）与折叠收起 */}
+                            <div
+                                data-commontext-sidebar=""
+                                style={{ width: sidebarWidth }}
+                                className="shrink-0 min-w-[240px] max-w-[620px] flex flex-col bg-modalbg overflow-hidden"
+                            >
+                                <div
+                                    className="shrink-0 p-2 border-b border-border"
+                                    onCompositionStart={handleCompositionStart}
+                                    onCompositionEnd={handleCompositionEnd}
+                                >
+                                    <div className="flex items-center gap-1.5">
+                                        <div className="min-w-0 flex-1">
+                                            <InputGroup>
+                                                <Input
+                                                    ref={searchInputRef}
+                                                    value={state.manualQuery}
+                                                    onChange={setManualQuery}
+                                                    onKeyDown={handleSearchKeyDown}
+                                                    placeholder={
+                                                        state.editor.trim() !== ""
+                                                            ? t("commontext:compose.searchOverridePlaceholder")
+                                                            : t("commontext:compose.searchPlaceholder")
+                                                    }
+                                                />
+                                                <InputRightElement>
+                                                    <i className="fa-regular fa-magnifying-glass" />
+                                                </InputRightElement>
+                                            </InputGroup>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            data-commontext-sidebar-collapse=""
+                                            title={t("commontext:compose.collapseList")}
+                                            aria-label={t("commontext:compose.collapseList")}
+                                            onClick={() => toggleSidebarCollapsed(true)}
+                                            className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded border border-border/70 bg-surface-soft text-secondary hover:bg-hover hover:text-primary"
+                                        >
+                                            <i className="fa fa-solid fa-angles-left text-[11px]" />
+                                        </button>
+                                    </div>
                             {allItems.length > 0 && (
                                 /* 筛选条（2026-11-21）：四层收敛成一行 —— 创建者分段 / 机器 / 排序 / 无标签 /
                                    标签条 / 清空。控件同高 26px、同圆角、同 6px 间距；窄列靠 flex-wrap
@@ -2610,6 +2702,17 @@ const CommonTextComposeModal = memo(() => {
                             )}
                         </div>
                     </div>
+                    <div
+                        role="separator"
+                        aria-orientation="vertical"
+                        data-commontext-sidebar-resizer=""
+                        title={t("commontext:compose.resizeList")}
+                        onMouseDown={handleSidebarResizeStart}
+                        onDoubleClick={() => updateSidebarWidth(340)}
+                        className="shrink-0 w-1 cursor-col-resize border-r border-border bg-transparent hover:bg-accent/40 transition-colors"
+                    />
+                    </>
+                    )}
 
                     {/* 右：详情 —— 与左侧共用 panel surface，靠中间分隔线组织层级 */}
                     <div className="flex-1 min-w-0 flex flex-col bg-modalbg overflow-hidden">

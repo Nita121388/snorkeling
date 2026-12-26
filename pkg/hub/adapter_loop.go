@@ -991,6 +991,54 @@ func projectLoopRecord(item loopItemMeta, runState, parkReason, gateState string
 // single-writer CLI writeback
 // ---------------------------------------------------------------------------
 
+// parseAcceptG7EditText extracts the required loop CLI --score (1..5) and
+// optional --solution code from Hub's editText field.
+// Accepted forms: "" (defaults to 5), "4", "4 fixed", "score=4 solution=fixed",
+// or "<solution>" (defaults score to 5).
+func parseAcceptG7EditText(raw string) (int, string, error) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return 5, "", nil
+	}
+	if n, err := strconv.Atoi(trimmed); err == nil {
+		if n < 1 || n > 5 {
+			return 0, "", fmt.Errorf("%w: accept_g7 score %d must be in 1..5", ErrInvalidAction, n)
+		}
+		return n, "", nil
+	}
+	score := 5
+	solution := ""
+	tokens := strings.Fields(trimmed)
+	for i, tok := range tokens {
+		if strings.HasPrefix(tok, "score=") {
+			val := strings.TrimPrefix(tok, "score=")
+			n, err := strconv.Atoi(val)
+			if err != nil || n < 1 || n > 5 {
+				return 0, "", fmt.Errorf("%w: accept_g7 score %q must be in 1..5", ErrInvalidAction, val)
+			}
+			score = n
+			continue
+		}
+		if strings.HasPrefix(tok, "solution=") {
+			solution = strings.TrimPrefix(tok, "solution=")
+			continue
+		}
+		if i == 0 {
+			if n, err := strconv.Atoi(tok); err == nil {
+				if n < 1 || n > 5 {
+					return 0, "", fmt.Errorf("%w: accept_g7 score %d must be in 1..5", ErrInvalidAction, n)
+				}
+				score = n
+				continue
+			}
+		}
+		if solution == "" {
+			solution = tok
+		}
+	}
+	return score, strings.TrimSpace(solution), nil
+}
+
 func buildLoopCLIArgs(actionKey, itemID, gateState string, options []string, actor, editText string) ([]string, string, error) {
 	switch actionKey {
 	case "authorize":
@@ -1013,8 +1061,12 @@ func buildLoopCLIArgs(actionKey, itemID, gateState string, options []string, act
 		}
 		return []string{"queue", "decide", "--id", itemID, "--pick", strconv.Itoa(n), "--by", actor}, StatusDone, nil
 	case "accept_g7":
-		args := []string{"queue", "accept", "--id", itemID, "--by", actor}
-		if sol := strings.TrimSpace(editText); sol != "" {
+		score, sol, err := parseAcceptG7EditText(editText)
+		if err != nil {
+			return nil, "", err
+		}
+		args := []string{"queue", "accept", "--id", itemID, "--score", strconv.Itoa(score), "--by", actor}
+		if sol != "" {
 			args = append(args, "--solution", sol)
 		}
 		return args, StatusDone, nil

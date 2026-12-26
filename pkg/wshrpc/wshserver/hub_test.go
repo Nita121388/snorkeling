@@ -319,7 +319,7 @@ func TestHubLoopRepoEndToEnd(t *testing.T) {
 	if !dryRes.DryRun || dryRes.Diff == nil || len(fake.Calls) != 0 {
 		t.Fatalf("dry-run wrong: %+v calls=%v", dryRes, fake.Calls)
 	}
-	if !strings.Contains(dryRes.Diff.After, "queue accept --id N-3003-green --by tester") {
+	if !strings.Contains(dryRes.Diff.After, "queue accept --id N-3003-green --score 5 --by tester") {
 		t.Fatalf("dry-run diff should preview the CLI argv, got %+v", dryRes.Diff)
 	}
 
@@ -339,7 +339,7 @@ func TestHubLoopRepoEndToEnd(t *testing.T) {
 	if len(fake.Calls) != 1 {
 		t.Fatalf("expected exactly 1 CLI call, got %v", fake.Calls)
 	}
-	want := []string{"queue", "accept", "--id", "N-3003-green", "--by", "tester"}
+	want := []string{"queue", "accept", "--id", "N-3003-green", "--score", "5", "--by", "tester"}
 	if !reflect.DeepEqual(fake.Calls[0], want) {
 		t.Fatalf("CLI argv mismatch:\n got: %v\nwant: %v", fake.Calls[0], want)
 	}

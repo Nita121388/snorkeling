@@ -996,3 +996,35 @@ func TestRunTitleUTF8Safe(t *testing.T) {
 		t.Fatalf("short CJK title must pass through, got %q", got)
 	}
 }
+
+func TestWaitSettledWaitsThroughTransientIdle(t *testing.T) {
+	env := newTestEnv(t, "sess-settle", nil)
+	ctx := context.Background()
+	snap, err := env.m.Start(ctx, StartRequest{Source: "pi", SessionID: "sess-settle", Prompt: "multi-turn"})
+	if err != nil {
+		t.Fatalf("start: %v", err)
+	}
+	go func() {
+		agent := env.factory.current()
+		time.Sleep(40 * time.Millisecond)
+		// First turn ends (transient idle dip).
+		agent.trySendEvent(map[string]any{"type": "turn_start", "turnId": "t1"})
+		agent.trySendEvent(map[string]any{"type": "agent_end", "messages": []any{}})
+		// Re-enters active via a follow-up turn within the 250ms settle window.
+		time.Sleep(60 * time.Millisecond)
+		_, _ = env.m.Send(ctx, SendRequest{RunID: snap.RunID, Message: "turn 2"})
+		agent.trySendEvent(map[string]any{"type": "turn_start", "turnId": "t2"})
+		time.Sleep(40 * time.Millisecond)
+		agent.trySendEvent(map[string]any{"type": "agent_end", "messages": []any{}})
+	}()
+
+	waitCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	final, err := env.m.WaitSettled(waitCtx, snap.RunID, 250*time.Millisecond)
+	if err != nil {
+		t.Fatalf("WaitSettled: %v", err)
+	}
+	if final.State != StateIdle || final.TurnCount != 2 {
+		t.Fatalf("expected settled after 2nd turn, got state=%s turns=%d", final.State, final.TurnCount)
+	}
+}

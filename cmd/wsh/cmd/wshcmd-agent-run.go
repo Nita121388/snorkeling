@@ -18,6 +18,7 @@ import (
 // for a turn to finish has no upper bound (default turn timeout is 30m), so
 // the floor keeps long waits from dying on the client side.
 const agentRunWaitFloorMs = 60 * 60 * 1000 // 1h
+const defaultAgentRunSettle = 4 * time.Second
 
 var (
 	agentRunProfile    string
@@ -29,6 +30,7 @@ var (
 	agentRunStdin      bool
 	agentRunPromptFile string
 	agentRunTimeout    time.Duration
+	agentRunSettle     time.Duration
 	agentRunWait       bool
 	agentRunJSON       bool
 	agentRunSource     string
@@ -146,6 +148,7 @@ func init() {
 	agentRunStartCmd.Flags().StringVar(&agentRunTitle, "title", "", "explicit run title (default: first prompt line, bounded to 48 runes)")
 	agentRunStartCmd.Flags().BoolVar(&agentRunStdin, "stdin", false, "read the first message from stdin")
 	agentRunStartCmd.Flags().StringVar(&agentRunPromptFile, "prompt-file", "", "read the first message from a UTF-8 file, or '-' for stdin (recommended on Windows, where argv can corrupt non-ASCII text)")
+	agentRunStartCmd.Flags().StringVar(&agentRunPromptFile, "text-file", "", "alias for --prompt-file")
 	agentRunStartCmd.Flags().DurationVar(&agentRunTimeout, "timeout", 0, "per-turn timeout (e.g. 30m, 90s); 0 = default 30m")
 	agentRunStartCmd.Flags().BoolVar(&agentRunWait, "wait", false, "wait until the first turn ends before returning")
 	agentRunStartCmd.Flags().BoolVar(&agentRunJSON, "json", false, "output the run snapshot as JSON")
@@ -165,6 +168,7 @@ func init() {
 	agentRunSendCmd.Flags().StringVar(&agentRunText, "text", "", "message text")
 	agentRunSendCmd.Flags().BoolVar(&agentRunStdin, "stdin", false, "read the message from stdin")
 	agentRunSendCmd.Flags().StringVar(&agentRunTextFile, "text-file", "", "read the message from a UTF-8 file, or '-' for stdin (recommended on Windows, where argv can corrupt non-ASCII text)")
+	agentRunSendCmd.Flags().StringVar(&agentRunTextFile, "prompt-file", "", "alias for --text-file")
 	agentRunSendCmd.Flags().BoolVar(&agentRunSteer, "steer", false, "steer the running turn (queue as steering input)")
 	agentRunSendCmd.Flags().BoolVar(&agentRunFollowUp, "follow-up", false, "queue as a follow-up message after the running turn")
 	agentRunSendCmd.Flags().DurationVar(&agentRunTimeout, "timeout", 0, "per-turn timeout for the new turn (only without --steer/--follow-up)")
@@ -174,6 +178,7 @@ func init() {
 	agentRunAbortCmd.Flags().BoolVar(&agentRunJSON, "json", false, "output the run snapshot as JSON")
 	agentRunCloseCmd.Flags().BoolVar(&agentRunJSON, "json", false, "output the run snapshot as JSON")
 	agentRunWaitCmd.Flags().DurationVar(&agentRunTimeout, "timeout", 0, "max time to wait (e.g. 15m, 90s); 0 = server default")
+	agentRunWaitCmd.Flags().DurationVar(&agentRunSettle, "settle", defaultAgentRunSettle, "quiet window after turn_idle before returning (avoids returning on transient Pi tool-call gaps; 0 = immediate)")
 	agentRunWaitCmd.Flags().BoolVar(&agentRunJSON, "json", false, "output the final run snapshot as JSON")
 
 	agentRunCmd.AddCommand(agentRunStartCmd)
@@ -304,6 +309,9 @@ func writeAgentRunSnapshot(snap *wshrpc.AgentRunSnapshot) error {
 	}
 	if snap.LogPath != "" {
 		WriteStdout("logpath\t%s\n", snap.LogPath)
+	}
+	if snap.TimedOut {
+		WriteStdout("timedout\ttrue\n")
 	}
 	return nil
 }
@@ -447,14 +455,25 @@ func agentRunWaitRun(cmd *cobra.Command, args []string) (rtnErr error) {
 		sendActivity("agent run wait", rtnErr == nil)
 	}()
 	timeoutMs := agentRunTimeout.Milliseconds()
+	settleMs := agentRunSettle.Milliseconds()
+	if settleMs < 0 {
+		settleMs = 0
+	}
 	res, err := wshclient.AgentRunWaitCommand(RpcClient, wshrpc.AgentRunWaitRequest{
 		RunId:     strings.TrimSpace(args[0]),
 		TimeoutMs: timeoutMs,
+		SettleMs:  settleMs,
 	}, &wshrpc.RpcOpts{
 		Timeout: agentRunRpcTimeoutMs(true, timeoutMs),
 	})
 	if err != nil {
 		return err
 	}
-	return writeAgentRunSnapshot(res)
+	if err := writeAgentRunSnapshot(res); err != nil {
+		return err
+	}
+	if res.TimedOut {
+		WshExitCode = 3
+	}
+	return nil
 }

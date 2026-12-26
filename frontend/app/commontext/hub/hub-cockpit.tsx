@@ -89,6 +89,8 @@ export function HubCockpit({
     const [selectedId, setSelectedId] = React.useState("");
     const [tab, setTab] = React.useState<InspectorTab>("gates");
     const [diffPreview, setDiffPreview] = React.useState<HubWritebackDiff | null>(null);
+    const [g7Score, setG7Score] = React.useState<number>(5);
+    const [g7Solution, setG7Solution] = React.useState<string>("");
 
     const pulseCounts = React.useMemo(() => classifyEngineeringPulses(records), [records]);
     const grouped = React.useMemo(() => groupBySubsystem(records), [records]);
@@ -400,17 +402,68 @@ export function HubCockpit({
                                         </div>
                                     </div>
                                 )}
+                                {decideKey === "accept_g7" && (
+                                    <div
+                                        className="flex flex-col gap-1.5 rounded border border-border bg-surface-soft p-2"
+                                        data-testid="cockpit-g7-rating"
+                                    >
+                                        <div className="flex flex-wrap items-center gap-1.5">
+                                            <span className="text-[10px] font-medium text-secondary">
+                                                {i18n.t("commontext:hub.cockpit.g7ScoreLabel")}
+                                            </span>
+                                            {[1, 2, 3, 4, 5].map((s) => (
+                                                <button
+                                                    key={s}
+                                                    type="button"
+                                                    data-testid={`cockpit-g7-score-${s}`}
+                                                    onClick={() => setG7Score(s)}
+                                                    className={clsx(
+                                                        "h-5 w-6 cursor-pointer rounded border font-mono text-[10px]",
+                                                        g7Score === s
+                                                            ? "border-accent bg-accentbg text-accent font-medium"
+                                                            : "border-border bg-surface text-secondary hover:text-primary"
+                                                    )}
+                                                >
+                                                    {s}
+                                                </button>
+                                            ))}
+                                        </div>
+                                        <input
+                                            type="text"
+                                            value={g7Solution}
+                                            onChange={(ev) => setG7Solution(ev.target.value)}
+                                            placeholder={i18n.t("commontext:hub.cockpit.g7SolutionPlaceholder")}
+                                            className="rounded border border-border bg-surface px-2 py-1 text-[11px] text-primary outline-none focus:border-accent"
+                                        />
+                                    </div>
+                                )}
                                 <div className="flex flex-wrap items-center gap-2">
                                     <button
                                         type="button"
-                                        onClick={() => act(selectedRec, decideKey, false)}
+                                        onClick={() => {
+                                            const payload =
+                                                decideKey === "accept_g7"
+                                                    ? g7Solution.trim()
+                                                        ? `score=${g7Score} solution=${g7Solution.trim()}`
+                                                        : String(g7Score)
+                                                    : undefined;
+                                            act(selectedRec, decideKey, false, payload);
+                                        }}
                                         className="cursor-pointer rounded border border-border bg-surface px-2.5 py-1 text-[11px] text-secondary hover:text-primary"
                                     >
                                         {i18n.t("commontext:hub.previewDiffDryRun")}
                                     </button>
                                     <button
                                         type="button"
-                                        onClick={() => act(selectedRec, decideKey, true)}
+                                        onClick={() => {
+                                            const payload =
+                                                decideKey === "accept_g7"
+                                                    ? g7Solution.trim()
+                                                        ? `score=${g7Score} solution=${g7Solution.trim()}`
+                                                        : String(g7Score)
+                                                    : undefined;
+                                            act(selectedRec, decideKey, true, payload);
+                                        }}
                                         className="cursor-pointer rounded border border-success/50 bg-success/15 px-2.5 py-1 text-[11px] font-medium text-success hover:bg-success/25"
                                     >
                                         {i18n.t("commontext:hub.confirmApprove")}

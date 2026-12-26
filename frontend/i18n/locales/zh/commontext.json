@@ -63,7 +63,10 @@
     "pendingReview": "待批准",
     "pendingReviewTitle": "由 Agent 创建，批准后正式生效并参与同步",
     "approvePending": "批准",
-    "rejectPending": "拒绝"
+    "rejectPending": "拒绝",
+    "collapseList": "收起列表",
+    "expandList": "展开列表",
+    "resizeList": "拖动调整列表宽度（双击重置）"
   },
   "meta": {
     "creatorAll": "全部创建者",
@@ -334,7 +337,9 @@
       "inboxTriageTitle": "Inbox 分诊",
       "inboxEmpty": "收件箱已清空",
       "dispatchHero": "派给 Hero",
-      "markDone": "标记完成"
+      "markDone": "标记完成",
+      "g7ScoreLabel": "G7 评分",
+      "g7SolutionPlaceholder": "Bug 类可选解决方案码（如 fixed）"
     },
     "prompt": {
       "templatesTitle": "推荐模板",

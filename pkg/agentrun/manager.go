@@ -1002,6 +1002,83 @@ func (m *Manager) Wait(ctx context.Context, runId string) (RunSnapshot, error) {
 	}
 }
 
+// WaitSettled blocks like Wait, and when the run dips into StateIdle while the
+// underlying session is still active (e.g. Pi multi-round tool calls emit
+// turn_end -> thread_started -> turn_start), requires the run to remain idle
+// for the full settle quiet window before returning. Terminal states
+// (aborted/error/closed) and inactive sessions return immediately.
+func (m *Manager) WaitSettled(ctx context.Context, runId string, settle time.Duration) (RunSnapshot, error) {
+	if settle <= 0 {
+		return m.Wait(ctx, runId)
+	}
+	for {
+		snap, err := m.Wait(ctx, runId)
+		if err != nil {
+			return snap, err
+		}
+		if snap.State != StateIdle || !snap.AgentActive {
+			return snap, nil
+		}
+		timer := time.NewTimer(settle)
+		pollInterval := settle / 10
+		if pollInterval < 10*time.Millisecond {
+			pollInterval = 10 * time.Millisecond
+		}
+		if pollInterval > 250*time.Millisecond {
+			pollInterval = 250 * time.Millisecond
+		}
+		ticker := time.NewTicker(pollInterval)
+		reentered := false
+		for !reentered {
+			select {
+			case <-ctx.Done():
+				timer.Stop()
+				ticker.Stop()
+				m.mu.Lock()
+				var cur RunSnapshot
+				if r := m.runs[runId]; r != nil {
+					cur = r.snapshotLocked()
+				}
+				m.mu.Unlock()
+				return cur, ctx.Err()
+			case <-timer.C:
+				ticker.Stop()
+				m.mu.Lock()
+				r := m.runs[runId]
+				if r == nil {
+					m.mu.Unlock()
+					return snap, nil
+				}
+				cur := r.snapshotLocked()
+				m.mu.Unlock()
+				if !isActiveRunState(cur.State) {
+					return cur, nil
+				}
+				reentered = true
+			case <-ticker.C:
+				m.mu.Lock()
+				r := m.runs[runId]
+				if r == nil {
+					m.mu.Unlock()
+					timer.Stop()
+					ticker.Stop()
+					return snap, nil
+				}
+				cur := r.snapshotLocked()
+				m.mu.Unlock()
+				if cur.State != StateIdle || !cur.AgentActive {
+					timer.Stop()
+					ticker.Stop()
+					if !isActiveRunState(cur.State) {
+						return cur, nil
+					}
+					reentered = true
+				}
+			}
+		}
+	}
+}
+
 // transitionLocked applies a state machine edge and returns the snapshot iff
 // the state actually changed. Callers must hold m.mu.
 func (m *Manager) transitionLocked(run *agentRun, to RunState) (RunSnapshot, bool) {

@@ -216,3 +216,19 @@ func TestAgentRunStartTitleFlag(t *testing.T) {
 		t.Fatalf("derived title must cap at 48 runes + ellipsis, got %d runes", len(runes))
 	}
 }
+
+func TestAgentRunWaitSettleAndFileAliases(t *testing.T) {
+	settleFlag := agentRunWaitCmd.Flags().Lookup("settle")
+	if settleFlag == nil {
+		t.Fatal("agent run wait is missing --settle flag")
+	}
+	if settleFlag.DefValue != "4s" {
+		t.Fatalf("--settle default should be 4s, got %q", settleFlag.DefValue)
+	}
+	if agentRunStartCmd.Flags().Lookup("text-file") == nil {
+		t.Fatal("agent run start is missing --text-file alias for --prompt-file")
+	}
+	if agentRunSendCmd.Flags().Lookup("prompt-file") == nil {
+		t.Fatal("agent run send is missing --prompt-file alias for --text-file")
+	}
+}

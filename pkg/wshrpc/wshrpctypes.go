@@ -2347,6 +2347,7 @@ type AgentRunSnapshot struct {
 	StderrTail        string         `json:"stderrTail,omitempty"`
 	LogPath           string         `json:"logPath,omitempty"`
 	Usage             *AgentRunUsage `json:"usage,omitempty"`
+	TimedOut          bool           `json:"timedOut,omitempty"`
 	CreatedAt         int64          `json:"createdAt"`
 	UpdatedAt         int64          `json:"updatedAt"`
 	StartedAt         int64          `json:"startedAt,omitempty"`
@@ -2422,6 +2423,7 @@ type AgentRunCloseRequest struct {
 type AgentRunWaitRequest struct {
 	RunId     string `json:"runId"`
 	TimeoutMs int64  `json:"timeoutMs,omitempty"`
+	SettleMs  int64  `json:"settleMs,omitempty"`
 }
 
 // AgentDispatchListRequest lists dispatch records (newest first).

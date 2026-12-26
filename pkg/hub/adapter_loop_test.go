@@ -542,14 +542,21 @@ func TestLoopAdapterDryRunAndConfirmCLIArgs(t *testing.T) {
 			name: "accept_g7",
 			rec:  green,
 			req:  ApplyRequest{RecordID: green.ID, ActionKey: "accept_g7", Actor: "nita", Confirm: true},
-			wantArgs: []string{"queue", "accept", "--id", "F-1003-green-g7", "--by", "nita"},
+			wantArgs: []string{"queue", "accept", "--id", "F-1003-green-g7", "--score", "5", "--by", "nita"},
+			wantState: StatusDone,
+		},
+		{
+			name: "accept_g7-score",
+			rec:  green,
+			req:  ApplyRequest{RecordID: green.ID, ActionKey: "accept_g7", EditText: "4", Actor: "nita", Confirm: true},
+			wantArgs: []string{"queue", "accept", "--id", "F-1003-green-g7", "--score", "4", "--by", "nita"},
 			wantState: StatusDone,
 		},
 		{
 			name: "accept_g7-solution",
 			rec:  green,
 			req:  ApplyRequest{RecordID: green.ID, ActionKey: "accept_g7", EditText: " retry-loop ", Actor: "nita", Confirm: true},
-			wantArgs: []string{"queue", "accept", "--id", "F-1003-green-g7", "--by", "nita", "--solution", "retry-loop"},
+			wantArgs: []string{"queue", "accept", "--id", "F-1003-green-g7", "--score", "5", "--by", "nita", "--solution", "retry-loop"},
 			wantState: StatusDone,
 		},
 		{

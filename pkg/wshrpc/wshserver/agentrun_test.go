@@ -353,3 +353,27 @@ func TestReleaseHeadlessRunForSession(t *testing.T) {
 		t.Fatal("closed run must not be released again")
 	}
 }
+
+func TestAgentRunWaitTimeoutReturnsStructuredSnapshot(t *testing.T) {
+	const sid = "sess-ws-run-timeout"
+	_, mgr := newAgentRunTestEnv(t, sid)
+	ws := &WshServer{}
+	ctx := context.Background()
+	snap, err := mgr.Start(ctx, agentrun.StartRequest{
+		Source: "pi", SessionID: sid, Prompt: "still working",
+	})
+	if err != nil {
+		t.Fatalf("start: %v", err)
+	}
+	res, err := ws.AgentRunWaitCommand(ctx, wshrpc.AgentRunWaitRequest{
+		RunId:     snap.RunID,
+		TimeoutMs: 120,
+		SettleMs:  0,
+	})
+	if err != nil {
+		t.Fatalf("expected structured timeout snapshot instead of error, got: %v", err)
+	}
+	if res == nil || !res.TimedOut || res.RunId != snap.RunID {
+		t.Fatalf("expected TimedOut=true snapshot for %s, got %+v", snap.RunID, res)
+	}
+}

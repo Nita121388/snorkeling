@@ -63,7 +63,10 @@
     "pendingReview": "Pending review",
     "pendingReviewTitle": "Created by an agent — approve before syncing",
     "approvePending": "Approve",
-    "rejectPending": "Reject"
+    "rejectPending": "Reject",
+    "collapseList": "Collapse list",
+    "expandList": "Expand list",
+    "resizeList": "Drag to resize list (double-click to reset)"
   },
   "meta": {
     "creatorAll": "All creators",
@@ -334,7 +337,9 @@
       "inboxTriageTitle": "Inbox Triage",
       "inboxEmpty": "Inbox is clear",
       "dispatchHero": "Dispatch Hero",
-      "markDone": "Mark Done"
+      "markDone": "Mark Done",
+      "g7ScoreLabel": "G7 Score",
+      "g7SolutionPlaceholder": "Optional solution code for bug items (e.g. fixed)"
     },
     "prompt": {
       "templatesTitle": "Recommended Templates",

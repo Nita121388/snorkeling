@@ -6,6 +6,7 @@ package wshserver
 import (
 	"context"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"strings"
 	"sync"
@@ -318,7 +319,11 @@ func (ws *WshServer) AgentRunCloseCommand(ctx context.Context, data wshrpc.Agent
 
 // AgentRunWaitCommand blocks until a headless run leaves the active states
 // (idle / aborted / error / closed) or timeout expires, eliminating polling
-// loops for orchestrator agents.
+// loops for orchestrator agents. When SettleMs > 0, transient idle dips
+// between multi-turn tool calls must stay quiet for SettleMs before returning.
+// When data.TimeoutMs expires while the run is still active, the current
+// snapshot is returned with TimedOut=true (no transport error) so callers can
+// emit structured timeout JSON and exit with code 3.
 func (ws *WshServer) AgentRunWaitCommand(ctx context.Context, data wshrpc.AgentRunWaitRequest) (*wshrpc.AgentRunSnapshot, error) {
 	runId, err := requireRunId(data.RunId)
 	if err != nil {
@@ -330,8 +335,17 @@ func (ws *WshServer) AgentRunWaitCommand(ctx context.Context, data wshrpc.AgentR
 		waitCtx, cancel = context.WithTimeout(ctx, time.Duration(data.TimeoutMs)*time.Millisecond)
 		defer cancel()
 	}
-	snap, err := agentRunManager().Wait(waitCtx, runId)
+	var settle time.Duration
+	if data.SettleMs > 0 {
+		settle = time.Duration(data.SettleMs) * time.Millisecond
+	}
+	snap, err := agentRunManager().WaitSettled(waitCtx, runId, settle)
 	if err != nil {
+		if data.TimeoutMs > 0 && errors.Is(err, context.DeadlineExceeded) && snap.RunID != "" {
+			rtn := agentRunSnapshotToRPC(snap)
+			rtn.TimedOut = true
+			return &rtn, nil
+		}
 		return nil, err
 	}
 	rtn := agentRunSnapshotToRPC(snap)

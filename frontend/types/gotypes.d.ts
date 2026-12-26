@@ -1193,6 +1193,7 @@ declare global {
         stderrTail?: string;
         logPath?: string;
         usage?: AgentRunUsage;
+        timedOut?: boolean;
         createdAt: number;
         updatedAt: number;
         startedAt?: number;
@@ -1231,6 +1232,7 @@ declare global {
     type AgentRunWaitRequest = {
         runId: string;
         timeoutMs?: number;
+        settleMs?: number;
     };
 
     // wshrpc.AgentSendRequest
