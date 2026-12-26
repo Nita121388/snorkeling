@@ -5,6 +5,14 @@ import { getApi } from "@/app/store/global";
 import { globalStore } from "@/app/store/jotaiStore";
 import { isBlank, isLocalConnName } from "@/util/util";
 import {
+    describeUnsupportedFile,
+    isMarkdownLike,
+    isStreamingType,
+    isTextFile,
+    MaxCSVSize,
+    MaxFileSize,
+} from "./file-open-policy";
+import {
     getDefaultHtmlOpenModeStorage,
     isHtmlPreviewPath,
     resolveHtmlOpenMode,
@@ -13,63 +21,6 @@ import {
 } from "./preview-text-modes";
 import { htmlOpenModePrefsAtom } from "./preview-text-modes-store";
 import type { PreviewModel } from "./preview-model";
-
-const MaxFileSize = 1024 * 1024 * 10; // 10MB
-const MaxCSVSize = 1024 * 1024 * 1; // 1MB
-
-const TextApplicationMimetypes = [
-    "application/sql",
-    "application/x-subrip",
-    "application/x-php",
-    "application/x-pem-file",
-    "application/x-httpd-php",
-    "application/liquid",
-    "application/graphql",
-    "application/javascript",
-    "application/typescript",
-    "application/x-javascript",
-    "application/x-typescript",
-    "application/dart",
-    "application/vnd.dart",
-    "application/x-ruby",
-    "application/wasm",
-    "application/x-latex",
-    "application/x-sh",
-    "application/x-python",
-    "application/x-awk",
-];
-
-function isTextFile(mimeType: string): boolean {
-    if (mimeType == null) {
-        return false;
-    }
-    return (
-        mimeType.startsWith("text/") ||
-        TextApplicationMimetypes.includes(mimeType) ||
-        (mimeType.startsWith("application/") &&
-            (mimeType.includes("json") || mimeType.includes("yaml") || mimeType.includes("toml"))) ||
-        mimeType.includes("xml")
-    );
-}
-
-function isStreamingType(mimeType: string): boolean {
-    if (mimeType == null) {
-        return false;
-    }
-    return (
-        mimeType.startsWith("application/pdf") ||
-        mimeType.startsWith("video/") ||
-        mimeType.startsWith("audio/") ||
-        mimeType.startsWith("image/")
-    );
-}
-
-function isMarkdownLike(mimeType: string): boolean {
-    if (mimeType == null) {
-        return false;
-    }
-    return mimeType.startsWith("text/markdown") || mimeType.startsWith("text/mdx");
-}
 
 export function canPreviewFileInfo(fileInfo: FileInfo): boolean {
     if (fileInfo == null) {
@@ -87,9 +38,9 @@ export function canPreviewFileInfo(fileInfo: FileInfo): boolean {
     if (hasKnownSize && size > MaxFileSize) {
         return false;
     }
-    // extensionless files (empty mimetype) have no recognized mimetype, but are text if reasonable size
+    // extensionless files (empty mimetype) are text unless known binary extension
     if (mimeType === "" && hasKnownSize && size <= MaxFileSize) {
-        return true;
+        return describeUnsupportedFile(fileInfo.path, mimeType) === "unsupported";
     }
     if (mimeType === "text/csv" && hasKnownSize && size > MaxCSVSize) {
         return false;

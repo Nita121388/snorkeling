@@ -1,4 +1,4 @@
-> 状态：▲ 设计活跃（未实现）
+> 状态：◐ P0 + 4 项可见化交互已落地（`wsh view --mode` 留作可选跟进）
 > 镜像源：`pkg/util/fileutil/fileutil.go`、`pkg/util/fileutil/mimetypes.go`、`frontend/app/view/preview/preview-open.ts`、`frontend/app/view/preview/preview-model.tsx`、`frontend/app/view/preview/preview-notfound.ts`、`frontend/app/view/preview/preview-text-modes.ts`、`frontend/app/view/preview/preview-plugin-registry.ts`、`frontend/app/view/term/term-link-handler.ts`、`frontend/app/view/term/termwrap.ts`、`cmd/wsh/cmd/wshcmd-view.go`
 > 最后更新：2026-12-26
 > 对应任务：`loop/INBOX.md` L50 / `heros/task-dispatcher/work/tasks/snorkeling-file-open-logic-audit.md`

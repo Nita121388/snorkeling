@@ -42,6 +42,11 @@ export type TerminalLinkHandlerDeps = {
      * 未提供时全部文件回落 `openNativePath`（向后兼容既有调用与单测）。
      */
     openFileRef?: (ref: AgentPathRef) => void;
+    /**
+     * Optional reader for the user's saved `.html` open-mode preference (L50).
+     * When omitted, absolute `.html` paths preserve the legacy `openNativePath` default.
+     */
+    getHtmlOpenMode?: (filePath: string) => "source" | "preview" | "system";
     onHoverChange?: (uri: string | null, x: number, y: number) => void;
 };
 
@@ -83,8 +88,13 @@ export function createTerminalLinkHandler(deps: TerminalLinkHandlerDeps): Termin
             deps.openExternal(uri);
             return;
         }
-        // `.html` 绝对路径继续直接交给系统默认浏览器；其余文件走 Preview / Search In Files（若已注入）。
-        if (deps.openFileRef != null && !(isHtmlFilePath(ref.filePath) && isAbsoluteNativePath(ref.filePath))) {
+        // Respect user's saved `.html` open mode preference (L50); when unconfigured,
+        // keep legacy behavior of handing absolute `.html` paths to OS default browser.
+        const htmlPref =
+            isHtmlFilePath(ref.filePath) && isAbsoluteNativePath(ref.filePath)
+                ? (deps.getHtmlOpenMode?.(ref.filePath) ?? "system")
+                : null;
+        if (deps.openFileRef != null && htmlPref !== "system") {
             deps.openFileRef(ref);
             return;
         }

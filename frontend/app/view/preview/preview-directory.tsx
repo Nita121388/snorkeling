@@ -9,7 +9,7 @@ import { useWaveEnv } from "@/app/waveenv/waveenv";
 import { checkKeyPressed, isCharacterKeyEvent } from "@/util/keyutil";
 import { isDragMovement, keysUnderRect, rectToCss, type Rect } from "@/util/selectionrect";
 import { PLATFORM, PlatformMacOS } from "@/util/platformutil";
-import { fireAndForget } from "@/util/util";
+import { fireAndForget, isLocalConnName } from "@/util/util";
 import { formatRemoteUri } from "@/util/waveutil";
 import { offset, useDismiss, useFloating, useInteractions } from "@floating-ui/react";
 import {
@@ -33,6 +33,8 @@ import { InlineRenameInput } from "@/app/element/inline-rename-input";
 import { i18n } from "@/i18n/config";
 import { useTranslation } from "react-i18next";
 import "./directorypreview.scss";
+import { classifyOpenModeBadge } from "./file-open-policy";
+import { getHtmlOpenMode } from "./preview-text-modes-store";
 import { EntryManagerOverlay, EntryManagerOverlayProps, EntryManagerType } from "./entry-manager";
 import {
     cleanMimetype,
@@ -184,6 +186,7 @@ function DirectoryTable({
     const fullConfig = useAtomValue(env.atoms.fullConfigAtom);
     const defaultSort = useAtomValue(env.getSettingsKeyAtom("preview:defaultsort")) ?? "name";
     const setErrorMsg = useSetAtom(model.errorMsgAtom);
+    const connection = useAtomValue(model.connectionImmediate);
     const getIconFromMimeType = useCallback(
         (mimeType: string): string => {
             while (mimeType.length > 0) {
@@ -246,15 +249,44 @@ function DirectoryTable({
                 sortingFn: "auto",
             }),
             columnHelper.accessor("mimetype", {
-                cell: (info) => <span className="dir-table-type ellipsis">{cleanMimetype(info.getValue() ?? "")}</span>,
+                cell: (info) => {
+                    const rowInfo = info.row.original;
+                    const rawMime = info.getValue() ?? "";
+                    const badge = classifyOpenModeBadge(rowInfo.path ?? rowInfo.name, rawMime, {
+                        isDir: rowInfo.isdir,
+                        isLocal: isLocalConnName(connection),
+                        htmlMode: getHtmlOpenMode(rowInfo.path ?? rowInfo.name),
+                    });
+                    const badgeLabel = badge === "dir" ? "" : t(`preview:openModeBadge.${badge}` as const);
+                    return (
+                        <span
+                            className="dir-table-type ellipsis flex items-center gap-1"
+                            title={
+                                badgeLabel
+                                    ? `${cleanMimetype(rawMime) || rowInfo.name} · ${badgeLabel}`
+                                    : cleanMimetype(rawMime)
+                            }
+                        >
+                            <span className="ellipsis">{cleanMimetype(rawMime)}</span>
+                            {badge !== "dir" && (
+                                <span
+                                    data-open-mode-badge={badge}
+                                    className="shrink-0 rounded px-1 text-[9.5px] leading-[14px] bg-[var(--surface-color)] text-[var(--secondary-text-color)]"
+                                >
+                                    {badgeLabel}
+                                </span>
+                            )}
+                        </span>
+                    );
+                },
                 header: () => <span className="dir-table-head-type">{t("preview:directory.type")}</span>,
-                size: 97,
-                minSize: 97,
+                size: 132,
+                minSize: 108,
                 sortingFn: "alphanumeric",
             }),
             columnHelper.accessor("path", {}),
         ],
-        [fullConfig, vcsStatus, t]
+        [fullConfig, vcsStatus, t, connection]
     );
 
     const setEntryManagerProps = useSetAtom(entryManagerOverlayPropsAtom);

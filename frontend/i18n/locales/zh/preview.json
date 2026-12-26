@@ -209,5 +209,26 @@
         "title": "预览加载失败",
         "copyError": "复制错误",
         "retry": "重试"
+    },
+    "openModeBadge": {
+        "preview": "预览",
+        "text": "文本",
+        "external": "外部↗",
+        "binary": "二进制"
+    },
+    "binaryFallback": {
+        "title_word": "Word 文档（暂不支持内置预览）",
+        "title_excel": "Excel 表格（暂不支持内置预览）",
+        "title_ppt": "PowerPoint 演示文稿（暂不支持内置预览）",
+        "title_archive": "压缩包文件（暂不支持内置预览）",
+        "title_wasm": "WebAssembly 二进制文件",
+        "title_binary": "未知二进制文件（已避免乱码）",
+        "title_unsupported": "该文件类型暂不支持内置预览",
+        "descLocal": "直接用文本编辑器打开会显示乱码，建议用系统默认应用查看。",
+        "descRemote": "当前为远端连接，无法直接唤起本机默认应用；可先下载到本地查看。",
+        "openSystem": "用系统默认应用打开",
+        "revealFolder": "在文件夹中显示",
+        "remoteDisabled": "远端连接暂不支持直接唤起本机默认应用",
+        "forceText": "仍以纯文本打开（可能乱码）"
     }
 }

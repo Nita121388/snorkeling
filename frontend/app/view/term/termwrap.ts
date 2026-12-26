@@ -38,6 +38,7 @@ import {
     isClaudeCodeCommand,
     type ShellIntegrationStatus,
 } from "./osc-handlers";
+import { getHtmlOpenMode } from "@/app/view/preview/preview-text-modes-store";
 import { createTerminalLinkHandler } from "./term-link-handler";
 import { formatForcedBracketedPaste, shouldForceBracketedPaste } from "./term-paste";
 import { createWrappedTerminalLinkProvider } from "./term-wrapped-link-provider";
@@ -212,6 +213,7 @@ export class TermWrap {
             openExternal: (uri) => getApi().openExternal(uri),
             openLinkBlock: (uri) => fireAndForget(() => openTerminalLink(uri)),
             openFileRef: (ref) => fireAndForget(() => this.openTerminalFileRef(ref)),
+            getHtmlOpenMode: (filePath) => getHtmlOpenMode(filePath),
             onHoverChange: (uri, x, y) => {
                 this.hoveredLinkUri = uri;
                 this.onLinkHover?.(uri, x, y);
@@ -808,7 +810,11 @@ export class TermWrap {
                 );
                 if (info == null || info.notfound) {
                     effectiveBaseDir = null;
-                } else if (/\.(?:html?|xhtml)$/i.test(candidatePath) && (!connection || connection === "local")) {
+                } else if (
+                    /\.(?:html?|xhtml)$/i.test(candidatePath) &&
+                    (!connection || connection === "local") &&
+                    getHtmlOpenMode(info.path || candidatePath) === "system"
+                ) {
                     getApi().openNativePath(info.path || candidatePath);
                     return;
                 }

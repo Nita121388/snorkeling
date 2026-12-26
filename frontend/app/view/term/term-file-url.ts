@@ -10,6 +10,8 @@
  * 本模块保持纯函数：不引入 Electron API，路径解析可直接单测。
  */
 
+import { describeUnsupportedFile } from "@/app/view/preview/file-open-policy";
+import { isHtmlPreviewPath, type HtmlOpenMode } from "@/app/view/preview/preview-text-modes";
 import { isWindows } from "@/util/platformutil";
 
 // 链接正文与末尾字符类，取值与 @xterm/addon-web-links 内置正则一致：
@@ -111,15 +113,41 @@ export function terminalFilePath(uri: string): string | null {
     return fileUrlToNativePath(uri, { includeHost: isWindows() });
 }
 
-/** 链接 hover 提示文案。 */
-export function terminalLinkHint(uri: string, modKey: string): string {
+/** 链接 hover 提示文案（L50：直接告知用户点击后会以何种方式打开）。 */
+export function terminalLinkHint(uri: string, modKey: string, opts?: { htmlMode?: HtmlOpenMode }): string {
     if (isFileUrl(uri)) {
+        const nativePath = terminalFilePath(uri) ?? uri;
+        if (isHtmlPreviewPath(nativePath)) {
+            if (opts?.htmlMode === "source") {
+                return `${modKey}-click to open HTML source`;
+            }
+            if (opts?.htmlMode === "preview") {
+                return `${modKey}-click to preview in Snorkeling`;
+            }
+            return `${modKey}-click to open in default browser`;
+        }
+        const unsupported = describeUnsupportedFile(nativePath, "");
+        if (unsupported !== "unsupported") {
+            return `${modKey}-click to open in default app`;
+        }
         return `${modKey}-click to open in default app`;
     }
     if (/^https?:\/\//i.test(uri.trim())) {
         return `${modKey}-click to open link`;
     }
     const trimmed = uri.trim();
+    if (isHtmlPreviewPath(trimmed)) {
+        if (opts?.htmlMode === "source") {
+            return `${modKey}-click to open HTML source`;
+        }
+        if (opts?.htmlMode === "preview") {
+            return `${modKey}-click to preview in Snorkeling`;
+        }
+        return `${modKey}-click to open in default browser`;
+    }
+    if (describeUnsupportedFile(trimmed, "") !== "unsupported") {
+        return `${modKey}-click to open in default app`;
+    }
     if (trimmed !== "" && (/^(?:vscode:\/\/file\/|file\/{2,3}|file:\/|[A-Za-z]:[\\/]|\/|~\/|\\\\)/i.test(trimmed) || /[\\/]/.test(trimmed))) {
         const display = trimmed.length > 64 ? `...${trimmed.slice(-61)}` : trimmed;
         return `${modKey}-click to open ${display}`;

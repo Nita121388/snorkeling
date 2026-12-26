@@ -46,6 +46,15 @@ import { Atom, atom, Getter, PrimitiveAtom, WritableAtom } from "jotai";
 import { loadable } from "jotai/utils";
 import type * as MonacoTypes from "monaco-editor";
 import { createRef, lazy } from "react";
+import {
+    describeUnsupportedFile,
+    isMarkdownLike,
+    isStreamingType,
+    isTextFile,
+    MaxCSVSize,
+    MaxFileSize,
+    PreviewForceTextMetaKey,
+} from "./file-open-policy";
 import { isOpenableForObsidian, loadObsidianVaults, openInObsidianWithPicker } from "./obsidian";
 import { isNoiseUsagePath, resolvePathUsageKind } from "./path-usage";
 import { recordInitialPathUsage, recordPathUsage } from "./path-usage-store";
@@ -113,9 +122,6 @@ export type PinnedDirectory = {
     label: string;
     addedAt: number;
 };
-
-const MaxFileSize = 1024 * 1024 * 10; // 10MB
-const MaxCSVSize = 1024 * 1024 * 1; // 1MB
 
 const PreviewOpenTargetMetaKey = "preview:open-target";
 const PreviewDefaultOpenTargetSettingKey = "preview:defaultopentarget";
@@ -303,61 +309,6 @@ function openTargetLabel(direction: PreviewOpenTargetDirection): string {
         default:
             return "🧭 Current Block";
     }
-}
-
-const textApplicationMimetypes = [
-    "application/sql",
-    "application/x-subrip",
-    "application/x-php",
-    "application/x-pem-file",
-    "application/x-httpd-php",
-    "application/liquid",
-    "application/graphql",
-    "application/javascript",
-    "application/typescript",
-    "application/x-javascript",
-    "application/x-typescript",
-    "application/dart",
-    "application/vnd.dart",
-    "application/x-ruby",
-    "application/sql",
-    "application/wasm",
-    "application/x-latex",
-    "application/x-sh",
-    "application/x-python",
-    "application/x-awk",
-];
-
-function isTextFile(mimeType: string): boolean {
-    if (mimeType == null) {
-        return false;
-    }
-    return (
-        mimeType.startsWith("text/") ||
-        textApplicationMimetypes.includes(mimeType) ||
-        (mimeType.startsWith("application/") &&
-            (mimeType.includes("json") || mimeType.includes("yaml") || mimeType.includes("toml"))) ||
-        mimeType.includes("xml")
-    );
-}
-
-function isStreamingType(mimeType: string): boolean {
-    if (mimeType == null) {
-        return false;
-    }
-    return (
-        mimeType.startsWith("application/pdf") ||
-        mimeType.startsWith("video/") ||
-        mimeType.startsWith("audio/") ||
-        mimeType.startsWith("image/")
-    );
-}
-
-function isMarkdownLike(mimeType: string): boolean {
-    if (mimeType == null) {
-        return false;
-    }
-    return mimeType.startsWith("text/markdown") || mimeType.startsWith("text/mdx");
 }
 
 function iconForFile(mimeType: string): string {
@@ -1567,6 +1518,10 @@ export class PreviewModel implements ViewModel {
             return { specializedView: "codeedit" };
         }
         // 内部插件接管：命中插件（如 .base 查看器）则返回插件 ID，否则回落既有分发逻辑。
+        const blockMeta = getFn(this.blockAtom)?.meta ?? {};
+        if (blockMeta[PreviewForceTextMetaKey] === true) {
+            return { specializedView: "codeedit" };
+        }
         const pluginCtx = {
             fileInfo,
             mimeType: mimeType ?? "",
@@ -1585,8 +1540,11 @@ export class PreviewModel implements ViewModel {
         if (isStreamingType(mimeType)) {
             return { specializedView: "streaming" };
         }
-        // empty mimetype from extensionless files: show in code editor
+        // empty mimetype from extensionless files: show in code editor unless known binary ext
         if (mimeType === "" && fileInfo != null && !fileInfo.notfound) {
+            if (describeUnsupportedFile(fileInfo.path ?? fileName, mimeType) !== "unsupported") {
+                return { specializedView: "binary" };
+            }
             return { specializedView: "codeedit" };
         }
         if (fileInfo.size > MaxFileSize) {
@@ -1635,7 +1593,7 @@ export class PreviewModel implements ViewModel {
         if (isTextFile(mimeType) || fileInfo.size == 0) {
             return { specializedView: "codeedit" };
         }
-        return { errorStr: `Preview (${mimeType})` };
+        return { specializedView: "binary" };
     }
 
     updateOpenFileModalAndError(isOpen, errorMsg = null) {

@@ -126,6 +126,47 @@ func TestDetectMimeTypeRecognizesTextFileNames(t *testing.T) {
 	}
 }
 
+func TestDetectMimeTypeBinarySniff(t *testing.T) {
+	tmpDir := t.TempDir()
+
+	// NUL-containing binary with unknown extension must not masquerade as text ("").
+	binPath := filepath.Join(tmpDir, "model.unknownbin")
+	if err := os.WriteFile(binPath, []byte{0x7f, 'E', 'L', 'F', 0x00, 0x01, 0x02}, 0644); err != nil {
+		t.Fatalf("write bin: %v", err)
+	}
+	if got := DetectMimeType(binPath, nil, true); got != "application/octet-stream" {
+		t.Fatalf("binary sniff got %q, want application/octet-stream", got)
+	}
+
+	// Plain text with unknown extension and high-bit UTF-8 chars stays "" for text fallback.
+	txtPath := filepath.Join(tmpDir, "notes.customtxt")
+	if err := os.WriteFile(txtPath, []byte("hello world\n中文内容\nline 3\n"), 0644); err != nil {
+		t.Fatalf("write txt: %v", err)
+	}
+	if got := DetectMimeType(txtPath, nil, true); got == "application/octet-stream" {
+		t.Fatalf("plain UTF-8 text should not be flagged as application/octet-stream")
+	}
+
+	// UTF-16 LE BOM text contains NULs but must not be flagged as binary.
+	utf16Path := filepath.Join(tmpDir, "legacy.u16")
+	if err := os.WriteFile(utf16Path, []byte{0xFF, 0xFE, 'h', 0x00, 'i', 0x00}, 0644); err != nil {
+		t.Fatalf("write utf16: %v", err)
+	}
+	if got := DetectMimeType(utf16Path, nil, true); got == "application/octet-stream" {
+		t.Fatalf("UTF-16 BOM text should not be flagged as binary")
+	}
+
+	// High density of control chars (>5%) is flagged as binary.
+	ctrlPath := filepath.Join(tmpDir, "weird.ctrl")
+	ctrlData := []byte{0x01, 0x02, 0x03, 0x04, 'a', 'b', 'c', 'd', 'e', 'f'}
+	if err := os.WriteFile(ctrlPath, ctrlData, 0644); err != nil {
+		t.Fatalf("write ctrl: %v", err)
+	}
+	if got := DetectMimeType(ctrlPath, nil, true); got != "application/octet-stream" {
+		t.Fatalf("control-char file got %q, want application/octet-stream", got)
+	}
+}
+
 func TestDetectMimeTypeWithDirEntRecognizesTextFileNames(t *testing.T) {
 	tmpDir := t.TempDir()
 	fileName := filepath.Join(tmpDir, "Component.vue")

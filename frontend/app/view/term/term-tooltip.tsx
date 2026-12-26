@@ -7,6 +7,7 @@ import { PLATFORM, PlatformMacOS } from "@/util/platformutil";
 import { formatRemoteUri } from "@/util/waveutil";
 import { FloatingPortal, VirtualElement, flip, offset, shift, useFloating } from "@floating-ui/react";
 import * as React from "react";
+import { getHtmlOpenMode } from "@/app/view/preview/preview-text-modes-store";
 import { terminalLinkHint } from "./term-file-url";
 import {
     extractLocalImagePath,
@@ -197,7 +198,8 @@ export const TermLinkTooltip = React.memo(function TermLinkTooltip({
         };
     }, [termWrap, loadImagePreview]);
 
-    const hintText = hoveredUri == null ? "" : terminalLinkHint(hoveredUri, modKey);
+    const hintText =
+        hoveredUri == null ? "" : terminalLinkHint(hoveredUri, modKey, { htmlMode: getHtmlOpenMode(hoveredUri) });
     const content =
         imagePreview != null ? (
             <div data-testid="term-image-hover-preview" className="flex flex-col gap-1 p-0.5">

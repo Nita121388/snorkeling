@@ -138,18 +138,47 @@ func DetectMimeType(path string, fileInfo fs.FileInfo, extended bool) string {
 		return ""
 	}
 	defer fd.Close()
-	buf := make([]byte, 512)
-	// ignore the error (EOF / UnexpectedEOF is fine, just process how much we got back)
-	n, _ := io.ReadAtLeast(fd, buf, 512)
+	buf := make([]byte, 4096)
+	// Read up to 4KB (EOF / UnexpectedEOF is fine; inspect whatever bytes exist).
+	n, _ := io.ReadFull(fd, buf)
 	if n == 0 {
 		return ""
 	}
 	buf = buf[:n]
-	rtn := http.DetectContentType(buf)
+	sniffLen := n
+	if sniffLen > 512 {
+		sniffLen = 512
+	}
+	rtn := http.DetectContentType(buf[:sniffLen])
 	if rtn == "application/octet-stream" {
+		if isLikelyBinarySample(buf) {
+			return "application/octet-stream"
+		}
 		return ""
 	}
 	return rtn
+}
+
+// isLikelyBinarySample distinguishes real binary files (NUL bytes or >5%
+// non-whitespace control chars) from unknown-extension plain text files.
+func isLikelyBinarySample(buf []byte) bool {
+	if len(buf) == 0 {
+		return false
+	}
+	// Valid UTF-16 BOM text files naturally contain NUL bytes.
+	if len(buf) >= 2 && ((buf[0] == 0xFF && buf[1] == 0xFE) || (buf[0] == 0xFE && buf[1] == 0xFF)) {
+		return false
+	}
+	ctrlCount := 0
+	for _, b := range buf {
+		if b == 0 {
+			return true
+		}
+		if b < 0x09 || (b >= 0x0e && b <= 0x1f) {
+			ctrlCount++
+		}
+	}
+	return ctrlCount*20 > len(buf)
 }
 
 func DetectMimeTypeWithDirEnt(path string, dirEnt fs.DirEntry) string {

@@ -209,5 +209,26 @@
         "title": "Preview Failed to Load",
         "copyError": "Copy Error",
         "retry": "Retry"
+    },
+    "openModeBadge": {
+        "preview": "Preview",
+        "text": "Text",
+        "external": "External↗",
+        "binary": "Binary"
+    },
+    "binaryFallback": {
+        "title_word": "Word Document (no built-in preview)",
+        "title_excel": "Excel Spreadsheet (no built-in preview)",
+        "title_ppt": "PowerPoint Presentation (no built-in preview)",
+        "title_archive": "Archive File (no built-in preview)",
+        "title_wasm": "WebAssembly Binary",
+        "title_binary": "Binary File (garbled text avoided)",
+        "title_unsupported": "No built-in preview for this file type",
+        "descLocal": "Opening this file as text would show garbled characters. Open it with your system default app instead.",
+        "descRemote": "This file is on a remote host and cannot be launched in a local app directly.",
+        "openSystem": "Open with System Default App",
+        "revealFolder": "Reveal in Folder",
+        "remoteDisabled": "Not available for remote connections",
+        "forceText": "Open as plain text anyway (may be garbled)"
     }
 }

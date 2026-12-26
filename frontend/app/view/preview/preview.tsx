@@ -10,6 +10,7 @@ import { i18n } from "@/i18n/config";
 import { fireAndForget, isBlank, makeConnRoute } from "@/util/util";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { memo, useEffect } from "react";
+import { BinaryFallbackPreview } from "./preview-binary-fallback-view";
 import { CSVView } from "./csvview";
 import { DirectoryPreview } from "./preview-directory";
 import { CodeEditPreview } from "./preview-edit";
@@ -42,6 +43,7 @@ const SpecializedViewMap: { [view: string]: ({ model }: SpecializedViewProps) =>
     csv: CSVViewPreview,
     directory: DirectoryPreview,
     notfound: FileNotFoundPreview,
+    binary: BinaryFallbackPreview,
 };
 
 // 注册内置 .base 查看器插件（HMR 去重由注册表保证，重复加载安全）。

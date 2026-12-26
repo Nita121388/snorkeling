@@ -1,4 +1,4 @@
-> 状态：▲ 分析完成（待拍板）
+> 状态：◐ 方案已拍板（选方案 2：Agent 原生轻量 DAP 插件层，待独立排期实现）
 > 镜像源：`pkg/agentplugin/manifest.go`、`pkg/agentplugin/acp_sidecar.go`、`pkg/agentplugin/trust.go`、`pkg/blockcontroller/blockcontroller.go`、`frontend/app/view/preview/preview-edit.tsx`、`frontend/app/view/preview/preview-plugin-registry.ts`
 > 最后更新：2026-12-26
 > 对应任务：`loop/INBOX.md` L65 / `heros/task-dispatcher/work/tasks/snorkeling-debug-plugin-feasibility.md`
