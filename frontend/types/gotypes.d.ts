@@ -3028,6 +3028,59 @@ declare global {
         linetext: string;
     };
 
+    // wshrpc.FileWatchAddRequest
+    type FileWatchAddRequest = {
+        id?: string;
+        path: string;
+        heroId: string;
+        prompt?: string;
+        debounceMs?: number;
+    };
+
+    // wshrpc.FileWatchCancelRequest
+    type FileWatchCancelRequest = {
+        id: string;
+    };
+
+    // wshrpc.FileWatchCancelResult
+    type FileWatchCancelResult = {
+        id: string;
+        removed: boolean;
+    };
+
+    // wshrpc.FileWatchInfoDTO
+    type FileWatchInfoDTO = {
+        id: string;
+        path: string;
+        heroId: string;
+        prompt?: string;
+        debounceMs: number;
+        createdAt: string;
+        stats: FileWatchStatsDTO;
+    };
+
+    // wshrpc.FileWatchListRequest
+    type FileWatchListRequest = {
+        heroId?: string;
+    };
+
+    // wshrpc.FileWatchListResult
+    type FileWatchListResult = {
+        watches: FileWatchInfoDTO[];
+    };
+
+    // wshrpc.FileWatchStatsDTO
+    type FileWatchStatsDTO = {
+        firedCount: number;
+        coalescedCount: number;
+        unchangedCount: number;
+        skippedCooldown: number;
+        lastFiredAt?: string;
+        lastHash?: string;
+        lastRunId?: string;
+        lastError?: string;
+    };
+
     // wshrpc.FocusedBlockData
     type FocusedBlockData = {
         blockid: string;

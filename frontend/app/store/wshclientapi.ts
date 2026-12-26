@@ -678,6 +678,24 @@ export class RpcApiType {
         return client.wshRpcCall("filestream", data, opts);
     }
 
+    // command "filewatchadd" [call]
+    FileWatchAddCommand(client: WshClient, data: FileWatchAddRequest, opts?: RpcOpts): Promise<FileWatchInfoDTO> {
+        if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "filewatchadd", data, opts);
+        return client.wshRpcCall("filewatchadd", data, opts);
+    }
+
+    // command "filewatchcancel" [call]
+    FileWatchCancelCommand(client: WshClient, data: FileWatchCancelRequest, opts?: RpcOpts): Promise<FileWatchCancelResult> {
+        if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "filewatchcancel", data, opts);
+        return client.wshRpcCall("filewatchcancel", data, opts);
+    }
+
+    // command "filewatchlist" [call]
+    FileWatchListCommand(client: WshClient, data: FileWatchListRequest, opts?: RpcOpts): Promise<FileWatchListResult> {
+        if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "filewatchlist", data, opts);
+        return client.wshRpcCall("filewatchlist", data, opts);
+    }
+
     // command "filewrite" [call]
     FileWriteCommand(client: WshClient, data: FileData, opts?: RpcOpts): Promise<void> {
         if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "filewrite", data, opts);

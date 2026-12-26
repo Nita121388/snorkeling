@@ -194,6 +194,13 @@ var commandScopes = map[string]string{
 	"sessiondagcreate": Data,
 	"sessiondagcancel": Data,
 
+	// FileWatch (INBOX L69): adding a watch can wake a Hero headless bot
+	// (launch); listing is read-only (observe); cancel updates the persisted
+	// rule store (data).
+	"filewatchadd":    Launch,
+	"filewatchlist":   Observe,
+	"filewatchcancel": Data,
+
 	// Hero Bot headless conversation thread: read is observe, reset is data,
 	// send starts or drives an agent process so it requires launch.
 	"herochatget":   Observe,

@@ -681,6 +681,24 @@ func FileStreamCommand(w *wshutil.WshRpc, data wshrpc.CommandFileStreamData, opt
 	return resp, err
 }
 
+// command "filewatchadd", wshserver.FileWatchAddCommand
+func FileWatchAddCommand(w *wshutil.WshRpc, data wshrpc.FileWatchAddRequest, opts *wshrpc.RpcOpts) (*wshrpc.FileWatchInfoDTO, error) {
+	resp, err := sendRpcRequestCallHelper[*wshrpc.FileWatchInfoDTO](w, "filewatchadd", data, opts)
+	return resp, err
+}
+
+// command "filewatchcancel", wshserver.FileWatchCancelCommand
+func FileWatchCancelCommand(w *wshutil.WshRpc, data wshrpc.FileWatchCancelRequest, opts *wshrpc.RpcOpts) (*wshrpc.FileWatchCancelResult, error) {
+	resp, err := sendRpcRequestCallHelper[*wshrpc.FileWatchCancelResult](w, "filewatchcancel", data, opts)
+	return resp, err
+}
+
+// command "filewatchlist", wshserver.FileWatchListCommand
+func FileWatchListCommand(w *wshutil.WshRpc, data wshrpc.FileWatchListRequest, opts *wshrpc.RpcOpts) (*wshrpc.FileWatchListResult, error) {
+	resp, err := sendRpcRequestCallHelper[*wshrpc.FileWatchListResult](w, "filewatchlist", data, opts)
+	return resp, err
+}
+
 // command "filewrite", wshserver.FileWriteCommand
 func FileWriteCommand(w *wshutil.WshRpc, data wshrpc.FileData, opts *wshrpc.RpcOpts) error {
 	_, err := sendRpcRequestCallHelper[any](w, "filewrite", data, opts)

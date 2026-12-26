@@ -228,6 +228,11 @@ type WshRpcInterface interface {
 	SessionDAGCreateCommand(ctx context.Context, data SessionDAGCreateRequest) (*SessionDAGRuleDTO, error)
 	SessionDAGListCommand(ctx context.Context, data SessionDAGListRequest) (*SessionDAGListResult, error)
 	SessionDAGCancelCommand(ctx context.Context, data SessionDAGCancelRequest) (*SessionDAGRuleDTO, error)
+	// FileWatch (INBOX L69): external file-watch -> Hero wake rules with
+	// trailing debounce, SHA-256 anti-loop guard, and TriggerDispatcher.
+	FileWatchAddCommand(ctx context.Context, data FileWatchAddRequest) (*FileWatchInfoDTO, error)
+	FileWatchListCommand(ctx context.Context, data FileWatchListRequest) (*FileWatchListResult, error)
+	FileWatchCancelCommand(ctx context.Context, data FileWatchCancelRequest) (*FileWatchCancelResult, error)
 	// Hero Bot headless conversation thread (Phase 2 dual-mode: Bot + TUI).
 	HeroChatGetCommand(ctx context.Context, data HeroChatGetRequest) (*HeroChatState, error)
 	HeroChatSendCommand(ctx context.Context, data HeroChatSendRequest) (*HeroChatState, error)
@@ -3671,4 +3676,54 @@ type HeroChatState struct {
 	Turns         []HeroChatTurn    `json:"turns,omitempty"`
 	StreamingText string            `json:"streamingText,omitempty"`
 	UpdatedAt     int64             `json:"updatedAt,omitempty"`
+}
+
+// ---------------------------------------------------------------------------
+// FileWatch (INBOX L69): external file-watch -> Hero wake rules.
+// ---------------------------------------------------------------------------
+
+type FileWatchAddRequest struct {
+	Id         string `json:"id,omitempty"`
+	Path       string `json:"path"`
+	HeroId     string `json:"heroId"`
+	Prompt     string `json:"prompt,omitempty"`
+	DebounceMs int    `json:"debounceMs,omitempty"`
+}
+
+type FileWatchStatsDTO struct {
+	FiredCount      int    `json:"firedCount"`
+	CoalescedCount  int    `json:"coalescedCount"`
+	UnchangedCount  int    `json:"unchangedCount"`
+	SkippedCooldown int    `json:"skippedCooldown"`
+	LastFiredAt     string `json:"lastFiredAt,omitempty"`
+	LastHash        string `json:"lastHash,omitempty"`
+	LastRunId       string `json:"lastRunId,omitempty"`
+	LastError       string `json:"lastError,omitempty"`
+}
+
+type FileWatchInfoDTO struct {
+	Id         string            `json:"id"`
+	Path       string            `json:"path"`
+	HeroId     string            `json:"heroId"`
+	Prompt     string            `json:"prompt,omitempty"`
+	DebounceMs int               `json:"debounceMs"`
+	CreatedAt  string            `json:"createdAt"`
+	Stats      FileWatchStatsDTO `json:"stats"`
+}
+
+type FileWatchListRequest struct {
+	HeroId string `json:"heroId,omitempty"`
+}
+
+type FileWatchListResult struct {
+	Watches []FileWatchInfoDTO `json:"watches"`
+}
+
+type FileWatchCancelRequest struct {
+	Id string `json:"id"`
+}
+
+type FileWatchCancelResult struct {
+	Id      string `json:"id"`
+	Removed bool   `json:"removed"`
 }
