@@ -388,7 +388,10 @@ function classifyErrorReason(raw, httpStatus) {
 }
 
 function nextSeq() {
-  reportSeq += 1;
+  // Advance with wall-clock microseconds so a later-starting child/subagent
+  // exiting in the same block (sending release with a newer timestamp seq)
+  // cannot permanently poison the parent pi process's future status reports.
+  reportSeq = Math.max(reportSeq + 1, Date.now() * 1000);
   return reportSeq;
 }
 

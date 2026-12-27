@@ -23,7 +23,7 @@ const (
 	HookTargetAntigravity = "antigravity"
 
 	HookInstallBaseName = "snorkeling-agent-status"
-	HookInstallVersion  = 25
+	HookInstallVersion  = 26
 
 	CodexHomeEnvVar           = "CODEX_HOME"
 	ClaudeConfigEnvVar        = "CLAUDE_CONFIG_DIR"
