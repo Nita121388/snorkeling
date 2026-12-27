@@ -4,6 +4,7 @@
 package aisessions
 
 import (
+	"os"
 	"sort"
 	"strings"
 
@@ -52,6 +53,27 @@ func defaultSessionProviderColumns() wconfig.AgentSessionProviderColumnsType {
 	}
 }
 
+const (
+	defaultAntigravityAppDB = "~/.gemini/antigravity/conversation_summaries.db"
+	defaultAntigravityCLIDB = "~/.gemini/antigravity-cli/conversation_summaries.db"
+)
+
+// resolveDefaultAntigravityDB prefers the main Antigravity desktop summary DB
+// (~/.gemini/antigravity/conversation_summaries.db), which is a live superset
+// of the CLI store, and falls back to ~/.gemini/antigravity-cli/ when only the
+// CLI store exists on disk.
+func resolveDefaultAntigravityDB() string {
+	appDB := ExpandOriginPath(defaultAntigravityAppDB)
+	if _, err := os.Stat(appDB); err == nil {
+		return defaultAntigravityAppDB
+	}
+	cliDB := ExpandOriginPath(defaultAntigravityCLIDB)
+	if _, err := os.Stat(cliDB); err == nil {
+		return defaultAntigravityCLIDB
+	}
+	return defaultAntigravityAppDB
+}
+
 // builtinSessionProviderConfigs returns the compile-time default entries of
 // the "agent:sessionproviders" config section. Keep this list tiny: new agents
 // that need message-body parsing stay compile-time providers; declarative
@@ -61,7 +83,7 @@ func builtinSessionProviderConfigs() map[string]wconfig.AgentSessionProviderConf
 		SourceAntigravity: {
 			Label:   "Antigravity",
 			Type:    SessionProviderTypeSQLite,
-			DB:      "~/.gemini/antigravity-cli/conversation_summaries.db",
+			DB:      resolveDefaultAntigravityDB(),
 			Table:   "conversation_summaries",
 			Columns: defaultSessionProviderColumns(),
 		},

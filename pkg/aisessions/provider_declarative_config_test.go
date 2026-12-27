@@ -4,6 +4,7 @@
 package aisessions
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -38,7 +39,7 @@ func TestMergeSessionProviderConfigsBuiltinDefault(t *testing.T) {
 	if cfg.Table != "conversation_summaries" {
 		t.Errorf("table = %q", cfg.Table)
 	}
-	wantDB := filepath.Join(home, ".gemini", "antigravity-cli", "conversation_summaries.db")
+	wantDB := filepath.Join(home, ".gemini", "antigravity", "conversation_summaries.db")
 	if cfg.DB != wantDB {
 		t.Errorf("db = %q, want %q (~ must be expanded to an absolute path)", cfg.DB, wantDB)
 	}
@@ -54,6 +55,41 @@ func TestMergeSessionProviderConfigsBuiltinDefault(t *testing.T) {
 	}
 	if cfg.ListLimit != declarativeDefaultListLimit {
 		t.Errorf("listLimit = %d, want the default %d", cfg.ListLimit, declarativeDefaultListLimit)
+	}
+}
+
+func TestResolveDefaultAntigravityDB(t *testing.T) {
+	home := isolateHome(t)
+	appDir := filepath.Join(home, ".gemini", "antigravity")
+	cliDir := filepath.Join(home, ".gemini", "antigravity-cli")
+	appDB := filepath.Join(appDir, "conversation_summaries.db")
+	cliDB := filepath.Join(cliDir, "conversation_summaries.db")
+
+	// Neither exists -> canonical desktop path.
+	if got := mergeSessionProviderConfigs(wconfig.SettingsType{})[SourceAntigravity].DB; got != appDB {
+		t.Fatalf("neither exists: got %q, want %q", got, appDB)
+	}
+
+	// Only CLI DB exists -> falls back cleanly to antigravity-cli.
+	if err := os.MkdirAll(cliDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(cliDB, []byte("cli"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := mergeSessionProviderConfigs(wconfig.SettingsType{})[SourceAntigravity].DB; got != cliDB {
+		t.Fatalf("cli only: got %q, want %q", got, cliDB)
+	}
+
+	// Both exist -> prefers desktop antigravity DB (live superset).
+	if err := os.MkdirAll(appDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(appDB, []byte("app"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := mergeSessionProviderConfigs(wconfig.SettingsType{})[SourceAntigravity].DB; got != appDB {
+		t.Fatalf("both exist: got %q, want %q", got, appDB)
 	}
 }
 
