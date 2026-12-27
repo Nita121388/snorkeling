@@ -235,7 +235,7 @@ export function HubDeck({
                                                 zIndex: 20 - depth,
                                             }}
                                             className={clsx(
-                                                "absolute inset-0 flex flex-col justify-between rounded-xl border bg-panel p-4 shadow-xl select-none",
+                                                "absolute inset-0 flex flex-col justify-between rounded-xl border bg-block-solid p-4 shadow-xl select-none",
                                                 isTop ? "cursor-grab active:cursor-grabbing border-border" : "pointer-events-none border-border/50 opacity-80",
                                                 card.risk === "high" && isTop && "border-error/60"
                                             )}
@@ -355,7 +355,7 @@ export function HubDeck({
                         </div>
 
                         {previewDiff != null && (
-                            <div className="mt-3 w-full max-w-[440px] rounded border border-border bg-surface p-2 font-mono text-[10px]">
+                            <div className="mt-3 w-full max-w-[440px] rounded border border-border bg-block-solid p-2 font-mono text-[10px]">
                                 <div className="mb-1 text-secondary">{previewDiff.file}</div>
                                 <div className="text-error">- {previewDiff.before}</div>
                                 <div className="text-success">+ {previewDiff.after}</div>
