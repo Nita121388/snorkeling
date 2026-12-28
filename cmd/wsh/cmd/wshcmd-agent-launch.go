@@ -305,7 +305,10 @@ func agentSendRun(cmd *cobra.Command, args []string) (rtnErr error) {
 		waitReply = &requested
 	}
 	res, err := wshclient.AgentSendCommand(RpcClient, wshrpc.AgentSendRequest{
-		BlockId:       agentSendBlock,
+		// --block defaults to "this": resolve it client-side from
+		// WAVETERM_BLOCKID (agent-rpc-sock connections carry no block
+		// identity in their RPC context, so the server cannot resolve it).
+		BlockId:       sessionBlockArg(agentSendBlock),
 		Text64:        base64.StdEncoding.EncodeToString([]byte(text)),
 		Submit:        &submit,
 		Wait:          &wait,

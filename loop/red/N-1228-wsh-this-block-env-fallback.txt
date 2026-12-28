@@ -1,0 +1,10 @@
+# 红证：N-1228-wsh-this-block-env-fallback — wsh 显式 'this' 块参数客户端解析（改动前 HEAD d5bda573d）
+# 命令：go test -count=1 -run TestSessionBlockArg ./cmd/wsh/cmd/
+# 期望：旧实现上 2 红（sessionBlockArg("this") 原样返回 "this"，不做 env 兜底——即 INBOX #14 块内运行 --notify this 仍 E_NOT_FOUND 的本体）
+
+--- FAIL: TestSessionBlockArgResolvesExplicitThis (0.00s)
+    wshcmd-session-blockarg_test.go:27: explicit this resolves from env: sessionBlockArg("this") = "this", want "blk123"
+    wshcmd-session-blockarg_test.go:27: explicit this with spaces resolves from env: sessionBlockArg("  this  ") = "this", want "blk123"
+FAIL
+FAIL	github.com/wavetermdev/waveterm/cmd/wsh/cmd	0.232s
+FAIL

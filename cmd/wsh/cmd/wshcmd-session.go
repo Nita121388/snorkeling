@@ -416,8 +416,21 @@ func sessionRpcOpts() *wshrpc.RpcOpts {
 }
 
 func sessionBlockArg(flagValue string) string {
-	if strings.TrimSpace(flagValue) != "" {
-		return strings.TrimSpace(flagValue)
+	v := strings.TrimSpace(flagValue)
+	// An explicit "this" resolves client-side first: wsh usually connects
+	// through the agent-rpc-sock discovery token (N66-1219), whose RPC
+	// context carries no block identity, so the server-side 'this' lookup
+	// would fail even inside a block. WAVETERM_BLOCKID is exported into
+	// every block shell, so use it as the local fallback; without it the
+	// literal "this" still reaches the server-side resolution path
+	// (real block-scoped connections).
+	if v == "this" {
+		if env := strings.TrimSpace(os.Getenv("WAVETERM_BLOCKID")); env != "" {
+			return env
+		}
+	}
+	if v != "" {
+		return v
 	}
 	return strings.TrimSpace(os.Getenv("WAVETERM_BLOCKID"))
 }
