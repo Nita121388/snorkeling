@@ -93,6 +93,13 @@ type Manager struct {
 	onStateChange func(RunSnapshot)
 	onProgress    func(RunSnapshot)
 	envProvider   func(StartRequest) ([]string, func())
+
+	// Background close-convergence sweeper (lazily started on the first
+	// Start, same shape as chat.Manager's lazy sweepLoop). sweepDone is
+	// closed by Stop; sweepStopOnce makes Stop idempotent.
+	sweepStarted  bool
+	sweepDone     chan struct{}
+	sweepStopOnce sync.Once
 }
 
 var (
@@ -137,6 +144,9 @@ func NewManager(cfg ManagerConfig) *Manager {
 	}
 	if cfg.AbortGrace <= 0 {
 		cfg.AbortGrace = DefaultAbortGrace
+	}
+	if cfg.SweepInterval <= 0 {
+		cfg.SweepInterval = DefaultSweepInterval
 	}
 	return &Manager{
 		cfg:           cfg,
@@ -254,10 +264,12 @@ func (m *Manager) Start(ctx context.Context, req StartRequest) (RunSnapshot, err
 	// Concurrency gate: executing runs (queued/sending/streaming) are bounded by
 	// MaxConcurrent; all non-closed runs (warm idle sessions included) are
 	// bounded by MaxResident. When the resident cap is hit, evict the oldest
-	// idle run to make room; if every resident is executing (or no idle run can
-	// be evicted), reject with ErrConcurrencyLimit.
+	// evictable run (idle, aborted or error — none of them has a turn in
+	// flight) to make room; if every resident is executing, reject with
+	// ErrConcurrencyLimit.
 	for {
 		m.mu.Lock()
+		m.ensureSweepLoopLocked()
 		executing, resident := 0, 0
 		for _, r := range m.runs {
 			if r.State != StateClosed {
@@ -276,15 +288,18 @@ func (m *Manager) Start(ctx context.Context, req StartRequest) (RunSnapshot, err
 			m.mu.Unlock()
 			break
 		}
-		oldestIdleID, ok := m.oldestIdleRunIDLocked()
+		oldestEvictableID, ok := m.oldestEvictableRunIDLocked()
 		if !ok {
 			summary := m.executingSummaryLocked()
 			m.mu.Unlock()
+			// Wording kept stable ("no idle run can be evicted"): this branch is
+			// only reachable when every resident run is executing, so there
+			// indeed is no idle run to evict.
 			return RunSnapshot{}, fmt.Errorf("%w: max resident headless runs (%d) reached and no idle run can be evicted, active: %s", ErrConcurrencyLimit, m.cfg.MaxResident, summary)
 		}
 		m.mu.Unlock()
-		if _, err := m.Close(oldestIdleID); err != nil {
-			return RunSnapshot{}, fmt.Errorf("evicting idle run %s at resident cap (%d): %w", oldestIdleID, m.cfg.MaxResident, err)
+		if _, err := m.Close(oldestEvictableID); err != nil {
+			return RunSnapshot{}, fmt.Errorf("evicting idle/dead run %s at resident cap (%d): %w", oldestEvictableID, m.cfg.MaxResident, err)
 		}
 	}
 
@@ -1169,15 +1184,24 @@ func (m *Manager) executingSummaryLocked() string {
 	return strings.Join(parts, ", ")
 }
 
-// oldestIdleRunIDLocked returns the id of the idle run with the oldest
-// UpdatedAt (creation order breaks ties), reporting whether one exists.
-// Callers must hold m.mu.
-func (m *Manager) oldestIdleRunIDLocked() (string, bool) {
+// isEvictableRunState reports whether a run may be evicted at the resident
+// cap: idle (warm session), aborted and error (dead sessions, no turn in
+// flight). Executing runs are never evicted; closed runs occupy no resident
+// slot. Eviction goes through Close, and aborted/error -> closed is a legal
+// state machine edge (types.go).
+func isEvictableRunState(s RunState) bool {
+	return s == StateIdle || s == StateAborted || s == StateError
+}
+
+// oldestEvictableRunIDLocked returns the id of the evictable run (idle,
+// aborted or error) with the oldest UpdatedAt (creation order breaks ties),
+// reporting whether one exists. Callers must hold m.mu.
+func (m *Manager) oldestEvictableRunIDLocked() (string, bool) {
 	var oldestID string
 	var oldestUpdated int64
 	for _, runId := range m.order {
 		r := m.runs[runId]
-		if r == nil || r.State != StateIdle {
+		if r == nil || !isEvictableRunState(r.State) {
 			continue
 		}
 		if oldestID == "" || r.UpdatedAt < oldestUpdated {
@@ -1186,6 +1210,68 @@ func (m *Manager) oldestIdleRunIDLocked() (string, bool) {
 		}
 	}
 	return oldestID, oldestID != ""
+}
+
+// ensureSweepLoopLocked lazily starts the close-convergence sweeper exactly
+// once (same lazy-start contract as chat.Manager's sweepLoop). Callers must
+// hold m.mu.
+func (m *Manager) ensureSweepLoopLocked() {
+	if m.sweepStarted {
+		return
+	}
+	m.sweepStarted = true
+	done := make(chan struct{})
+	m.sweepDone = done
+	interval := m.cfg.SweepInterval
+	go func() {
+		ticker := time.NewTicker(interval)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-done:
+				return
+			case <-ticker.C:
+				m.sweepOnce()
+			}
+		}
+	}()
+}
+
+// Stop terminates the manager's background convergence sweeper (server
+// shutdown / test cleanup). Safe to call multiple times and on a manager that
+// never started a run; the manager stays usable for reads and Close.
+func (m *Manager) Stop() {
+	m.mu.Lock()
+	done := m.sweepDone
+	m.mu.Unlock()
+	if done == nil {
+		return
+	}
+	m.sweepStopOnce.Do(func() { close(done) })
+}
+
+// sweepOnce converges runs whose underlying chat session was closed out from
+// under them — the chat.Manager idle sweeper reclaims idle subprocesses (10m)
+// and emits no event, so without this sweep the run would keep holding its
+// session reference and resident slot forever. Each such run goes through the
+// Close path (timer/unsub/logWriter/session close + state transition); the
+// session is already closed, so the chat registry cleanup is a no-op.
+func (m *Manager) sweepOnce() {
+	m.mu.Lock()
+	var toClose []string
+	for _, runId := range m.order {
+		r := m.runs[runId]
+		if r == nil || r.State == StateClosed {
+			continue
+		}
+		if r.session != nil && r.session.State() == chat.StateClosed {
+			toClose = append(toClose, runId)
+		}
+	}
+	m.mu.Unlock()
+	for _, runId := range toClose {
+		_, _ = m.Close(runId)
+	}
 }
 
 // agentActiveLocked reports whether the run's underlying agent session is

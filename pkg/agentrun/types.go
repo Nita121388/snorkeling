@@ -82,7 +82,7 @@ const (
 	DefaultMaxConcurrentRuns = 10
 	// DefaultMaxResidentRuns bounds how many non-closed headless runs (warm
 	// idle sessions included) may be resident at once. When the cap is hit, the
-	// oldest idle run is evicted to make room.
+	// oldest evictable run (idle, aborted or error) is evicted to make room.
 	DefaultMaxResidentRuns = 16
 	// DefaultTurnTimeout bounds a single turn; expiry aborts the turn and
 	// records an E_TIMEOUT error.
@@ -93,6 +93,11 @@ const (
 	// DefaultAbortGrace is how long a run gets after Abort before the
 	// session is force-closed to prevent process leaks.
 	DefaultAbortGrace = 5 * time.Second
+	// DefaultSweepInterval is how often the manager sweeps runs whose
+	// underlying chat session was closed out from under them (chat.Manager's
+	// idle sweeper closes idle subprocesses without emitting an event) and
+	// converges them to StateClosed.
+	DefaultSweepInterval = 30 * time.Second
 	// MaxAssistantTextBytes bounds the per-turn LastAssistantText the
 	// snapshot keeps (the tail is preserved when exceeded).
 	MaxAssistantTextBytes = 64 * 1024
@@ -204,13 +209,17 @@ type ManagerConfig struct {
 	MaxConcurrent int
 	// MaxResident bounds how many non-closed runs may be resident at once
 	// (default max(DefaultMaxResidentRuns, MaxConcurrent)). At the cap, the
-	// oldest idle run is evicted to make room for a new run.
+	// oldest evictable run (idle, aborted or error) is evicted to make room
+	// for a new run.
 	MaxResident int
 	// DefaultTimeout bounds a turn when the request doesn't override.
 	DefaultTimeout time.Duration
 	// AbortGrace bounds how long an aborted run may keep its session before
 	// a forced close.
 	AbortGrace time.Duration
+	// SweepInterval bounds how often runs whose underlying chat session was
+	// closed are converged to StateClosed (default DefaultSweepInterval).
+	SweepInterval time.Duration
 	// NowFn is the clock (deterministic tests).
 	NowFn func() time.Time
 	// EnvProvider optionally mints per-run subprocess environment variables
