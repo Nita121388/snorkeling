@@ -795,3 +795,4 @@
 | 2026-12-16 23:20 | overview-refresh | ✅ 12/12 | launch+reset | `20261216T23183-overview-refresh` | 33198213a |
 | 2026-12-16 23:23 | overview-refresh | ✅ 12/12 | launch+reset | `20261216T23214-overview-refresh` | 33198213a |
 | 2026-12-17 16:45 | tab-cold-switch（cold-tab-switch-perf Pack 3 轻壳先上屏） | ⏭ deferred（用户明示本机性能差不起真机 Electron，沿 2026-12-11 纪律；判据已写进 `scripts/verify/tab-cold-switch/verify.mjs`，仅 `--dry` 校验依赖/档位 exit 0，未启动 GUI） | dry-run | 脚本 `scripts/verify/tab-cold-switch/verify.mjs`（独立 profile `verify-tab-cold-switch` + 端口 9289/51816） | 未提交 |
+| 2026-12-28 22:24 | N-1228-reds-closeout（1228 既有红三连收口） | ✅ 离线四闸全绿：vitest 488 files 5191 passed 0 failed（红证基线 1 failed + .cache 幻影套件）/ eslint 产品口径 0 error（基线 2 error）/ tsc 62=62 / i18n exit 0 | vitest + eslint + tsc + i18n | `loop/red/N-1228-reds-closeout.txt` | d1227ed27 |
