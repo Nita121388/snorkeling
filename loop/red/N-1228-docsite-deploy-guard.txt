@@ -1,0 +1,5 @@
+# 红证：N-1228-docsite-deploy-guard — Docsite CI 红收口（改动前 HEAD 7acbb8e77）
+# 命令：gh run list -R Nita121388/snorkeling --workflow=deploy-docsite.yml --limit 100 --json conclusion → 97 failure / 1 cancelled / 2 进行中，0 success
+# 命令：gh run view 52314878944 --log-failed → Deploy to GitHub Pages failure：Creating Pages deployment failed / HttpError: Not Found (status 404)；Build Docsite job = success
+# 命令：gh api repos/Nita121388/snorkeling/pages → 404（Pages 从未启用）
+# 期望：deploy job 在仓库变量 DEPLOY_DOCSITE 未设置时 skipped → workflow conclusion=success；设置 DEPLOY_DOCSITE=true 后在自己启用了 Pages 的仓库才执行部署
