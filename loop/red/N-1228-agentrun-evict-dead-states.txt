@@ -1,0 +1,9 @@
+# 红证：N-1228-agentrun-evict-dead-states — agentrun 死态占满 resident 上限后 Start 永久失败（改动前 HEAD f525b5808，INBOX 2026-12-28 #19 ②）
+# 命令：go test -count=1 -run TestAgentRunEvictsDeadStatesAtResidentCap ./pkg/agentrun/
+# 期望：红——E_CONCURRENCY_LIMIT: max resident headless runs (2) reached and no idle run can be evicted（oldestIdleRunIDLocked 只认 StateIdle，aborted/error 不可淘汰）
+
+--- FAIL: TestAgentRunEvictsDeadStatesAtResidentCap (0.00s)
+    manager_evict_test.go:47: Start at resident cap holding only aborted runs must evict the oldest aborted run, got: E_CONCURRENCY_LIMIT: max resident headless runs (2) reached and no idle run can be evicted, active: none
+FAIL
+FAIL	github.com/wavetermdev/waveterm/pkg/agentrun	0.156s
+FAIL
