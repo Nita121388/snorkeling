@@ -21,6 +21,7 @@
 | 12 | 01:00 | agentsend 提交确认轮询改尾部范围读（2MB 整读→Stat+ReadAt 4KB，IO 放大收口） | feec69d43 | ✅ |
 | 13 | 01:15 | **Docsite 发布链路打通**：启用 GitHub Pages + 设 DEPLOY_DOCSITE=true → 首次部署成功，README 死链复活 | 83421ca92 | ✅ |
 | 14 | 01:35 | `wsh agent wait --block` 方案设计文档（INBOX #15② 残留，推荐方案 A term 尾增量+事件驱动） | 16b38280b | ⏸ 审方案 |
+| 15 | 01:50 | agentstatus canonical 跨源回填 SessionId（INBOX #17 emoji 消失静态根因链） | 8d22a79eb | ⏸ G7 真机 |
 
 ## 终验（01:25 全量实测）
 
