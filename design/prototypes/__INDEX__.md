@@ -25,6 +25,7 @@
 - `aisessions/list-grouping-modes/` — 同步状态：▲ 设计活跃（待确认是否仍作为现行参考）
 - `aisessions/pi-skill-messages-guide/` — 同步状态：▲ 设计活跃（未实现）
 - `aisessions/session-detail-block-header/` — 同步状态：▲ 设计活跃（未实现）
+- `aisessions/session-detail-density-v1/` — 同步状态：▲ 设计活跃（2026-12-29，未实现）｜会话详情界面优化三轴原型：① 密度与分组（分桶头瘦身/工具组内联/用户 meta 浮层化）② Composer 与 chat-redesign v2 衔接（内容列限宽 768 vs 880 + gitbar 折叠）③ 长会话滚动观感（跳最新 pill 带计数/all 模式位置条/新消息锚点 flash）；单 Header 融合不重做、链回 session-detail-block-header｜镜像源：session-detail.tsx, session-message.tsx, chat-composer.tsx, tool-group.tsx, annotation-pager.tsx, git-status-bar.tsx, scroll-to-bottom-button.tsx, annotation-rail.scss
 - `aisessions/session-detail-card-redesign/` — 同步状态：● 已落地（2026-12-03，A 方案进入 `session-detail-info-card.tsx` + `property-list.scss`；B/C 作对照保留）｜aisession detail 悬浮 info card 直接复用 `.info-card.agent-card` 骨架（同 CSS / 同类名 / 同 `SessionNoteSection variant="hover"`），只多 Connection / Path 两行、少状态 chip；含字段映射表、基线复刻、A/B/C、远程 / 新对话 / 加载态边界对照｜镜像源：session-detail-info-card.tsx, info-card.scss, session-note-section.tsx, property-list.scss, agent-hover-card.tsx
 
 ## hero

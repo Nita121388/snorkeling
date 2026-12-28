@@ -1,0 +1,1052 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Snorkeling · 会话详情界面优化 · 密度 v1</title>
+<style>
+/* ============ Tokens（对齐 frontend/app/theme.scss，与 session-detail-block-header 同款）============ */
+*{box-sizing:border-box;letter-spacing:0}
+:root,[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#222222; --panel:#1f211f; --overlay:#212121;
+  --surface:rgba(255,255,255,.06); --surface-strong:rgba(255,255,255,.08); --surface-soft:rgba(255,255,255,.04);
+  --border:rgba(255,255,255,.16); --border-soft:rgba(241,246,243,.12);
+  --text:#f7f7f7; --text-2:#c3c8c2; --muted:#8a8f89;
+  --accent:#58c142; --accent-hover:#76df60; --on-accent:#000;
+  --accent-soft:rgba(88,193,66,.13); --accent-soft-border:rgba(88,193,66,.3);
+  --focus:#58c142; --hover:rgba(255,255,255,.09);
+  --error:#e54d2e; --warning:#e0b956; --info:#3b82f6; --success:#4e9a06;
+  --shadow:rgba(0,0,0,.5); --backdrop:rgba(21,23,21,.72);
+  --modalbg:#2a2c28;
+  --src-claude:#cc685c; --src-codex:#74a7cb; --src-pi:#96a096;
+  --code-bg:rgba(255,255,255,.045);
+  --block-solid:#252723;
+}
+[data-theme="light"]{
+  color-scheme:light;
+  --bg:#ebe5d9; --panel:#f3efe4; --overlay:#f3efe4;
+  --surface:#f0ede6; --surface-strong:#f4f0e7; --surface-soft:#f7f7f4;
+  --border:#ded8ca; --border-soft:#d6cfbe;
+  --text:#4c3924; --text-2:#675033; --muted:#8a8078;
+  --accent:#7c49a1; --accent-hover:#955ab8; --on-accent:#fff;
+  --accent-soft:rgba(167,111,202,.13); --accent-soft-border:rgba(167,111,202,.35);
+  --focus:#a76fca; --hover:rgba(167,111,202,.10);
+  --error:#d32f2f; --warning:#e65100; --info:#2563eb; --success:#2e7d32;
+  --shadow:rgba(69,48,30,.18); --backdrop:rgba(69,48,30,.28);
+  --modalbg:#faf7ef;
+  --src-claude:#b0552f; --src-codex:#1d4ed8; --src-pi:#6b7280;
+  --code-bg:#efeae0;
+  --block-solid:#f3efe4;
+}
+
+html,body{margin:0;min-height:100%}
+body{background:var(--bg);color:var(--text);font:14px/1.5 Inter,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:none;padding:0}
+button:focus-visible,input:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:6px}
+.mono{font-family:"Hack",ui-monospace,monospace}
+
+/* ============ 页面外壳 ============ */
+.page{max-width:1120px;margin:0 auto;padding:32px 24px 90px}
+.page-head{display:flex;align-items:flex-start;gap:20px;margin-bottom:6px}
+.page-head h1{margin:0 0 6px;font-size:20px;font-weight:700;letter-spacing:-.01em}
+.lead{margin:0;font-size:13px;line-height:1.65;color:var(--text-2);max-width:720px}
+.lead code{font-family:"Hack",ui-monospace,monospace;font-size:12px;background:var(--code-bg);border-radius:5px;padding:1px 5px}
+.lead a{color:var(--accent)}
+.theme-btn{margin-left:auto;flex-shrink:0;display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 11px;border:1px solid var(--border);border-radius:8px;font-size:12px;color:var(--text-2);background:var(--surface-soft)}
+.theme-btn:hover{background:var(--hover);color:var(--text)}
+.legend{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 26px}
+.lg{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:999px;border:1px solid var(--border-soft);font-size:11px;color:var(--muted)}
+.lg i{width:7px;height:7px;border-radius:50%}
+.lg.base i{background:var(--muted)}.lg.opt i{background:var(--info)}
+
+/* ============ 轴区块骨架 ============ */
+.sec{margin:0 0 46px}
+.v-head{display:flex;align-items:center;gap:10px;margin:0 0 8px;flex-wrap:wrap}
+.v-head h2{margin:0;font-size:15px;font-weight:650}
+.v-meta{margin-left:auto;font-size:11.5px;color:var(--muted);font-family:"Hack",ui-monospace,monospace}
+.v-desc{margin:0 0 14px;font-size:12.5px;line-height:1.62;color:var(--text-2);max-width:760px}
+.v-desc b{color:var(--text)}
+.callout{display:flex;gap:10px;align-items:flex-start;margin:12px 0 0;padding:10px 12px;border:1px solid var(--border-soft);border-radius:10px;font-size:12px;line-height:1.6;color:var(--text-2);background:var(--surface-soft)}
+.callout.info{border-color:var(--accent-soft-border)}
+.callout .ic{flex-shrink:0;margin-top:1px;width:14px;height:14px}
+.callout code{font-family:"Hack",ui-monospace,monospace;font-size:11.5px;background:var(--code-bg);border-radius:4px;padding:0 4px}
+
+/* 可拍板小项 */
+.item{border:1px solid var(--border-soft);border-radius:12px;padding:14px 16px 16px;margin:14px 0;background:var(--surface-soft)}
+.item-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px}
+.item-no{display:inline-flex;align-items:center;justify-content:center;height:21px;min-width:21px;padding:0 6px;border-radius:6px;font-family:"Hack",ui-monospace,monospace;font-size:11px;font-weight:700;background:var(--surface-strong);color:var(--text-2)}
+.item-head h3{margin:0;font-size:13px;font-weight:650}
+.tag{display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:999px;font-size:10.5px;font-weight:600}
+.tag.rec{background:var(--accent-soft);color:var(--accent);border:1px solid var(--accent-soft-border)}
+.tag.opt{background:rgba(59,130,246,.13);color:var(--info);border:1px solid rgba(59,130,246,.35)}
+.tag.q{background:rgba(224,185,86,.14);color:var(--warning);border:1px solid rgba(224,185,86,.35)}
+.item-problem{margin:6px 0 12px;font-size:12px;line-height:1.6;color:var(--text-2)}
+.item-problem b{color:var(--text)}
+.item-problem code{font-family:"Hack",ui-monospace,monospace;font-size:11px;background:var(--code-bg);border-radius:4px;padding:0 4px}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media (max-width:900px){.duo{grid-template-columns:1fr}}
+.duo-label{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted);margin-bottom:6px}
+.duo-label .pill{display:inline-flex;align-items:center;height:18px;padding:0 8px;border-radius:999px;border:1px solid var(--border-soft);font-size:10.5px}
+.duo-label .pill.now{color:var(--muted)}
+.duo-label .pill.after{color:var(--info);border-color:rgba(59,130,246,.4)}
+.ic{width:16px;height:16px;stroke:currentColor;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round;display:block}
+.ic.s9{width:9px;height:9px}.ic.s10{width:10px;height:10px}.ic.s11{width:11px;height:11px}.ic.s12{width:12px;height:12px}.ic.s14{width:14px;height:14px}
+
+/* ============ 假会话详情面板（镜像 session-detail.tsx） ============ */
+.pane{border:1px solid var(--border);border-radius:8px;background:var(--bg);overflow:hidden;box-shadow:0 10px 30px var(--shadow);max-width:100%}
+.pane.w880{width:880px;margin:0 auto}
+.pane.w1040{width:1040px;margin:0 auto}
+
+/* --- 面板头：session-detail.tsx:2751 flex h-[46px] ... border-b px-3 --- */
+.pane-head{display:flex;align-items:center;gap:8px;height:46px;padding:0 12px;border-bottom:1px solid var(--border);background:var(--panel)}
+.pane-btn{display:flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:6px;color:var(--text-2);flex-shrink:0}
+.pane-btn:hover{background:var(--hover);color:var(--text)}
+.pane-title{min-width:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500;font-size:14px;cursor:text}
+.pane-title .wand{display:inline-block;margin-left:5px;width:10px;height:10px;vertical-align:-1px;color:var(--accent);opacity:.75}
+.chip{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 8px;border-radius:999px;border:1px solid var(--border);font-size:11px;color:var(--text-2);flex-shrink:0;white-space:nowrap}
+.chip .cdot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+.chip.model{max-width:176px;overflow:hidden;text-overflow:ellipsis}
+.dur{display:inline-flex;align-items:center;height:22px;padding:0 4px;font-size:11px;color:var(--text-2);white-space:nowrap;flex-shrink:0}
+.viewchip{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 8px;border-radius:999px;border:1px solid var(--border);font-size:11px;color:var(--text-2);flex-shrink:0}
+.viewchip:hover{background:var(--hover);color:var(--text)}
+
+/* --- 主体：AnnotationRail 折叠轴 + 滚动列 --- */
+.pane-body{display:flex;height:460px;min-height:0;background:var(--bg)}
+.ann-rail{position:relative;width:16px;flex:none;cursor:pointer}
+.ann-rail::before{content:"";position:absolute;left:50%;top:8px;bottom:8px;width:2px;transform:translateX(-50%);background:var(--border)}
+.ann-dot{position:absolute;left:50%;width:4px;height:4px;border-radius:50%;transform:translateX(-50%);background:var(--muted)}
+.ann-dot.acc{background:var(--accent)}.ann-dot.warn{background:var(--warning)}.ann-dot.info{background:var(--info)}
+
+.main-col{position:relative;display:flex;flex-direction:column;flex:1;min-width:0}
+
+/* 滚动区（detailScrollRef：overflow-auto p-3 pb-10, overflowAnchor:none） */
+.scroll-wrap{position:relative;flex:1;min-height:0;display:flex;flex-direction:column}
+.scroll{flex:1;min-height:0;overflow-y:auto;padding:12px 12px 40px;overflow-anchor:none;scrollbar-width:thin}
+.scroll::-webkit-scrollbar{width:8px}
+.scroll::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px}
+
+/* --- 虚拟化路径浮动件 --- */
+.day-chip{position:absolute;left:8px;top:6px;z-index:10;display:inline-flex;max-width:45%;align-items:center;border-radius:999px;border:1px solid var(--border);background:color-mix(in srgb, var(--modalbg) 85%, transparent);padding:2px 8px;font-size:10px;line-height:16px;color:var(--text-2);backdrop-filter:blur(4px);pointer-events:none}
+.pager-bar{position:absolute;left:50%;top:6px;z-index:20;transform:translateX(-50%);display:inline-flex;align-items:center;gap:2px;height:26px;padding:0 4px;border-radius:999px;border:1px solid var(--border);background:color-mix(in srgb, var(--modalbg) 95%, transparent);font-size:11px;color:var(--text);box-shadow:0 4px 14px var(--shadow);backdrop-filter:blur(4px)}
+.pager-bar .pgb{display:flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:999px;color:var(--text-2)}
+.pager-bar .pgb:hover{background:var(--hover);color:var(--text)}
+.pager-bar .pgtxt{padding:0 6px;color:var(--text-2);white-space:nowrap}
+.pager-bar .pgtxt b{color:var(--text);font-weight:500}
+.outline-rail{position:absolute;right:0;top:50%;z-index:20;transform:translateY(-50%);display:flex;flex-direction:column;justify-content:center;gap:6px;padding:6px 3px;pointer-events:auto}
+.outline-pill{width:10px;height:10px;border-radius:999px;background:var(--muted);opacity:.45;transition:all .15s ease;cursor:pointer;border:none;padding:0}
+.outline-pill:hover{width:16px;opacity:1;background:var(--accent)}
+
+/* 回到底部钮（element/scroll-to-bottom-button.tsx：h-9 w-9 rounded-full border-border/50 bg-modalbg/90 shadow-lg） */
+.stbb{position:absolute;left:50%;bottom:16px;z-index:20;transform:translateX(-50%);display:flex;width:36px;height:36px;align-items:center;justify-content:center;border-radius:999px;border:1px solid color-mix(in srgb, var(--border) 50%, transparent);background:color-mix(in srgb, var(--modalbg) 90%, transparent);box-shadow:0 6px 18px var(--shadow);backdrop-filter:blur(4px);color:var(--text-2);transition:all .2s ease-in-out}
+.stbb:hover{color:var(--text)}
+.stbb.hide{pointer-events:none;transform:translateX(-50%) scale(.75);opacity:0}
+
+/* --- 消息流 --- */
+.bucket-head{position:relative;display:flex;align-items:center;gap:8px;padding:4px 6px}
+.bucket-head .rel{display:inline-flex;flex-shrink:0;align-items:center;border-radius:999px;background:var(--accent-soft);padding:2px 6px;font-size:10px;font-weight:500;line-height:16px;color:var(--accent)}
+.bucket-head .abs{flex-shrink:0;font-size:11px;line-height:16px;color:var(--text-2)}
+.bucket-head .rule{height:1px;min-width:16px;flex:1;background:color-mix(in srgb, var(--border) 60%, transparent)}
+.bucket-head .bars{display:flex;flex-shrink:0;align-items:center;gap:4px}
+.bucket-head .bar{display:inline-block;width:4px;height:15px;border-radius:2px}
+.bucket-head .cnt{min-width:16px;text-align:center;font-size:10px;line-height:16px;color:var(--muted)}
+.gap-row{display:flex;align-items:center;justify-content:center;gap:8px;padding:6px 0}
+.gap-row .g1{height:1px;width:24px;background:color-mix(in srgb, var(--border) 60%, transparent)}
+.gap-row .gt{font-size:10px;line-height:16px;color:var(--muted)}
+
+/* 用户气泡（session-message.tsx MessageCard：max-w-[78%] rounded-br-md border-accent/25 bg-accent/10 px-3.5 py-2.5） */
+.mrow{position:relative}
+.mrow{position:relative}
+.mrow.user{display:flex;flex-direction:column;align-items:flex-end;margin-top:16px}
+.mrow.user.tight{margin-top:4px}
+.ububble{max-width:78%;border-radius:16px;border-bottom-right-radius:6px;border:1px solid color-mix(in srgb, var(--accent) 25%, transparent);background:var(--accent-soft);padding:10px 14px;min-width:0}
+.ububble .utext{white-space:pre-wrap;word-break:break-word;font-size:12px;line-height:1.625;color:var(--text)}
+/* 用户 meta 行：session-message.tsx mt-1 flex justify-end（在流内常驻 ~16px，仅内容 hover 显） */
+.umeta{display:flex;align-items:center;justify-content:flex-end;gap:6px;padding:0 4px;margin-top:4px;height:16px}
+.umeta>*{opacity:0;transition:opacity .15s}
+.mrow.user:hover .umeta>*{opacity:1}
+.umeta .t{font-size:10px;color:var(--text-2)}
+.ubtn{display:flex;align-items:center;gap:2px;border-radius:4px;padding:0 4px;font-size:10px;color:var(--text-2)}
+.ubtn:hover{background:var(--hover);color:var(--accent)}
+
+/* AI 散文（无框，px-1 py-0.5，text-[12px]） */
+.mrow.ai{margin-top:16px}
+.mrow.ai.tight{margin-top:4px}
+.aprose{width:100%;padding:2px 4px;font-size:12px;line-height:1.7;color:var(--text)}
+.aprose p{margin:0 0 .5em}
+.aprose p:last-child{margin-bottom:0}
+.aprose code{font-family:"Hack",ui-monospace,monospace;font-size:11px;background:var(--code-bg);border-radius:4px;padding:1px 4px}
+/* AI meta 浮层（N-1212 已落：absolute right-1 top-0, hover 出现） */
+.ameta{position:absolute;right:4px;top:0;display:flex;align-items:center;gap:6px;border-radius:4px;background:color-mix(in srgb, var(--block-solid) 85%, transparent);padding:2px 4px;opacity:0;transition:opacity .15s;pointer-events:none}
+.mrow.ai:hover .ameta{opacity:1;pointer-events:auto}
+.ameta .t{font-size:10px;color:var(--text-2)}
+.ameta .sq{font-size:10px;color:var(--text-2);opacity:.7}
+
+/* 思考折叠行（ThinkingDisclosure：chevron + 点 + mono「思考」 + 滚动预览） */
+.think-row{margin:4px 0;font-size:12px;min-width:0}
+.think-btn{display:flex;width:100%;align-items:center;gap:8px;border-radius:8px;padding:4px 8px;text-align:left;transition:background .15s}
+.think-btn:hover{background:var(--hover)}
+.think-btn .dot{width:6px;height:6px;border-radius:999px;background:color-mix(in srgb, var(--accent) 70%, transparent);flex-shrink:0}
+.think-btn .name{flex-shrink:0;font-family:"Hack",ui-monospace,monospace;font-size:11px;color:var(--text)}
+.think-btn .prev{min-width:0;flex:1;overflow:hidden;white-space:nowrap;font-size:11px;color:var(--text-2)}
+
+/* 工具卡（ToolCallRow：relative my-1 rounded-lg px-2 py-1，chevron+状态点+icon+mono name+preview+elapsed） */
+.tool-row{position:relative;margin:4px 0;min-width:0;overflow:hidden;border-radius:8px;font-size:12px}
+.tool-btn{display:flex;width:100%;align-items:center;gap:8px;border-radius:8px;padding:4px 8px;text-align:left;transition:background .15s}
+.tool-btn:hover{background:var(--hover)}
+.tool-btn .chev{flex-shrink:0;color:var(--text-2);transition:transform .2s}
+.tool-row.open .tool-btn .chev{transform:rotate(90deg)}
+.tool-btn .sdot{display:inline-flex;width:6px;height:6px;align-items:center;justify-content:center;border-radius:999px;flex-shrink:0}
+.tool-btn .sdot.done{background:color-mix(in srgb, var(--accent) 70%, transparent)}
+.tool-btn .sdot.err{background:var(--error);box-shadow:0 0 4px var(--error)}
+.tool-btn .sdot.run{background:var(--accent);animation:pulse 1.1s ease-in-out infinite}
+.tool-btn .tico{flex-shrink:0;color:color-mix(in srgb, var(--text-2) 70%, transparent)}
+.tool-row.running .tool-btn .tico{color:var(--accent);animation:pulse 1.1s ease-in-out infinite}
+.tool-btn .tname{flex-shrink:0;font-family:"Hack",ui-monospace,monospace;font-size:11px;color:var(--text)}
+.tool-btn .exit{flex-shrink:0;border-radius:4px;background:color-mix(in srgb, var(--error) 15%, transparent);padding:0 4px;font-size:9px;font-weight:500;color:var(--error)}
+.tool-btn .tprev{min-width:0;flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:11px;color:var(--text-2)}
+.tool-btn .tel{flex-shrink:0;font-variant-numeric:tabular-nums;font-size:10px;color:color-mix(in srgb, var(--accent) 80%, transparent)}
+.tool-body{display:none;border-top:1px solid var(--border);padding:8px 12px}
+.tool-row.open .tool-body{display:block}
+.tool-body pre{margin:0;max-height:200px;overflow:auto;white-space:pre-wrap;word-break:break-word;border-radius:6px;background:var(--panel);padding:8px;font-size:11px;line-height:16px;color:var(--text)}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+/* running 扫光（ly-shimmer） */
+.tool-row.running::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,color-mix(in srgb, var(--accent) 10%, transparent) 50%,transparent 70%);background-size:220% 100%;animation:shimmer 1.6s linear infinite;pointer-events:none}
+@keyframes shimmer{from{background-position:120% 0}to{background-position:-120% 0}}
+
+/* 工具组（ToolGroup：mb-2 rounded-lg border border-border/50 border-l-2 border-l-accent/60 bg-surface-soft） */
+.tgroup{margin-bottom:8px;overflow:hidden;border-radius:8px;border:1px solid color-mix(in srgb, var(--border) 50%, transparent);border-left:2px solid color-mix(in srgb, var(--accent) 60%, transparent);background:var(--surface-soft);transition:background .15s}
+.tgroup:hover{background:var(--surface)}
+.tgroup-btn{display:flex;width:100%;align-items:center;gap:8px;padding:4px 8px;text-align:left;font-size:11px;color:var(--text-2);transition:background .15s}
+.tgroup-btn:hover{background:var(--hover)}
+.tgroup-btn .chev{flex-shrink:0;color:var(--text-2);transition:transform .2s}
+.tgroup.open .tgroup-btn .chev{transform:rotate(90deg)}
+.tgroup-btn .durbar{display:inline-flex;align-items:center;gap:5px;flex-shrink:0}
+.tgroup-btn .durtrack{position:relative;width:44px;height:4px;border-radius:999px;background:var(--surface-strong)}
+.tgroup-btn .durfill{position:absolute;left:0;top:0;bottom:0;width:64%;border-radius:999px;background:color-mix(in srgb, var(--accent) 55%, transparent)}
+.tgroup-btn .durtxt{font-variant-numeric:tabular-nums;font-size:10px;color:var(--text-2);white-space:nowrap}
+.tgroup-btn .nbadge{flex-shrink:0;border-radius:4px;background:var(--accent-soft);padding:1px 6px;font-family:"Hack",ui-monospace,monospace;font-size:10px;font-weight:600;color:var(--accent)}
+.tgroup-btn .wico{flex-shrink:0;color:color-mix(in srgb, var(--accent) 80%, transparent)}
+.tgroup-btn .gsum{min-width:0;flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.tgroup-body{display:none;padding:4px 8px 4px}
+.tgroup.open .tgroup-body{display:block}
+
+/* --- Composer（chat-composer.tsx：bg-block → px-3 pb-2.5 pt-1 → 卡 rounded-[9px] border bg-surface p-1.5 shadow-lg） --- */
+.composer-zone{flex:none;background:var(--bg)}
+.composer-wrap{width:100%;padding:4px 12px 10px}
+.composer-card{position:relative;border-radius:9px;border:1px solid var(--border);background:var(--surface);padding:6px;box-shadow:0 8px 24px var(--shadow);transition:border-color .15s}
+.composer-card:focus-within{border-color:color-mix(in srgb, var(--text-2) 50%, transparent)}
+.gitbar{position:relative;display:flex;min-height:28px;align-items:center;gap:8px;border-bottom:1px solid var(--border);background:color-mix(in srgb, var(--panel) 40%, transparent);padding:4px 12px;font-size:12px}
+.gitbar .seg{display:flex;min-width:0;align-items:center;gap:4px;color:var(--text-2)}
+.gitbar .dot{color:var(--border)}
+.gitbar .br{color:var(--text-2)}
+.gitbar .br:hover{background:var(--hover);color:var(--text)}
+.gitbar .add{color:var(--success)}.gitbar .del{color:var(--error)}
+.gitbar .ctx{margin-left:auto;display:flex;flex-shrink:0;align-items:center;gap:8px;font-family:"Hack",ui-monospace,monospace;font-size:11px;color:var(--text-2)}
+.gitbar .ctx .bolt{color:var(--accent)}
+.composer-input{display:block;width:100%;resize:none;border:none;background:transparent;padding:8px 10px 4px;font-size:14px;line-height:1.625;color:var(--text);outline:none;min-height:40px}
+.composer-input::placeholder{color:color-mix(in srgb, var(--text-2) 70%, transparent)}
+.composer-tools{display:flex;align-items:center;gap:4px;padding:2px 2px}
+.cbtn{display:flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:999px;color:var(--text-2);flex-shrink:0}
+.cbtn:hover{background:var(--hover);color:var(--text)}
+.cchip{display:flex;height:32px;flex-shrink:0;align-items:center;gap:6px;border-radius:8px;padding:0 8px;font-size:12px;color:var(--text-2)}
+.cchip:hover{background:var(--hover);color:var(--text)}
+.send{margin-left:auto;display:flex;width:32px;height:32px;align-items:center;justify-content:center;border-radius:999px;background:var(--accent);color:#000;flex-shrink:0}
+[data-theme="light"] .send{color:#fff}
+
+/* ============ 优化新增点标记 ============ */
+.proposed{outline:1.5px dashed color-mix(in srgb, var(--info) 62%, transparent);outline-offset:3px;border-radius:10px}
+
+/* --- 轴1：分桶头瘦身（现状 → 方案） --- */
+.bucket-head.tight{padding:1px 6px;min-height:22px}
+.bucket-head.tight .relabs{display:inline-flex;flex-shrink:0;align-items:center;gap:5px;border-radius:999px;background:var(--accent-soft);padding:1px 8px;font-size:10px;font-weight:500;line-height:18px;color:var(--accent)}
+.bucket-head.tight .relabs .sep{opacity:.5}
+.bucket-head.tight .bar{height:10px;width:3px}
+.bucket-head.tight .bars{gap:3px}
+
+/* --- 轴1：工具行/组紧凑 --- */
+.tool-row.compact{margin:1px 0}
+.tool-row.compact .tool-btn{padding:2px 8px}
+.tgroup.compact{margin-bottom:4px}
+.tgroup.compact .tgroup-body{padding:0 8px 2px}
+.tgroup.compact .tgroup-btn{padding:3px 8px}
+
+/* --- 轴1：用户 meta 浮层化 + 气泡紧凑 --- */
+.umeta.float{position:absolute;right:2px;top:0;transform:translateY(-100%);margin-top:2px;height:15px;background:color-mix(in srgb, var(--block-solid) 88%, transparent);border-radius:4px;padding:0 4px;pointer-events:none}
+.mrow.user:hover .umeta.float{pointer-events:auto}
+.ububble.compact{padding:8px 12px}
+.mrow.user.noGhost{display:flex;position:relative}
+
+/* --- 轴2：内容列限宽 --- */
+.stage2{--content-max:100%}
+.stage2.w768{--content-max:768px}
+.stage2.w880{--content-max:880px}
+.content-col{width:100%;max-width:var(--content-max);margin:0 auto;transition:max-width .25s ease}
+.seg2{display:inline-flex;padding:2px;border:1px solid var(--border);border-radius:9px;background:var(--surface-soft);margin-bottom:12px}
+.seg2 button{height:26px;padding:0 12px;border-radius:7px;font-size:12px;color:var(--text-2)}
+.seg2 button[aria-pressed="true"]{background:var(--surface-strong);color:var(--text)}
+
+/* --- 轴2：gitbar 折叠 --- */
+.gitbar.mini{padding:2px 12px;min-height:22px}
+.gitbar .mini-chip{display:inline-flex;align-items:center;gap:4px;border-radius:6px;padding:1px 6px;font-size:11px;color:var(--text-2)}
+.gitbar .mini-chip:hover{background:var(--hover);color:var(--text)}
+
+/* --- 轴3：跳到最新 pill（带新消息计数） --- */
+.jump-pill{position:absolute;right:14px;bottom:16px;z-index:20;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 12px;border-radius:999px;border:1px solid var(--accent-soft-border);background:color-mix(in srgb, var(--modalbg) 95%, transparent);color:var(--accent);font-size:11.5px;font-weight:500;box-shadow:0 6px 18px var(--shadow);backdrop-filter:blur(4px);transition:all .2s ease}
+.jump-pill:hover{background:var(--accent-soft)}
+.jump-pill .n{font-variant-numeric:tabular-nums}
+.jump-pill.hide{pointer-events:none;opacity:0;transform:translateY(8px)}
+
+/* --- 轴3：all 模式位置条 --- */
+.pos-strip{position:absolute;left:50%;top:6px;z-index:20;transform:translateX(-50%);display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 12px;border-radius:999px;border:1px solid var(--border);background:color-mix(in srgb, var(--modalbg) 95%, transparent);font-size:11px;color:var(--text-2);box-shadow:0 4px 14px var(--shadow);backdrop-filter:blur(4px)}
+.pos-strip b{color:var(--text);font-weight:500;font-variant-numeric:tabular-nums}
+
+/* --- 轴3：新消息锚点 flash（复用 performJump outline 口径） --- */
+.flash-row{outline:2px solid rgba(120,150,255,.75);outline-offset:2px;border-radius:8px}
+@keyframes flashfade{from{outline-color:rgba(120,150,255,.75)}to{outline-color:transparent}}
+.flash-anim{animation:flashfade 1.2s ease forwards}
+</style>
+</head>
+<body>
+<svg style="display:none" xmlns="http://www.w3.org/2000/svg">
+<symbol id="i-chev-r" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+<symbol id="i-chev-l" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
+<symbol id="i-chev-d" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></symbol>
+<symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.8 6.2 20.9l1.1-6.5L2.6 9.8l6.5-.9z"/></symbol>
+<symbol id="i-wand" viewBox="0 0 24 24"><path d="M6 18L18 6M15 3l.9 2.1L18 6l-2.1.9L15 9l-.9-2.1L12 6l2.1-.9zM5 8l.6 1.4L7 10l-1.4.6L5 12l-.6-1.4L3 10l1.4-.6z"/></symbol>
+<symbol id="i-cols" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 4v16"/></symbol>
+<symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+<symbol id="i-tool" viewBox="0 0 24 24"><path d="M14.7 6.3a4.5 4.5 0 0 0 6 6L18 15l-9 6-3-3 6-9z"/></symbol>
+<symbol id="i-wrench" viewBox="0 0 24 24"><path d="M14.7 6.3a4.5 4.5 0 0 0-6 6L3 18l3 3 5.7-5.7a4.5 4.5 0 0 0 6-6L15 12l-3-3z"/></symbol>
+<symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+<symbol id="i-branch" viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="8" r="2.5"/><path d="M6 8.5v7M6 12c6 0 6-4 12-2"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-robot" viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 4v4M9 13h.01M15 13h.01M9 17h6"/></symbol>
+<symbol id="i-chip" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></symbol>
+<symbol id="i-brain" viewBox="0 0 24 24"><path d="M9 4a3 3 0 0 0-3 3 3 3 0 0 0-1 5.8V16a3 3 0 0 0 4 2.8V20h4V5.5A3.5 3.5 0 0 0 9 4zM15 4a3 3 0 0 1 3 3 3 3 0 0 1 1 5.8V16a3 3 0 0 1-4 2.8"/></symbol>
+<symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+<symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></symbol>
+<symbol id="i-tag" viewBox="0 0 24 24"><path d="M3 12l9-9h9v9l-9 9z"/><circle cx="16.5" cy="7.5" r="1.2"/></symbol>
+<symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></symbol>
+<symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20h4L20 8l-4-4L4 16z"/></symbol>
+<symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2L4 14h6l-1 8 9-12h-6z"/></symbol>
+<symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4 14a8 8 0 0 1 16 0"/><path d="M12 14l4-4"/></symbol>
+<symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M12 11v5"/></symbol>
+<symbol id="i-file" viewBox="0 0 24 24"><path d="M6 2h9l5 5v15H6z"/><path d="M15 2v5h5"/></symbol>
+</svg>
+
+<div class="page">
+  <div class="page-head">
+    <div>
+      <h1>AISessions 会话详情 · 界面优化原型（密度 v1）</h1>
+      <p class="lead">
+        镜像 <code>frontend/app/view/aisessions/session-detail.tsx</code> 的会话详情面板（面板头 / 消息流 / 分桶头 / 工具卡 / Composer），
+        只叠加三类优化新增点：<b>① 信息密度与分组 · ② Composer 与 chat-redesign v2 的衔接 · ③ 长会话滚动观感</b>。
+        单 Header 融合不在此重做——A/B/C 方案对比见 <code>session-detail-block-header/</code>（未拍板，本原型直接引用其结论）。
+      </p>
+    </div>
+    <button type="button" class="theme-btn" id="theme-btn" onclick="toggleTheme()">
+      <svg class="ic s14"><use href="#i-info"/></svg><span id="theme-label">浅色</span>
+    </button>
+  </div>
+
+  <div class="legend">
+    <span class="lg base"><i></i>基线 = 逐字段镜像真实 DOM / 类名 / 文案</span>
+    <span class="lg opt"><i></i>蓝框虚线 = 优化新增点（可逐项拍板）</span>
+  </div>
+  <!-- ================= 基线镜像：现状会话详情面板 ================= -->
+  <section class="sec" id="scene-base">
+    <div class="v-head">
+      <span class="tag opt" style="background:var(--surface);color:var(--muted);border:1px solid var(--border-soft)">基线</span>
+      <h2>现状镜像：SessionDetailPane（虚拟化路径形态）</h2>
+      <span class="v-meta">880px 宽 · 可滚动 · 可展开工具组</span>
+    </div>
+    <p class="v-desc">
+      逐字段对齐真实 DOM：面板头 <code>h-[46px]</code>（session-detail.tsx:2751）· 分桶头（:338）· GapRow（:393）· 虚拟化路径悬浮
+      「当前日」chip（:409）· 翻页条（annotation-pager.tsx:652）· 用户气泡 / AI 散文 / AI meta 浮层（session-message.tsx，N-1212 已落）·
+      工具行 ToolCallRow（:150）与折叠组 ToolGroup（tool-group.tsx）· 回到底部钮（scroll-to-bottom-button.tsx）·
+      Composer 卡（chat-composer.tsx）与 GitStatusBar。左侧 16px 是批注轨折叠态（annotation-rail.scss）。<b>本区块不含任何新增点。</b>
+    </p>
+
+    <div class="pane w880">
+      <!-- 面板头：session-detail.tsx:2751 -->
+      <div class="pane-head">
+        <button class="pane-btn" title="展开会话列表"><svg class="ic"><use href="#i-chev-r"/></svg></button>
+        <div class="pane-title" title="优化 Session Detail 的密度与滚动观感">优化 Session Detail 的密度与滚动观感
+          <svg class="wand" viewBox="0 0 24 24"><use href="#i-wand"/></svg>
+        </div>
+        <span class="chip"><span class="cdot" style="background:var(--src-pi)"></span>pi</span>
+        <span class="chip model">MiniMax-M2.1</span>
+        <span class="dur">12m 34s · 工作 8m 02s · 等 4m 32s</span>
+        <div style="display:flex;flex-shrink:0;align-items:center;gap:2px">
+          <button class="pane-btn" title="AI 生成标题"><svg class="ic"><use href="#i-wand"/></svg></button>
+          <button class="pane-btn" title="搜索会话"><svg class="ic"><use href="#i-search"/></svg></button>
+          <button class="pane-btn" title="标记会话"><svg class="ic"><use href="#i-star"/></svg></button>
+          <button class="viewchip" title="分页方式：全部，点击切换"><svg class="ic s9"><use href="#i-cols"/></svg>全部</button>
+          <button class="pane-btn" title="更多"><svg class="ic"><use href="#i-more"/></svg></button>
+        </div>
+      </div>
+
+      <!-- 主体：AnnotationRail 折叠 + 滚动列 -->
+      <div class="pane-body">
+        <div class="ann-rail" title="展开批注时间线">
+          <span class="ann-dot acc" style="top:14%"></span>
+          <span class="ann-dot" style="top:38%"></span>
+          <span class="ann-dot warn" style="top:57%"></span>
+          <span class="ann-dot" style="top:79%"></span>
+        </div>
+        <div class="main-col">
+          <div class="scroll-wrap">
+            <!-- 虚拟化路径：BucketDayChip（session-detail.tsx:409） -->
+            <div class="day-chip">今天</div>
+            <!-- 翻页条（AnnotationPagerBar） -->
+            <div class="pager-bar">
+              <button class="pgb" title="上一页"><svg class="ic s9"><use href="#i-chev-l"/></svg></button>
+              <span class="pgtxt"><b>今天 · 12-28</b> 2/5 · 12 条消息</span>
+              <button class="pgb" title="下一页"><svg class="ic s9"><use href="#i-chev-r"/></svg></button>
+            </div>
+            <!-- 会话大纲轨（SessionOutlineRail，右缘） -->
+            <div class="outline-rail">
+              <button class="outline-pill" title="用户消息 #214"></button>
+              <button class="outline-pill" title="用户消息 #218"></button>
+              <button class="outline-pill" title="用户消息 #221"></button>
+              <button class="outline-pill" title="用户消息 #225"></button>
+            </div>
+            <div class="scroll" id="base-scroll">
+              <!-- 分桶头：session-detail.tsx:338 BucketHeaderRow（虚拟化路径 sticky=false） -->
+              <div class="bucket-head">
+                <span class="rel">今天</span>
+                <span class="abs">12-28</span>
+                <span class="rule"></span>
+                <span class="bars">
+                  <span class="bar" style="background:var(--info)"></span>
+                  <span class="bar" style="background:var(--info)"></span>
+                  <span class="bar" style="background:var(--accent)"></span>
+                  <span class="bar" style="background:var(--warning)"></span>
+                </span>
+                <span class="cnt">12</span>
+              </div>
+
+              <!-- 用户消息：MessageCard role=user -->
+              <div class="mrow user">
+                <div class="ububble"><div class="utext">帮我看下 session-detail 的消息区：工具卡展开后特别松散，长会话滚动也没有位置感，先落个原型对比。</div></div>
+                <div class="umeta">
+                  <span class="t">10:24</span>
+                  <button class="ubtn" title="复制消息"><svg class="ic s10"><use href="#i-copy"/></svg></button>
+                  <button class="ubtn" title="添加批注"><svg class="ic s10"><use href="#i-tag"/></svg></button>
+                </div>
+              </div>
+
+              <!-- AI 消息：思考折叠行 + 开放散文 -->
+              <div class="mrow ai">
+                <div class="ameta">
+                  <span class="t">10:24</span><span class="sq">#215</span>
+                  <button class="ubtn" title="复制消息"><svg class="ic s10"><use href="#i-copy"/></svg></button>
+                  <button class="ubtn" title="重新生成"><svg class="ic s10"><use href="#i-clock"/></svg></button>
+                </div>
+                <div class="think-row">
+                  <button class="think-btn">
+                    <svg class="chev ic s9" style="color:var(--text-2)"><use href="#i-chev-r"/></svg>
+                    <span class="dot"></span>
+                    <span class="name">思考</span>
+                    <span class="prev">先量现状：BucketHeaderRow py-1、ToolGroup 三层 padding 叠加、用户 meta 行常驻 16px……</span>
+                  </button>
+                </div>
+                <div class="aprose">
+                  <p>现状有三处密度损失：<code>BucketHeaderRow</code> 撑满全宽但信息量低（N-1212 只收了工具行与 AI meta）；用户气泡下方的 meta 行即使不 hover 也常驻占一行；工具折叠组展开后子行仍带 <code>my-1</code>，与组内 padding 叠成三层留白。</p>
+                </div>
+              </div>
+
+              <!-- 工具折叠组：tool-group.tsx -->
+              <div class="tgroup" id="base-tg">
+                <button class="tgroup-btn" onclick="toggleGroup('base-tg')">
+                  <svg class="chev ic s9" style="color:var(--text-2)"><use href="#i-chev-r"/></svg>
+                  <span class="durbar"><span class="durtrack"><span class="durfill"></span></span><span class="durtxt">共 8.4s · 6 个工具</span></span>
+                  <span class="nbadge">6</span>
+                  <svg class="wrench ic s10"><use href="#i-wrench"/></svg>
+                  <span class="gsum">读取并检索 session-detail 与工具行相关文件</span>
+                </button>
+                <div class="tgroup-body">
+                  <div class="tool-row">
+                    <button class="tool-btn">
+                      <svg class="chev ic s9" style="color:var(--text-2)"><use href="#i-chev-r"/></svg>
+                      <span class="sdot done"></span>
+                      <svg class="tico ic s10"><use href="#i-file"/></svg>
+                      <span class="tname">read</span>
+                      <span class="tprev">frontend/app/view/aisessions/session-detail.tsx</span>
+                    </button>
+                  </div>
+                  <div class="tool-row">
+                    <button class="tool-btn">
+                      <svg class="chev ic s9" style="color:var(--text-2)"><use href="#i-chev-r"/></svg>
+                      <span class="sdot done"></span>
+                      <svg class="tico ic s10"><use href="#i-search"/></svg>
+                      <span class="tname">grep</span>
+                      <span class="tprev">BucketHeaderRow · messageRowSpacing · ToolGroup</span>
+                    </button>
+                  </div>
+                  <div class="tool-row">
+                    <button class="tool-btn">
+                      <svg class="chev ic s9" style="color:var(--text-2)"><use href="#i-chev-r"/></svg>
+                      <span class="sdot done"></span>
+                      <svg class="tico ic s10"><use href="#i-file"/></svg>
+                      <span class="tname">read</span>
+                      <span class="tprev">frontend/app/view/aisessions/session-message.tsx</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 运行中工具行：ToolCallRow running（ly-shimmer 扫光） -->
+              <div class="tool-row running">
+                <button class="tool-btn">
+                  <svg class="chev ic s9" style="color:var(--text-2)"><use href="#i-chev-r"/></svg>
+                  <span class="sdot run"></span>
+                  <svg class="tico ic s10"><use href="#i-tool"/></svg>
+                  <span class="tname">b/calc</span>
+                  <span class="tprev">统计各区块垂直空间占用</span>
+                  <span class="tel">3s</span>
+                </button>
+              </div>
+
+              <div class="mrow ai tight">
+                <div class="aprose"><p>数据到手了：一个 12 轮会话里，分桶头 + 用户 meta 幽灵行 + 工具组三层 padding 合计多占约 300px 垂直空间。下面分四个小项给出收法。</p></div>
+              </div>
+
+              <!-- 用户消息 2 -->
+              <div class="mrow user">
+                <div class="ububble"><div class="utext">好，先出原型。另外宽块下 AI 散文一行太长，也一起处理。</div></div>
+                <div class="umeta">
+                  <span class="t">10:26</span>
+                  <button class="ubtn" title="复制消息"><svg class="ic s10"><use href="#i-copy"/></svg></button>
+                </div>
+              </div>
+
+              <div class="mrow ai tight">
+                <div class="aprose"><p>收到。宽块行宽问题在 <code>aisessions-chat-redesign/</code> v2 已定 768px 内容列，但 session-detail 未接；轴 ② 一并给方案。</p></div>
+              </div>
+
+              <!-- GapRow：session-detail.tsx:393 -->
+              <div class="gap-row"><span class="g1"></span><span class="gt">… 跳过 5 天 …</span><span class="g1"></span></div>
+
+              <div class="bucket-head">
+                <span class="abs">12-23</span>
+                <span class="rule"></span>
+                <span class="bars">
+                  <span class="bar" style="background:var(--error)"></span>
+                  <span class="bar" style="background:var(--accent)"></span>
+                </span>
+                <span class="cnt">8</span>
+              </div>
+
+              <div class="mrow ai">
+                <div class="aprose"><p>（更早的一轮：当时工具行还是旧排版，这一轮顺手对照。）</p></div>
+              </div>
+
+              <div class="tool-row">
+                <button class="tool-btn">
+                  <svg class="chev ic s9" style="color:var(--text-2)"><use href="#i-chev-r"/></svg>
+                  <span class="sdot err"></span>
+                  <svg class="tico ic s10"><use href="#i-tool"/></svg>
+                  <span class="tname">b/build</span>
+                  <span class="exit">退出码 1</span>
+                  <span class="tprev">cd frontend && make dev</span>
+                </button>
+              </div>
+
+              <div class="mrow user tight">
+                <div class="ububble"><div class="utext">这里是会话开头第一条消息。</div></div>
+                <div class="umeta"><span class="t">12-23 09:02</span></div>
+              </div>
+            </div>
+            <!-- 回到底部钮：scroll-to-bottom-button.tsx -->
+            <button class="stbb hide" id="base-stbb" title="回到底部"><svg class="ic"><use href="#i-down"/></svg></button>
+          </div>
+
+          <!-- Composer：chat-composer.tsx -->
+          <div class="composer-zone">
+            <div class="composer-wrap">
+              <div class="composer-card">
+                <div class="gitbar">
+                  <span class="seg"><svg class="ic s10"><use href="#i-folder"/></svg>snorkeling</span>
+                  <span class="dot">·</span>
+                  <button class="br"><svg class="ic s10"><use href="#i-branch"/></svg>main<svg class="ic s9" style="margin-left:2px"><use href="#i-chev-d"/></svg></button>
+                  <span class="dot">·</span>
+                  <span class="mono" style="font-size:11px"><span class="add">+3</span> <span class="del">−1</span></span>
+                  <span class="ctx"><svg class="ic s10 bolt"><use href="#i-bolt"/></svg>上下文 34% · 输入 12k · 输出 8k</span>
+                </div>
+                <textarea class="composer-input" rows="1" placeholder="给 Agent 发消息…"></textarea>
+                <div class="composer-tools">
+                  <button class="cbtn" title="添加附件"><svg class="ic"><use href="#i-plus"/></svg></button>
+                  <button class="cchip" title="选择 Agent"><svg class="ic s11"><use href="#i-robot"/></svg>pi<svg class="ic s9"><use href="#i-chev-d"/></svg></button>
+                  <button class="cchip" title="切换模型"><svg class="ic s11"><use href="#i-chip"/></svg>MiniMax-M2.1<svg class="ic s9"><use href="#i-chev-d"/></svg></button>
+                  <button class="cchip" title="思考深度"><svg class="ic s11"><use href="#i-brain"/></svg>high<svg class="ic s9"><use href="#i-chev-d"/></svg></button>
+                  <button class="send" title="发送（Enter）"><svg class="ic"><use href="#i-up"/></svg></button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="callout info">
+      <svg class="ic"><use href="#i-info"/></svg>
+      <span>单 Header 融合（块框头 30px + 面板头 46px = 76px chrome）<b>不在本原型重做</b>：A/B/C 方案对比与推荐（方案 A）见 <code>session-detail-block-header/</code>，拍板后与本页三轴叠加不冲突。基线区块里的面板头按现状 46px 镜像。</span>
+    </div>
+  </section>
+  <!-- ================= 轴 1：信息密度与分组 ================= -->
+  <section class="sec" id="axis-1">
+    <div class="v-head">
+      <span class="tag rec">轴 ①</span>
+      <h2>信息密度与分组（分桶头 / 工具卡 / 用户气泡）</h2>
+      <span class="v-meta">4 个可单独拍板的小项</span>
+    </div>
+    <p class="v-desc">N-1212 已收了工具行与 AI meta 浮层；这一轮把剩下的密度损失（分桶头、用户 meta 幽灵行、工具组三层 padding、宽气泡 padding）一起收掉，口径与 N-1212 的紧凑化一致。</p>
+
+    <!-- 1.1 分桶头瘦身 -->
+    <div class="item">
+      <div class="item-head">
+        <span class="item-no">1.1</span><h3>分桶头瘦身：两条日期合并 + 密度微条降级</h3>
+        <span class="tag rec">建议采纳</span>
+      </div>
+      <p class="item-problem">
+        <b>问题</b>：<code>BucketHeaderRow</code>（session-detail.tsx:338）一占满全宽 ~24px：相对 chip + 绝对日期 + 分隔线 + 密度微条 + 计数五段；虚拟化路径下顶部又常驻一条 <code>BucketDayChip</code>（:409），<b>同一屏两条日期</b>。跨天 <code>GapRow</code>（… 跳过 N 天 …）与分桶头职能重叠——分桶头本身已能表达「新的一天」。
+      </p>
+      <div class="duo">
+        <div>
+          <div class="duo-label"><span class="pill now">现状</span>今天 chip + 12-28 + 分隔线 + 15px 微条 + 计数</div>
+          <div class="bucket-head">
+            <span class="rel">今天</span><span class="abs">12-28</span><span class="rule"></span>
+            <span class="bars"><span class="bar" style="background:var(--info)"></span><span class="bar" style="background:var(--info)"></span><span class="bar" style="background:var(--accent)"></span><span class="bar" style="background:var(--warning)"></span></span>
+            <span class="cnt">12</span>
+          </div>
+          <div style="font-size:10.5px;color:var(--muted);margin-top:6px">+ 顶部另一条悬浮「今天」chip（虚拟化路径）→ 同屏双日期</div>
+        </div>
+        <div>
+          <div class="duo-label"><span class="pill after">方案</span>单 chip「今天 · 12-28」；微条降为 10px 且并入 hover tooltip；计数保留</div>
+          <div class="bucket-head tight proposed">
+            <span class="relabs">今天 <span class="sep">·</span> 12-28</span>
+            <span class="rule"></span>
+            <span class="bars"><span class="bar" style="background:var(--info)"></span><span class="bar" style="background:var(--info)"></span><span class="bar" style="background:var(--accent)"></span><span class="bar" style="background:var(--warning)"></span></span>
+            <span class="cnt">12</span>
+          </div>
+          <div style="font-size:10.5px;color:var(--muted);margin-top:6px">悬浮日 chip 改为只在「当前日与分桶头不在同屏」时出现，消除双轨</div>
+        </div>
+      </div>
+      <div class="callout"><svg class="ic"><use href="#i-info"/></svg><span>落点：仅改 <code>BucketHeaderRow</code> 的排版层（合并两个 span 为一个 chip）与 <code>BucketDayChip</code> 的出现条件；数据结构（<code>SessionDetailBucketHeader</code>）不动。</span></div>
+    </div>
+
+    <!-- 1.2 工具组内联 -->
+    <div class="item">
+      <div class="item-head">
+        <span class="item-no">1.2</span><h3>工具折叠组内行距归零（三层 padding → 一层）</h3>
+        <span class="tag rec">建议采纳</span>
+      </div>
+      <p class="item-problem">
+        <b>问题</b>：<code>ToolGroup</code>（tool-group.tsx）自带 <code>mb-2</code> + 边框 + <code>bg-surface-soft</code>，展开区 <code>px-2 pb-1 pt-1</code>；子行 <code>ToolCallRow</code> 又各带 <code>my-1</code>（messageRowSpacing 的段内 4px 口径对「组内」不适用——组已有自己的框）。8 个工具展开 = 8×(4+4+4)px 额外缝。
+      </p>
+      <div class="duo">
+        <div>
+          <div class="duo-label"><span class="pill now">现状</span>组内子行各带 my-1，叠组 padding</div>
+          <div class="tgroup open">
+            <button class="tgroup-btn"><span style="width:14px"></span>
+              <span class="durbar"><span class="durtrack"><span class="durfill"></span></span><span class="durtxt">共 8.4s · 6 个工具</span></span>
+              <span class="nbadge">6</span><svg class="wrench ic s10"><use href="#i-wrench"/></svg><span class="gsum">读取并检索相关文件</span>
+            </button>
+            <div class="tgroup-body">
+              <div class="tool-row"><div class="tool-btn" style="cursor:default"><span class="sdot done"></span><svg class="tico ic s10"><use href="#i-file"/></svg><span class="tname">read</span><span class="tprev">session-detail.tsx</span></div></div>
+              <div class="tool-row"><div class="tool-btn" style="cursor:default"><span class="sdot done"></span><svg class="tico ic s10"><use href="#i-search"/></svg><span class="tname">grep</span><span class="tprev">BucketHeaderRow</span></div></div>
+              <div class="tool-row"><div class="tool-btn" style="cursor:default"><span class="sdot done"></span><svg class="tico ic s10"><use href="#i-file"/></svg><span class="tname">read</span><span class="tprev">session-message.tsx</span></div></div>
+              <div class="tool-row"><div class="tool-btn" style="cursor:default"><span class="sdot done"></span><svg class="tico ic s10"><use href="#i-file"/></svg><span class="tname">read</span><span class="tprev">tool-group.tsx</span></div></div>
+            </div>
+          </div>
+        </div>
+        <div>
+          <div class="duo-label"><span class="pill after">方案</span>子行 my-1 → 0，行高 24px→20px，组 body 收窄</div>
+          <div class="tgroup compact open proposed">
+            <button class="tgroup-btn"><span style="width:14px"></span>
+              <span class="durbar"><span class="durtrack"><span class="durfill"></span></span><span class="durtxt">共 8.4s · 6 个工具</span></span>
+              <span class="nbadge">6</span><svg class="wrench ic s10"><use href="#i-wrench"/></svg><span class="gsum">读取并检索相关文件</span>
+            </button>
+            <div class="tgroup-body">
+              <div class="tool-row compact"><div class="tool-btn" style="cursor:default;padding:1px 8px"><span class="sdot done"></span><svg class="tico ic s10"><use href="#i-file"/></svg><span class="tname">read</span><span class="tprev">session-detail.tsx</span></div></div>
+              <div class="tool-row compact"><div class="tool-btn" style="cursor:default;padding:1px 8px"><span class="sdot done"></span><svg class="tico ic s10"><use href="#i-search"/></svg><span class="tname">grep</span><span class="tprev">BucketHeaderRow</span></div></div>
+              <div class="tool-row compact"><div class="tool-btn" style="cursor:default;padding:1px 8px"><span class="sdot done"></span><svg class="tico ic s10"><use href="#i-file"/></svg><span class="tname">read</span><span class="tprev">session-message.tsx</span></div></div>
+              <div class="tool-row compact"><div class="tool-btn" style="cursor:default;padding:1px 8px"><span class="sdot done"></span><svg class="tico ic s10"><use href="#i-file"/></svg><span class="tname">read</span><span class="tprev">tool-group.tsx</span></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="callout"><svg class="ic"><use href="#i-info"/></svg><span>落点：<code>renderTimelineItem</code> 里 <code>toolGroup</code> 分支给 <code>ToolCallCard</code> 传一个 <code>inGroup</code> prop（或复用 spacingClass 机制），<code>ToolCallRow</code> 在组内去 <code>my-1</code>；<code>ToolGroup</code> 的 body padding 同步 <code>pb-1→pb-0.5</code>。零行为变化，纯排版。</span></div>
+    </div>
+
+    <!-- 1.3 用户 meta 浮层化 -->
+    <div class="item">
+      <div class="item-head">
+        <span class="item-no">1.3</span><h3>用户消息 meta 行浮层化（消 16px 幽灵行）</h3>
+        <span class="tag rec">建议采纳</span>
+      </div>
+      <p class="item-problem">
+        <b>问题</b>：N-1212 把 <b>AI</b> 消息的 meta 行改成了 <code>absolute</code> 浮层（session-message.tsx），但 <b>用户</b> 消息的还是 <code>mt-1</code> 在流内常驻（:482 那段）——即使永不 hover 也占 ~16px；连续多条用户消息时整块被拉长。
+      </p>
+      <div class="duo">
+        <div>
+          <div class="duo-label"><span class="pill now">现状</span>meta 行常驻在流内（hover 这块气泡看高度）</div>
+          <div class="mrow user">
+            <div class="ububble"><div class="utext">这条气泡下面永远跟着一行 16px 的 meta 占位。</div></div>
+            <div class="umeta"><span class="t">10:24</span><button class="ubtn"><svg class="ic s10"><use href="#i-copy"/></svg></button></div>
+          </div>
+        </div>
+        <div>
+          <div class="duo-label"><span class="pill after">方案</span>同 AI：absolute 浮层，hover 才出现（hover 试试）</div>
+          <div class="mrow user" style="margin-top:34px">
+            <div class="umeta float proposed">
+              <span class="t">10:24</span>
+              <button class="ubtn"><svg class="ic s10"><use href="#i-copy"/></svg></button>
+              <button class="ubtn"><svg class="ic s10"><use href="#i-pen"/></svg></button>
+              <button class="ubtn"><svg class="ic s10"><use href="#i-tag"/></svg></button>
+            </div>
+            <div class="ububble"><div class="utext">这条气泡下面没有任何常驻行——meta 挪到气泡上缘浮层。</div></div>
+          </div>
+        </div>
+      </div>
+      <div class="callout"><svg class="ic"><use href="#i-info"/></svg><span>落点：session-message.tsx 用户分支的 meta 行改 <code>absolute</code> + <code>opacity</code>（与 AI 分支同款类名即可）；注意保留 <code>editResubmit</code> / 批注入口的可聚焦性（focus-within 也要显示）。</span></div>
+    </div>
+
+    <!-- 1.4 用户气泡 padding -->
+    <div class="item">
+      <div class="item-head">
+        <span class="item-no">1.4</span><h3>用户气泡 padding 对齐紧凑口径</h3>
+        <span class="tag opt">可选</span>
+      </div>
+      <p class="item-problem">
+        <b>问题</b>：用户气泡 <code>px-3.5 py-2.5</code>（14/10px）与工具行 / AI 散文（<code>py-0.5</code>）的密度档不齐；长会话里连续问答时视觉偏胖。
+      </p>
+      <div class="duo">
+        <div>
+          <div class="duo-label"><span class="pill now">现状</span>px-3.5 py-2.5</div>
+          <div class="mrow user" style="margin-top:8px"><div class="ububble"><div class="utext">现在这个气泡内边距是 14px / 10px。</div></div></div>
+        </div>
+        <div>
+          <div class="duo-label"><span class="pill after">方案</span>px-3 py-2（12 / 8px）</div>
+          <div class="mrow user" style="margin-top:8px"><div class="ububble compact proposed"><div class="utext">现在这个气泡内边距是 12px / 8px。</div></div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+  <!-- ================= 轴 2：Composer 与 chat-redesign v2 衔接 ================= -->
+  <section class="sec" id="axis-2">
+    <div class="v-head">
+      <span class="tag rec">轴 ②</span>
+      <h2>Composer 输入区与内容列限宽（衔接 chat-redesign v2）</h2>
+      <span class="v-meta">宽块 1040px 演示 · 可切限宽档</span>
+    </div>
+    <p class="v-desc">
+      <b>问题</b>：aisessions-chat-redesign v2 已定「内容限宽居中（768px）」，但只落在聊天视图；Session Detail 的消息列与 Composer 卡都是全宽贴边——宽块下 AI 散文一行可达 120+ 字，与 Composer 卡的边到边拉伸互相拉长。
+      同时 Composer 卡内 <code>GitStatusBar</code>（目录·分支·diff·上下文）常驻 28px，干净仓库也占一行。
+    </p>
+
+    <div class="seg2" role="group" aria-label="内容列限宽">
+      <button type="button" data-w="none" aria-pressed="true" onclick="setWidth('none')">现状 · 不限宽</button>
+      <button type="button" data-w="768" aria-pressed="false" onclick="setWidth('768')">限宽 768（v2 口径）</button>
+      <button type="button" data-w="880" aria-pressed="false" onclick="setWidth('880')">限宽 880（块级折中）</button>
+    </div>
+
+    <div class="pane w1040 stage2" id="stage2">
+      <div class="pane-head">
+        <div class="pane-title">宽块下的行宽问题演示
+          <svg class="wand" viewBox="0 0 24 24"><use href="#i-wand"/></svg>
+        </div>
+        <span class="chip"><span class="cdot" style="background:var(--src-pi)"></span>pi</span>
+        <span class="chip model">MiniMax-M2.1</span>
+      </div>
+      <div class="pane-body" style="height:340px">
+        <div class="ann-rail"></div>
+        <div class="main-col">
+          <div class="scroll-wrap">
+            <div class="scroll" style="padding-bottom:20px">
+              <div class="content-col">
+                <div class="bucket-head tight">
+                  <span class="relabs">今天 <span class="sep">·</span> 12-28</span>
+                  <span class="rule"></span>
+                  <span class="bars"><span class="bar" style="background:var(--info)"></span><span class="bar" style="background:var(--accent)"></span></span>
+                  <span class="cnt">12</span>
+                </div>
+                <div class="mrow user">
+                  <div class="ububble compact"><div class="utext">不限宽时，宽块下 AI 散文一行能超过 120 个字，阅读眼动成本高；composer 卡也被拉到整个块宽。</div></div>
+                </div>
+                <div class="mrow ai">
+                  <div class="aprose"><p>消息列与输入卡统一限宽居中后，阅读节奏恢复 66–75 字符/行；两侧留白让批注轨和大纲轨不再被正文顶着。切上面的限宽档看效果——768 是 chat-redesign v2 原口径，880 是「块内可用宽」的折中（块内还需容纳 rails 与 padding）。</p></div>
+                </div>
+                <div class="tool-row">
+                  <button class="tool-btn"><span class="sdot done"></span><svg class="tico ic s10"><use href="#i-file"/></svg><span class="tname">read</span><span class="tprev">frontend/app/view/aisessions/chat-composer.tsx</span></button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="composer-zone">
+            <div class="composer-wrap">
+              <div class="content-col" style="transition:max-width .25s ease">
+                <div class="composer-card">
+                  <div class="gitbar mini proposed">
+                    <span class="mini-chip" title="snorkeling"><svg class="ic s10"><use href="#i-folder"/></svg>snorkeling</span>
+                    <button class="mini-chip" title="查看和切换分支"><svg class="ic s10"><use href="#i-branch"/></svg>main</button>
+                    <button class="mini-chip" title="当前工作区相对 HEAD 的改动"><span class="mono" style="font-size:11px"><span class="add">+3</span> <span class="del">−1</span></span></button>
+                    <span class="ctx" style="gap:6px"><svg class="ic s10 bolt"><use href="#i-bolt"/></svg>34%</span>
+                  </div>
+                  <textarea class="composer-input" rows="1" placeholder="给 Agent 发消息…"></textarea>
+                  <div class="composer-tools">
+                    <button class="cbtn" title="添加附件"><svg class="ic"><use href="#i-plus"/></svg></button>
+                    <button class="cchip"><svg class="ic s11"><use href="#i-robot"/></svg>pi<svg class="ic s9"><use href="#i-chev-d"/></svg></button>
+                    <button class="cchip"><svg class="ic s11"><use href="#i-chip"/></svg>MiniMax-M2.1<svg class="ic s9"><use href="#i-chev-d"/></svg></button>
+                    <button class="cchip"><svg class="ic s11"><use href="#i-brain"/></svg>high<svg class="ic s9"><use href="#i-chev-d"/></svg></button>
+                    <button class="send" title="发送（Enter）"><svg class="ic"><use href="#i-up"/></svg></button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="item" style="margin-top:20px">
+      <div class="item-head">
+        <span class="item-no">2.1</span><h3>GitStatusBar 折叠为 chip 行（默认 22px，hover/点击展开）</h3>
+        <span class="tag opt">可选</span>
+      </div>
+      <p class="item-problem">
+        <b>问题</b>：现状整条 28px 常驻（目录 · 分支 ▾ · +3 −1 · 上下文 34% · 输入 · 输出），信息密度高但 90% 时间用不到；远程会话 / 无 git 目录时整行消失，输入区高度跳动。
+      </p>
+      <div class="duo">
+        <div>
+          <div class="duo-label"><span class="pill now">现状</span>常驻 28px 全量信息</div>
+          <div class="gitbar" style="border-radius:8px 8px 0 0">
+            <span class="seg"><svg class="ic s10"><use href="#i-folder"/></svg>snorkeling</span><span class="dot">·</span>
+            <button class="br"><svg class="ic s10"><use href="#i-branch"/></svg>main</button><span class="dot">·</span>
+            <span class="mono" style="font-size:11px"><span class="add">+3</span> <span class="del">−1</span></span>
+            <span class="ctx"><svg class="ic s10 bolt"><use href="#i-bolt"/></svg>上下文 34% · 输入 12k · 输出 8k</span>
+          </div>
+        </div>
+        <div>
+          <div class="duo-label"><span class="pill after">方案</span>默认 3 个 chip（22px）；点开才展全量（含上下文 hover 详情）</div>
+          <div class="gitbar mini proposed" style="border-radius:8px 8px 0 0">
+            <span class="mini-chip"><svg class="ic s10"><use href="#i-folder"/></svg>snorkeling</span>
+            <button class="mini-chip"><svg class="ic s10"><use href="#i-branch"/></svg>main<svg class="ic s9" style="margin-left:2px"><use href="#i-chev-d"/></svg></button>
+            <button class="mini-chip"><span class="mono" style="font-size:11px"><span class="add">+3</span> <span class="del">−1</span></span></button>
+            <span class="ctx" style="gap:6px"><svg class="ic s10 bolt"><use href="#i-bolt"/></svg>34%</span>
+          </div>
+        </div>
+      </div>
+      <div class="callout"><svg class="ic"><use href="#i-info"/></svg><span>落点：git-status-bar.tsx 加 <code>collapsed</code> 态（默认折叠、点击展开、运行中自动展开一次）；上下文百分比 ≥80% 的压缩提示条（B5-A）保持在展开态常显。</span></div>
+    </div>
+
+    <div class="callout"><svg class="ic"><use href="#i-info"/></svg><span><b>限宽档位需拍板</b>：768（与 chat 视图完全一致）vs 880（块内折中， rails/分桶头不显空）。两个都实现成本相同（一个 CSS 变量），上图可实时切换对比。</span></div>
+  </section>
+  <!-- ================= 轴 3：长会话滚动观感 ================= -->
+  <section class="sec" id="axis-3">
+    <div class="v-head">
+      <span class="tag rec">轴 ③</span>
+      <h2>长会话滚动观感（位置感 / 新消息锚点 / 回到底部）</h2>
+      <span class="v-meta">可交互：滚上去再点「模拟新消息」</span>
+    </div>
+    <p class="v-desc">
+      <b>问题</b>：长会话（500+ 条）在 all 模式下没有位置感——分页条只在 day/turn/interval/count 模式渲染；
+      回到底部钮是 36px 灰圆钮，不带新消息计数；流式中新内容到达时，被滚在上面的用户感知不到「下面有新东西」。
+    </p>
+
+    <div class="item">
+      <div class="item-head">
+        <span class="item-no">3.1</span><h3>回到底部钮升级为「跳到最新 + N 条新消息」pill，右下角停靠</h3>
+        <span class="tag rec">建议采纳</span>
+      </div>
+      <p class="item-problem">
+        <b>方案</b>：复用 <code>ScrollToBottomButton</code> 的容器位但改右下（避开中轴视觉焦点与分页条重叠）；有新内容时显示计数，点击直达并清零；无新内容时退化为图标态。批注轨已有的 <code>↑N</code> 端帽同口径。
+      </p>
+      <div class="pane w880">
+        <div class="pane-head">
+          <div class="pane-title">长会话滚动演示（all 模式）</div>
+          <span class="chip"><span class="cdot" style="background:var(--src-pi)"></span>pi</span>
+        </div>
+        <div class="pane-body" style="height:380px">
+          <div class="ann-rail"></div>
+          <div class="main-col">
+            <div class="scroll-wrap">
+              <!-- 3.2 all 模式位置条：现状 all 模式什么都不渲染 -->
+              <div class="pos-strip proposed" id="pos-strip"><b>12-28</b> · <b>#236/240</b> · 今天</div>
+              <div class="scroll" id="demo-scroll">
+                <div class="bucket-head tight">
+                  <span class="relabs">12-27 <span class="sep">·</span> 昨天</span><span class="rule"></span>
+                  <span class="bars"><span class="bar" style="background:var(--accent)"></span><span class="bar" style="background:var(--info)"></span></span>
+                  <span class="cnt">86</span>
+                </div>
+                <div class="mrow user"><div class="ububble compact"><div class="utext">长会话往上翻时，all 模式下没有位置感……</div></div></div>
+                <div class="mrow ai tight"><div class="aprose"><p>（往上多翻几屏，然后点下面的「模拟新消息到达」。）</p></div></div>
+                <div class="tool-row"><div class="tool-btn" style="cursor:default"><span class="sdot done"></span><svg class="tico ic s10"><use href="#i-file"/></svg><span class="tname">read</span><span class="tprev">pkg/aisessions/session_store.go</span></div></div>
+                <div class="tool-row"><div class="tool-btn" style="cursor:default"><span class="sdot done"></span><svg class="tico ic s10"><use href="#i-file"/></svg><span class="tname">read</span><span class="tprev">pkg/wshclient/wshclient.go</span></div></div>
+                <div class="mrow ai tight"><div class="aprose"><p>这里省略 200 条历史消息（虚拟化路径，tanstack virtualizer）。</p></div></div>
+                <div class="gap-row"><span class="g1"></span><span class="gt">… 跳过 1 天 …</span><span class="g1"></span></div>
+                <div class="bucket-head tight">
+                  <span class="relabs">今天 <span class="sep">·</span> 12-28</span><span class="rule"></span>
+                  <span class="bars"><span class="bar" style="background:var(--accent)"></span><span class="bar" style="background:var(--accent)"></span><span class="bar" style="background:var(--info)"></span></span>
+                  <span class="cnt">154</span>
+                </div>
+                <div class="mrow user"><div class="ububble compact"><div class="utext">今天继续：把昨天没改完的部分收尾。</div></div></div>
+                <div class="mrow ai tight"><div class="aprose"><p>好，昨天停在 <code>messageRowSpacing</code> 的交界处……</p></div></div>
+                <div class="tool-row running">
+                  <button class="tool-btn"><span class="sdot run"></span><svg class="tico ic s10"><use href="#i-tool"/></svg><span class="tname">b/test</span><span class="tprev">go test ./pkg/aisessions/</span><span class="tel">6s</span></button>
+                </div>
+                <div class="mrow ai tight"><div class="aprose"><p>测试通过。新消息会追加在这一行下面（先往上翻，再点右下按钮「模拟新消息到达」）。</p></div></div>
+                <div id="demo-new-host"></div>
+              </div>
+              <!-- 3.1 跳到最新 pill：右下 + 计数 -->
+              <button class="jump-pill proposed hide" id="demo-pill" onclick="jumpDemoBottom()">
+                <svg class="ic s12"><use href="#i-down"/></svg><span class="n" id="demo-pill-n">3 条新消息</span>
+              </button>
+            </div>
+            <div class="composer-zone">
+              <div class="composer-wrap">
+                <div class="composer-card">
+                  <textarea class="composer-input" rows="1" placeholder="给 Agent 发消息…"></textarea>
+                  <div class="composer-tools">
+                    <button class="cbtn"><svg class="ic"><use href="#i-plus"/></svg></button>
+                    <button class="cchip"><svg class="ic s11"><use href="#i-robot"/></svg>pi<svg class="ic s9"><use href="#i-chev-d"/></svg></button>
+                    <button class="send" title="发送（Enter）" onclick="simulateNewMessage()"><svg class="ic"><use href="#i-up"/></svg></button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:10px">
+        <button class="theme-btn" style="margin-left:0" onclick="simulateNewMessage()">模拟新消息到达（×3）</button>
+        <button class="theme-btn" style="margin-left:0" onclick="jumpDemoBottom()">跳到最新</button>
+      </div>
+      <div class="callout"><svg class="ic"><use href="#i-info"/></svg><span>对照：基线区块里的回到底部钮是<b>居中</b> 36px 灰圆钮（scroll-to-bottom-button.tsx 现状）；本方案右下停靠 + 计数 + 点击清零。落地只改 <code>ScrollToBottomButton</code> 的定位类与文案分支，不动滚动逻辑。</span></div>
+    </div>
+
+    <div class="item">
+      <div class="item-head">
+        <span class="item-no">3.2</span><h3>all 模式轻量位置条</h3>
+        <span class="tag opt">可选</span>
+      </div>
+      <p class="item-problem">
+        <b>方案</b>：all 模式下复用分页条的顶部位置渲染一条只读位置条（<code>12-28 · #236/240 · 今天</code>），数据全部来自现有 <code>activeSeqFromVirtualItems</code> / <code>buildSeqToIndex</code>，零新请求。上面的演示滚动时顶部条会实时更新（拟真）。
+      </p>
+      <div class="callout"><svg class="ic"><use href="#i-info"/></svg><span>与分页条互斥：day/turn/interval/count 模式仍用分页条（已有位置信息）；只在 all 模式渲染，避免双条。可与 3.1 合并拍板。</span></div>
+    </div>
+
+    <div class="item">
+      <div class="item-head">
+        <span class="item-no">3.3</span><h3>新消息锚点 flash（复用 performJump 高亮口径）</h3>
+        <span class="tag opt">可选</span>
+      </div>
+      <p class="item-problem">
+        <b>方案</b>：跳到最新后，对最新一条消息行播 <code>outline: 2px solid rgba(120,150,255,.75)</code> 1200ms 渐隐——与批注跳转的 flash（session-detail.tsx:904）完全同款；点「模拟新消息到达」后点 pill 可见。
+      </p>
+      <div class="callout"><svg class="ic"><use href="#i-info"/></svg><span>浮动件编队一览（避免重叠，均已核对真实坐标）：日 chip 左上（<code>left-2 top-1.5</code>，max-w 45%）· 分页条/位置条中上（<code>left-1/2 top-1.5</code>，搜索浮层展开时下移 <code>top-[52px]</code>）· 大纲轨右缘（<code>right-0 top-1/2</code>）· 跳最新 pill 右下（本方案新增位，不与任何现有件冲突）。</span></div>
+    </div>
+  </section>
+
+  <div class="callout info">
+    <svg class="ic"><use href="#i-info"/></svg>
+    <span><b>待 nita 拍板清单</b>：① 1.1–1.3 密度三项（建议全采纳）② 1.4 气泡 padding（可选）③ 2.0 限宽档位 768 vs 880（需拍板）④ 2.1 gitbar 折叠（可选）⑤ 3.1 跳最新 pill（建议采纳）⑥ 3.2/3.3（可选，可与 3.1 合并）⑦ 单 Header 融合方案 → 见 <code>session-detail-block-header/</code>（独立拍板）。落地顺序建议：密度三项 → 跳最新 pill → 限宽（拍板后）→ 可选项。</span>
+  </div>
+
+<script>
+/* ================= 主题切换（对齐 session-detail-block-header 惯例） ================= */
+function toggleTheme(){
+  const html=document.documentElement;
+  const next=html.getAttribute("data-theme")==="dark"?"light":"dark";
+  html.setAttribute("data-theme",next);
+  document.getElementById("theme-label").textContent=next==="dark"?"浅色":"深色";
+}
+
+/* ================= 基线：工具组展开 + 回到底部钮 ================= */
+function toggleGroup(id){document.getElementById(id).classList.toggle("open");}
+(function(){
+  const scroll=document.getElementById("base-scroll");
+  const stbb=document.getElementById("base-stbb");
+  if(!scroll||!stbb)return;
+  const update=()=>{const nearBottom=scroll.scrollHeight-scroll.scrollTop-scroll.clientHeight<48;stbb.classList.toggle("hide",nearBottom);};
+  scroll.addEventListener("scroll",update,{passive:true});
+  update();
+  stbb.addEventListener("click",()=>scroll.scrollTo({top:scroll.scrollHeight,behavior:"smooth"}));
+  document.querySelectorAll("#base-tg .tool-btn").forEach(b=>b.addEventListener("click",()=>b.closest(".tool-row").classList.toggle("open")));
+})();
+
+/* ================= 轴2：限宽档切换 ================= */
+function setWidth(w){
+  const stage=document.getElementById("stage2");
+  stage.classList.remove("w768","w880");
+  if(w==="768")stage.classList.add("w768");
+  if(w==="880")stage.classList.add("w880");
+  document.querySelectorAll(".seg2 button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.w===w)));
+}
+
+/* ================= 轴3：跳最新 pill + 新消息锚点 ================= */
+let demoNewCount=0;
+function simulateNewMessage(){
+  const host=document.getElementById("demo-new-host");
+  const scroll=document.getElementById("demo-scroll");
+  const pill=document.getElementById("demo-pill");
+  for(let i=0;i<3;i++){
+    const row=document.createElement("div");
+    row.className="mrow ai tight flash-row flash-anim";
+    row.style.marginTop=(i===0?"16px":"4px");
+    row.innerHTML='<div class="aprose"><p>（新消息 '+(demoNewCount*3+i+1)+'）流式回复到达——若用户滚在上面，右下 pill 计数 +1，点击直达并高亮锚点。</p></div>';
+    host.appendChild(row);
+  }
+  demoNewCount+=3;
+  const nearBottom=scroll.scrollHeight-scroll.scrollTop-scroll.clientHeight<64;
+  if(nearBottom){
+    scroll.scrollTo({top:scroll.scrollHeight,behavior:"smooth"});
+    document.getElementById("demo-pill-n").textContent=demoNewCount+" 条新消息";
+    pill.classList.add("hide");
+  }else{
+    document.getElementById("demo-pill-n").textContent=demoNewCount+" 条新消息";
+    pill.classList.remove("hide");
+  }
+  updatePosStrip();
+}
+function jumpDemoBottom(){
+  const scroll=document.getElementById("demo-scroll");
+  const pill=document.getElementById("demo-pill");
+  scroll.scrollTo({top:scroll.scrollHeight,behavior:"smooth"});
+  pill.classList.add("hide");
+  demoNewCount=0;
+  const rows=document.querySelectorAll("#demo-new-host .flash-row");
+  const last=rows[rows.length-1];
+  if(last){last.classList.remove("flash-anim");void last.offsetWidth;last.classList.add("flash-anim");}
+}
+function updatePosStrip(){
+  const scroll=document.getElementById("demo-scroll");
+  const strip=document.getElementById("pos-strip");
+  if(!scroll||!strip)return;
+  const ratio=scroll.scrollTop/Math.max(1,scroll.scrollHeight-scroll.clientHeight);
+  const total=240+demoNewCount;
+  const seq=Math.max(1,Math.round(120+ratio*(total-120)));
+  const today=ratio>0.45;
+  strip.innerHTML="<b>"+(today?"12-28":"12-27")+"</b> · <b>#"+seq+"/"+total+"</b> · "+(today?"今天":"昨天");
+}
+(function(){
+  const scroll=document.getElementById("demo-scroll");
+  if(!scroll)return;
+  scroll.addEventListener("scroll",()=>{
+    const nearBottom=scroll.scrollHeight-scroll.scrollTop-scroll.clientHeight<64;
+    const pill=document.getElementById("demo-pill");
+    if(nearBottom){pill.classList.add("hide");demoNewCount=0;}
+    updatePosStrip();
+  },{passive:true});
+  updatePosStrip();
+})();
+</script>
+</div>
+</body>
+</html>
