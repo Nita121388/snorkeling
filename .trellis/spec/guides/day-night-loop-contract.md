@@ -194,3 +194,17 @@ powershell 包装在 macOS 无此命令、`cmd /c ... >nul` 在 POSIX 下不成�
 - **agent 永远不写 `gate --gate g1|g4|g6 --by <人>`**，除非当次对话里人明确说了「可以/签字/开工」，
   且验收记录要抄原话（见 L-0005 第 2 条）。
 - 人墙包进入晨报「待拍板」区，不进入机器通道；不要靠重试、换判据或改类型绕过。
+
+### L-0014 `queue gate` 与 `queue rebuild` 写入路径冲突：gate 会清掉 rebuild 补回的门凭据文件（2026-12-28 两次实锤）
+
+夜间接力实测：先跑 `queue rebuild`（补回 23 个缺失门凭据投影文件，loop/gates/ 250 个），随后任意一次
+`queue gate --id X --gate gN` 执行后 loop/gates/ 立刻回到 227——gate 命令按自身索引（gates.json）剪枝
+投影文件，而 rebuild 的产物不更新该索引；且 gate 无 dry-run、未知 flag 被静默忽略（L-0006），误跑即落签。
+
+纪律：
+
+1. **顺序固定为「gate → rebuild」**：每次调用 `queue gate`（含补签历史包）后，同一次提交前必跑
+   `queue rebuild` 恢复投影文件；两者顺序颠倒必然丢文件。
+2. 提交前用 `git status loop/gates/ | grep -c "^ D"` 自检：出现删除行即说明 gate 又清了文件，重跑 rebuild。
+3. 引擎侧修复方向（已记 snorkeling INBOX #20）：rebuild 与 gate 应共用同一写入路径/索引，或 gate 剪枝
+   前先合并 rebuild 的产物。修复合入前，本纪律对所有夜班会话生效。
