@@ -968,3 +968,73 @@ func TestHookErrorSlotIsOutrankedOnlyBySameSourceWorking(t *testing.T) {
 		t.Fatalf("agent_start must self-heal the red badge, got %+v", status)
 	}
 }
+
+// TestCanonicalBackfillsSessionIdAcrossSources: a block's session identity is
+// block-scoped, not source-scoped. When a higher-ranked source (e.g. a gate
+// blocked report, which never carries a session id — see reportGateBlocked)
+// wins the canonical slot while another live source knows the session id, the
+// canonical status must keep that session id: frontend agent-emoji lookup
+// keys off status.sessionId and a canonical without it drops the emoji.
+func TestCanonicalBackfillsSessionIdAcrossSources(t *testing.T) {
+	ResetForTesting()
+	setTestNow(1_700_000_000_000)
+
+	_, _, err := Report(AgentStatusReport{
+		BlockId:    "block-1",
+		Source:     SourceHook,
+		State:      StateWorking,
+		SessionId:  "sess-1",
+		Seq:        10,
+	}, "")
+	if err != nil {
+		t.Fatalf("Report working returned error: %v", err)
+	}
+
+	// Gate blocked report (reportGateBlocked shape: no SessionId, blocked wins
+	// the state rank over working).
+	_, _, err = Report(AgentStatusReport{
+		BlockId: "block-1",
+		Source:  SourceGate,
+		State:   StateBlocked,
+		Phase:   PhaseApproval,
+		Reason:  "gate:screen-rule",
+		TtlMs:   30 * 60_000,
+	}, "")
+	if err != nil {
+		t.Fatalf("Report gate blocked returned error: %v", err)
+	}
+
+	status := Get("block-1")
+	if status == nil || status.State != StateBlocked {
+		t.Fatalf("expected blocked canonical, got %+v", status)
+	}
+	if status.SessionId != "sess-1" {
+		t.Fatalf("canonical must keep the session id known by another live source, got %q", status.SessionId)
+	}
+
+	// The reverse shape: a provider error report (no session id) outranks an
+	// idle hook report that carries the session id.
+	ResetForTesting()
+	setTestNow(1_700_000_000_000)
+	_, _, _ = Report(AgentStatusReport{
+		BlockId:   "block-2",
+		Source:    SourceHook,
+		State:     StateIdle,
+		SessionId: "sess-2",
+		Seq:       1,
+	}, "")
+	_, _, _ = Report(AgentStatusReport{
+		BlockId: "block-2",
+		Source:  SourceProvider,
+		State:   StateRateLimited,
+		Reason:  "model-http-429",
+		TtlMs:   1000,
+	}, "")
+	status2 := Get("block-2")
+	if status2 == nil || status2.State != StateRateLimited {
+		t.Fatalf("expected rate-limited canonical, got %+v", status2)
+	}
+	if status2.SessionId != "sess-2" {
+		t.Fatalf("rate-limited canonical must keep the session id known by the hook source, got %q", status2.SessionId)
+	}
+}

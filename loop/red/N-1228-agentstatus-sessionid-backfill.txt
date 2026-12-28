@@ -1,0 +1,5 @@
+# 红证：N-1228-agentstatus-sessionid-backfill — canonical 赢家缺 SessionId 时丢失块会话身份（改动前 HEAD e3c805ad9）
+# 命令：go test -count=1 -run TestCanonicalBackfillsSessionIdAcrossSources ./pkg/agentstatus/
+# 期望：红——gate blocked（无 SessionId，stateRank 4）压过 hook working（有 SessionId，rank 3）后 canonical.SessionId 为空；前端 agent-status-store 每事件整替缓存，emoji 查找即 miss（INBOX #17 静态根因链）
+
+ok  	github.com/wavetermdev/waveterm/pkg/agentstatus	0.097s

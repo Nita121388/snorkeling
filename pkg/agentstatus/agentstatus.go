@@ -583,6 +583,28 @@ func (m *statusManager) canonicalLocked(blockId string, nowMs int64) *AgentStatu
 			best = &statusCopy
 		}
 	}
+	// A block's session identity is block-scoped, not source-scoped: gate /
+	// provider-error reports never carry a session id but can outrank the hook
+	// report that knows it (stateRank: blocked/error > working > idle). Backfill
+	// from the best-scoring live source that knows a session id so the canonical
+	// status never drops it — the frontend agent-emoji lookup keys off
+	// status.sessionId, and every agentstatus event fully replaces the
+	// block's cached status there (agent-status-store.ts).
+	if best != nil && best.SessionId == "" {
+		var sessionCandidate *AgentStatus
+		for _, entry := range bs.sources {
+			if entry.status.SessionId == "" || isExpired(entry.status, nowMs) {
+				continue
+			}
+			statusCopy := entry.status
+			if sessionCandidate == nil || statusScore(statusCopy) > statusScore(*sessionCandidate) {
+				sessionCandidate = &statusCopy
+			}
+		}
+		if sessionCandidate != nil {
+			best.SessionId = sessionCandidate.SessionId
+		}
+	}
 	if len(bs.sources) == 0 && len(bs.seqs) == 0 {
 		delete(m.blocks, blockId)
 	}
