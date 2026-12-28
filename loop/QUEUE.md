@@ -2,7 +2,7 @@
 
 # QUEUE
 
-> 生成于 2026-12-19T19:40:40Z · 真相源 `loop/queue.json`（人/看板经 `bin/queue.mjs` 写）
+> 生成于 2026-12-28T13:16:47Z · 真相源 `loop/queue.json`（人/看板经 `bin/queue.mjs` 写）
 
 | 包 | 优先级 | 类型 | 门 | 门状态 | 运行 | 说明 |
 |---|---|---|---|---|---|---|
@@ -23,7 +23,12 @@
 | `N-1127-perf-w2-1b-entry-chunk-layout` | P0 | bug | 1/1 | clear | released | Wave 2-1b: 入口 chunk 布局——monaco/shiki 脱离入口静态闭包（31.52MB → 10.62MB） |
 | `N-1130-wavesrv-respawn-fix` | P0 | bug | 1/1 | clear | released | wavesrv OOM 自动拉起链路 P0 修复：Node ws error 监听 + 端点/AuthKey/globalWS 重定向 + respawn hook 持久化 + 崩溃取证 |
 | `N-1212-wsh-remote-install-fix` | P0 | bug | 1/1 | clear | green | 修复远程 wsh 每次触发重装与升级慢（Windows gzip 脚本语法错 / PS 5.1 stderr 误杀 / POSIX 升级 gzip & 共享缓存 / 去冗余 SSH 探测 / 消 3s 盲等 / WSL & 路径补齐） |
+| `N69-1226-al1-sidecar-workflow` | P0 | bug | 1/1 | clear | green | Pack AL-1: ACP Sidecar 16KiB 输出溢出落盘 + P4 Workflow 真事件源接线 + Trigger 5s 唤醒超时 |
+| `N70-1226-md1-readonly-surfaces` | P0 | bug | 1/1 | clear | green | Pack MD-1: 抽出轻量 MarkdownReadonly 收口 Hero Charter / Hero Bot / CommonText Hub / CommonText 详情纯文本渲染 |
+| `N72-1226-h1-hero-ux-concurrency` | P0 | bug | 1/1 | clear | green | Pack H1: agentrun 并发上限不计 idle + LRU 回收 (L64) + Hero 升格 TUI 禁静默回退 (L59) + 发送框增高贴图 (L61) + 钉住改图标 (L63) |
+| `N74-1226-al2-w1-budget-knownhosts` | P0 | bug | 1/1 | clear | green | Pack AL-2 + W1: Lody 16-hop 链深预算与反向唤醒禁止 + SSH known_hosts 单行容错告警 (L66) + wsh auth grant --ttl 支持 d 后缀 |
 | `N-1109-agent-chip-conditional-hook` | P0 | bug | 1/1 | clear | released | Agent 状态 chip 条件调用 hook 导致整窗白屏（React #310） |
+| `N71-1226-hr1-headless-runs-hub` | P0 | feature | 3/3 | clear | green | Pack HR-1: CommonText 审批中心新增后台运行 Tab + 共享水合 Store + agentrun 中文标题 UTF-8 修复与 --title |
 | `F-1211-turn-duration-legibility-v2` | P1 | bug | 1/1 | clear | green | 轮内时长段条不可读：同色相低透明度 + 4px 高度 → 分色 / 加高 / 段级 title |
 | `F-1210-aisessions-turn-duration-v2` | P1 | feature | 3/3 | clear | green | AI 会话详情：轮内运行时长段 think/tool/reply/idle + 头部时长三元组 |
 | `N-1105-harness-redproof` | P1 | chore | 0/1 | blocked:g5 | idle | 合规（G5）：not-run |
@@ -87,6 +92,7 @@
 | `N37-1217-agentrun-crash-stderr-drain-race` | P1 | bug | 1/1 | clear | running | agentrun 崩溃测试 CI-only flaky 根因收口：TurnFailed 错误组装与 stderr 排干竞态，handleProcessExit 组装错误前有界等待排干完成 |
 | `N38-1217-commontext-page-icon-active-index` | P1 | bug | 1/1 | clear | green | Common Text 页面图标 emoji picker 高亮索引不随搜索词回落：过滤后高亮停在错行，Enter 选中无可见高亮的末项 |
 | `N43-1217-inline-palette-active-index` | P1 | bug | 1/1 | clear | green | 块编辑器内联 slash 与 emoji 调色板改词后 activeIndex 不重置：Enter 选中错行或与显示高亮不一致 |
+| `N44b-1217-treeview-i18n` | P1 | bug | 1/1 | clear | running | Files 目录树 treeview 分片硬编码英文迁 preview:tree：合成行（Loading/错误/截断）+ 悬浮卡片（Size/Modified/Not found/类型徽章）zh 不再弹英文（N44 判据踩坑重建：eslint 0 problems 时不打印行，判据改 exit code） |
 | `N47-1218-aisessions-test-isolation` | P1 | bug | 1/1 | clear | green | aisessions 两包测试默认路径隔离：TestMain 重定向 WAVETERM_AI_SESSIONS_* + 诱饵 home 零触碰契约（不再打开开发机真实 3.7GB 库） |
 | `N51-1218-docsite-ci-red` | P1 | bug | 1/1 | clear | green | Docsite CI 红收口：i18n.mdx 三处 MDX 层错误（{{error}} 表达式/嵌套反引号 span/断链 cc-switch 页）+ 悬空 storybook 引用 |
 | `N65-1219-term-header-status-fix` | P1 | bug | 1/1 | clear | green | agent TUI 块头按钮未知态标本兼治：中性展示+有限重试+resync 补偿拉取（成功路径零额外 RPC） |
@@ -134,6 +140,7 @@
 | `N-1207-tab-content-width` | P1 | bug | 1/1 | clear | green | Tab 宽度按内容分档：无 Agent 内容的 Tab 不再占满档位宽 |
 | `N52-1218-timeline-phase-colors` | P1 | feature | 3/3 | clear | green | P8：Overview 时间线 working 段按 phase 细分——思考紫/命令青/待批准黄，工具与空 phase 保持现行蓝（方向 A 已拍板） |
 | `N54-1218-wsh-token-strictness-report` | P1 | question | 1/1 | clear | green | wsh token 严格度查因报告：三套凭据链 + 四因根因（Windows 随机端口 socket 嵌 token 致重启全灭），推荐方案②socket 解绑+①observe 长效档（待批） |
+| `N73-1226-md3-block-fingerprint` | P1 | feature | 3/3 | clear | green | Pack MD-3: 借鉴 Quiet.md 实现 pkg/mdblock 块级指纹引用 (#ref~fp) + rev 乐观锁 + LCS 块级 diff + wsh md CLI |
 | `N-1207-newtab-black-boot-v2` | P1 | bug | 1/1 | clear | released | 新开/冷 Tab 黑屏：前端初始化容错（字体去阻塞 + 可见性先于 wave-ready + BadgeAutoClearing 判空 + 后端读取超时） |
 | `N-1120-property-status-to-select` | P1 | bug | 1/1 | clear | released | 属性 status 类型彻底退役（数据迁移 status→select + 改类型浮层修复） |
 | `N-1201-term-header-init-start` | P1 | bug | 1/1 | clear | released | agent 块 header 图标 init 态退化为重启入口：点击前复核 controller 状态 + 首次拉取补 catch + 重连补拉 |
@@ -226,8 +233,8 @@
 | `N62-1219-readme-refresh` | P2 | docs | 1/1 | clear | green | README 四语言优化：结构对齐（10/10/10/10）+ Custom Highlights 六主题重组（23 条含出处）+ 断链/锚点修复（INBOX N52 方向） |
 | `N64-1219-commontext-create-gate` | P2 | feature | 3/3 | clear | green | CommonText agent 建卡入口带人批闸门：wsh data create 落待批准卡 + UI 行内批准/拒绝（INBOX #18） |
 | `N67-1219-webview-icon-title` | P2 | feature | 3/3 | clear | green | webview Block 显示网页自身 favicon 与标签页标题（方向 A：渲染层直连两事件，~90 行，F-1209 素材兑现） |
-| `N7-1216-i18n-scan-gate-green` | P2 | bug | 0/1 | blocked:g2 | green | 器具（G2）：no-red-proof |
-| `N9-1216-tab-agent-avatar-no-border` | P2 | bug | 0/1 | blocked:g2 | committed | 器具（G2）：no-red-proof |
+| `N7-1216-i18n-scan-gate-green` | P2 | bug | 1/1 | clear | green | i18n 硬编码扫描闸门收口：三处用户可见文案 i18n 化 + 非 UI 条目补 allowlist，scan 由红转绿 |
+| `N9-1216-tab-agent-avatar-no-border` | P2 | bug | 1/1 | clear | committed | App Tab 栏 agent 头像去掉边框与底色（用户 2026-12-10 原话需求，Trellis 任务悬置未落地） |
 | `F-1109-agent-block-launch` | P2 | feature | 0/3 | blocked:g1 | idle | 需求（G1）：unsigned |
 | `F-1118-agent-block-send` | P2 | feature | 0/3 | blocked:g1 | idle | 需求（G1）：unsigned |
 | `N-1124-agentsend-image-paste` | P3 | feature | 3/3 | clear | green | Overview composer 支持粘贴图片（落盘 + markdown 引用） |
