@@ -1,0 +1,6 @@
+{
+  "g2": {
+    "redProof": "go test ./... 实测 4 FAIL（隔离复跑全红，证据 .trellis/tasks/12-28-overnight-relay-1228/research/1228-go-red-audit.md + CI run 52314878964 同族）",
+    "at": "2026-12-28T14:38:30Z"
+  }
+}
