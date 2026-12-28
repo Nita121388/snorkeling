@@ -60,8 +60,11 @@ jobs:
                   path: docs/build
     deploy:
         name: Deploy to GitHub Pages
-        # Only deploy when pushed to the main branch
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        # Only deploy when pushed to the main branch.
+        # Fork 默认跳过：GitHub Pages 未启用时 actions/deploy-pages 会 404（创建 deployment 失败），
+        # 历史上该 fork 的 deploy 从未成功过（97/97 failure）。在仓库 Settings → Variables
+        # 设 DEPLOY_DOCSITE=true 且启用 Pages 后才真正部署；未设置时此 job 为 skipped，CI 不再红。
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOY_DOCSITE == 'true'
         needs: build
         # Grant GITHUB_TOKEN the permissions required to make a Pages deployment
         permissions:
