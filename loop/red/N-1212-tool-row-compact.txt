@@ -1,0 +1,47 @@
+# 红证：N-1212-tool-row-compact — agent GUI Block 工具执行行紧凑化 + AI meta 行 hover 浮层（补证 2026-12-28 夜间接力，实现 commit 350dff4fd 已落 12 天）
+# 命令：git checkout 350dff4fd~1 -- session-message.tsx session-detail.tsx（冻结实现，保留新契约测试）后
+#       npx vitest run frontend/app/view/aisessions/session-message.dom.test.tsx --reporter=dot
+# 期望：旧实现上 6/6 红（行无 relative 定位祖先、AI meta 非 absolute 浮层、spacingClass mt-1 不生效——即工具行间距翻倍问题本体）
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/6]⎯
+
+ FAIL  frontend/app/view/aisessions/session-message.dom.test.tsx > MessageCard spacing + AI meta overlay > renders the assistant meta row as an absolute hover overlay
+AssertionError: expected 'group scroll-mt-3 ly-enter mt-4' to contain 'relative'
+
+Expected: [32m"relative"[39m
+Received: [31m"group scroll-mt-3 ly-enter mt-4"[39m
+
+ ❯ frontend/app/view/aisessions/session-message.dom.test.tsx:249:31
+    247|         expect(row).not.toBeNull();
+    248|         // 浮层需要一个定位祖先
+    249|         expect(row.className).toContain("relative");
+       |                               ^
+    250|         const overlays = Array.from(row.querySelectorAll<HTMLElement>(…
+    251|             d.className.includes("absolute")
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/6]⎯
+
+ FAIL  frontend/app/view/aisessions/session-message.dom.test.tsx > MessageCard spacing + AI meta overlay > honours spacingClass when the parent computes tool-group spacing
+AssertionError: expected 'group scroll-mt-3 ly-enter mt-4' to contain 'mt-1'
+
+Expected: [32m"mt-1"[39m
+Received: [31m"group scroll-mt-3 ly-enter mt-4"[39m
+
+ ❯ frontend/app/view/aisessions/session-message.dom.test.tsx:268:31
+    266|         });
+    267|         const row = container.querySelector<HTMLElement>('[id="aisessi…
+    268|         expect(row.className).toContain("mt-1");
+       |                               ^
+    269|         expect(row.className).not.toContain("mt-4");
+    270|     });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/6]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  6 failed | 4 passed (10)
+   Start at  21:37:39
+   Duration  3.09s (transform 677ms, setup 21ms, collect 1.22s, tests 52ms, environment 588ms, prepare 62ms)
+
+
+# 修后（同测试，HEAD 恢复改动）：10 passed (10)（2026-12-28 21:39 复核）
