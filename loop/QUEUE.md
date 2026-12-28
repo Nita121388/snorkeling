@@ -2,7 +2,7 @@
 
 # QUEUE
 
-> 生成于 2026-12-28T13:34:01Z · 真相源 `loop/queue.json`（人/看板经 `bin/queue.mjs` 写）
+> 生成于 2026-12-28T13:46:54Z · 真相源 `loop/queue.json`（人/看板经 `bin/queue.mjs` 写）
 
 | 包 | 优先级 | 类型 | 门 | 门状态 | 运行 | 说明 |
 |---|---|---|---|---|---|---|
@@ -168,7 +168,7 @@
 | `N-1127-perf-w3-2d-save-messages-incremental` | P2 | bug | 0/1 | blocked:g2 | idle | 器具（G2）：no-red-proof |
 | `N-1206-connmonitor-activity-clock` | P2 | bug | 1/1 | clear | released | 修复既有红：MakeConnMonitor 创建时不初始化活动时钟（测试契约与实现不一致） |
 | `N-1210-tab-agent-entries-subscribe-gap` | P2 | bug | 1/1 | clear | green | Tab 头像/状态轨缺员：聚合 atom 只 peek 不订阅，后 acquire 的 Agent 永远不唤醒 |
-| `N-1212-tool-row-compact` | P2 | bug | 0/1 | blocked:g2 | green | 器具（G2）：no-red-proof |
+| `N-1212-tool-row-compact` | P2 | bug | 1/1 | clear | green | 2026-12-12 agent GUI Block 工具执行行排版过松：每条工具消息固定 mt-4 且脚下垫一行始终占高的页脚（#消息ID badge + 复制/批注按钮，仅 opacity-0 隐藏），两条工具执行之间间距翻倍、编号悬在每条工具行下；建议工具类消息做紧凑模式（收紧连续工具间距 + ID/按钮改 hover 浮层不占高或折进标题行），正式消息排版不变 @任务调度 Hero（task-dispatcher 会话 26a68e13） |
 | `N13-1216-overview-scrollbar-remaining-sites` | P2 | bug | 1/1 | clear | green | Overview 剩余两处滚动条收口：甘特 timeline 与定时任务条去 scrollbar-width 接统一自绘 |
 | `N40-1217-conntypeahead-actions-i18n` | P2 | bug | 1/1 | clear | accepted | 连接 typeahead 弹窗 6 处动作行/组头硬编码英文 i18n 化：zh 界面不再弹英文（Reconnect to X / Disconnect X / Edit Connections / X (New Connection) / Local / Remote） |
 | `N44-1217-ccswitch-test-db-isolation` | P2 | bug | 1/1 | clear | green | pkg/ccswitch 测试夹具 Windows HOME/USERPROFILE 双写隔离：不再读开发机真实 cc-switch 库（隐私泄漏进测试输出 + 2 例确定性失败） |

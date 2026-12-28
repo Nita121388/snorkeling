@@ -1,0 +1,61 @@
+# 红证：N-1228-reds-closeout — 1228 既有红三连收口（改动前 HEAD 423cd3477 + audit b4a5f8bd8 全量实测）
+# 命令1：npx vitest run --reporter=dot → 期望非0：1 failed + 1 套件失败（.cache/head/modal.dom.test.tsx 导入失败）
+# 命令2：npx eslint frontend emain electron.vite.config.ts → 期望 exit 1：2 errors（term-paste.ts:56 no-control-regex + emain/updater-shared.test.node.ts Parsing error project）
+# 命令3：npx vitest run frontend/app/view/term/term-file-url.test.ts → expected 'Ctrl-click to open in default app' received 'Ctrl-click to open in default browser'
+
+=== audit 摘录（research/1228-red-audit.md 二、失败明细）===
+## 二、失败明细
+
+### 红 1（vitest 套件级）：`.cache/head/modal.dom.test.tsx`
+
+```
+FAIL  .cache/head/modal.dom.test.tsx [ .cache/head/modal.dom.test.tsx ]
+Error: Failed to resolve import "./modal" from ".cache/head/modal.dom.test.tsx". Does the file exist?
+```
+
+- 性质：`.cache/head/` 下 12-15 23:27 遗留的 `frontend/app/modals/modal.dom.test.tsx` 陈旧副本（git-ignored 缓存产物），相对导入 `./modal` 在该目录不存在，**任何全量/单跑都必红**。
+- 正主 `frontend/app/modals/modal.dom.test.tsx` 单跑绿（本审计已复核 42/42 PASS）。
+- 根因：`vitest.config.ts` 的 `exclude` 列表没有 `**/.cache/**`（有 `.runcfg`、`.claude/worktrees`、`design` 等，唯独漏了本仓自己的 `.cache/`）。同目录还有 `keymodel.ts`、`keymodel.mine.ts` 残留（当前非测试文件，暂无害）。
+- **分类：C（环境/缓存残留污染测试发现）**——但修复是确定性的：在 `vitest.config.ts` exclude 补 `"**/.cache/**"`（或删除 `.cache/head/` 下的测试残留）。
+
+### 红 2（vitest 用例级）：`frontend/app/view/term/term-file-url.test.ts`
+
+```
+FAIL  terminalLinkHint > mentions the default app for file URLs
+AssertionError: expected 'Ctrl-click to open in default browser' to be 'default app'
+  at frontend/app/view/term/term-file-url.test.ts:138:56
+  expect(terminalLinkHint(CjkAnswerUrl, "Ctrl")).toBe("Ctrl-click to open in default app")
+  Received: "Ctrl-click to open in default browser"
+```
+
+- 复现：确定性，单跑该文件仍红（本审计已复核）。
+- 根因：fixture `CjkAnswerUrl` 是 `.html` 文件 URL；`63e328567`（2026-12-26，L50 文件打开策略落地）给 `terminalLinkHint` 加了 `htmlMode` 分支——`.html` 路径默认提示 `open in default browser`，非 HTML 才提示 `open in default app`。该 commit 漏改这条 10-22 时期写的旧断言（当时无 HTML 分支）。
+- 产品行为本身是 L50 有意设计（`.html` 走浏览器/预览偏好，`term-tooltip.tsx:202` 会传 `getHtmlOpenMode`），**非产品 bug**。
+- **分类：A（测试契约漂移，可确定性修）**——改法：该用例换用非 HTML 文件 URL 断言 `default app`，并补一条 `.html` URL 断言 `default browser`（顺带锁 L50 新契约）。
+
+### 红 3（eslint error 1/2）：`frontend/app/view/term/term-paste.ts:56`
+
+```
+56:36  error  Unexpected control character(s) in regular expression: \x1b  no-control-regex
+```
+
+- 来源：`88af7c172`（2026-12-26，Pi 多行文本强制 bracketed paste）。`/\x1b\[20[01]~/g` 是有意清洗终端转义序列（xterm bracketed paste 协议本身），非笔误。
+- **分类：A（lint 契约漂移，可确定性修）**——在该行加 `// eslint-disable-next-line no-control-regex`（带一句理由注释），或规则级 `no-control-regex: ["error", { allowContrasts: ... }]` 不适用，行级 disable 最贴切。
+
+### 红 4（eslint error 2/2）：`emain/updater-shared.test.node.ts`
+
+```
+0:0  error  Parsing error: "parserOptions.project" has been provided for @typescript-eslint/parser.
+（file not found in project ./tsconfig.json）
+```
+
+- 来源：`bc9b2c15d`（2026-12-26，updater checked/unchecked 区分）新增的 node 测试文件。
+- 根因：`tsconfig.json:3` 有意 exclude `"emain/**/*.test.node.ts"`（node --test 侧文件不进 tsc 项目），但 `eslint.config.js` 对 `emain/**/*.{ts,tsx}` 一律挂 `project: ./tsconfig.json` 的 type-aware 解析 → 该文件不在 project 内直接解析失败。这是仓内第一个 `*.test.node.ts`，暴露了 eslint 配置盲区。
+- **分类：A（lint 配置盲区，可确定性修）**——`eslint.config.js` 加一个 override 块：`files: ["emain/**/*.test.node.ts"]` 关闭 type-aware project（去掉 parserOptions.project / 交给基础解析）。
+- 佐证：12-26 两个 commit 均自称 eslint 绿，但当时跑的是改动目录的局部口径（如 treeview/i18n 收口只扫消费面），全产品面 eslint 自 12-26 起实为 2 errors。
+
+### eslint warnings（269 条，非红，仅记录）
+
+集中在 `@typescript-eslint/no-unused-vars`（大头）与 `prefer-const`；产品代码 warnings 与历史水位一致，未出现异常新增类别。`.trellis/tasks/.../updater` 等 research/原型文件不在产品口径内。
+
+## 三、分类汇总（A/B/C/D）
