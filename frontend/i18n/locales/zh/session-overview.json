@@ -265,6 +265,8 @@
         "colEnabled": "启用",
         "colActions": "操作",
         "heroUnbound": "未绑定",
+        "history": "历史",
+        "historyAria": "查看 {{name}} 的运行历史",
         "delete": "删除",
         "confirmDelete": "确认删除",
         "cancel": "取消",

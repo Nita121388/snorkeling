@@ -93,7 +93,7 @@ func CatchUpMissed(runner TaskRunner, items []wconfig.ScheduledTaskType, now tim
 		}
 		log.Printf("[scheduler] catch-up: task id=%s name=%q missed occurrence %s; running once", t.Id, t.Name, missed.Format(time.RFC3339))
 		if runner != nil {
-			runner.RunTask(t)
+			runTaskWithTrigger(runner, t, TriggerCatchup)
 		}
 		if markMissed != nil {
 			markMissed(t.Id)

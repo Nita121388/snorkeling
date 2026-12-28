@@ -27,6 +27,7 @@ import { globalStore } from "@/app/store/jotaiStore";
 import { modalsModel } from "@/app/store/modalmodel";
 import { RpcApi } from "@/app/store/wshclientapi";
 import { TabRpcClient } from "@/app/store/wshrpcutil";
+import { SchedTaskHistoryPanel } from "@/app/view/scheduledtasks/schedtask-history-panel";
 import { describeSchedule, schedTaskStatusColorVar } from "@/app/view/scheduledtasks/schedtask-shared";
 import type { HeroRosterEntry } from "@/app/workspace/hero-launch";
 import { i18n } from "@/i18n/config";
@@ -89,6 +90,7 @@ export function ScheduledTaskManagerModal({ onClose }: ScheduledTaskManagerModal
     const [error, setError] = useState<string>(null);
     const [status, setStatus] = useState<string>("");
     const [pendingDeleteId, setPendingDeleteId] = useState<string>(null);
+    const [historyTask, setHistoryTask] = useState<ScheduledTaskType | null>(null);
 
     const heroById = useMemo(() => {
         const map = new Map<string, HeroRosterEntry>();
@@ -244,57 +246,66 @@ export function ScheduledTaskManagerModal({ onClose }: ScheduledTaskManagerModal
             {/* Esc 挂在内容根上：React 事件在 #main 根容器收口，stopPropagation 可挡住
                 keymodel 的 document 级全局 Escape，避免“自己关一次、全局再关一次”。 */}
             <div className="schedtask-manager flex flex-col gap-3 min-h-0 flex-1" onKeyDown={handleKeyDown}>
-                {error != null && <div className="px-1 py-2 text-xs text-error shrink-0">{error}</div>}
-                {status !== "" && <div className="px-1 py-1 text-xs text-muted shrink-0">{status}</div>}
-
-                {loading ? (
-                    <div className="flex-1 flex items-center justify-center text-secondary text-sm">
-                        {t("modals:schedTaskManager.loading")}
-                    </div>
-                ) : tasks.length === 0 ? (
-                    <div
-                        data-schedtask-empty=""
-                        className="flex-1 flex flex-col items-center justify-center gap-2 p-8 text-center"
-                    >
-                        <i className="fa-sharp fa-solid fa-clock text-3xl text-muted" />
-                        <div className="text-sm font-semibold text-secondary">
-                            {t("modals:schedTaskManager.empty.title")}
-                        </div>
-                        <div className="text-xs text-muted">{t("modals:schedTaskManager.empty.description")}</div>
-                    </div>
+                {historyTask != null ? (
+                    <SchedTaskHistoryPanel task={historyTask} onBack={() => setHistoryTask(null)} />
                 ) : (
-                    <div className="flex-1 overflow-y-auto wide-scrollbar -mx-1 px-1">
-                        {tasks.map((task) => (
-                            <TaskRow
-                                key={task.id}
-                                task={task}
-                                hero={task.hero != null && task.hero !== "" ? heroById.get(task.hero) : null}
-                                pendingDelete={pendingDeleteId === task.id}
-                                onEdit={() => openEdit(task)}
-                                onToggle={() => toggleEnabled(task)}
-                                onRun={() => runNow(task)}
-                                onDeleteClick={() => setPendingDeleteId(task.id)}
-                                onDeleteCancel={() => setPendingDeleteId(null)}
-                                onDeleteConfirm={() => deleteTask(task)}
-                            />
-                        ))}
-                    </div>
-                )}
+                    <>
+                        {error != null && <div className="px-1 py-2 text-xs text-error shrink-0">{error}</div>}
+                        {status !== "" && <div className="px-1 py-1 text-xs text-muted shrink-0">{status}</div>}
 
-                {/* 底部动作行：计数在左、「新建任务」在右（与 CommonText 底栏同构）。 */}
-                <div data-schedtask-actions="" className="flex items-center gap-2 shrink-0">
-                    <span className="text-xs text-muted flex-1">
-                        {i18n.t("modals:schedTaskManager.count", { count: tasks.length })}
-                    </span>
-                    <button
-                        type="button"
-                        data-schedtask-new=""
-                        className="px-2.5 py-1 text-xs rounded bg-action text-actiontext hover:bg-actionhover cursor-pointer"
-                        onClick={openCreate}
-                    >
-                        {t("modals:schedTaskManager.newTask")}
-                    </button>
-                </div>
+                        {loading ? (
+                            <div className="flex-1 flex items-center justify-center text-secondary text-sm">
+                                {t("modals:schedTaskManager.loading")}
+                            </div>
+                        ) : tasks.length === 0 ? (
+                            <div
+                                data-schedtask-empty=""
+                                className="flex-1 flex flex-col items-center justify-center gap-2 p-8 text-center"
+                            >
+                                <i className="fa-sharp fa-solid fa-clock text-3xl text-muted" />
+                                <div className="text-sm font-semibold text-secondary">
+                                    {t("modals:schedTaskManager.empty.title")}
+                                </div>
+                                <div className="text-xs text-muted">
+                                    {t("modals:schedTaskManager.empty.description")}
+                                </div>
+                            </div>
+                        ) : (
+                            <div className="flex-1 overflow-y-auto overflow-x-hidden wide-scrollbar -mx-1 px-1">
+                                {tasks.map((task) => (
+                                    <TaskRow
+                                        key={task.id}
+                                        task={task}
+                                        hero={task.hero != null && task.hero !== "" ? heroById.get(task.hero) : null}
+                                        pendingDelete={pendingDeleteId === task.id}
+                                        onEdit={() => openEdit(task)}
+                                        onToggle={() => toggleEnabled(task)}
+                                        onRun={() => runNow(task)}
+                                        onHistory={() => setHistoryTask(task)}
+                                        onDeleteClick={() => setPendingDeleteId(task.id)}
+                                        onDeleteCancel={() => setPendingDeleteId(null)}
+                                        onDeleteConfirm={() => deleteTask(task)}
+                                    />
+                                ))}
+                            </div>
+                        )}
+
+                        {/* 底部动作行：计数在左、「新建任务」在右（与 CommonText 底栏同构）。 */}
+                        <div data-schedtask-actions="" className="flex items-center gap-2 shrink-0">
+                            <span className="text-xs text-muted flex-1">
+                                {i18n.t("modals:schedTaskManager.count", { count: tasks.length })}
+                            </span>
+                            <button
+                                type="button"
+                                data-schedtask-new=""
+                                className="px-2.5 py-1 text-xs rounded bg-action text-actiontext hover:bg-actionhover cursor-pointer"
+                                onClick={openCreate}
+                            >
+                                {t("modals:schedTaskManager.newTask")}
+                            </button>
+                        </div>
+                    </>
+                )}
             </div>
         </Modal>
     );
@@ -307,6 +318,7 @@ function TaskRow({
     onEdit,
     onToggle,
     onRun,
+    onHistory,
     onDeleteClick,
     onDeleteCancel,
     onDeleteConfirm,
@@ -317,6 +329,7 @@ function TaskRow({
     onEdit: () => void;
     onToggle: () => void;
     onRun: () => void;
+    onHistory: () => void;
     onDeleteClick: () => void;
     onDeleteCancel: () => void;
     onDeleteConfirm: () => void;
@@ -375,6 +388,16 @@ function TaskRow({
                 onClick={onRun}
             >
                 <i className="fa-solid fa-play" />
+            </button>
+            <button
+                type="button"
+                data-schedtask-history=""
+                title={t("modals:schedTaskManager.actions.history")}
+                aria-label={t("modals:schedTaskManager.actions.history")}
+                className="shrink-0 hover:bg-hoverbg rounded p-1 cursor-pointer"
+                onClick={onHistory}
+            >
+                <i className="fa-solid fa-clock-rotate-left" />
             </button>
             <button
                 type="button"

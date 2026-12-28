@@ -21,6 +21,10 @@ export function schedTaskStatusColorVar(status?: string): string {
         case "error":
         case "timeout":
             return "var(--error)";
+        case "missed-run":
+        case "cancelled":
+        case "skipped":
+            return "var(--warning, var(--secondary-text-color))";
         case "running":
             return "var(--accent-color)";
         default:
@@ -36,6 +40,10 @@ export function schedTaskStatusColorClass(status?: string): string {
         case "error":
         case "timeout":
             return "text-[var(--error)]";
+        case "missed-run":
+        case "cancelled":
+        case "skipped":
+            return "text-[var(--warning,var(--secondary-text-color))]";
         case "running":
             return "text-accent";
         default:

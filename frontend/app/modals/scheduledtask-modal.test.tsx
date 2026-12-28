@@ -45,6 +45,7 @@ vi.mock("@/app/store/wshclientapi", () => ({
         ScheduledTaskDeleteCommand: vi.fn(),
         ScheduledTaskRunNowCommand: vi.fn(),
         ScheduledTaskHistoryCommand: vi.fn(),
+        ScheduledTaskRunLogCommand: vi.fn(),
     },
 }));
 
@@ -134,6 +135,7 @@ beforeEach(() => {
     vi.mocked(RpcApi.ScheduledTaskDeleteCommand).mockResolvedValue(undefined as any);
     vi.mocked(RpcApi.ScheduledTaskRunNowCommand).mockResolvedValue(undefined as any);
     vi.mocked(RpcApi.ScheduledTaskHistoryCommand).mockResolvedValue([] as any);
+    vi.mocked(RpcApi.ScheduledTaskRunLogCommand).mockResolvedValue({ kind: "text", outputPath: "", content: "" } as any);
 });
 
 afterEach(() => {

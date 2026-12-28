@@ -167,6 +167,7 @@
         "actions": {
             "edit": "Edit",
             "runNow": "Run now",
+            "history": "History",
             "delete": "Delete",
             "confirmDelete": "Delete",
             "cancelDelete": "Cancel"

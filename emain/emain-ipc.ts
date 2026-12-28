@@ -15,12 +15,6 @@ import * as keyutil from "../frontend/util/keyutil";
 import { fireAndForget, parseDataUrl } from "../frontend/util/util";
 import { resolveGitBranch } from "./dev-git";
 import {
-    beginDataDirMigration,
-    cancelDataDirMigration,
-    getDataDirStatus,
-    restartAppAfterMigration,
-} from "./emain-datadir-migration";
-import {
     incrementTermCommandsDurable,
     incrementTermCommandsRemote,
     incrementTermCommandsRun,
@@ -28,6 +22,12 @@ import {
     setWasActive,
 } from "./emain-activity";
 import { createBuilderWindow, getAllBuilderWindows, getBuilderWindowByWebContentsId } from "./emain-builder";
+import {
+    beginDataDirMigration,
+    cancelDataDirMigration,
+    getDataDirStatus,
+    restartAppAfterMigration,
+} from "./emain-datadir-migration";
 import { coerceLocale, setMainLocale, tmew } from "./emain-i18n";
 import {
     callWithOriginalXdgCurrentDesktopAsync,
@@ -42,8 +42,8 @@ import { handleCtrlShiftState } from "./emain-util";
 import { getWaveVersion } from "./emain-wavesrv";
 import { createNewWaveWindow, getWaveWindowByWebContentsId } from "./emain-window";
 import { ElectronWshClient } from "./emain-wsh";
+import { encodeFilePathsBplist, encodeFileUrlsBplist, encodeGnomeCopiedFiles, encodeUriList } from "./encode-clipboard";
 import { getResolvedUpdateChannel, updater } from "./updater";
-import { encodeFilePathsBplist, encodeFileUrlsBplist } from "./encode-clipboard";
 
 const electronApp = electron.app;
 
@@ -818,9 +818,10 @@ export function initIpcHandlers() {
     });
 
     electron.ipcMain.handle("write-clipboard-files", async (_event, filePaths: string[], fallbackText?: string) => {
-        const validFilePaths = (Array.isArray(filePaths) ? filePaths : []).filter((filePath) => {
-            return typeof filePath === "string" && filePath !== "" && fs.existsSync(filePath);
-        });
+        const validFilePaths = (Array.isArray(filePaths) ? filePaths : [])
+            .filter((filePath) => typeof filePath === "string" && filePath !== "")
+            .map((filePath) => path.resolve(filePath))
+            .filter((filePath) => fs.existsSync(filePath));
         const text = typeof fallbackText === "string" && fallbackText !== "" ? fallbackText : validFilePaths.join("\n");
         if (validFilePaths.length === 0) {
             if (text !== "") {
@@ -836,6 +837,24 @@ export function initIpcHandlers() {
             electron.clipboard.writeBuffer("public.file-url", encodeFileUrlsBplist(validFilePaths));
             return true;
         }
+        if (process.platform === "linux") {
+            // Linux file managers read the file list from text/uri-list and/or
+            // x-special/gnome-copied-files; both formats ride alongside the
+            // plain-text fallback. Directories are included: existsSync accepts
+            // them just like files.
+            electron.clipboard.write({
+                text,
+            });
+            electron.clipboard.writeBuffer("text/uri-list", encodeUriList(validFilePaths));
+            electron.clipboard.writeBuffer(
+                "x-special/gnome-copied-files",
+                encodeGnomeCopiedFiles(validFilePaths, "copy")
+            );
+            return true;
+        }
+        // Windows: the real file clipboard (CF_HDROP) is written by the Go
+        // server via WriteClipboardFilesCommand; if the frontend lands here
+        // anyway (older server, RPC failure), keep the safe text fallback.
         electron.clipboard.writeText(text);
         return false;
     });

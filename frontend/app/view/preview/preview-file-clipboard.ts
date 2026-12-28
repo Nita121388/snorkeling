@@ -3,6 +3,7 @@
 
 import { globalStore } from "@/app/store/jotaiStore";
 import { TabRpcClient } from "@/app/store/wshrpcutil";
+import { isWindows } from "@/util/platformutil";
 import { isLocalConnName } from "@/util/util";
 import { formatRemoteUri } from "@/util/waveutil";
 import { atom, type PrimitiveAtom } from "jotai";
@@ -66,6 +67,25 @@ async function writePreviewFileItemsToSystemClipboard(items: PreviewFileClipboar
     const localPaths = items.filter((item) => isLocalConnName(item.conn)).map((item) => item.path);
     const api = (window as any)?.api as ElectronApi | undefined;
     try {
+        // Windows: ask the Go server to write a native CF_HDROP (real files,
+        // "copy" drop effect) so Explorer / chat apps / upload dialogs paste the
+        // files themselves. Any failure (older server, RPC hiccup) silently
+        // falls through to the portable path-text fallbacks below.
+        if (isWindows() && localPaths.length > 0) {
+            try {
+                const { RpcApi } = await import("@/app/store/wshclientapi");
+                const wroteNatively = await RpcApi.WriteClipboardFilesCommand(TabRpcClient, {
+                    paths: localPaths,
+                });
+                if (wroteNatively) {
+                    return;
+                }
+            } catch (e) {
+                // Older server, RPC hiccup, headless env: fall through to the
+                // portable path-text fallbacks below.
+                console.warn("native file clipboard write failed, falling back to path text", e);
+            }
+        }
         if (api?.writeClipboardFiles != null && localPaths.length > 0) {
             const wroteFiles = await api.writeClipboardFiles(localPaths, fallbackText);
             if (wroteFiles) {

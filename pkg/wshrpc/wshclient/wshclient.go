@@ -1421,6 +1421,12 @@ func ScheduledTaskRunCommand(w *wshutil.WshRpc, data string, opts *wshrpc.RpcOpt
 	return resp, err
 }
 
+// command "scheduledtaskrunlog", wshserver.ScheduledTaskRunLogCommand
+func ScheduledTaskRunLogCommand(w *wshutil.WshRpc, data wshrpc.ScheduledTaskRunLogRequest, opts *wshrpc.RpcOpts) (*wshrpc.ScheduledTaskRunLogResult, error) {
+	resp, err := sendRpcRequestCallHelper[*wshrpc.ScheduledTaskRunLogResult](w, "scheduledtaskrunlog", data, opts)
+	return resp, err
+}
+
 // command "scheduledtaskrunnow", wshserver.ScheduledTaskRunNowCommand
 func ScheduledTaskRunNowCommand(w *wshutil.WshRpc, data string, opts *wshrpc.RpcOpts) error {
 	_, err := sendRpcRequestCallHelper[any](w, "scheduledtaskrunnow", data, opts)
@@ -1877,6 +1883,12 @@ func WriteAppGoFileCommand(w *wshutil.WshRpc, data wshrpc.CommandWriteAppGoFileD
 func WriteAppSecretBindingsCommand(w *wshutil.WshRpc, data wshrpc.CommandWriteAppSecretBindingsData, opts *wshrpc.RpcOpts) error {
 	_, err := sendRpcRequestCallHelper[any](w, "writeappsecretbindings", data, opts)
 	return err
+}
+
+// command "writeclipboardfiles", wshserver.WriteClipboardFilesCommand
+func WriteClipboardFilesCommand(w *wshutil.WshRpc, data wshrpc.CommandWriteClipboardFilesData, opts *wshrpc.RpcOpts) (bool, error) {
+	resp, err := sendRpcRequestCallHelper[bool](w, "writeclipboardfiles", data, opts)
+	return resp, err
 }
 
 // command "writetempfile", wshserver.WriteTempFileCommand

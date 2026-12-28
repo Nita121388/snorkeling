@@ -67,7 +67,7 @@ import {
 } from "./commontext-paste-image";
 import { CommontextSendButton } from "./commontext-send-button";
 import { loadCommonTextSortKey, saveCommonTextSortKey } from "./commontext-sort-preference";
-import type { HubViewId } from "./hub/hub-model";
+import { DefaultHubClient, type HubViewId } from "./hub/hub-model";
 import { HubViewSwitcherBar, HubWorkspace } from "./hub/hub-views";
 
 const LIST_LIMIT = 500;
@@ -509,6 +509,7 @@ const CommonTextComposeModal = memo(() => {
     const [state, setState] = useState<ComposeState>(() => ({ ...initialOpenState(), open: false }));
     const [activeHubView, setActiveHubView] = useState<HubViewId>("text");
     const [hubPendingCount, setHubPendingCount] = useState(0);
+    const [hubDynamicViews, setHubDynamicViews] = useState<HubLayoutViewSpec[]>([]);
     // 最新 state 镜像：卸载清理闭包里拿不到最新 state，草稿兜底落盘用它。
     const stateRef = useRef(state);
     stateRef.current = state;
@@ -1000,6 +1001,28 @@ const CommonTextComposeModal = memo(() => {
         window.addEventListener(OpenCommonTextSearchEvent, handleOpen);
         return () => window.removeEventListener(OpenCommonTextSearchEvent, handleOpen);
     }, []);
+
+    // Load approved declarative hub:views tabs when the modal opens so
+    // HubViewSwitcherBar renders them without requiring a separate tab visit.
+    useEffect(() => {
+        if (!state.open || DefaultHubClient.listLayoutViews == null) {
+            return;
+        }
+        let alive = true;
+        fireAndForget(async () => {
+            try {
+                const specs = (await DefaultHubClient.listLayoutViews?.()) ?? [];
+                if (alive) {
+                    setHubDynamicViews(specs);
+                }
+            } catch {
+                // Silent fallback: keep built-in tabs intact if RPC is unavailable.
+            }
+        });
+        return () => {
+            alive = false;
+        };
+    }, [state.open]);
 
     // 弹窗打开时自动聚焦搜索框——用户可直接打字搜索，无需手动点一下。
     // 但不偷已有焦点：rAF 到期时如果用户（或快捷键/读屏）已把焦点落进弹窗内的可编辑控件
@@ -2082,11 +2105,16 @@ const CommonTextComposeModal = memo(() => {
                         activeView={activeHubView}
                         pendingCount={hubPendingCount}
                         onSelectView={setActiveHubView}
+                        dynamicViews={hubDynamicViews}
                     />
                 </div>
 
                 {activeHubView !== "text" ? (
-                    <HubWorkspace view={activeHubView} onPendingCountChange={setHubPendingCount} />
+                    <HubWorkspace
+                        view={activeHubView}
+                        onPendingCountChange={setHubPendingCount}
+                        onLayoutViewsChange={setHubDynamicViews}
+                    />
                 ) : (
                     <>
 

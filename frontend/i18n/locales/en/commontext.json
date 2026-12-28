@@ -1,6 +1,6 @@
 {
   "compose": {
-    "title": "Common Text",
+    "title": "Hub",
     "subtitle": "Compose text. Click + to add a new item to the top, then edit it on the right; click a row (or press Enter) to edit it; Insert drops it into the editor.",
     "editorPlaceholder": "Compose here. The list below suggests common text matching what you type.",
     "searchPlaceholder": "Search common text",
@@ -234,6 +234,12 @@
     "viewNoteDesc": "Hero memory and journal aggregation",
     "viewViews": "Views",
     "viewViewsDesc": "Agent-built data views (approved only)",
+    "tableColProject": "Project / Source",
+    "tableColTitle": "Title",
+    "tableColType": "Type",
+    "tableColStatus": "Status",
+    "tableColHero": "Hero",
+    "tableColSource": "Source",
     "viewStudio": "Hero Studio",
     "viewStudioDesc": "Hero roster and instant Bot chat",
     "viewSources": "Sources",

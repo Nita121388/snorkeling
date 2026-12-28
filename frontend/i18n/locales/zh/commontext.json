@@ -1,6 +1,6 @@
 {
   "compose": {
-    "title": "常用文本",
+    "title": "Hub",
     "subtitle": "在此撰写文本。点 + 把新条目加到顶部，再在右侧编辑；点一行（或按 Enter）即可编辑；Insert 会把它插入编辑器。",
     "editorPlaceholder": "在此撰写。下方列表会按你输入的内容推荐匹配的常用文本。",
     "searchPlaceholder": "搜索常用文本",
@@ -234,6 +234,12 @@
     "viewNoteDesc": "Hero 记忆与工作日志聚合",
     "viewViews": "数据视图",
     "viewViewsDesc": "Agent 自建数据视图（仅显示已批准）",
+    "tableColProject": "项目 / 源",
+    "tableColTitle": "标题",
+    "tableColType": "类型",
+    "tableColStatus": "状态",
+    "tableColHero": "Hero",
+    "tableColSource": "来源路径",
     "viewStudio": "角色总览",
     "viewStudioDesc": "Hero 工作室 · 随时进 Bot 对话",
     "viewSources": "数据源",

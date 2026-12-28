@@ -318,14 +318,21 @@ type ScheduledTaskType struct {
 	FallbackLaunch bool `json:"fallbackLaunch,omitempty"`
 }
 
-// ScheduledTaskRunRecord is an execution history entry (Phase 1: kept in memory + optional file)
+// ScheduledTaskRunRecord is an execution history entry persisted to
+// <SnorkelingHome>/scheduledtask-runs/history.jsonl (and cached in memory).
 type ScheduledTaskRunRecord struct {
 	TaskId     string `json:"taskId"`
 	RunAt      string `json:"runAt"`
-	Status     string `json:"status"` // success / error / timeout / cancelled / skipped
+	Status     string `json:"status"` // success / error / timeout / cancelled / skipped / missed-run
 	DurationMs int64  `json:"durationMs,omitempty"`
 	Error      string `json:"error,omitempty"`
 	Output     string `json:"output,omitempty"`
+	Mode       string `json:"mode,omitempty"`       // headless / block / send
+	Trigger    string `json:"trigger,omitempty"`    // schedule / manual / catchup
+	ExitCode   *int   `json:"exitCode,omitempty"`   // process exit code when known
+	OutputPath string `json:"outputPath,omitempty"` // .log or .jsonl file path on disk
+	RunId      string `json:"runId,omitempty"`      // pkg/agentrun runId when executed via agentrun
+	BlockId    string `json:"blockId,omitempty"`    // target or created block id for block/send modes
 }
 
 // AiSessionExternalOriginType 描述一个外部会话扫描根（其它机器 dump 过来的会

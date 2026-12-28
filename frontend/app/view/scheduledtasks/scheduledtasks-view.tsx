@@ -8,6 +8,7 @@ import { i18n } from "@/i18n/config";
 import * as jotai from "jotai";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
+import { SchedTaskHistoryPanel } from "./schedtask-history-panel";
 import { describeSchedule, schedTaskStatusColorClass } from "./schedtask-shared";
 import type { ScheduledTasksViewModel } from "./scheduledtasks-model";
 
@@ -232,32 +233,9 @@ function HistoryOverlay({
                 title={i18n.t("scheduledtasks:history.title", { name: historyTask.name })}
                 onClose={() => model.closeHistory()}
             />
-            {history.length === 0 ? (
-                <div className="p-6 text-sm text-secondary">{i18n.t("scheduledtasks:history.empty")}</div>
-            ) : (
-                <div className="overflow-y-auto max-h-[60vh]">
-                    <table className="w-full text-xs">
-                        <thead>
-                            <tr className="text-left text-muted border-b border-border">
-                                <th className="px-4 py-2 font-medium">{i18n.t("scheduledtasks:history.status")}</th>
-                                <th className="px-2 py-2 font-medium">{i18n.t("scheduledtasks:history.duration")}</th>
-                                <th className="px-2 py-2 font-medium">{i18n.t("scheduledtasks:history.error")}</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {history.map((r, i) => (
-                                <tr key={i} className="border-b border-border align-top">
-                                    <td className="px-4 py-1.5">
-                                        <span className={statusColor(r.status)}>{r.status}</span>
-                                    </td>
-                                    <td className="px-2 py-1.5 text-muted">{r.durationMs}ms</td>
-                                    <td className="px-2 py-1.5 text-error break-all">{r.error ?? ""}</td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </div>
-            )}
+            <div className="p-3 h-[60vh] flex flex-col min-h-0">
+                <SchedTaskHistoryPanel task={historyTask} initialRuns={history} />
+            </div>
         </Overlay>
     );
 }

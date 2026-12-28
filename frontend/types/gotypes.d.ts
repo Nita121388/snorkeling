@@ -2562,6 +2562,11 @@ declare global {
         bindings: {[key: string]: string};
     };
 
+    // wshrpc.CommandWriteClipboardFilesData
+    type CommandWriteClipboardFilesData = {
+        paths: string[];
+    };
+
     // wshrpc.CommandWriteTempFileData
     type CommandWriteTempFileData = {
         filename: string;
@@ -3614,6 +3619,7 @@ declare global {
         vendorId: string;
         appType?: string;
         model?: string;
+        capabilities?: string[];
     };
 
     // ccswitchservice.ImportWaveAIResponse
@@ -4364,6 +4370,22 @@ declare global {
         partial?: boolean;
     };
 
+    // wshrpc.ScheduledTaskRunLogRequest
+    type ScheduledTaskRunLogRequest = {
+        outputPath: string;
+        limit?: number;
+        maxBytes?: number;
+    };
+
+    // wshrpc.ScheduledTaskRunLogResult
+    type ScheduledTaskRunLogResult = {
+        kind: string;
+        outputPath: string;
+        content?: string;
+        events?: AgentRunLogEvent[];
+        truncated?: boolean;
+    };
+
     // wconfig.ScheduledTaskRunRecord
     type ScheduledTaskRunRecord = {
         taskId: string;
@@ -4372,6 +4394,12 @@ declare global {
         durationMs?: number;
         error?: string;
         output?: string;
+        mode?: string;
+        trigger?: string;
+        exitCode?: number;
+        outputPath?: string;
+        runId?: string;
+        blockId?: string;
     };
 
     // wshrpc.ScheduledTaskRunResult
@@ -4381,7 +4409,11 @@ declare global {
         error?: string;
         durationms?: number;
         exitcode: number;
+        mode?: string;
+        trigger?: string;
         outputpath?: string;
+        runid?: string;
+        blockid?: string;
         output?: string;
     };
 

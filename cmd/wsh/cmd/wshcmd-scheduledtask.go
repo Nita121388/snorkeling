@@ -43,7 +43,8 @@ var (
 	schedTaskBlock      string
 	schedTaskYes        bool
 	schedTaskEnabled    bool
-	schedTaskRunTimeout int64
+	schedTaskRunTimeout  int64
+	schedTaskHistoryLimit int
 )
 
 var scheduledTaskCmd = &cobra.Command{
@@ -143,6 +144,16 @@ before it goes live on its schedule.`,
 	Args: cobra.ExactArgs(1),
 }
 
+var scheduledTaskHistoryCmd = &cobra.Command{
+	Use:   "history <id>",
+	Short: "Show recent run history for a scheduled task",
+	Long: `Print recent run records (persisted across restarts in
+~/.snorkeling/scheduledtask-runs/history.jsonl), including run time, trigger,
+mode, status, duration, runId/blockId, and outputPath.`,
+	RunE: scheduledTaskHistoryRun,
+	Args: cobra.ExactArgs(1),
+}
+
 func init() {
 	scheduledTaskListCmd.Flags().BoolVar(&schedTaskJSON, "json", false, "output as JSON")
 	scheduledTaskListCmd.Flags().StringVar(&schedTaskCreatedBy, "created-by", "", "filter by creator: agent | user")
@@ -183,10 +194,13 @@ func init() {
 	scheduledTaskRunCmd.Flags().BoolVar(&schedTaskJSON, "json", false, "output the run result as JSON")
 	scheduledTaskRunCmd.Flags().Int64Var(&schedTaskRunTimeout, "timeout-ms", 35*60*1000, "RPC timeout in ms (task runs can take up to 30m)")
 
+	scheduledTaskHistoryCmd.Flags().BoolVar(&schedTaskJSON, "json", false, "output history records as JSON")
+	scheduledTaskHistoryCmd.Flags().IntVar(&schedTaskHistoryLimit, "limit", 20, "maximum number of records to display")
+
 	scheduledTaskCmd.AddCommand(scheduledTaskListCmd, scheduledTaskGetCmd, scheduledTaskCreateCmd,
-		scheduledTaskUpdateCmd, scheduledTaskDeleteCmd, scheduledTaskRunCmd)
+		scheduledTaskUpdateCmd, scheduledTaskDeleteCmd, scheduledTaskRunCmd, scheduledTaskHistoryCmd)
 	for _, c := range []*cobra.Command{scheduledTaskListCmd, scheduledTaskGetCmd, scheduledTaskCreateCmd,
-		scheduledTaskUpdateCmd, scheduledTaskDeleteCmd, scheduledTaskRunCmd} {
+		scheduledTaskUpdateCmd, scheduledTaskDeleteCmd, scheduledTaskRunCmd, scheduledTaskHistoryCmd} {
 		c.PreRunE = preRunSetupRpcClient
 	}
 	rootCmd.AddCommand(scheduledTaskCmd)
@@ -414,11 +428,63 @@ func scheduledTaskRunRun(cmd *cobra.Command, args []string) (rtnErr error) {
 	WriteStdout("status\t%s\n", res.Status)
 	WriteStdout("exitcode\t%d\n", res.ExitCode)
 	WriteStdout("durationms\t%d\n", res.DurationMs)
+	if res.Mode != "" {
+		WriteStdout("mode\t%s\n", res.Mode)
+	}
+	if res.Trigger != "" {
+		WriteStdout("trigger\t%s\n", res.Trigger)
+	}
+	if res.RunId != "" {
+		WriteStdout("runid\t%s\n", res.RunId)
+	}
+	if res.BlockId != "" {
+		WriteStdout("blockid\t%s\n", res.BlockId)
+	}
 	if res.OutputPath != "" {
 		WriteStdout("outputpath\t%s\n", res.OutputPath)
 	}
 	if res.Error != "" {
 		WriteStdout("error\t%s\n", res.Error)
+	}
+	return nil
+}
+
+func scheduledTaskHistoryRun(cmd *cobra.Command, args []string) (rtnErr error) {
+	defer func() { sendActivity("scheduledtask history", rtnErr == nil) }()
+	records, err := wshclient.ScheduledTaskHistoryCommand(RpcClient, args[0], schedTaskOpts())
+	if err != nil {
+		return fmt.Errorf("fetching scheduled task history: %w", err)
+	}
+	if records == nil {
+		records = []wconfig.ScheduledTaskRunRecord{}
+	}
+	if schedTaskHistoryLimit > 0 && len(records) > schedTaskHistoryLimit {
+		records = records[:schedTaskHistoryLimit]
+	}
+	if schedTaskJSON {
+		return writeJSON(records)
+	}
+	if len(records) == 0 {
+		WriteStdout("no run history\n")
+		return nil
+	}
+	for _, r := range records {
+		exitStr := "-"
+		if r.ExitCode != nil {
+			exitStr = fmt.Sprintf("%d", *r.ExitCode)
+		}
+		WriteStdout("%s\tstatus=%s\ttrigger=%s\tmode=%s\tdur=%dms\texit=%s\trunId=%s\tblockId=%s\tlog=%s\terr=%s\n",
+			orDash(r.RunAt),
+			orDash(r.Status),
+			orDash(r.Trigger),
+			orDash(r.Mode),
+			r.DurationMs,
+			exitStr,
+			orDash(r.RunId),
+			orDash(r.BlockId),
+			orDash(r.OutputPath),
+			orDash(r.Error),
+		)
 	}
 	return nil
 }

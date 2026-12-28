@@ -265,6 +265,8 @@
         "colEnabled": "Enabled",
         "colActions": "Actions",
         "heroUnbound": "Unbound",
+        "history": "History",
+        "historyAria": "View run history for {{name}}",
         "delete": "Delete",
         "confirmDelete": "Confirm",
         "cancel": "Cancel",

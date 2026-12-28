@@ -1422,6 +1422,12 @@ export class RpcApiType {
         return client.wshRpcCall("scheduledtaskrun", data, opts);
     }
 
+    // command "scheduledtaskrunlog" [call]
+    ScheduledTaskRunLogCommand(client: WshClient, data: ScheduledTaskRunLogRequest, opts?: RpcOpts): Promise<ScheduledTaskRunLogResult> {
+        if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "scheduledtaskrunlog", data, opts);
+        return client.wshRpcCall("scheduledtaskrunlog", data, opts);
+    }
+
     // command "scheduledtaskrunnow" [call]
     ScheduledTaskRunNowCommand(client: WshClient, data: string, opts?: RpcOpts): Promise<void> {
         if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "scheduledtaskrunnow", data, opts);
@@ -1882,6 +1888,12 @@ export class RpcApiType {
     WriteAppSecretBindingsCommand(client: WshClient, data: CommandWriteAppSecretBindingsData, opts?: RpcOpts): Promise<void> {
         if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "writeappsecretbindings", data, opts);
         return client.wshRpcCall("writeappsecretbindings", data, opts);
+    }
+
+    // command "writeclipboardfiles" [call]
+    WriteClipboardFilesCommand(client: WshClient, data: CommandWriteClipboardFilesData, opts?: RpcOpts): Promise<boolean> {
+        if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "writeclipboardfiles", data, opts);
+        return client.wshRpcCall("writeclipboardfiles", data, opts);
     }
 
     // command "writetempfile" [call]

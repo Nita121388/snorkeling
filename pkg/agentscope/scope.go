@@ -121,9 +121,11 @@ var commandScopes = map[string]string{
 
 	// Scheduled tasks: listing is read-only; creating a task does not run it;
 	// running it now starts a real agent process, so it rides on launch.
-	"scheduledtasklist":   Observe,
-	"scheduledtaskcreate": Data,
-	"scheduledtaskrun":    Launch,
+	"scheduledtasklist":    Observe,
+	"scheduledtaskhistory": Observe,
+	"scheduledtaskrunlog":  Observe,
+	"scheduledtaskcreate":  Data,
+	"scheduledtaskrun":     Launch,
 
 	"blockopen":     Navigate,
 	"blockmove":     Navigate,

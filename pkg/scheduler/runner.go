@@ -35,18 +35,47 @@ const (
 	// run (RunStore + task meta) so `scheduledtask run` / `list` show it, but
 	// it never queues: high-frequency (5m) polling must not pile up.
 	RunStatusSkipped = "skipped"
+
+	// Trigger sources persisted on ScheduledTaskRunRecord.Trigger.
+	TriggerSchedule = "schedule"
+	TriggerManual   = "manual"
+	TriggerCatchup  = "catchup"
 )
+
+// TriggeredTaskRunner is an optional extension of TaskRunner that records how
+// a run was initiated (schedule / manual / catchup).
+type TriggeredTaskRunner interface {
+	RunTaskWithTrigger(task *wconfig.ScheduledTaskType, trigger string) *RunResult
+}
+
+func runTaskWithTrigger(runner TaskRunner, task *wconfig.ScheduledTaskType, trigger string) *RunResult {
+	if runner == nil {
+		return nil
+	}
+	if tr, ok := runner.(TriggeredTaskRunner); ok {
+		return tr.RunTaskWithTrigger(task, trigger)
+	}
+	return runner.RunTask(task)
+}
 
 type RunResult struct {
 	TaskId     string
-	Status     string // success / error / timeout / cancelled
+	Status     string // success / error / timeout / cancelled / skipped
 	Error      string
 	DurationMs int64
 	Output     string
+	// Mode is the normalized task execution mode (headless / block / send).
+	Mode string
+	// Trigger records how this run started (schedule / manual / catchup).
+	Trigger string
 	// OutputPath is the log file for headless runs
-	// (~/.snorkeling/scheduledtask-runs/<taskid|adhoc>-<ts>.log). Empty for
-	// block-mode runs, whose record lives in the created agent block.
+	// (~/.snorkeling/scheduledtask-runs/<taskid|adhoc>-<ts>.log or
+	// ~/.snorkeling/agent-runs/<runId>.jsonl). Empty for block/send modes.
 	OutputPath string
+	// RunId is the pkg/agentrun run identifier when executed via agentrun.
+	RunId string
+	// BlockId is the created or target block id for block/send modes.
+	BlockId string
 	// ExitCode is the agent CLI process exit code; 0 on success, -1 unset.
 	ExitCode int
 }
@@ -110,6 +139,9 @@ type DefaultTaskRunner struct {
 	// the prompt. It is injected by wshserver.InitScheduledTasks so the runner
 	// does not depend on the RPC layer; nil means block mode is unavailable.
 	LaunchBlock func(task *wconfig.ScheduledTaskType) error
+	// LaunchBlockWithID is preferred over LaunchBlock when set, returning the
+	// created block id so it can be recorded in run history.
+	LaunchBlockWithID func(task *wconfig.ScheduledTaskType) (string, error)
 	// SendToBlock is how Mode=send tasks deliver the prompt into an EXISTING
 	// agent block (resolver + AgentSendCommand, injected by wshserver). It
 	// returns the resolved target block id for the run record. nil means send
@@ -129,12 +161,44 @@ type DefaultTaskRunner struct {
 }
 
 func (r *DefaultTaskRunner) RunTask(task *wconfig.ScheduledTaskType) *RunResult {
+	return r.RunTaskWithTrigger(task, TriggerManual)
+}
+
+func (r *DefaultTaskRunner) RunTaskWithTrigger(task *wconfig.ScheduledTaskType, trigger string) *RunResult {
 	start := time.Now()
-	res := &RunResult{TaskId: maybeTaskID(task), Status: RunStatusError, ExitCode: -1}
+	mode := normalizeTaskMode(task)
+	if strings.TrimSpace(trigger) == "" {
+		trigger = TriggerManual
+	}
+	res := &RunResult{TaskId: maybeTaskID(task), Status: RunStatusError, Mode: mode, Trigger: trigger, ExitCode: -1}
 	defer func() {
 		res.DurationMs = time.Since(start).Milliseconds()
+		if res.Mode == "" {
+			res.Mode = mode
+		}
+		if res.Trigger == "" {
+			res.Trigger = trigger
+		}
 		if r.Store != nil && task != nil {
-			r.Store.RecordRun(res.TaskId, res.Status, res.DurationMs, res.Error, res.Output)
+			var exitCode *int
+			if res.ExitCode >= 0 {
+				ec := res.ExitCode
+				exitCode = &ec
+			}
+			r.Store.RecordRunRecord(wconfig.ScheduledTaskRunRecord{
+				TaskId:     res.TaskId,
+				RunAt:      start.UTC().Format(time.RFC3339),
+				Status:     res.Status,
+				DurationMs: res.DurationMs,
+				Error:      res.Error,
+				Output:     res.Output,
+				Mode:       res.Mode,
+				Trigger:    res.Trigger,
+				ExitCode:   exitCode,
+				OutputPath: res.OutputPath,
+				RunId:      res.RunId,
+				BlockId:    res.BlockId,
+			})
 		}
 		if r.UpdateMeta != nil && task != nil {
 			r.UpdateMeta(res.TaskId, res.Status, res.DurationMs, res.Error)
@@ -145,7 +209,8 @@ func (r *DefaultTaskRunner) RunTask(task *wconfig.ScheduledTaskType) *RunResult 
 		res.Error = "nil task"
 		return res
 	}
-	log.Printf("[scheduler] running task id=%s name=%q agent=%s model=%s", task.Id, task.Name, task.AgentProfile, task.Model)
+	log.Printf("[scheduler] running task id=%s name=%q agent=%s model=%s mode=%s trigger=%s",
+		task.Id, task.Name, task.AgentProfile, task.Model, mode, trigger)
 
 	// Hero derivation happens once, at the execution entry: explicit task
 	// values win, then the hero.json declarations, then the current defaults.
@@ -158,8 +223,8 @@ func (r *DefaultTaskRunner) RunTask(task *wconfig.ScheduledTaskType) *RunResult 
 			task.Id, exec.HeroID, exec.HeroName, exec.Workdir, exec.AgentProfile, exec.Model, exec.Thinking)
 	}
 
-	switch strings.ToLower(strings.TrimSpace(task.Mode)) {
-	case "", "headless":
+	switch mode {
+	case "headless":
 		// Headless orchestration hook first: a non-nil result means the task
 		// ran through pkg/agentrun; nil falls back to the one-shot exec.
 		if r.RunHeadlessAgent != nil {
@@ -177,6 +242,17 @@ func (r *DefaultTaskRunner) RunTask(task *wconfig.ScheduledTaskType) *RunResult 
 		res.Error = fmt.Sprintf("E_USAGE: unknown task mode %q (want headless, block or send)", task.Mode)
 	}
 	return res
+}
+
+func normalizeTaskMode(task *wconfig.ScheduledTaskType) string {
+	if task == nil {
+		return "headless"
+	}
+	m := strings.ToLower(strings.TrimSpace(task.Mode))
+	if m == "" {
+		return "headless"
+	}
+	return m
 }
 
 // LiveBlockInfo is the minimal block fact the send-mode target resolver needs.
@@ -323,6 +399,7 @@ func (r *DefaultTaskRunner) runSend(task *wconfig.ScheduledTaskType) *RunResult 
 	}
 	defer r.clearSendInFlight(taskId)
 	blockId, err := r.SendToBlock(task)
+	res.BlockId = blockId
 	if err != nil {
 		res.Error = err.Error()
 		return res
@@ -360,6 +437,22 @@ func (r *DefaultTaskRunner) clearSendInFlight(taskId string) {
 // and deliver the prompt through its TUI.
 func (r *DefaultTaskRunner) runBlock(task *wconfig.ScheduledTaskType) *RunResult {
 	res := &RunResult{TaskId: maybeTaskID(task), Status: RunStatusError, ExitCode: -1}
+	if r.LaunchBlockWithID != nil {
+		blockId, err := r.LaunchBlockWithID(task)
+		res.BlockId = blockId
+		if err != nil {
+			res.Error = err.Error()
+			return res
+		}
+		res.Status = RunStatusSuccess
+		res.ExitCode = 0
+		if blockId != "" {
+			res.Output = fmt.Sprintf("agent block %s created and prompt delivered", blockId)
+		} else {
+			res.Output = "agent block created and prompt delivered"
+		}
+		return res
+	}
 	if r.LaunchBlock == nil {
 		res.Error = "block launcher not configured (scheduler started without wshserver)"
 		return res
@@ -369,6 +462,7 @@ func (r *DefaultTaskRunner) runBlock(task *wconfig.ScheduledTaskType) *RunResult
 		return res
 	}
 	res.Status = RunStatusSuccess
+	res.ExitCode = 0
 	res.Output = "agent block created and prompt delivered"
 	return res
 }

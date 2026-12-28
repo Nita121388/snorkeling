@@ -77,6 +77,8 @@ func surfaceCommands() map[string]string {
 		"emojialiasget":               Observe,
 		"emojialiaslist":              Observe,
 		"scheduledtasklist":           Observe,
+		"scheduledtaskhistory":        Observe,
+		"scheduledtaskrunlog":         Observe,
 		"hubsources":                  Observe,
 		"hublist":                     Observe,
 		"hubviews":                    Observe,

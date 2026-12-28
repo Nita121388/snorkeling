@@ -40,7 +40,7 @@ var (
 
 func InitScheduledTasks() {
 	schedRunner = &scheduler.DefaultTaskRunner{}
-	schedStore = scheduler.NewRunStore()
+	schedStore = scheduler.NewPersistentRunStore(scheduler.DefaultHistoryPath())
 	schedRunner.Store = schedStore
 	schedRunner.UpdateMeta = updateScheduledTaskMeta
 	// Hero-bound tasks resolve their home base through pkg/hero; the root dir
@@ -51,6 +51,7 @@ func InitScheduledTasks() {
 	// `agent launch` use (catalog validation happens before any block is
 	// created; send failure leaves a usable, visible block).
 	schedRunner.LaunchBlock = launchBlockForTask
+	schedRunner.LaunchBlockWithID = launchBlockWithIDForTask
 	// Mode=send tasks deliver the prompt into an EXISTING agent block through
 	// the exact path the GUI and `agent send` use (AgentSendCommand); the
 	// resolver never creates a block, so high-frequency (5m) polling tasks do
@@ -185,19 +186,28 @@ func heroSettingRoot() string {
 // the same hero meta the frontend writes (`hero`, `hero:name`) is applied so
 // the A4 roster / hover card / AISessions aggregation can recognize it.
 func launchBlockForTask(task *wconfig.ScheduledTaskType) error {
+	_, err := launchBlockWithIDForTask(task)
+	return err
+}
+
+func launchBlockWithIDForTask(task *wconfig.ScheduledTaskType) (string, error) {
 	exec := scheduler.ResolveTaskExecution(task)
 	launchReq := blockLaunchRequest(task, exec)
 	rtn, err := WshServerImpl.AgentLaunchCommand(context.Background(), launchReq)
-	if patch := heroBlockMetaPatch(exec); patch != nil && rtn != nil && rtn.BlockId != "" {
+	blockId := ""
+	if rtn != nil {
+		blockId = rtn.BlockId
+	}
+	if patch := heroBlockMetaPatch(exec); patch != nil && blockId != "" {
 		setMetaData := wshrpc.CommandSetMetaData{
-			ORef: waveobj.MakeORef(waveobj.OType_Block, rtn.BlockId),
+			ORef: waveobj.MakeORef(waveobj.OType_Block, blockId),
 			Meta: patch,
 		}
 		if merr := WshServerImpl.SetMetaCommand(context.Background(), setMetaData); merr != nil {
-			log.Printf("[scheduledtask] warning: could not apply hero meta on block %s: %v", rtn.BlockId, merr)
+			log.Printf("[scheduledtask] warning: could not apply hero meta on block %s: %v", blockId, merr)
 		}
 	}
-	return err
+	return blockId, err
 }
 
 // blockLaunchRequest builds the AgentLaunchRequest for a scheduled task from
@@ -403,7 +413,7 @@ func (ws *WshServer) ScheduledTaskRunCommand(ctx context.Context, taskId string)
 	items := loadScheduledTaskItems()
 	for i := range items {
 		if items[i].Id == taskId {
-			res := schedRunner.RunTask(&items[i])
+			res := schedRunner.RunTaskWithTrigger(&items[i], scheduler.TriggerManual)
 			return scheduledRunResultToWsh(res), nil
 		}
 	}
@@ -427,16 +437,59 @@ func scheduledRunResultToWsh(res *scheduler.RunResult) *wshrpc.ScheduledTaskRunR
 		Error:      res.Error,
 		DurationMs: res.DurationMs,
 		ExitCode:   res.ExitCode,
+		Mode:       res.Mode,
+		Trigger:    res.Trigger,
 		OutputPath: res.OutputPath,
+		RunId:      res.RunId,
+		BlockId:    res.BlockId,
 		Output:     out,
 	}
 }
 
 func (ws *WshServer) ScheduledTaskHistoryCommand(ctx context.Context, taskId string) ([]wconfig.ScheduledTaskRunRecord, error) {
 	if schedStore == nil {
-		return nil, nil
+		return []wconfig.ScheduledTaskRunRecord{}, nil
 	}
 	return schedStore.GetRuns(taskId, 50), nil
+}
+
+// ScheduledTaskRunLogCommand reads a run's persisted log file (.jsonl from
+// pkg/agentrun or .log from RunHeadlessOnce). Only paths inside
+// <SnorkelingHome>/scheduledtask-runs or <SnorkelingHome>/agent-runs are allowed.
+func (ws *WshServer) ScheduledTaskRunLogCommand(ctx context.Context, req wshrpc.ScheduledTaskRunLogRequest) (*wshrpc.ScheduledTaskRunLogResult, error) {
+	safePath, err := scheduler.ValidateRunLogPath(req.OutputPath, scheduler.AllowedRunLogRoots())
+	if err != nil {
+		return nil, err
+	}
+	if strings.HasSuffix(strings.ToLower(safePath), ".jsonl") {
+		limit := req.Limit
+		if limit <= 0 {
+			limit = 200
+		}
+		events, err := agentrun.ReadLogEvents(safePath, 0, limit)
+		if err != nil {
+			return nil, err
+		}
+		rpcEvents := make([]wshrpc.AgentRunLogEvent, 0, len(events))
+		for _, evt := range events {
+			rpcEvents = append(rpcEvents, chatEventToRPC(evt))
+		}
+		return &wshrpc.ScheduledTaskRunLogResult{
+			Kind:       "jsonl",
+			OutputPath: safePath,
+			Events:     rpcEvents,
+		}, nil
+	}
+	content, truncated, err := scheduler.ReadTextLogTail(safePath, req.MaxBytes)
+	if err != nil {
+		return nil, err
+	}
+	return &wshrpc.ScheduledTaskRunLogResult{
+		Kind:       "text",
+		OutputPath: safePath,
+		Content:    content,
+		Truncated:  truncated,
+	}, nil
 }
 
 // scheduledHeadlessAgentTimeout bounds an agentrun-backed scheduled run (the
@@ -480,10 +533,17 @@ func runHeadlessAgentForTask(task *wconfig.ScheduledTaskType) *scheduler.RunResu
 	ctx, cancel := context.WithTimeout(context.Background(), scheduledHeadlessAgentTimeout)
 	defer cancel()
 	mgr := agentrun.DefaultManager()
+	title := strings.TrimSpace(task.Name)
+	if title != "" {
+		title = "[定时] " + title
+	}
 	snap, err := mgr.Start(ctx, agentrun.StartRequest{
 		Source:      profileName,
 		ProjectPath: strings.TrimSpace(task.Workdir),
 		Model:       strings.TrimSpace(task.Model),
+		HeroID:      strings.TrimSpace(task.Hero),
+		Requester:   "scheduledtask",
+		Title:       title,
 		Prompt:      task.Prompt,
 	})
 	if err != nil {
@@ -499,6 +559,7 @@ func runHeadlessAgentForTask(task *wconfig.ScheduledTaskType) *scheduler.RunResu
 
 	res := &scheduler.RunResult{
 		TaskId:     task.Id,
+		RunId:      snap.RunID,
 		Output:     final.LastAssistantText,
 		OutputPath: final.LogPath,
 	}

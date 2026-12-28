@@ -16,11 +16,13 @@
 // ScheduledTaskUpdateCommand / CreateCommand。读 hero 名册用 store/hero-roster 的缓存加载器
 // （编辑弹窗共用一份）。
 
+import { Modal } from "@/app/modals/modal";
 import { loadHeroRoster } from "@/app/store/hero-roster";
 import { modalsModel } from "@/app/store/modalmodel";
 import { RpcApi } from "@/app/store/wshclientapi";
 import { TabRpcClient } from "@/app/store/wshrpcutil";
 import { formatSessionDateCompact } from "@/app/view/aisessions/utils";
+import { SchedTaskHistoryPanel } from "@/app/view/scheduledtasks/schedtask-history-panel";
 import { describeSchedule, schedTaskStatusColorVar } from "@/app/view/scheduledtasks/schedtask-shared";
 import type { HeroRosterEntry } from "@/app/workspace/hero-launch";
 import { i18n } from "@/i18n/config";
@@ -274,6 +276,7 @@ export function OverviewSchedulesView({
     const [filter, setFilter] = useState<ScheduledTaskFilterMode>("all");
     const [query, setQuery] = useState("");
     const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+    const [historyTask, setHistoryTask] = useState<ScheduledTaskWithHero | null>(null);
 
     const reload = useCallback(async () => {
         try {
@@ -620,17 +623,36 @@ export function OverviewSchedulesView({
                                                         </button>
                                                     </div>
                                                 ) : (
-                                                    <button
-                                                        type="button"
-                                                        className="session-overview-schedules-row-btn"
-                                                        data-schedtask-delete=""
-                                                        aria-label={i18n.t("session-overview:scheduledTasks.deleteAria", {
-                                                            name: card.name,
-                                                        })}
-                                                        onClick={() => setConfirmDeleteId(card.taskId)}
-                                                    >
-                                                        {t("session-overview:scheduledTasks.delete")}
-                                                    </button>
+                                                    <div className="flex items-center gap-1 justify-end">
+                                                        <button
+                                                            type="button"
+                                                            className="session-overview-schedules-row-btn"
+                                                            data-schedtask-history=""
+                                                            aria-label={i18n.t(
+                                                                "session-overview:scheduledTasks.historyAria",
+                                                                { name: card.name }
+                                                            )}
+                                                            onClick={() => {
+                                                                if (raw != null) setHistoryTask(raw);
+                                                            }}
+                                                        >
+                                                            {t("session-overview:scheduledTasks.history")}
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            className="session-overview-schedules-row-btn"
+                                                            data-schedtask-delete=""
+                                                            aria-label={i18n.t(
+                                                                "session-overview:scheduledTasks.deleteAria",
+                                                                {
+                                                                    name: card.name,
+                                                                }
+                                                            )}
+                                                            onClick={() => setConfirmDeleteId(card.taskId)}
+                                                        >
+                                                            {t("session-overview:scheduledTasks.delete")}
+                                                        </button>
+                                                    </div>
                                                 )}
                                             </td>
                                         </tr>
@@ -641,6 +663,28 @@ export function OverviewSchedulesView({
                     </div>
                 )}
             </div>
+
+            {historyTask != null && (
+                <Modal
+                    className="schedtask-history-modal pt-6 pb-3"
+                    style={{
+                        width: "min(85vw, 820px)",
+                        height: "min(76vh, 580px)",
+                        minWidth: "460px",
+                        minHeight: "320px",
+                        maxWidth: "96vw",
+                        maxHeight: "92vh",
+                    }}
+                    title={
+                        <span className="text-base">
+                            {i18n.t("scheduledtasks:history.title", { name: historyTask.name })}
+                        </span>
+                    }
+                    onClose={() => setHistoryTask(null)}
+                >
+                    <SchedTaskHistoryPanel task={historyTask} />
+                </Modal>
+            )}
         </div>
     );
 }

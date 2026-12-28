@@ -55,8 +55,8 @@
     "defwidget@commontext": {
         "display:order": -1.5,
         "icon": "quote-left",
-        "label": "text",
-        "description": "Search common text",
+        "label": "hub",
+        "description": "Open Hub (common text, approvals, runs, cockpit)",
         "action": "commontext:search"
     },
     "defwidget@note": {

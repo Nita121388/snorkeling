@@ -151,7 +151,7 @@ func (s *InProcessScheduler) RunNow(taskID string) error {
 		return nil
 	}
 	if s.runner != nil {
-		go s.runner.RunTask(e.task)
+		go runTaskWithTrigger(s.runner, e.task, TriggerManual)
 	}
 	return nil
 }
@@ -173,7 +173,7 @@ func (s *InProcessScheduler) runLoop(ctx context.Context, entry *scheduledEntry)
 		case <-t.C:
 		}
 		if s.runner != nil {
-			go s.runner.RunTask(entry.task)
+			go runTaskWithTrigger(s.runner, entry.task, TriggerSchedule)
 		}
 		nextRun := s.GetNextRunTime(entry.task)
 		if nextRun.IsZero() {

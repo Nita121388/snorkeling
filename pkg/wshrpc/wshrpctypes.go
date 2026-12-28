@@ -81,6 +81,12 @@ type WshRpcInterface interface {
 	FileRestoreBackupCommand(ctx context.Context, data CommandFileRestoreBackupData) error
 	GetTempDirCommand(ctx context.Context, data CommandGetTempDirData) (string, error)
 	WriteTempFileCommand(ctx context.Context, data CommandWriteTempFileData) (string, error)
+	// WriteClipboardFilesCommand copies real local files onto the Windows
+	// system clipboard (CF_HDROP, "Preferred DropEffect" = copy). Desktop-only:
+	// it refuses scoped agent tokens (requireInApp) and is deliberately absent
+	// from the agentscope surface, so external agent tokens cannot touch the
+	// user's system clipboard.
+	WriteClipboardFilesCommand(ctx context.Context, data CommandWriteClipboardFilesData) (bool, error)
 	StreamTestCommand(ctx context.Context) chan RespOrErrorUnion[int]
 	StreamCpuDataCommand(ctx context.Context, request CpuDataRequest) chan RespOrErrorUnion[TimeSeriesData]
 	TestCommand(ctx context.Context, data string) error
@@ -395,6 +401,9 @@ type WshRpcInterface interface {
 	ScheduledTaskDeleteCommand(ctx context.Context, taskId string) error
 	ScheduledTaskRunNowCommand(ctx context.Context, taskId string) error
 	ScheduledTaskHistoryCommand(ctx context.Context, taskId string) ([]wconfig.ScheduledTaskRunRecord, error)
+	// ScheduledTaskRunLogCommand reads the persisted .log or .jsonl log file for
+	// a scheduled task run (restricted to <SnorkelingHome>/{scheduledtask-runs,agent-runs}).
+	ScheduledTaskRunLogCommand(ctx context.Context, req ScheduledTaskRunLogRequest) (*ScheduledTaskRunLogResult, error)
 	// ScheduledTaskRunCommand runs a task now and blocks until it finishes,
 	// returning the run outcome (status, exit code, duration, log path). It is
 	// the synchronous twin of RunNow (fire-and-forget); used by
@@ -628,6 +637,14 @@ type CommandGetTempDirData struct {
 type CommandWriteTempFileData struct {
 	FileName string `json:"filename"`
 	Data64   string `json:"data64"`
+}
+
+// CommandWriteClipboardFilesData is the in-app request to put real files (not
+// path text) on the Windows system clipboard. Paths must be existing local
+// files/directories; remote URIs and shell expansion are rejected by the
+// fileclipboard package.
+type CommandWriteClipboardFilesData struct {
+	Paths []string `json:"paths"`
 }
 
 type ConnRequest struct {
@@ -2498,12 +2515,30 @@ type AgentDispatchDiagnosticResult struct {
 // OutputPath (headless runs only).
 type ScheduledTaskRunResult struct {
 	TaskId     string `json:"taskid,omitempty"`
-	Status     string `json:"status"` // success / error / timeout / cancelled / missed-run
+	Status     string `json:"status"` // success / error / timeout / cancelled / missed-run / skipped
 	Error      string `json:"error,omitempty"`
 	DurationMs int64  `json:"durationms,omitempty"`
 	ExitCode   int    `json:"exitcode"`
+	Mode       string `json:"mode,omitempty"`
+	Trigger    string `json:"trigger,omitempty"`
 	OutputPath string `json:"outputpath,omitempty"`
+	RunId      string `json:"runid,omitempty"`
+	BlockId    string `json:"blockid,omitempty"`
 	Output     string `json:"output,omitempty"` // bounded combined output
+}
+
+type ScheduledTaskRunLogRequest struct {
+	OutputPath string `json:"outputPath"`
+	Limit      int    `json:"limit,omitempty"`    // max events for .jsonl logs (default 200)
+	MaxBytes   int    `json:"maxBytes,omitempty"` // max tail bytes for .log files (default 128KB)
+}
+
+type ScheduledTaskRunLogResult struct {
+	Kind       string             `json:"kind"` // "jsonl" | "text"
+	OutputPath string             `json:"outputPath"`
+	Content    string             `json:"content,omitempty"`
+	Events     []AgentRunLogEvent `json:"events,omitempty"`
+	Truncated  bool               `json:"truncated,omitempty"`
 }
 
 type TabListRequest struct {
