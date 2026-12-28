@@ -19,10 +19,13 @@ export default mergeConfig(
                 "**/.claude/worktrees/**",
                 "**/verify-runs/**",
                 "**/.gitnexus/**",
-                // 以下三类不是本仓库的应用测试：
+                // 以下四类不是本仓库的应用测试：
                 //  - .runcfg/：CDP 供应商运行时缓存（内含第三方 plugin 的 fixture 测试）
+                //  - .cache/：本机运行时缓存（如 .cache/head/ 下 12-15 遗留的 modal.dom.test.tsx
+                //    陈旧副本，相对导入在缓存目录里解析不到，全量跑必带幻影红灯）
                 //  - design/：原型目录里的 smoke 脚本（.cjs，独立跑）
                 "**/.runcfg/**",
+                "**/.cache/**",
                 "design/**",
             ],
             // Node >= 22.11 的 jsdom 不再自带 localStorage；统一在这里补内存实现，

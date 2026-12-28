@@ -53,6 +53,8 @@ export function shouldForceBracketedPaste(params: {
  * `\x1b[200~...\x1b[201~`.
  */
 export function formatForcedBracketedPaste(text: string): string {
+    // xterm bracketed paste 协议转义序列清洗，有意匹配 \x1b
+    // eslint-disable-next-line no-control-regex
     const sanitized = text.replace(/\x1b\[20[01]~/g, "");
     const normalized = sanitized.replace(/\r?\n/g, "\r");
     return `${BracketedPasteStart}${normalized}${BracketedPasteEnd}`;

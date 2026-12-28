@@ -40,6 +40,18 @@ export default [
     },
 
     {
+        // *.test.node.ts 是 node --test 侧用例，tsconfig.json 有意 exclude 它们
+        // （不进 tsc 项目），这里必须摘掉 type-aware project 解析，
+        // 否则 parser 报 file not found in project 解析失败。
+        files: ["emain/**/*.test.node.ts"],
+        languageOptions: {
+            parserOptions: {
+                project: false,
+            },
+        },
+    },
+
+    {
         files: ["docs/**/*.{ts,tsx}"],
         languageOptions: {
             parserOptions: { tsconfigRootDir, project: "./docs/tsconfig.json" },

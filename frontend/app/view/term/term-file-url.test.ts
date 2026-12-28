@@ -134,8 +134,14 @@ describe("TerminalLinkRegex", () => {
 });
 
 describe("terminalLinkHint", () => {
-    it("mentions the default app for file URLs", () => {
-        expect(terminalLinkHint(CjkAnswerUrl, "Ctrl")).toBe("Ctrl-click to open in default app");
+    it("mentions the default app for non-HTML file URLs", () => {
+        const markdownUrl =
+            "file:///E:/code/snorkeling/docs/answers/vcs-%E4%B8%AD%E6%96%87%E8%B7%AF%E5%BE%84%E4%B9%B1%E7%A0%81-20261022-145411.md";
+        expect(terminalLinkHint(markdownUrl, "Ctrl")).toBe("Ctrl-click to open in default app");
+    });
+
+    it("mentions the default browser for HTML file URLs", () => {
+        expect(terminalLinkHint(CjkAnswerUrl, "Ctrl")).toBe("Ctrl-click to open in default browser");
     });
 
     it("keeps the link wording for http URLs", () => {
