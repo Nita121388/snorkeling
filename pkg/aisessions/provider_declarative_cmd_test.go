@@ -143,11 +143,13 @@ func TestDeclarativeCmdProviderErrors(t *testing.T) {
 		t.Fatalf("empty listCmd: got %v", err)
 	}
 
-	// Oversized stdout is rejected by the 10 MiB cap.
+	// Oversized stdout is rejected by the 10 MiB cap. Write synchronously:
+	// on macOS async pipe writes are truncated when process.exit(0) runs.
 	flood := `
+import fs from "node:fs";
 if (process.argv.includes("--limit")) {
   const chunk = "x".repeat(1024 * 1024);
-  for (let i = 0; i < 12; i++) process.stdout.write(chunk);
+  for (let i = 0; i < 12; i++) fs.writeSync(1, chunk);
   process.exit(0);
 }
 process.exit(0);

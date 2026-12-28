@@ -25,8 +25,17 @@ func TestMakeWshRpcListenerWritesDiscoveryFile(t *testing.T) {
 		t.Setenv("HOME", home)
 	}
 	oldDataHome := wavebase.DataHome_VarCache
-	wavebase.DataHome_VarCache = t.TempDir()
-	t.Cleanup(func() { wavebase.DataHome_VarCache = oldDataHome })
+	// The unix socket lives under DataHome_VarCache; keep it short to stay well
+	// under the 104-byte sun_path limit on macOS (t.TempDir() paths are too long).
+	shortDataHome, err := os.MkdirTemp("", "wt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	wavebase.DataHome_VarCache = shortDataHome
+	t.Cleanup(func() {
+		wavebase.DataHome_VarCache = oldDataHome
+		_ = os.RemoveAll(shortDataHome)
+	})
 
 	listener, err := MakeWshRpcListener()
 	if err != nil {

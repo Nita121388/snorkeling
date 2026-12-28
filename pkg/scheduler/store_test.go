@@ -111,6 +111,13 @@ func TestValidateRunLogPath(t *testing.T) {
 	}
 	okLog := filepath.Join(allowed[0], "a.log")
 	okJsonl := filepath.Join(allowed[1], "b.jsonl")
+	// The validator resolves symlinks on the target path; the files must exist
+	// or macOS keeps /var/... un-resolved while the root resolves to /private/var/...
+	for _, f := range []string{okLog, okJsonl} {
+		if err := os.WriteFile(f, []byte{}, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
 	badTxt := filepath.Join(allowed[0], "secret.txt")
 	outside := filepath.Join(root, "other", "c.log")
 

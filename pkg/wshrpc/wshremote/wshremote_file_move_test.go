@@ -14,12 +14,15 @@ import (
 	"github.com/wavetermdev/waveterm/pkg/wshrpc"
 )
 
+// testFileURI builds the URI the frontend actually sends (formatRemoteUri:
+// wsh://<connection>/<abs path>). A file:// URI loses the leading slash in
+// connparse's generic path branch, turning an absolute path into a relative one.
 func testFileURI(p string) string {
 	slash := filepath.ToSlash(p)
 	if !strings.HasPrefix(slash, "/") {
 		slash = "/" + slash
 	}
-	return "file://" + slash
+	return "wsh://local" + slash
 }
 
 func TestRemoteFileMoveCommandFolderRename(t *testing.T) {
