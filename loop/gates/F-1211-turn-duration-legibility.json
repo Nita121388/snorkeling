@@ -1,0 +1,12 @@
+{
+  "g1": {
+    "at": "2026-12-11T01:54:17Z",
+    "by": "nita",
+    "verdict": "confirmed",
+    "prdHash": "94d63c178ea7"
+  },
+  "g2": {
+    "redProof": "loop/red/F-1211-turn-duration-legibility-g2.txt → 2 failed | 4 passed（6 例）：「每段自带 title」与「think 段 title 带 ≈」两例红 = 段级 title 未实现（现状只有整条聚合 title）；类名一致性/根 aria-label/极短段保底 4 例绿 = 已有契约。@ 2026-12-11",
+    "at": "2026-12-11T02:19:40Z"
+  }
+}

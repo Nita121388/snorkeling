@@ -1,0 +1,6 @@
+{
+  "g2": {
+    "redProof": "loop/red/N17-1216-overview-new-tab-modal-ime-enter-guard.txt：改前单跑 overview-new-tab-modal.dom.test.tsx 5 例中 3 红（isComposing=true Enter / keyCode 229 Enter 误调用 onSubmit 1 次建出 Tab、isComposing=true Escape 误调用 onClose 1 次）",
+    "at": "2026-12-16T03:50:00Z"
+  }
+}

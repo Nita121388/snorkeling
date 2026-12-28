@@ -1,0 +1,6 @@
+{
+  "g2": {
+    "redProof": "两份改前红证：① loop/red/N17-1216-overview-new-tab-modal-ime-enter-guard.txt（改前单跑 overview-new-tab-modal.dom.test.tsx：Tests 3 failed | 2 passed (5)——isComposing=true Enter 与 keyCode=229 Enter 各误调 onSubmit 1 次建出 Tab「New Tab」、isComposing=true Escape 误调 onClose 1 次，AssertionError 原文入档）；② loop/red/N17b-1216-ime-compose-modal-keyguard-modal-shell.txt（改前单跑 modal.dom.test.tsx：Tests 2 failed | 17 passed (19)——isComposing=true / keyCode=229 的 Escape 各误调 onClose 1 次）",
+    "at": "2026-12-16T04:05:57Z"
+  }
+}
