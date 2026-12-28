@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+
+	"github.com/wavetermdev/waveterm/pkg/agentplugin/builtin"
 )
 
 func validManifestJSON() string {
@@ -168,6 +170,52 @@ func TestBuiltinChatCapabilityDataAccurate(t *testing.T) {
 			if len(m.Chat.StaticModels) != 3 {
 				t.Errorf("antigravity staticModels = %d, want 3", len(m.Chat.StaticModels))
 			}
+		case "codex", "claude", "opencode":
+			// B3-A: every declarative-cli harness with supportsStartupModel
+			// must offer real static models for the pre-session picker.
+			if len(m.Chat.StaticModels) == 0 {
+				t.Errorf("%s staticModels is empty", m.ID)
+			}
+		}
+	}
+}
+
+// TestBuiltinPiManifestDeclaresFullMatrix pins the pi manifest's declared
+// capability bits against the pi adapter's actual Capabilities() (B3-A). The
+// set-model / thinking / slash-commands / images / steer / resume bits live
+// in chat.Capabilities but ChatCapabilityFacet does not parse them yet, so
+// the assertion reads the raw manifest document: once the facet struct grows
+// the fields, this test can switch to the typed path.
+func TestBuiltinPiManifestDeclaresFullMatrix(t *testing.T) {
+	var piDoc string
+	for _, doc := range builtin.ManifestJSON() {
+		var probe struct {
+			ID string `json:"id"`
+		}
+		if json.Unmarshal([]byte(doc), &probe) == nil && probe.ID == "pi" {
+			piDoc = doc
+			break
+		}
+	}
+	if piDoc == "" {
+		t.Fatal("pi builtin manifest missing")
+	}
+	var raw struct {
+		Chat struct {
+			Capabilities map[string]any `json:"capabilities"`
+		} `json:"chat"`
+	}
+	if err := json.Unmarshal([]byte(piDoc), &raw); err != nil {
+		t.Fatal(err)
+	}
+	// Every bit the compiled pi adapter (pkg/aisessions/chat/piadapter.go)
+	// reports as true must be declared true in the manifest.
+	for _, key := range []string{
+		"supportsSetModel", "supportsSetThinking", "supportsSlashCommands",
+		"supportsImages", "supportsSteer", "supportsResume",
+	} {
+		if raw.Chat.Capabilities[key] != true {
+			t.Errorf("pi manifest capability %q = %v, want true", key, raw.Chat.Capabilities[key])
 		}
 	}
 }

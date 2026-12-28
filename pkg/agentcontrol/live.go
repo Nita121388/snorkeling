@@ -25,9 +25,32 @@ import (
 )
 
 const (
-	defaultMaxRows       = 200
-	chatStateConcurrency = 4
+	defaultMaxRows = 200
+	// chatStateConcurrency bounds parallel get_state RPC round-trips. INBOX
+	// L88: with 40+ active blocks the old pool of 4 serialized slow round-trips
+	// into a 15s tail (ceil(40/4) x 1.5s), far over the CLI's 8s default RPC
+	// timeout, so every retry hit EC-TIME. 8 keeps the fan-out bounded while
+	// halving the worst case; the budget below is what actually caps it.
+	chatStateConcurrency = 8
 	chatStateTimeout     = 1500 * time.Millisecond
+	// chatStateCacheTtl lets back-to-back `session live` calls (watcher /
+	// patrol / CLI retries) reuse the previous get_state snapshot instead of
+	// re-fanning-out one RPC per session.
+	chatStateCacheTtl = 2 * time.Second
+	// chatStateBudget caps the whole get_state fan-out inside one session
+	// live call: once exhausted the remaining records keep their free
+	// in-memory chat fields (state/lastUsed) and only lose the optional
+	// model/streaming enrichment — the same degradation an individual
+	// get_state failure already causes.
+	chatStateBudget = 2500 * time.Millisecond
+	// chatStateBudgetReserve is kept aside for summaries + sort + serialization
+	// when the RPC ctx carries a deadline (the wshrpc layer derives it from
+	// the client's --timeout).
+	chatStateBudgetReserve = 2 * time.Second
+	// summariesBudget caps the summary-resolution escalation phase of one
+	// session live call for the same reason.
+	summariesBudget        = 3 * time.Second
+	summariesBudgetReserve = 1500 * time.Millisecond
 
 	freshnessFresh = "fresh"
 	freshnessStale = "stale"
@@ -285,9 +308,65 @@ func liveChatFromInfo(info chat.LiveChatInfo) *wshrpc.SessionLiveChat {
 	}
 }
 
-// fillChatState fetches get_state for each live GUI chat record in a bounded
-// pool. Failures only drop the model/thinking/context fields, never the row.
+// enrichmentDeadline clamps a per-phase enrichment budget against the RPC
+// context deadline: never later than deadline-reserve, so the response still
+// gets serialized and delivered inside the client's --timeout window.
+func enrichmentDeadline(ctx context.Context, now time.Time, budget, reserve time.Duration) time.Time {
+	deadline := now.Add(budget)
+	if dl, ok := ctx.Deadline(); ok {
+		if reserved := dl.Add(-reserve); reserved.Before(deadline) {
+			deadline = reserved
+		}
+	}
+	return deadline
+}
+
+// fetchChatStateFn is the seam fillChatState fans out through; tests swap it
+// for a fake to verify budget/concurrency without live agent processes
+// (mirrors block_ops.go's closeLayoutAppliedFn pattern).
+var fetchChatStateFn = fetchChatState
+
+// fetchChatState enriches one record: fresh cache hit first (no RPC), then a
+// bounded get_state round-trip to the session's agent process. Failures only
+// drop the model/thinking/context fields, never the row.
+func fetchChatState(ctx context.Context, rec *wshrpc.SessionLiveRecord) {
+	session := chat.DefaultManager().Get(rec.Provider, rec.SessionId)
+	if session == nil {
+		return
+	}
+	if info, ok := session.CachedStateFresh(chatStateCacheTtl); ok {
+		applyChatStateInfo(rec, info)
+		return
+	}
+	stateCtx, cancel := context.WithTimeout(ctx, chatStateTimeout)
+	defer cancel()
+	info, err := session.GetState(stateCtx)
+	if err != nil || info == nil {
+		return
+	}
+	applyChatStateInfo(rec, info)
+}
+
+func applyChatStateInfo(rec *wshrpc.SessionLiveRecord, info *chat.SessionStateInfo) {
+	if rec.Chat == nil || info == nil {
+		return
+	}
+	rec.Chat.IsStreaming = info.IsStreaming
+	rec.Chat.ThinkingLevel = info.ThinkingLevel
+	rec.Chat.MessageCount = info.MessageCount
+	rec.Chat.ContextUsagePct = info.ContextUsagePct
+	if info.Model != nil {
+		rec.Chat.ModelProvider = info.Model.Provider
+		rec.Chat.ModelId = info.Model.ID
+	}
+}
+
+// fillChatState enriches live GUI chat records in a bounded pool under an
+// overall budget (INBOX L88: 40+ active blocks with slow agent round-trips
+// used to serialize into EC-TIME). Once the budget is exhausted the remaining
+// records keep their in-memory chat fields; no record is ever dropped.
 func fillChatState(ctx context.Context, records []wshrpc.SessionLiveRecord) {
+	deadline := enrichmentDeadline(ctx, time.Now(), chatStateBudget, chatStateBudgetReserve)
 	var wg sync.WaitGroup
 	sem := make(chan struct{}, chatStateConcurrency)
 	for idx := range records {
@@ -295,30 +374,25 @@ func fillChatState(ctx context.Context, records []wshrpc.SessionLiveRecord) {
 		if rec.Chat == nil || rec.Provider == "" || rec.SessionId == "" {
 			continue
 		}
+		remaining := time.Until(deadline)
+		if remaining <= 0 {
+			break
+		}
+		callTimeout := chatStateTimeout
+		if remaining < callTimeout {
+			callTimeout = remaining
+		}
+		callCtx, cancel := context.WithTimeout(ctx, callTimeout)
 		wg.Add(1)
 		sem <- struct{}{}
-		go func(rec *wshrpc.SessionLiveRecord) {
+		go func(rec *wshrpc.SessionLiveRecord, callCtx context.Context, cancel context.CancelFunc) {
 			defer wg.Done()
-			defer func() { <-sem }()
-			session := chat.DefaultManager().Get(rec.Provider, rec.SessionId)
-			if session == nil {
-				return
-			}
-			stateCtx, cancel := context.WithTimeout(ctx, chatStateTimeout)
-			defer cancel()
-			info, err := session.GetState(stateCtx)
-			if err != nil || info == nil {
-				return
-			}
-			rec.Chat.IsStreaming = info.IsStreaming
-			rec.Chat.ThinkingLevel = info.ThinkingLevel
-			rec.Chat.MessageCount = info.MessageCount
-			rec.Chat.ContextUsagePct = info.ContextUsagePct
-			if info.Model != nil {
-				rec.Chat.ModelProvider = info.Model.Provider
-				rec.Chat.ModelId = info.Model.ID
-			}
-		}(rec)
+			defer func() {
+				cancel()
+				<-sem
+			}()
+			fetchChatStateFn(callCtx, rec)
+		}(rec, callCtx, cancel)
 	}
 	wg.Wait()
 }
@@ -343,8 +417,9 @@ func fillSummaries(ctx context.Context, records []wshrpc.SessionLiveRecord) {
 		return
 	}
 
+	deadline := enrichmentDeadline(ctx, time.Now(), summariesBudget, summariesBudgetReserve)
 	manager := aisessions.NewManager("", nil)
-	summaries, missing := manager.ResolveSummaries(ctx, identifiers)
+	summaries, missing := manager.ResolveSummaries(ctx, identifiers, deadline)
 
 	unresolved := make(map[string]bool, len(missing))
 	for _, identifier := range missing {

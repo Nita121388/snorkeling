@@ -566,3 +566,129 @@ func TestQuoteSQLiteIdentEscapes(t *testing.T) {
 		t.Errorf("quoteSQLiteIdent = %q", got)
 	}
 }
+
+func writeAntigravityTranscriptFixture(t *testing.T, dbPath, id string, lines []string) string {
+	t.Helper()
+	logDir := filepath.Join(filepath.Dir(dbPath), declarativeBrainDir, id, ".system_generated", "logs")
+	if err := os.MkdirAll(logDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(logDir, "transcript.jsonl")
+	if err := os.WriteFile(path, []byte(strings.Join(lines, "\n")+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func TestDeclarativeProviderLoadsAntigravityTranscript(t *testing.T) {
+	provider := newFixtureDeclarativeProvider(t)
+	writeAntigravityTranscriptFixture(t, provider.cfg.DB, fixtureIndexPlanID, []string{
+		`{"step_index":0,"source":"USER_EXPLICIT","type":"USER_INPUT","created_at":"2026-12-27T01:00:00Z","content":"<USER_REQUEST>\nFix the popup title\n</USER_REQUEST>\n<ADDITIONAL_METADATA>\nlocal time\n</ADDITIONAL_METADATA>"}`,
+		`{"step_index":1,"source":"MODEL","type":"PLANNER_RESPONSE","created_at":"2026-12-27T01:00:02Z","model":"gemini-4-neon-high","thinking":"Inspecting popup component first.","tool_calls":[{"name":"read_file","args":{"Path":"\"e:/code/snorkeling/popup.tsx\""}}]}`,
+		`{"step_index":2,"source":"MODEL","type":"GENERIC","created_at":"2026-12-27T01:00:03Z","content":"file body noise"}`,
+		`{"step_index":3,"source":"SYSTEM","type":"SYSTEM_MESSAGE","created_at":"2026-12-27T01:00:04Z","content":"internal system noise"}`,
+		`{"step_index":4,"source":"MODEL","type":"PLANNER_RESPONSE","created_at":"2026-12-27T01:00:05Z","model":"gemini-4-neon-high","thinking":"Now answering.","content":"Updated the popup title."}`,
+	})
+
+	filePath := provider.filePathForID(fixtureIndexPlanID)
+	messages, err := provider.LoadMessages(context.Background(), filePath)
+	if err != nil {
+		t.Fatalf("LoadMessages: %v", err)
+	}
+	if len(messages) != 3 {
+		t.Fatalf("got %d messages, want 3 (user, tool anchor, assistant): %+v", len(messages), messages)
+	}
+	if messages[0].Role != RoleUser || messages[0].Text != "Fix the popup title" {
+		t.Errorf("msg[0] = (%q, %q), want user prompt stripped of metadata", messages[0].Role, messages[0].Text)
+	}
+	if messages[1].Text != "[Tool: read_file]" || messages[1].ToolName != "read_file" {
+		t.Errorf("msg[1] = %+v, want [Tool: read_file] anchor", messages[1])
+	}
+	if messages[2].Role != RoleAssistant || messages[2].Text != "Updated the popup title." {
+		t.Errorf("msg[2] = (%q, %q), want assistant reply", messages[2].Role, messages[2].Text)
+	}
+	if !strings.Contains(messages[2].Thinking, "Inspecting popup component first.") || !strings.Contains(messages[2].Thinking, "Now answering.") {
+		t.Errorf("msg[2].Thinking = %q, want merged thinking from tool step + final step", messages[2].Thinking)
+	}
+	if messages[2].Model != "gemini-4-neon-high" {
+		t.Errorf("msg[2].Model = %q, want gemini-4-neon-high", messages[2].Model)
+	}
+
+	toolCalls, err := provider.LoadToolCalls(context.Background(), filePath)
+	if err != nil {
+		t.Fatalf("LoadToolCalls: %v", err)
+	}
+	if len(toolCalls) != 1 || toolCalls[0].Name != "read_file" {
+		t.Fatalf("toolCalls = %+v, want 1 read_file call", toolCalls)
+	}
+	if !strings.Contains(toolCalls[0].Summary, `e:/code/snorkeling/popup.tsx`) || strings.Contains(toolCalls[0].Summary, `\"e:/code/snorkeling/popup.tsx\"`) {
+		t.Errorf("toolCalls[0].Summary = %q, want unwrapped string arg", toolCalls[0].Summary)
+	}
+}
+
+func TestDeclarativeProviderMessageDelta(t *testing.T) {
+	provider := newFixtureDeclarativeProvider(t)
+	// Without transcript.jsonl, LoadMessageDelta degrades cleanly (no error).
+	missingPath := provider.filePathForID(fixtureGreetingID)
+	emptyDelta, err := provider.LoadMessageDelta(context.Background(), missingPath, SessionMessageCursor{LastSeq: 2}, 0)
+	if err != nil {
+		t.Fatalf("LoadMessageDelta without transcript must not error: %v", err)
+	}
+	if len(emptyDelta.Messages) != 0 || emptyDelta.Cursor.LastSeq != 2 {
+		t.Errorf("unexpected emptyDelta: %+v", emptyDelta)
+	}
+
+	// With transcript.jsonl, LoadMessageDelta returns only messages past LastSeq.
+	txPath := writeAntigravityTranscriptFixture(t, provider.cfg.DB, fixtureIndexPlanID, []string{
+		`{"step_index":0,"source":"USER_EXPLICIT","type":"USER_INPUT","created_at":"2026-12-27T01:00:00Z","content":"<USER_REQUEST>first</USER_REQUEST>"}`,
+	})
+	filePath := provider.filePathForID(fixtureIndexPlanID)
+	delta1, err := provider.LoadMessageDelta(context.Background(), filePath, SessionMessageCursor{}, 0)
+	if err != nil {
+		t.Fatalf("LoadMessageDelta #1: %v", err)
+	}
+	if len(delta1.Messages) != 1 || delta1.Cursor.LastSeq != 1 {
+		t.Fatalf("delta1 = %+v, want 1 message and LastSeq=1", delta1)
+	}
+
+	// Unchanged file returns empty delta without error.
+	deltaSame, err := provider.LoadMessageDelta(context.Background(), filePath, delta1.Cursor, 0)
+	if err != nil {
+		t.Fatalf("LoadMessageDelta same: %v", err)
+	}
+	if len(deltaSame.Messages) != 0 {
+		t.Fatalf("deltaSame = %+v, want 0 messages", deltaSame)
+	}
+
+	// Appending a new reply returns only the newly appended message.
+	f, err := os.OpenFile(txPath, os.O_APPEND|os.O_WRONLY, 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.WriteString(`{"step_index":1,"source":"MODEL","type":"PLANNER_RESPONSE","created_at":"2026-12-27T01:00:05Z","content":"second"}` + "\n"); err != nil {
+		_ = f.Close()
+		t.Fatal(err)
+	}
+	_ = f.Close()
+	// Bump mtime so stat-based fast path observes the append on coarse filesystems.
+	future := time.Now().Add(2 * time.Second)
+	_ = os.Chtimes(txPath, future, future)
+
+	delta2, err := provider.LoadMessageDelta(context.Background(), filePath, delta1.Cursor, 0)
+	if err != nil {
+		t.Fatalf("LoadMessageDelta #2: %v", err)
+	}
+	if len(delta2.Messages) != 1 || delta2.Messages[0].Text != "second" || delta2.Cursor.LastSeq != 2 {
+		t.Fatalf("delta2 = %+v, want only 'second' and LastSeq=2", delta2)
+	}
+}
+
+func TestAntigravityTranscriptPathRejectsTraversal(t *testing.T) {
+	dir := t.TempDir()
+	dbPath := filepath.Join(dir, "conversation_summaries.db")
+	for _, badID := range []string{"", ".", "..", "../secret", `a\b`, "a/b"} {
+		if got := antigravityTranscriptPath(dbPath, badID); got != "" {
+			t.Errorf("antigravityTranscriptPath(%q) = %q, want empty", badID, got)
+		}
+	}
+}

@@ -19,9 +19,10 @@ import (
 
 type CcSwitchService struct{}
 type ImportWaveAIRequest struct {
-	VendorID string `json:"vendorId"`
-	AppType  string `json:"appType,omitempty"`
-	Model    string `json:"model,omitempty"`
+	VendorID     string   `json:"vendorId"`
+	AppType      string   `json:"appType,omitempty"`
+	Model        string   `json:"model,omitempty"`
+	Capabilities []string `json:"capabilities,omitempty"`
 }
 type ImportWaveAIResponse struct {
 	ModeKey    string `json:"modeKey"`
@@ -79,7 +80,8 @@ func (s *CcSwitchService) ImportWaveAI(ctx context.Context, req *ImportWaveAIReq
 	if apiType != "openai-responses" && apiType != "openai-chat" && apiType != "google-gemini" && apiType != "anthropic-messages" {
 		apiType = "openai-chat"
 	}
-	config := map[string]any{"display:name": data.Vendor.Name + " · " + model, "ai:provider": "custom", "ai:apitype": apiType, "ai:model": model, "ai:endpoint": data.Vendor.Endpoint, "ai:apitokensecretname": secretName}
+	capabilities := normalizeCapabilities(req.Capabilities)
+	config := map[string]any{"display:name": data.Vendor.Name + " · " + model, "ai:provider": "custom", "ai:apitype": apiType, "ai:model": model, "ai:endpoint": data.Vendor.Endpoint, "ai:apitokensecretname": secretName, "ai:capabilities": capabilities}
 	if config["ai:apitype"] == "" {
 		config["ai:apitype"] = "openai-chat"
 	}
@@ -90,6 +92,25 @@ func (s *CcSwitchService) ImportWaveAI(ctx context.Context, req *ImportWaveAIReq
 	}
 	return &ImportWaveAIResponse{ModeKey: key, SecretName: secretName, Model: model}, nil
 }
+// normalizeCapabilities trims, drops blanks, dedupes preserving order, and
+// defaults to ["tools"] so imported custom modes keep widget/file access.
+func normalizeCapabilities(input []string) []string {
+	seen := map[string]bool{}
+	out := []string{}
+	for _, raw := range input {
+		value := strings.TrimSpace(raw)
+		if value == "" || seen[value] {
+			continue
+		}
+		seen[value] = true
+		out = append(out, value)
+	}
+	if len(out) == 0 {
+		return []string{"tools"}
+	}
+	return out
+}
+
 func sanitize(s string) string {
 	r := regexp.MustCompile(`[^A-Za-z0-9_-]+`)
 	return strings.Trim(r.ReplaceAllString(s, "-"), "-")

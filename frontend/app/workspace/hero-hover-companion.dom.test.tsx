@@ -3,6 +3,7 @@
 
 // @vitest-environment jsdom
 
+import { __clearHeroDraftStoreForTests } from "@/app/view/hero/hero-bot-chat";
 import type { HeroHoverCompanionClient } from "@/app/workspace/hero-hover-companion";
 import type { HeroRoster } from "@/app/workspace/hero-launch";
 import { HeroLaunchFloatingWindow } from "@/app/workspace/hero-launch-window";
@@ -32,6 +33,7 @@ beforeAll(async () => {
 });
 
 beforeEach(() => {
+    __clearHeroDraftStoreForTests();
     window.localStorage.clear();
     container = document.createElement("div");
     anchor = document.createElement("button");
@@ -72,7 +74,7 @@ function makeRoster(): HeroRoster {
 }
 
 describe("HeroLaunchFloatingWindow — Plan A direct chat companion", () => {
-    it("opens panel-a immediately, sends direct Bot chat with overrides, auto-pins on focus, approves Hub ask and upgrades to TUI", async () => {
+    it("opens panel-a immediately, stays unpinned on focus/draft/send, preserves draft on close/reopen, approves Hub ask and upgrades to TUI", async () => {
         const records: HubRecord[] = [
             {
                 id: "hero-memory:steward:L12",
@@ -163,7 +165,7 @@ describe("HeroLaunchFloatingWindow — Plan A direct chat companion", () => {
         expect(companion).not.toBeNull();
         expect(document.body.querySelector('[data-testid="hero-row-pending-steward"]')?.textContent).toContain("⚡1");
 
-        // 2. Focus textarea -> auto-pin engages -> pointerLeave does NOT close popup.
+        // 2. Focus textarea + type draft -> does NOT auto-pin (user decision A, INBOX L79).
         const textarea = companion!.querySelector("textarea") as HTMLTextAreaElement;
         expect(textarea).not.toBeNull();
         await act(async () => {
@@ -175,13 +177,28 @@ describe("HeroLaunchFloatingWindow — Plan A direct chat companion", () => {
             await flush();
         });
 
-        const pinBtn = document.body.querySelector('[data-testid="hero-hover-pin-btn"]');
-        expect(pinBtn?.getAttribute("aria-pressed")).toBe("true");
+        const pinBtn = document.body.querySelector('[data-testid="hero-hover-pin-btn"]') as HTMLButtonElement;
+        expect(pinBtn?.getAttribute("aria-pressed")).toBe("false");
 
         const shell = document.body.querySelector('[data-testid="hero-launch-floating-shell"]') as HTMLElement;
         vi.useFakeTimers();
         act(() => {
-            shell.dispatchEvent(new MouseEvent("pointerleave", { bubbles: true }));
+            shell.dispatchEvent(new MouseEvent("pointerout", { bubbles: true, relatedTarget: document.body }));
+            vi.advanceTimersByTime(1500);
+        });
+        expect(onClose).toHaveBeenCalledTimes(1);
+        vi.useRealTimers();
+        onClose.mockClear();
+
+        // Manual pin lights the green thumbtack and blocks pointerleave close.
+        await act(async () => {
+            pinBtn.click();
+            await flush();
+        });
+        expect(pinBtn.getAttribute("aria-pressed")).toBe("true");
+        vi.useFakeTimers();
+        act(() => {
+            shell.dispatchEvent(new MouseEvent("pointerout", { bubbles: true, relatedTarget: document.body }));
             vi.advanceTimersByTime(1500);
         });
         expect(onClose).not.toHaveBeenCalled();

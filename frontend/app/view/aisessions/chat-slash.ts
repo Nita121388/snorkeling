@@ -43,6 +43,24 @@ export function mergeSlashItems(dynamic: SlashItem[]): SlashItem[] {
     return [...BUILTIN_SLASH_COMMANDS, ...sorted];
 }
 
+/**
+ * Merge locally discovered filesystem skills (get_local_skills) into the
+ * agent's dynamic command list. Duplicates are resolved case-insensitively
+ * with the dynamic (agent registry) entry winning; local entries missing a
+ * source are tagged "skill". Input arrays are not mutated.
+ */
+export function mergeLocalSkills(dynamic: SlashItem[], localSkills: SlashItem[]): SlashItem[] {
+    const seen = new Set(dynamic.map((item) => item.name.toLowerCase()));
+    const locals: SlashItem[] = [];
+    for (const skill of localSkills) {
+        const key = skill.name.toLowerCase();
+        if (seen.has(key)) continue; // dynamic wins
+        seen.add(key);
+        locals.push({ ...skill, source: skill.source ?? "skill" });
+    }
+    return [...dynamic, ...locals];
+}
+
 /** Human label for a command source badge. */
 export function slashSourceLabel(source?: string): string {
     switch (source) {

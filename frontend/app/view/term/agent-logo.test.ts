@@ -146,4 +146,22 @@ describe("Antigravity brand mark", () => {
         expect(getAgentLogoByProvider("antigravity")?.iconColor).toBe("#3186FF");
         expect(getAgentLogoByProvider("agy")?.iconColor).toBe("#3186FF");
     });
+
+    it("protects Hero block identity emoji from session card emoji overwrite (INBOX L90-①)", async () => {
+        const { getAgentIcon } = await import("./agent-logo");
+        const icon = getAgentIcon("codex", {
+            meta: { "hero:id": "hero-archive", "agent:emoji": "🗄️", "agent:sessionid": "sess-hero-1" } as MetaType,
+            sessionEmojis: { "sess-hero-1": "🎨" },
+        });
+        expect(icon).toEqual({ kind: "emoji", emoji: "🗄️" });
+    });
+
+    it("still allows session emoji to override legacy agent:emoji on non-Hero blocks", async () => {
+        const { getAgentIcon } = await import("./agent-logo");
+        const icon = getAgentIcon("codex", {
+            meta: { "agent:emoji": "🗄️", "agent:sessionid": "sess-plain-1" } as MetaType,
+            sessionEmojis: { "sess-plain-1": "🎨" },
+        });
+        expect(icon).toEqual({ kind: "emoji", emoji: "🎨" });
+    });
 });

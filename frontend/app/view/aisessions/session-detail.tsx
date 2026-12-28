@@ -1,20 +1,21 @@
 // Copyright 2026, Command Line Inc.
 // SPDX-License-Identifier: Apache-2.0
 
-import { RpcApi } from "@/app/store/wshclientapi";
-import { TabRpcClient } from "@/app/store/wshrpcutil";
-import { globalStore, WOS } from "@/store/global";
 import { ScrollToBottomButton } from "@/app/element/scroll-to-bottom-button";
 import { Modal } from "@/app/modals/modal";
 import { AISessionsServiceType } from "@/app/store/services";
+import { RpcApi } from "@/app/store/wshclientapi";
+import { TabRpcClient } from "@/app/store/wshrpcutil";
+import { openFileLinkInPreview } from "@/app/view/preview/file-link-navigation";
 import {
     type OutlinePrompt,
     SessionOutlineRail,
     useActiveMessageSeq,
     useActiveOutlineSeq,
 } from "@/app/view/session-outline-rail";
-import { getWebServerEndpoint } from "@/util/endpoints";
 import { i18n } from "@/i18n/config";
+import { WOS, globalStore } from "@/store/global";
+import { getWebServerEndpoint } from "@/util/endpoints";
 import { cn } from "@/util/util";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import {
@@ -35,37 +36,32 @@ import { autoGenerate } from "./aisession-gen-store";
 import { replaceAnnotationDrafts, requestAnnotationDrafts } from "./annotation-assist";
 import { AnnotationEditor } from "./annotation-editor";
 import {
-    applyPrependAnchor,
-    computeGutterMarkers,
-    createSeqTimestampOf,
-    gutterMarkersEqual,
-    type PrependAnchorSnapshot,
-} from "./annotation-markers";
-import {
-    AnnotationFlashMs,
-    type AnnotationLike,
-    type MessagePage,
-    annotationCountBySeq,
-    annotationKindMeta,
-    buildAnnotationAnchors,
-    pageIndexOfSeq,
-    seqFromSyntheticAnchorKey,
-    UnknownBucketKey,
-} from "./annotation-model";
-import {
     bucketHeaderAbsoluteLabel,
     dateKeyOfTimestamp,
     filterTimelineItemsToPage,
     insertBucketHeaders,
     relativeOfDateKey,
 } from "./annotation-flow-rows";
-import { AnnotationRail, type AnnotationGutterMarker } from "./annotation-rail";
 import {
-    AnnotationPagerBar,
-    AnnotationViewChip,
-    type PageModeStorage,
-    usePageModeState,
-} from "./annotation-pager";
+    type PrependAnchorSnapshot,
+    applyPrependAnchor,
+    computeGutterMarkers,
+    createSeqTimestampOf,
+    gutterMarkersEqual,
+} from "./annotation-markers";
+import {
+    AnnotationFlashMs,
+    type AnnotationLike,
+    type MessagePage,
+    UnknownBucketKey,
+    annotationCountBySeq,
+    annotationKindMeta,
+    buildAnnotationAnchors,
+    pageIndexOfSeq,
+    seqFromSyntheticAnchorKey,
+} from "./annotation-model";
+import { AnnotationPagerBar, AnnotationViewChip, type PageModeStorage, usePageModeState } from "./annotation-pager";
+import { type AnnotationGutterMarker, AnnotationRail } from "./annotation-rail";
 import {
     bulkDraftAnnotations,
     loadOlderAnnotations,
@@ -74,17 +70,15 @@ import {
     useAnnotationWindow,
     useSessionAnnotations,
 } from "./annotation-store";
+import type { AskUserResponse } from "./ask-user-card";
 import { ChatComposer } from "./chat-composer";
 import { CopyIconButton, IconButton } from "./controls";
 import { EmptyState } from "./empty-state";
 import { formatDuration, toolGroupDurationMs } from "./fold-duration";
-import { buildTurnSegments, type TurnSegment } from "./turn-segments";
-import { TurnDurationRow } from "./turn-duration-row";
 import { GenActionButton } from "./gen-action-button";
 import { MessageQueueStore, useMessageQueueStore } from "./message-queue-store";
 import { NoteAIButton, NoteAISuggestionBar, useNoteAIGenerate } from "./note-ai-controls";
 import { useSessionOpenEntry } from "./open-sessions-store";
-import { normalizeDetailOrigin, openAISessionDetailFromList } from "./session-detail-block";
 import {
     PageModeMetaKey,
     buildPageModeMeta,
@@ -92,10 +86,12 @@ import {
     recallPageModeMap,
     rememberPageModeMap,
 } from "./page-mode-persist";
+import { normalizeDetailOrigin, openAISessionDetailFromList } from "./session-detail-block";
 import { SessionDetailSkeleton } from "./session-detail-skeleton";
 import { SessionMoreMenu, buildSessionMarkdown } from "./session-menu";
 import { MessageCard, ToolCallRow, messageRowSpacing } from "./session-message";
 import { NoteAutoSaveDelayMs, shouldAutoSaveNote } from "./session-note-autosave";
+import { buildHeadlessRunBadgeView, useSessionAgentRun } from "./session-run-badge";
 import { SessionTagChips } from "./session-tag-chips";
 import {
     extractSessionTagsFromNote,
@@ -114,6 +110,8 @@ import { SubagentCard } from "./subagent-card";
 import { isSubagentToolName, synthesizeSubagentMatch } from "./subagent-detect";
 import { SubagentPlaceholderCard } from "./subagent-placeholder";
 import {
+    type SessionDetailBucketHeader,
+    type SessionFlowRow,
     VirtualOverscan,
     activeSeqFromVirtualItems,
     buildAnchorKeyToSeq,
@@ -123,19 +121,19 @@ import {
     createRafCoalescer,
     estimateTimelineRowHeight,
     groupConsecutiveTools,
-    isNearBottom,
     shouldVirtualize,
     timelineItemKey,
-    type SessionDetailBucketHeader,
-    type SessionFlowRow,
 } from "./timeline-virtual";
 import { RenameTitleInputClass } from "./title-edit";
 import { TitleSourceBadge } from "./title-source-badge";
 import { describeToolGroupKind } from "./tool-describe";
+import { ToolDiffView, parseToolDiff } from "./tool-diff-view";
 import { ToolGroup } from "./tool-group";
+import { TurnDurationRow } from "./turn-duration-row";
+import { type TurnSegment, buildTurnSegments } from "./turn-segments";
 import { type ChatEvent, type ChatRequestBody, useChatStreams } from "./use-chat-stream";
-import { liveTurnToTimelineItems, useLiveTurns } from "./use-live-turn";
-import { buildHeadlessRunBadgeView, useSessionAgentRun } from "./session-run-badge";
+import { LiveTurnBlock, useLiveTurns } from "./use-live-turn";
+import { useStickyScroll } from "./use-sticky-scroll";
 
 /**
  * Transient pane shown while the "new chat" placeholder is selected. The
@@ -148,11 +146,6 @@ import { buildHeadlessRunBadgeView, useSessionAgentRun } from "./session-run-bad
 // 新会话（detail == null）现由统一的 SessionDetailPane 处理：组件常驻持有 live turn，
 // 首条消息流式内容内联渲染、绑定落地后无缝替换为 canonical，不再有居中浮卡 / loading 闪烁。
 
-// 稳定的空时间线数组：liveTurn 为空时若每帧新建 []，会把下方 renderItems/rows/
-// 锚点签名等一串 useMemo 全部打穿（每帧重算 + 对全部消息重算 anchorHash），
-// 滚动时表现为持续的 JS 开销。
-const EmptyTimelineItems: SessionDetailTimelineItem[] = [];
-
 import { registerSessionContextResolver, sessionContextAttrs } from "@/app/element/copy-context-contract";
 import {
     type SessionContextState,
@@ -160,7 +153,6 @@ import {
     formatSessionContext,
     makeSessionContextResolver,
 } from "./copy-context";
-import type { SessionDetailTimelineItem } from "./utils";
 import {
     buildSessionDetailTimeline,
     formatToolCallPreview,
@@ -268,6 +260,8 @@ function ToolCallCard({
 }) {
     const { t } = useTranslation("aisessions");
     const detailText = toolCallDetailText(toolCall);
+    // B4-C：展开区优先尝试把 edit/write 类工具解析成结构化 diff，不命中再回退原 <pre>。
+    const diff = parseToolDiff(toolCall.name, toolCall.summary, toolCall.output);
     const hasError = Boolean(toolCall.exitCode) || liveStatus === "failed";
     return (
         // 与流式 live 工具行共用 ToolCallRow，保证 turn_end 交接时外观/交互一致
@@ -279,7 +273,16 @@ function ToolCallCard({
             expanded={expanded}
             onToggle={onToggle}
         >
-            {detailText ? (
+            {diff != null ? (
+                <>
+                    <ToolDiffView diff={diff} />
+                    {detailText ? (
+                        <div className="mt-2 flex items-center gap-2">
+                            <CopyIconButton text={detailText} label={i18n.t("common:common.copy")} size="xs" />
+                        </div>
+                    ) : null}
+                </>
+            ) : detailText ? (
                 <>
                     <pre className="max-h-[360px] overflow-auto whitespace-pre-wrap break-words rounded bg-panel p-2 text-[11px] leading-4 text-primary">
                         {trimToolCallText(detailText)}
@@ -373,7 +376,8 @@ function BucketHeaderRow({ row, sticky }: { row: SessionDetailBucketHeader; stic
                             className="inline-block w-[4px] rounded-[2px]"
                             style={{
                                 height: 15,
-                                backgroundColor: meta == null ? "var(--secondary-text-color)" : `var(${meta.colorToken})`,
+                                backgroundColor:
+                                    meta == null ? "var(--secondary-text-color)" : `var(${meta.colorToken})`,
                             }}
                             title={meta == null ? entry.kind : i18n.t(meta.labelKey as never)}
                         />
@@ -437,6 +441,7 @@ export function SessionDetailPane({
     onRunningSessionIdsChange,
     isNewChat = false,
     newChatEpoch = 0,
+    defaultSource,
     projectPath,
     connection = "",
     canChangeDirectory = false,
@@ -460,6 +465,8 @@ export function SessionDetailPane({
     onRunningSessionIdsChange?: (sessionIds: ReadonlySet<string>) => void;
     /** 每开启一轮新 New Chat 自增：作废上一轮的绑定/草稿/迟到流 */
     newChatEpoch?: number;
+    /** 新会话默认使用的 agent source（从新建 Agent 浮窗传入），空则回退 defaultChatSource() */
+    defaultSource?: string;
     /** 新会话使用的项目路径，传给 pi 以确定会话文件目录 */
     projectPath?: string;
     connection?: string;
@@ -486,7 +493,8 @@ export function SessionDetailPane({
     const [chatUsage, setChatUsage] = useState<{ input?: number; output?: number }>({});
     const [contextUsagePercent, setContextUsagePercent] = useState<number | undefined>(undefined);
     // 新会话（detail == null）使用的 agent 选择；绑定后由后端按所选 source 落地。
-    const [composeSource, setComposeSource] = useState<string>(() => defaultChatSource().id);
+    const initialComposeSource = defaultSource?.trim().toLowerCase() || defaultChatSource().id;
+    const [composeSource, setComposeSource] = useState<string>(() => initialComposeSource);
     // 新会话首条消息流式期间暂存后端回派的 sessionId。
     const boundRef = useRef("");
     // 绑定发生时所处的 New Chat 世代：新一轮 New Chat 会作废旧绑定（防跨轮残留）
@@ -989,7 +997,7 @@ export function SessionDetailPane({
         liveTurns,
         startLiveTurn,
         handleChatEvent: handleLiveTurnEvent,
-        clearLiveTurn,
+        clearLiveTurn: clearLiveTurnBase,
         moveLiveTurn,
         flushLiveTurn,
         setTurnError,
@@ -997,6 +1005,7 @@ export function SessionDetailPane({
     const {
         statuses: chatStreamStatuses,
         send: sendChatStream,
+        steer: steerChatStream,
         abort: abortChatStream,
         move: moveChatStream,
         follow: followChatStream,
@@ -1012,10 +1021,7 @@ export function SessionDetailPane({
     // 后台无头运行（F-1213 Pack 5）：打开正在后台跑的会话 → 自动 follow 挂载
     // （回放缓冲 + 实时流）。切换/关闭只断 SSE，绝不 Abort 后台任务。
     const headlessRun = useSessionAgentRun(summary?.id);
-    const headlessFollowBody = useMemo(
-        () => buildFollowBody(summary, 0),
-        [summary?.id, summary?.source]
-    );
+    const headlessFollowBody = useMemo(() => buildFollowBody(summary, 0), [summary?.id, summary?.source]);
     const followedRunRef = useRef("");
     // handleChatEvent 在该处尚未声明（同一组件内先用的 TDZ）：经 ref 注入。
     const handleChatEventRef = useRef<(evt: ChatEvent, key: string) => void>(() => {});
@@ -1035,7 +1041,15 @@ export function SessionDetailPane({
         followChatStream(sessionId, chatEndpoint, headlessFollowBody, (evt, key) =>
             handleChatEventRef.current(evt, key)
         );
-    }, [summary?.id, headlessRun, headlessFollowBody, chatEndpoint, followChatStream, isFollowingChatStream, startLiveTurn]);
+    }, [
+        summary?.id,
+        headlessRun,
+        headlessFollowBody,
+        chatEndpoint,
+        followChatStream,
+        isFollowingChatStream,
+        startLiveTurn,
+    ]);
     // 切换会话：只断开旧会话的 follow SSE（fetch 级），不打断后台任务。
     const prevHeadlessSessionRef = useRef("");
     useEffect(() => {
@@ -1063,6 +1077,53 @@ export function SessionDetailPane({
     const boundSessionId = isNewChat && boundEpochRef.current === newChatEpoch ? boundRef.current : "";
     const activeLiveTurnKey = summary?.id || (isNewChat ? boundSessionId || NewChatLiveTurnKey : "");
     const liveTurn = liveTurns[activeLiveTurnKey] ?? null;
+    // B4-C：会话内 ask_user 卡片的决策写回。与审批牌桌同一条 HubActCommand 通道：
+    // pkg/wshrpc/wshserver/hub.go 收 actionKey=approve/reject + confirm=true，
+    // 目标 record id 形如 hub-askuser:<source>:<sessionID>:<askUserID>（sessionID
+    // 可能已被后端 promote，前端不一定知道），所以先 HubList 再按 id 后缀精确匹配；
+    // 找不到 / 多条歧义时如实抛错（卡片展示错误，不静默吞掉）。
+    const respondAskUser = useCallback(
+        async (askUserId: string, response: AskUserResponse) => {
+            if (TabRpcClient == null) {
+                throw new Error(i18n.t("aisessions:askUser.rpcUnavailable"));
+            }
+            const records = (await RpcApi.HubListCommand(TabRpcClient, { sourceId: "hub-askuser" })) ?? [];
+            const matched = records.filter((r) => typeof r?.id === "string" && r.id.endsWith(`:${askUserId}`));
+            if (matched.length === 0) {
+                throw new Error(i18n.t("aisessions:askUser.notFound"));
+            }
+            let target = matched[0];
+            if (matched.length > 1) {
+                // 同一 askUserId 命中多条：先按来源收窄，再优先 pending，仍歧义则报错。
+                const source = (summary?.source ?? composeSource).trim();
+                const bySource = matched.filter((r) => r.project === source);
+                const pool = bySource.length > 0 ? bySource : matched;
+                const pending = pool.find((r) => r.status === "pending");
+                if (pool.length > 1 && pending == null) {
+                    throw new Error(i18n.t("aisessions:askUser.ambiguous"));
+                }
+                target = pending ?? pool[0];
+            }
+            // 选项决策映射：带 reject/deny/cancel 语义的选项按 reject 写回，其余按 approve。
+            // （当前 Hub 写回只携带 allow/deny —— 选项本体暂不透传，后端扩展点。）
+            const optionText = response.kind === "select" ? response.option : "";
+            const denyish = response.kind === "deny" || /reject|deny|cancel|abort|stop/i.test(optionText);
+            await RpcApi.HubActCommand(TabRpcClient, {
+                recordId: target.id,
+                actionKey: denyish ? "reject" : "approve",
+                actor: "human",
+                confirm: true,
+            });
+        },
+        [summary?.source, composeSource]
+    );
+    // B4-C：改动文件芯片点击 → 复用 preview 的文件打开能力（与正文文件链接同一条路径）。
+    const openChangedFile = useCallback(
+        (path: string) => {
+            void openFileLinkInPreview(path, { connection: connection || undefined });
+        },
+        [connection]
+    );
     const liveUserMessagePersisted =
         liveTurn != null &&
         detailMessages.some((message) => message.seq > liveTurn.userMessageSeqFloor && message.role === "user");
@@ -1070,7 +1131,46 @@ export function SessionDetailPane({
     const turnIdBySessionRef = useRef(new Map<string, string>());
     const activeSessionIdRef = useRef("");
     const nearBottomRef = useRef(true);
+    const persistWaitTimerRef = useRef<number | null>(null);
+    const handoffSeqFloorRef = useRef(Number.POSITIVE_INFINITY);
+    const boundComposerKeyMapRef = useRef(new Map<string, string>());
+    const [endedTurnKeys, setEndedTurnKeys] = useState<Set<string>>(() => new Set());
+    // clearLiveTurn 收尾同步把 endedTurnKeys 里的 key 一并清掉：turn_end 记录只
+    // 服务本 turn 的 streaming 视觉状态，live 块清了还留着会随会话轮次无限累积。
+    const clearLiveTurn = useCallback(
+        (key: string) => {
+            clearLiveTurnBase(key);
+            setEndedTurnKeys((current) => {
+                if (!current.has(key)) return current;
+                const next = new Set(current);
+                next.delete(key);
+                return next;
+            });
+        },
+        [clearLiveTurnBase]
+    );
+    // 切换会话：重置交接 seq 基线（旧会话的 floor 对新会话无意义，且会错误压制
+    // ly-enter 动画），并清掉旧会话残留的 ended turn 记录。
+    useEffect(() => {
+        handoffSeqFloorRef.current = Number.POSITIVE_INFINITY;
+        setEndedTurnKeys((current) => (current.size === 0 ? current : new Set()));
+    }, [summaryKey]);
     activeSessionIdRef.current = summary?.id ?? "";
+    const liveTurnStreaming =
+        liveTurn != null &&
+        !endedTurnKeys.has(activeLiveTurnKey) &&
+        (activeChatStreamStatus === "sending" || activeChatStreamStatus === "streaming");
+    const stickyScroll = useStickyScroll({
+        scrollRef: detailScrollRef,
+        active: liveTurnStreaming || liveTurn != null,
+        threshold: 120,
+        getContentHeight: () => virtualTotalSizeRef.current,
+        onPinnedChange: (pinned) => {
+            nearBottomRef.current = pinned;
+            setShowJumpPill(!pinned && (readableMessages.length > 0 || liveTurn != null));
+        },
+        attachKey: `${summaryKey}:${detail != null}:${liveTurn != null}`,
+    });
 
     // New Chat 重置：进入占位页 或 在同占位上再点 New Chat（epoch 变化）时触发。
     // 已绑定的旧流已搬到真实 session key 下（属于真实会话，继续滚不受影响）；
@@ -1085,7 +1185,7 @@ export function SessionDetailPane({
             boundEpochRef.current = -1;
             newChatTurnRef.current = false;
             setNewChatTurnFinished(false);
-            setComposeSource(defaultChatSource().id);
+            setComposeSource(initialComposeSource);
             if (epochChanged && !previouslyBound) {
                 clearLiveTurn(NewChatLiveTurnKey);
                 abortChatStream(NewChatLiveTurnKey);
@@ -1094,19 +1194,21 @@ export function SessionDetailPane({
             }
         }
         wasNewChatRef.current = isNewChat;
-    }, [isNewChat, newChatEpoch, clearLiveTurn, abortChatStream]);
+    }, [isNewChat, newChatEpoch, initialComposeSource, clearLiveTurn, abortChatStream]);
 
     useEffect(() => {
         const sessionIds = new Set(Object.keys(liveTurns).filter((key) => key !== NewChatLiveTurnKey));
         onRunningSessionIdsChange?.(sessionIds);
     }, [liveTurns, onRunningSessionIdsChange]);
 
-    // 流式期间跟随滚动：仅当用户本就停在底部附近时才自动吸底。
     useEffect(() => {
-        if (liveTurn == null || !nearBottomRef.current) return;
-        const node = detailScrollRef.current;
-        if (node != null) node.scrollTop = node.scrollHeight;
-    }, [liveTurn]);
+        return () => {
+            if (persistWaitTimerRef.current != null) {
+                window.clearTimeout(persistWaitTimerRef.current);
+                persistWaitTimerRef.current = null;
+            }
+        };
+    }, []);
 
     const historyRetryRef = useRef({ error: "", attempt: 0 });
     const requestDetailDelta = useCallback(
@@ -1158,6 +1260,7 @@ export function SessionDetailPane({
             const hasLanded = () =>
                 (detailRef.current?.messages ?? []).some((m) => m.role === "assistant" && (m.seq ?? 0) > seqFloor);
             if (hasLanded()) {
+                handoffSeqFloorRef.current = seqFloor > 0 ? seqFloor : 0;
                 clearLiveTurn(key);
                 return;
             }
@@ -1169,6 +1272,7 @@ export function SessionDetailPane({
                 // 让 React 提交本次详情刷新，更新 detailRef 后再判定
                 await new Promise((r) => setTimeout(r, PollMs));
                 if (hasLanded()) {
+                    handoffSeqFloorRef.current = seqFloor > 0 ? seqFloor : 0;
                     clearLiveTurn(key);
                     return;
                 }
@@ -1177,6 +1281,7 @@ export function SessionDetailPane({
             await requestDetailDelta("manual");
             await new Promise((r) => setTimeout(r, PollMs));
             if (hasLanded()) {
+                handoffSeqFloorRef.current = seqFloor > 0 ? seqFloor : 0;
                 clearLiveTurn(key);
             }
         },
@@ -1224,12 +1329,44 @@ export function SessionDetailPane({
                 if (isNewChat && evt.state?.sessionId && boundRef.current === "") {
                     boundRef.current = String(evt.state.sessionId);
                     boundEpochRef.current = epochRef.current;
+                    boundComposerKeyMapRef.current.set(boundRef.current, `composer-new-${epochRef.current}`);
                     key = boundRef.current;
                     moveLiveTurn(NewChatLiveTurnKey, key);
                     moveChatStream(NewChatLiveTurnKey, key);
                     newChatTurnRef.current = true;
                     setNewChatTurnFinished(false);
                     onBound?.(boundRef.current);
+                }
+                return;
+            }
+
+            if (evt.type === "turn_persisted") {
+                if (persistWaitTimerRef.current != null) {
+                    window.clearTimeout(persistWaitTimerRef.current);
+                    persistWaitTimerRef.current = null;
+                }
+                if (newChatTurnRef.current) {
+                    setNewChatTurnFinished(true);
+                    return;
+                }
+                if (activeSessionIdRef.current === key) {
+                    void (async () => {
+                        await requestDetailDelta("bottom");
+                        await model.refreshToolCallsOnly?.();
+                        const seqFloor = liveTurnsRef.current[key]?.userMessageSeqFloor ?? 0;
+                        const landed = (detailRef.current?.messages ?? []).some(
+                            (m) => m.role === "assistant" && (m.seq ?? 0) > seqFloor
+                        );
+                        if (evt.persisted && landed) {
+                            handoffSeqFloorRef.current = seqFloor > 0 ? seqFloor : 0;
+                            clearLiveTurn(key);
+                        } else {
+                            await clearLiveTurnWhenPersisted(key);
+                        }
+                        flushQueuedRef.current();
+                    })();
+                } else {
+                    clearLiveTurn(key);
                 }
                 return;
             }
@@ -1251,27 +1388,43 @@ export function SessionDetailPane({
                 if (evt.usage) {
                     setChatUsage({ input: evt.usage.it, output: evt.usage.ot });
                 }
+                // Stop streaming visuals immediately on turn_end/turn_failed.
+                setEndedTurnKeys((current) => {
+                    if (current.has(key)) return current;
+                    const next = new Set(current);
+                    next.add(key);
+                    return next;
+                });
                 flushLiveTurn(key);
                 turnIdBySessionRef.current.delete(key);
-                if (newChatTurnRef.current) {
-                    setNewChatTurnFinished(true);
+                if (persistWaitTimerRef.current != null) {
+                    window.clearTimeout(persistWaitTimerRef.current);
+                    persistWaitTimerRef.current = null;
+                }
+                if (evt.type === "turn_failed") {
+                    if (newChatTurnRef.current) {
+                        setNewChatTurnFinished(true);
+                    }
                     return;
                 }
-                if (activeSessionIdRef.current === key) {
-                    void (async () => {
-                        // 不再用 loadDetailTools(true) 全量替换 detail：那会与并发 delta /
-                        // 后端旧快照竞态，用更短列表覆盖旧内容。改为只追加的 delta 合并
-                        // （clearLiveTurnWhenPersisted 内部轮询 requestDetailDelta）确认正式
-                        // assistant 消息落盘，再单独刷新工具调用。消息列表只增不减。
-                        await clearLiveTurnWhenPersisted(key);
-                        await model.refreshToolCallsOnly?.();
-                        // 本回合结束且正式数据已落盘：若队列里还有等待中的消息，补发下一条。
-                        flushQueuedRef.current();
-                    })();
-                } else {
-                    // 非激活会话：直接清临时块，正式内容切回时由详情加载补齐
-                    clearLiveTurn(key);
-                }
+                // Wait briefly for turn_persisted before falling back to polling.
+                const fallbackKey = key;
+                persistWaitTimerRef.current = window.setTimeout(() => {
+                    persistWaitTimerRef.current = null;
+                    if (newChatTurnRef.current) {
+                        setNewChatTurnFinished(true);
+                        return;
+                    }
+                    if (activeSessionIdRef.current === fallbackKey) {
+                        void (async () => {
+                            await clearLiveTurnWhenPersisted(fallbackKey);
+                            await model.refreshToolCallsOnly?.();
+                            flushQueuedRef.current();
+                        })();
+                    } else {
+                        clearLiveTurn(fallbackKey);
+                    }
+                }, 1500);
                 return;
             }
             handleLiveTurnEvent(key, evt);
@@ -1286,6 +1439,7 @@ export function SessionDetailPane({
             moveChatStream,
             moveLiveTurn,
             onBound,
+            requestDetailDelta,
             setTurnError,
         ]
     );
@@ -1306,7 +1460,25 @@ export function SessionDetailPane({
                 0
             );
             turnIdBySessionRef.current.delete(key);
-            flushSync(() => startLiveTurn(key, effectiveBody.message ?? "", messageSeqFloor));
+            if (persistWaitTimerRef.current != null) {
+                window.clearTimeout(persistWaitTimerRef.current);
+                persistWaitTimerRef.current = null;
+            }
+            setEndedTurnKeys((current) => {
+                if (!current.has(key)) return current;
+                const next = new Set(current);
+                next.delete(key);
+                return next;
+            });
+            // 发送附图：转成 data: URL 缩略图随 live turn 回显（落盘消息接手前展示）。
+            const userImages =
+                effectiveBody.images != null && effectiveBody.images.length > 0
+                    ? effectiveBody.images.map((img) => ({
+                          dataUrl: `data:${img.mimeType};base64,${img.data}`,
+                          mimeType: img.mimeType,
+                      }))
+                    : undefined;
+            flushSync(() => startLiveTurn(key, effectiveBody.message ?? "", messageSeqFloor, userImages));
             sendChatStream(key, chatEndpoint, effectiveBody, handleChatEvent);
         },
         [
@@ -1349,6 +1521,50 @@ export function SessionDetailPane({
         handleChatEvent({ type: "turn_end" }, activeLiveTurnKey);
     }, [abortChatStream, activeLiveTurnKey, handleChatEvent]);
 
+    // B3-C: 立即插话（Steer）—— 运行中的 turn 不排队，直接旁路注入第二条 SSE
+    // （streamingBehavior: "steer"），主事件流不受影响。
+    const handleChatSteer = useCallback(
+        (body: ChatRequestBody) => steerChatStream(chatEndpoint, body),
+        [steerChatStream, chatEndpoint]
+    );
+
+    // ── B5-B：消息级「编辑并重发」与「重新生成」（零假按钮）──
+    // 回调必须引用稳定（MessageCard 的 memo 比较器按引用比较这两个 prop），
+    // 会话/路径/发送函数一律经 ref 读取，避免每个流式 delta 都让全部消息行重渲染。
+    const chatSummaryRef = useRef(summary);
+    chatSummaryRef.current = summary;
+    const chatProjectPathRef = useRef(projectPath);
+    chatProjectPathRef.current = projectPath;
+    const handleChatSendRef = useRef(handleChatSend);
+    handleChatSendRef.current = handleChatSend;
+    const [composerPrefill, setComposerPrefill] = useState<{ key: string; text: string; nonce: number } | null>(null);
+    const handleEditResubmit = useCallback((text: string) => {
+        // 带 summaryKey：切会话后旧 prefill 不再注入新 composer（防串合）。
+        setComposerPrefill({ key: summaryKeyRef.current ?? "", text, nonce: Date.now() });
+    }, []);
+    const handleRegenerate = useCallback((assistantSeq: number) => {
+        const currentSummary = chatSummaryRef.current;
+        if (currentSummary == null) return;
+        // 找到 seq 小于该 assistant 消息的最近一条用户消息，用当前所选模型重发。
+        let prevUser: Message | null = null;
+        for (const m of detailRef.current?.messages ?? []) {
+            if (m.seq < assistantSeq && m.role === "user") prevUser = m;
+        }
+        if (prevUser == null) return;
+        handleChatSendRef.current({
+            source: currentSummary.source,
+            sessionId: currentSummary.id,
+            projectPath: currentSummary.projectPath ?? chatProjectPathRef.current,
+            message: prevUser.text,
+        });
+    }, []);
+    // 仅真实聊天源（可向其发消息）且非流式期间才开放；否则不传回调，
+    // MessageCard 不渲染对应按钮（历史详情等无聊天宿主不出假按钮）。
+    const chatActionsEnabled =
+        summary != null && isSourceAvailable(summary.source, availableChatSources) && !liveTurnStreaming;
+    const messageOnEditResubmit = chatActionsEnabled ? handleEditResubmit : undefined;
+    const messageOnRegenerate = chatActionsEnabled ? handleRegenerate : undefined;
+
     // 滚动提交：读滚动位置 + 一次 setState。通过 ref 让消费方拿到最新的闭包，
     // 再由 createRafCoalescer 保证一帧内最多执行一次（滚轮一次手势会抛 3~8 个事件）。
     const commitScrollStateRef = useRef<() => void>(() => {});
@@ -1356,11 +1572,10 @@ export function SessionDetailPane({
     commitScrollStateRef.current = () => {
         const node = detailScrollRef.current;
         if (node != null) {
-            // 虚拟化后 scrollHeight 只是已渲染窗口的高度，真实内容高度取 virtualizer 总高。
-            const contentHeight = virtualTotalSizeRef.current > 0 ? virtualTotalSizeRef.current : node.scrollHeight;
-            nearBottomRef.current = isNearBottom(contentHeight, node.scrollTop, node.clientHeight, 120);
+            const near = stickyScroll.checkNearBottom();
+            nearBottomRef.current = near;
             // 上滚离开底部 → 浮出「跳到最新」胶囊；流式吸底 / 回到底部则收起。
-            setShowJumpPill(!nearBottomRef.current && (readableMessages.length > 0 || liveTurn != null));
+            setShowJumpPill(!stickyScroll.pinnedRef.current && (readableMessages.length > 0 || liveTurn != null));
         }
         if (
             liveTurn != null ||
@@ -1453,12 +1668,9 @@ export function SessionDetailPane({
         [subagentMatchesByKey]
     );
 
-    const jumpToMessage = useCallback(
-        (seq: number) => {
-            requestJumpRef.current(seq);
-        },
-        []
-    );
+    const jumpToMessage = useCallback((seq: number) => {
+        requestJumpRef.current(seq);
+    }, []);
 
     const jumpToSearchMatch = useCallback(
         (nextIndex: number) => {
@@ -1592,15 +1804,8 @@ export function SessionDetailPane({
         return () => window.clearTimeout(handle);
     }, [noteEditorOpen, noteSaving, noteUnchanged, saveNote, summary, trimmedNoteDraft]);
 
-    // 实时 turn 转成与历史同款 timeline 项，追加在历史项之后，用同一套
-    // MessageCard / ToolCallCard 渲染——保证实时与历史样式完全一致。
-    //
-    // 必须 useMemo：liveTurn 为空时返回稳定的 EmptyTimelineItems，否则每帧新建
-    // [] 会让下方 renderItems / rows / 锚点签名全部重算，滚动时白白烧 CPU。
-    const liveTimelineItems = useMemo(
-        () => (liveTurn != null ? liveTurnToTimelineItems(liveTurn, liveUserMessagePersisted) : EmptyTimelineItems),
-        [liveTurn, liveUserMessagePersisted]
-    );
+    // 历史时间线与实时 liveTurn 彻底解耦：流式 delta 不会再打穿 renderItems /
+    // rows / virtualizer / buildTimelineAnnotationAnchors / reloadAnnotationsWithAnchors。
     // 子代理归位：把已匹配的 subagent 工具行从时间线里摘掉，改成发起它的那条消息的
     // 子级内容（MessageCard children）。未匹配的仍按普通工具行降级显示。
     const subagentMatchesByAnchor = useMemo(() => {
@@ -1619,9 +1824,8 @@ export function SessionDetailPane({
         return byAnchor;
     }, [timelineItems, subagentMatchesByKey]);
     const renderItems = useMemo(() => {
-        const merged = liveTimelineItems.length > 0 ? [...timelineItems, ...liveTimelineItems] : timelineItems;
-        if (subagentMatchesByAnchor.size === 0) return merged;
-        return merged.filter(
+        if (subagentMatchesByAnchor.size === 0) return timelineItems;
+        return timelineItems.filter(
             (item) =>
                 !(
                     item.kind === "tool" &&
@@ -1629,7 +1833,7 @@ export function SessionDetailPane({
                     subagentMatchesByKey.has(item.toolCall.itemKey ?? "")
                 )
         );
-    }, [timelineItems, liveTimelineItems, subagentMatchesByAnchor, subagentMatchesByKey]);
+    }, [timelineItems, subagentMatchesByAnchor, subagentMatchesByKey]);
     // 连续工具行折叠成「工具 ×N」摘要行：只改变渲染行数与顺序，锚点仍用上面
     // raw renderItems（单条工具）计算，所以批注 / 子代理归位不受影响。
     const rows = useMemo(() => groupConsecutiveTools(renderItems), [renderItems]);
@@ -1973,12 +2177,10 @@ export function SessionDetailPane({
         setGutterMarkers((current) => (gutterMarkersEqual(current, next) ? current : next));
     };
 
-    // 每次渲染后重排一次：覆盖「行集合 / 行高 / 批注 / 作用域」的所有变化。滚动本身另由
-    // handleDetailScroll 直接 schedule（非虚拟化滚动不会引起 React 渲染）。diff 相等时不
-    // setState，所以「渲染 → schedule → commit」一定收敛，不会自激循环。
+    // 仅在历史行/批注/分页/虚拟化状态变化时重排 gutter（不再在每个 liveTurn 渲染 tick 触发 getBoundingClientRect）。
     useEffect(() => {
         gutterCoalescer.schedule();
-    });
+    }, [gutterCoalescer, flowRows, annotations, annotationWindow, summaryKey, virtualEnabled]);
     // 滚动几何 / rail 本体尺寸变化 → 失效常量缓存（折叠 rail、窗口缩放、composer 高度变化）。
     useLayoutEffect(() => {
         measureGutterMetrics();
@@ -2003,7 +2205,8 @@ export function SessionDetailPane({
         const container = detailScrollRef.current;
         if (container != null && pendingPrependRef.current == null) {
             // 虚拟化后 scrollHeight 只是已渲染窗口的高度，真实内容高度取 virtualizer 总高。
-            const contentHeight = virtualTotalSizeRef.current > 0 ? virtualTotalSizeRef.current : container.scrollHeight;
+            const contentHeight =
+                virtualTotalSizeRef.current > 0 ? virtualTotalSizeRef.current : container.scrollHeight;
             pendingPrependRef.current = { scrollHeight: contentHeight, scrollTop: container.scrollTop };
         }
         void loadOlderAnnotations(summaryKey, connection, { tsOf: seqTsOf, refSeq: scrollMessageSeq ?? undefined });
@@ -2367,6 +2570,9 @@ export function SessionDetailPane({
                         contextText={contextTextBySeq.get(item.message.seq)}
                         annotationCount={scopedAnnotationCounts.get(item.message.seq) ?? 0}
                         onOpenAnnotations={openAnnotationsFor}
+                        onEditResubmit={messageOnEditResubmit}
+                        onRegenerate={messageOnRegenerate}
+                        suppressEnterAnimation={item.message.seq > handoffSeqFloorRef.current}
                         registerRef={(node) => {
                             if (node) messageRefs.current[item.message.seq] = node;
                         }}
@@ -2478,6 +2684,8 @@ export function SessionDetailPane({
             detailSearchQuery,
             expandedToolCalls,
             maxToolGroupDurationMs,
+            messageOnEditResubmit,
+            messageOnRegenerate,
             model.blockId,
             model.service,
             openAnnotationsFor,
@@ -2986,70 +3194,38 @@ export function SessionDetailPane({
                                                 </Fragment>
                                             ))
                                         )}
-                                        {liveTurn != null &&
-                                        (activeChatStreamStatus === "sending" ||
-                                            activeChatStreamStatus === "streaming") ? (
-                                            <div
-                                                className="flex items-center gap-1.5 px-1 py-1 text-xs text-accent"
-                                                role="status"
-                                                aria-live="polite"
-                                            >
-                                                <i className="fa-sharp fa-solid fa-spinner animate-spin text-[11px]" />
-                                                <span>{t("aisessions:liveTurn.working")}</span>
-                                            </div>
-                                        ) : null}
-                                        {/* 实时 turn 错误 UI：重试/继续（正文与工具已并入上方 renderItems 统一渲染） */}
-                                        {liveTurn?.error ? (
-                                            <div className="mt-2 flex flex-col gap-1.5 rounded-xl border border-error/25 bg-error/10 px-3.5 py-2.5">
-                                                <div className="flex items-center gap-1.5 text-xs font-medium text-error">
-                                                    <i className="fa-sharp fa-solid fa-triangle-exclamation text-[11px]" />
-                                                    <span>{t("aisessions:liveTurn.errorTitle")}</span>
-                                                </div>
-                                                <div className="whitespace-pre-wrap break-words text-xs leading-5 text-primary">
-                                                    {liveTurn.error.message}
-                                                </div>
-                                                <div className="flex items-center gap-2 pt-0.5">
-                                                    <button
-                                                        type="button"
-                                                        className="flex items-center gap-1 rounded-lg border border-border bg-surface px-2.5 py-1 text-xs text-secondary hover:bg-hover hover:text-primary"
-                                                        onClick={() => {
-                                                            clearLiveTurn(activeLiveTurnKey);
-                                                            handleChatSend({
-                                                                source: summary?.source ?? composeSource,
-                                                                sessionId: summary?.id ?? boundSessionId ?? undefined,
-                                                                projectPath: summary?.projectPath ?? projectPath,
-                                                                message: "",
-                                                            });
-                                                        }}
-                                                    >
-                                                        <i className="fa-sharp fa-solid fa-forward text-[10px]" />
-                                                        <span>{t("aisessions:liveTurn.continue")}</span>
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        className="flex items-center gap-1 rounded-lg border border-border bg-surface px-2.5 py-1 text-xs text-secondary hover:bg-hover hover:text-primary"
-                                                        onClick={() => {
-                                                            const lastUserMsg = [...(effectiveDetail?.messages ?? [])]
-                                                                .reverse()
-                                                                .find((m) => m.role === "user");
-                                                            if (lastUserMsg) {
-                                                                clearLiveTurn(activeLiveTurnKey);
-                                                                abortChatStream(activeLiveTurnKey);
-                                                                handleChatSend({
-                                                                    source: summary?.source ?? composeSource,
-                                                                    sessionId:
-                                                                        summary?.id ?? boundSessionId ?? undefined,
-                                                                    projectPath: summary?.projectPath ?? projectPath,
-                                                                    message: lastUserMsg.text,
-                                                                });
-                                                            }
-                                                        }}
-                                                    >
-                                                        <i className="fa-sharp fa-solid fa-rotate-right text-[10px]" />
-                                                        <span>{t("aisessions:liveTurn.retry")}</span>
-                                                    </button>
-                                                </div>
-                                            </div>
+                                        {liveTurn != null ? (
+                                            <LiveTurnBlock
+                                                turn={liveTurn}
+                                                userMessagePersisted={liveUserMessagePersisted}
+                                                streaming={liveTurnStreaming}
+                                                onRespondAskUser={respondAskUser}
+                                                onOpenFile={openChangedFile}
+                                                onContinue={() => {
+                                                    clearLiveTurn(activeLiveTurnKey);
+                                                    handleChatSend({
+                                                        source: summary?.source ?? composeSource,
+                                                        sessionId: summary?.id ?? boundSessionId ?? undefined,
+                                                        projectPath: summary?.projectPath ?? projectPath,
+                                                        message: "",
+                                                    });
+                                                }}
+                                                onRetry={() => {
+                                                    const lastUserMsg = [...(effectiveDetail?.messages ?? [])]
+                                                        .reverse()
+                                                        .find((m) => m.role === "user");
+                                                    if (lastUserMsg) {
+                                                        clearLiveTurn(activeLiveTurnKey);
+                                                        abortChatStream(activeLiveTurnKey);
+                                                        handleChatSend({
+                                                            source: summary?.source ?? composeSource,
+                                                            sessionId: summary?.id ?? boundSessionId ?? undefined,
+                                                            projectPath: summary?.projectPath ?? projectPath,
+                                                            message: lastUserMsg.text,
+                                                        });
+                                                    }
+                                                }}
+                                            />
                                         ) : null}
                                     </div>
                                 )}
@@ -3057,68 +3233,60 @@ export function SessionDetailPane({
                             <ScrollToBottomButton
                                 isAtBottom={!showJumpPill || deltaLoading}
                                 onClick={() => {
-                                    const node = detailScrollRef.current;
-                                    if (node != null) node.scrollTop = node.scrollHeight;
+                                    stickyScroll.jumpToBottom();
                                     setShowJumpPill(false);
                                 }}
                             />
                         </div>
-                        {summary != null &&
-                        summary.id != null &&
-                        isSourceAvailable(summary.source, availableChatSources) ? (
-                            <div ref={setComposerEl} className="shrink-0">
-                                <ChatComposer
-                                    key={`composer-${summary.id}`}
-                                    source={summary.source}
-                                    sessionId={summary.id}
-                                    availableSources={availableChatSources}
-                                    projectPath={summary.projectPath?.trim() || projectPath}
-                                    connection={connection}
-                                    canChangeDirectory={canChangeDirectory}
-                                    onChangeDirectory={onChangeDirectory}
-                                    streamStatus={activeChatStreamStatus}
-                                    queuedCount={queueSnap.queuedCount}
-                                    queueHighCount={queueSnap.highCount}
-                                    queueActive={queueSnap.active}
-                                    queueItems={queueSnap.items}
-                                    onSend={handleChatSend}
-                                    onQueue={handleChatQueue}
-                                    onAbort={handleChatAbort}
-                                    onQueueCancel={(id) => queueStoreRef.current.cancel(id)}
-                                    onQueuePromote={(id) => queueStoreRef.current.promote(id)}
-                                    onQueueReorder={(id, idx) => queueStoreRef.current.reorder(id, idx)}
-                                    onQueueUpdate={(id, body) => queueStoreRef.current.update(id, body)}
-                                    contextUsagePercent={contextUsagePercent}
-                                    usage={chatUsage}
-                                />
-                            </div>
-                        ) : isNewChat ? (
-                            <div ref={setComposerEl} className="shrink-0">
-                                <ChatComposer
-                                    key={`composer-new-${newChatEpoch}`}
-                                    source={composeSource}
-                                    sessionId=""
-                                    availableSources={availableChatSources}
-                                    projectPath={projectPath ?? summary?.projectPath}
-                                    connection={connection}
-                                    canChangeDirectory={canChangeDirectory}
-                                    onChangeDirectory={onChangeDirectory}
-                                    onSourceChange={setComposeSource}
-                                    streamStatus={activeChatStreamStatus}
-                                    queuedCount={queueSnap.queuedCount}
-                                    queueHighCount={queueSnap.highCount}
-                                    queueActive={queueSnap.active}
-                                    queueItems={queueSnap.items}
-                                    onSend={handleChatSend}
-                                    onQueue={handleChatQueue}
-                                    onAbort={handleChatAbort}
-                                    onQueueCancel={(id) => queueStoreRef.current.cancel(id)}
-                                    onQueuePromote={(id) => queueStoreRef.current.promote(id)}
-                                    onQueueReorder={(id, idx) => queueStoreRef.current.reorder(id, idx)}
-                                    onQueueUpdate={(id, body) => queueStoreRef.current.update(id, body)}
-                                />
-                            </div>
-                        ) : null}
+                        {(() => {
+                            const hasExistingSession =
+                                summary != null &&
+                                summary.id != null &&
+                                isSourceAvailable(summary.source, availableChatSources);
+                            if (!hasExistingSession && !isNewChat) return null;
+                            const composerKey = hasExistingSession
+                                ? (boundComposerKeyMapRef.current.get(summary.id) ?? `composer-${summary.id}`)
+                                : `composer-new-${newChatEpoch}`;
+                            return (
+                                <div ref={setComposerEl} className="shrink-0">
+                                    <ChatComposer
+                                        key={composerKey}
+                                        source={hasExistingSession ? summary.source : composeSource}
+                                        sessionId={hasExistingSession ? summary.id : ""}
+                                        availableSources={availableChatSources}
+                                        projectPath={
+                                            hasExistingSession
+                                                ? summary.projectPath?.trim() || projectPath
+                                                : (projectPath ?? summary?.projectPath)
+                                        }
+                                        connection={connection}
+                                        canChangeDirectory={canChangeDirectory}
+                                        onChangeDirectory={onChangeDirectory}
+                                        onSourceChange={hasExistingSession ? undefined : setComposeSource}
+                                        streamStatus={activeChatStreamStatus}
+                                        prefill={
+                                            hasExistingSession && composerPrefill?.key === summaryKey
+                                                ? composerPrefill
+                                                : null
+                                        }
+                                        queuedCount={queueSnap.queuedCount}
+                                        queueHighCount={queueSnap.highCount}
+                                        queueActive={queueSnap.active}
+                                        queueItems={queueSnap.items}
+                                        onSend={handleChatSend}
+                                        onQueue={handleChatQueue}
+                                        onAbort={handleChatAbort}
+                                        onSteer={handleChatSteer}
+                                        onQueueCancel={(id) => queueStoreRef.current.cancel(id)}
+                                        onQueuePromote={(id) => queueStoreRef.current.promote(id)}
+                                        onQueueReorder={(id, idx) => queueStoreRef.current.reorder(id, idx)}
+                                        onQueueUpdate={(id, body) => queueStoreRef.current.update(id, body)}
+                                        contextUsagePercent={hasExistingSession ? contextUsagePercent : undefined}
+                                        usage={hasExistingSession ? chatUsage : undefined}
+                                    />
+                                </div>
+                            );
+                        })()}
                     </div>
                 </div>
             </div>
@@ -3266,9 +3434,7 @@ export function SessionDetailPane({
                                         deleting ? "fa-spinner animate-spin" : "fa-trash"
                                     )}
                                 />
-                                <span>
-                                    {deleting ? t("aisessions:menu.deleting") : i18n.t("common:common.delete")}
-                                </span>
+                                <span>{deleting ? t("aisessions:menu.deleting") : i18n.t("common:common.delete")}</span>
                             </button>
                         </div>
                     </div>

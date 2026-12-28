@@ -104,6 +104,7 @@
 - `tabs-shell-launch/tab-card-v2/` — 同步状态：◐ 部分落地（2026-11-02 起，变体 #4 v-notion 已进 `tab-info-card.tsx` 与 `info-card.scss`；其余 7 个变体仅作参考）
 - `tabs-shell-launch/tab-agent-status/` — 同步状态：◐ 部分落地（2026-11-25，B/C/G 已实现）｜App Tab 显示每个 Agent 状态的七种编码：聚合计数 / 微头像栈 / 分段状态轨 / 状态轨+头像（推荐）/ 双层混合 / 激活展开 / 全量 chip；真实产品保留 B/C/G 与 Tab 右键全局设置，180px 宽度实验仅留在原型
 - `tabs-shell-launch/widget-quick-launch/` — 同步状态：● 已落地（真实组件已实现）
+- `vtabbar-sidebar/`（根目录，Tab/Shell 域） — 同步状态：▲ 设计活跃（未实现，待用户审批）｜垂直侧边栏重设计：可折叠 icon rail（48px）+ 点击展开内容面板（Tabs/Sessions/Agents/Files/常用文本/设置），深浅主题、Esc 收起、拖拽排序、运行中/待审批徽章，附「现状 vs 重设计」对照模式｜镜像源：frontend/app/tab/vtabbar.tsx, vtab.tsx, tabbar.tsx
 
 ## vcs
 - `vcs/files-vcs-tree-status/` — 状态：**设计中（待确认）**，未改动任何真实代码

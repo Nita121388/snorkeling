@@ -8,8 +8,8 @@
 
 // @vitest-environment jsdom
 
-import { act } from "react";
 import { initI18n } from "@/i18n/config";
+import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MessageCard, messageRowSpacing } from "./session-message";
@@ -134,6 +134,95 @@ describe("MessageCard annotation entry", () => {
     });
 });
 
+// ── B5-B：消息级「编辑并重发」与「重新生成」（零假按钮）──
+describe("MessageCard edit & resubmit / regenerate (B5-B)", () => {
+    it("user 消息渲染「编辑并重发」按钮并回传停整后的文本", () => {
+        const onEditResubmit = vi.fn();
+        act(() => {
+            root.render(
+                <MessageCard
+                    message={makeMessage({ seq: 9, role: "user", text: "  fix this  " })}
+                    registerRef={() => {}}
+                    onEditResubmit={onEditResubmit}
+                />
+            );
+        });
+        const button = container.querySelector<HTMLButtonElement>('button[aria-label="Edit & resubmit"]');
+        expect(button).not.toBeNull();
+        act(() => button!.click());
+        // 回传的是气泡展示文本（首尾空白已停整），供 composer 预填。
+        expect(onEditResubmit).toHaveBeenCalledWith("fix this");
+    });
+
+    it("assistant 消息渲染「重新生成」按钮并回传自身 seq", () => {
+        const onRegenerate = vi.fn();
+        act(() => {
+            root.render(
+                <MessageCard
+                    message={makeMessage({ seq: 33, role: "assistant" })}
+                    registerRef={() => {}}
+                    onRegenerate={onRegenerate}
+                />
+            );
+        });
+        const button = container.querySelector<HTMLButtonElement>('button[aria-label="Regenerate"]');
+        expect(button).not.toBeNull();
+        act(() => button!.click());
+        expect(onRegenerate).toHaveBeenCalledWith(33);
+    });
+
+    it("未传回调时不渲染对应按钮，也不串面（user 无 regenerate、assistant 无 edit）", () => {
+        act(() => {
+            root.render(<MessageCard message={makeMessage({ seq: 8, role: "user" })} registerRef={() => {}} />);
+        });
+        expect(container.querySelector('button[aria-label="Edit & resubmit"]')).toBeNull();
+        expect(container.querySelector('button[aria-label="Regenerate"]')).toBeNull();
+
+        act(() => {
+            root.render(
+                <MessageCard
+                    message={makeMessage({ seq: 7, role: "user" })}
+                    registerRef={() => {}}
+                    onEditResubmit={() => {}}
+                />
+            );
+        });
+        // 提供了 edit 入口但没有 regenerate 回调：仍不出现 regenerate 按钮
+        expect(container.querySelector('button[aria-label="Edit & resubmit"]')).not.toBeNull();
+        expect(container.querySelector('button[aria-label="Regenerate"]')).toBeNull();
+
+        act(() => {
+            root.render(
+                <MessageCard
+                    message={makeMessage({ seq: 7, role: "assistant" })}
+                    registerRef={() => {}}
+                    onRegenerate={() => {}}
+                />
+            );
+        });
+        // assistant 只出 regenerate，不出 edit（编辑仅限用户消息）
+        expect(container.querySelector('button[aria-label="Regenerate"]')).not.toBeNull();
+        expect(container.querySelector('button[aria-label="Edit & resubmit"]')).toBeNull();
+    });
+
+    it("memo 契约：onEditResubmit / onRegenerate 引用稳定时父级重渲染不穿透", () => {
+        const message = makeMessage({ role: "user" });
+        const stableEdit = vi.fn();
+        const stableRegisterRef = vi.fn();
+        const probeRenders = vi.fn();
+        const children = <Probe onRender={probeRenders} />;
+        const renderOnce = () => (
+            <MessageCard message={message} registerRef={stableRegisterRef} onEditResubmit={stableEdit}>
+                {children}
+            </MessageCard>
+        );
+        act(() => root.render(renderOnce()));
+        expect(probeRenders).toHaveBeenCalledTimes(1);
+        act(() => root.render(renderOnce()));
+        expect(probeRenders).toHaveBeenCalledTimes(1);
+    });
+});
+
 // INBOX #28: 工具执行连续段紧凑化 + AI meta 行改 hover 浮层（不占流内高度）。
 describe("MessageCard spacing + AI meta overlay", () => {
     it("keeps tool runs tight and leaves regular group gaps unchanged", () => {
@@ -173,9 +262,7 @@ describe("MessageCard spacing + AI meta overlay", () => {
     it("honours spacingClass when the parent computes tool-group spacing", () => {
         const message = makeMessage({ toolName: "bash", text: "" });
         act(() => {
-            root.render(
-                <MessageCard message={message} registerRef={() => {}} groupStart spacingClass="mt-1" />
-            );
+            root.render(<MessageCard message={message} registerRef={() => {}} groupStart spacingClass="mt-1" />);
         });
         const row = container.querySelector<HTMLElement>('[id="aisession-message-7"]');
         expect(row.className).toContain("mt-1");

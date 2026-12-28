@@ -34,8 +34,10 @@ import {
 import { openPreviewEntry } from "./preview-open";
 import {
     FileNameSearchSkipDirNames,
+    folderGroupDisplayName,
     formatSearchTextLocation,
     groupContentSearchMatches,
+    groupContentSearchMatchesByFolder,
     matchesFileNameSearchQuery,
     shouldFallbackFileNameSearch,
     sortFileNameMatches,
@@ -175,6 +177,7 @@ function PreviewExplorer({ model, rootPath }: PreviewExplorerProps) {
     const [contentSearchTruncated, setContentSearchTruncated] = useState(false);
     const [nameSearchTruncated, setNameSearchTruncated] = useState(false);
     const [collapsedSearchPaths, setCollapsedSearchPaths] = useState<Set<string>>(() => new Set());
+    const [collapsedSearchFolders, setCollapsedSearchFolders] = useState<Set<string>>(() => new Set());
     const [entryManagerProps, setEntryManagerProps] = useState<EntryManagerOverlayProps | null>(null);
     const [treeExpandingAll, setTreeExpandingAll] = useState(false);
     const [editingRenameNode, setEditingRenameNode] = useState<{ path: string; isDir: boolean } | null>(null);
@@ -347,6 +350,10 @@ function PreviewExplorer({ model, rootPath }: PreviewExplorerProps) {
         () => groupContentSearchMatches(contentSearchResults),
         [contentSearchResults]
     );
+    const contentFolderGroups = useMemo(
+        () => groupContentSearchMatchesByFolder(contentSearchResults),
+        [contentSearchResults]
+    );
     const sortedNameResults = useMemo(() => sortFileNameMatches(nameSearchResults), [nameSearchResults]);
     const searching = searchingContent || searchingNames;
     const totalSearchMatches = sortedNameResults.length + contentSearchResults.length;
@@ -513,7 +520,7 @@ function PreviewExplorer({ model, rootPath }: PreviewExplorerProps) {
     }, [blockData?.meta, setSearchActive]);
 
     useEffect(() => {
-        const activePaths = new Set(groupedContentResults.map((group) => group.path));
+        const activePaths = new Set<string>(groupedContentResults.map((group) => group.path));
         setCollapsedSearchPaths((prev) => {
             let changed = false;
             const next = new Set<string>();
@@ -530,6 +537,26 @@ function PreviewExplorer({ model, rootPath }: PreviewExplorerProps) {
             return next;
         });
     }, [groupedContentResults]);
+
+    // 搜索结果更新后满除已失效的文件夹折叠态（保留仍有效的）
+    useEffect(() => {
+        const activeFolders = new Set(contentFolderGroups.map((folder) => folder.folderRelPath));
+        setCollapsedSearchFolders((prev) => {
+            let changed = false;
+            const next = new Set<string>();
+            prev.forEach((folder) => {
+                if (activeFolders.has(folder)) {
+                    next.add(folder);
+                } else {
+                    changed = true;
+                }
+            });
+            if (!changed && next.size === prev.size) {
+                return prev;
+            }
+            return next;
+        });
+    }, [contentFolderGroups]);
 
     const fetchDir = useCallback(
         async (id: string, limit: number) => {
@@ -1465,81 +1492,139 @@ function PreviewExplorer({ model, rootPath }: PreviewExplorerProps) {
                                                 </span>
                                             )}
                                         </div>
-                                        {groupedContentResults.map((group) => (
-                                            <div key={group.path} className="mb-3 last:mb-0">
-                                                <button
-                                                    className={clsx(
-                                                        "flex w-full cursor-pointer items-center gap-2 rounded-md px-1 py-1 text-left transition-colors",
-                                                        currentPath === group.path
-                                                            ? "bg-surface-strong text-primary"
-                                                            : "hover:bg-hover hover:text-primary"
-                                                    )}
-                                                    onClick={() => {
-                                                        setCollapsedSearchPaths((prev) => {
-                                                            const next = new Set(prev);
-                                                            if (next.has(group.path)) {
-                                                                next.delete(group.path);
-                                                            } else {
-                                                                next.add(group.path);
-                                                            }
-                                                            return next;
-                                                        });
-                                                    }}
-                                                    onContextMenu={(event) =>
-                                                        handleContentSearchGroupContextMenu(event, group)
-                                                    }
-                                                >
-                                                    <i
-                                                        className={clsx(
-                                                            "fa-sharp fa-solid w-3 text-[10px] text-muted",
-                                                            collapsedSearchPaths.has(group.path)
-                                                                ? "fa-chevron-right"
-                                                                : "fa-chevron-down"
-                                                        )}
-                                                    />
-                                                    <span className="truncate flex-1 text-[11px] font-[600] text-muted">
-                                                        {group.relPath}
-                                                    </span>
-                                                    <span className="shrink-0 text-[10px] text-muted">
-                                                        {i18n.t(
-                                                            group.matches.length === 1
-                                                                ? "preview:explorer.matchSingular"
-                                                                : "preview:explorer.matchPlural",
-                                                            { num: group.matches.length }
-                                                        )}
-                                                    </span>
-                                                </button>
-                                                {!collapsedSearchPaths.has(group.path) && (
-                                                    <div className="mt-1 space-y-1">
-                                                        {group.matches.map((match) => (
-                                                            <button
-                                                                key={`${match.path}:${match.linenumber}:${match.linetext}`}
-                                                                className={clsx(
-                                                                    "flex w-full cursor-pointer items-start gap-2 rounded-md px-2 py-1.5 text-left transition-colors",
-                                                                    currentPath === match.path
-                                                                        ? "bg-surface-strong text-primary"
-                                                                        : "hover:bg-hover hover:text-primary"
+                                        {contentFolderGroups.map((folder) => {
+                                            const folderCollapsed = collapsedSearchFolders.has(folder.folderRelPath);
+                                            return (
+                                                <div key={folder.folderRelPath || "."} className="mb-3 last:mb-0">
+                                                    <button
+                                                        className="flex w-full cursor-pointer items-center gap-2 rounded-md px-1 py-1 text-left transition-colors hover:bg-hover hover:text-primary"
+                                                        title={
+                                                            folder.folderRelPath === ""
+                                                                ? "."
+                                                                : folder.folderRelPath
+                                                        }
+                                                        onClick={() => {
+                                                            setCollapsedSearchFolders((prev) => {
+                                                                const next = new Set(prev);
+                                                                if (next.has(folder.folderRelPath)) {
+                                                                    next.delete(folder.folderRelPath);
+                                                                } else {
+                                                                    next.add(folder.folderRelPath);
+                                                                }
+                                                                return next;
+                                                            });
+                                                        }}
+                                                    >
+                                                        <i
+                                                            className={clsx(
+                                                                "fa-sharp fa-solid w-3 text-[10px] text-muted",
+                                                                folderCollapsed ? "fa-chevron-right" : "fa-chevron-down"
+                                                            )}
+                                                        />
+                                                        <i
+                                                            className="fa-sharp fa-solid fa-folder shrink-0 text-[11px]"
+                                                            style={{ color: directoryIconColor }}
+                                                        />
+                                                        <span className="min-w-0 flex-1 truncate text-[11px] font-[600] text-muted">
+                                                            {folderGroupDisplayName(folder.folderRelPath)}
+                                                        </span>
+                                                        <span
+                                                            className="shrink-0 rounded-full bg-surface-strong px-1.5 text-[10px] font-[600] text-muted"
+                                                            title={i18n.t(
+                                                                folder.matchCount === 1
+                                                                    ? "preview:explorer.matchSingular"
+                                                                    : "preview:explorer.matchPlural",
+                                                                { num: folder.matchCount }
+                                                            )}
+                                                        >
+                                                            {folder.matchCount}
+                                                        </span>
+                                                    </button>
+                                                    {!folderCollapsed &&
+                                                        folder.files.map((group) => {
+                                                            const fileLeaf = getPathLeaf(group.relPath);
+                                                            return (
+                                                            <div key={group.path} className="mt-1 mb-3 last:mb-0">
+                                                                <button
+                                                                    className={clsx(
+                                                                        "flex w-full cursor-pointer items-center gap-2 rounded-md px-1 py-1 text-left transition-colors",
+                                                                        currentPath === group.path
+                                                                            ? "bg-surface-strong text-primary"
+                                                                            : "hover:bg-hover hover:text-primary"
+                                                                    )}
+                                                                    onClick={() => {
+                                                                        setCollapsedSearchPaths((prev) => {
+                                                                            const next = new Set(prev);
+                                                                            if (next.has(group.path)) {
+                                                                                next.delete(group.path);
+                                                                            } else {
+                                                                                next.add(group.path);
+                                                                            }
+                                                                            return next;
+                                                                        });
+                                                                    }}
+                                                                    onContextMenu={(event) =>
+                                                                        handleContentSearchGroupContextMenu(event, group)
+                                                                    }
+                                                                >
+                                                                    <i
+                                                                        className={clsx(
+                                                                            "fa-sharp fa-solid w-3 text-[10px] text-muted",
+                                                                            collapsedSearchPaths.has(group.path)
+                                                                                ? "fa-chevron-right"
+                                                                                : "fa-chevron-down"
+                                                                        )}
+                                                                    />
+                                                                    <span
+                                                                        className="truncate flex-1 text-[11px] font-[600] text-muted"
+                                                                        title={group.relPath}
+                                                                    >
+                                                                        {fileLeaf}
+                                                                    </span>
+                                                                    <span className="shrink-0 text-[10px] text-muted">
+                                                                        {i18n.t(
+                                                                            group.matches.length === 1
+                                                                                ? "preview:explorer.matchSingular"
+                                                                                : "preview:explorer.matchPlural",
+                                                                            { num: group.matches.length }
+                                                                        )}
+                                                                    </span>
+                                                                </button>
+                                                                {!collapsedSearchPaths.has(group.path) && (
+                                                                    <div className="mt-1 space-y-1">
+                                                                        {group.matches.map((match) => (
+                                                                            <button
+                                                                                key={`${match.path}:${match.linenumber}:${match.linetext}`}
+                                                                                className={clsx(
+                                                                                    "flex w-full cursor-pointer items-start gap-2 rounded-md px-2 py-1.5 text-left transition-colors",
+                                                                                    currentPath === match.path
+                                                                                        ? "bg-surface-strong text-primary"
+                                                                                        : "hover:bg-hover hover:text-primary"
+                                                                                )}
+                                                                                onClick={() => queueSearchSingleOpen(match.path)}
+                                                                                onDoubleClick={() =>
+                                                                                    openSearchDouble(match.path, match.linenumber)
+                                                                                }
+                                                                                onContextMenu={(event) =>
+                                                                                    handleContentSearchMatchContextMenu(event, match)
+                                                                                }
+                                                                            >
+                                                                                <span className="min-w-[2.5rem] text-[11px] font-[600] text-[var(--accent-color)]">
+                                                                                    {match.linenumber}
+                                                                                </span>
+                                                                                <span className="truncate text-[12px]">
+                                                                                    {resultSnippet(match.linetext)}
+                                                                                </span>
+                                                                            </button>
+                                                                        ))}
+                                                                    </div>
                                                                 )}
-                                                                onClick={() => queueSearchSingleOpen(match.path)}
-                                                                onDoubleClick={() =>
-                                                                    openSearchDouble(match.path, match.linenumber)
-                                                                }
-                                                                onContextMenu={(event) =>
-                                                                    handleContentSearchMatchContextMenu(event, match)
-                                                                }
-                                                            >
-                                                                <span className="min-w-[2.5rem] text-[11px] font-[600] text-[var(--accent-color)]">
-                                                                    {match.linenumber}
-                                                                </span>
-                                                                <span className="truncate text-[12px]">
-                                                                    {resultSnippet(match.linetext)}
-                                                                </span>
-                                                            </button>
-                                                        ))}
-                                                    </div>
-                                                )}
-                                            </div>
-                                        ))}
+                                                            </div>
+                                                            );
+                                                        })}
+                                                </div>
+                                            );
+                                        })}
                                     </div>
                                 )}
                             </>

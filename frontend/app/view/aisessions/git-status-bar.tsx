@@ -27,7 +27,7 @@ type GitStatusBarProps = {
     onChangeDirectory?: () => Promise<void>;
     isRunning?: boolean;
     contextUsagePercent?: number;
-    usage?: { input?: number; output?: number };
+    usage?: { input?: number; output?: number; cost?: number; cr?: number; cw?: number };
     className?: string;
 };
 
@@ -36,6 +36,15 @@ const formatTokenCount = (value?: number) => {
     if (value < 1000) return String(Math.round(value));
     if (value < 10000) return `${(value / 1000).toFixed(1)}k`;
     return `${Math.round(value / 1000)}k`;
+};
+
+// B5-A: 紧凑费用标签 —— < $0.01 用 4 位小数（微小计费仍可辨），
+// < $1 用 3 位，其余 2 位（对齐 "$0.012" 形态）。
+const formatCost = (cost?: number): string | null => {
+    if (typeof cost !== "number" || !Number.isFinite(cost) || cost <= 0) return null;
+    if (cost < 0.01) return `$${cost.toFixed(4)}`;
+    if (cost < 1) return `$${cost.toFixed(3)}`;
+    return `$${cost.toFixed(2)}`;
 };
 
 const REFRESH_INTERVAL_MS = 5000;
@@ -268,7 +277,12 @@ export const GitStatusBar = memo(
                         {switchError ?? t("aisessions:git.unavailable")}
                     </span>
                 )}
-                {(typeof contextUsagePercent === "number" || usage?.input != null || usage?.output != null) && (
+                {(typeof contextUsagePercent === "number" ||
+                    usage?.input != null ||
+                    usage?.output != null ||
+                    (usage?.cost ?? 0) > 0 ||
+                    (usage?.cr ?? 0) > 0 ||
+                    (usage?.cw ?? 0) > 0) && (
                     <div
                         className="ml-auto flex shrink-0 items-center gap-2 font-mono text-[11px] text-secondary"
                         title={i18n.t("aisessions:git.contextUsage", {
@@ -296,6 +310,27 @@ export const GitStatusBar = memo(
                         {usage?.input != null || usage?.output != null ? (
                             <span>
                                 ↑{formatTokenCount(usage?.input) ?? "-"} ↓{formatTokenCount(usage?.output) ?? "-"}
+                            </span>
+                        ) : null}
+                        {/* B5-A: 会话费用紧凑标签（cost > 0 才出） */}
+                        {formatCost(usage?.cost) != null ? (
+                            <span
+                                className="text-accent"
+                                title={i18n.t("aisessions:git.costTitle", { cost: formatCost(usage?.cost) })}
+                            >
+                                {formatCost(usage?.cost)}
+                            </span>
+                        ) : null}
+                        {/* B5-A: 缓存命中（cache read/write tokens）紧凑标签 */}
+                        {(usage?.cr ?? 0) > 0 ? (
+                            <span
+                                title={i18n.t("aisessions:git.cacheTitle", {
+                                    read: formatTokenCount(usage?.cr) ?? "-",
+                                    write: formatTokenCount(usage?.cw) ?? "-",
+                                })}
+                            >
+                                <i className="fa-sharp fa-solid fa-bolt mr-0.5 text-[9px] text-accent" />
+                                {formatTokenCount(usage?.cr) ?? "-"}
                             </span>
                         ) : null}
                     </div>

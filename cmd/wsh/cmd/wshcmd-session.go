@@ -424,10 +424,19 @@ func sessionBlockArg(flagValue string) string {
 
 func sessionLiveRun(cmd *cobra.Command, args []string) (rtnErr error) {
 	defer func() { sendActivity("session live", rtnErr == nil) }()
+	// session live fans out one optional round-trip per live chat session;
+	// its server-side enrichment is budgeted (pkg/agentcontrol/live.go), but
+	// the 8s global default leaves no margin for a busy app on a 40+ block
+	// instance, so unless --timeout was passed explicitly this command gets
+	// a larger RPC window (INBOX L88: repeated EC-TIME on the default).
+	rpcOpts := sessionRpcOpts()
+	if !cmd.Flags().Changed("timeout") {
+		rpcOpts = &wshrpc.RpcOpts{Timeout: sessionLiveDefaultTimeoutMs}
+	}
 	res, err := wshclient.SessionLiveCommand(RpcClient, wshrpc.SessionLiveRequest{
 		IncludeIdle: sessionIncludeIdle,
 		MaxRows:     sessionMaxRows,
-	}, sessionRpcOpts())
+	}, rpcOpts)
 	if err != nil {
 		return err
 	}
@@ -467,6 +476,8 @@ func sessionLiveRun(cmd *cobra.Command, args []string) (rtnErr error) {
 	}
 	return nil
 }
+
+const sessionLiveDefaultTimeoutMs = 15000
 
 func sessionGetRun(cmd *cobra.Command, args []string) (rtnErr error) {
 	defer func() { sendActivity("session get", rtnErr == nil) }()

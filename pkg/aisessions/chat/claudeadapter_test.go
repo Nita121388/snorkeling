@@ -8,6 +8,8 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -136,6 +138,36 @@ func TestClaudeBuildArgv(t *testing.T) {
 	got = claudeBuildArgv(StartOptions{SessionID: "s-1", Model: "opus"})
 	if !containsAll(got, "--resume", "s-1", "--model", "opus") {
 		t.Fatalf("resume/model flags missing: %v", got)
+	}
+}
+
+// TestClaudeStaticModels pins the model discovery used for the pre-session
+// picker: the ANTHROPIC_*MODEL env pins from settings.json (deduped, active
+// default first), with built-in presets as the empty-dir fallback.
+func TestClaudeStaticModels(t *testing.T) {
+	dir := t.TempDir()
+	settings := `{"env":{
+		"ANTHROPIC_MODEL": "glm-5.3",
+		"ANTHROPIC_DEFAULT_SONNET_MODEL": "glm-5.3",
+		"ANTHROPIC_DEFAULT_SONNET_MODEL_NAME": "GLM 5.3",
+		"ANTHROPIC_DEFAULT_OPUS_MODEL": "opus-x"
+	}}`
+	if err := os.WriteFile(filepath.Join(dir, "settings.json"), []byte(settings), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	models := claudeStaticModelsFrom(dir)
+	if len(models) != 2 || models[0].ID != "glm-5.3" || models[1].ID != "opus-x" || models[1].Name != "opus-x" {
+		t.Fatalf("discovered models = %+v", models)
+	}
+	if fallback := claudeStaticModelsFrom(t.TempDir()); len(fallback) != len(claudeDefaultModels) {
+		t.Fatalf("empty dir must fall back to presets, got %+v", fallback)
+	}
+	provider, err := ProviderForSource(SourceClaude)
+	if err != nil {
+		t.Fatalf("ProviderForSource(%q): %v", SourceClaude, err)
+	}
+	if caps := provider.Capabilities(); len(caps.StaticModels) == 0 {
+		t.Fatal("claude capabilities must always offer models (fallback presets guarantee entries)")
 	}
 }
 

@@ -9,10 +9,10 @@
 **动手之前先确认自己在队列里是哪一包。** 没有工作项就先建，不为"顺手"开工。
 
 ```bash
-node loop/queue.mjs list            # 全景：谁在哪个门、可取件队列有哪些
-node loop/queue.mjs pending         # 接手第一步：人写了批注还没人回的（必须逐条三选一）
-node loop/queue.mjs run --id X --dry-run   # 取件前的准入校验；门不清会被直接拒
-node loop/queue.mjs prove --id X    # 跑判据采数字（不接受"我看了一下没问题"）
+node E:/primary/projects/loop/bin/loop.mjs queue list --root .            # 全景：谁在哪个门、可取件队列有哪些
+node E:/primary/projects/loop/bin/loop.mjs queue pending --root .         # 接手第一步：人写了批注还没人回的（必须逐条三选一）
+node E:/primary/projects/loop/bin/loop.mjs queue run --id X --dry-run --root .   # 取件前的准入校验；门不清会被直接拒
+node E:/primary/projects/loop/bin/loop.mjs queue prove --id X --root .    # 跑判据采数字（不接受"我看了一下没问题"）
 ```
 
 四条硬规则（违反即停，不要自己找理由绕过）：

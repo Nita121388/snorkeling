@@ -118,6 +118,12 @@ export class AgentViewModel implements ViewModel {
         return (blockData?.meta as Record<string, unknown> | undefined)?.["aisessions:newchat"] === true;
     }
 
+    getInitialChatSource(): string {
+        const blockData = globalStore.get(this.blockAtom);
+        const provider = (blockData?.meta as Record<string, unknown> | undefined)?.["agent:provider"];
+        return typeof provider === "string" ? provider.trim().toLowerCase() : "";
+    }
+
     // 获取当前块绑定的项目路径（cmd:cwd），用于 GUI 新会话创建时传给 pi。
     // 块自身可能不带 cmd:cwd（例如 New Agent GUI 对话块），此时回退到工作区上下文
     //（活跃终端的 cwd），保证 GitStatusBar 仍能展示项目/分支/改动。
@@ -163,7 +169,7 @@ export class AgentViewModel implements ViewModel {
         globalStore.set(this.newSessionAtom, {
             key: NewSessionKey,
             id: "",
-            source: defaultChatSource().id,
+            source: this.getInitialChatSource() || defaultChatSource().id,
             title: "New Chat",
         });
         globalStore.set(this.selectedKeyAtom, NewSessionKey);
@@ -779,6 +785,7 @@ function AgentView({ model }: ViewComponentProps<AgentViewModel>) {
                 detail={detail}
                 isNewChat={isNewChat}
                 newChatEpoch={newChatEpoch}
+                defaultSource={model.getInitialChatSource()}
                 projectPath={isNewChat ? emptyChatDirectory : model.getProjectPath()}
                 connection={isNewChat ? emptyChatConnection : model.getConnection()}
                 canChangeDirectory={isNewChat && model.getBoundSessionId() === ""}

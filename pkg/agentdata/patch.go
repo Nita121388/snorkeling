@@ -432,7 +432,10 @@ func normalizeSessionEmojiPatchOperations(operations []PatchOperation) error {
 			// CLI layer surfaces this as E_INVALID_EMOJI (design.md §3.4).
 			return fmt.Errorf("operation %d %w", idx, err)
 		}
-		op.Props["emoji"] = PropPatch{Type: "text", Value: raw, IfAbsent: true}
+		// Honor explicit op.Force so callers (and `wsh session emoji set --force`)
+		// can correct an already-occupied slot. Without Force, keep the idempotent
+		// if-absent downgrade contract relied on by existing callers/tests.
+		op.Props["emoji"] = PropPatch{Type: "text", Value: raw, IfAbsent: !op.Force}
 		op.Type = "session_prop.update"
 	}
 	return nil

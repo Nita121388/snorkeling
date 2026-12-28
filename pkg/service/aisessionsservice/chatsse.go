@@ -139,6 +139,20 @@ func AISessionsChatStreamHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// get_local_skills is served entirely from the local filesystem scan
+	// (project + global .agents/skills): it needs no provider capability,
+	// no live session, and never spawns a subprocess, so it is short-
+	// circuited before the capability gate and Ensure() below.
+	if req.Command != nil && req.Command.Name == "get_local_skills" {
+		projectPath := wavebase.ExpandHomeDirSafe(req.ProjectPath)
+		_ = sseHandler.WriteJsonData(map[string]any{
+			"type":    "command_result",
+			"command": "get_local_skills",
+			"data":    map[string]any{"commands": discoverLocalSkills(projectPath)},
+		})
+		return
+	}
+
 	// Capability gate (design §2.6): a control command the provider does not
 	// support gets a structured `unsupported: true` result instead of a hard
 	// error, and never spawns a subprocess. The frontend normally hides these
@@ -156,8 +170,11 @@ func AISessionsChatStreamHandler(w http.ResponseWriter, r *http.Request) {
 	// Follow mode: read-only mount on an existing live session. No spawn,
 	// no prompt, no abort on disconnect — the session keeps running for its
 	// current (possibly headless) owner.
+	pump := newChatEventPump(r.Context(), sseHandler.WriteJsonDataBlocking)
+	defer pump.Close()
+
 	if req.Follow {
-		handleChatFollowStream(sseHandler, r, req)
+		handleChatFollowStream(pump, r, req)
 		return
 	}
 
@@ -169,7 +186,7 @@ func AISessionsChatStreamHandler(w http.ResponseWriter, r *http.Request) {
 	// skips Ensure() entirely, so no pi subprocess is spawned for this request.
 	if req.Command != nil && req.Command.Name == "get_available_models" {
 		if data, ok := getCachedModels(req.Source); ok {
-			_ = sseHandler.WriteJsonData(map[string]any{"type": "command_result", "command": req.Command.Name, "data": data})
+			pump.EnqueueRaw(map[string]any{"type": "command_result", "command": req.Command.Name, "data": data})
 			return
 		}
 	}
@@ -185,7 +202,7 @@ func AISessionsChatStreamHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	session, isNew, sessionKey, err := chatManager.Ensure(r.Context(), provider, opts)
 	if err != nil {
-		_ = sseHandler.WriteError(fmt.Sprintf("chat session start failed: %v", err))
+		pump.EnqueueRaw(map[string]any{"type": sse.AiMsgError, "errorText": fmt.Sprintf("chat session start failed: %v", err)})
 		return
 	}
 	if isNew {
@@ -201,18 +218,27 @@ func AISessionsChatStreamHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Emit a session snapshot so the frontend can prime the header without
-	// waiting for the first turn.
+	// waiting for the first turn. For an existing warm session sending a prompt,
+	// reuse the cached state to avoid blocking TTFT on a synchronous get_state RPC.
 	var state *chat.SessionStateInfo
-	if st, err := session.GetState(r.Context()); err == nil {
-		state = st
-		_ = sseHandler.WriteJsonData(map[string]any{"type": "session_state", "state": st})
-		// If the agent assigned a real session ID up front (pi), promote the
-		// session from its transient key so subsequent requests with the real
-		// ID can find it.
-		if st.SessionID != "" && req.SessionID == "" {
-			chatManager.PromoteSession(req.Source, sessionKey, st.SessionID, session)
-			if mirror != nil {
-				mirror.ObserveSessionID(st.SessionID)
+	if req.Message != "" && req.Command == nil && !isNew {
+		if cached := session.CachedState(); cached != nil {
+			state = cached
+			pump.EnqueueRaw(map[string]any{"type": "session_state", "state": cached})
+		}
+	}
+	if state == nil {
+		if st, err := session.GetState(r.Context()); err == nil {
+			state = st
+			pump.EnqueueRaw(map[string]any{"type": "session_state", "state": st})
+			// If the agent assigned a real session ID up front (pi), promote the
+			// session from its transient key so subsequent requests with the real
+			// ID can find it.
+			if st.SessionID != "" && req.SessionID == "" {
+				chatManager.PromoteSession(req.Source, sessionKey, st.SessionID, session)
+				if mirror != nil {
+					mirror.ObserveSessionID(st.SessionID)
+				}
 			}
 		}
 	}
@@ -231,11 +257,11 @@ func AISessionsChatStreamHandler(w http.ResponseWriter, r *http.Request) {
 			// Model/thinking changes are reflected in a fresh state snapshot.
 			if req.Command.Name == "set_model" || req.Command.Name == "set_thinking_level" {
 				if st, err := session.GetState(r.Context()); err == nil {
-					_ = sseHandler.WriteJsonData(map[string]any{"type": "session_state", "state": st})
+					pump.EnqueueRaw(map[string]any{"type": "session_state", "state": st})
 				}
 			}
 		}
-		_ = sseHandler.WriteJsonData(result)
+		pump.EnqueueRaw(result)
 		return
 	}
 
@@ -304,7 +330,7 @@ func AISessionsChatStreamHandler(w http.ResponseWriter, r *http.Request) {
 		if evt.Type == chat.AskUser {
 			syncAskUserToHub(req.Source, session, hubSessionID, evt)
 		}
-		_ = sseHandler.WriteJsonData(evt)
+		pump.EnqueueEvent(evt)
 	})
 	defer unsub()
 
@@ -320,7 +346,7 @@ func AISessionsChatStreamHandler(w http.ResponseWriter, r *http.Request) {
 		recordsBefore = mirror.Records()
 	}
 	if err := session.PromptWithOptions(r.Context(), promptOpts); err != nil {
-		_ = sseHandler.WriteError(fmt.Sprintf("prompt rejected: %v", err))
+		pump.EnqueueRaw(map[string]any{"type": sse.AiMsgError, "errorText": fmt.Sprintf("prompt rejected: %v", err)})
 		return
 	}
 
@@ -354,9 +380,9 @@ func AISessionsChatStreamHandler(w http.ResponseWriter, r *http.Request) {
 				if mirror != nil {
 					mirror.ObserveSessionID(st.SessionID)
 				}
-				_ = sseHandler.WriteJsonData(map[string]any{"type": "session_state", "state": st})
+				pump.EnqueueRaw(map[string]any{"type": "session_state", "state": st})
 			}
-			_ = sseHandler.WriteJsonData(chat.ChatEvent{Type: chat.TurnPersisted, Persisted: persisted})
+			pump.EnqueueEvent(chat.ChatEvent{Type: chat.TurnPersisted, Persisted: persisted})
 		}
 	case <-r.Context().Done():
 		// Client vanished mid-turn. Default: stop the agent so it doesn't
@@ -370,19 +396,13 @@ func AISessionsChatStreamHandler(w http.ResponseWriter, r *http.Request) {
 
 // writeChatSessionNotLive emits the terminal frame telling a follow-mode
 // client the requested session is not available for live attachment.
-func writeChatSessionNotLive(sseHandler *sse.SSEHandlerCh, req AISessionsChatRequest) {
-	_ = sseHandler.WriteJsonData(map[string]any{
+func writeChatSessionNotLive(pump *chatEventPump, req AISessionsChatRequest) {
+	pump.EnqueueRaw(map[string]any{
 		"type":      "session_not_live",
 		"source":    req.Source,
 		"sessionId": req.SessionID,
 	})
 }
-
-// chatFollowEventChSize bounds the queue between the Attach callback and the
-// SSE writer goroutine. The callback must never write SSE directly: publish
-// invokes it on the rpc reader loop, and blocking there would stall event
-// delivery for every subscriber.
-const chatFollowEventChSize = 256
 
 // chatFollowClosePoll is how often the follow loop checks whether the session
 // died quietly (process exit without a closing event).
@@ -392,36 +412,43 @@ const chatFollowClosePoll = 500 * time.Millisecond
 // session, replay buffered events after req.SinceSeq, then forward live
 // events until the client disconnects or the session closes. Never spawns a
 // subprocess and never calls session.Abort.
-func handleChatFollowStream(sseHandler *sse.SSEHandlerCh, r *http.Request, req AISessionsChatRequest) {
+func handleChatFollowStream(pump *chatEventPump, r *http.Request, req AISessionsChatRequest) {
 	if req.SessionID == "" {
-		writeChatSessionNotLive(sseHandler, req)
+		writeChatSessionNotLive(pump, req)
 		return
 	}
 	session := chatManager.Get(req.Source, req.SessionID)
 	if session == nil || session.State() == chat.StateClosed {
-		writeChatSessionNotLive(sseHandler, req)
+		writeChatSessionNotLive(pump, req)
 		return
 	}
 	// Best-effort state snapshot (bounded so a wedged agent can't stall the
 	// stream from opening).
 	stateCtx, cancelState := context.WithTimeout(context.Background(), 1500*time.Millisecond)
 	if st, err := session.GetState(stateCtx); err == nil {
-		_ = sseHandler.WriteJsonData(map[string]any{"type": "session_state", "state": st})
+		pump.EnqueueRaw(map[string]any{"type": "session_state", "state": st})
 	}
 	cancelState()
 
-	evCh := make(chan chat.ChatEvent, chatFollowEventChSize)
-	done := make(chan struct{})
+	var attachMu sync.Mutex
+	var liveBuf []chat.ChatEvent
+	replayedDone := false
 	replayed, dropped, unsub := session.Attach(req.SinceSeq, func(evt chat.ChatEvent) {
-		select {
-		case evCh <- evt:
-		case <-done:
+		if evt.Type == chat.AskUser {
+			syncAskUserToHub(req.Source, session, req.SessionID, evt)
 		}
+		attachMu.Lock()
+		if !replayedDone {
+			liveBuf = append(liveBuf, evt)
+			attachMu.Unlock()
+			return
+		}
+		attachMu.Unlock()
+		pump.EnqueueEvent(evt)
 	})
-	defer close(done)
 	defer unsub()
 	if dropped {
-		_ = sseHandler.WriteJsonData(chat.ChatEvent{Type: chat.SystemNotice, Notice: "earlier events truncated"})
+		pump.EnqueueEvent(chat.ChatEvent{Type: chat.SystemNotice, Notice: "earlier events truncated"})
 	}
 	for i := range replayed {
 		// P6a: replayed AskUser events register idempotently on the Hub board
@@ -429,17 +456,20 @@ func handleChatFollowStream(sseHandler *sse.SSEHandlerCh, r *http.Request, req A
 		if replayed[i].Type == chat.AskUser {
 			syncAskUserToHub(req.Source, session, req.SessionID, replayed[i])
 		}
-		_ = sseHandler.WriteJsonData(replayed[i])
+		pump.EnqueueEvent(replayed[i])
 	}
+	attachMu.Lock()
+	for i := range liveBuf {
+		pump.EnqueueEvent(liveBuf[i])
+	}
+	liveBuf = nil
+	replayedDone = true
+	attachMu.Unlock()
+
 	closeTicker := time.NewTicker(chatFollowClosePoll)
 	defer closeTicker.Stop()
 	for {
 		select {
-		case evt := <-evCh:
-			if evt.Type == chat.AskUser {
-				syncAskUserToHub(req.Source, session, req.SessionID, evt)
-			}
-			_ = sseHandler.WriteJsonData(evt)
 		case <-r.Context().Done():
 			// Client went away: drop the stream, keep the session alive.
 			return

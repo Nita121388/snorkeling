@@ -114,6 +114,7 @@ type ChatEvent struct {
 	ToolName   string `json:"toolName,omitempty"`
 	ToolCallID string `json:"toolCallId,omitempty"`
 	ToolStatus string `json:"toolStatus,omitempty"` // running/completed/failed
+	ToolPhase  string `json:"toolPhase,omitempty"`  // preparing/executing
 	Detail     string `json:"detail,omitempty"`     // tool output / partial result
 	// error / meta
 	Error  string `json:"error,omitempty"`

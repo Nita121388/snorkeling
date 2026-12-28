@@ -8,7 +8,7 @@ import { i18n, initI18n } from "@/i18n/config";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { HeroBotChatPanel, type HeroBotClient, type HeroBotSessionInfo } from "./hero-bot-chat";
+import { __clearHeroDraftStoreForTests, HeroBotChatPanel, type HeroBotClient, type HeroBotSessionInfo } from "./hero-bot-chat";
 
 // WaveStreamdown 依赖 app theme store，jsdom 下未初始化会抛 undefined（同
 // session-message.dom.test 先例）；用纯文本替身，流式 markdown 行为由其自身链路覆盖。
@@ -36,6 +36,7 @@ beforeAll(async () => {
 });
 
 beforeEach(() => {
+    __clearHeroDraftStoreForTests();
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);

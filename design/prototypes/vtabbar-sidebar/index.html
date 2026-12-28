@@ -1,0 +1,621 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>VTabBar 垂直侧边栏重设计 — 可折叠 icon rail + 展开面板（交互原型）</title>
+<style>
+  :root, [data-theme="dark"] {
+    --bg: #1a1b1a; --panel: #222322; --panel-elev: #292b29;
+    --surface-soft: rgba(255,255,255,0.035); --surface: rgba(255,255,255,0.06); --surface-strong: rgba(255,255,255,0.10);
+    --border: rgba(255,255,255,0.12); --border-strong: rgba(255,255,255,0.22);
+    --text: #f4f5f4; --text-2: #b9bfb8; --text-3: #7f877e;
+    --accent: #58c142; --accent-soft: rgba(88,193,66,0.14); --accent-border: rgba(88,193,66,0.40);
+    --working: #3b82f6; --working-soft: rgba(59,130,246,0.14);
+    --error: #e54d2e; --error-soft: rgba(229,77,46,0.15);
+    --warning: #e0b956; --warning-soft: rgba(224,185,86,0.16);
+    --shadow: 0 18px 48px rgba(0,0,0,0.48);
+    --mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+    --sans: "Inter", -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+    --tabbar-bg: rgba(26,27,26,0.92);
+  }
+  [data-theme="light"] {
+    --bg: #f1f3f0; --panel: #ffffff; --panel-elev: #ffffff;
+    --surface-soft: rgba(15,23,15,0.025); --surface: rgba(15,23,15,0.05); --surface-strong: rgba(15,23,15,0.09);
+    --border: rgba(15,23,15,0.11); --border-strong: rgba(15,23,15,0.22);
+    --text: #151815; --text-2: #4e564e; --text-3: #7e867e;
+    --accent: #2f9624; --accent-soft: rgba(47,150,36,0.11); --accent-border: rgba(47,150,36,0.36);
+    --working: #2563eb; --working-soft: rgba(37,99,235,0.10);
+    --error: #d0381e; --error-soft: rgba(208,56,30,0.10);
+    --warning: #b88514; --warning-soft: rgba(184,133,20,0.12);
+    --shadow: 0 18px 40px rgba(15,23,15,0.14);
+    --tabbar-bg: rgba(241,243,240,0.92);
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; font-family: var(--sans); background: var(--bg); color: var(--text); font-size: 13px; -webkit-font-smoothing: antialiased; }
+  button { font: inherit; color: inherit; }
+  svg { display: block; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+  /* ── 原型控制条 ── */
+  .proto-bar { position: sticky; top: 0; z-index: 40; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 14px; background: var(--panel-elev); border-bottom: 1px solid var(--border-strong); }
+  .proto-brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 12.5px; }
+  .proto-brand .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .proto-brand small { font-weight: 500; color: var(--text-3); font-size: 11px; }
+  .proto-controls { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+  .seg { display: inline-flex; padding: 2px; border-radius: 7px; background: var(--surface); border: 1px solid var(--border); }
+  .seg button { border: 0; background: transparent; padding: 3px 10px; border-radius: 5px; font-size: 11.5px; cursor: pointer; color: var(--text-2); }
+  .seg button.is-active { background: var(--panel-elev); color: var(--text); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,0.18); }
+  .kbd-hint { font-size: 11px; color: var(--text-3); }
+  .kbd-hint kbd { font-family: var(--mono); font-size: 10px; padding: 1px 5px; border-radius: 4px; background: var(--surface); border: 1px solid var(--border); color: var(--text-2); }
+
+  .rationale { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 7px 14px; font-size: 11.5px; color: var(--text-2); background: var(--surface-soft); border-bottom: 1px solid var(--border); }
+  .rationale b { color: var(--text); }
+  .tag-key { color: var(--accent); font-weight: 700; }
+
+  /* ── 模拟窗口 ── */
+  .stage { padding: 14px; height: calc(100vh - 92px); min-height: 560px; }
+  .app-shell { position: relative; display: flex; height: 100%; border-radius: 10px; overflow: hidden; background: var(--panel); border: 1px solid var(--border-strong); box-shadow: var(--shadow); }
+
+  /* ════ 模式 A：现状（竖排 Tab 列表） ════ */
+  .vtabbar-current { width: 168px; flex: none; display: flex; flex-direction: column; background: var(--tabbar-bg); backdrop-filter: blur(20px); border-right: 1px solid var(--border); }
+  .vtc-head { padding: 10px 10px 6px; }
+  .vtc-overview-btn { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 6px; cursor: pointer; color: var(--text-2); font-size: 12px; }
+  .vtc-overview-btn:hover { background: var(--surface); color: var(--text); }
+  .vtc-list { flex: 1; overflow-y: auto; }
+  .vtc-tab { position: relative; display: flex; align-items: center; gap: 4px; height: 36px; padding-left: 12px; font-size: 12px; color: var(--text-2); cursor: pointer; white-space: nowrap; overflow: hidden; }
+  .vtc-tab:hover { color: var(--text); }
+  .vtc-tab .hoverbg { position: absolute; inset: 4px 4px 4px 4px; border-radius: 4px; background: transparent; transition: background 120ms; }
+  .vtc-tab:hover .hoverbg { background: var(--surface); }
+  .vtc-tab.active .hoverbg { background: var(--surface-strong); }
+  .vtc-tab.active { color: var(--text); }
+  .vtc-tab .name { flex: 1; overflow: hidden; text-overflow: ellipsis; padding-right: 10px; }
+  .vtc-tab .close { opacity: 0; border: 0; background: none; cursor: pointer; color: var(--text-3); padding: 2px 8px 2px 2px; }
+  .vtc-tab:hover .close { opacity: 1; }
+  .vtc-tab .close:hover { color: var(--text); }
+  .vtc-tab .divider { position: absolute; left: 5%; right: 5%; bottom: 0; height: 1px; background: var(--border); }
+  .vtc-foot { display: flex; height: 36px; flex: none; align-items: stretch; border-top: 1px solid var(--border); }
+  .vtc-foot button { width: 50%; border: 0; background: none; color: var(--text-3); cursor: pointer; font-size: 11px; display: flex; align-items: center; justify-content: center; gap: 6px; }
+  .vtc-foot button:hover { color: var(--text); background: var(--surface-soft); }
+  .vtc-more-pop { position: absolute; bottom: 50px; left: 172px; z-index: 30; min-width: 190px; background: var(--panel-elev); border: 1px solid var(--border-strong); border-radius: 8px; padding: 4px; box-shadow: var(--shadow); display: none; }
+  .vtc-more-pop.open { display: block; }
+  .vtc-more-pop .row { display: flex; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 5px; cursor: pointer; color: var(--text-2); font-size: 12px; }
+  .vtc-more-pop .row:hover { background: var(--surface); color: var(--text); }
+  .vtc-more-pop .hint { padding: 4px 8px; font-size: 10.5px; color: var(--text-3); }
+
+  /* ════ 模式 B：重设计（icon rail + 展开面板） ════ */
+  .sidebar-new { display: flex; height: 100%; flex: none; }
+  .rail { width: 48px; flex: none; display: flex; flex-direction: column; align-items: stretch; padding: 8px 0 6px; gap: 2px; background: var(--tabbar-bg); backdrop-filter: blur(20px); border-right: 1px solid var(--border); z-index: 10; }
+  .rail-item { position: relative; height: 42px; border: 0; background: none; cursor: pointer; display: flex; align-items: center; justify-content: center; color: var(--text-3); transition: color 120ms, background 120ms; border-radius: 8px; margin: 0 6px; }
+  .rail-item svg { width: 18px; height: 18px; }
+  .rail-item:hover { color: var(--text); background: var(--surface); }
+  .rail-item.active { color: var(--accent); background: var(--accent-soft); }
+  .rail-item.active::before { content: ""; position: absolute; left: -6px; top: 9px; bottom: 9px; width: 3px; border-radius: 0 3px 3px 0; background: var(--accent); }
+  .rail-item.dragging { opacity: 0.4; }
+  .rail-item.drop-before::after { content: ""; position: absolute; left: 4px; right: 4px; top: -2px; height: 2px; border-radius: 2px; background: var(--accent); }
+  .rail-spacer { flex: 1; }
+  .rail-sep { height: 1px; margin: 6px 10px; background: var(--border); }
+
+  /* rail 徽章 */
+  .rail-badge { position: absolute; top: 5px; right: 5px; min-width: 14px; height: 14px; padding: 0 3px; border-radius: 7px; font-size: 9.5px; font-weight: 700; line-height: 14px; text-align: center; color: #fff; pointer-events: none; }
+  .rail-badge.running { background: var(--working); animation: pulse 2s ease-in-out infinite; }
+  .rail-badge.approval { background: var(--warning); }
+  .rail-badge.unread { background: var(--accent); }
+  @keyframes pulse { 0%,100% { box-shadow: 0 0 0 0 rgba(59,130,246,0.45); } 50% { box-shadow: 0 0 0 4px rgba(59,130,246,0); } }
+
+  /* rail tooltip */
+  .rail-tip { position: absolute; left: calc(100% + 10px); top: 50%; transform: translateY(-50%) translateX(-4px); background: var(--panel-elev); border: 1px solid var(--border-strong); border-radius: 6px; padding: 5px 9px; font-size: 11.5px; color: var(--text); white-space: nowrap; box-shadow: var(--shadow); opacity: 0; pointer-events: none; transition: opacity 120ms, transform 120ms; z-index: 50; }
+  .rail-tip small { display: block; color: var(--text-3); font-size: 10px; margin-top: 1px; }
+  .rail-item:hover .rail-tip { opacity: 1; transform: translateY(-50%) translateX(0); }
+  .sidebar-new.panel-open .rail-tip { display: none; }
+
+  /* 展开面板 */
+  .flyout { width: 0; flex: none; overflow: hidden; background: var(--panel); border-right: 1px solid var(--border); transition: width 220ms cubic-bezier(0.2, 0.8, 0.25, 1); display: flex; flex-direction: column; }
+  .flyout.open { width: 264px; }
+  .flyout-inner { width: 264px; flex: none; display: flex; flex-direction: column; height: 100%; opacity: 0; transform: translateX(-8px); transition: opacity 160ms 60ms, transform 160ms 60ms; }
+  .flyout.open .flyout-inner { opacity: 1; transform: none; }
+  .flyout-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 10px 8px 14px; flex: none; }
+  .flyout-title { font-size: 12px; font-weight: 700; letter-spacing: 0.02em; }
+  .flyout-collapse { border: 0; background: none; cursor: pointer; color: var(--text-3); border-radius: 6px; padding: 4px 6px; display: flex; }
+  .flyout-collapse:hover { color: var(--text); background: var(--surface); }
+  .flyout-body { flex: 1; overflow-y: auto; padding: 0 8px 10px; }
+
+  /* Tabs 面板行 */
+  .ptab { position: relative; display: flex; align-items: center; gap: 7px; padding: 7px 8px; border-radius: 7px; cursor: pointer; color: var(--text-2); font-size: 12.5px; }
+  .ptab:hover { background: var(--surface); color: var(--text); }
+  .ptab.active { background: var(--surface-strong); color: var(--text); font-weight: 600; }
+  .ptab.active::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; border-radius: 2px; background: var(--accent); }
+  .ptab .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ptab .close { opacity: 0; border: 0; background: none; color: var(--text-3); cursor: pointer; padding: 2px; border-radius: 4px; display: flex; }
+  .ptab:hover .close { opacity: 1; }
+  .ptab .close:hover { color: var(--error); background: var(--error-soft); }
+  .p-section { font-size: 10.5px; font-weight: 700; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.06em; padding: 12px 8px 5px; }
+  .p-newtab { display: flex; align-items: center; gap: 7px; padding: 7px 8px; border-radius: 7px; cursor: pointer; color: var(--text-3); font-size: 12.5px; border: 1px dashed var(--border-strong); margin-top: 8px; justify-content: center; }
+  .p-newtab:hover { color: var(--text); background: var(--surface); }
+
+  /* agent 状态点（Tabs 行内） */
+  .dots { display: inline-flex; gap: 3px; align-items: center; flex: none; }
+  .dot-st { width: 7px; height: 7px; border-radius: 50%; }
+  .dot-st.running { background: var(--working); animation: pulse 2s ease-in-out infinite; }
+  .dot-st.approval { background: var(--warning); }
+  .dot-st.done { background: var(--text-3); }
+
+  /* 通用列表行（Sessions/Agents/Files） */
+  .prow { display: flex; align-items: center; gap: 8px; padding: 7px 8px; border-radius: 7px; cursor: pointer; color: var(--text-2); }
+  .prow:hover { background: var(--surface); color: var(--text); }
+  .prow .ttl { flex: 1; min-width: 0; }
+  .prow .ttl .t1 { font-size: 12.5px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .prow .ttl .t2 { font-size: 10.5px; color: var(--text-3); margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .prow .avatar { width: 22px; height: 22px; border-radius: 6px; background: var(--surface-strong); display: flex; align-items: center; justify-content: center; font-size: 12px; flex: none; }
+  .chip { font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 99px; flex: none; }
+  .chip.running { background: var(--working-soft); color: var(--working); }
+  .chip.approval { background: var(--warning-soft); color: var(--warning); }
+  .chip.done { background: var(--surface); color: var(--text-3); }
+  .chip.unread { background: var(--accent-soft); color: var(--accent); }
+  .prow .time { font-size: 10.5px; color: var(--text-3); font-family: var(--mono); flex: none; }
+
+  /* files 树 */
+  .tree .node { padding: 5px 8px; border-radius: 6px; cursor: pointer; color: var(--text-2); display: flex; align-items: center; gap: 6px; font-size: 12.5px; }
+  .tree .node:hover { background: var(--surface); color: var(--text); }
+  .tree .kids { margin-left: 14px; border-left: 1px solid var(--border); padding-left: 4px; display: none; }
+  .tree .node.open + .kids { display: block; }
+  .tree .chev { transition: transform 140ms; color: var(--text-3); }
+  .tree .node.open .chev { transform: rotate(90deg); }
+
+  /* settings */
+  .setrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px; border-radius: 7px; }
+  .setrow:hover { background: var(--surface-soft); }
+  .setrow .lbl { font-size: 12.5px; color: var(--text-2); }
+  .setrow .lbl small { display: block; color: var(--text-3); font-size: 10.5px; margin-top: 1px; }
+  .switch { width: 34px; height: 19px; border-radius: 99px; background: var(--surface-strong); border: 1px solid var(--border-strong); position: relative; cursor: pointer; flex: none; transition: background 140ms; }
+  .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 13px; height: 13px; border-radius: 50%; background: var(--text-3); transition: transform 140ms, background 140ms; }
+  .switch.on { background: var(--accent-soft); border-color: var(--accent-border); }
+  .switch.on::after { transform: translateX(15px); background: var(--accent); }
+
+  /* 主内容区 */
+  .main { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--bg); }
+  .main-head { display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-bottom: 1px solid var(--border); font-size: 12.5px; color: var(--text-2); flex: none; }
+  .main-head b { color: var(--text); }
+  .main-body { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+  .block { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+  .block-head { display: flex; align-items: center; gap: 8px; padding: 7px 12px; border-bottom: 1px solid var(--border); font-size: 11.5px; color: var(--text-3); }
+  .block-head .grow { flex: 1; }
+  .term { font-family: var(--mono); font-size: 12px; line-height: 1.65; padding: 10px 12px; color: var(--text-2); }
+  .term .p { color: var(--accent); }
+  .term .out { color: var(--text-3); }
+  .agentblock { padding: 12px; }
+  .agentblock .msg { font-size: 12.5px; line-height: 1.6; color: var(--text-2); }
+  .agentblock .msg b { color: var(--text); }
+
+  .foot-note { padding: 6px 14px; font-size: 11px; color: var(--text-3); }
+</style>
+</head>
+<body>
+
+<div class="proto-bar">
+  <div class="proto-brand"><span class="dot"></span>VTabBar 重设计原型 <small>design/prototypes/vtabbar-sidebar</small></div>
+  <div class="seg" id="modeSeg">
+    <button data-mode="redesign" class="is-active">重设计（icon rail）</button>
+    <button data-mode="current">现状（竖排 Tab 列表）</button>
+  </div>
+  <div class="proto-controls">
+    <span class="kbd-hint"><kbd>Esc</kbd> 收起面板</span>
+    <span class="kbd-hint">拖拽 rail 图标可排序</span>
+    <div class="seg">
+      <button id="themeBtn">🌙 深色 / ☀️ 浅色</button>
+    </div>
+  </div>
+</div>
+
+<div class="rationale">
+  <span><b>交互心智区分：</b>水平/现状 Tab 点击 = <b>切换工作区</b>（整窗内容换）；侧栏 icon 点击 = <b>开合面板</b>（浏览层，不动当前工作区）</span>
+  <span class="tag-key">icon rail 48px · 点击展开 264px 面板 · 再点 / Esc / 收起钮 折回</span>
+</div>
+
+<div class="stage">
+  <div class="app-shell">
+
+    <!-- ════ 模式 B：重设计 ════ -->
+    <div class="sidebar-new" id="sidebarNew">
+      <nav class="rail" id="rail" aria-label="侧栏导航"></nav>
+      <aside class="flyout" id="flyout" aria-label="侧栏面板">
+        <div class="flyout-inner">
+          <div class="flyout-head">
+            <div class="flyout-title" id="flyoutTitle">Tabs</div>
+            <button class="flyout-collapse" id="flyoutCollapse" title="收起面板（Esc）" aria-label="收起面板">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+            </button>
+          </div>
+          <div class="flyout-body" id="flyoutBody"></div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- ════ 模式 A：现状 ════ -->
+    <div class="vtabbar-current" id="vtabbarCurrent" style="display:none">
+      <div class="vtc-head">
+        <div class="vtc-overview-btn">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+          总览
+        </div>
+      </div>
+      <div class="vtc-list" id="vtcList"></div>
+      <div class="vtc-foot">
+        <button id="vtcMoreBtn">⋯ 更多 <span id="vtcMoreCount" style="color:var(--accent)"></span></button>
+        <button id="vtcNewBtn">＋</button>
+      </div>
+      <div class="vtc-more-pop" id="vtcMorePop"></div>
+    </div>
+
+    <!-- 主内容区 -->
+    <div class="main">
+      <div class="main-head">
+        <span>工作区：<b id="mainTabName">snorkeling</b></span>
+        <span id="mainModeTag" style="color:var(--text-3)"></span>
+      </div>
+      <div class="main-body">
+        <div class="block">
+          <div class="block-head"><span>shell — zsh</span><span class="grow"></span><span>E:/code/snorkeling</span></div>
+          <div class="term">
+            <div><span class="p">➜</span> git status --short | head -5</div>
+            <div class="out"> M frontend/app/tab/vtabbar.tsx</div>
+            <div class="out"> M frontend/app/tab/vtab.tsx</div>
+            <div class="out"> M design/DESIGN-GOVERNANCE.md</div>
+            <div><span class="p">➜</span> node scripts/verify/index.mjs</div>
+            <div class="out"> [verify] tabbar … <span style="color:var(--accent)">PASS</span></div>
+          </div>
+        </div>
+        <div class="block">
+          <div class="block-head">
+            <span>🤖</span><span style="color:var(--text)">pi</span>
+            <span class="chip running">运行中 · thinking</span>
+            <span class="grow"></span><span>deepseek-v4.1</span>
+          </div>
+          <div class="agentblock">
+            <div class="msg"><b>已读文件：</b>frontend/app/tab/vtabbar.tsx、vtab.tsx、tabbar.tsx（只读）<br/>正在梳理 VTabBar 现状交互模型，与水平 TabBar 的差异点……</div>
+          </div>
+        </div>
+      </div>
+      <div class="foot-note" id="footNote"></div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var state = {
+    theme: "dark",
+    mode: "redesign",          // redesign | current
+    activePanel: null,         // 当前展开面板 id
+    activeTabId: "t2",
+    approvalPending: 1,        // 待审批数（Agents 徽章联动）
+    collapsedTabs: ["t5", "t6"], // 现状模式：收进「更多」的 Tab
+  };
+
+  /* ── 数据（镜像真实模型：Tab 带 agent 状态点 / 徽章） ── */
+  var tabs = [
+    { id: "t1", name: "dev-server",  dots: [] },
+    { id: "t2", name: "snorkeling",  dots: ["running"] },
+    { id: "t3", name: "infra",      dots: ["approval"] },
+    { id: "t4", name: "notes",      dots: [] },
+    { id: "t5", name: "docs-site",  dots: [] },
+    { id: "t6", name: "scratch",    dots: ["done"] },
+  ];
+  var sessions = [
+    { emoji: "🐙", t1: "VTabBar 现状梳理", t2: "pi · deepseek-v4.1", chip: "unread", chipText: "新" },
+    { emoji: "🤖", t1: "批量重构 tabbar 徽章", t2: "claude · sonnet", chip: "running", chipText: "运行中" },
+    { emoji: "⚡", t1: "opencode schema 漂移", t2: "codex · gpt-5", chip: "", time: "2h" },
+    { emoji: "🧠", t1: "Persona 记忆链路", t2: "pi · 0.5", chip: "", time: "1d" },
+    { emoji: "🌊", t1: "wavesrv OOM 取证", t2: "claude · opus", chip: "", time: "2d" },
+  ];
+  var agents = [
+    { emoji: "🤖", t1: "pi — VTabBar 重设计", t2: "deepseek-v4.1 · thinking", chip: "running", chipText: "运行中", time: "12m" },
+    { emoji: "⚡", t1: "codex — infra 部署", t2: "gpt-5 · 等待用户批准", chip: "approval", chipText: "待审批", time: "3m", approval: true },
+    { emoji: "🐙", t1: "claude — docs 扫描", t2: "sonnet · 已完成", chip: "done", chipText: "Done", time: "1h" },
+  ];
+
+  /* ── SVG 图标 ── */
+  function icon(name) {
+    var paths = {
+      overview: '<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
+      tabs: '<rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9"/><path d="M9 14h6"/>',
+      sessions: '<path d="M21 12a8 8 0 0 1-8 8H4l2.4-2.4A8 8 0 1 1 21 12z"/><path d="M9 11h6"/><path d="M9 15h4"/>',
+      agents: '<rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 8V4"/><circle cx="12" cy="3" r="1.4"/><circle cx="9" cy="13" r="1.1" fill="currentColor" stroke="none"/><circle cx="15" cy="13" r="1.1" fill="currentColor" stroke="none"/><path d="M9.5 17h5"/>',
+      files: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>',
+      commontext: '<path d="M4 6h16"/><path d="M4 11h16"/><path d="M4 16h10"/>',
+      settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.1-1.55 1.7 1.7 0 0 0-1.88.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.64 8.9a1.7 1.7 0 0 0-.34-1.88l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.88-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9c.24.58.8.98 1.42 1H21a2 2 0 1 1 0 4h-.09c-.63.02-1.19.42-1.51 1z"/>',
+      plus: '<path d="M12 5v14"/><path d="M5 12h14"/>',
+      close: '<path d="M18 6L6 18"/><path d="M6 6l12 12"/>',
+      chev: '<path d="M9 18l6-6-6-6"/>',
+    };
+    return '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + (paths[name] || "") + "</svg>";
+  }
+
+  /* ── rail 定义 ── */
+  var railItems = [
+    { id: "overview",   label: "总览",       hint: "工作区总览看板", icon: "overview" },
+    { id: "tabs",       label: "Tabs",       hint: "工作区 Tab 列表 · 点击切换", icon: "tabs", badges: function () { return tabRunningCount() ? [{ k: "running", t: "运行中" }] : []; } },
+    { id: "sessions",   label: "Sessions",   hint: "AI 会话列表", icon: "sessions", badges: function () { return [{ k: "unread", t: "1 条未读" }]; } },
+    { id: "agents",     label: "Agents",     hint: "运行中的 Agent 与审批", icon: "agents", badges: function () {
+        var b = [];
+        if (agentsRunningCount()) b.push({ k: "running", t: agentsRunningCount() + " 运行中" });
+        if (state.approvalPending > 0) b.push({ k: "approval", t: state.approvalPending + " 待审批" });
+        return b;
+      } },
+    { id: "files",      label: "Files",      hint: "文件树", icon: "files" },
+    { id: "commontext", label: "常用文本",   hint: "Common Text", icon: "commontext" },
+  ];
+  function tabRunningCount() { var n = 0; tabs.forEach(function (t) { if (t.dots.indexOf("running") >= 0) n++; }); return n; }
+  function agentsRunningCount() { var n = 0; agents.forEach(function (a) { if (a.chip === "running") n++; }); return n; }
+
+  var $ = function (s) { return document.querySelector(s); };
+  var railEl = $("#rail"), flyoutEl = $("#flyout"), flyoutBody = $("#flyoutBody"), flyoutTitle = $("#flyoutTitle");
+
+  /* ── rail 渲染 ── */
+  function renderRail() {
+    railEl.innerHTML = "";
+    railItems.forEach(function (item) {
+      var b = document.createElement("button");
+      b.className = "rail-item" + (state.activePanel === item.id ? " active" : "");
+      b.dataset.id = item.id;
+      b.setAttribute("aria-label", item.label);
+      b.innerHTML = icon(item.icon) + '<span class="rail-tip">' + item.label + "<small>" + item.hint + "</small></span>";
+      var badges = item.badges ? item.badges() : [];
+      badges.forEach(function (bd, i) {
+        var s = document.createElement("span");
+        s.className = "rail-badge " + bd.k;
+        s.textContent = bd.t.length > 2 ? bd.t.replace(/[^0-9]/g, "") || "•" : bd.t;
+        if (badges.length === 2) s.style.right = (5 + i * 13) + "px"; // 双徽章错位
+        b.appendChild(s);
+      });
+      b.addEventListener("click", function () { togglePanel(item.id); });
+      b.addEventListener("dragstart", dragStart);
+      b.addEventListener("dragover", dragOver);
+      b.addEventListener("dragleave", dragLeave);
+      b.addEventListener("drop", drop);
+      b.addEventListener("dragend", dragEnd);
+      b.draggable = true;
+      railEl.appendChild(b);
+    });
+    var sep = document.createElement("div"); sep.className = "rail-sep"; railEl.appendChild(sep);
+    var settings = document.createElement("button");
+    settings.className = "rail-item" + (state.activePanel === "settings" ? " active" : "");
+    settings.dataset.id = "settings";
+    settings.innerHTML = icon("settings") + '<span class="rail-tip">设置<small>偏好与外观</small></span>';
+    settings.addEventListener("click", function () { togglePanel("settings"); });
+    railEl.appendChild(settings);
+  }
+
+  /* ── rail 拖拽排序 ── */
+  var dragId = null;
+  function dragStart(e) { dragId = this.dataset.id; this.classList.add("dragging"); e.dataTransfer.effectAllowed = "move"; try { e.dataTransfer.setData("text/plain", dragId); } catch (_) {} }
+  function dragOver(e) { if (!dragId || dragId === this.dataset.id) return; e.preventDefault(); this.classList.add("drop-before"); }
+  function dragLeave() { this.classList.remove("drop-before"); }
+  function drop(e) {
+    if (!dragId || dragId === this.dataset.id) return;
+    e.preventDefault();
+    var from = railItems.findIndex(function (i) { return i.id === dragId; });
+    var to = railItems.findIndex(function (i) { return i.id === this.dataset.id; });
+    var moved = railItems.splice(from, 1)[0];
+    railItems.splice(to, 0, moved);
+    dragEnd.call(this);
+  }
+  function dragEnd() { dragId = null; renderRail(); }
+
+  /* ── 面板开合 ── */
+  function togglePanel(id) {
+    if (state.activePanel === id) { closePanel(); return; }
+    state.activePanel = id;
+    flyoutTitle.textContent = panelTitle(id);
+    flyoutBody.innerHTML = panelContent(id);
+    flyoutBody.scrollTop = 0;
+    flyoutEl.classList.add("open");
+    document.querySelector(".sidebar-new").classList.add("panel-open");
+    renderRail();
+    bindPanelEvents();
+  }
+  function closePanel() {
+    state.activePanel = null;
+    flyoutEl.classList.remove("open");
+    document.querySelector(".sidebar-new").classList.remove("panel-open");
+    renderRail();
+  }
+  function panelTitle(id) {
+    return ({ overview: "总览", tabs: "Tabs", sessions: "Sessions", agents: "Agents", files: "Files", commontext: "常用文本", settings: "设置" })[id] || id;
+  }
+
+  /* ── 各面板内容 ── */
+  function dotsHtml(dots) {
+    if (!dots.length) return "";
+    return '<span class="dots">' + dots.map(function (d) { return '<span class="dot-st ' + d + '" title="' + ({ running: "agent 运行中", approval: "待审批", done: "已完成" })[d] + '"></span>'; }).join("") + "</span>";
+  }
+  function panelContent(id) {
+    if (id === "tabs") {
+      var main = tabs.filter(function (t) { return state.collapsedTabs.indexOf(t.id) < 0; });
+      var hidden = tabs.filter(function (t) { return state.collapsedTabs.indexOf(t.id) >= 0; });
+      var html = '<div class="p-section">打开的 Tab</div>';
+      main.forEach(function (t) {
+        html += '<div class="ptab' + (t.id === state.activeTabId ? " active" : "") + '" data-tab="' + t.id + '">' + dotsHtml(t.dots) + '<span class="name">' + t.name + '</span><button class="close" data-close="' + t.id + '" title="关闭">' + icon("close") + "</button></div>";
+      });
+      html += '<div class="p-newtab" data-newtab>' + icon("plus") + "新建 Tab</div>";
+      if (hidden.length) {
+        html += '<div class="p-section">收起（未使用）</div>';
+        hidden.forEach(function (t) {
+          html += '<div class="ptab" data-tab="' + t.id + '">' + dotsHtml(t.dots) + '<span class="name">' + t.name + "</span></div>";
+        });
+      }
+      return html;
+    }
+    if (id === "sessions") {
+      return '<div class="p-section">AI 会话</div>' + sessions.map(function (s) {
+        return '<div class="prow"><span class="avatar">' + s.emoji + '</span><span class="ttl"><div class="t1">' + s.t1 + '</div><div class="t2">' + s.t2 + "</div></span>" +
+          (s.chip ? '<span class="chip ' + s.chip + '">' + s.chipText + "</span>" : "") + (s.time ? '<span class="time">' + s.time + "</span>" : "") + "</div>";
+      }).join("");
+    }
+    if (id === "agents") {
+      return '<div class="p-section">运行中 / 最近</div>' + agents.map(function (a, i) {
+        return '<div class="prow" data-agent="' + i + '"><span class="avatar">' + a.emoji + '</span><span class="ttl"><div class="t1">' + a.t1 + '</div><div class="t2">' + a.t2 + "</div></span>" +
+          '<span class="chip ' + a.chip + '">' + a.chipText + '</span><span class="time">' + a.time + "</span></div>";
+      }).join("") +
+      (state.approvalPending > 0
+        ? '<div style="padding:10px 8px 2px"><button data-approve style="width:100%;padding:7px;border-radius:7px;border:1px solid var(--accent-border);background:var(--accent-soft);color:var(--accent);font-weight:700;font-size:12px;cursor:pointer">批准 codex 的部署操作（1）</button></div>'
+        : "");
+    }
+    if (id === "files") {
+      return '<div class="p-section">E:/code/snorkeling</div><div class="tree">' +
+        '<div class="node open" data-folder>' + icon("chev").replace('width="16" height="16"', 'class="chev" width="11" height="11"') + "📁 frontend</div>" +
+        '<div class="kids">' + ["app/", "scss/", "img/"].map(function (f) { return '<div class="node">📁 ' + f + "</div>"; }).join("") + '<div class="node">📄 main.tsx</div><div class="node">📄 app.scss</div></div>' +
+        '<div class="node" data-folder>' + icon("chev").replace('width="16" height="16"', 'class="chev" width="11" height="11"') + "📁 pkg</div>" +
+        '<div class="kids"><div class="node">📁 wsh</div><div class="node">📁 term</div></div>' +
+        '<div class="node">📄 package.json</div><div class="node">📄 README.md</div></div>';
+    }
+    if (id === "commontext") {
+      return '<div class="p-section">常用文本</div>' +
+        ["git push 前检查清单", "weekly report 模板", "验收口径：命令 → 期望输出", "真机验证步骤"].map(function (t) {
+          return '<div class="prow"><span class="ttl"><div class="t1">' + t + "</div></span></div>";
+        }).join("") + '<div class="p-newtab" style="border-style:solid">＋ 新建常用文本</div>';
+    }
+    if (id === "overview") {
+      return '<div class="p-section">工作区总览</div>' +
+        '<div class="prow"><span class="ttl"><div class="t1">Agent 运行中</div><div class="t2">snorkeling · pi</div></div><span class="chip running">运行中</span></div>' +
+        '<div class="prow"><span class="ttl"><div class="t1">infra</div><div class="t2">codex 等待批准</div></div><span class="chip approval">待审批</span></div>' +
+        '<div class="prow"><span class="ttl"><div class="t1">docs 扫描</div><div class="t2">claude · 已完成</div></div><span class="chip done">Done</span></div>' +
+        '<div class="p-section">跳转</div><div class="prow" data-jump="tabs"><span class="ttl"><div class="t1">Tabs</div><div class="t2">6 个工作区</div></span></div><div class="prow" data-jump="sessions"><span class="ttl"><div class="t1">Sessions</div><div class="t2">5 个会话</div></span></div>';
+    }
+    if (id === "settings") {
+      return '<div class="p-section">外观</div>' +
+        '<div class="setrow"><span class="lbl">浅色主题<small>深 / 浅色切换</small></span><div class="switch' + (state.theme === "light" ? " on" : "") + '" data-theme-switch></div></div>' +
+        '<div class="p-section">侧栏</div>' +
+        '<div class="setrow"><span class="lbl">记住面板展开状态<small>切 Tab / 重开后保持</small></span><div class="switch on"></div></div>' +
+        '<div class="setrow"><span class="lbl">悬浮展开<small>hover icon 时预展开</small></span><div class="switch"></div></div>' +
+        '<div class="setrow"><span class="lbl">窄轨宽度<small>44 / 48 / 52 px</small></span><span class="chip done">48 px</span></div>';
+    }
+    return "";
+  }
+
+  /* ── 面板内事件 ── */
+  function bindPanelEvents() {
+    flyoutBody.querySelectorAll("[data-tab]").forEach(function (el) {
+      el.addEventListener("click", function (e) {
+        if (e.target.closest("[data-close]")) return;
+        state.activeTabId = el.dataset.tab;
+        var i = state.collapsedTabs.indexOf(state.activeTabId);
+        if (i >= 0) state.collapsedTabs.splice(i, 1);
+        $("#mainTabName").textContent = (tabs.find(function (t) { return t.id === state.activeTabId; }) || {}).name || "";
+        if (state.activePanel === "tabs") { flyoutBody.innerHTML = panelContent("tabs"); bindPanelEvents(); }
+        updateModeTag();
+      });
+    });
+    flyoutBody.querySelectorAll("[data-close]").forEach(function (el) {
+      el.addEventListener("click", function (e) {
+        e.stopPropagation();
+        var id = el.dataset.close;
+        tabs = tabs.filter(function (t) { return t.id !== id; });
+        if (state.activeTabId === id && tabs.length) { state.activeTabId = tabs[0].id; $("#mainTabName").textContent = tabs[0].name; }
+        flyoutBody.innerHTML = panelContent("tabs"); bindPanelEvents(); renderRail();
+      });
+    });
+    flyoutBody.querySelectorAll("[data-newtab]").forEach(function (el) {
+      el.addEventListener("click", function () {
+        var n = tabs.length + 1;
+        tabs.push({ id: "t" + n, name: "tab-" + n, dots: [] });
+        flyoutBody.innerHTML = panelContent("tabs"); bindPanelEvents();
+      });
+    });
+    flyoutBody.querySelectorAll("[data-approve]").forEach(function (el) {
+      el.addEventListener("click", function () {
+        state.approvalPending = 0;
+        agents.forEach(function (a) { if (a.approval) { a.chip = "running"; a.chipText = "运行中"; a.t2 = a.t2.replace("等待用户批准", "已批准 · 执行中"); } });
+        flyoutBody.innerHTML = panelContent("agents"); bindPanelEvents(); renderRail();
+      });
+    });
+    flyoutBody.querySelectorAll("[data-folder]").forEach(function (el) { el.addEventListener("click", function () { el.classList.toggle("open"); }); });
+    flyoutBody.querySelectorAll("[data-jump]").forEach(function (el) {
+      el.addEventListener("click", function () { togglePanel(el.dataset.jump); });
+    });
+    flyoutBody.querySelectorAll("[data-theme-switch]").forEach(function (el) {
+      el.addEventListener("click", function () { setTheme(state.theme === "dark" ? "light" : "dark"); });
+    });
+  }
+
+  /* ── 现状模式渲染 ── */
+  function renderCurrent() {
+    var list = $("#vtcList");
+    list.innerHTML = "";
+    var visible = tabs.filter(function (t) { return state.collapsedTabs.indexOf(t.id) < 0; });
+    visible.forEach(function (t) {
+      var row = document.createElement("div");
+      row.className = "vtc-tab" + (t.id === state.activeTabId ? " active" : "");
+      row.innerHTML = '<span class="hoverbg"></span>' + dotsHtml(t.dots) + '<span class="name">' + t.name + '</span><button class="close" title="关闭">' + icon("close").replace('width="16" height="16"', 'width="11" height="11"') + "</button>" + '<span class="divider"></span>';
+      row.addEventListener("click", function () {
+        state.activeTabId = t.id;
+        $("#mainTabName").textContent = t.name;
+        renderCurrent(); updateModeTag();
+      });
+      list.appendChild(row);
+    });
+    var hidden = tabs.filter(function (t) { return state.collapsedTabs.indexOf(t.id) >= 0; });
+    $("#vtcMoreCount").textContent = hidden.length ? hidden.length + "+" : "";
+    var pop = $("#vtcMorePop");
+    pop.innerHTML = '<div class="hint">收起的 Tab（点击展开）</div>' + hidden.map(function (t) {
+      return '<div class="row" data-tab="' + t.id + '">' + dotsHtml(t.dots) + t.name + "</div>";
+    }).join("") + '<div class="row" style="color:var(--accent)">⋯ 收起未使用的 Tab</div>';
+    pop.querySelectorAll("[data-tab]").forEach(function (el) {
+      el.addEventListener("click", function () {
+        state.collapsedTabs = state.collapsedTabs.filter(function (id) { return id !== el.dataset.tab; });
+        pop.classList.remove("open");
+        renderCurrent();
+      });
+    });
+  }
+
+  /* ── 模式切换 / 主题 ── */
+  function setMode(mode) {
+    state.mode = mode;
+    document.querySelectorAll("#modeSeg button").forEach(function (b) { b.classList.toggle("is-active", b.dataset.mode === mode); });
+    $("#sidebarNew").style.display = mode === "redesign" ? "flex" : "none";
+    $("#vtabbarCurrent").style.display = mode === "current" ? "flex" : "none";
+    $("#vtcMorePop").classList.remove("open");
+    if (mode === "current") renderCurrent();
+    updateModeTag();
+  }
+  function setTheme(t) {
+    state.theme = t;
+    document.documentElement.setAttribute("data-theme", t);
+    if (state.activePanel === "settings") { flyoutBody.innerHTML = panelContent("settings"); bindPanelEvents(); }
+  }
+  function updateModeTag() {
+    var t = tabs.find(function (x) { return x.id === state.activeTabId; });
+    var tag = state.mode === "current"
+      ? "现状：点击竖排 Tab = 直接切换工作区（无面板层）"
+      : "重设计：rail 点击 = 开合浏览面板；切换工作区在 Tabs 面板内完成";
+    $("#mainModeTag").textContent = tag;
+    $("#footNote").textContent = "当前 Tab：" + ((t && t.name) || "—") + " · " + tabRunningCount() + 个 Tab 有 agent 运行 · " + state.approvalPending + " 待审批";
+  }
+
+  document.querySelectorAll("#modeSeg button").forEach(function (b) { b.addEventListener("click", function () { setMode(b.dataset.mode); }); });
+  $("#themeBtn").addEventListener("click", function () { setTheme(state.theme === "dark" ? "light" : "dark"); });
+  $("#flyoutCollapse").addEventListener("click", closePanel);
+  $("#vtcMoreBtn").addEventListener("click", function (e) { e.stopPropagation(); $("#vtcMorePop").classList.toggle("open"); });
+  $("#vtcNewBtn").addEventListener("click", function () {
+    var n = tabs.length + 1;
+    tabs.push({ id: "t" + n, name: "tab-" + n, dots: [] });
+    renderCurrent();
+  });
+  document.addEventListener("click", function (e) {
+    if (!e.target.closest("#vtcMorePop") && !e.target.closest("#vtcMoreBtn")) $("#vtcMorePop").classList.remove("open");
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && state.mode === "redesign" && state.activePanel) closePanel();
+  });
+
+  /* ── 初始化：默认展开 Tabs 面板，直观展示目标形态 ── */
+  renderRail();
+  togglePanel("tabs");
+  updateModeTag();
+})();
+</script>
+</body>
+</html>

@@ -1028,3 +1028,33 @@ func TestWaitSettledWaitsThroughTransientIdle(t *testing.T) {
 		t.Fatalf("expected settled after 2nd turn, got state=%s turns=%d", final.State, final.TurnCount)
 	}
 }
+
+func TestAgentRun_ClearsStaleEndedAtOnTurnReentry(t *testing.T) {
+	env := newTestEnv(t, "sess-endedat", nil)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	snap, err := env.m.Start(ctx, StartRequest{Source: "pi", SessionID: "sess-endedat", Prompt: "turn 1"})
+	if err != nil {
+		t.Fatalf("start: %v", err)
+	}
+	agent := env.agent(t)
+	agent.sendEvent(t, map[string]any{"type": "turn_start", "turnId": "t1"})
+	waitForRunState(t, env.m, snap.RunID, StateStreaming, 5*time.Second)
+	agent.sendEvent(t, map[string]any{"type": "agent_end", "messages": []any{}})
+	idle := waitForRunState(t, env.m, snap.RunID, StateIdle, 5*time.Second)
+	if idle.EndedAt == 0 {
+		t.Fatalf("expected EndedAt to be set when turn 1 ended, got 0")
+	}
+
+	// Re-entering a new turn must clear the stale EndedAt so active/timedOut
+	// snapshots never expose endedAt < updatedAt (INBOX L87-②).
+	if _, err := env.m.Send(ctx, SendRequest{RunID: snap.RunID, Message: "turn 2"}); err != nil {
+		t.Fatalf("send turn 2: %v", err)
+	}
+	agent.sendEvent(t, map[string]any{"type": "turn_start", "turnId": "t2"})
+	streaming := waitForRunState(t, env.m, snap.RunID, StateStreaming, 5*time.Second)
+	if streaming.EndedAt != 0 {
+		t.Fatalf("expected stale EndedAt cleared while streaming turn 2, got %d (updatedAt=%d)", streaming.EndedAt, streaming.UpdatedAt)
+	}
+}

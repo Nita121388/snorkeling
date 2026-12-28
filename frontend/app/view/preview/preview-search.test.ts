@@ -2,8 +2,10 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import {
+    folderGroupDisplayName,
     formatSearchTextLocation,
     groupContentSearchMatches,
+    groupContentSearchMatchesByFolder,
     matchesFileNameSearchQuery,
     shouldFallbackFileNameSearch,
     sortFileNameMatches,
@@ -22,6 +24,46 @@ describe("preview search helpers", () => {
         expect(groups[0]).toMatchObject({ path: "/tmp/a.ts", relPath: "a.ts" });
         expect(groups[0].matches).toHaveLength(2);
         expect(groups[1]).toMatchObject({ path: "/tmp/b.ts", relPath: "b.ts" });
+    });
+
+    it("groups content matches by folder with counts and keeps files inside each folder", () => {
+        const groups = groupContentSearchMatchesByFolder([
+            { path: "/tmp/src/b.ts", relpath: "src/b.ts", linenumber: 1, linetext: "x" },
+            { path: "/tmp/a.ts", relpath: "a.ts", linenumber: 2, linetext: "y" },
+            { path: "/tmp/src/a.ts", relpath: "src/a.ts", linenumber: 3, linetext: "z" },
+            { path: "/tmp/a.ts", relpath: "a.ts", linenumber: 5, linetext: "w" },
+        ]);
+
+        expect(groups.map((group) => group.folderRelPath)).toEqual(["", "src"]);
+        expect(groups[0]).toMatchObject({ folderRelPath: "", fileCount: 1, matchCount: 2 });
+        expect(groups[0].files.map((file) => file.relPath)).toEqual(["a.ts"]);
+        expect(groups[0].files[0].matches.map((match) => match.linenumber)).toEqual([2, 5]);
+        expect(groups[1]).toMatchObject({ folderRelPath: "src", fileCount: 2, matchCount: 2 });
+        expect(groups[1].files.map((file) => file.relPath)).toEqual(["src/b.ts", "src/a.ts"]);
+    });
+
+    it("sorts content match folders naturally", () => {
+        const groups = groupContentSearchMatchesByFolder([
+            { path: "/tmp/src10/a.ts", relpath: "src10/a.ts", linenumber: 1, linetext: "x" },
+            { path: "/tmp/src2/a.ts", relpath: "src2/a.ts", linenumber: 1, linetext: "y" },
+        ]);
+
+        expect(groups.map((group) => group.folderRelPath)).toEqual(["src2", "src10"]);
+    });
+
+    it("derives folder rel path from absolute paths when relpath is absent", () => {
+        const groups = groupContentSearchMatchesByFolder([
+            { path: "C:\\repo\\src\\app.ts", linenumber: 1, linetext: "x" },
+        ]);
+
+        expect(groups).toHaveLength(1);
+        expect(groups[0].folderRelPath).toBe("C:\\repo\\src");
+    });
+
+    it("renders folder display names with leaf label and dot for the root", () => {
+        expect(folderGroupDisplayName("")).toBe(".");
+        expect(folderGroupDisplayName("src")).toBe("src");
+        expect(folderGroupDisplayName("packages/app/src")).toBe("src");
     });
 
     it("sorts filename matches with directories first", () => {

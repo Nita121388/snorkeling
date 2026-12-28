@@ -8,6 +8,7 @@ import { Tooltip } from "@/app/element/tooltip";
 import * as WOS from "@/app/store/wos";
 import { TabRpcClient } from "@/app/store/wshrpcutil";
 import { TabTargetModal } from "@/app/tab/tab-target-modal";
+import { useChatSourceAvailability } from "@/app/view/aisessions/sources";
 import { type PathSelection } from "@/app/view/preview/path-panel-model";
 import { pathUsageAtom, removePathUsage } from "@/app/view/preview/path-usage-store";
 import { NewFilesFloatingWindow } from "@/app/view/preview/preview-new-files";
@@ -68,7 +69,7 @@ import clsx from "clsx";
 import { i18n } from "@/i18n/config";
 import { useAtomValue } from "jotai";
 import type { ReactNode } from "react";
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 export type WidgetsEnv = WaveEnvSubset<{
@@ -247,6 +248,16 @@ const AppsFloatingWindow = memo(({ isOpen, onClose, referenceElement }: Floating
 
     const dismiss = useDismiss(context);
     const { getFloatingProps } = useInteractions([dismiss]);
+
+    // @floating-ui/react captures `elements.reference` into `useState` once on mount;
+    // keep `positionReference` synced if WidgetsBar swaps button DOM nodes across `mode`
+    // transitions while this window is open (otherwise positioning freezes on a detached 0x0 rect).
+    useLayoutEffect(() => {
+        if (refs.reference.current !== referenceElement) {
+            refs.setPositionReference(referenceElement);
+        }
+    }, [referenceElement, refs]);
+
     const handleOpenBuilder = useCallback(() => {
         env.electron.openBuilder(null);
         onClose();
@@ -690,7 +701,8 @@ const AgentTargetFloatingWindow = memo(
                 : (profileOptions[0]?.name ?? "");
         const [selectedProfile, setSelectedProfile] = useState(defaultProfileNameOrDefault);
         const [selectedIdx, setSelectedIdx] = useState(0);
-        // Launch mode：TUI 终端（默认）/ GUI 对话。仅 pi profile 提供 GUI；偏好存 localStorage。
+        // Launch mode：TUI 终端（默认）/ GUI 对话。支持 GUI 对话的 profile（源自 GET /api/aisessions-chat）提供 GUI；偏好存 localStorage。
+        const availableChatSources = useChatSourceAvailability();
         const [launchMode, setLaunchMode] = useState<"tui" | "gui">(() =>
             localStorage.getItem("snorkeling:newAgentLaunchMode") === "gui" ? "gui" : "tui"
         );
@@ -702,8 +714,8 @@ const AgentTargetFloatingWindow = memo(
                 // localStorage 不可用时仅本次会话内生效
             }
         }, []);
-        // GUI 对话模式：创建带 newchat 标志的 agent block，首条消息后自动绑定真实会话
-        const createGuiChatBlockDef = (target: AgentLaunchTarget): BlockDef => {
+        // GUI 对话模式：创建带 newchat 标志的 agent block，并透传所选 provider，首条消息后自动绑定真实会话
+        const createGuiChatBlockDef = (target: AgentLaunchTarget, provider?: string): BlockDef => {
             const contextMeta = getCurrentWorkspaceContextMeta();
             const meta: MetaType & Record<string, unknown> = {
                 view: "agent",
@@ -714,7 +726,7 @@ const AgentTargetFloatingWindow = memo(
             // The launch dialog's selected target is authoritative; the workspace context is
             // only a fallback for targets without an explicit cwd/connection. See
             // buildGuiChatBlockMeta (unit-tested).
-            Object.assign(meta, buildGuiChatBlockMeta(target, contextMeta));
+            Object.assign(meta, buildGuiChatBlockMeta(target, contextMeta, provider));
             return { meta };
         };
         // Vendor chip row collapse state: default only the current/selected chip shows, the rest are
@@ -758,6 +770,10 @@ const AgentTargetFloatingWindow = memo(
         const isCodexProfileActive = effectiveSelectedProfile === "codex";
         const isOpencodeProfileActive = effectiveSelectedProfile === "opencode";
         const isPiProfileActive = effectiveSelectedProfile === "pi";
+        const normalizedSelectedProfile = effectiveSelectedProfile.trim().toLowerCase();
+        const profileSupportsGuiChat =
+            normalizedSelectedProfile !== "" && availableChatSources.has(normalizedSelectedProfile);
+        const isGuiLaunchSelected = profileSupportsGuiChat && launchMode === "gui";
         const effectiveAppType: CcSwitchAppType = isCodexProfileActive
             ? "codex"
             : isOpencodeProfileActive
@@ -1113,7 +1129,7 @@ const AgentTargetFloatingWindow = memo(
                             </div>
                         )}
 
-                    {isPiProfileActive ? (
+                    {profileSupportsGuiChat ? (
                         <div className="shrink-0 px-1 pb-1">
                             <div className="px-2 pt-2 pb-1 text-xxs text-muted">
                                 {t("workspace:agentLaunch.launchMode")}
@@ -1272,9 +1288,12 @@ const AgentTargetFloatingWindow = memo(
                                         showNoDetectedAgentError();
                                         return;
                                     }
-                                    const isGuiLaunch = isPiProfileActive && launchMode === "gui";
+                                    const isGuiLaunch = isGuiLaunchSelected;
                                     const blockDef = isGuiLaunch
-                                        ? withLaunchEnv(createGuiChatBlockDef(selectedTarget), launchEnv)
+                                        ? withLaunchEnv(
+                                              createGuiChatBlockDef(selectedTarget, normalizedSelectedProfile),
+                                              launchEnv
+                                          )
                                         : withLaunchEnv(
                                               createAgentBlockDefForTarget(
                                                   settings,
@@ -1311,9 +1330,12 @@ const AgentTargetFloatingWindow = memo(
                                         showNoDetectedAgentError();
                                         return;
                                     }
-                                    const isGuiLaunchNewTab = isPiProfileActive && launchMode === "gui";
+                                    const isGuiLaunchNewTab = isGuiLaunchSelected;
                                     const blockDef = isGuiLaunchNewTab
-                                        ? withLaunchEnv(createGuiChatBlockDef(selectedTarget), launchEnv)
+                                        ? withLaunchEnv(
+                                              createGuiChatBlockDef(selectedTarget, normalizedSelectedProfile),
+                                              launchEnv
+                                          )
                                         : withLaunchEnv(
                                               createAgentBlockDefForTarget(
                                                   settings,
@@ -1351,20 +1373,28 @@ const AgentTargetFloatingWindow = memo(
                                         showNoDetectedAgentError();
                                         return;
                                     }
-                                    const blockDef = withLaunchEnv(
-                                        createAgentBlockDefForTarget(
-                                            settings,
-                                            selectedTarget,
-                                            effectiveSelectedProfile,
-                                            effectiveVendorOptions,
-                                            effectiveSelectedVendorId,
-                                            VendorModelPinningEnabled ? effectiveVendorModel : undefined
-                                        ),
-                                        launchEnv
-                                    );
+                                    const isGuiLaunchExistingTab = isGuiLaunchSelected;
+                                    const blockDef = isGuiLaunchExistingTab
+                                        ? withLaunchEnv(
+                                              createGuiChatBlockDef(selectedTarget, normalizedSelectedProfile),
+                                              launchEnv
+                                          )
+                                        : withLaunchEnv(
+                                              createAgentBlockDefForTarget(
+                                                  settings,
+                                                  selectedTarget,
+                                                  effectiveSelectedProfile,
+                                                  effectiveVendorOptions,
+                                                  effectiveSelectedVendorId,
+                                                  VendorModelPinningEnabled ? effectiveVendorModel : undefined
+                                              ),
+                                              launchEnv
+                                          );
                                     fireAndForget(async () => {
                                         try {
-                                            const resolvedBlockDef = await prepareAgentBlockDef(blockDef);
+                                            const resolvedBlockDef = isGuiLaunchExistingTab
+                                                ? blockDef
+                                                : await prepareAgentBlockDef(blockDef);
                                             onCreateToExistingTab({
                                                 title: t("workspace:agentLaunch.createTitle"),
                                                 subtitle: selectedTarget.detail || selectedTarget.label,
@@ -1693,6 +1723,15 @@ const SettingsFloatingWindow = memo(
         const dismiss = useDismiss(context);
         const { getFloatingProps } = useInteractions([dismiss]);
 
+        // Keep `positionReference` synced if WidgetsBar swaps the settings button DOM node
+        // across `mode` transitions while the menu is open (otherwise @floating-ui/react
+        // stays frozen on the detached 0x0 element and renders the menu off-screen at x=-138px).
+        useLayoutEffect(() => {
+            if (refs.reference.current !== referenceElement) {
+                refs.setPositionReference(referenceElement);
+            }
+        }, [referenceElement, refs]);
+
         if (!isOpen) return null;
 
         const menuItems = [
@@ -1840,9 +1879,9 @@ const Widgets = memo(() => {
     const widgets = sortByDisplayOrder(filteredWidgets);
 
     const [isAppsOpen, setIsAppsOpen] = useState(false);
-    const appsButtonRef = useRef<HTMLDivElement>(null);
+    const [appsButtonEl, setAppsButtonEl] = useState<HTMLDivElement | null>(null);
     const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-    const settingsButtonRef = useRef<HTMLDivElement>(null);
+    const [settingsButtonEl, setSettingsButtonEl] = useState<HTMLDivElement | null>(null);
     const [isAgentTargetOpen, setIsAgentTargetOpen] = useState(false);
     const [agentTargets, setAgentTargets] = useState<AgentLaunchTarget[]>([]);
     const [agentWidgetMagnified, setAgentWidgetMagnified] = useState<boolean>(false);
@@ -2697,7 +2736,7 @@ const Widgets = memo(() => {
                                 <div className="grid grid-cols-2 gap-0 w-full">
                                     {env.isDev() || featureWaveAppBuilder ? (
                                         <div
-                                            ref={appsButtonRef}
+                                            ref={setAppsButtonEl}
                                             className="flex flex-col justify-center items-center w-full py-1.5 pr-0.5 text-secondary text-sm overflow-hidden rounded-sm hover:bg-hoverbg hover:text-white cursor-pointer"
                                             onClick={() => setIsAppsOpen(!isAppsOpen)}
                                         >
@@ -2713,7 +2752,7 @@ const Widgets = memo(() => {
                                         </div>
                                     ) : null}
                                     <div
-                                        ref={settingsButtonRef}
+                                        ref={setSettingsButtonEl}
                                         className="flex flex-col justify-center items-center w-full py-1.5 pr-0.5 text-secondary text-sm overflow-hidden rounded-sm hover:bg-hoverbg hover:text-white cursor-pointer"
                                         onClick={() => setIsSettingsOpen(!isSettingsOpen)}
                                     >
@@ -2749,7 +2788,7 @@ const Widgets = memo(() => {
                                 <div className="flex-grow" />
                                 {env.isDev() || featureWaveAppBuilder ? (
                                     <div
-                                        ref={appsButtonRef}
+                                        ref={setAppsButtonEl}
                                         className="flex flex-col justify-center items-center w-full py-1.5 pr-0.5 text-secondary text-lg overflow-hidden rounded-sm hover:bg-hoverbg hover:text-white cursor-pointer"
                                         onClick={() => setIsAppsOpen(!isAppsOpen)}
                                     >
@@ -2772,7 +2811,7 @@ const Widgets = memo(() => {
                                     </div>
                                 ) : null}
                                 <div
-                                    ref={settingsButtonRef}
+                                    ref={setSettingsButtonEl}
                                     className="flex flex-col justify-center items-center w-full py-1.5 pr-0.5 text-secondary text-lg overflow-hidden rounded-sm hover:bg-hoverbg hover:text-white cursor-pointer"
                                     onClick={() => setIsSettingsOpen(!isSettingsOpen)}
                                 >
@@ -2808,18 +2847,18 @@ const Widgets = memo(() => {
                     <div className="absolute right-0 top-0 h-full w-2" aria-hidden="true" />
                 )}
             </div>
-            {(env.isDev() || featureWaveAppBuilder) && appsButtonRef.current && (
+            {(env.isDev() || featureWaveAppBuilder) && isAppsOpen && appsButtonEl != null && (
                 <AppsFloatingWindow
                     isOpen={isAppsOpen}
                     onClose={() => setIsAppsOpen(false)}
-                    referenceElement={appsButtonRef.current}
+                    referenceElement={appsButtonEl}
                 />
             )}
-            {settingsButtonRef.current && (
+            {isSettingsOpen && settingsButtonEl != null && (
                 <SettingsFloatingWindow
                     isOpen={isSettingsOpen}
                     onClose={() => setIsSettingsOpen(false)}
-                    referenceElement={settingsButtonRef.current}
+                    referenceElement={settingsButtonEl}
                     hasConfigErrors={hasConfigErrors}
                 />
             )}

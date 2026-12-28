@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import {
     BUILTIN_SLASH_COMMANDS,
     filterSlashItems,
+    mergeLocalSkills,
     mergeSlashItems,
     parseSlashQuery,
     slashSourceLabel,
@@ -48,6 +49,50 @@ describe("mergeSlashItems", () => {
         const dynamic = [{ name: "b" }, { name: "a" }];
         mergeSlashItems(dynamic);
         expect(dynamic.map((i) => i.name)).toEqual(["b", "a"]);
+    });
+});
+
+describe("mergeLocalSkills", () => {
+    it("keeps dynamic entries and appends locals after them", () => {
+        const dynamic = [{ name: "zeta", source: "prompt" }];
+        const locals = [{ name: "alpha" }];
+        const merged = mergeLocalSkills(dynamic, locals);
+        expect(merged.map((i) => i.name)).toEqual(["zeta", "alpha"]);
+        expect(merged[0].source).toBe("prompt");
+    });
+
+    it("dynamic wins on case-insensitive name collisions", () => {
+        const dynamic = [{ name: "Skill:Brave", source: "skill" }];
+        const locals = [{ name: "skill:brave", description: "local copy" }];
+        const merged = mergeLocalSkills(dynamic, locals);
+        expect(merged).toHaveLength(1);
+        expect(merged[0].name).toBe("Skill:Brave");
+    });
+
+    it("tags local entries missing a source as skill", () => {
+        const merged = mergeLocalSkills([], [{ name: "research" }]);
+        expect(merged).toEqual([{ name: "research", source: "skill" }]);
+    });
+
+    it("preserves an explicit local source and does not mutate inputs", () => {
+        const dynamic = [{ name: "a" }];
+        const locals = [{ name: "b", source: "extension" }];
+        const merged = mergeLocalSkills(dynamic, locals);
+        expect(merged[1].source).toBe("extension");
+        expect(dynamic).toEqual([{ name: "a" }]);
+        expect(locals).toEqual([{ name: "b", source: "extension" }]);
+    });
+
+    it("dedupes local entries against each other case-insensitively", () => {
+        const merged = mergeLocalSkills([], [
+            { name: "Search" },
+            { name: "search", description: "dup" },
+        ]);
+        expect(merged).toEqual([{ name: "Search", source: "skill" }]);
+    });
+
+    it("returns empty for empty inputs", () => {
+        expect(mergeLocalSkills([], [])).toEqual([]);
     });
 });
 

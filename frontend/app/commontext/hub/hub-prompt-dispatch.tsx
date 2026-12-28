@@ -22,6 +22,7 @@ import {
     recommendTemplatesForRecord,
     renderAdeTemplate,
 } from "../commontext-template";
+import { isCommonTextSource } from "./hub-model";
 
 export type HubPromptDispatchProps = {
     /** The work item currently inspected in the cockpit. */
@@ -65,7 +66,7 @@ export function HubPromptDispatch({
     const [status, setStatus] = React.useState<PromptStatus | null>(null);
 
     const templates = React.useMemo(
-        () => recommendTemplatesForRecord(rec, records.filter((r) => r.sourceId === "commontext").map(toTemplateCard)),
+        () => recommendTemplatesForRecord(rec, records.filter(isCommonTextSource).map(toTemplateCard)),
         [rec, records]
     );
     const selectedTemplate =

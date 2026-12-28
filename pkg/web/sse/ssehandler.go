@@ -68,6 +68,7 @@ type SSEHandlerCh struct {
 	rc      *http.ResponseController
 	ctx     context.Context // the r.Context()
 	writeCh chan SSEMessage
+	stopCh  chan struct{}
 
 	lock        sync.Mutex
 	closed      bool
@@ -86,6 +87,7 @@ func MakeSSEHandlerCh(w http.ResponseWriter, ctx context.Context) *SSEHandlerCh 
 		rc:      http.NewResponseController(w),
 		ctx:     ctx,
 		writeCh: make(chan SSEMessage, 10), // Buffered to prevent blocking
+		stopCh:  make(chan struct{}),
 	}
 }
 
@@ -140,16 +142,25 @@ func (h *SSEHandlerCh) writerLoop() {
 
 	for {
 		select {
-		case msg, ok := <-h.writeCh:
-			if !ok {
-				// Channel closed, send [DONE] and exit
-				h.writeDirectly("[DONE]", SSEMsgData)
-				return
-			}
-
+		case msg := <-h.writeCh:
 			if err := h.writeMessage(msg); err != nil {
 				h.setError(err)
 				return
+			}
+
+		case <-h.stopCh:
+			// Drain any queued messages before sending [DONE] and exiting.
+			for {
+				select {
+				case msg := <-h.writeCh:
+					if err := h.writeMessage(msg); err != nil {
+						h.setError(err)
+						return
+					}
+				default:
+					h.writeDirectly("[DONE]", SSEMsgData)
+					return
+				}
 			}
 
 		case <-keepaliveTicker.C:
@@ -282,6 +293,46 @@ func (h *SSEHandlerCh) WriteJsonData(data interface{}) error {
 	return h.WriteData(string(jsonData))
 }
 
+// queueMessageBlocking queues an SSEMessage, waiting for buffer space rather
+// than dropping frames. Returns an error only if the handler is closed, has
+// already errored, or its context is cancelled.
+func (h *SSEHandlerCh) queueMessageBlocking(msg SSEMessage) error {
+	h.lock.Lock()
+	closed := h.closed
+	h.lock.Unlock()
+
+	if closed {
+		return fmt.Errorf("SSE handler is closed")
+	}
+
+	if err := h.Err(); err != nil {
+		return err
+	}
+
+	select {
+	case h.writeCh <- msg:
+		return nil
+	case <-h.stopCh:
+		return fmt.Errorf("SSE handler is closed")
+	case <-h.ctx.Done():
+		return h.ctx.Err()
+	}
+}
+
+// WriteDataBlocking queues data in SSE format without dropping frames under burst load.
+func (h *SSEHandlerCh) WriteDataBlocking(data string) error {
+	return h.queueMessageBlocking(SSEMessage{Type: SSEMsgData, Data: data})
+}
+
+// WriteJsonDataBlocking marshals data to JSON and queues it without dropping frames.
+func (h *SSEHandlerCh) WriteJsonDataBlocking(data interface{}) error {
+	jsonData, err := json.Marshal(data)
+	if err != nil {
+		return fmt.Errorf("failed to marshal JSON: %v", err)
+	}
+	return h.WriteDataBlocking(string(jsonData))
+}
+
 // WriteError queues an error message and closes the handler
 func (h *SSEHandlerCh) WriteError(errorMsg string) error {
 	errorResp := map[string]interface{}{
@@ -346,7 +397,7 @@ func (h *SSEHandlerCh) runOnCloseHandlers() {
 	}
 }
 
-// Close closes the write channel, sends [DONE], and cleans up resources
+// Close closes the stop channel, drains queued messages, sends [DONE], and cleans up resources
 func (h *SSEHandlerCh) Close() {
 	h.lock.Lock()
 	if h.closed || !h.initialized {
@@ -355,8 +406,9 @@ func (h *SSEHandlerCh) Close() {
 	}
 	h.closed = true
 
-	// Close the write channel, which will trigger [DONE] in writerLoop
-	close(h.writeCh)
+	// Signal writerLoop to drain writeCh and emit [DONE] without closing
+	// writeCh, so concurrent blocking writers never panic on send-to-closed.
+	close(h.stopCh)
 	h.lock.Unlock()
 
 	// Wait for writer goroutine to finish (without holding the lock)

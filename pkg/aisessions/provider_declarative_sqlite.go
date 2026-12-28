@@ -289,15 +289,92 @@ func (p *DeclarativeSQLiteProvider) ParseSummary(ctx context.Context, file Sessi
 	return summary, true
 }
 
-// LoadMessages always returns an empty list: the declarative backend parses a
-// session LIST, not message bodies (Antigravity's body is an undocumented
-// protobuf blob). Returning no error keeps the detail view on its existing
-// empty/placeholder path instead of showing a load failure.
+// LoadMessages returns messages from the sibling plaintext transcript.jsonl
+// when present (desktop Antigravity writes conversations under
+// <dbDir>/brain/<id>/.system_generated/logs/transcript.jsonl). When no
+// transcript exists it returns an empty non-nil slice so the detail view
+// degrades gracefully instead of erroring.
 func (p *DeclarativeSQLiteProvider) LoadMessages(ctx context.Context, filePath string) ([]Message, error) {
 	if ctx.Err() != nil {
 		return nil, ctx.Err()
 	}
-	return []Message{}, nil
+	transcriptPath := p.transcriptPathForFilePath(filePath)
+	if transcriptPath == "" {
+		return []Message{}, nil
+	}
+	messages, _, err := parseAntigravityTranscript(ctx, transcriptPath)
+	if err != nil {
+		return []Message{}, nil
+	}
+	return messages, nil
+}
+
+// LoadToolCalls implements ToolCallProvider by extracting tool_calls from the
+// sibling plaintext transcript.jsonl when present.
+func (p *DeclarativeSQLiteProvider) LoadToolCalls(ctx context.Context, filePath string) ([]ToolCall, error) {
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
+	transcriptPath := p.transcriptPathForFilePath(filePath)
+	if transcriptPath == "" {
+		return []ToolCall{}, nil
+	}
+	_, toolCalls, err := parseAntigravityTranscript(ctx, transcriptPath)
+	if err != nil {
+		return []ToolCall{}, nil
+	}
+	return toolCalls, nil
+}
+
+// LoadMessageDelta implements MessageDeltaProvider so opening or scrolling an
+// Antigravity/declarative session never fails with "does not support message
+// delta loading". When a plaintext transcript exists it appends messages with
+// Seq > cursor.LastSeq; otherwise it returns an empty delta cleanly.
+func (p *DeclarativeSQLiteProvider) LoadMessageDelta(ctx context.Context, filePath string, cursor SessionMessageCursor, _ int64) (MessageDelta, error) {
+	if ctx.Err() != nil {
+		return MessageDelta{}, ctx.Err()
+	}
+	transcriptPath := p.transcriptPathForFilePath(filePath)
+	if transcriptPath == "" {
+		return MessageDelta{Cursor: cursor}, nil
+	}
+	info, err := os.Stat(transcriptPath)
+	if err != nil || info.IsDir() {
+		return MessageDelta{Cursor: cursor}, nil
+	}
+	nextCursor := SessionMessageCursor{
+		ByteOffset: info.Size(),
+		FileSize:   info.Size(),
+		MTime:      info.ModTime().UnixMilli(),
+		LastSeq:    cursor.LastSeq,
+	}
+	if cursor.LastSeq > 0 && cursor.FileSize == nextCursor.FileSize && cursor.MTime == nextCursor.MTime {
+		return MessageDelta{Cursor: nextCursor}, nil
+	}
+	messages, _, err := parseAntigravityTranscript(ctx, transcriptPath)
+	if err != nil {
+		return MessageDelta{Cursor: cursor}, nil
+	}
+	delta := make([]Message, 0)
+	for _, msg := range messages {
+		if msg.Seq > cursor.LastSeq {
+			delta = append(delta, msg)
+		}
+	}
+	if last := lastMessageSeq(messages); last > nextCursor.LastSeq {
+		nextCursor.LastSeq = last
+	}
+	return MessageDelta{
+		Messages: delta,
+		Cursor:   nextCursor,
+	}, nil
+}
+
+// transcriptPathForFilePath resolves the sibling Antigravity transcript.jsonl
+// for a session filePath ("…/conversations/<id>.db" or "<summarydb>#<id>").
+func (p *DeclarativeSQLiteProvider) transcriptPathForFilePath(filePath string) string {
+	id := p.sessionIDFromFilePath(filePath)
+	return antigravityTranscriptPath(p.cfg.DB, id)
 }
 
 // filePathForID derives the session's FilePath: the per-conversation db when it

@@ -7,6 +7,8 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -150,6 +152,9 @@ func TestOpencodeCapabilities(t *testing.T) {
 	}
 	if caps.CLIBinary != "opencode" || caps.PersistedTranscriptMode != "native" {
 		t.Fatalf("CLIBinary/PersistedTranscriptMode mismatch: %+v", caps)
+	}
+	if len(caps.StaticModels) == 0 {
+		t.Fatal("opencode capabilities must always offer models (fallback presets guarantee entries)")
 	}
 	// The registry advertises opencode alongside the other harnesses.
 	found := false
@@ -298,5 +303,48 @@ func TestOpencodeEofSyntheticFailure(t *testing.T) {
 	_ = w.Close()
 	if evt, _ := h.nextEvent(t, TurnFailed, 5*time.Second); !strings.Contains(evt.Error, "opencode exited before the turn completed") {
 		t.Fatalf("synthetic turn_failed missing, got %q", evt.Error)
+	}
+}
+
+// TestOpencodeStaticModels pins the model discovery used for the
+// pre-session picker: opencode.json provider entries (plus the configured
+// root model promoted first) and the state model.json favorite/recent
+// models, with built-in presets as the empty-dir fallback.
+func TestOpencodeStaticModels(t *testing.T) {
+	configDir, stateDir := t.TempDir(), t.TempDir()
+	if models := opencodeStaticModelsFrom(configDir, stateDir); len(models) != len(opencodeDefaultModels) {
+		t.Fatalf("empty dirs must fall back to presets, got %+v", models)
+	}
+
+	// State model.json entries become provider-qualified presets.
+	state := `{"favorite":[],"recent":[
+		{"providerID": "opencode", "modelID": "deepseek-flash"},
+		{"providerID": "opencode-go", "modelID": "deepseek-flash"}
+	]}`
+	if err := os.WriteFile(filepath.Join(stateDir, "model.json"), []byte(state), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	models := opencodeStaticModelsFrom(configDir, stateDir)
+	if len(models) != 2 || models[0].ID != "opencode/deepseek-flash" || models[1].ID != "opencode-go/deepseek-flash" {
+		t.Fatalf("state models = %+v", models)
+	}
+
+	// Declared providers are listed as provider/model; the configured root
+	// model wins the first slot and dedupes the provider entry.
+	cfg := `{"model": "anthropic/claude-sonnet-4-5",
+		"provider": {"anthropic": {"models": {"claude-sonnet-4-5": {"name": "Claude Sonnet 4.5"}}}}}`
+	if err := os.WriteFile(filepath.Join(configDir, "opencode.json"), []byte(cfg), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	models = opencodeStaticModelsFrom(configDir, stateDir)
+	if len(models) != 3 || models[0].ID != "anthropic/claude-sonnet-4-5" || models[0].Name != "Claude Sonnet 4.5" {
+		t.Fatalf("configured default not promoted/deduped: %+v", models)
+	}
+	seen := map[string]int{}
+	for _, m := range models {
+		seen[m.ID]++
+	}
+	if seen["anthropic/claude-sonnet-4-5"] != 1 {
+		t.Fatalf("provider model duplicated: %+v", models)
 	}
 }

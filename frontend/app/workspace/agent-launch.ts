@@ -1469,14 +1469,15 @@ export async function resolveAgentBlockCommandForLaunch(
     };
 }
 
-// GUI-style PI chat block meta from a launch target, with a workspace-context fallback.
+// GUI-style chat block meta from a launch target, with a workspace-context fallback.
 // The dialog's selected target is authoritative: a selected cwd/connection must never be
 // replaced by the currently focused workspace context (which is what makes the created agent
 // show a different directory than the one the user picked). The workspace context only acts
 // as a fallback for targets that carry no explicit cwd/connection.
 export function buildGuiChatBlockMeta(
     target: AgentLaunchTarget,
-    workspaceMeta?: Partial<MetaType> | null
+    workspaceMeta?: Partial<MetaType> | null,
+    provider?: string | null
 ): Partial<MetaType> {
     const contextMeta = workspaceMeta ?? {};
     const targetCwd = target.cwd?.trim() ?? "";
@@ -1484,6 +1485,7 @@ export function buildGuiChatBlockMeta(
     const targetConnection = target.connection?.trim() ?? "";
     const contextConnection =
         typeof contextMeta.connection === "string" ? (contextMeta.connection as string).trim() : "";
+    const normalizedProvider = provider?.trim().toLowerCase() ?? "";
 
     const meta: Partial<MetaType> = {};
     if (targetCwd !== "") {
@@ -1495,6 +1497,9 @@ export function buildGuiChatBlockMeta(
         meta.connection = targetConnection;
     } else if (contextConnection !== "") {
         meta.connection = contextConnection;
+    }
+    if (normalizedProvider !== "") {
+        (meta as Record<string, unknown>)[AgentProviderMetaKey] = normalizedProvider;
     }
     return meta;
 }

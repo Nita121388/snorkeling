@@ -7,11 +7,13 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"sync"
 )
@@ -23,8 +25,8 @@ import (
 // `codex exec` process. Launch shape (official public Codex CLI only; the
 // subprocess runs with the user's own logged-in CLI session):
 //
-//	codex exec --json --skip-git-repo-check [--model <model>] <prompt>
-//	codex exec resume <threadId> --json --skip-git-repo-check <prompt>
+//	codex exec --json --skip-git-repo-check [--model <model>] [--image <file>]... <prompt>
+//	codex exec resume <threadId> --json --skip-git-repo-check [--image <file>]... <prompt>
 //
 // The adapter keeps a normal *Session (pi frame vocabulary) in front and runs
 // a per-turn bridge: a Session "prompt" command spawns one codex exec
@@ -47,24 +49,210 @@ func (a *codexAdapter) Capabilities() Capabilities {
 		SupportsSetThinking: false, // P2: --config model_reasoning_effort wiring
 		SupportsAskUser:     false,
 		ProtocolStability:   "beta",
-		// P1 capability bits. Codex exec accepts --model and `exec resume
-		// <threadId>`; image flags / thinking-effort wiring land in Pack P2, so
-		// they stay off until the adapter actually honors them.
+		// P1/P3 capability bits. Codex exec accepts --model, `exec resume
+		// <threadId>` and --image <file> (base64 attachments are materialized
+		// to per-turn temp files). No dynamic slash registry / no runtime model
+		// switch / no steering via the per-turn exec bridge. Thinking-effort
+		// wiring stays off until a UI entry feeds it (-c
+		// model_reasoning_effort would be dead argv without one).
 		SupportsStartupModel:    true,
 		SupportsSlashCommands:   false,
-		SupportsImages:          false,
+		SupportsImages:          true,
 		SupportsSteer:           false,
 		SupportsResume:          true,
 		PersistedTranscriptMode: "native",
+		StaticModels:            codexStaticModels(),
 		CLIBinary:               "codex",
 		CLIAvailable:            ProbeCLIAvailable("codex"),
 		UnavailableHint:         "Install Codex (npm i -g @openai/codex), log in, and retry",
 	}
 }
 
+// ---------------------------------------------------------------------------
+// static models (B3-A)
+// ---------------------------------------------------------------------------
+
+// codexDefaultModels is the fallback preset list when Codex's own model
+// cache is unavailable. Keep in sync with the codex builtin manifest
+// (pkg/agentplugin/builtin/builtin.go).
+var codexDefaultModels = []ModelPreset{
+	{ID: "gpt-5.5", Name: "GPT-5.5"},
+	{ID: "gpt-5.4", Name: "GPT-5.4"},
+	{ID: "gpt-5.4-mini", Name: "GPT-5.4 Mini"},
+	{ID: "gpt-5.3-codex", Name: "GPT-5.3 Codex"},
+	{ID: "gpt-5.2", Name: "GPT-5.2"},
+}
+
+// codexConfigDir resolves the codex home directory (CODEX_HOME or ~/.codex).
+func codexConfigDir() string {
+	if v := strings.TrimSpace(os.Getenv("CODEX_HOME")); v != "" {
+		return v
+	}
+	home, _ := os.UserHomeDir()
+	return filepath.Join(home, ".codex")
+}
+
+// codexStaticModels lists the model presets offered for pre-session model
+// selection. codex exec has no dynamic registry, but Codex persists its own
+// catalog in <CODEX_HOME>/models_cache.json (visibility=list entries), and
+// the user's default model in the root config.toml `model` key. When neither
+// is present the built-in fallback presets are returned.
+func codexStaticModels() []ModelPreset {
+	return codexStaticModelsFrom(codexConfigDir())
+}
+
+// codexStaticModelsFrom is codexStaticModels against an explicit config dir
+// (split out for offline tests).
+func codexStaticModelsFrom(dir string) []ModelPreset {
+	var cache struct {
+		Models []struct {
+			Slug        string `json:"slug"`
+			DisplayName string `json:"display_name"`
+			Visibility  string `json:"visibility"`
+		} `json:"models"`
+	}
+	var out []ModelPreset
+	if data, err := os.ReadFile(filepath.Join(dir, "models_cache.json")); err == nil {
+		if json.Unmarshal(data, &cache) == nil {
+			for _, m := range cache.Models {
+				// "hide" entries are internal/unlisted; only advertise listable ones.
+				if m.Slug == "" || (m.Visibility != "" && m.Visibility != "list") {
+					continue
+				}
+				name := m.DisplayName
+				if name == "" {
+					name = m.Slug
+				}
+				out = append(out, ModelPreset{ID: m.Slug, Name: name})
+			}
+		}
+	}
+	// The configured model may be a custom-provider model that is not in the
+	// official cache; keep it selectable and first in the list.
+	if configured := codexRootModel(filepath.Join(dir, "config.toml")); configured != "" && !containsModelPreset(out, configured) {
+		out = append([]ModelPreset{{ID: configured, Name: configured}}, out...)
+	}
+	if len(out) == 0 {
+		return codexDefaultModels
+	}
+	return out
+}
+
+// codexRootModel reads the top-level `model = "..."` from config.toml. Only
+// the root table is relevant; `model =` under [profiles.*] or
+// [model_providers.*] must not win, so the scan stops at the first table
+// header. Keys like `model_reasoning_effort` are rejected by requiring `=`
+// right after the key.
+func codexRootModel(path string) string {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return ""
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		trimmed := strings.TrimSpace(line)
+		if strings.HasPrefix(trimmed, "[") {
+			return "" // tables have started; the root model has been passed
+		}
+		if !strings.HasPrefix(trimmed, "model") {
+			continue
+		}
+		rest := strings.TrimSpace(trimmed[len("model"):])
+		if !strings.HasPrefix(rest, "=") {
+			continue
+		}
+		value := strings.TrimSpace(rest[1:])
+		if idx := strings.Index(value, "#"); idx >= 0 {
+			value = strings.TrimSpace(value[:idx])
+		}
+		if len(value) >= 2 && (value[0] == '"' || value[0] == '\'') {
+			quote := value[0]
+			if end := strings.IndexByte(value[1:], quote); end >= 0 {
+				return value[1 : 1+end]
+			}
+		}
+	}
+	return ""
+}
+
+// containsModelPreset reports whether the preset list already carries an id.
+func containsModelPreset(list []ModelPreset, id string) bool {
+	for _, m := range list {
+		if m.ID == id {
+			return true
+		}
+	}
+	return false
+}
+
+// ---------------------------------------------------------------------------
+// image attachments (B3-A)
+// ---------------------------------------------------------------------------
+
+// codexImageExt maps an image mime type onto the temp-file extension codex
+// should see for the attachment ("" for unknown types: codex sniffs them).
+func codexImageExt(mimeType string) string {
+	switch strings.ToLower(strings.TrimSpace(mimeType)) {
+	case "image/png":
+		return ".png"
+	case "image/jpeg", "image/jpg":
+		return ".jpg"
+	case "image/gif":
+		return ".gif"
+	case "image/webp":
+		return ".webp"
+	default:
+		return ""
+	}
+}
+
+// codexMaterializeImages writes the base64 image attachments of one turn to
+// temp files (mode 0600) so they can be passed as repeatable
+// `--image <file>` argv values: codex exec takes image paths, not inline
+// base64. The returned cleanup removes every written file and is a no-op for
+// the zero-image path.
+func codexMaterializeImages(images []ImageContent) ([]string, func(), error) {
+	if len(images) == 0 {
+		return nil, func() {}, nil
+	}
+	var files []string
+	cleanup := func() {
+		for _, f := range files {
+			_ = os.Remove(f)
+		}
+	}
+	for _, img := range images {
+		data, err := base64.StdEncoding.DecodeString(strings.TrimSpace(img.Data))
+		if err != nil {
+			cleanup()
+			return nil, nil, fmt.Errorf("decode image attachment: %w", err)
+		}
+		f, err := os.CreateTemp("", "snorkeling-codex-img-*"+codexImageExt(img.MimeType))
+		if err != nil {
+			cleanup()
+			return nil, nil, fmt.Errorf("create image temp file: %w", err)
+		}
+		_ = f.Chmod(0o600)
+		if _, err := f.Write(data); err != nil {
+			_ = f.Close()
+			_ = os.Remove(f.Name())
+			cleanup()
+			return nil, nil, fmt.Errorf("write image temp file: %w", err)
+		}
+		if err := f.Close(); err != nil {
+			_ = os.Remove(f.Name())
+			cleanup()
+			return nil, nil, fmt.Errorf("close image temp file: %w", err)
+		}
+		files = append(files, f.Name())
+	}
+	return files, cleanup, nil
+}
+
 // codexBuildArgv builds the per-turn argv. resumeThreadId is the thread being
-// continued ("" for the first turn).
-func codexBuildArgv(opts StartOptions, resumeThreadId string, prompt string) []string {
+// continued ("" for the first turn); imageFiles are the temp files the base64
+// attachments were materialized into (repeatable `--image <file>`, accepted
+// both on the first turn and on `exec resume`).
+func codexBuildArgv(opts StartOptions, resumeThreadId string, prompt string, imageFiles []string) []string {
 	argv := []string{"exec"}
 	if resumeThreadId != "" {
 		argv = append(argv, "resume", resumeThreadId)
@@ -72,6 +260,9 @@ func codexBuildArgv(opts StartOptions, resumeThreadId string, prompt string) []s
 	argv = append(argv, "--json", "--skip-git-repo-check")
 	if opts.Model != "" {
 		argv = append(argv, "--model", opts.Model)
+	}
+	for _, file := range imageFiles {
+		argv = append(argv, "--image", file)
 	}
 	return append(argv, prompt)
 }
@@ -111,9 +302,19 @@ type codexTurnProc struct {
 // on Windows) so abort terminates the whole spawned tree, not just the
 // `codex` process itself (codex spawns node/powershell/cargo children that
 // would otherwise survive a bare Process.Kill).
-func codexSpawnTurn(s *Session, opts StartOptions, currentThread func() string) func(prompt string) (*codexTurnProc, error) {
-	return func(prompt string) (*codexTurnProc, error) {
-		argv := codexBuildArgv(opts, currentThread(), prompt)
+func codexSpawnTurn(s *Session, opts StartOptions, currentThread func() string) func(prompt string, images []ImageContent) (*codexTurnProc, error) {
+	return func(prompt string, images []ImageContent) (*codexTurnProc, error) {
+		imageFiles, cleanupImages, err := codexMaterializeImages(images)
+		if err != nil {
+			return nil, err
+		}
+		ok := false
+		defer func() {
+			if !ok {
+				cleanupImages()
+			}
+		}()
+		argv := codexBuildArgv(opts, currentThread(), prompt, imageFiles)
 		cmd := exec.Command("codex", argv...)
 		if opts.ProjectPath != "" {
 			cmd.Dir = opts.ProjectPath
@@ -144,15 +345,26 @@ func codexSpawnTurn(s *Session, opts StartOptions, currentThread func() string) 
 				}
 			}
 		}()
+		ok = true
 		return &codexTurnProc{
-			out: stdout,
+			out:  stdout,
 			kill: func() { _ = KillProcessTree(cmd.Process.Pid) },
 			done: func() {
 				_, _ = cmd.Process.Wait()
 				untrackTree()
+				// The attachment temp files live exactly as long as the turn
+				// process that reads them.
+				cleanupImages()
 			},
 		}, nil
 	}
+}
+
+// codexQueuedTurn is one follow-up message waiting for the current turn to
+// finish (message plus any attachments, so follow_up keeps its images).
+type codexQueuedTurn struct {
+	message string
+	images  []ImageContent
 }
 
 // codexBridge bridges a Session to per-turn codex exec processes.
@@ -160,7 +372,7 @@ type codexBridge struct {
 	s     *Session
 	emitW io.WriteCloser
 	opts  StartOptions
-	spawn func(prompt string) (*codexTurnProc, error)
+	spawn func(prompt string, images []ImageContent) (*codexTurnProc, error)
 
 	mu        sync.Mutex
 	threadID  string
@@ -173,7 +385,7 @@ type codexBridge struct {
 	itemOut  map[string]int
 	// followUps holds messages queued while a turn ran (followUp semantics);
 	// each fires as its own turn when the current one ends.
-	followUps []string
+	followUps []codexQueuedTurn
 }
 
 func (b *codexBridge) getThreadID() string {
@@ -227,13 +439,16 @@ func (b *codexBridge) pumpCommands(r io.Reader) {
 		id, _ := frame["id"].(string)
 		switch typ {
 		case "prompt":
-			b.startTurn(id, str(frame["message"]), "")
+			b.startTurn(id, str(frame["message"]), decodeImages(frame["images"]), "")
 		case "follow_up":
 			// codex exec takes the prompt as an argv value, so a message can
 			// never be injected into a running process: follow_up queues it
-			// for the next turn instead.
+			// for the next turn instead (attachments ride along).
 			b.mu.Lock()
-			b.followUps = append(b.followUps, str(frame["message"]))
+			b.followUps = append(b.followUps, codexQueuedTurn{
+				message: str(frame["message"]),
+				images:  decodeImages(frame["images"]),
+			})
 			b.mu.Unlock()
 			b.respond(id, true, nil)
 		case "steer":
@@ -269,7 +484,7 @@ func (b *codexBridge) pumpCommands(r io.Reader) {
 // startTurn spawns one codex exec process and streams its events. source
 // labels why the turn started ("" for a normal prompt, "followUp" for a
 // queued message).
-func (b *codexBridge) startTurn(id string, message string, source string) {
+func (b *codexBridge) startTurn(id string, message string, images []ImageContent, source string) {
 	b.mu.Lock()
 	prev := b.cur
 	prevActive := b.curActive
@@ -278,7 +493,7 @@ func (b *codexBridge) startTurn(id string, message string, source string) {
 		b.respond(id, false, map[string]any{"error": "agent is busy: a codex turn is still running"})
 		return
 	}
-	proc, err := b.spawn(message)
+	proc, err := b.spawn(message, images)
 	if err != nil {
 		b.respond(id, false, map[string]any{"error": err.Error()})
 		return
@@ -330,8 +545,8 @@ func (b *codexBridge) pumpTurn(proc *codexTurnProc) {
 		b.emit(map[string]any{"type": "turn_failed", "error": codexFailureError(b, "codex exited before the turn completed")})
 	}
 	// Fire queued follow-up messages as their own turns.
-	for _, msg := range queued {
-		b.startTurn("followup", msg, "followUp")
+	for _, queue := range queued {
+		b.startTurn("followup", queue.message, queue.images, "followUp")
 	}
 }
 

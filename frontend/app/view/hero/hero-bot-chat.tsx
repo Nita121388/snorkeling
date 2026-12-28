@@ -78,6 +78,14 @@ function continuedBadgeText(continued: string | undefined): string {
     }
 }
 
+// Module-level draft store keyed by heroId so closing/reopening the hover popup
+// never loses an unsent message (INBOX L79).
+const heroDraftStore = new Map<string, string>();
+
+export function __clearHeroDraftStoreForTests(): void {
+    heroDraftStore.clear();
+}
+
 export function HeroBotChatPanel({
     heroId,
     heroName,
@@ -98,7 +106,26 @@ export function HeroBotChatPanel({
     const isCompact = variant === "compact";
     const activeClient = client ?? (TabRpcClient != null ? DefaultHeroBotClient : null);
     const [chatState, setChatState] = React.useState<HeroChatState | null>(null);
-    const [draft, setDraft] = React.useState("");
+    const [draft, setDraftState] = React.useState(() => (heroId ? (heroDraftStore.get(heroId) ?? "") : ""));
+    const setDraft = React.useCallback(
+        (next: React.SetStateAction<string>) => {
+            setDraftState((prev) => {
+                const value = typeof next === "function" ? next(prev) : next;
+                if (heroId !== "") {
+                    if (value === "") {
+                        heroDraftStore.delete(heroId);
+                    } else {
+                        heroDraftStore.set(heroId, value);
+                    }
+                }
+                return value;
+            });
+        },
+        [heroId]
+    );
+    React.useEffect(() => {
+        setDraftState(heroId ? (heroDraftStore.get(heroId) ?? "") : "");
+    }, [heroId]);
     const [focused, setFocused] = React.useState(false);
     const [sending, setSending] = React.useState(false);
     const [errMsg, setErrMsg] = React.useState("");

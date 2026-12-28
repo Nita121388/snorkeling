@@ -23,20 +23,12 @@ const LightShikiTheme = "github-light";
 type ShikiModule = typeof import("shiki/bundle/web");
 
 let shikiPromise: Promise<ShikiModule> | null = null;
-let shikiLoaded = false;
 
 function loadShiki(): Promise<ShikiModule> {
     if (!shikiPromise) {
-        shikiPromise = import("shiki/bundle/web").then((mod) => {
-            shikiLoaded = true;
-            return mod;
-        });
+        shikiPromise = import("shiki/bundle/web");
     }
     return shikiPromise;
-}
-
-function isShikiLoaded(): boolean {
-    return shikiLoaded;
 }
 
 // codeToHtml 结果的**有界 LRU**：流式输出会把同一段代码反复重渲染（throttle 之后
@@ -85,11 +77,11 @@ function CodeHighlight({
     shikiTheme: string;
 }) {
     const [html, setHtml] = useState<string>("");
+    // Render readable monospace immediately (never text-transparent) while
+    // Shiki loads or computes the next highlight; keep previous html visible
+    // during incremental streaming updates so code blocks never flash blank.
     const [hasError, setHasError] = useState(false);
     const [unsupported, setUnsupported] = useState(false);
-    // shiki 模块未加载时（首个代码块要现拉 chunk），先用可见纯文本占位；
-    // 已加载后的重高亮仍沿用原有透明占位，避免纯文本→高亮闪烁。
-    const [plainFallback] = useState(() => !isShikiLoaded());
     const codeRef = useRef<HTMLElement>(null);
     const seqRef = useRef(0);
 
@@ -172,10 +164,7 @@ function CodeHighlight({
 
     if (!html && text) {
         return (
-            <code
-                ref={codeRef}
-                className={cn("font-mono text-[12px]", plainFallback ? "" : "text-transparent", className)}
-            >
+            <code ref={codeRef} className={cn("font-mono text-[12px]", className)}>
                 {text}
             </code>
         );

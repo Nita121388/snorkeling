@@ -133,9 +133,10 @@ export const HeroLaunchFloatingWindow = memo(function HeroLaunchFloatingWindow({
     const [injectWorkdir, setInjectWorkdir] = useState(false);
     const [mainWorkdir, setMainWorkdir] = useState<string | null>(null);
     // Plan A companion state: direct Bot chat + approvals + notices beside picker.
+    // User decision A (INBOX L79): popup starts unpinned; only manual pin lights
+    // the green thumbtack and keeps it open on pointer leave.
     const [companionOpen, setCompanionOpen] = useState(true);
     const [manualPinned, setManualPinned] = useState(false);
-    const [autoPinned, setAutoPinned] = useState(false);
     const [hubRecords, setHubRecords] = useState<HubRecord[]>([]);
     const [liveSessions, setLiveSessions] = useState<SessionLiveRecord[]>([]);
     const [agentRuns, setAgentRuns] = useState<AgentRunSnapshot[]>([]);
@@ -152,7 +153,7 @@ export const HeroLaunchFloatingWindow = memo(function HeroLaunchFloatingWindow({
     const getMainWorkdirRef = useRef(getMainWorkdir);
     getMainWorkdirRef.current = getMainWorkdir;
 
-    const isPinned = manualPinned || autoPinned;
+    const isPinned = manualPinned;
 
     const refreshHubRecords = useCallback(async () => {
         try {
@@ -230,7 +231,6 @@ export const HeroLaunchFloatingWindow = memo(function HeroLaunchFloatingWindow({
         setInjectWorkdir(false);
         setCompanionOpen(true);
         setManualPinned(false);
-        setAutoPinned(false);
         setMainWorkdir(getMainWorkdirRef.current?.() ?? null);
         setUsageCounts(loadHeroUsageCounts());
         setSortByUsage(loadHeroSortByUsage());
@@ -367,16 +367,11 @@ export const HeroLaunchFloatingWindow = memo(function HeroLaunchFloatingWindow({
                             liveSessions={liveSessions}
                             agentRuns={agentRuns}
                             pinned={manualPinned}
-                            autoPinned={autoPinned}
+                            autoPinned={false}
                             onTogglePin={() => {
-                                if (manualPinned || autoPinned) {
-                                    setManualPinned(false);
-                                    setAutoPinned(false);
-                                } else {
-                                    setManualPinned(true);
-                                }
+                                setManualPinned((prev) => !prev);
                             }}
-                            onAutoPinBusyChange={setAutoPinned}
+                            onAutoPinBusyChange={() => {}}
                             onRecordsChanged={() => fireAndForget(refreshHubRecords)}
                             onOpenDetail={(heroId) => modalsModel.pushModal("HeroRosterModal", { initialHeroId: heroId })}
                             onFallbackLaunchTui={launch}
@@ -388,7 +383,6 @@ export const HeroLaunchFloatingWindow = memo(function HeroLaunchFloatingWindow({
                             onClosePanel={() => {
                                 setCompanionOpen(false);
                                 setManualPinned(false);
-                                setAutoPinned(false);
                             }}
                             onCloseAll={onClose}
                             client={companionClient}

@@ -118,6 +118,16 @@ export function getAgentIcon(provider: string, opts?: AgentIconOpts): AgentIconS
     const normalizedProvider = normalizeAgentProvider(provider);
     const meta = opts?.meta as Record<string, unknown> | null | undefined;
 
+    // Hero identity protection (INBOX L90-①): a Hero block stamps its canonical
+    // emoji in `meta["agent:emoji"]` alongside `meta["hero:id"]`. Do not let an
+    // AI-written session card emoji (`sessionEmojis[sessionId]`) clobber the
+    // Hero's identity avatar.
+    const metaEmoji = normalizeAgentEmoji(meta?.[AgentEmojiMetaKey]);
+    const isHeroBlock = typeof meta?.["hero:id"] === "string" && meta["hero:id"].trim() !== "";
+    if (isHeroBlock && metaEmoji != null) {
+        return { kind: "emoji", emoji: metaEmoji };
+    }
+
     // Prefer the caller's session id, but fall back to the persisted block meta
     // when it is missing OR empty: `opts.sessionId ?? meta[...]` silently dropped
     // the meta fallback for `""` (non-nullish), so a hook-less block lost its emoji.
@@ -133,7 +143,6 @@ export function getAgentIcon(provider: string, opts?: AgentIconOpts): AgentIconS
     }
 
     // Legacy: older workspaces may have written the block-level `agent:emoji` meta.
-    const metaEmoji = normalizeAgentEmoji(meta?.[AgentEmojiMetaKey]);
     if (metaEmoji != null) {
         return { kind: "emoji", emoji: metaEmoji };
     }

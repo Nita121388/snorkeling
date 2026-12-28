@@ -1756,15 +1756,26 @@ func (m *Manager) applySessionMeta(ctx context.Context, summary *SessionSummary)
 	sqliteIdx, sqliteErr := m.openSQLiteIndex()
 	if sqliteErr == nil && sqliteIdx != nil {
 		defer sqliteIdx.Close()
-		if err := sqliteIdx.ApplyMeta(ctx, summary); err != nil {
-			debugf("Manager.applySessionMeta sqlite apply error key=%q err=%v", summary.Key, err)
-		}
+		m.applySessionMetaWithIndex(ctx, sqliteIdx, summary)
 		return
 	}
 	meta, _ := m.openMeta()
 	if meta != nil {
 		defer meta.Close()
 		meta.Apply(summary)
+	}
+}
+
+// applySessionMetaWithIndex applies the meta layer (marked/note/title/tags/
+// props) to summary through an already-open index handle, so a batch resolving
+// N live-registry summaries does not open+close the SQLite index N times
+// (INBOX L88: 40+ opens per `session live` call). The caller owns the handle.
+func (m *Manager) applySessionMetaWithIndex(ctx context.Context, sqliteIdx *SQLiteIndex, summary *SessionSummary) {
+	if sqliteIdx == nil {
+		return
+	}
+	if err := sqliteIdx.ApplyMeta(ctx, summary); err != nil {
+		debugf("Manager.applySessionMeta sqlite apply error key=%q err=%v", summary.Key, err)
 	}
 }
 

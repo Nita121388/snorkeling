@@ -133,6 +133,19 @@
         "output": "输出：",
         "working": "运行中"
     },
+    "askUser": {
+        "defaultTitle": "Agent 权限请求",
+        "allow": "允许",
+        "deny": "拒绝",
+        "submitting": "提交中…",
+        "approved": "已允许",
+        "denied": "已拒绝",
+        "selected": "已选择：{{option}}",
+        "respondFailed": "响应失败：{{error}}",
+        "rpcUnavailable": "RPC 客户端不可用",
+        "notFound": "审批牌桌上找不到该权限请求（会话可能已关闭）",
+        "ambiguous": "该请求 ID 命中多条记录，请到审批牌桌处理"
+    },
     "assist": {
         "noResult": "AI 生成没有返回任何结果：事件未送达（检查 wps 订阅）",
         "failedState": "批注生成{{state}}",
@@ -446,7 +459,9 @@
         "unknown": "未知",
         "searchBranches": "搜索分支",
         "remoteBranches": "远程分支",
-        "noBranches": "没有匹配的分支"
+        "noBranches": "没有匹配的分支",
+        "costTitle": "会话费用：{{cost}}",
+        "cacheTitle": "缓存读 {{read}} · 缓存写 {{write}} tokens"
     },
     "message": {
         "exit": "退出码 {{code}}",
@@ -457,7 +472,9 @@
         "annotations_one": "{{count}} 条批注",
         "annotations_other": "{{count}} 条批注",
         "addAnnotation": "添加批注",
-        "annotations": "批注"
+        "annotations": "批注",
+        "editResubmit": "编辑并重发",
+        "regenerate": "重新生成"
     },
     "composer": {
         "commandsHint": "命令 · Tab/Enter 补全 · Esc 关闭",
@@ -482,19 +499,32 @@
         "placeholderIdle": "给 Agent 发消息…",
         "attachImage": "附加图片",
         "attachImages": "附加图片",
+        "attachFiles": "添加附件",
+        "attachFilesAria": "添加附件",
+        "dropFiles": "松开鼠标添加附件",
+        "remotePathWarning": "远程会话无法读取本机文件路径——小文本文件将内联发送",
+        "mentionHint": "文件与目录 · ↑↓ 选择 · Enter 插入 · Esc 关闭",
+        "mentionNoProject": "未选择项目目录，@ 文件搜索不可用",
+        "mentionSearching": "正在搜索文件…",
+        "mentionNoMatch": "没有匹配的文件",
         "selectAgent": "选择 Agent",
         "switchModel": "切换模型",
         "selectModel": "选择模型",
         "thinkingLevel": "思考深度",
         "thinking": "思考",
-        "stop": "停止",
+        "stop": "停止（Esc）",
+        "steer": "立即插话",
+        "steerHint": "立即插话（Ctrl+Enter）",
         "send": "发送（Enter）",
         "sendMessage": "发送消息",
         "modelPreset": "模型已预选",
         "imageUnsupported": "当前 Agent 暂不支持图片输入",
         "cliUnavailable": "Agent CLI 不可用",
         "placeholderCliMissing": "Agent CLI 未安装或未登录",
-        "modelLockedHint": "该 Agent 仅支持会话开始前指定模型"
+        "modelLockedHint": "该 Agent 仅支持会话开始前指定模型",
+        "compactHint": "上下文已用 {{percent}}%，压缩以释放空间",
+        "compactNow": "压缩",
+        "compactRequested": "已请求压缩上下文"
     },
     "filter": {
         "openStates": {

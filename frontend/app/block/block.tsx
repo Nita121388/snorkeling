@@ -251,25 +251,32 @@ const InlineTabLabel = memo(
         const agentStatus = useInlineTabAgentStatus(blockId);
         const agentIcon = useMemo(() => {
             const meta = blockData?.meta;
-            if (!isAgentTerminalMeta(meta)) return null;
+            if (!isAgentTerminalMeta(meta) && agentStatus == null) return null;
             // Mirror block header (term-model viewIcon): provider AND session id come
             // from either the persisted `agent:provider` / `agent:sessionid` meta OR
             // from the resolved command/agent-status provider. Blocks that haven't
-            // persisted those keys yet (just bound / autoresume) still get their brand
-            // logo (or session emoji) in the header, so the inline tab must resolve the
-            // same way — otherwise it falls back to the generic terminal icon.
+            // persisted those keys yet (just created / bound / autoresume) still get
+            // their brand logo (or a generic robot fallback) instead of falling back
+            // to the plain terminal icon (INBOX L85).
             const explicitProvider = normalizeAgentProvider(meta?.["agent:provider"]);
             const resolvedProvider =
                 explicitProvider === "agent"
                     ? normalizeAgentProvider(bindingResolution.provider || agentStatus?.provider)
                     : explicitProvider;
-            if (resolvedProvider === "agent") return null;
             const sessionId = (
                 typeof meta?.["agent:sessionid"] === "string" && meta["agent:sessionid"] !== ""
                     ? meta["agent:sessionid"]
                     : bindingResolution.sessionId || agentStatus?.sessionId || null
             ) as string | null;
-            return getAgentIcon(resolvedProvider, { meta, personas, sessionEmojis, sessionId });
+            const resolved = getAgentIcon(resolvedProvider, { meta, personas, sessionEmojis, sessionId });
+            if (resolved != null) {
+                return resolved;
+            }
+            return {
+                kind: "logo" as const,
+                icon: <i className="fa-sharp fa-solid fa-robot" />,
+                iconColor: undefined as string | undefined,
+            };
         }, [blockData?.meta, personas, sessionEmojis, bindingResolution, agentStatus]);
 
         const resolvedTabSessionId =

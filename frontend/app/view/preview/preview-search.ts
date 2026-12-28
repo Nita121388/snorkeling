@@ -9,6 +9,14 @@ export type GroupedContentSearchMatch = {
     matches: FileSearchMatch[];
 };
 
+// 内容搜索结果的文件夹级分组：file 组保持首现顺序，文件夹按自然序排列（搜索根 "" 排最前）
+export type FolderGroupedContentSearchMatch = {
+    folderRelPath: string;
+    fileCount: number;
+    matchCount: number;
+    files: GroupedContentSearchMatch[];
+};
+
 export const FileNameSearchSkipDirNames = new Set([
     ".cache",
     ".git",
@@ -39,6 +47,50 @@ export function groupContentSearchMatches(matches: FileSearchMatch[]): GroupedCo
         });
     }
     return Array.from(groups.values());
+}
+
+function contentMatchFolderRelPath(match: FileSearchMatch): string {
+    const relPath = match.relpath ?? match.path;
+    const separatorIndex = Math.max(relPath.lastIndexOf("/"), relPath.lastIndexOf("\\"));
+    if (separatorIndex < 0) {
+        return "";
+    }
+    return relPath.slice(0, separatorIndex);
+}
+
+export function groupContentSearchMatchesByFolder(matches: FileSearchMatch[]): FolderGroupedContentSearchMatch[] {
+    const buckets = new Map<string, FileSearchMatch[]>();
+    for (const match of matches) {
+        const folder = contentMatchFolderRelPath(match);
+        const bucket = buckets.get(folder);
+        if (bucket) {
+            bucket.push(match);
+        } else {
+            buckets.set(folder, [match]);
+        }
+    }
+    const groups = Array.from(buckets.entries()).map(([folderRelPath, bucketMatches]) => ({
+        folderRelPath,
+        fileCount: new Set(bucketMatches.map((match) => match.path)).size,
+        matchCount: bucketMatches.length,
+        files: groupContentSearchMatches(bucketMatches),
+    }));
+    return groups.sort((left, right) => {
+        if (left.folderRelPath === "") {
+            return -1;
+        }
+        if (right.folderRelPath === "") {
+            return 1;
+        }
+        return naturalStringCompare(left.folderRelPath, right.folderRelPath);
+    });
+}
+
+export function folderGroupDisplayName(folderRelPath: string): string {
+    if (folderRelPath === "") {
+        return ".";
+    }
+    return folderRelPath.split("/").filter(Boolean).pop() ?? folderRelPath;
 }
 
 export function sortFileNameMatches(matches: FileNameSearchMatch[]): FileNameSearchMatch[] {

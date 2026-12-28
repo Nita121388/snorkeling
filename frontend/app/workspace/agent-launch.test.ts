@@ -1066,6 +1066,19 @@ describe("buildGuiChatBlockMeta (Pi GUI directory follows selection)", () => {
         const meta = buildGuiChatBlockMeta(target({ cwd: "   " }), { "cmd:cwd": "/workspace" });
         expect(meta["cmd:cwd"]).toBe("/workspace");
     });
+
+    it("writes normalized agent:provider when a chat provider is supplied", () => {
+        const meta = buildGuiChatBlockMeta(target({ cwd: "/repo-a" }), {}, "  Codex ");
+        expect((meta as Record<string, unknown>)["agent:provider"]).toBe("codex");
+
+        const agyMeta = buildGuiChatBlockMeta(target({ cwd: "/repo-a" }), {}, "antigravity");
+        expect((agyMeta as Record<string, unknown>)["agent:provider"]).toBe("antigravity");
+    });
+
+    it("omits agent:provider when provider is empty or whitespace", () => {
+        const meta = buildGuiChatBlockMeta(target({ cwd: "/repo-a" }), {}, "   ");
+        expect((meta as Record<string, unknown>)["agent:provider"]).toBeUndefined();
+    });
 });
 
 describe("agent profile disable toggle", () => {

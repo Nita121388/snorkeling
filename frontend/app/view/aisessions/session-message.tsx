@@ -18,6 +18,7 @@ import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "rea
 import { useTranslation } from "react-i18next";
 import { messageAnchorKey } from "./annotation-model";
 import { CopyIconButton } from "./controls";
+import { ImageLightbox, MessageImageGrid, type MessageImage } from "./image-lightbox";
 import { useDomTextHighlight } from "./use-dom-highlight";
 import { formatDateTimeToSecond } from "./utils";
 
@@ -235,7 +236,7 @@ export function ThinkingDisclosure({ text, streaming = false }: { text: string; 
         <div className="my-1 min-w-0 text-xs">
             <button
                 type="button"
-                className="group flex w-full items-center gap-2 rounded-lg px-2 py-1 text-left transition-colors hover:bg-hover"
+                className="ly-scroll group flex w-full items-center gap-2 rounded-lg px-2 py-1 text-left transition-colors hover:bg-hover"
                 onClick={() => setUserToggled(!open)}
             >
                 <i
@@ -270,7 +271,7 @@ export function ThinkingDisclosure({ text, streaming = false }: { text: string; 
             </button>
             <AnimatedExpand open={open}>
                 <div className="max-h-[360px] overflow-auto whitespace-pre-wrap break-words rounded bg-panel p-2 text-[11px] leading-4 text-secondary font-sans">
-                    <WaveStreamdown text={trimmed} parseIncompleteMarkdown />
+                    <WaveStreamdown text={trimmed} parseIncompleteMarkdown={streaming} />
                     {streaming ? <span className="ly-cursor" /> : null}
                 </div>
             </AnimatedExpand>
@@ -346,6 +347,10 @@ export const MessageCard = memo(
         children,
         annotationCount = 0,
         onOpenAnnotations,
+        suppressEnterAnimation = false,
+        onEditResubmit,
+        onRegenerate,
+        images,
     }: {
         message: Message;
         registerRef: (node: HTMLDivElement | null) => void;
@@ -377,14 +382,36 @@ export const MessageCard = memo(
          * 注意：这个 prop 会参与 memo 比较器（按引用），**必须**由父组件传入稳定函数，
          * 内部内联闭包会让整行 memo 失效。 */
         onOpenAnnotations?: (seq: number, anchorKey: string) => void;
+        /** Skip ly-enter fade-in (used when handing off from a live turn). */
+        suppressEnterAnimation?: boolean;
+        /**
+         * B5-B「编辑并重发」：仅 user 消息渲染入口；未传时不渲染按钮
+         * （无聊天宿主如历史详情 modal 不出假按钮）。参与 memo 比较，父级必须传稳定函数。
+         */
+        onEditResubmit?: (text: string) => void;
+        /**
+         * B5-B「重新生成」：仅 assistant 消息渲染入口；未传时不渲染按钮。
+         * 参与按引用的 memo 比较，父级必须传稳定函数。
+         */
+        onRegenerate?: (seq: number) => void;
+        /**
+         * 附图缩略图（data: URL），在用户气泡内以 MessageImageGrid 回显，点击灯箱预览。
+         * 不传时零行为 / 零 DOM 变化（不影响 memo 契约，按引用参与比较）。
+         */
+        images?: MessageImage[];
     }) {
         const { t } = useTranslation("aisessions");
         const isUser = message.role === "user";
+        // 附图灯箱预览状态（未传 images 时恒为 null，零 DOM）
+        const [lightboxImage, setLightboxImage] = useState<MessageImage | null>(null);
         // 内联箭头只在本行内部创建，不影响父级传入 prop 的引用稳定性。
         // 缓存消息没有 ItemKey 时用合成锚点（seq:<n>），否则按钮整块消失，
         // 用户就没法手动加批注了。
         const handleOpenAnnotations =
             onOpenAnnotations != null ? () => onOpenAnnotations(message.seq, messageAnchorKey(message)) : undefined;
+        // B5-B：同上模式 —— 内部建闭包带上消息数据，父级传入的 prop 保持引用稳定。
+        const handleEditResubmit = onEditResubmit != null ? () => onEditResubmit(shownText) : undefined;
+        const handleRegenerate = onRegenerate != null ? () => onRegenerate(message.seq) : undefined;
         const normalizedSearchQuery = searchQuery?.trim().toLowerCase() ?? "";
         const searchMatched =
             normalizedSearchQuery !== "" && message.text.toLowerCase().includes(normalizedSearchQuery);
@@ -406,7 +433,8 @@ export const MessageCard = memo(
                 id={`aisession-message-${message.seq}`}
                 {...contextAttrs}
                 className={cn(
-                    "group relative scroll-mt-3 ly-enter",
+                    "group relative scroll-mt-3",
+                    !suppressEnterAnimation && "ly-enter",
                     isUser ? "flex flex-col items-end" : "",
                     spacingClass ?? (groupStart ? "mt-4" : "mt-1")
                 )}
@@ -422,20 +450,30 @@ export const MessageCard = memo(
                     )}
                 >
                     {isUser ? (
-                        <div className="whitespace-pre-wrap break-words text-[12px] leading-relaxed text-primary">
-                            {searchMatched && !searchActive ? (
-                                <span className="mr-1.5 inline-flex items-center gap-1 rounded border border-actionsoftborder bg-actionsoft px-1.5 py-0.5 align-middle text-[10px] text-actionsofttext">
-                                    <i className="fa-sharp fa-solid fa-magnifying-glass" />
-                                    {t("aisessions:message.searchMatch")}
-                                </span>
+                        <>
+                            <div className="whitespace-pre-wrap break-words text-[12px] leading-relaxed text-primary">
+                                {searchMatched && !searchActive ? (
+                                    <span className="mr-1.5 inline-flex items-center gap-1 rounded border border-actionsoftborder bg-actionsoft px-1.5 py-0.5 align-middle text-[10px] text-actionsofttext">
+                                        <i className="fa-sharp fa-solid fa-magnifying-glass" />
+                                        {t("aisessions:message.searchMatch")}
+                                    </span>
+                                ) : null}
+                                <HighlightedMessageText
+                                    text={shownText}
+                                    searchQuery={searchQuery}
+                                    active={searchActive}
+                                />
+                            </div>
+                            {images != null && images.length > 0 ? (
+                                <MessageImageGrid images={images} onPreview={setLightboxImage} className="mt-1.5" />
                             ) : null}
-                            <HighlightedMessageText text={shownText} searchQuery={searchQuery} active={searchActive} />
-                        </div>
+                            <ImageLightbox image={lightboxImage} onClose={() => setLightboxImage(null)} />
+                        </>
                     ) : (
                         <div ref={mdContentRef} className="min-w-0 text-[12px]">
                             {/* 思考过程：从会话历史还原，以 Paseo 风格徽章行折叠展示（点击展开全文） */}
                             {message.thinking ? <ThinkingDisclosure text={message.thinking} /> : null}
-                            <WaveStreamdown text={shownText} parseIncompleteMarkdown />
+                            <WaveStreamdown text={shownText} parseIncompleteMarkdown={false} />
                         </div>
                     )}
                 </div>
@@ -455,6 +493,20 @@ export const MessageCard = memo(
                                 className="opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
                                 size="xs"
                             />
+                        ) : null}
+                        {handleEditResubmit ? (
+                            <button
+                                type="button"
+                                className="flex items-center rounded px-1 text-[10px] text-secondary opacity-0 transition-opacity hover:bg-hover hover:text-accent group-hover:opacity-100 group-focus-within:opacity-100"
+                                title={t("aisessions:message.editResubmit")}
+                                aria-label={t("aisessions:message.editResubmit")}
+                                onClick={(event) => {
+                                    event.stopPropagation();
+                                    handleEditResubmit();
+                                }}
+                            >
+                                <i className="fa-sharp fa-solid fa-pen-to-square" />
+                            </button>
                         ) : null}
                         {handleOpenAnnotations ? (
                             <button
@@ -503,6 +555,20 @@ export const MessageCard = memo(
                                 size="xs"
                             />
                         ) : null}
+                        {handleRegenerate ? (
+                            <button
+                                type="button"
+                                className="flex items-center rounded px-1 text-[10px] text-secondary opacity-0 transition-opacity hover:bg-hover hover:text-accent group-hover:opacity-100 group-focus-within:opacity-100"
+                                title={t("aisessions:message.regenerate")}
+                                aria-label={t("aisessions:message.regenerate")}
+                                onClick={(event) => {
+                                    event.stopPropagation();
+                                    handleRegenerate();
+                                }}
+                            >
+                                <i className="fa-sharp fa-solid fa-rotate-right" />
+                            </button>
+                        ) : null}
                         {handleOpenAnnotations ? (
                             <button
                                 type="button"
@@ -537,6 +603,9 @@ export const MessageCard = memo(
         previous.contextText === next.contextText &&
         previous.children === next.children &&
         previous.annotationCount === next.annotationCount &&
-        previous.onOpenAnnotations === next.onOpenAnnotations
+        previous.onOpenAnnotations === next.onOpenAnnotations &&
+        previous.onEditResubmit === next.onEditResubmit &&
+        previous.onRegenerate === next.onRegenerate &&
+        previous.images === next.images
 );
 MessageCard.displayName = "MessageCard";

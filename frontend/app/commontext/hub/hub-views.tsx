@@ -104,12 +104,80 @@ export type HubWorkspaceProps = {
     view: Exclude<HubViewId, "text">;
     client?: HubClient;
     onPendingCountChange?: (count: number) => void;
+    /** Notifies parent (e.g. compose modal header) when declarative hub:views reload. */
+    onLayoutViewsChange?: (views: HubLayoutViewSpec[]) => void;
 };
+
+/**
+ * Matches a HubRecord against a declarative settings["hub:views"] spec
+ * (project + filter key/value pairs). Closed set of well-known keys so
+ * arbitrary unknown metadata keys fail open rather than hiding all data.
+ */
+export function recordMatchesLayoutSpec(
+    r: HubRecord,
+    spec: HubLayoutViewSpec,
+    opts?: { ignoreSubsystem?: boolean }
+): boolean {
+    if (spec.project != null && spec.project.trim() !== "") {
+        if ((r.project || r.sourceId).toLowerCase() !== spec.project.trim().toLowerCase()) {
+            return false;
+        }
+    }
+    const filter = spec.filter;
+    if (filter == null) {
+        return true;
+    }
+    for (const [key, rawVal] of Object.entries(filter)) {
+        const val = (rawVal ?? "").trim().toLowerCase();
+        if (val === "") {
+            continue;
+        }
+        switch (key) {
+            case "project":
+                if ((r.project || r.sourceId).toLowerCase() !== val) return false;
+                break;
+            case "sourceId":
+            case "source":
+                if ((r.sourceId ?? "").toLowerCase() !== val) return false;
+                break;
+            case "type":
+                if ((r.type ?? "").toLowerCase() !== val) return false;
+                break;
+            case "status":
+                if ((r.status ?? "").toLowerCase() !== val) return false;
+                break;
+            case "risk":
+                if ((r.risk ?? "").toLowerCase() !== val) return false;
+                break;
+            case "heroId":
+            case "hero":
+                if ((r.heroId ?? "").toLowerCase() !== val) return false;
+                break;
+            case "tag":
+            case "tags": {
+                const want = val.replace(/^#/, "");
+                const tags = (r.tags ?? []).map((t) => t.toLowerCase().replace(/^#/, ""));
+                if (!tags.includes(want)) return false;
+                break;
+            }
+            case "subsystem":
+                if (opts?.ignoreSubsystem) {
+                    break;
+                }
+                if ((r.engineering?.subsystem ?? "").toLowerCase() !== val) return false;
+                break;
+            default:
+                break;
+        }
+    }
+    return true;
+}
 
 export function HubWorkspace({
     view,
     client = DefaultHubClient,
     onPendingCountChange,
+    onLayoutViewsChange,
 }: HubWorkspaceProps): React.JSX.Element {
     useTranslation("commontext");
     const [sources, setSources] = React.useState<HubSourceSpec[]>([]);
@@ -147,13 +215,14 @@ export function HubWorkspace({
             setRecords(recs ?? []);
             setHeroes(heroEntries ?? []);
             setViewSpecs(specs ?? []);
+            onLayoutViewsChange?.(specs ?? []);
             onPendingCountChange?.((recs ?? []).filter(isPendingApprovalRecord).length);
         } catch (e) {
             setStatusBanner({ text: e instanceof Error ? e.message : String(e), kind: "err" });
         } finally {
             setLoading(false);
         }
-    }, [client, onPendingCountChange]);
+    }, [client, onLayoutViewsChange, onPendingCountChange]);
 
     React.useEffect(() => {
         if (view === "runs") {
@@ -234,17 +303,36 @@ export function HubWorkspace({
         [query, selectedHeroId, selectedProject]
     );
 
-    const pendingCards = React.useMemo(
-        () => records.filter(isPendingApprovalRecord).filter(matchesFilters),
-        [matchesFilters, records]
+    // "Focus in Cockpit" from the Capability Map locally overrides the active
+    // view until the parent switches to another hub view.
+    const activeView: HubViewId = cockpitFocus != null ? "cockpit" : view;
+    const dynSpec = cockpitFocus == null ? viewSpecs.find((v) => v.id === activeView) : undefined;
+    const effectiveLayout = dynSpec?.layout || activeView;
+
+    const scopedRecords = React.useMemo(() => {
+        if (dynSpec == null) {
+            return records;
+        }
+        return records.filter((r) =>
+            recordMatchesLayoutSpec(r, dynSpec, { ignoreSubsystem: effectiveLayout === "cockpit" })
+        );
+    }, [dynSpec, effectiveLayout, records]);
+
+    const scopedPendingCards = React.useMemo(
+        () => scopedRecords.filter(isPendingApprovalRecord).filter(matchesFilters),
+        [matchesFilters, scopedRecords]
     );
-    const inboxCards = React.useMemo(
-        () => records.filter(isInboxRecord).filter(matchesFilters),
-        [matchesFilters, records]
+    const scopedInboxCards = React.useMemo(
+        () => scopedRecords.filter(isInboxRecord).filter(matchesFilters),
+        [matchesFilters, scopedRecords]
     );
-    const noteCards = React.useMemo(
-        () => records.filter(isNoteRecord).filter(matchesFilters),
-        [matchesFilters, records]
+    const scopedNoteCards = React.useMemo(
+        () => scopedRecords.filter(isNoteRecord).filter(matchesFilters),
+        [matchesFilters, scopedRecords]
+    );
+    const scopedTableCards = React.useMemo(
+        () => scopedRecords.filter(matchesFilters),
+        [matchesFilters, scopedRecords]
     );
 
     const projects = React.useMemo(() => {
@@ -258,11 +346,11 @@ export function HubWorkspace({
     }, [records]);
 
     const handleBatchLowRiskApprove = React.useCallback(async () => {
-        const lowRisk = pendingCards.filter((c) => c.risk !== "high");
+        const lowRisk = scopedPendingCards.filter((c) => c.risk !== "high");
         for (const c of lowRisk) {
             await handleAct(c, primaryApproveActionKey(c), true);
         }
-    }, [handleAct, pendingCards]);
+    }, [handleAct, scopedPendingCards]);
 
     const handleSubmitMountProposal = React.useCallback(
         async (e: React.FormEvent) => {
@@ -318,18 +406,13 @@ export function HubWorkspace({
         [client]
     );
 
-    // "Focus in Cockpit" from the Capability Map locally overrides the active
-    // view until the parent switches to another hub view.
-    const activeView: HubViewId = cockpitFocus != null ? "cockpit" : view;
-    const dynSpec = viewSpecs.find((v) => v.id === activeView);
-
     React.useEffect(() => {
         setCockpitFocus(null);
     }, [view]);
 
-    if (view === "deck" || activeView === "deck") {
+    if (effectiveLayout === "deck") {
         return (
-            <div className="flex min-h-0 flex-1 flex-col">
+            <div className="flex min-h-0 flex-1 flex-col" data-testid="hub-view-deck" data-layout="deck">
                 {statusBanner != null && (
                     <div
                         className={clsx(
@@ -343,7 +426,7 @@ export function HubWorkspace({
                     </div>
                 )}
                 <HubDeck
-                    cards={pendingCards}
+                    cards={scopedPendingCards}
                     heroes={heroes}
                     selectedHeroId={selectedHeroId}
                     onSelectHero={setSelectedHeroId}
@@ -376,13 +459,13 @@ export function HubWorkspace({
         );
     }
 
-    if (activeView === "cockpit" || dynSpec?.layout === "cockpit") {
+    if (effectiveLayout === "cockpit") {
         return (
-            <div className="flex min-h-0 flex-1 flex-col overflow-hidden" data-testid="hub-view-cockpit">
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden" data-testid="hub-view-cockpit" data-layout="cockpit">
                 {renderBanner()}
                 <HubCockpit
                     key={cockpitFocus ?? dynSpec?.id ?? "cockpit"}
-                    records={records.filter(isCockpitRecord)}
+                    records={scopedRecords.filter(isCockpitRecord)}
                     onAct={handleAct}
                     onOpenHeroBot={client.openHeroBot}
                     initialSubsystem={cockpitFocus ?? dynSpec?.filter?.subsystem}
@@ -399,12 +482,12 @@ export function HubWorkspace({
         );
     }
 
-    if (activeView === "capmap" || dynSpec?.layout === "capmap") {
+    if (effectiveLayout === "capmap") {
         return (
-            <div className="flex min-h-0 flex-1 flex-col overflow-hidden" data-testid="hub-view-capmap">
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden" data-testid="hub-view-capmap" data-layout="capmap">
                 {renderBanner()}
                 <HubCapMap
-                    records={records}
+                    records={scopedRecords}
                     onFocusInCockpit={(subsystemId) => setCockpitFocus(subsystemId)}
                     onSelectRecord={(r) => setSelectedRecordId(r.id)}
                 />
@@ -412,11 +495,20 @@ export function HubWorkspace({
         );
     }
 
-    const activeList = view === "approval" ? pendingCards : view === "inbox" ? inboxCards : noteCards;
+    const activeList =
+        effectiveLayout === "approval"
+            ? scopedPendingCards
+            : effectiveLayout === "inbox"
+              ? scopedInboxCards
+              : scopedNoteCards;
     const selectedRec = activeList.find((r) => r.id === selectedRecordId) ?? activeList[0] ?? null;
 
     return (
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden" data-testid={`hub-view-${view}`}>
+        <div
+            className="flex min-h-0 flex-1 flex-col overflow-hidden"
+            data-testid={`hub-view-${view}`}
+            data-layout={effectiveLayout}
+        >
             <div className="flex flex-wrap items-center gap-2 border-b border-border/60 bg-surface-soft px-3 py-2">
                 <input
                     type="text"
@@ -439,14 +531,14 @@ export function HubWorkspace({
                         ))}
                     </select>
                 )}
-                {view === "approval" && pendingCards.some((c) => c.risk !== "high") && (
+                {effectiveLayout === "approval" && scopedPendingCards.some((c) => c.risk !== "high") && (
                     <button
                         type="button"
                         onClick={() => fireAndForget(handleBatchLowRiskApprove)}
                         className="cursor-pointer rounded border border-success/40 bg-success/10 px-2.5 py-1 text-[11px] text-success hover:bg-success/20"
                     >
                         {i18n.t("commontext:hub.batchApproveLowRisk", {
-                            count: pendingCards.filter((c) => c.risk !== "high").length,
+                            count: scopedPendingCards.filter((c) => c.risk !== "high").length,
                         })}
                     </button>
                 )}
@@ -473,7 +565,73 @@ export function HubWorkspace({
                 </div>
             )}
 
-            {view === "views" ? (
+            {effectiveLayout === "table" ? (
+                <div className="min-h-0 flex-1 overflow-auto p-3" data-testid="hub-dynamic-table">
+                    {scopedTableCards.length === 0 ? (
+                        <div className="p-6 text-center text-xs text-secondary">
+                            {i18n.t("commontext:hub.emptyView")}
+                        </div>
+                    ) : (
+                        <div className="overflow-x-auto rounded-lg border border-border bg-surface">
+                            <table className="w-full border-collapse text-left text-[11px]">
+                                <thead className="bg-surface-soft">
+                                    <tr>
+                                        <th className="border-b border-border px-2.5 py-1.5 font-medium text-secondary">
+                                            {i18n.t("commontext:hub.tableColProject")}
+                                        </th>
+                                        <th className="border-b border-border px-2.5 py-1.5 font-medium text-secondary">
+                                            {i18n.t("commontext:hub.tableColTitle")}
+                                        </th>
+                                        <th className="border-b border-border px-2.5 py-1.5 font-medium text-secondary">
+                                            {i18n.t("commontext:hub.tableColType")}
+                                        </th>
+                                        <th className="border-b border-border px-2.5 py-1.5 font-medium text-secondary">
+                                            {i18n.t("commontext:hub.tableColStatus")}
+                                        </th>
+                                        <th className="border-b border-border px-2.5 py-1.5 font-medium text-secondary">
+                                            {i18n.t("commontext:hub.tableColHero")}
+                                        </th>
+                                        <th className="border-b border-border px-2.5 py-1.5 font-medium text-secondary">
+                                            {i18n.t("commontext:hub.tableColSource")}
+                                        </th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {scopedTableCards.map((r) => (
+                                        <tr
+                                            key={r.id}
+                                            data-testid="hub-dynamic-table-row"
+                                            className="hover:bg-hoverbg/50"
+                                        >
+                                            <td className="border-b border-border/50 px-2.5 py-1.5 font-mono text-[10px] text-secondary">
+                                                {r.project || r.sourceId}
+                                            </td>
+                                            <td className="border-b border-border/50 px-2.5 py-1.5 font-medium text-primary">
+                                                {r.title}
+                                            </td>
+                                            <td className="border-b border-border/50 px-2.5 py-1.5 text-secondary">
+                                                {hubTypeBadgeLabel(r.type)}
+                                            </td>
+                                            <td className="border-b border-border/50 px-2.5 py-1.5 text-secondary">
+                                                {r.status}
+                                            </td>
+                                            <td className="border-b border-border/50 px-2.5 py-1.5 text-accent">
+                                                {r.heroId ? `@${r.heroId}` : "—"}
+                                            </td>
+                                            <td
+                                                className="max-w-[240px] truncate border-b border-border/50 px-2.5 py-1.5 font-mono text-[10px] text-muted"
+                                                title={r.sourceUri}
+                                            >
+                                                {r.sourceUri}
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
+                </div>
+            ) : view === "views" ? (
                 <div className="min-h-0 flex-1 overflow-y-auto p-3" data-testid="hub-view-views">
                     <div className="mb-3 text-[11px] text-secondary">{i18n.t("commontext:hub.viewsIntro")}</div>
                     {(() => {

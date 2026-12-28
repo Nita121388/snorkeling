@@ -472,4 +472,94 @@ describe("HubWorkspace engineering views", () => {
         expect(container.textContent).toContain("工程驾驶舱");
         expect(container.textContent).toContain("Engineering Cockpit");
     });
+
+    it("resolves dynamic hub views for deck, approval, inbox, and table layouts with project/filter scoping", async () => {
+        const dynViews: HubLayoutViewSpec[] = [
+            {
+                id: "snork-deck",
+                title: "Snorkeling Deck",
+                layout: "deck",
+                project: "snorkeling",
+            },
+            {
+                id: "snork-approval",
+                title: "Snorkeling Approval",
+                layout: "approval",
+                filter: { risk: "medium" },
+            },
+            {
+                id: "snork-inbox",
+                title: "Snorkeling Inbox",
+                layout: "inbox",
+                project: "snorkeling",
+            },
+            {
+                id: "eng-table",
+                title: "Hub Records Table",
+                layout: "table",
+                filter: { subsystem: "pkg/hub" },
+            },
+        ];
+
+        // deck: scoped to project "snorkeling" (excludes commontext pending card)
+        const deckStub = makeStubClient(engineeringRecords, dynViews);
+        await act(async () => {
+            root.render(<HubWorkspace view="snork-deck" client={deckStub.client} />);
+            await flush();
+        });
+        expect(container.querySelector('[data-testid="hub-view-deck"]')?.getAttribute("data-layout")).toBe("deck");
+        expect(container.textContent).toContain("Ship telemetry release gate");
+        expect(container.textContent).not.toContain("Release checklist template");
+
+        // approval: filtered to risk=medium (excludes high-risk Force push card)
+        const approvalStub = makeStubClient(engineeringRecords, dynViews);
+        await act(async () => {
+            root.render(<HubWorkspace view="snork-approval" client={approvalStub.client} />);
+            await flush();
+        });
+        expect(container.querySelector('[data-testid="hub-view-snork-approval"]')?.getAttribute("data-layout")).toBe("approval");
+        expect(container.textContent).toContain("Ship telemetry release gate");
+        expect(container.textContent).not.toContain("Force push clean tag");
+
+        // inbox: scoped to project "snorkeling"
+        const inboxStub = makeStubClient(engineeringRecords, dynViews);
+        await act(async () => {
+            root.render(<HubWorkspace view="snork-inbox" client={inboxStub.client} />);
+            await flush();
+        });
+        expect(container.querySelector('[data-testid="hub-view-snork-inbox"]')?.getAttribute("data-layout")).toBe("inbox");
+        expect(container.textContent).toContain("Ship telemetry release gate");
+
+        // table: filtered to subsystem "pkg/hub"
+        const tableStub = makeStubClient(engineeringRecords, dynViews);
+        await act(async () => {
+            root.render(<HubWorkspace view="eng-table" client={tableStub.client} />);
+            await flush();
+        });
+        expect(container.querySelector('[data-testid="hub-dynamic-table"]')).not.toBeNull();
+        const rows = Array.from(container.querySelectorAll('[data-testid="hub-dynamic-table-row"]'));
+        expect(rows.length).toBe(1);
+        expect(rows[0].textContent).toContain("Decide rollback path");
+    });
+
+    it("notifies parent via onLayoutViewsChange when refresh loads dynamic views", async () => {
+        const dynViews: HubLayoutViewSpec[] = [
+            { id: "eng-table", title: "Hub Table", layout: "table" },
+        ];
+        const onLayoutViewsChange = vi.fn();
+        const { client } = makeStubClient(engineeringRecords, dynViews);
+
+        await act(async () => {
+            root.render(
+                <HubWorkspace
+                    view="sources"
+                    client={client}
+                    onLayoutViewsChange={onLayoutViewsChange}
+                />
+            );
+            await flush();
+        });
+
+        expect(onLayoutViewsChange).toHaveBeenCalledWith(dynViews);
+    });
 });

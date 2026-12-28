@@ -12,6 +12,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"sync"
 )
@@ -57,10 +58,79 @@ func (a *claudeAdapter) Capabilities() Capabilities {
 		SupportsSteer:           false,
 		SupportsResume:          true,
 		PersistedTranscriptMode: "native",
+		StaticModels:            claudeStaticModels(),
 		CLIBinary:               "claude",
 		CLIAvailable:            ProbeCLIAvailable("claude"),
 		UnavailableHint:         "Install Claude Code (npm i -g @anthropic-ai/claude-code), log in, and retry",
 	}
+}
+
+// claudeDefaultModels is the fallback preset list when ~/.claude/settings.json
+// pins no custom ANTHROPIC_*MODEL values. Keep in sync with the claude
+// builtin manifest (pkg/agentplugin/builtin/builtin.go).
+var claudeDefaultModels = []ModelPreset{
+	{ID: "claude-sonnet-4-5", Name: "Claude Sonnet 4.5"},
+	{ID: "claude-opus-4-1", Name: "Claude Opus 4.1"},
+	{ID: "claude-haiku-4-5", Name: "Claude Haiku 4.5"},
+}
+
+// claudeConfigDir resolves the claude config directory (CLAUDE_CONFIG_DIR or
+// ~/.claude).
+func claudeConfigDir() string {
+	if v := strings.TrimSpace(os.Getenv("CLAUDE_CONFIG_DIR")); v != "" {
+		return v
+	}
+	home, _ := os.UserHomeDir()
+	return filepath.Join(home, ".claude")
+}
+
+// claudeStaticModels lists the model presets offered for pre-session model
+// selection. claude -p has no dynamic registry, but users behind a gateway
+// pin their models in <CLAUDE_CONFIG_DIR>/settings.json env (ANTHROPIC_MODEL
+// plus the OPUS/SONNET/HAIKU slots — the same slots the launcher catalog
+// discovers). With no pinned models the built-in fallback presets are
+// returned.
+func claudeStaticModels() []ModelPreset {
+	return claudeStaticModelsFrom(claudeConfigDir())
+}
+
+// claudeStaticModelsFrom is claudeStaticModels against an explicit config dir
+// (split out for offline tests).
+func claudeStaticModelsFrom(dir string) []ModelPreset {
+	var settings struct {
+		Env map[string]string `json:"env"`
+	}
+	data, err := os.ReadFile(filepath.Join(dir, "settings.json"))
+	if err != nil || json.Unmarshal(data, &settings) != nil {
+		return claudeDefaultModels
+	}
+	env := settings.Env
+	type slot struct{ modelKey, nameKey string }
+	// Order matters: ANTHROPIC_MODEL is the active default, the tier models follow.
+	slots := []slot{
+		{"ANTHROPIC_MODEL", ""},
+		{"ANTHROPIC_DEFAULT_OPUS_MODEL", "ANTHROPIC_DEFAULT_OPUS_MODEL_NAME"},
+		{"ANTHROPIC_DEFAULT_SONNET_MODEL", "ANTHROPIC_DEFAULT_SONNET_MODEL_NAME"},
+		{"ANTHROPIC_DEFAULT_HAIKU_MODEL", "ANTHROPIC_DEFAULT_HAIKU_MODEL_NAME"},
+	}
+	var out []ModelPreset
+	for _, s := range slots {
+		id := strings.TrimSpace(env[s.modelKey])
+		if id == "" || containsModelPreset(out, id) {
+			continue
+		}
+		name := id
+		if s.nameKey != "" {
+			if n := strings.TrimSpace(env[s.nameKey]); n != "" {
+				name = n
+			}
+		}
+		out = append(out, ModelPreset{ID: id, Name: name})
+	}
+	if len(out) == 0 {
+		return claudeDefaultModels
+	}
+	return out
 }
 
 // claudeBuildArgv is split out so the launch shape is testable offline.
@@ -383,9 +453,9 @@ func (d *claudeDialect) userFrameWithImages(message string, images []ImageConten
 		content = append(content, map[string]any{
 			"type": "image",
 			"source": map[string]any{
-				"type":      "base64",
+				"type":       "base64",
 				"media_type": img.MimeType,
-				"data":      img.Data,
+				"data":       img.Data,
 			},
 		})
 	}

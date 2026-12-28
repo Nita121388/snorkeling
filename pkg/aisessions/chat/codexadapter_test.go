@@ -4,9 +4,13 @@
 package chat
 
 import (
+	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"io"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -25,7 +29,8 @@ type codexTestHarness struct {
 	bridge *codexBridge
 
 	mu       sync.Mutex
-	spawned  []string // prompts handed to spawn
+	spawned  []string         // prompts handed to spawn
+	images   [][]ImageContent // attachments handed to spawn (parallel to spawned)
 	procsOut []*io.PipeWriter
 	killed   int
 }
@@ -44,9 +49,10 @@ func newCodexHarness(t *testing.T, sid string) *codexTestHarness {
 		opts:     StartOptions{},
 		threadID: sid,
 	}
-	b.spawn = func(prompt string) (*codexTurnProc, error) {
+	b.spawn = func(prompt string, images []ImageContent) (*codexTurnProc, error) {
 		h.mu.Lock()
 		h.spawned = append(h.spawned, prompt)
+		h.images = append(h.images, images)
 		h.mu.Unlock()
 		outR, outW := io.Pipe()
 		h.mu.Lock()
@@ -159,18 +165,159 @@ func (h *codexTestHarness) waitForSpawn(t *testing.T, timeout time.Duration) str
 }
 
 func TestCodexBuildArgv(t *testing.T) {
-	first := codexBuildArgv(StartOptions{Model: "gpt-5.1"}, "", "do it")
+	first := codexBuildArgv(StartOptions{Model: "gpt-5.1"}, "", "do it", nil)
 	wantFirst := "exec --json --skip-git-repo-check --model gpt-5.1 do it"
 	if strings.Join(first, " ") != wantFirst {
 		t.Fatalf("first-turn argv = %v, want %v", first, wantFirst)
 	}
-	resume := codexBuildArgv(StartOptions{}, "thread-1", "more")
+	resume := codexBuildArgv(StartOptions{}, "thread-1", "more", nil)
 	if !containsAll(resume, "resume", "thread-1") {
 		t.Fatalf("resume args missing: %v", resume)
 	}
 	if strings.Join(resume, " ") != "exec resume thread-1 --json --skip-git-repo-check more" {
 		t.Fatalf("resume argv = %v", resume)
 	}
+}
+
+// TestCodexBuildArgvWithImages pins the B3-A --image wiring: materialized
+// temp files are appended as repeatable `--image <file>` pairs between
+// --model and the prompt, on both the first turn and exec resume.
+func TestCodexBuildArgvWithImages(t *testing.T) {
+	argv := codexBuildArgv(StartOptions{Model: "gpt-5.5"}, "", "describe this", []string{"/tmp/a.png", "/tmp/b.jpg"})
+	want := "exec --json --skip-git-repo-check --model gpt-5.5 --image /tmp/a.png --image /tmp/b.jpg describe this"
+	if got := strings.Join(argv, " "); got != want {
+		t.Fatalf("argv with images = %q, want %q", got, want)
+	}
+	resumed := codexBuildArgv(StartOptions{}, "thread-1", "more", []string{"/tmp/c.png"})
+	if !containsAll(resumed, "resume", "thread-1", "--image", "/tmp/c.png") {
+		t.Fatalf("resume + image args missing: %v", resumed)
+	}
+}
+
+// TestCodexMaterializeImages pins the image temp-file lifecycle: base64
+// attachments decode into uniquely named 0600 files (with the mime-typed
+// extension), and cleanup removes them.
+func TestCodexMaterializeImages(t *testing.T) {
+	pngData := []byte{0x89, 'P', 'N', 'G', 0x0d, 0x0a, 0x1a, 0x0a}
+	files, cleanup, err := codexMaterializeImages([]ImageContent{
+		{Type: "image", Data: base64.StdEncoding.EncodeToString(pngData), MimeType: "image/png"},
+	})
+	if err != nil {
+		t.Fatalf("materialize: %v", err)
+	}
+	if len(files) != 1 {
+		t.Fatalf("files = %v, want one", files)
+	}
+	if !strings.HasSuffix(files[0], ".png") {
+		t.Fatalf("temp file %q lacks .png suffix", files[0])
+	}
+	data, err := os.ReadFile(files[0])
+	if err != nil || !bytes.Equal(data, pngData) {
+		t.Fatalf("temp file content mismatch: %q, %v", data, err)
+	}
+	cleanup()
+	if _, err := os.Stat(files[0]); !os.IsNotExist(err) {
+		t.Fatalf("temp file survived cleanup: %v", err)
+	}
+	if _, _, err := codexMaterializeImages(nil); err != nil {
+		t.Fatalf("zero-image path must not error: %v", err)
+	}
+	if _, _, err := codexMaterializeImages([]ImageContent{{Type: "image", Data: "!!not-base64!!"}}); err == nil {
+		t.Fatal("invalid base64 must be rejected")
+	}
+}
+
+// TestCodexStaticModels pins the model discovery used for the pre-session
+// picker: models_cache.json listable entries plus the root config.toml model
+// promoted first, with built-in presets as the empty-dir fallback.
+func TestCodexStaticModels(t *testing.T) {
+	dir := t.TempDir()
+	if models := codexStaticModelsFrom(dir); len(models) == 0 || models[0].ID != codexDefaultModels[0].ID {
+		t.Fatalf("empty dir must fall back to presets, got %+v", models)
+	}
+	cache := `{"models":[
+		{"slug": "gpt-5.5", "display_name": "GPT-5.5", "visibility": "list"},
+		{"slug": "secret", "visibility": "hide"}
+	]}`
+	if err := os.WriteFile(filepath.Join(dir, "models_cache.json"), []byte(cache), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	toml := "model = \"custom-model\"\n[model_providers.x]\nmodel = \"ignored\"\n"
+	if err := os.WriteFile(filepath.Join(dir, "config.toml"), []byte(toml), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	models := codexStaticModelsFrom(dir)
+	if len(models) != 2 || models[0].ID != "custom-model" || models[1].ID != "gpt-5.5" || models[1].Name != "GPT-5.5" {
+		t.Fatalf("discovered models = %+v", models)
+	}
+}
+
+// TestCodexPromptForwardsImages drives one turn through the session with an
+// image attachment: the decoded ImageContent must reach the spawner (the
+// production spawner materializes it into --image temp files).
+func TestCodexPromptForwardsImages(t *testing.T) {
+	h := newCodexHarness(t, "")
+	imgs := []ImageContent{{Type: "image", Data: "aGVsbG8=", MimeType: "image/png"}}
+	if err := h.sess.PromptWithOptions(context.Background(), PromptOptions{Message: "look at this", Images: imgs}); err != nil {
+		t.Fatalf("prompt with images: %v", err)
+	}
+	h.waitForSpawn(t, 5*time.Second)
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		h.mu.Lock()
+		got := append([][]ImageContent(nil), h.images...)
+		h.mu.Unlock()
+		if len(got) >= 1 {
+			if len(got[0]) != 1 || got[0][0].Data != "aGVsbG8=" || got[0][0].MimeType != "image/png" {
+				t.Fatalf("spawn did not receive the image: %+v", got[0])
+			}
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	t.Fatal("image never reached the spawner")
+}
+
+// TestCodexFollowUpKeepsImages pins follow_up queueing with attachments: the
+// queued message fires as its own turn once the running one ends, images
+// included.
+func TestCodexFollowUpKeepsImages(t *testing.T) {
+	h := newCodexHarness(t, "")
+	if err := h.sess.Prompt(context.Background(), "turn one"); err != nil {
+		t.Fatalf("prompt one: %v", err)
+	}
+	h.waitForSpawn(t, 5*time.Second)
+	imgs := []ImageContent{{Type: "image", Data: "aGVsbG8=", MimeType: "image/png"}}
+	if err := h.sess.PromptWithOptions(context.Background(), PromptOptions{
+		Message: "and this too", Images: imgs, StreamingBehavior: "followUp",
+	}); err != nil {
+		t.Fatalf("followUp with images: %v", err)
+	}
+	h.codexWrite(t, map[string]any{"type": "turn.completed", "usage": map[string]any{}})
+	h.nextEvent(t, TurnEnd, 5*time.Second)
+	h.mu.Lock()
+	w := h.procsOut[len(h.procsOut)-1]
+	h.mu.Unlock()
+	_ = w.Close()
+	h.nextEvent(t, TurnStart, 5*time.Second) // the follow-up turn starts
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		h.mu.Lock()
+		turns := len(h.spawned)
+		var queued []ImageContent
+		if turns >= 2 {
+			queued = h.images[1]
+		}
+		h.mu.Unlock()
+		if turns >= 2 {
+			if len(queued) != 1 || queued[0].Data != "aGVsbG8=" {
+				t.Fatalf("queued follow-up lost its image: %+v", queued)
+			}
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	t.Fatal("queued follow-up was never spawned")
 }
 
 // TestCodexTurnEventMapping drives one turn end to end: thread.started,

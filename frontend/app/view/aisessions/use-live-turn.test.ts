@@ -191,4 +191,55 @@ describe("liveTurnToTimelineItems", () => {
         const tool = liveTurnToTimelineItems(turn, true).find((i) => i.kind === "tool");
         expect(tool).toMatchObject({ kind: "tool", liveStatus: "failed" });
     });
+
+    it("does not emit empty assistant messages before or between tools", () => {
+        const turn: LiveTurn = {
+            userText: "",
+            userMessageSeqFloor: 0,
+            items: [
+                { kind: "tool", tool: { id: "t1", name: "read", status: "completed" } },
+                { kind: "tool", tool: { id: "t2", name: "grep", status: "completed" } },
+            ],
+        };
+        const items = liveTurnToTimelineItems(turn, true);
+        expect(items).toHaveLength(2);
+        expect(items.every((item) => item.kind === "tool")).toBe(true);
+    });
+
+    it("transitions a preparing tool call in place when tool_execution_start arrives", () => {
+        let turn = reduceLiveTurn(initial, {
+            type: "tool_call_start",
+            toolCallId: "tc-1",
+            toolName: "bash",
+            toolPhase: "preparing",
+            toolStatus: "running",
+        });
+        turn = reduceLiveTurn(turn, {
+            type: "tool_call_update",
+            toolCallId: "tc-1",
+            toolName: "bash",
+            toolPhase: "preparing",
+            toolStatus: "running",
+            detail: "preparing (12 B) {\"cmd\":\"ls\"}",
+        });
+        turn = reduceLiveTurn(turn, {
+            type: "tool_call_start",
+            toolCallId: "tc-1",
+            toolName: "bash",
+            toolPhase: "executing",
+            toolStatus: "running",
+            detail: 'args {"cmd":"ls"}',
+        });
+        expect(turn.items).toHaveLength(1);
+        expect(turn.items[0]).toEqual({
+            kind: "tool",
+            tool: {
+                id: "tc-1",
+                name: "bash",
+                status: "running",
+                phase: "executing",
+                args: '{"cmd":"ls"}',
+            },
+        });
+    });
 });

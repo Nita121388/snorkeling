@@ -12,7 +12,10 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
+	"sort"
 	"strconv"
+	"strings"
 	"sync"
 )
 
@@ -63,10 +66,177 @@ func (a *opencodeAdapter) Capabilities() Capabilities {
 		SupportsSteer:           false,
 		SupportsResume:          true,
 		PersistedTranscriptMode: "native",
+		StaticModels:            opencodeStaticModels(),
 		CLIBinary:               "opencode",
 		CLIAvailable:            ProbeCLIAvailable("opencode"),
 		UnavailableHint:         "Install OpenCode (https://opencode.ai), log in, and retry",
 	}
+}
+
+// ---------------------------------------------------------------------------
+// static models (B3-A)
+// ---------------------------------------------------------------------------
+
+// opencodeDefaultModels is the fallback preset list when neither opencode's
+// config nor its recent-model state file lists any models. OpenCode models
+// are provider-qualified ("provider/model"), and the full string is what
+// `opencode run --model` expects. Keep in sync with the opencode builtin
+// manifest (pkg/agentplugin/builtin/builtin.go).
+var opencodeDefaultModels = []ModelPreset{
+	{ID: "anthropic/claude-sonnet-4-5", Name: "Claude Sonnet 4.5", Provider: "anthropic"},
+	{ID: "openai/gpt-5.2", Name: "GPT-5.2", Provider: "openai"},
+	{ID: "google/gemini-3.1-pro", Name: "Gemini 3.1 Pro", Provider: "google"},
+}
+
+// resolveOpencodeConfigDir mirrors the launcher catalog's opencode dir lookup
+// (OPENCODE_HOME / OPENCODE_CONFIG_DIR, then XDG_CONFIG_HOME, then
+// ~/.config/opencode).
+func resolveOpencodeConfigDir() string {
+	for _, envVar := range []string{"OPENCODE_HOME", "OPENCODE_CONFIG_DIR"} {
+		if v := strings.TrimSpace(os.Getenv(envVar)); v != "" {
+			return v
+		}
+	}
+	if v := strings.TrimSpace(os.Getenv("XDG_CONFIG_HOME")); v != "" {
+		return filepath.Join(v, "opencode")
+	}
+	home, _ := os.UserHomeDir()
+	return filepath.Join(home, ".config", "opencode")
+}
+
+// resolveOpencodeStateDir mirrors the launcher catalog's opencode state dir
+// (XDG_STATE_HOME, then ~/.local/state/opencode).
+func resolveOpencodeStateDir() string {
+	if v := strings.TrimSpace(os.Getenv("XDG_STATE_HOME")); v != "" {
+		return filepath.Join(v, "opencode")
+	}
+	home, _ := os.UserHomeDir()
+	return filepath.Join(home, ".local", "state", "opencode")
+}
+
+// opencodeStaticModels lists the model presets offered for pre-session model
+// selection. opencode run has no dynamic registry in-process, so the list is
+// read from the user's own files: models declared in opencode.json (or
+// opencode.jsonc) providers plus the favorite/recent entries in its state
+// model.json (~/.local/state/opencode/model.json). With nothing configured
+// the built-in fallback presets are returned.
+func opencodeStaticModels() []ModelPreset {
+	return opencodeStaticModelsFrom(resolveOpencodeConfigDir(), resolveOpencodeStateDir())
+}
+
+// opencodeConfigFile is the subset of opencode.json[c] that declares models.
+type opencodeConfigFile struct {
+	Model    string `json:"model"`
+	Provider map[string]struct {
+		Models map[string]struct {
+			Name string `json:"name"`
+		} `json:"models"`
+	} `json:"provider"`
+}
+
+// opencodeStateFile is the subset of the opencode state model.json that
+// records the user's picked models.
+type opencodeStateFile struct {
+	Favorite []opencodeStateModel `json:"favorite"`
+	Recent   []opencodeStateModel `json:"recent"`
+}
+
+type opencodeStateModel struct {
+	ProviderID string `json:"providerID"`
+	ModelID    string `json:"modelID"`
+}
+
+// opencodeStaticModelsFrom is opencodeStaticModels against explicit dirs
+// (split out for offline tests).
+func opencodeStaticModelsFrom(configDir, stateDir string) []ModelPreset {
+	var out []ModelPreset
+	appendPreset := func(id, name, provider string) {
+		if id == "" || containsModelPreset(out, id) {
+			return
+		}
+		if name == "" {
+			name = id
+		}
+		out = append(out, ModelPreset{ID: id, Name: name, Provider: provider})
+	}
+
+	var cfg opencodeConfigFile
+	if data, err := os.ReadFile(filepath.Join(configDir, "opencode.json")); err == nil {
+		if json.Unmarshal(data, &cfg) != nil {
+			// opencode.jsonc with comments is not plain JSON; fall back to the
+			// presets/state instead of failing the capability probe.
+			cfg = opencodeConfigFile{}
+		}
+	}
+	if len(cfg.Provider) > 0 {
+		providers := make([]string, 0, len(cfg.Provider))
+		for p := range cfg.Provider {
+			providers = append(providers, p)
+		}
+		sort.Strings(providers)
+		for _, p := range providers {
+			ids := make([]string, 0, len(cfg.Provider[p].Models))
+			for id := range cfg.Provider[p].Models {
+				ids = append(ids, id)
+			}
+			sort.Strings(ids)
+			for _, id := range ids {
+				appendPreset(p+"/"+id, cfg.Provider[p].Models[id].Name, p)
+			}
+		}
+	}
+	// A configured root model (provider/model or bare id) wins as the first
+	// entry, like the root config.toml model does for codex. An entry already
+	// discovered from the provider list keeps its friendly name.
+	if configured := strings.TrimSpace(cfg.Model); configured != "" {
+		var head *ModelPreset
+		var kept []ModelPreset
+		for _, m := range out {
+			if m.ID == configured {
+				found := m
+				head = &found
+				continue
+			}
+			kept = append(kept, m)
+		}
+		if head == nil {
+			provider := ""
+			if idx := strings.LastIndex(configured, "/"); idx >= 0 {
+				provider = configured[:idx]
+			}
+			head = &ModelPreset{ID: configured, Name: configured, Provider: provider}
+		}
+		out = append([]ModelPreset{*head}, kept...)
+	}
+
+	// OpenCode's lightweight state file records the models the user actually
+	// picked (favorite before recent); capture them as provider/model.
+	var state opencodeStateFile
+	if data, err := os.ReadFile(filepath.Join(stateDir, "model.json")); err == nil && json.Unmarshal(data, &state) == nil {
+		addEntry := func(providerID, modelID string) {
+			providerID = strings.TrimSpace(providerID)
+			modelID = strings.TrimSpace(modelID)
+			if modelID == "" {
+				return
+			}
+			canonical := modelID
+			if providerID != "" && !strings.Contains(modelID, "/") {
+				canonical = providerID + "/" + modelID
+			}
+			appendPreset(canonical, modelID, providerID)
+		}
+		for _, e := range state.Favorite {
+			addEntry(e.ProviderID, e.ModelID)
+		}
+		for _, e := range state.Recent {
+			addEntry(e.ProviderID, e.ModelID)
+		}
+	}
+
+	if len(out) == 0 {
+		return opencodeDefaultModels
+	}
+	return out
 }
 
 // opencodeBuildArgv builds the per-turn argv. resumeSessionID is the opencode

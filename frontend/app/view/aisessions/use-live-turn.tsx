@@ -19,8 +19,12 @@ import { WaveStreamdown } from "@/app/element/streamdown";
 import { i18n } from "@/i18n/config";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { AskUserCard, type AskUserResponse } from "./ask-user-card";
+import { ChangedFilesStrip, extractChangedFiles, type ChangedFileEntry } from "./changed-files-strip";
 import { ThinkingDisclosure, ToolCallRow } from "./session-message";
+import { ImageLightbox, MessageImageGrid, type MessageImage } from "./image-lightbox";
 import { ToolGroup } from "./tool-group";
+import { ToolDiffView, parseToolDiff } from "./tool-diff-view";
 import type { ChatEvent } from "./use-chat-stream";
 import type { SessionDetailTimelineItem } from "./utils";
 
@@ -29,6 +33,8 @@ export type LiveToolRun = {
     name: string;
     /** undefined = 仍在运行 */
     status?: string;
+    /** preparing = 参数流式生成中；executing = 工具实际执行中 */
+    phase?: "preparing" | "executing";
     /** 调用参数（tool_call_start 的 detail），用于行预览，对齐落盘 ToolCall.summary */
     args?: string;
     /** 执行结果（update/end 的 detail），放展开区，对齐落盘 ToolCall.output */
@@ -45,22 +51,68 @@ export type LiveTurnError = {
     retryable: boolean;
 };
 
+/** B5-A: 终端类工具（实时尾部滚动输出）的判定集合。 */
+const TerminalToolNames = new Set(["bash", "shell", "exec"]);
+
+/**
+ * B5-A: LiveBashOutput —— 终端类工具运行中的展开区输出：detail 每次变化自动
+ * 滚到底部（尾部跟随），非运行态仍走普通 <pre>（renderToolDetail 内分流）。
+ * Diff 类工具不进入这里（ToolDiffView 优先）。
+ */
+export function LiveBashOutput({ content }: { content: string }) {
+    const preRef = useRef<HTMLPreElement>(null);
+    useEffect(() => {
+        const el = preRef.current;
+        if (el != null) el.scrollTop = el.scrollHeight;
+    }, [content]);
+    return (
+        <pre
+            ref={preRef}
+            data-testid="live-bash-output"
+            className="max-h-[360px] overflow-auto whitespace-pre-wrap break-words rounded bg-panel p-2 text-[11px] leading-4 text-primary"
+        >
+            {content}
+        </pre>
+    );
+}
+
+/** 发送时附带的图片（完整 data: URL），落盘消息接手前在 live 用户气泡内回显 */
+export type LiveTurnUserImage = {
+    dataUrl: string;
+    mimeType: string;
+    name?: string;
+};
+
+/** ask_user 权限/确认/选择请求（B4-C）：按 askUserId 幂等 upsert，决策经 AskUserCard 写回。 */
+export type LiveAskUser = {
+    askUserId: string;
+    body: Record<string, unknown>;
+};
+
 export type LiveTurn = {
     userText: string;
     userMessageSeqFloor: number;
     items: LiveItem[];
     error?: LiveTurnError;
+    userImages?: LiveTurnUserImage[];
+    askUsers?: LiveAskUser[];
 };
 
 export type LiveTurns = Record<string, LiveTurn>;
 
-const emptyTurn = (userText = "", userMessageSeqFloor = 0): LiveTurn => ({
+const emptyTurn = (
+    userText = "",
+    userMessageSeqFloor = 0,
+    userImages?: LiveTurn["userImages"]
+): LiveTurn => ({
     userText,
     userMessageSeqFloor,
     items: [],
+    // 空数组不落键，保持既有 toEqual 契约（无图 turn 与旧结构完全一致）。
+    ...(userImages != null && userImages.length > 0 ? { userImages } : {}),
     error: undefined,
 });
-const LiveTurnFlushIntervalMs = 32;
+const LiveTurnFallbackFlushMs = 100;
 
 /** 后端 previewArgs 给 tool_call_start 的 detail 带 "args " 前缀，落盘 summary 没有，去掉对齐。 */
 function stripArgsPrefix(detail?: string): string | undefined {
@@ -114,7 +166,29 @@ export function reduceLiveTurn(base: LiveTurn, evt: ChatEvent): LiveTurn {
             }
             return { ...base, items: [...items, { kind: "thinking", text: delta }] };
         }
-        case "tool_call_start":
+        case "tool_call_start": {
+            const incomingArgs = stripArgsPrefix(evt.detail);
+            // If toolcall_start already opened this toolCallId in preparing phase,
+            // transition the existing item to executing instead of duplicating rows.
+            if (evt.toolCallId) {
+                for (let i = items.length - 1; i >= 0; i--) {
+                    const item = items[i];
+                    if (item.kind === "tool" && item.tool.id === evt.toolCallId) {
+                        const next = [...items];
+                        next[i] = {
+                            kind: "tool",
+                            tool: {
+                                ...item.tool,
+                                name: evt.toolName || item.tool.name,
+                                status: evt.toolStatus ?? item.tool.status ?? "running",
+                                phase: evt.toolPhase ?? item.tool.phase,
+                                args: incomingArgs ?? item.tool.args,
+                            },
+                        };
+                        return { ...base, items: next };
+                    }
+                }
+            }
             return {
                 ...base,
                 items: [
@@ -124,19 +198,33 @@ export function reduceLiveTurn(base: LiveTurn, evt: ChatEvent): LiveTurn {
                         tool: {
                             ...(evt.toolCallId ? { id: evt.toolCallId } : {}),
                             name: evt.toolName ?? "",
-                            args: stripArgsPrefix(evt.detail),
+                            ...(evt.toolPhase ? { phase: evt.toolPhase } : {}),
+                            args: incomingArgs,
                         },
                     },
                 ],
             };
+        }
         case "tool_call_update":
             return {
                 ...base,
-                items: updateLastMatchingTool(items, evt, (tool) => ({
-                    ...tool,
-                    status: evt.toolStatus ?? tool.status,
-                    result: evt.detail ?? tool.result,
-                })),
+                items: updateLastMatchingTool(items, evt, (tool) =>
+                    evt.toolPhase === "preparing"
+                        ? {
+                              ...tool,
+                              name: evt.toolName || tool.name,
+                              status: evt.toolStatus ?? tool.status,
+                              phase: "preparing",
+                              args: stripArgsPrefix(evt.detail) ?? tool.args,
+                          }
+                        : {
+                              ...tool,
+                              name: evt.toolName || tool.name,
+                              status: evt.toolStatus ?? tool.status,
+                              phase: evt.toolPhase ?? tool.phase,
+                              result: evt.detail ?? tool.result,
+                          }
+                ),
             };
         case "tool_call_end":
             return {
@@ -144,9 +232,20 @@ export function reduceLiveTurn(base: LiveTurn, evt: ChatEvent): LiveTurn {
                 items: updateLastMatchingTool(items, evt, (tool) => ({
                     ...tool,
                     status: evt.toolStatus,
+                    phase: undefined,
                     result: evt.detail,
                 })),
             };
+        case "ask_user": {
+            // B4-C：ask_user 按 askUserId 幂等 upsert（重放/重发刷新同一条，不重复出卡）。
+            const askUserId = (evt.askUserId ?? "").trim();
+            if (askUserId === "") return base;
+            const entry: LiveAskUser = { askUserId, body: evt.askUserBody ?? {} };
+            const existing = base.askUsers ?? [];
+            const idx = existing.findIndex((a) => a.askUserId === askUserId);
+            const askUsers = idx >= 0 ? existing.map((a, i) => (i === idx ? entry : a)) : [...existing, entry];
+            return { ...base, askUsers };
+        }
         default:
             return base;
     }
@@ -168,12 +267,21 @@ export function useLiveTurns() {
     const [liveTurns, setLiveTurns] = useState<LiveTurns>({});
     const pendingEventsRef = useRef(new Map<string, ChatEvent[]>());
     const flushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const flushRafRef = useRef<number | null>(null);
 
-    const flushPending = useCallback(() => {
+    const cancelScheduledFlush = useCallback(() => {
         if (flushTimerRef.current != null) {
             clearTimeout(flushTimerRef.current);
             flushTimerRef.current = null;
         }
+        if (flushRafRef.current != null && typeof cancelAnimationFrame === "function") {
+            cancelAnimationFrame(flushRafRef.current);
+            flushRafRef.current = null;
+        }
+    }, []);
+
+    const flushPending = useCallback(() => {
+        cancelScheduledFlush();
         const pending = pendingEventsRef.current;
         pendingEventsRef.current = new Map();
         if (pending.size === 0) return;
@@ -186,25 +294,40 @@ export function useLiveTurns() {
             }
             return next;
         });
-    }, []);
+    }, [cancelScheduledFlush]);
 
     const scheduleFlush = useCallback(() => {
-        if (flushTimerRef.current != null) return;
-        flushTimerRef.current = setTimeout(flushPending, LiveTurnFlushIntervalMs);
+        if (flushRafRef.current != null || flushTimerRef.current != null) return;
+        const canUseRaf =
+            typeof requestAnimationFrame === "function" &&
+            (typeof document === "undefined" || document.visibilityState !== "hidden");
+        if (canUseRaf) {
+            flushRafRef.current = requestAnimationFrame(() => {
+                flushRafRef.current = null;
+                flushPending();
+            });
+            // Safety fallback for throttled/backgrounded frames.
+            flushTimerRef.current = setTimeout(flushPending, LiveTurnFallbackFlushMs);
+        } else {
+            flushTimerRef.current = setTimeout(flushPending, LiveTurnFallbackFlushMs);
+        }
     }, [flushPending]);
 
     useEffect(() => {
         return () => {
-            if (flushTimerRef.current != null) clearTimeout(flushTimerRef.current);
+            cancelScheduledFlush();
             pendingEventsRef.current.clear();
         };
-    }, []);
+    }, [cancelScheduledFlush]);
 
-    const startLiveTurn = useCallback((key: string, userText = "", userMessageSeqFloor = 0) => {
-        if (key === "") return;
-        pendingEventsRef.current.delete(key);
-        setLiveTurns((current) => ({ ...current, [key]: emptyTurn(userText, userMessageSeqFloor) }));
-    }, []);
+    const startLiveTurn = useCallback(
+        (key: string, userText = "", userMessageSeqFloor = 0, userImages?: LiveTurn["userImages"]) => {
+            if (key === "") return;
+            pendingEventsRef.current.delete(key);
+            setLiveTurns((current) => ({ ...current, [key]: emptyTurn(userText, userMessageSeqFloor, userImages) }));
+        },
+        []
+    );
 
     const clearLiveTurn = useCallback((key: string) => {
         if (key === "") return;
@@ -230,10 +353,7 @@ export function useLiveTurns() {
     const flushLiveTurn = useCallback(
         (key: string) => {
             if (key === "") return;
-            if (flushTimerRef.current != null) {
-                clearTimeout(flushTimerRef.current);
-                flushTimerRef.current = null;
-            }
+            cancelScheduledFlush();
             const pending = pendingEventsRef.current.get(key);
             if (pending == null || pending.length === 0) {
                 if (pendingEventsRef.current.size > 0) scheduleFlush();
@@ -249,7 +369,7 @@ export function useLiveTurns() {
             });
             if (pendingEventsRef.current.size > 0) scheduleFlush();
         },
-        [scheduleFlush]
+        [cancelScheduledFlush, scheduleFlush]
     );
 
     const handleChatEvent = useCallback(
@@ -258,9 +378,14 @@ export function useLiveTurns() {
             const pending = pendingEventsRef.current.get(key) ?? [];
             pending.push(evt);
             pendingEventsRef.current.set(key, pending);
+            // Flush immediately on tool lifecycle transitions so spinners and results feel instant.
+            if (evt.type === "tool_call_start" || evt.type === "tool_call_end") {
+                flushLiveTurn(key);
+                return;
+            }
             scheduleFlush();
         },
-        [scheduleFlush]
+        [flushLiveTurn, scheduleFlush]
     );
 
     const setTurnError = useCallback((key: string, error: LiveTurnError) => {
@@ -318,7 +443,7 @@ export function liveTurnToTimelineItems(turn: LiveTurn, userMessagePersisted = f
 
     // 连续 text 段合并为一条 assistant 消息（与落盘一致：一条消息 = 一段正文）。
     const flushText = () => {
-        if (!openText) return;
+        if (openText.length === 0 && openThinking.trim() === "") return;
         const text = openText.join("\n");
         items.push({
             kind: "message",
@@ -373,26 +498,86 @@ export function liveTurnToTimelineItems(turn: LiveTurn, userMessagePersisted = f
 export function LiveTurnBlock({
     turn,
     userMessagePersisted = false,
+    streaming = true,
+    initialOpenTools,
     onRetry,
     onContinue,
+    onRespondAskUser,
+    onOpenFile,
 }: {
     turn: LiveTurn;
     userMessagePersisted?: boolean;
+    streaming?: boolean;
+    /** 初始展开的 live 工具（key = items 下标）；仅测试/特殊入口用，默认全折叠。 */
+    initialOpenTools?: Record<number, boolean>;
     onRetry?: () => void;
     onContinue?: () => void;
+    /** ask_user 决策回调（B4-C）：session-detail 接 HubActCommand 写回，reject 时卡片显示错误。 */
+    onRespondAskUser?: (askUserId: string, response: AskUserResponse) => void | Promise<void>;
+    /** 改动文件芯片点击回调：复用 preview 的文件打开能力。 */
+    onOpenFile?: (path: string) => void;
 }) {
     // live 工具行展开状态（key = items 数组下标；items 只追加，顺序稳定）
-    const [openLiveTools, setOpenLiveTools] = useState<Record<number, boolean>>({});
+    const [openLiveTools, setOpenLiveTools] = useState<Record<number, boolean>>(initialOpenTools ?? {});
+    // 用户气泡内图片的灯箱预览状态
+    const [lightboxImage, setLightboxImage] = useState<MessageImage | null>(null);
     const { t } = useTranslation("aisessions");
     const items = turn.items;
+    const formatLiveToolPreview = (tool: LiveToolRun) => {
+        if (tool.phase === "preparing") {
+            return tool.args ? liveToolPreview(tool.args) : "preparing…";
+        }
+        return liveToolPreview(tool.args);
+    };
+    // 纯图片发送（userText 为空）也要出用户回显气泡。
+    const showUserEcho =
+        !userMessagePersisted && (turn.userText !== "" || (turn.userImages?.length ?? 0) > 0);
+    // B4-C：工具展开区 —— edit/write 类工具优先解析结构化 diff，不命中再回退 <pre>；
+    // B5-A：终端类工具（bash/shell/exec）运行中改走 LiveBashOutput（实时尾部滚动）。
+    const renderToolDetail = (tool: LiveToolRun) => {
+        const detailParts = [
+            tool.args ? `${i18n.t("aisessions:liveTurn.input")}\n${tool.args}` : "",
+            tool.result ? `${i18n.t("aisessions:liveTurn.output")}\n${tool.result}` : "",
+        ].filter(Boolean);
+        const diff = parseToolDiff(tool.name, tool.args, tool.result);
+        if (diff != null) return <ToolDiffView diff={diff} />;
+        if (detailParts.length > 0) {
+            const running = tool.status == null || tool.status === "running";
+            if (running && TerminalToolNames.has(tool.name)) {
+                return <LiveBashOutput content={detailParts.join("\n\n")} />;
+            }
+            return (
+                <pre className="max-h-[360px] overflow-auto whitespace-pre-wrap break-words rounded bg-panel p-2 text-[11px] leading-4 text-primary">
+                    {detailParts.join("\n\n")}
+                </pre>
+            );
+        }
+        return <div className="text-secondary">{t("aisessions:liveTurn.noToolDetail")}</div>;
+    };
+    // B4-C：回合底部改动文件汇总条（同一文件多次改动计数累加）。
+    const changedFiles: ChangedFileEntry[] = extractChangedFiles(
+        items.flatMap((item) =>
+            item.kind === "tool" ? [{ name: item.tool.name, args: item.tool.args, output: item.tool.result }] : []
+        )
+    );
     return (
-        <div className="mt-2 flex flex-col gap-2">
-            {turn.userText && !userMessagePersisted ? (
+        <div className="mt-2 flex flex-col gap-2" data-testid="aisessions-live-turn">
+            {showUserEcho ? (
                 <div className="flex justify-end">
-                    <div className="max-w-[78%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md border border-accent/25 bg-accent/10 px-3.5 py-2.5 text-[13.5px] leading-relaxed text-primary">
+                    <div className="max-w-[78%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md border border-accent/25 bg-accent/10 px-3.5 py-2.5 text-[12px] leading-relaxed text-primary">
                         {turn.userText}
+                        {!userMessagePersisted && (turn.userImages?.length ?? 0) > 0 ? (
+                            <MessageImageGrid
+                                images={turn.userImages}
+                                onPreview={setLightboxImage}
+                                className={turn.userText !== "" ? "mt-1.5" : undefined}
+                            />
+                        ) : null}
                     </div>
                 </div>
+            ) : null}
+            {lightboxImage != null ? (
+                <ImageLightbox image={lightboxImage} onClose={() => setLightboxImage(null)} />
             ) : null}
             {/* 将连续的 tool items 分组渲染 ToolGroup */}
             {(() => {
@@ -405,27 +590,17 @@ export function LiveTurnBlock({
                         const { item, idx } = toolBuf[0];
                         const tool = item.tool;
                         const running = tool.status == null || tool.status === "running";
-                        const detailParts = [
-                            tool.args ? `${i18n.t("aisessions:liveTurn.input")}\n${tool.args}` : "",
-                            tool.result ? `${i18n.t("aisessions:liveTurn.output")}\n${tool.result}` : "",
-                        ].filter(Boolean);
                         groups.push(
                             <ToolCallRow
                                 key={`live-tool-${idx}`}
                                 name={tool.name}
-                                preview={liveToolPreview(tool.args)}
+                                preview={formatLiveToolPreview(tool)}
                                 status={running ? "running" : tool.status === "failed" ? "failed" : "completed"}
                                 animateStatus={!running}
                                 expanded={openLiveTools[idx] ?? false}
                                 onToggle={() => setOpenLiveTools((current) => ({ ...current, [idx]: !current[idx] }))}
                             >
-                                {detailParts.length > 0 ? (
-                                    <pre className="max-h-[360px] overflow-auto whitespace-pre-wrap break-words rounded bg-panel p-2 text-[11px] leading-4 text-primary">
-                                        {detailParts.join("\n\n")}
-                                    </pre>
-                                ) : (
-                                    <div className="text-secondary">{t("aisessions:liveTurn.noToolDetail")}</div>
-                                )}
+                                {renderToolDetail(tool)}
                             </ToolCallRow>
                         );
                     } else {
@@ -451,15 +626,11 @@ export function LiveTurnBlock({
                                 {toolBuf.map(({ item, idx }) => {
                                     const tool = item.tool;
                                     const running = tool.status == null || tool.status === "running";
-                                    const detailParts = [
-                                        tool.args ? `${i18n.t("aisessions:liveTurn.input")}\n${tool.args}` : "",
-                                        tool.result ? `${i18n.t("aisessions:liveTurn.output")}\n${tool.result}` : "",
-                                    ].filter(Boolean);
                                     return (
                                         <ToolCallRow
                                             key={`live-tool-${idx}`}
                                             name={tool.name}
-                                            preview={liveToolPreview(tool.args)}
+                                            preview={formatLiveToolPreview(tool)}
                                             status={
                                                 running ? "running" : tool.status === "failed" ? "failed" : "completed"
                                             }
@@ -469,13 +640,7 @@ export function LiveTurnBlock({
                                                 setOpenLiveTools((current) => ({ ...current, [idx]: !current[idx] }))
                                             }
                                         >
-                                            {detailParts.length > 0 ? (
-                                                <pre className="max-h-[360px] overflow-auto whitespace-pre-wrap break-words rounded bg-panel p-2 text-[11px] leading-4 text-primary">
-                                                    {detailParts.join("\n\n")}
-                                                </pre>
-                                            ) : (
-                                                <div className="text-secondary">{t("aisessions:liveTurn.noToolDetail")}</div>
-                                            )}
+                                            {renderToolDetail(tool)}
                                         </ToolCallRow>
                                     );
                                 })}
@@ -492,13 +657,20 @@ export function LiveTurnBlock({
                         const isLast = idx === items.length - 1;
                         if (item.kind === "thinking") {
                             groups.push(
-                                <ThinkingDisclosure key={`live-thinking-${idx}`} text={item.text} streaming={isLast} />
+                                <ThinkingDisclosure
+                                    key={`live-thinking-${idx}`}
+                                    text={item.text}
+                                    streaming={streaming && isLast}
+                                />
                             );
                         } else {
                             groups.push(
-                                <div key={`live-text-${idx}`} className="w-full min-w-0 px-1 py-0.5 text-sm">
-                                    <WaveStreamdown text={item.text} parseIncompleteMarkdown />
-                                    {isLast ? <span className="ly-cursor" /> : null}
+                                <div key={`live-text-${idx}`} className="w-full min-w-0 px-1 py-0.5 text-[12px]">
+                                    <WaveStreamdown
+                                        text={item.text}
+                                        parseIncompleteMarkdown={streaming && isLast}
+                                    />
+                                    {streaming && isLast ? <span className="ly-cursor" /> : null}
                                 </div>
                             );
                         }
@@ -507,8 +679,18 @@ export function LiveTurnBlock({
                 flushToolBuf();
                 return groups;
             })()}
-            {items.length === 0 && !turn.error ? (
-                <div className="flex items-center gap-1.5 px-1 py-2">
+            {turn.askUsers != null && turn.askUsers.length > 0
+                ? turn.askUsers.map((ask) => (
+                      <AskUserCard
+                          key={ask.askUserId}
+                          askUserId={ask.askUserId}
+                          body={ask.body}
+                          onRespond={onRespondAskUser}
+                      />
+                  ))
+                : null}
+            {items.length === 0 && !turn.error && streaming ? (
+                <div className="flex items-center gap-1.5 px-1 py-2" role="status" aria-live="polite">
                     <span className="ly-flow-dot" />
                     <span className="ly-flow-dot" />
                     <span className="ly-flow-dot" />
@@ -541,6 +723,11 @@ export function LiveTurnBlock({
                             <span>{t("aisessions:liveTurn.retry")}</span>
                         </button>
                     </div>
+                </div>
+            ) : null}
+            {changedFiles.length > 0 ? (
+                <div className="px-1">
+                    <ChangedFilesStrip files={changedFiles} onOpenFile={onOpenFile} />
                 </div>
             ) : null}
         </div>

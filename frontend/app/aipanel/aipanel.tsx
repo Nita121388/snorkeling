@@ -201,29 +201,86 @@ const AIBuilderWelcomeMessage = memo(() => {
 
 AIBuilderWelcomeMessage.displayName = "AIBuilderWelcomeMessage";
 
+type WaveAIErrorHintKey =
+    | "aipanel:panel.errorHint403"
+    | "aipanel:panel.errorHint401"
+    | "aipanel:panel.errorHint404";
+
+function getWaveAIErrorHintKey(errorMessage: string): WaveAIErrorHintKey | null {
+    if (/\bstatus 403\b/i.test(errorMessage)) {
+        return "aipanel:panel.errorHint403";
+    }
+    if (/\bstatus 401\b/i.test(errorMessage)) {
+        return "aipanel:panel.errorHint401";
+    }
+    if (/\bstatus 404\b/i.test(errorMessage)) {
+        return "aipanel:panel.errorHint404";
+    }
+    return null;
+}
+
 const AIErrorMessage = memo(() => {
     const { t } = useTranslation("aipanel");
     const model = WaveAIModel.getInstance();
     const errorMessage = jotai.useAtomValue(model.errorMessage);
+    const [copied, setCopied] = useState(false);
+    const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    useEffect(() => {
+        return () => {
+            if (copyTimerRef.current) {
+                clearTimeout(copyTimerRef.current);
+            }
+        };
+    }, []);
 
     if (!errorMessage) {
         return null;
     }
 
+    const hintKey = getWaveAIErrorHintKey(errorMessage);
+    const hint = hintKey ? t(hintKey) : null;
+
+    const handleCopyError = () => {
+        if (!navigator.clipboard?.writeText) {
+            return;
+        }
+        navigator.clipboard.writeText(errorMessage).then(() => {
+            setCopied(true);
+            if (copyTimerRef.current) {
+                clearTimeout(copyTimerRef.current);
+            }
+            copyTimerRef.current = setTimeout(() => setCopied(false), 1500);
+        });
+    };
+
     return (
-        <div className="px-4 py-2 text-error bg-error/10 border-l-4 border-error mx-2 mb-2 relative">
-            <button
-                onClick={() => model.clearError()}
-                className="absolute top-2 right-2 text-error hover:text-error/80 cursor-pointer z-10 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent"
-                aria-label={t("aipanel:panel.closeError")}
-            >
-                <i className="fa fa-times text-sm"></i>
-            </button>
-            <div className="text-sm pr-6 max-h-[100px] overflow-y-auto">
-                {errorMessage}
+        <div className="mx-2 mb-2 rounded-r border-l-4 border-error bg-error/10 px-3 py-2 text-error">
+            <div className="flex items-start gap-2">
+                <div className="min-w-0 flex-1 space-y-1">
+                    {hint ? <div className="text-xs font-medium text-error">{hint}</div> : null}
+                    <div className="max-h-[96px] overflow-y-auto overflow-x-hidden whitespace-pre-wrap break-all text-xs leading-relaxed text-error/90">
+                        {errorMessage}
+                    </div>
+                </div>
+                <button
+                    onClick={() => model.clearError()}
+                    className="shrink-0 cursor-pointer rounded p-0.5 text-error hover:text-error/80 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+                    aria-label={t("aipanel:panel.closeError")}
+                >
+                    <i className="fa fa-times text-xs"></i>
+                </button>
+            </div>
+            <div className="mt-1.5 flex items-center justify-end gap-2">
+                <button
+                    onClick={handleCopyError}
+                    className="cursor-pointer rounded px-1.5 py-0.5 text-xs text-error underline hover:text-error/80 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+                >
+                    {copied ? t("aipanel:panel.copiedError") : t("aipanel:panel.copyError")}
+                </button>
                 <button
                     onClick={() => model.clearChat()}
-                    className="ml-2 text-xs text-error hover:text-error/80 cursor-pointer underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+                    className="cursor-pointer rounded px-1.5 py-0.5 text-xs text-error underline hover:text-error/80 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent"
                 >
                     {t("aipanel:panel.newChat")}
                 </button>

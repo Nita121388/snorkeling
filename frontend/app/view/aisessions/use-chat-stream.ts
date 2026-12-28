@@ -17,15 +17,20 @@ export type ChatEvent = {
     toolName?: string;
     toolCallId?: string;
     toolStatus?: string;
+    toolPhase?: "preparing" | "executing";
     detail?: string;
     error?: string;
     notice?: string;
-    usage?: { it?: number; ot?: number; cost?: number };
+    persisted?: boolean;
+    usage?: { it?: number; ot?: number; cr?: number; cw?: number; cost?: number };
     turnId?: string;
     state?: any; // session_state shape
     // command_result frames
     command?: string;
     data?: any;
+    // ask_user permission/confirm/select request (B4-C): id + structured body
+    askUserId?: string;
+    askUserBody?: Record<string, unknown>;
     // Per-session sequence number (headless follow resume cursor).
     seq?: number;
 };

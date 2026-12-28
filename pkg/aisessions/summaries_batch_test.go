@@ -7,6 +7,7 @@ import (
 	"context"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 func newBatchTestManager(t *testing.T) *Manager {
@@ -53,7 +54,7 @@ func TestResolveSummariesHitsIndexWithoutFullScan(t *testing.T) {
 		t.Fatalf("set note: %v", err)
 	}
 
-	resolved, missing := manager.ResolveSummaries(ctx, []string{"batch-1"})
+	resolved, missing := manager.ResolveSummaries(ctx, []string{"batch-1"}, time.Time{})
 	if len(missing) != 0 {
 		t.Fatalf("expected no missing identifiers, got %v", missing)
 	}
@@ -73,7 +74,7 @@ func TestResolveSummariesReportsMissingIdentifiers(t *testing.T) {
 	manager := newBatchTestManager(t)
 	ctx := context.Background()
 
-	resolved, missing := manager.ResolveSummaries(ctx, []string{"does-not-exist"})
+	resolved, missing := manager.ResolveSummaries(ctx, []string{"does-not-exist"}, time.Time{})
 	if len(resolved) != 0 {
 		t.Fatalf("expected no resolutions, got %#v", resolved)
 	}
@@ -94,7 +95,7 @@ func TestResolveSummariesDedupesAndSkipsBlanks(t *testing.T) {
 	})
 
 	ctx := context.Background()
-	resolved, missing := manager.ResolveSummaries(ctx, []string{"batch-2", "batch-2", "  ", ""})
+	resolved, missing := manager.ResolveSummaries(ctx, []string{"batch-2", "batch-2", "  ", ""}, time.Time{})
 	if len(missing) != 0 {
 		t.Fatalf("expected no missing identifiers, got %v", missing)
 	}
@@ -108,8 +109,45 @@ func TestResolveSummariesDedupesAndSkipsBlanks(t *testing.T) {
 
 func TestResolveSummariesEmptyInput(t *testing.T) {
 	manager := newBatchTestManager(t)
-	resolved, missing := manager.ResolveSummaries(context.Background(), nil)
+	resolved, missing := manager.ResolveSummaries(context.Background(), nil, time.Time{})
 	if len(resolved) != 0 || len(missing) != 0 {
 		t.Fatalf("expected empty results, got resolved=%#v missing=%#v", resolved, missing)
+	}
+}
+
+func TestResolveSummariesExpiredDeadlineStillResolvesIndexHits(t *testing.T) {
+	manager := newBatchTestManager(t)
+	key := "codex:batch-3:/tmp/batch-3.jsonl"
+	seedIndexedSession(t, manager, key, SessionSummary{
+		Key:      key,
+		ID:       "batch-3",
+		Source:   "codex",
+		Title:    "indexed",
+		FilePath: "/tmp/batch-3.jsonl",
+	})
+
+	ctx := context.Background()
+	// Budget already exhausted: index hits still resolve; unknown identifiers
+	// land in missing immediately instead of escalating into per-item Summary
+	// calls that could outlive the caller's RPC deadline (INBOX L88).
+	deadline := time.Now().Add(-time.Second)
+	resolved, missing := manager.ResolveSummaries(ctx, []string{"batch-3", "unknown-1", "unknown-2"}, deadline)
+	if len(resolved) != 1 || resolved["batch-3"].Key != key {
+		t.Fatalf("expected the indexed hit to resolve, got %#v", resolved)
+	}
+	if len(missing) != 2 {
+		t.Fatalf("expected the two unknown identifiers in missing, got %v", missing)
+	}
+}
+
+func TestResolveSummariesDeadlineZeroMeansUnbounded(t *testing.T) {
+	manager := newBatchTestManager(t)
+	ctx := context.Background()
+	resolved, missing := manager.ResolveSummaries(ctx, []string{"does-not-exist"}, time.Time{})
+	if len(resolved) != 0 {
+		t.Fatalf("expected no resolutions, got %#v", resolved)
+	}
+	if len(missing) != 1 {
+		t.Fatalf("expected the unknown identifier in missing, got %v", missing)
 	}
 }

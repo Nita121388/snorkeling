@@ -159,7 +159,26 @@ export function isPendingApprovalRecord(r: HubRecord): boolean {
 }
 
 export function isInboxRecord(r: HubRecord): boolean {
-    return r.sourceId !== "commontext" && (r.type === "inbox" || r.type === "gate" || r.type === "proposal");
+    return !isCommonTextSource(r) && (r.type === "inbox" || r.type === "gate" || r.type === "proposal");
+}
+
+/**
+ * The backend CommonText bridge (pkg/hub/adapter_commontext.go) emits records
+ * with sourceId "src-commontext"; "commontext" is the legacy/mock value still
+ * used by older stub clients in tests. Both route through the desktop-UI
+ * commontext-model write path, never the generic HubActCommand path (the
+ * backend bridge is patch-locked and errors on pending-card approvals).
+ */
+export function isCommonTextSource(r: Pick<HubRecord, "sourceId">): boolean {
+    return r.sourceId === "commontext" || r.sourceId === "src-commontext";
+}
+
+/**
+ * Hub commontext record ids are "ct:<cardId>" (see CommonTextBridge.List);
+ * commontext-model approve/reject expects the raw card id without the prefix.
+ */
+export function commontextCardIdFromRecord(r: Pick<HubRecord, "id">): string {
+    return r.id.startsWith("ct:") ? r.id.slice("ct:".length) : r.id;
 }
 
 /** Localized type-chip label for the board cards (ask_user/schema_mount get a
@@ -188,11 +207,11 @@ export function hubViewIdFromRecord(r: HubRecord): string {
 }
 
 export function isNoteRecord(r: HubRecord): boolean {
-    return r.type === "note" || r.type === "journal" || r.type === "memory" || r.sourceId === "commontext";
+    return r.type === "note" || r.type === "journal" || r.type === "memory" || isCommonTextSource(r);
 }
 
 export function primaryApproveActionKey(r: HubRecord): string {
-    if (r.sourceId === "commontext") {
+    if (isCommonTextSource(r)) {
         return "approve";
     }
     const primary = r.actions?.find((a) => a.primary && !a.danger);
@@ -218,7 +237,7 @@ export function primaryApproveActionKey(r: HubRecord): string {
 }
 
 export function rejectActionKey(r: HubRecord): string {
-    if (r.sourceId === "commontext") {
+    if (isCommonTextSource(r)) {
         return "reject";
     }
     const danger = r.actions?.find((a) => a.danger);
@@ -268,7 +287,7 @@ export async function executeHubRecordAction(
                 : i18n.t("commontext:hub.viewRejectedMsg", { title: rec.title }),
         };
     }
-    if (rec.sourceId === "commontext" && rec.pendingReview) {
+    if (isCommonTextSource(rec) && rec.pendingReview) {
         if (!opts.confirm) {
             return {
                 message: i18n.t("commontext:hub.previewCommonText"),
@@ -283,10 +302,10 @@ export async function executeHubRecordAction(
             };
         }
         if (actionKey === "reject" || actionKey === "dismiss") {
-            await client.rejectCommonText(rec.id);
+            await client.rejectCommonText(commontextCardIdFromRecord(rec));
             return { message: i18n.t("commontext:hub.rejectedMsg", { title: rec.title }) };
         }
-        await client.approveCommonText(rec.id);
+        await client.approveCommonText(commontextCardIdFromRecord(rec));
         return { message: i18n.t("commontext:hub.approvedMsg", { title: rec.title }) };
     }
 

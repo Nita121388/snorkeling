@@ -139,7 +139,7 @@ export const HeroHoverCompanionPanel = React.memo(function HeroHoverCompanionPan
     liveSessions: externalLiveSessions,
     agentRuns: externalAgentRuns,
     pinned,
-    autoPinned,
+    autoPinned: _autoPinned,
     onTogglePin,
     onAutoPinBusyChange,
     onRecordsChanged,
@@ -349,7 +349,8 @@ export const HeroHoverCompanionPanel = React.memo(function HeroHoverCompanionPan
     const displayName = isBlank(hero.name) ? hero.id : hero.name;
     const displayEmoji = isBlank(hero.emoji) ? "🦸" : hero.emoji;
     const effectiveModel = !isBlank(modelOverride) ? modelOverride : hero.model;
-    const isPinnedVisual = pinned || autoPinned;
+    // User decision A (INBOX L79): thumbtack reflects manual pin only.
+    const isPinnedVisual = pinned;
 
     return (
         <aside

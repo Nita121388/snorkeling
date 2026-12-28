@@ -54,6 +54,7 @@ export function SessionNoteSection({
     canEditProperties = false,
     onOpenCardDialog,
     variant = "detail",
+    beforeFooter,
     footerExtra,
     onRenameTitle,
     hideTitle = false,
@@ -74,6 +75,8 @@ export function SessionNoteSection({
     variant?: "detail" | "hover";
     /** hover 卡底部右组的额外内容（session id + 复制），与 AI 按钮同一行右对齐。 */
     footerExtra?: React.ReactNode;
+    /** 可选插槽：渲染在最后一行属性之后、footer（+ 添加属性 / AI 按钮）之前。 */
+    beforeFooter?: React.ReactNode;
     /**
      * 手动改名的提交回调（可选）。
      *
@@ -456,6 +459,7 @@ export function SessionNoteSection({
                     onRenameProperty={canEditProperties ? renameProperty : undefined}
                     onRetypeProperty={canEditProperties ? retypeProperty : undefined}
                     onMoveProperty={canEditProperties ? moveProperty : undefined}
+                    beforeFooter={beforeFooter}
                     footer={
                         canEditProperties || footerExtra != null ? (
                             <>

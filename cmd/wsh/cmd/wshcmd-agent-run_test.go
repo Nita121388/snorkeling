@@ -4,11 +4,17 @@
 package cmd
 
 import (
+	"bytes"
 	"encoding/base64"
+	"encoding/json"
 	"strings"
 	"testing"
 	"time"
 	"unicode/utf8"
+
+	"github.com/wavetermdev/waveterm/pkg/baseds"
+	"github.com/wavetermdev/waveterm/pkg/wshrpc"
+	"github.com/wavetermdev/waveterm/pkg/wshutil"
 )
 
 // TestAgentRunCmdRegistered guards the wiring: `agent run` and all seven
@@ -230,5 +236,73 @@ func TestAgentRunWaitSettleAndFileAliases(t *testing.T) {
 	}
 	if agentRunSendCmd.Flags().Lookup("prompt-file") == nil {
 		t.Fatal("agent run send is missing --prompt-file alias for --text-file")
+	}
+}
+
+// TestAgentRunWaitTimeoutExitsCode3 pins the INBOX L84/L87-② contract end to
+// end: when the server answers `agentrunwait` with a structured timeout
+// snapshot (timedOut=true, no transport error), the CLI must print the JSON,
+// return no error, and exit with code 3 — not 1 — so a controller can branch
+// on the exit code without parsing stderr. The loopback answers the RPC the
+// same way the server does at its deadline (WshServer.AgentRunWaitCommand).
+func TestAgentRunWaitTimeoutExitsCode3(t *testing.T) {
+	inCh := make(chan baseds.RpcInputChType, 8)
+	outCh := make(chan []byte, 8)
+	client := wshutil.MakeWshRpcWithChannels(inCh, outCh, wshrpc.RpcContext{}, nil, "agentrunwait-loopback")
+	serverDone := make(chan struct{})
+	go func() {
+		defer close(serverDone)
+		for raw := range outCh {
+			var msg wshutil.RpcMessage
+			if err := json.Unmarshal(raw, &msg); err != nil {
+				continue
+			}
+			if msg.Command != "agentrunwait" {
+				// wshactivity and friends: an empty reply keeps them moving.
+				inCh <- baseds.RpcInputChType{MsgBytes: mustMarshal(t, wshutil.RpcMessage{ResId: msg.ReqId, Data: map[string]any{}})}
+				continue
+			}
+			inCh <- baseds.RpcInputChType{MsgBytes: mustMarshal(t, wshutil.RpcMessage{
+				ResId: msg.ReqId,
+				Data: map[string]any{
+					"runId":       "r-123",
+					"source":      "pi",
+					"state":       "streaming",
+					"agentActive": true,
+					"createdAt":   100,
+					"updatedAt":  300,
+					"startedAt":  100,
+					"timedOut":    true,
+				},
+			})}
+		}
+	}()
+
+	oldTimeout, oldSettle, oldJSON := agentRunTimeout, agentRunSettle, agentRunJSON
+	oldClient, oldExit := RpcClient, WshExitCode
+	oldOut := WrappedStdout
+	var buf bytes.Buffer
+	agentRunTimeout, agentRunSettle, agentRunJSON = 20*time.Minute, time.Duration(0), true
+	WrappedStdout = &buf
+	RpcClient, WshExitCode = client, 0
+	defer func() {
+		agentRunTimeout, agentRunSettle, agentRunJSON = oldTimeout, oldSettle, oldJSON
+		RpcClient, WshExitCode = oldClient, oldExit
+		WrappedStdout = oldOut
+		close(inCh)
+		select {
+		case <-serverDone:
+		case <-time.After(2 * time.Second):
+		}
+	}()
+
+	if err := agentRunWaitRun(agentRunWaitCmd, []string{"r-123"}); err != nil {
+		t.Fatalf("a wait timeout must not surface as an error, got %v", err)
+	}
+	if WshExitCode != 3 {
+		t.Fatalf("wait timeout exit code = %d, want 3 (timedOut=true path)", WshExitCode)
+	}
+	if !strings.Contains(buf.String(), "\"timedOut\":true") {
+		t.Fatalf("--json output must carry timedOut=true, got %q", buf.String())
 	}
 }

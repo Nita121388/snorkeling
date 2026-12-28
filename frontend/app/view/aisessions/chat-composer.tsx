@@ -8,14 +8,26 @@
 // slash logic lives in chat-slash.ts (unit-tested).
 
 import { i18n } from "@/i18n/config";
+import { getApi } from "@/store/global";
+import { RpcApi } from "@/store/wshclientapi";
+import { TabRpcClient } from "@/store/wshrpcutil";
 import { getWebServerEndpoint } from "@/util/endpoints";
-import { cn } from "@/util/util";
+import { cn, makeConnRoute } from "@/util/util";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
+    MAX_ATTACHED_FILES,
+    MAX_INLINE_FILE_BYTES,
+    classifyFiles,
+    formatFileSize,
+    formatMessageWithAttachments,
+    isLikelyTextFile,
+    type PendingFileRef,
+} from "./chat-attachments";
+import {
     builtinCommandsFor,
-    capabilitiesFor,
     canChatWith,
+    capabilitiesFor,
     isCommandAllowed,
     modelChipInteractive,
     showImageControl,
@@ -23,7 +35,27 @@ import {
     startupModelOptions,
     useChatProviderCapabilities,
 } from "./chat-capabilities";
-import { filterSlashItems, mergeSlashItems, parseSlashQuery, slashSourceLabel, type SlashItem } from "./chat-slash";
+import {
+    clearDraft,
+    isCursorOnFirstLine,
+    loadDraft,
+    loadPromptHistory,
+    migrateDraftOnPromote,
+    pushPromptHistory,
+    recallHistoryNext,
+    recallHistoryPrev,
+    saveDraft,
+    type HistoryRecallState,
+} from "./chat-draft-store";
+import { applyMentionReplacement, parseMentionQuery, rankMentionMatches } from "./chat-mention";
+import {
+    filterSlashItems,
+    mergeLocalSkills,
+    mergeSlashItems,
+    parseSlashQuery,
+    slashSourceLabel,
+    type SlashItem,
+} from "./chat-slash";
 import { GitStatusBar } from "./git-status-bar";
 import { MessageQueuePill } from "./message-queue-pill";
 import type { QueuedMessage } from "./message-queue-store";
@@ -68,6 +100,18 @@ function fileToPendingImage(file: File): Promise<PendingImage> {
     });
 }
 
+// File -> 真实绝对路径（Electron preload webUtils.getPathForFile）。
+// 单测 / 非 Electron 环境（无 window.api）安全返回 ""；已废弃的 file.path 一律不用。
+function resolveLocalPath(file: File): string {
+    try {
+        const api = getApi() as ElectronApi | undefined;
+        const path = api?.getPathForFile?.(file);
+        return typeof path === "string" ? path : "";
+    } catch {
+        return "";
+    }
+}
+
 type AgentStateInfo = {
     sessionId?: string;
     thinkingLevel?: string;
@@ -75,7 +119,7 @@ type AgentStateInfo = {
     model?: { provider?: string; id?: string; name?: string } | null;
 };
 
-type PanelMode = null | "commands" | "agents" | "models" | "levels";
+type PanelMode = null | "commands" | "mentions" | "agents" | "models" | "levels";
 
 type ModelOption = { provider?: string; id?: string; name?: string };
 
@@ -118,6 +162,8 @@ type ChatComposerProps = {
     onSend: (body: ChatRequestBody) => void;
     onQueue: (body: ChatRequestBody) => void;
     onAbort: () => void;
+    /** Steer now: inject this input into the running turn (pi-only, B3-C). */
+    onSteer?: (body: ChatRequestBody) => void;
     onQueueCancel?: (id: string) => void;
     onQueuePromote?: (id: string) => void;
     onQueueReorder?: (id: string, targetIdx: number) => void;
@@ -125,7 +171,12 @@ type ChatComposerProps = {
     onQueueUpdate?: (id: string, body: ChatRequestBody) => void;
     onSourceChange?: (source: string) => void;
     contextUsagePercent?: number;
-    usage?: { input?: number; output?: number };
+    usage?: { input?: number; output?: number; cost?: number; cr?: number; cw?: number };
+    /**
+     * B5-B 编辑并重发：把历史用户消息填回输入框（nonce 变化触发一次填充）。
+     * 填充时退出历史浏览态并聚焦到末尾；不传时零行为。
+     */
+    prefill?: { text: string; nonce: number } | null;
 };
 
 function ChatComposerInner({
@@ -146,6 +197,7 @@ function ChatComposerInner({
     onSend,
     onQueue,
     onAbort,
+    onSteer,
     onQueueCancel,
     onQueuePromote,
     onQueueReorder,
@@ -153,11 +205,25 @@ function ChatComposerInner({
     onSourceChange,
     contextUsagePercent,
     usage,
+    prefill,
 }: ChatComposerProps) {
     const { t } = useTranslation("aisessions");
-    const [input, setInput] = useState("");
+    const [input, setInput] = useState(() => loadDraft(window.localStorage, source, sessionId));
     const [images, setImages] = useState<PendingImage[]>([]);
+    // W2：通用文件引用芯片（非图片附件，发送时拼进 <attached_files> 块）
+    const [fileRefs, setFileRefs] = useState<PendingFileRef[]>([]);
+    // W2：拖拽悬停高亮（dragDepthRef 防子元素 enter/leave 闪烁）
+    const [dragOver, setDragOver] = useState(false);
+    const dragDepthRef = useRef(0);
+    // W2：@ 文件引用面板（跟随 textarea 光标）
+    const [cursorPos, setCursorPos] = useState(0);
+    const [mentionItems, setMentionItems] = useState<FileNameSearchMatch[]>([]);
+    const [mentionSearching, setMentionSearching] = useState(false);
+    const [dismissedMentionKey, setDismissedMentionKey] = useState<string | null>(null);
     const [dynamicCommands, setDynamicCommands] = useState<SlashItem[]>([]);
+    // B3-C: 本地文件系统 Skills（project/global .agents/skills 扫描），与 agent
+    // 能力位无关 —— 即使 !supportsSlashCommands 也能出现在 / 面板里。
+    const [localSkills, setLocalSkills] = useState<SlashItem[]>([]);
     const [agentState, setAgentState] = useState<AgentStateInfo | null>(null);
     const [notice, setNotice] = useState("");
     const [panelMode, setPanelMode] = useState<PanelMode>(null);
@@ -190,6 +256,55 @@ function ChatComposerInner({
     const fileInputRef = useRef<HTMLInputElement>(null);
     const endpoint = `${getWebServerEndpoint()}/api/aisessions-chat`;
     const clientKeyRef = useRef(`gui-${crypto.randomUUID()}`);
+    // W2：历史回溯（↑/↓）与草稿迁移的持久状态
+    const historyStateRef = useRef<HistoryRecallState>({ index: -1, stashedDraft: "" });
+    const historyListRef = useRef<string[]>([]);
+    const pendingSelectionRef = useRef<number | null>(null);
+    const prevSessionIdRef = useRef(sessionId);
+    const draftFlushRef = useRef({ source, sessionId, input });
+    draftFlushRef.current = { source, sessionId, input };
+
+    // W2 草稿持久化：切会话恢复该会话草稿；新会话晋升（"" -> sessionId）时迁移
+    // new.<source> 草稿而不覆盖用户正在输入的第 2 轮内容（composer 不卸载）。
+    useEffect(() => {
+        const prev = prevSessionIdRef.current;
+        prevSessionIdRef.current = sessionId;
+        if (prev === sessionId) return;
+        if (prev === "" && sessionId !== "") {
+            migrateDraftOnPromote(window.localStorage, source, sessionId);
+            return; // 不回读：保留当前输入，防抖 saveDraft 会落到新键上
+        }
+        setInput(loadDraft(window.localStorage, source, sessionId));
+        historyStateRef.current = { index: -1, stashedDraft: "" };
+    }, [sessionId, source]);
+
+    // 草稿防抖落盘（250ms）；卸载时补写一次，防丢最后一段输入
+    useEffect(() => {
+        const timer = window.setTimeout(() => {
+            saveDraft(window.localStorage, source, sessionId, input);
+        }, 250);
+        return () => window.clearTimeout(timer);
+    }, [input, source, sessionId]);
+    useEffect(() => {
+        return () => {
+            const { source, sessionId, input } = draftFlushRef.current;
+            saveDraft(window.localStorage, source, sessionId, input);
+        };
+    }, []);
+
+    // B5-B prefill（编辑并重发）：nonce 变化时把文本填入输入框、退出历史浏览态并
+    // 聚焦到末尾。同 nonce 的重渲染（对象引用变化）不重复填充，避免覆盖用户手动输入。
+    const prefillNonceRef = useRef<number | null>(null);
+    useEffect(() => {
+        if (prefill == null) return;
+        if (prefillNonceRef.current === prefill.nonce) return;
+        prefillNonceRef.current = prefill.nonce;
+        historyStateRef.current = { index: -1, stashedDraft: "" };
+        setInput(prefill.text);
+        setCursorPos(prefill.text.length);
+        pendingSelectionRef.current = prefill.text.length;
+        inputRef.current?.focus();
+    }, [prefill]);
 
     const baseBody = useMemo(
         () => ({
@@ -200,7 +315,7 @@ function ChatComposerInner({
             provider: provider ?? undefined,
             // Startup model preset wins only while the session hasn't started
             // (passed through to the CLI --model flag by the backend).
-            model: model ?? (sessionId ? undefined : startupModel ?? undefined),
+            model: model ?? (sessionId ? undefined : (startupModel ?? undefined)),
         }),
         [source, sessionId, projectPath, provider, model, startupModel]
     );
@@ -308,6 +423,34 @@ function ChatComposerInner({
         };
     }, [endpoint, baseBody, source, chatCapsLoaded, caps]);
 
+    // B3-C: 统一本地 / Skills —— get_local_skills 是纯本地文件扫描（后端在能力
+    // 门控之前短路，无 subprocess、无会话依赖），因此对所有 source（包括
+    // !supportsSlashCommands 的 antigravity）都在挂载/projectPath 变化时拉一次，
+    // 与 get_commands 并发。按 source+projectPath 去重，避免 startupModel 等
+    // baseBody 字段变化触发重复扫描；拉取失败静默降级（面板仅剩内置+动态命令）。
+    const localSkillsKeyRef = useRef<string | null>(null);
+    useEffect(() => {
+        const key = `${source}|${projectPath ?? ""}`;
+        if (localSkillsKeyRef.current === key) return;
+        localSkillsKeyRef.current = key;
+        void runChatCommand(endpoint, { ...baseBody, command: { name: "get_local_skills" } })
+            .then((res) => {
+                if (!res.ok || !Array.isArray(res.data?.commands)) return;
+                setLocalSkills(
+                    res.data.commands
+                        .filter((c: any) => typeof c?.name === "string")
+                        .map((c: any) => ({
+                            name: c.name as string,
+                            description: c.description as string | undefined,
+                            source: c.source as string | undefined,
+                        }))
+                );
+            })
+            .catch(() => {
+                // 本地 skills 拉取失败：/ 面板静默降级
+            });
+    }, [endpoint, baseBody, source, projectPath]);
+
     const chatSources = useMemo(() => chatSourcesForAvailability(availableSources), [availableSources]);
     const sourceAvailable = availableSources.has(source);
     const isRunning = streamStatus === "sending" || streamStatus === "streaming";
@@ -317,10 +460,13 @@ function ChatComposerInner({
         onAbort();
         inputRef.current?.focus();
     }, [onAbort]);
-    const hasContent = input.trim().length > 0 || images.length > 0;
+    const hasContent = input.trim().length > 0 || images.length > 0 || fileRefs.length > 0;
     // Streaming 状态下允许继续提交：走 steer 队列而不是杀掉在飞的 turn。
     const canSubmit =
-        sourceAvailable && !cliMissing && hasContent && (streamStatus === "idle" || streamStatus === "error" || isRunning);
+        sourceAvailable &&
+        !cliMissing &&
+        hasContent &&
+        (streamStatus === "idle" || streamStatus === "error" || isRunning);
 
     // 联动：切模型后按新模型刷新思考深度列表（不同模型支持的级别可能不同）
     const refreshThinkingLevels = useCallback(async () => {
@@ -382,19 +528,41 @@ function ChatComposerInner({
 
     // —— 面板数据：命令过滤 / 模型+思考深度合并选择器 ——
     const slashQuery = parseSlashQuery(input);
-    const effectiveMode: PanelMode = panelMode ?? (slashQuery != null ? "commands" : null);
+    // W2 @ 文件引用：仅行首/空白后的 @ 触发（邮箱不弹）；与 / 命令面板互斥，
+    // 手动打开的 chip 面板（panelMode）优先级更高。
+    const activeMention = useMemo(() => parseMentionQuery(input, cursorPos), [input, cursorPos]);
+    const activeMentionKey = activeMention != null ? `${activeMention.start}:${activeMention.query}` : null;
+    // Esc 只关一次：同一 @ token 期间保持关闭，token 变化（继续输入）后重新激活
+    const mentionMode =
+        panelMode == null && slashQuery == null && activeMention != null && activeMentionKey !== dismissedMentionKey;
+    const mentionQueryText = activeMention?.query ?? "";
+    const effectiveMode: PanelMode = panelMode ?? (slashQuery != null ? "commands" : mentionMode ? "mentions" : null);
+    // @ 面板走远端文件名搜索：本机会话 conn:local，SSH 会话路由到对应连接
+    const mentionRoute = useMemo(() => makeConnRoute(connection ?? ""), [connection]);
     // B3: built-ins render only what the agent supports (antigravity keeps
-    // /model, loses /think and /compact).
-    const allCommands = useMemo(() => builtinCommandsFor(caps, mergeSlashItems(dynamicCommands)), [dynamicCommands, caps]);
+    // /model, loses /think and /compact). B3-C: 本地 Skills 在 dynamic 之后
+    // 合入（dynamic 同名命令优先），再交给 builtin 头部拼接。
+    const allCommands = useMemo(
+        () => builtinCommandsFor(caps, mergeSlashItems(mergeLocalSkills(dynamicCommands, localSkills))),
+        [dynamicCommands, localSkills, caps]
+    );
     type PanelRow =
         | { kind: "command"; item: SlashItem }
         | { kind: "model"; item: ModelOption }
         | { kind: "level"; level: string }
-        | { kind: "agent"; agent: AvailableChatSourceDef };
+        | { kind: "agent"; agent: AvailableChatSourceDef }
+        | { kind: "mention"; item: FileNameSearchMatch };
 
     const panelRows: PanelRow[] = useMemo(() => {
         if (effectiveMode === "commands" && slashQuery != null) {
             return filterSlashItems(allCommands, slashQuery).map((item) => ({ kind: "command" as const, item }));
+        }
+        // @ 文件引用：按 query 排序（文件名命中优先）
+        if (effectiveMode === "mentions") {
+            return rankMentionMatches(mentionItems, mentionQueryText).map((item) => ({
+                kind: "mention" as const,
+                item,
+            }));
         }
         // 模型搜索：按名称/id/provider 子串过滤；思考深度仅按级别名匹配
         const q = pickerQuery.trim().toLowerCase();
@@ -422,12 +590,22 @@ function ChatComposerInner({
                 }));
         }
         return [];
-    }, [effectiveMode, slashQuery, allCommands, modelOptions, thinkingLevels, pickerQuery, chatSources]);
+    }, [
+        effectiveMode,
+        slashQuery,
+        allCommands,
+        modelOptions,
+        thinkingLevels,
+        pickerQuery,
+        chatSources,
+        mentionItems,
+        mentionQueryText,
+    ]);
 
     const [cmdIndex, setCmdIndex] = useState(0);
     useEffect(() => {
         setCmdIndex(0);
-    }, [panelMode, slashQuery, pickerQuery, modelOptions.length, thinkingLevels.length]);
+    }, [panelMode, slashQuery, pickerQuery, modelOptions.length, thinkingLevels.length, mentionQueryText, mentionMode]);
     const moveIndex = useCallback(
         (delta: number) => {
             const count = panelRows.length;
@@ -437,21 +615,89 @@ function ChatComposerInner({
         [panelRows.length]
     );
 
+    // W2 @ 文件搜索：150ms 防抖 + 世代号（cancelled）防竞态；projectPath 为空
+    // 时直接展示友好提示，不发无效 RPC。流式结果逐块追加。
+    useEffect(() => {
+        if (!mentionMode || !projectPath) {
+            setMentionItems([]);
+            setMentionSearching(false);
+            return;
+        }
+        let cancelled = false;
+        let stream: ReturnType<typeof RpcApi.RemoteFileNameSearchStreamCommand> | null = null;
+        setMentionItems([]);
+        setMentionSearching(true);
+        const timer = window.setTimeout(() => {
+            void (async () => {
+                try {
+                    stream = RpcApi.RemoteFileNameSearchStreamCommand(
+                        TabRpcClient,
+                        { path: projectPath, query: mentionQueryText, limit: 20 },
+                        { route: mentionRoute, timeout: 30000 }
+                    );
+                    for await (const chunk of stream) {
+                        if (cancelled) break;
+                        if (chunk?.matches?.length) {
+                            const matches = chunk.matches;
+                            setMentionItems((prev) => [...prev, ...matches]);
+                        }
+                    }
+                } catch {
+                    if (!cancelled) setMentionItems([]);
+                } finally {
+                    if (!cancelled) setMentionSearching(false);
+                }
+            })();
+        }, 150);
+        return () => {
+            cancelled = true;
+            window.clearTimeout(timer);
+            const pendingStream = stream;
+            void (async () => {
+                try {
+                    await pendingStream?.return?.(undefined);
+                } catch {
+                    // 取消失败忽略
+                }
+            })();
+        };
+    }, [mentionMode, mentionQueryText, projectPath, mentionRoute]);
+
     const applyBuiltin = useCallback(
         (name: string) => {
             setInput("");
             if (name === "model" || name === "think") {
                 void openPicker(name === "model" ? "models" : "levels");
             } else if (name === "compact") {
-                void runControl("compact", undefined, "Context compression requested");
+                void runControl("compact", undefined, t("aisessions:composer.compactRequested"));
             }
         },
-        [openPicker, runControl]
-    );;
+        [openPicker, runControl, t]
+    );
+
+    // W2：选中 @ 候选：替换 @query 为 @relpath（反斜杠转正斜杠），
+    // 补尾空格并把光标恢复到插入点之后（等 value 重渲染后落位）。
+    const applyMentionSelection = useCallback(
+        (item: FileNameSearchMatch) => {
+            if (activeMention == null) return;
+            const relPath = item.relpath ?? item.path;
+            const { nextText, nextCursor } = applyMentionReplacement(input, activeMention, relPath);
+            historyStateRef.current = { index: -1, stashedDraft: "" };
+            setInput(nextText);
+            setCursorPos(nextCursor);
+            pendingSelectionRef.current = nextCursor;
+            inputRef.current?.focus();
+        },
+        [activeMention, input]
+    );
 
     const applyCommandRow = useCallback(
         (row: PanelRow | undefined) => {
             if (row == null) return;
+            if (row.kind === "mention") {
+                applyMentionSelection(row.item);
+                return;
+            }
             if (row.kind === "agent") {
                 const { agent } = row;
                 if (!agent.available) {
@@ -526,8 +772,29 @@ function ChatComposerInner({
                 return;
             }
         },
-        [applyBuiltin, runControl, flashNotice, effectiveMode]
+        [applyBuiltin, runControl, flashNotice, effectiveMode, applyMentionSelection]
     );
+    // B3-C: 立即插话（Steer）：运行中的 turn 不排队，直接旁路注入。仅支持 steer
+    // 的 agent（pi）且宿主提供了 onSteer 通道时可用；antigravity/codex/claude
+    // 绝不渲染 Steer 按钮。
+    const canSteer = isRunning && caps.supportsSteer === true && onSteer != null && hasContent;
+
+    // B5-A: context usage >= 80% hint bar — only shown for agents supporting
+    // slash commands (/compact), and never while a turn is running.
+    const effectiveContextPct = contextUsagePercent ?? agentState?.contextUsagePercent ?? 0;
+    const showCompactHint = effectiveContextPct >= 80 && caps.supportsSlashCommands === true && !isRunning;
+
+    // 组装一次提交的请求体（发送 / 立即插话共用）
+    const buildSubmitBody = useCallback((): ChatRequestBody => {
+        const text = input.trim();
+        return {
+            ...baseBody,
+            // W2：fileRefs 拼进 <attached_files> 块；无附件时原样返回文本（协议不变）
+            message: formatMessageWithAttachments(text, fileRefs),
+            images: images.length > 0 ? images.map((img) => ({ data: img.base64, mimeType: img.mimeType })) : undefined,
+        };
+    }, [baseBody, input, fileRefs, images]);
+
     const handleSubmit = useCallback(() => {
         if (!canSubmit) return;
         const text = input.trim();
@@ -539,26 +806,70 @@ function ChatComposerInner({
                 return;
             }
         }
-        const body = {
-            ...baseBody,
-            message: text,
-            images: images.length > 0 ? images.map((img) => ({ data: img.base64, mimeType: img.mimeType })) : undefined,
-        };
+        const body = buildSubmitBody();
         setInput("");
         setImages([]);
+        setFileRefs([]);
+        clearDraft(window.localStorage, source, sessionId);
+        if (text !== "") {
+            pushPromptHistory(window.localStorage, sessionId, text);
+        }
+        historyStateRef.current = { index: -1, stashedDraft: "" };
         if (isRunning) {
             onQueue(body);
         } else {
             onSend(body);
         }
         inputRef.current?.focus();
-    }, [canSubmit, input, slashQuery, allCommands, applyBuiltin, baseBody, images, isRunning, onSend, onQueue]);
+    }, [
+        canSubmit,
+        input,
+        slashQuery,
+        allCommands,
+        applyBuiltin,
+        buildSubmitBody,
+        isRunning,
+        onSend,
+        onQueue,
+        source,
+        sessionId,
+    ]);
+
+    // B3-C: 立即插话：请求体走 onSteer 旁路通道（不影响运行中的主 SSE 流），
+    // 发出后与正常提交一样清空输入框/附件并记入历史。
+    const handleSteer = useCallback(() => {
+        if (!canSteer || onSteer == null) return;
+        onSteer(buildSubmitBody());
+        const text = input.trim();
+        setInput("");
+        setImages([]);
+        setFileRefs([]);
+        clearDraft(window.localStorage, source, sessionId);
+        if (text !== "") {
+            pushPromptHistory(window.localStorage, sessionId, text);
+        }
+        historyStateRef.current = { index: -1, stashedDraft: "" };
+        inputRef.current?.focus();
+    }, [canSteer, onSteer, buildSubmitBody, input, source, sessionId]);
 
     const handleKeyDown = useCallback(
         (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
             // IME 组合期间的 Enter 是确认拼音，不能触发选行/发送，否则会
             // 误选候选项或把半截拼音当消息发出去。
             if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+            // Esc 只关 @ 浮层且保留已输入文本（不必等候选加载完）
+            if (e.key === "Escape" && effectiveMode === "mentions") {
+                e.preventDefault();
+                setDismissedMentionKey(activeMentionKey);
+                return;
+            }
+            // B5-A: 无弹层打开且正在生成时，Esc 中止当前 turn
+            // （IME 组合已在函数入口统一拦下，不会误触）
+            if (e.key === "Escape" && effectiveMode == null && isRunning) {
+                e.preventDefault();
+                handleAbort();
+                return;
+            }
             if (effectiveMode != null && panelRows.length > 0) {
                 if (e.key === "ArrowDown") {
                     e.preventDefault();
@@ -582,41 +893,175 @@ function ChatComposerInner({
                     return;
                 }
             }
+            // W2 ↑/↓ 历史回溯：无弹层时，光标在首行且输入为空（或已在浏览态）才触发
+            if (effectiveMode == null && e.key === "ArrowUp") {
+                const el = e.currentTarget;
+                const selStart = el.selectionStart ?? 0;
+                const state = historyStateRef.current;
+                const browsing = state.index >= 0;
+                if (isCursorOnFirstLine(input, selStart) && (input === "" || browsing)) {
+                    e.preventDefault();
+                    const history = browsing
+                        ? historyListRef.current
+                        : loadPromptHistory(window.localStorage, sessionId);
+                    historyListRef.current = history;
+                    const result = recallHistoryPrev(history, state, input);
+                    if (result != null) {
+                        historyStateRef.current = result.state;
+                        setInput(result.text);
+                        setCursorPos(result.text.length);
+                        pendingSelectionRef.current = result.text.length;
+                    }
+                }
+                return;
+            }
+            if (effectiveMode == null && e.key === "ArrowDown" && historyStateRef.current.index >= 0) {
+                e.preventDefault();
+                const result = recallHistoryNext(historyListRef.current, historyStateRef.current);
+                if (result != null) {
+                    historyStateRef.current = result.state;
+                    setInput(result.text);
+                    setCursorPos(result.text.length);
+                    pendingSelectionRef.current = result.text.length;
+                }
+                return;
+            }
+            // B3-C: Ctrl+Enter / Cmd+Enter = 立即插话（Steer）：无弹层且非 IME
+            // 组合时，把当前输入旁路注入运行中的 turn（普通 Enter 仍是排队）。
+            if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && canSteer && effectiveMode == null) {
+                e.preventDefault();
+                handleSteer();
+                return;
+            }
             if (e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault();
                 handleSubmit();
             }
         },
-        [effectiveMode, panelRows, cmdIndex, moveIndex, applyCommandRow, handleSubmit]
+        [
+            effectiveMode,
+            panelRows,
+            cmdIndex,
+            moveIndex,
+            applyCommandRow,
+            handleSubmit,
+            handleSteer,
+            canSteer,
+            handleAbort,
+            activeMentionKey,
+            input,
+            sessionId,
+        ]
     );
 
+    // W2 通用附件：不再只收图片——所有 Agent 都可以选任意文件做引用芯片；
+    // 图片仅在支持时进入预览（classifyFiles 按能力拒收并给出 warning）。
     const pickFiles = useCallback(
-        async (fileList: FileList | null) => {
+        async (fileList: FileList | File[] | null) => {
             if (fileList == null) return;
-            if (!showImageControl(caps)) {
-                flashNotice(t("aisessions:composer.imageUnsupported"));
-                return;
+            const incoming = Array.from(fileList);
+            if (incoming.length === 0) return;
+            const isRemote = connection != null && connection !== "";
+            let warnedRemote = false;
+            // 真实路径必须走 getApi().getPathForFile（webUtils）；远程 SSH 会话读不到
+            // 本机绝对路径，降级为无路径引用（小文本文件仍可内联）。
+            const entries = incoming.map((file) => {
+                let path = resolveLocalPath(file);
+                if (isRemote && path !== "") {
+                    path = "";
+                    warnedRemote = true;
+                }
+                return { file, path };
+            });
+            const classifiable = entries.map(({ file, path }) => ({
+                name: file.name,
+                type: file.type,
+                size: file.size,
+                path,
+            }));
+            const classified = classifyFiles(classifiable, {
+                supportsImages: showImageControl(caps),
+                existingImageCount: images.length,
+                existingFileCount: fileRefs.length,
+            });
+            const warnings = [...classified.warnings];
+            if (warnedRemote) warnings.unshift(t("aisessions:composer.remotePathWarning"));
+            if (warnings.length > 0) flashNotice(warnings.join(" · "));
+            const newFileRefs: PendingFileRef[] = [];
+            for (const ref of classified.fileRefs) {
+                // 无真实路径且像文本的小文件：内联读入（二进制绝不调 text()）
+                if ((ref.path == null || ref.path === "") && ref.size <= MAX_INLINE_FILE_BYTES) {
+                    const src = entries.find((e) => e.file.name === ref.name && e.file.size === ref.size)?.file;
+                    if (src != null && isLikelyTextFile(src)) {
+                        try {
+                            ref.inlineText = await src.text();
+                        } catch {
+                            // 读取失败：保留无路径引用，发送时只列文件名
+                        }
+                    }
+                }
+                newFileRefs.push(ref);
             }
-            const files = Array.from(fileList).filter((f) => f.type.startsWith("image/"));
-            if (files.length === 0) return;
-            try {
-                const pending = await Promise.all(files.map(fileToPendingImage));
-                // ponytail: cap at 8 images per turn; raise if a use case appears
-                setImages((prev) => [...prev, ...pending].slice(0, 8));
-            } catch {
-                flashNotice("✗ Failed to read image");
+            if (newFileRefs.length > 0) {
+                setFileRefs((prev) => [...prev, ...newFileRefs].slice(0, MAX_ATTACHED_FILES));
+            }
+            if (classified.imageFiles.length > 0) {
+                // classifyFiles 原样透传入参对象，用引用相等回溯到原始 File
+                const imageSrcFiles = classified.imageFiles
+                    .map((img) => entries[classifiable.findIndex((c) => c === img)]?.file)
+                    .filter((f): f is File => f != null);
+                try {
+                    const pending = await Promise.all(imageSrcFiles.map(fileToPendingImage));
+                    // ponytail: cap at 8 images per turn; raise if a use case appears
+                    setImages((prev) => [...prev, ...pending].slice(0, 8));
+                } catch {
+                    flashNotice("✗ Failed to read image");
+                }
             }
         },
-        [flashNotice, caps, t]
+        [flashNotice, caps, t, connection, images.length, fileRefs.length]
     );
 
-    // 粘贴图片：能力门控（不支持图片输入的 Agent 提示后丢弃，不发请求）
+    // 拖拽悬停高亮：dragDepthRef 计数防子元素 enter/leave 闪烁
+    const hasDragFiles = (e: React.DragEvent): boolean => Array.from(e.dataTransfer?.types ?? []).includes("Files");
+    const handleDragEnter = useCallback((e: React.DragEvent) => {
+        if (!hasDragFiles(e)) return;
+        e.preventDefault();
+        dragDepthRef.current += 1;
+        setDragOver(true);
+    }, []);
+    const handleDragOver = useCallback((e: React.DragEvent) => {
+        if (!hasDragFiles(e)) return;
+        e.preventDefault();
+        if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
+        if (dragDepthRef.current === 0) dragDepthRef.current = 1;
+        setDragOver(true);
+    }, []);
+    const handleDragLeave = useCallback((e: React.DragEvent) => {
+        if (!hasDragFiles(e)) return;
+        e.preventDefault();
+        dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+        if (dragDepthRef.current === 0) setDragOver(false);
+    }, []);
+    const handleDrop = useCallback(
+        (e: React.DragEvent) => {
+            e.preventDefault();
+            dragDepthRef.current = 0;
+            setDragOver(false);
+            const files = e.dataTransfer?.files;
+            if (files == null || files.length === 0) return;
+            void pickFiles(files);
+        },
+        [pickFiles]
+    );
+
+    // 粘贴附件：图片/文件统一走 classifyFiles 分流（不支持图片的 Agent 友好拒收）
     const handlePaste = useCallback(
         (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
-            const files = Array.from(e.clipboardData?.files ?? []).filter((f) => f.type.startsWith("image/"));
+            const files = Array.from(e.clipboardData?.files ?? []);
             if (files.length === 0) return;
             e.preventDefault();
-            void pickFiles(files as unknown as FileList);
+            void pickFiles(files);
         },
         [pickFiles]
     );
@@ -624,6 +1069,32 @@ function ChatComposerInner({
     const removeImage = useCallback((id: string) => {
         setImages((prev) => prev.filter((img) => img.id !== id));
     }, []);
+
+    const removeFileRef = useCallback((id: string) => {
+        setFileRefs((prev) => prev.filter((ref) => ref.id !== id));
+    }, []);
+
+    // 手动编辑（含历史回溯外的任何输入）时退出历史浏览态
+    const handleInputChange = useCallback((e: React.ChangeEvent<HTMLTextAreaElement>) => {
+        historyStateRef.current = { index: -1, stashedDraft: "" };
+        setInput(e.target.value);
+        setCursorPos(e.target.selectionStart ?? e.target.value.length);
+    }, []);
+
+    // 光标移动（无输入变化）也同步到 mention 解析
+    const handleSelect = useCallback(() => {
+        const el = inputRef.current;
+        if (el) setCursorPos(el.selectionStart ?? 0);
+    }, []);
+
+    // @ 替换后光标落位（value 重渲染后设置选区）
+    useEffect(() => {
+        if (pendingSelectionRef.current == null) return;
+        const el = inputRef.current;
+        const pos = pendingSelectionRef.current;
+        pendingSelectionRef.current = null;
+        el?.setSelectionRange(pos, pos);
+    }, [input]);
 
     const currentModelLabel =
         agentState?.model?.name ||
@@ -645,12 +1116,17 @@ function ChatComposerInner({
         if (!panelOpen) return;
         const handlePointer = (e: PointerEvent) => {
             if (panelRef.current != null && !panelRef.current.contains(e.target as Node)) {
-                setPanelMode(null);
+                if (panelMode != null) {
+                    setPanelMode(null);
+                } else if (effectiveMode === "mentions") {
+                    // 点击面板外：关掉 @ 浮层（保留已输入文本）
+                    setDismissedMentionKey(activeMentionKey);
+                }
             }
         };
         document.addEventListener("pointerdown", handlePointer, true);
         return () => document.removeEventListener("pointerdown", handlePointer, true);
-    }, [panelOpen]);
+    }, [panelOpen, panelMode, effectiveMode, activeMentionKey]);
 
     // 搜索框内键盘导航：与 textarea 面板导航同一套行选中逻辑。
     // isComposing 守卫：中文/日文 IME 组合期间按 Enter 是确认拼音，不是选行。
@@ -708,7 +1184,26 @@ function ChatComposerInner({
                         onUpdate={onQueueUpdate}
                     />
                 ) : null}
-                <div ref={cardRef} className="relative">
+                <div
+                    ref={cardRef}
+                    className="relative"
+                    data-testid="composer-card"
+                    onDragEnter={handleDragEnter}
+                    onDragOver={handleDragOver}
+                    onDragLeave={handleDragLeave}
+                    onDrop={handleDrop}
+                >
+                    {/* W2 拖拽悬停高亮：虚线遮罩 + 提示文案 */}
+                    {dragOver ? (
+                        <div
+                            data-testid="drop-overlay"
+                            className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center rounded-[9px] border-2 border-dashed border-accent/70 bg-accent/10"
+                        >
+                            <span className="text-xs font-medium text-accent">
+                                {t("aisessions:composer.dropFiles")}
+                            </span>
+                        </div>
+                    ) : null}
                     {panelOpen ? (
                         <div
                             ref={panelRef}
@@ -719,7 +1214,12 @@ function ChatComposerInner({
                                     {t("aisessions:composer.commandsHint")}
                                 </div>
                             ) : null}
-                            {effectiveMode != null && effectiveMode !== "commands" ? (
+                            {effectiveMode === "mentions" ? (
+                                <div className="shrink-0 border-b border-border/50 px-3 py-1 text-[10px] uppercase tracking-wide text-secondary">
+                                    {t("aisessions:composer.mentionHint")}
+                                </div>
+                            ) : null}
+                            {effectiveMode != null && effectiveMode !== "commands" && effectiveMode !== "mentions" ? (
                                 <div className="shrink-0 border-b border-border/50 p-1.5">
                                     <input
                                         autoFocus
@@ -774,6 +1274,32 @@ function ChatComposerInner({
                                                         {t("aisessions:composer.current")}
                                                     </span>
                                                 ) : null}
+                                            </button>
+                                        );
+                                    }
+                                    if (row.kind === "mention") {
+                                        return (
+                                            <button
+                                                key={`mention-${row.item.path}`}
+                                                type="button"
+                                                className={cn(
+                                                    "flex w-full cursor-pointer items-center gap-2 px-3 py-1.5 text-left text-xs",
+                                                    idx === cmdIndex
+                                                        ? "bg-accent/10 text-primary"
+                                                        : "text-secondary hover:bg-hover"
+                                                )}
+                                                onMouseEnter={() => setCmdIndex(idx)}
+                                                onClick={() => applyCommandRow(row)}
+                                            >
+                                                <i
+                                                    className={cn(
+                                                        "fa-sharp fa-solid shrink-0 text-[10px] text-accent",
+                                                        row.item.isdir ? "fa-folder" : "fa-file"
+                                                    )}
+                                                />
+                                                <span className="min-w-0 flex-1 truncate font-mono">
+                                                    {row.item.relpath ?? row.item.path}
+                                                </span>
                                             </button>
                                         );
                                     }
@@ -871,15 +1397,21 @@ function ChatComposerInner({
                                 })}
                                 {panelRows.length === 0 ? (
                                     <div className="px-3 py-3 text-center text-xs text-secondary">
-                                        {effectiveMode === "models" && modelsLoadedFor !== source
-                                            ? t("aisessions:composer.loadingModels")
-                                            : effectiveMode === "levels" && levelsLoadedFor !== source
-                                              ? t("aisessions:composer.loadingLevels")
-                                              : effectiveMode != null &&
-                                                  effectiveMode !== "commands" &&
-                                                  pickerQuery.trim()
-                                                ? i18n.t("aisessions:composer.noMatch", { query: pickerQuery.trim() })
-                                                : t("aisessions:composer.noOptions")}
+                                        {effectiveMode === "mentions"
+                                            ? !projectPath
+                                                ? t("aisessions:composer.mentionNoProject")
+                                                : mentionSearching
+                                                  ? t("aisessions:composer.mentionSearching")
+                                                  : t("aisessions:composer.mentionNoMatch")
+                                            : effectiveMode === "models" && modelsLoadedFor !== source
+                                              ? t("aisessions:composer.loadingModels")
+                                              : effectiveMode === "levels" && levelsLoadedFor !== source
+                                                ? t("aisessions:composer.loadingLevels")
+                                                : effectiveMode != null &&
+                                                    effectiveMode !== "commands" &&
+                                                    pickerQuery.trim()
+                                                  ? i18n.t("aisessions:composer.noMatch", { query: pickerQuery.trim() })
+                                                  : t("aisessions:composer.noOptions")}
                                     </div>
                                 ) : null}
                             </div>
@@ -906,6 +1438,37 @@ function ChatComposerInner({
                             className="absolute inset-x-0 -top-1.5 z-10 h-3 cursor-row-resize"
                             onMouseDown={startResize}
                         />
+                        {/* B5-A: context usage >= 80% prompt bar (one-click compact) */}
+                        {showCompactHint ? (
+                            <div
+                                data-testid="compact-hint"
+                                role="status"
+                                className="flex items-center gap-2 border-b border-warning/30 bg-warning/10 px-2 py-1 text-[11px] text-warning"
+                            >
+                                <i className="fa-sharp fa-solid fa-gauge-high shrink-0 text-[10px]" />
+                                <span className="min-w-0 flex-1 truncate">
+                                    {i18n.t("aisessions:composer.compactHint", {
+                                        percent: Math.round(effectiveContextPct),
+                                    })}
+                                </span>
+                                <button
+                                    type="button"
+                                    data-testid="compact-hint-button"
+                                    className="flex shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-warning/40 px-1.5 py-0.5 text-[10px] font-medium text-warning transition-colors hover:bg-hover hover:text-primary"
+                                    title={t("aisessions:composer.compactNow")}
+                                    onClick={() => {
+                                        void runControl(
+                                            "compact",
+                                            undefined,
+                                            t("aisessions:composer.compactRequested")
+                                        );
+                                    }}
+                                >
+                                    <i className="fa-sharp fa-solid fa-compress text-[9px]" />
+                                    {t("aisessions:composer.compactNow")}
+                                </button>
+                            </div>
+                        ) : null}
                         {/* Attachment preview chips — 卡内顶部 */}
                         {images.length > 0 ? (
                             <div className="flex flex-wrap gap-1.5 px-1.5 pb-1 pt-1">
@@ -920,6 +1483,37 @@ function ChatComposerInner({
                                             aria-label={i18n.t("aisessions:composer.remove", { name: img.name })}
                                             onClick={() => removeImage(img.id)}
                                             className="absolute right-0 top-0 hidden h-4 w-4 items-center justify-center rounded-bl bg-error/80 text-[8px] text-white group-hover:flex"
+                                        >
+                                            ✕
+                                        </button>
+                                    </div>
+                                ))}
+                            </div>
+                        ) : null}
+                        {/* W2 待发文件引用芯片：图标 + 名称 + 大小 + 移除 */}
+                        {fileRefs.length > 0 ? (
+                            <div className="flex flex-wrap gap-1.5 px-1.5 pb-1 pt-1">
+                                {fileRefs.map((ref) => (
+                                    <div
+                                        key={ref.id}
+                                        data-testid="file-ref-chip"
+                                        className="flex max-w-64 items-center gap-1.5 rounded-lg border border-border bg-surface-strong px-2 py-1"
+                                    >
+                                        <i className="fa-sharp fa-solid fa-file-lines shrink-0 text-[10px] text-accent" />
+                                        <span
+                                            className="min-w-0 truncate text-xs text-primary"
+                                            title={ref.path || ref.name}
+                                        >
+                                            {ref.name}
+                                        </span>
+                                        <span className="shrink-0 text-[10px] text-secondary">
+                                            {formatFileSize(ref.size)}
+                                        </span>
+                                        <button
+                                            type="button"
+                                            aria-label={i18n.t("aisessions:composer.remove", { name: ref.name })}
+                                            onClick={() => removeFileRef(ref.id)}
+                                            className="shrink-0 cursor-pointer rounded px-0.5 text-[10px] text-secondary hover:text-error"
                                         >
                                             ✕
                                         </button>
@@ -951,37 +1545,37 @@ function ChatComposerInner({
                             }
                             value={input}
                             disabled={!sourceAvailable || cliMissing}
-                            onChange={(e) => setInput(e.target.value)}
+                            onChange={handleInputChange}
+                            onSelect={handleSelect}
                             onKeyDown={handleKeyDown}
                             onPaste={handlePaste}
                             rows={1}
                         />
                         {/* 卡内底部工具行：➕ 附件 · 模型▾ · 发送 */}
                         <div className="flex items-center gap-1 px-0.5 pb-0.5 pt-1">
-                            {showImageControl(caps) ? (
-                                <>
-                                    <input
-                                        ref={fileInputRef}
-                                        type="file"
-                                        accept="image/*"
-                                        multiple
-                                        className="hidden"
-                                        onChange={(e) => {
-                                            void pickFiles(e.target.files);
-                                            e.target.value = ""; // allow re-picking the same file
-                                        }}
-                                    />
-                                    <button
-                                        type="button"
-                                        className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-secondary hover:bg-hover hover:text-primary"
-                                        title={t("aisessions:composer.attachImage")}
-                                        aria-label={t("aisessions:composer.attachImages")}
-                                        onClick={() => fileInputRef.current?.click()}
-                                    >
-                                        <i className="fa-sharp fa-solid fa-plus text-[13px]" />
-                                    </button>
-                                </>
-                            ) : null}
+                            {/* W2：全 Agent 通用附件选择（不再限 image/*）；图片仅能力
+                                支持时由 classifyFiles 接收，否则友好拒收 */}
+                            <>
+                                <input
+                                    ref={fileInputRef}
+                                    type="file"
+                                    multiple
+                                    className="hidden"
+                                    onChange={(e) => {
+                                        void pickFiles(e.target.files);
+                                        e.target.value = ""; // allow re-picking the same file
+                                    }}
+                                />
+                                <button
+                                    type="button"
+                                    className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-secondary hover:bg-hover hover:text-primary"
+                                    title={t("aisessions:composer.attachFiles")}
+                                    aria-label={t("aisessions:composer.attachFilesAria")}
+                                    onClick={() => fileInputRef.current?.click()}
+                                >
+                                    <i className="fa-sharp fa-solid fa-plus text-[13px]" />
+                                </button>
+                            </>
                             <button
                                 type="button"
                                 className="flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2 text-xs text-secondary hover:bg-hover hover:text-primary"
@@ -1001,7 +1595,9 @@ function ChatComposerInner({
                                 type="button"
                                 className={cn(
                                     "flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2 text-xs",
-                                    modelChipClickable ? "cursor-pointer text-secondary hover:bg-hover hover:text-primary" : "cursor-default text-secondary/70"
+                                    modelChipClickable
+                                        ? "cursor-pointer text-secondary hover:bg-hover hover:text-primary"
+                                        : "cursor-default text-secondary/70"
                                 )}
                                 title={
                                     modelChipClickable
@@ -1060,9 +1656,25 @@ function ChatComposerInner({
                             ) : null}
                             {isRunning ? (
                                 <>
+                                    {/* B3-C: 立即插话（Steer）—— 运行中旁路注入当前输入，
+                                        不打断在飞的 turn；仅支持 steer 的 agent 渲染 */}
+                                    {canSteer ? (
+                                        <button
+                                            type="button"
+                                            className="ml-auto flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border text-accent hover:bg-hover"
+                                            title={t("aisessions:composer.steerHint")}
+                                            aria-label={t("aisessions:composer.steer")}
+                                            onClick={handleSteer}
+                                        >
+                                            <i className="fa-sharp fa-solid fa-bolt text-[12px]" />
+                                        </button>
+                                    ) : null}
                                     <button
                                         type="button"
-                                        className="ml-auto flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-action text-actiontext hover:bg-actionhover"
+                                        className={cn(
+                                            "flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-action text-actiontext hover:bg-actionhover",
+                                            !canSteer && "ml-auto"
+                                        )}
                                         title={t("aisessions:composer.stop")}
                                         aria-label={t("aisessions:composer.stop")}
                                         onClick={handleAbort}

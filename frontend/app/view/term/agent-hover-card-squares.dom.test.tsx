@@ -64,7 +64,13 @@ vi.mock("@/app/element/info-card/editable-title", () => ({
 // persona-store、aisessions controls 等重链（测试环境没有 initGlobalStore）。
 // 这里只保留「能不能把方块条挂上去」这条链，其余一律替身。
 vi.mock("@/app/element/info-card/session-note-section", () => ({
-    SessionNoteSection: () => <div data-testid="note-section" />,
+    SessionNoteSection: ({ beforeFooter, footerExtra }: { beforeFooter?: React.ReactNode; footerExtra?: React.ReactNode }) => (
+        <div data-testid="note-section">
+            <div data-testid="mock-props-rows" />
+            {beforeFooter}
+            <div data-testid="mock-footer">{footerExtra}</div>
+        </div>
+    ),
 }));
 vi.mock("@/app/view/term/agent-logo", () => ({
     getAgentIcon: vi.fn(() => null),
@@ -253,20 +259,26 @@ describe("AgentHoverCard 会话方块条（F-1203）", () => {
 
     // 用户 2026-12-10 截图反馈：方块条钉在卡顶（头部正下方），与整卡放大弹窗
     //（AgentCardModal 把方块区放在属性行下面）顺序相反。锁死：方块条在卡底。
-    it("位置：方块条在备注/属性之后（卡底），不在头部正下方", () => {
+    it("位置：方块条在最后一行属性之后、footer 之前（INBOX L81）", () => {
         getCachedSessionDetail.mockReturnValue(makeDetail([msg(1, "user", "hello")]));
         const container = mountCard(makeBlock("sess-1"));
-        const note = container.querySelector('[data-testid="note-section"]');
+        const propsRows = container.querySelector('[data-testid="mock-props-rows"]');
+        const footer = container.querySelector('[data-testid="mock-footer"]');
         const strip = container.querySelector(".session-overview-message-strip");
-        expect(note).not.toBeNull();
+        expect(propsRows).not.toBeNull();
+        expect(footer).not.toBeNull();
         expect(strip).not.toBeNull();
-        // DOCUMENT_POSITION_FOLLOWING：strip 在 note（备注/属性区）之后。
         expect(
-            (note!.compareDocumentPosition(strip!) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+            (propsRows!.compareDocumentPosition(strip!) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
         ).toBe(true);
-        // 卡顶第一个子节点不是方块区（不钉在卡顶）。
-        const card = container.querySelector(".info-card")!;
-        expect(card.firstElementChild?.contains(strip!)).toBe(false);
+        expect(
+            (strip!.compareDocumentPosition(footer!) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+        ).toBe(true);
+        // Header (title) is NOT where the strip lives; it sits between properties and footer.
+        const head = container.querySelector(".info-card-head");
+        if (head != null) {
+            expect(head.contains(strip!)).toBe(false);
+        }
     });
 
     it("embedded（整卡弹窗内）→ 不在卡内渲染方块，避免与弹窗自己的方块区重复", () => {

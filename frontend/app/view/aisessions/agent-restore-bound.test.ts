@@ -137,4 +137,54 @@ describe("AgentViewModel.restoreBoundSession", () => {
         expect(globalStore.get(model.selectedKeyAtom)).toBe(NewSessionKey);
         expect(RpcApiMock.SetMetaCommand).not.toHaveBeenCalled();
     });
+
+    it("seeds initial chat source from block meta agent:provider", () => {
+        const env = makeMockWaveEnv({
+            mockWaveObjs: {
+                [`block:${BlockId}`]: {
+                    otype: "block",
+                    oid: BlockId,
+                    version: 1,
+                    meta: {
+                        view: "agent",
+                        "aisessions:newchat": true,
+                        "agent:provider": "  Codex ",
+                    },
+                } as Block,
+            },
+        });
+        const model = new AgentViewModel({
+            blockId: BlockId,
+            nodeModel: {} as any,
+            tabModel: {} as any,
+            waveEnv: env,
+        });
+
+        expect(model.getInitialChatSource()).toBe("codex");
+        model.startNewSession();
+        expect(globalStore.get(model.newSessionAtom)?.source).toBe("codex");
+    });
+
+    it("falls back to default chat source when agent:provider is absent", () => {
+        const env = makeMockWaveEnv({
+            mockWaveObjs: {
+                [`block:${BlockId}`]: {
+                    otype: "block",
+                    oid: BlockId,
+                    version: 1,
+                    meta: { view: "agent", "aisessions:newchat": true },
+                } as Block,
+            },
+        });
+        const model = new AgentViewModel({
+            blockId: BlockId,
+            nodeModel: {} as any,
+            tabModel: {} as any,
+            waveEnv: env,
+        });
+
+        expect(model.getInitialChatSource()).toBe("");
+        model.startNewSession();
+        expect(globalStore.get(model.newSessionAtom)?.source).toBe("pi");
+    });
 });

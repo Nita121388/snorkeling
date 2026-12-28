@@ -99,6 +99,12 @@ type Session struct {
 	turnMu sync.Mutex // serializes prompt submission per session
 	active bool       // a turn is currently running
 
+	// stdinMu serializes raw single-frame stdin writes (pi's
+	// extension_ui_response) against each other. JsonlRpcProcess.Send's own
+	// request writes are single short lines too, which the underlying pipe
+	// delivers atomically, so the two paths do not interleave.
+	stdinMu sync.Mutex
+
 	rpc     *JsonlRpcProcess
 	cmd     *exec.Cmd
 	stdin   io.WriteCloser
@@ -108,8 +114,11 @@ type Session struct {
 
 	// lastState caches the most recent get_state snapshot (session id/file
 	// path, message count) so WaitPersisted and session registration do not
-	// need an extra RPC round-trip.
-	lastState *SessionStateInfo
+	// need an extra RPC round-trip. lastStateAt records when that snapshot was
+	// fetched, so list-style fan-outs (session live) can reuse a fresh-enough
+	// snapshot instead of re-RPCing every session.
+	lastState   *SessionStateInfo
+	lastStateAt time.Time
 }
 
 // eventSub is the subscription identity for ChatEvent callbacks.
@@ -505,8 +514,54 @@ func (s *Session) GetState(ctx context.Context) (*SessionStateInfo, error) {
 	}
 	s.mu.Lock()
 	s.lastState = &info
+	s.lastStateAt = time.Now()
 	s.mu.Unlock()
 	return &info, nil
+}
+
+// CachedState returns a copy of the most recent get_state snapshot, or nil if
+// none has been observed yet.
+func (s *Session) CachedState() *SessionStateInfo {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.lastState == nil {
+		return nil
+	}
+	cp := *s.lastState
+	if s.lastState.Model != nil {
+		m := *s.lastState.Model
+		cp.Model = &m
+	}
+	if s.lastState.ContextUsagePct != nil {
+		pct := *s.lastState.ContextUsagePct
+		cp.ContextUsagePct = &pct
+	}
+	return &cp
+}
+
+// CachedStateFresh returns the cached snapshot only when it was fetched
+// within ttl, so a back-to-back `session live`/`session get` batch reuses the
+// previous get_state round-trip instead of fanning out one RPC per session
+// (INBOX L88: 40+ active blocks made those round-trips add up to EC-TIME).
+func (s *Session) CachedStateFresh(ttl time.Duration) (*SessionStateInfo, bool) {
+	if ttl <= 0 {
+		return nil, false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.lastState == nil || s.lastStateAt.IsZero() || time.Since(s.lastStateAt) > ttl {
+		return nil, false
+	}
+	cp := *s.lastState
+	if s.lastState.Model != nil {
+		m := *s.lastState.Model
+		cp.Model = &m
+	}
+	if s.lastState.ContextUsagePct != nil {
+		pct := *s.lastState.ContextUsagePct
+		cp.ContextUsagePct = &pct
+	}
+	return &cp, true
 }
 
 // cachedSessionFile returns the session file path from the last get_state
@@ -565,6 +620,29 @@ func (s *Session) WaitPersisted(ctx context.Context, timeout time.Duration) bool
 		case <-time.After(persistPollInterval):
 		}
 	}
+}
+
+// WriteRawFrame marshals frame to JSON and writes it as one LF-terminated
+// line to the agent's stdin. It is the writeback channel for frames that live
+// outside the request/response correlation loop (pi resolves
+// extension_ui_response frames directly in its input handler, without ever
+// emitting a "response" reply, so JsonlRpcProcess.Send cannot be used).
+// Safe for concurrent use.
+func (s *Session) WriteRawFrame(frame map[string]any) error {
+	line, err := json.Marshal(frame)
+	if err != nil {
+		return fmt.Errorf("marshal raw frame: %w", err)
+	}
+	line = append(line, '\n')
+	s.stdinMu.Lock()
+	defer s.stdinMu.Unlock()
+	if s.stdin == nil {
+		return fmt.Errorf("session has no stdin")
+	}
+	if _, err := s.stdin.Write(line); err != nil {
+		return fmt.Errorf("write raw frame: %w", err)
+	}
+	return nil
 }
 
 // Close tears down the subprocess. Safe to call multiple times.

@@ -106,6 +106,8 @@ export type PropertyListProps = {
     onRetypeProperty?: (key: string, type: PropertyType) => void;
     /** 调整自定义属性顺序（-1 上移 / 1 下移）。 */
     onMoveProperty?: (key: string, direction: -1 | 1) => void;
+    /** Optional node rendered after the last property row and before the footer. */
+    beforeFooter?: React.ReactNode;
     /** 全局属性模板（wconfig agent:propertyschema）。 */
     schema?: SchemaDef[];
     /**
@@ -625,6 +627,7 @@ export function PropertyList({
     onRenameProperty,
     onRetypeProperty,
     onMoveProperty,
+    beforeFooter,
     schema,
     tagCatalog,
     footer,
@@ -1052,6 +1055,7 @@ export function PropertyList({
                     {i18n.t("aisessions:propertyList.moreProperties", { count: moreCount })}
                 </button>
             ) : null}
+            {beforeFooter}
             {isAgent ? (
                 <div className="property-footer">
                     {canEdit && onAddProperty != null ? (

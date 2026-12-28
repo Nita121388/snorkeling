@@ -488,6 +488,10 @@ func (m *Manager) handleEvent(run *agentRun, evt chat.ChatEvent) {
 			run.TurnCount++
 			run.LastAssistantText = ""
 		}
+		// Entering a new active turn clears any EndedAt left over from a
+		// previous transient TurnEnd so active/timedOut snapshots never
+		// expose a stale endedAt < updatedAt.
+		run.EndedAt = 0
 		run.Phase = PhaseThinking
 		snap, changed = m.transitionLocked(run, StateStreaming)
 		if !changed {
@@ -706,6 +710,7 @@ func (m *Manager) Send(ctx context.Context, req SendRequest) (RunSnapshot, error
 	case StateIdle, StateAborted, StateError:
 		run.LastAssistantText = ""
 		run.Error = ""
+		run.EndedAt = 0
 		if req.Timeout > 0 {
 			run.turnTimeout = req.Timeout
 		}

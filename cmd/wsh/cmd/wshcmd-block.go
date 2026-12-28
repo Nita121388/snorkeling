@@ -21,6 +21,7 @@ var (
 	blockTail     int
 	blockMaxBytes int
 	blockLastCmd  bool
+	blockCompact  bool
 	blockTimeout  int64
 	blockView     string
 	blockTab      string
@@ -93,6 +94,7 @@ func init() {
 	blockReadCmd.Flags().IntVar(&blockTail, "tail", 80, "lines to return for terminal blocks")
 	blockReadCmd.Flags().IntVar(&blockMaxBytes, "max-bytes", 65536, "content byte cap")
 	blockReadCmd.Flags().BoolVar(&blockLastCmd, "lastcommand", false, "only the last command (terminal blocks)")
+	blockReadCmd.Flags().BoolVar(&blockCompact, "compact", false, "compact content: strip trailing whitespace and collapse consecutive blank lines (token saving)")
 
 	blockOpenCmd.Flags().StringVar(&blockView, "view", "", "view to create (term/web/preview/edit/agent) [required]")
 	blockOpenCmd.Flags().StringVar(&blockTab, "tab", "", "target tab: active | new | <tabid> (default active)")
@@ -272,10 +274,24 @@ func blockCloseRun(cmd *cobra.Command, args []string) (rtnErr error) {
 	fmt.Fprintf(w, "block\t%s closed\n", res.BlockId)
 	fmt.Fprintf(w, "tab\t%s (%d blocks left)\n", res.TabId, res.BlockCount)
 	fmt.Fprintf(w, "syncstate\t%s\n", res.SyncState)
+	if hint := blockCloseSyncHint(res.SyncState); hint != "" {
+		fmt.Fprintf(w, "hint\t%s\n", hint)
+	}
 	for _, warn := range res.Warnings {
 		fmt.Fprintf(w, "warning\t%s\n", warn)
 	}
 	return nil
+}
+
+// blockCloseSyncHint surfaces the db-only trap in human output (INBOX L83):
+// without --wait the backend only updates the DB and queues the layout
+// action — the visible terminal still shows the block until the frontend
+// consumes it, so a caller that needs the close confirmed must pass --wait.
+func blockCloseSyncHint(syncState string) string {
+	if syncState == "db-only" {
+		return "no --wait: DB updated only; the on-screen block disappears when the frontend syncs (pass --wait to confirm the layout was applied)"
+	}
+	return ""
 }
 
 func blockRpcOpts() *wshrpc.RpcOpts {
@@ -299,6 +315,9 @@ func blockReadRun(cmd *cobra.Command, args []string) (rtnErr error) {
 	}, blockRpcOpts())
 	if err != nil {
 		return err
+	}
+	if blockCompact {
+		compactBlockReadPayload(res.Payload)
 	}
 	if blockJSON {
 		return blockWriteJSON(res)
@@ -459,4 +478,38 @@ func blockWriteJSON(v any) error {
 	}
 	fmt.Println(string(data))
 	return nil
+}
+
+// compactBlockReadPayload applies the --compact transformation to a block
+// read payload's text fields ("lines"/"content"): per-line trailing
+// whitespace stripped (TUIs pad lines to the terminal width) and runs of two
+// or more blank lines collapsed to one. Opt-in, so the default output stays
+// byte-faithful.
+func compactBlockReadPayload(payload map[string]any) {
+	for _, key := range []string{"lines", "content"} {
+		if text, ok := payload[key].(string); ok {
+			payload[key] = compactBlockContent(text)
+		}
+	}
+}
+
+// compactBlockContent trims trailing whitespace per line and collapses runs
+// of blank lines into a single blank line, preserving everything else.
+func compactBlockContent(s string) string {
+	lines := strings.Split(s, "\n")
+	out := make([]string, 0, len(lines))
+	pendingBlank := false
+	for _, line := range lines {
+		trimmed := strings.TrimRight(line, " \t\r")
+		if trimmed == "" {
+			pendingBlank = true
+			continue
+		}
+		if pendingBlank && len(out) > 0 {
+			out = append(out, "")
+		}
+		pendingBlank = false
+		out = append(out, trimmed)
+	}
+	return strings.Join(out, "\n")
 }

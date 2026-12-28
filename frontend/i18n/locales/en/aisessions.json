@@ -133,6 +133,19 @@
         "output": "Output:",
         "working": "Working"
     },
+    "askUser": {
+        "defaultTitle": "Agent permission request",
+        "allow": "Allow",
+        "deny": "Deny",
+        "submitting": "Submitting…",
+        "approved": "Allowed",
+        "denied": "Denied",
+        "selected": "Selected: {{option}}",
+        "respondFailed": "Failed to respond: {{error}}",
+        "rpcUnavailable": "RPC client unavailable",
+        "notFound": "Permission request not found on the approval board (the session may have closed)",
+        "ambiguous": "Multiple permission requests share this id; answer it from the approval deck"
+    },
     "assist": {
         "noResult": "AI generation returned nothing: no event arrived (check the wps subscription)",
         "failedState": "annotation generation {{state}}",
@@ -446,7 +459,9 @@
         "unknown": "unknown",
         "searchBranches": "Search branches",
         "remoteBranches": "Remote branches",
-        "noBranches": "No matching branches"
+        "noBranches": "No matching branches",
+        "costTitle": "Session cost: {{cost}}",
+        "cacheTitle": "Cache read {{read}} · cache write {{write}} tokens"
     },
     "message": {
         "exit": "exit {{code}}",
@@ -457,7 +472,9 @@
         "annotations_one": "{{count}} annotation",
         "annotations_other": "{{count}} annotations",
         "addAnnotation": "Add annotation",
-        "annotations": "Annotations"
+        "annotations": "Annotations",
+        "editResubmit": "Edit & resubmit",
+        "regenerate": "Regenerate"
     },
     "composer": {
         "commandsHint": "Commands · Tab/Enter to complete · Esc to close",
@@ -482,19 +499,32 @@
         "placeholderIdle": "Message the agent…",
         "attachImage": "Attach image",
         "attachImages": "Attach images",
+        "attachFiles": "Attach files",
+        "attachFilesAria": "Attach files",
+        "dropFiles": "Drop files to attach",
+        "remotePathWarning": "Remote session can't read local file paths — small text files will be inlined",
+        "mentionHint": "Files & folders · ↑↓ navigate · Enter insert · Esc close",
+        "mentionNoProject": "No project folder selected — @ file search unavailable",
+        "mentionSearching": "Searching files…",
+        "mentionNoMatch": "No matching files",
         "selectAgent": "Select agent",
         "switchModel": "Switch model",
         "selectModel": "Select model",
         "thinkingLevel": "Thinking level",
         "thinking": "Thinking",
-        "stop": "Stop",
+        "stop": "Stop (Esc)",
+        "steer": "Steer now",
+        "steerHint": "Steer now (Ctrl+Enter)",
         "send": "Send (Enter)",
         "sendMessage": "Send message",
         "modelPreset": "Model preset",
         "imageUnsupported": "Current agent doesn't support image input yet",
         "cliUnavailable": "Agent CLI unavailable",
         "placeholderCliMissing": "Agent CLI not installed or not logged in",
-        "modelLockedHint": "Model can only be selected before this session starts"
+        "modelLockedHint": "Model can only be selected before this session starts",
+        "compactHint": "Context {{percent}}% full — compact to free space",
+        "compactNow": "Compact",
+        "compactRequested": "Context compression requested"
     },
     "filter": {
         "openStates": {

@@ -109,6 +109,34 @@ func TestSessionEmojiUpdateOpDowngradesToSessionProp(t *testing.T) {
 		t.Fatalf("expected idempotent skip, got %#v", report.Operations[0])
 	}
 
+	// Explicit Force overrides the downgrade's ifAbsent default so callers can
+	// correct an already-occupied emoji slot (INBOX L90-②).
+	forcePatch := Patch{
+		Version: PatchVersion,
+		Source:  "test-emoji-op-force",
+		Operations: []PatchOperation{{
+			Type:         "session_emoji.update",
+			SessionKey:   sessionID,
+			Props:        map[string]PropPatch{"emoji": {Type: "text", Value: "🛡️"}},
+			ExpectedHash: HashSession(summary),
+			Force:        true,
+		}},
+	}
+	report, err = ApplyPatch(ctx, forcePatch, ApplyOptions{Yes: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !report.Operations[0].Changed {
+		t.Fatalf("expected force write to overwrite existing slot: %#v", report.Operations[0])
+	}
+	afterForce, err := manager.Summary(ctx, sessionID, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cell := afterForce.Props["emoji"]; cell.Value != "🛡️" || cell.Source != aisessions.PropertySourceAI {
+		t.Fatalf("after force emoji prop = %#v, want {value:🛡️ source:ai}", cell)
+	}
+
 	// Invalid emoji rejects the whole patch (E_INVALID_EMOJI family).
 	badPatch := Patch{
 		Version: PatchVersion,
