@@ -599,3 +599,10 @@ emain-window 12 全绿；真机探针 6/6 PASS（弹窗开着时新建 Tab 生�
 - 待 nita 真机 G7：见各轮 HANDOFF 段（Modal Esc 嵌套、Preview zh 文案/卡片、CommonText 聚焦、Block tooltip zh、Tab 头像、看板滚动条、Tag 编辑器 IME、文件名重命名 IME、+N 徽标是否去边框待拍板）。
 - 未做线索：overview-new-tab-modal.tsx:107 window 捕获 Enter 无 IME 守卫（疑似更严重）、queue doctor 两处数据错、两个已修未归档悬置（12-07-inlinetab-dropdown-shrink / 12-07-overview-add-agent-image-paste）、12-15-preview-remote-reconnect-load-error 需真机。
 - 接力第 18 轮完成（白天 12:08 检查点后）：EditableTitle（弹窗 header / 悬浮卡 / 详情卡共用标题编辑）Enter/Escape 补 IME 三口径守卫——合成期 Enter 不再把半成品拼音提交成标题、合成期 Escape 不再放弃草稿退出；契约 4 条（改前 3 红有红证 loop/red/N18-1216-editable-title-ime-keyguard.txt）、editable-title 21 passed、info-card 65 passed(6f)、消费面 20 passed、eslint ok、tsc 62=62、impact LOW、detect-changes medium(含并行 N17b)。教训：vitest 彩色输出 passed 与括号间有 ANSI，prove expect 用「N passed」不含括号。G7 真机留 nita。
+
+## 接力通宵 13+1 轮汇总（2026-12-28 21:00 → 12-29 01:30，供 nita 7 点检查）
+- 总报告：.trellis/tasks/12-28-overnight-relay-1228/research/1228-night-report.md（轮次表/待拍板清单/终验数字全在内）
+- 1 台账 G2 补签三包 (b4a5f8bd8) / 2 rebuild 23 门文件+N-1212 红证 (423cd3477) / 3 前端四红收口四闸全绿 (d1227ed27) / 4 Go 四包红收口=CI 根因 (ad12e4303) / 5 Docsite CI 开关 (c4dde53f8) / 6 N-1117 补 G2+G5 (f5e022986) / 7 Session Detail 密度原型三轴 (f525b5808) / 8 INBOX 分诊 5 条 (d5bda573d) / 9 wsh this 块参数 env 兜底 (63186c1fa) / 10 agentrun 死态淘汰+收敛 sweep (a44aebe33) / 11 TestDriver CI 开关 (3a7d5b692) / 12 提交确认尾部范围读 (feec69d43) / 13 Pages 启用 docsite 上线 (83421ca92) / 14 agent wait --block 方案文档（进行中）。
+- 里程碑：**CI 三红全收口**（Snorkeling/Docsite/TestDriver）+ **docsite 首次上线** https://nita121388.github.io/snorkeling/（README 死链复活）；终验 go 88包0FAIL / vitest 5191 0failed / eslint 0err / tsc 62=62 / i18n parity0。
+- 待 nita：G7 批量打分（晨报 122 件等你、含 8 个 S1 发版阻断全是绿待验收）；原型三轴拍板（限宽 768 vs 880）；N-1117 G1 签字。
+- 教训已沉淀 spec L-0014（queue gate 清 rebuild 产物：gate 后必跑 rebuild）。
