@@ -558,15 +558,35 @@ func agentStatusSeq(blockId string) int64 {
 	return status.Seq
 }
 
+// readTermTail 读取 term 输出文件尾部至多 n 字节：Stat 拿逻辑 size 后走 ReadAt 范围读。
+// 旧实现用 ReadFile 整读（term 文件是 2MB 环形缓冲）再内存截尾 4KB——提交确认循环
+// 每次重试都全量物化一次，活动块多时（实测 28 块，INBOX #15①）缓存锁竞争与部件
+// 读取同步放大。行为与旧实现等价（只看尾部标记，见 agentsend_tail_test.go）。
+func readTermTail(ctx context.Context, blockId string, n int64) []byte {
+	if n <= 0 {
+		return nil
+	}
+	wf, err := filestore.WFS.Stat(ctx, blockId, wavebase.BlockFile_Term)
+	if err != nil || wf == nil || wf.Size <= 0 {
+		return nil
+	}
+	start := wf.Size - n
+	if start < 0 {
+		start = 0
+	}
+	_, data, err := filestore.WFS.ReadAt(ctx, blockId, wavebase.BlockFile_Term, start, wf.Size-start)
+	if err != nil {
+		return nil
+	}
+	return data
+}
+
 // termTailShowsStartup 读 term 文件尾部，判断 TUI 是否还在启动阶段（见 termStartupMarkers）。
 // 读不到文件 / 读失败一律算“不是启动中”（不能因为读错误把发送卡死）。
 func termTailShowsStartup(blockId string) bool {
-	_, data, err := filestore.WFS.ReadFile(context.Background(), blockId, wavebase.BlockFile_Term)
-	if err != nil || len(data) == 0 {
+	data := readTermTail(context.Background(), blockId, termTailReadBytes)
+	if len(data) == 0 {
 		return false
-	}
-	if len(data) > termTailReadBytes {
-		data = data[len(data)-termTailReadBytes:]
 	}
 	return termTailStartupRe.Match(data)
 }
