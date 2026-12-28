@@ -1,0 +1,4 @@
+# 红证：N-1228-testdriver-oidc-guard — TestDriver.ai Run 在 fork 上从未绿（改动前 HEAD 9b00e49b）
+# 证据：gh run list --workflow=testdriver.yml --limit 60 → 59 failure / 1 success；最后失败日志：##[error]No OIDC token request context. Add permissions: { id-token: write } to the job / TestDriver rejected the OIDC token (401)
+# 根因：workflow 继承自上游，run_testdriver job 无 id-token: write 且需 TestDriver 账户；fork 上无账户必红。
+# 期望：未设 vars.TESTDRIVER_ENABLED 时 run_testdriver job skipped，workflow 不再每 push 报红。
