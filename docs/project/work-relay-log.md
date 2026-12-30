@@ -1071,5 +1071,5 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **类型**：测试加固（产品零改动，+192 行纯追加）。**编排**：worker 写 4 契约（全绿如实报）→ 主链路复核 + g5 + pick + prove。
 - **验证数字**：prove 3/3 绿（TestSyncNow* ok / TestReload* ok / 整包 -count=3 ok + 附加 -count=5 加固）。
 - **关键发现**：① wconfig watcher 进程级单例、测试进程从未 Start() → GetFullConfig 缓存零值（解释第 90 轮绕开 engine 态的根因）；② worker 首版引入跨迭代污染（第 85/86 轮同型）已用 syncTestEnv cleanup 堵住——整包 -count=3 全绿（首次在「有人写过 settings」状态下多迭代验证）。
-- **commit**：见 git log。
+- **commit**：b09c99754。
 - **下轮线索**：syncmanager 覆盖续期暂告段落（SwitchTransport+SyncNow+reload 已锁）；剩余 0% 面（ProbeConfiguredServer/PendingItems/MarkSynced 等）价值递减，待需要时再续。
