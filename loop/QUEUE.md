@@ -2,7 +2,7 @@
 
 # QUEUE
 
-> 生成于 2026-12-30T05:52:30Z · 真相源 `loop/queue.json`（人/看板经 `bin/queue.mjs` 写）
+> 生成于 2026-12-30T05:53:35Z · 真相源 `loop/queue.json`（人/看板经 `bin/queue.mjs` 写）
 
 | 包 | 优先级 | 类型 | 门 | 门状态 | 运行 | 说明 |
 |---|---|---|---|---|---|---|
@@ -253,7 +253,7 @@
 | `N-1207-block-shot-single-rect` | P3 | bug | 1/1 | clear | released | block shot：单块 Tab 截图回退整容器矩形的 bug 修复 |
 | `N-1208-pi-error-hook-polish` | P3 | fix-small | 1/1 | clear | released | pi 报错扩展：修复多轮 Turn 1 成功后 Turn 2 报错且缺 outcome 的漏报，以及早返回日志耗时 |
 | `N-1230-eslint-autofix` | P3 | chore | 1/1 | clear | committed | eslint warnings 收敛：prefer-const 自动修复 109 条 + 4 处失效 disable 注释清理（269→160，0 errors 保持） |
-| `N-1230-sessionwatch-flood-flaky-fix` | P3 | bug | 1/1 | clear | green | TestFloodCoalescesWithoutDrops 负载敏感 flaky 收口：push 的 runtime.Gosched 换成等队列腾位（watch 队列 cap 100，worker 未被调度时 280 次推送溢出丢 12 事件） |
+| `N-1230-sessionwatch-flood-flaky-fix` | P3 | bug | 1/1 | clear | committed | TestFloodCoalescesWithoutDrops 负载敏感 flaky 收口：push 的 runtime.Gosched 换成等队列腾位（watch 队列 cap 100，worker 未被调度时 280 次推送溢出丢 12 事件） |
 | `N53-1218-storybook-eval` | P3 | arch | 0/4 | blocked:g1 | idle | 需求（G1）：unsigned |
 | `N60-1219-watch-negation-selector` | P3 | feature | 3/3 | clear | green | session watch 否定 selector --session !<blockid>（INBOX #13②；①lasteid/lastdeliveredat 核验为过时报告已于 12-15 落地） |
 | `N63-1219-residual-argv-flags` | P3 | feature | 3/3 | clear | green | 残余 argv 文本 flag 收尾：6 入口 --*-file/stdin + agent guide 能力说明 + r58 两处漂移（helper 复用） |
