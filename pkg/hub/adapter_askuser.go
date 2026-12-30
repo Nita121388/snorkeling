@@ -62,6 +62,10 @@ type askUserRecord struct {
 	status    string // pending | done | rejected
 	rev       int64
 	updatedAt time.Time
+	// resolveInFlight is set while one caller is inside entry.Resolve (which
+	// runs outside the lock). Guards the concurrent double-resolve race
+	// (N-1231-hub-askuser-concurrent-resolve): the late caller is a no-op.
+	resolveInFlight bool
 }
 
 // AskUserBoard is the process-wide registry of pending agent permission
@@ -168,11 +172,15 @@ func (b *AskUserBoard) ResolveAskUser(recordID string, allow bool) (changed bool
 		b.mu.Unlock()
 		return false, "", fmt.Errorf("%w: %s", ErrNotFound, recordID)
 	}
-	if rec.status != StatusPending {
+	if rec.status != StatusPending || rec.resolveInFlight {
 		status := rec.status
 		b.mu.Unlock()
 		return false, status, nil
 	}
+	// Claim the resolution under the lock: a concurrent caller (board Apply
+	// vs in-GUI channel) that passes the pending check must not also enter
+	// the resolver (N-1231-hub-askuser-concurrent-resolve).
+	rec.resolveInFlight = true
 	resolve := rec.entry.Resolve
 	b.mu.Unlock()
 
@@ -181,6 +189,11 @@ func (b *AskUserBoard) ResolveAskUser(recordID string, allow bool) (changed bool
 		nextStatus = StatusRejected
 	}
 	if err := resolve(allow); err != nil {
+		b.mu.Lock()
+		if rec, ok := b.entries[recordID]; ok {
+			rec.resolveInFlight = false // resolver failed: back to pending (retryable)
+		}
+		b.mu.Unlock()
 		return false, StatusPending, err
 	}
 
@@ -190,10 +203,12 @@ func (b *AskUserBoard) ResolveAskUser(recordID string, allow bool) (changed bool
 	rec, ok = b.entries[recordID]
 	if !ok || rec.status != StatusPending {
 		if ok {
+			rec.resolveInFlight = false
 			return false, rec.status, nil
 		}
 		return false, nextStatus, nil
 	}
+	rec.resolveInFlight = false
 	rec.status = nextStatus
 	rec.updatedAt = time.Now()
 	rec.rev++

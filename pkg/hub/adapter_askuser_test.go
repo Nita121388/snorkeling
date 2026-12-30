@@ -7,6 +7,8 @@ import (
 	"context"
 	"path/filepath"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -274,5 +276,112 @@ func TestAskUserRegisterValidation(t *testing.T) {
 	entry.Resolve = nil
 	if _, err := board.RegisterAskUser(entry); err == nil {
 		t.Fatal("nil resolver must be rejected")
+	}
+}
+
+// TestAskUserBoardConcurrentResolveSingleWrite: the "the late one must not
+// double-write to the agent" promise (see ResolveAskUser comment) must hold
+// for CONCURRENT callers too, not just sequential ones
+// (N-1231-hub-askuser-concurrent-resolve). Barrier: the fake resolver blocks
+// until released, so a second caller that slips past the pending check
+// deterministically enters the resolver too (calls==2 → red).
+func TestAskUserBoardConcurrentResolveSingleWrite(t *testing.T) {
+	board := NewAskUserBoard()
+	var calls int32
+	inResolve := make(chan struct{}, 2)
+	release := make(chan struct{})
+	var releaseOnce sync.Once
+	doRelease := func() { releaseOnce.Do(func() { close(release) }) }
+	defer doRelease()
+
+	entry := AskUserEntry{
+		Source:    "echo-acp",
+		SessionID: "sess-conc",
+		AskUserID: "perm-conc",
+		Title:     "concurrent resolution race",
+		Kind:      "command",
+		Resolve: func(allow bool) error {
+			atomic.AddInt32(&calls, 1)
+			inResolve <- struct{}{}
+			<-release
+			return nil
+		},
+		Liveness: func() bool { return true },
+	}
+	id, err := board.RegisterAskUser(entry)
+	if err != nil {
+		t.Fatalf("RegisterAskUser: %v", err)
+	}
+
+	type outcome struct {
+		changed bool
+		status  string
+		err     error
+	}
+	done := make(chan outcome, 2)
+
+	// Caller A enters the blocking resolver; board status is still pending.
+	go func() {
+		changed, status, err := board.ResolveAskUser(id, true)
+		done <- outcome{changed, status, err}
+	}()
+	select {
+	case <-inResolve:
+	case <-time.After(5 * time.Second):
+		t.Fatal("first caller never entered the resolver (precondition for the race)")
+	}
+
+	// Caller B arrives concurrently via "the other channel" (board vs GUI).
+	go func() {
+		changed, status, err := board.ResolveAskUser(id, true)
+		done <- outcome{changed, status, err}
+	}()
+
+	var results []outcome
+	select {
+	case <-inResolve:
+		doRelease()
+		t.Fatalf("resolver entered twice (calls=%d): concurrent caller must be a no-op", atomic.LoadInt32(&calls))
+	case r := <-done:
+		// Expected fixed behaviour: B returned early without touching the resolver.
+		results = append(results, r)
+	}
+
+	doRelease()
+	for len(results) < 2 {
+		select {
+		case r := <-done:
+			results = append(results, r)
+		case <-time.After(5 * time.Second):
+			t.Fatalf("resolve goroutines did not finish (%d/2 outcomes)", len(results))
+		}
+	}
+
+	if got := atomic.LoadInt32(&calls); got != 1 {
+		t.Fatalf("resolver calls = %d, want exactly 1", got)
+	}
+	if results[0].err != nil || results[1].err != nil {
+		t.Fatalf("unexpected resolve errors: %+v", results)
+	}
+	wins := 0
+	for _, r := range results {
+		if r.changed {
+			wins++
+			if r.status != StatusDone {
+				t.Fatalf("winner must carry done status, got %q", r.status)
+			}
+		}
+	}
+	if wins != 1 {
+		t.Fatalf("exactly one caller must report changed=true, got %+v", results)
+	}
+	board.mu.Lock()
+	st := ""
+	if rec := board.entries[id]; rec != nil {
+		st = rec.status
+	}
+	board.mu.Unlock()
+	if st != StatusDone {
+		t.Fatalf("board record status = %q, want done", st)
 	}
 }

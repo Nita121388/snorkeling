@@ -1118,3 +1118,12 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **验证数字**：红证 3 failed → prove 3/3 绿（4 用例 / 整包 / vet 0）+ -count=3 稳定；detect-changes 1 symbol low。
 - **commit**：0ea6b0eea。
 - **下轮线索**：hub 候选 4（ResolveAskUser 并发双解 race：锁内 pending 检查与锁外 resolve() 之间释放锁 → 两并发调用者各调一次 resolve，现有顺序测试测不出）；候选 2（hubact 安全收口）压轴。
+
+## 第 98 轮 · 2026-12-31（晨六）
+
+- **选中项**：pkg/hub 深读 scout 候选 4（bug 包 `N-1231-hub-askuser-concurrent-resolve`）——ResolveAskUser 并发双解 race：pending 检查与锁外 resolve() 之间释放锁，牌桌+GUI 双渠道并发时 agent 收到两次 permission/respond（注释承诺 no-op 只对顺序成立）。
+- **类型**：非前端 bug 直接修。**编排**：worker 红证+修复合一（barrier 确定性红证 + in-flight 修复）→ 主链路复核+gate/pick/prove。
+- **改动文件**：`pkg/hub/adapter_askuser.go`（resolveInFlight 标记 +16/-1）、`pkg/hub/adapter_askuser_test.go`（+109 barrier 并发用例）。
+- **验证数字**：红证 calls=2 → prove 3/3 绿（calls=1 / 整包 / vet 0）+ -count=3 三迭代稳定 + `-race` 干净；detect-changes 2 symbols low。
+- **commit**：见 git log。
+- **下轮线索**：hub 深读候选 2（hubact 安全收口）压轴——accept_g7/authorize/approve 均 Data 级 agent 可达 + actor 缺省伪造 human；修复面跨 wshserver+agentscope，worker 任务书要求先核查合法消费方。

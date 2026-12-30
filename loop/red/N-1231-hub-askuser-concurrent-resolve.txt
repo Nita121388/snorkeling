@@ -1,0 +1,16 @@
+N-1231-hub-askuser-concurrent-resolve 红证（改前，2026-12-31 第 98 轮，HEAD ebee4a347）
+契约：pkg/hub/adapter_askuser_test.go 新增 TestAskUserBoardConcurrentResolveSingleWrite（barrier 阻塞 resolver，确定性复现；worker 红证+修复合一、主链路亲跑复核）
+命令：cd /Users/nita/Primary/projects/snorkeling && go test ./pkg/hub/ -run TestAskUserBoardConcurrentResolve -count=1 -v
+
+改前结果：FAIL——"resolver entered twice (calls=2): concurrent caller must be a no-op"
+（goroutine A 进入 resolve 阻塞 → goroutine B 通过 pending 检查也进入 resolve → agent 收到两次 permission/respond；
+barrier 设计：A 在 resolve 内阻塞时 board status 仍 pending，B 必然通过检查，确定性红）
+
+根因：ResolveAskUser（adapter_askuser.go:164-201）pending 检查（锁内）与 resolve()（锁外）之间释放锁——
+两个并发调用者（牌桌 Apply + in-GUI 直连渠道）都通过检查各调一次 resolve；注释承诺
+"the late one must not double-write to the agent" 只对顺序成立，事后锁内 re-check 只保护
+板内 status 不保护 resolve 的外部副作用。现有顺序测试 TestAskUserBoardDoubleResolveIsNoop 测不出。
+
+修法（+16/-1）：askUserRecord 加 resolveInFlight 字段；锁内 pending 检查通过后置 true 再解锁调 resolve；
+成功后第二段锁内置终态时清除；resolve 失败回滚标记回 pending（可重试）。并发第二位调用者 no-op 返回
+(false, StatusPending, nil)。resolve 仍在锁外调用（不做锁内外部调用）。
