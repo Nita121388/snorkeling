@@ -1,6 +1,6 @@
 # HANDOFF — 接手必读（2026-12-30 值勤更新）
 
-## 2026-12-30 值勤（Mac 据点首班，第 77–84 轮）：挂账巡检 + ack 忙等自旋修复 + eslint 收敛 + flaky 收口 + 查因定稿 + 性能守卫复测 + dispose 闸门收口
+## 2026-12-30 值勤（Mac 据点首班，第 77–87 轮）：挂账巡检 + ack 忙等自旋修复 + eslint 收敛 + flaky 收口 + 查因定稿 + 性能守卫复测 + dispose 闸门 + 测试隔离/乱序稳定性收口
 
 > **全部已 push origin/main（HEAD 100e5338d）。** 本机全门禁绿：go 88 包 0 FAIL / vitest 488 文件 5191 passed / tsc 62=62 / eslint 160 warnings 0 errors / i18n 0-0 / electron-vite build exit 0 / CI 绿。
 > 1. **挂账巡检**（第 77 轮，f3ee2d97c）：N37/N44b 两包陈旧 running 补账（prove 复跑 5/5、4/4 绿；N44b 判据按 L-0012 实测修正 558→574）；**发版阻断实测 2 件 S1**（N-1209-remove-bg-throttling-off / N-1209-perf-tabswitch-main-fastpath，均 green 等验收）；drift 1 件（N-1210 g1 需重签）；待拍板批量清单与 126 件验收脚本见据点 heros/duty-relay/work/backlog-audit.md + accept-batch-20261230.sh。
@@ -12,7 +12,9 @@
 > 7. **性能守卫复测**（第 82 轮，零代码改动，HEAD 0446c1994）：全指标与基线持平（go 51.8s/88 包 0 FAIL、vitest 61.4s/488 文件 5191p、tsc 22.8s 62=62、eslint 160w、build exit 0、dist 432M、bench 6 项全稳）——零劣化；`go test -race ./pkg/...` **85 包 0 FAIL · 0 DATA RACE**（负结果）。
 > 8. **挂账巡检当日第 2 轮**（第 83 轮）：差分 only toAccept 126→130（=本班 4 个 N-1230-* 转绿）；running 0 / drift 1 / 阻断 2 均不变；无新增异常。
 > 9. **dispose 后补拉闸门收口**（第 84 轮，c36bbf776，loop N-1230-term-disposed-gate）：N65 线索②——`TermViewModel.dispose()` 无 disposed 标志，在途 resync 回调仍对已销毁块打 GetControllerStatus（红证 4 次）并续排重试；补 disposed 标志 + 三处闸门；红证 2 failed → prove 3/3 绿（term-header 18 / term 面 246 / tsc 62=62）；G7 ⏭ skipped（无用户可见变化）。
-> **下一棒线索**：真机复测 --send-file；查因报告建议 2/3（CR 退避 / marker 补全）待批；130 件待验收靠批量脚本或看板；L-0014（gate 清 rebuild 产物）第 84 轮再次实锤已按纪律恢复。
+> 10. **syncmanager 测试隔离 flaky 收口**（第 85 轮，f73dc5ddc，loop N-1230-syncmanager-test-isolation）：`go test ./pkg/... -count=3` 压力采数抓到 `setup(t)` 漏重置 `lastRunError`（迭代 2/3 红证）；补一行清零；prove 3/3 绿 + 全仓 pkg -count=3 双跑 0 FAIL + cmd -count=3 0 FAIL + GOMAXPROCS=2 85 ok 0 FAIL。
+> 11. **vitest 乱序稳定性收口**（第 86–87 轮，d78343671 + 6df8ab639，loop N-1230-vitest-shuffle-order-fix / N-1230-selection-copy-shuffle-fix）：`--sequence.shuffle` 压力采数抓到 6 个测试文件顺序依赖（i18n 语言泄漏×2 / oref id 段缓存污染 / getWaveDataDir mock 覆盖泄漏 / platformutil doMock 泄漏 / clearAllMocks 不清实现）——全部测试隔离修补（产品零改动）；**全量 `--sequence.shuffle --sequence.seed=3` = 488 文件 5193 passed 0 failed（乱序全绿达成）**。
+> **下一棒线索**：真机复测 --send-file；查因报告建议 2/3（CR 退避 / marker 补全）待批；130 件待验收靠批量脚本或看板；压力采样（`-count=3` + shuffle seed=3）建议定期守卫，CI 加 shuffle job 待 nita 拍板。
 
 ## 2026-12-26（上午）：主线大合流——Tab 冷切骨架 + 夜间 Wave1-2（6 包）+ ADE 联邦工程控制面（Pack A1–A6）全部合入 `main`
 
