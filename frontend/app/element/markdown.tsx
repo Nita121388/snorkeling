@@ -568,8 +568,8 @@ export function splitOrderedListItemChildren(children: React.ReactNode): {
     // Move any leading block-level list nodes from after into bodyHead.
     // These are <ul>/<ol> that were siblings of the <br/> and must not
     // end up in the summary (cloneWithChildren preserves them in summary).
-    let bodyHead: React.ReactNode[] = [];
-    let afterForSummary = after;
+    const bodyHead: React.ReactNode[] = [];
+    const afterForSummary = after;
     while (afterForSummary.length > 0) {
         const node = afterForSummary[0];
         if (isValidElement(node) && (node.type === "ul" || node.type === "ol")) {

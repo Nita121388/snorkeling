@@ -83,8 +83,8 @@ export function MiddleEllipsis({ text, className, ellipsis = "…", variant = "m
             }
             // 中间省略：Binary-search the largest total visible length n such that
             //   width(text.slice(0, ceil(n/2))) + ellipsisW + width(text.slice(len - floor(n/2))) <= available
-            let lo = 2;
-            let hi = len - 1;
+            const lo = 2;
+            const hi = len - 1;
             const fits = (n: number): boolean => {
                 const headLen = Math.ceil(n / 2);
                 const tailLen = Math.floor(n / 2);

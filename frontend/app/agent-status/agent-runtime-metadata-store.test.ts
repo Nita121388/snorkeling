@@ -60,7 +60,6 @@ describe("agent-runtime-metadata-store", () => {
         }
 
         const calls = liveSessionStateMock.mock.calls.length;
-        // eslint-disable-next-line no-console
         console.log(`rpc_calls=${calls}/1 ${calls === 1 ? "PASS" : "FAIL"}`);
         expect(calls).toBe(1);
         const entry = store.getAgentRuntimeMetadataSnapshot("block-1");
@@ -104,7 +103,6 @@ describe("agent-runtime-metadata-store", () => {
 
         const afterFailure = store.getAgentRuntimeMetadataSnapshot("block-2");
         const cachedOnFailure = afterFailure?.loadedAt != null && afterFailure.loadedAt > 0;
-        // eslint-disable-next-line no-console
         console.log(`failure_not_cached ${cachedOnFailure ? "FAIL" : "PASS"}`);
         expect(cachedOnFailure).toBe(false);
 

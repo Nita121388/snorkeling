@@ -211,7 +211,7 @@ function findDisplayWithMostArea(bounds: electron.Rectangle): electron.Display {
     let maxArea = 0;
     let bestDisplay = null;
 
-    for (let display of displays) {
+    for (const display of displays) {
         const { x, y, width, height } = display.bounds;
         const overlapX = Math.max(0, Math.min(bounds.x + bounds.width, x + width) - Math.max(bounds.x, x));
         const overlapY = Math.max(0, Math.min(bounds.y + bounds.height, y + height) - Math.max(bounds.y, y));

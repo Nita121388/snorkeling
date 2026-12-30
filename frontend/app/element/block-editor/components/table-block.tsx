@@ -291,7 +291,7 @@ export function TableBlock({ props, collapsed, onToggle }: TableBlockProps) {
     // --- scroll: hide chrome ---
     useEffect(() => {
         if (!editable) return;
-        let raf: number | null = null;
+        const raf: number | null = null;
         const onScroll = () => {
             setHover(null);
             hoverRef.current = null;

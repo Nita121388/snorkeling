@@ -2,7 +2,7 @@
 
 # 工作项索引
 
-> 生成于 2026-12-30T04:24:51Z · 真相源 `loop/items/*.md`（人写）+ `loop/gates.json`（机器写）
+> 生成于 2026-12-30T05:00:08Z · 真相源 `loop/items/*.md`（人写）+ `loop/gates.json`（机器写）
 
 ## P0（23）
 
@@ -256,11 +256,12 @@
 - [ ] `F-1109-agent-block-launch` — Agent Block 程序化创建：wsh agent launch + MCP 工具 · feature · internal · 需求（G1）待办
 - [ ] `F-1118-agent-block-send` — Agent Block 发送文本：wsh agent send + launch --send + TUI 就绪判定 · feature · internal · 需求（G1）待办
 
-## P3（6）
+## P3（7）
 
 - [ ] `N-1124-agentsend-image-paste` — Overview composer 支持粘贴图片（落盘 + markdown 引用） · feature · internal · 门已清
 - [x] `N-1207-block-shot-single-rect` — block shot：单块 Tab 截图回退整容器矩形的 bug 修复 · bug · self · 门已清
 - [x] `N-1208-pi-error-hook-polish` — pi 报错扩展：修复多轮 Turn 1 成功后 Turn 2 报错且缺 outcome 的漏报，以及早返回日志耗时 · fix-small · self · 门已清
+- [ ] `N-1230-eslint-autofix` — eslint warnings 收敛：prefer-const 自动修复 109 条 + 4 处失效 disable 注释清理（269→160，0 errors 保持） · chore · self · 门已清
 - [ ] `N53-1218-storybook-eval` — Storybook 可行性评估（可选项）：上游已移除过一次（1f4835643 remove storybook）——deps-policy 成本、416 组件规模、替代方案=docusaurus 页面丰富化 · arch · self · 需求（G1）待办
 - [ ] `N60-1219-watch-negation-selector` — session watch 否定 selector --session !<blockid>（INBOX #13②；①lasteid/lastdeliveredat 核验为过时报告已于 12-15 落地） · feature · self · 门已清
 - [ ] `N63-1219-residual-argv-flags` — 残余 argv 文本 flag 收尾：6 入口 --*-file/stdin + agent guide 能力说明 + r58 两处漂移（helper 复用） · feature · self · 门已清

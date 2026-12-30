@@ -266,7 +266,7 @@ export async function openInObsidianWithPicker(args: {
     line?: number;
     column?: number;
 }): Promise<OpenInObsidianResult> {
-    let initial = openInObsidian(args);
+    const initial = openInObsidian(args);
     // "no_button" means no known vaults: still worth prompting — the user explicitly clicked Open in
     // Obsidian, so let them point us at a vault. Same recovery path as "fallback_to_picker".
     if (initial === "obsidian") return "obsidian";

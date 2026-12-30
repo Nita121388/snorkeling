@@ -967,3 +967,12 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **边界**：本包只收口自旋根因；「等 hook 报 working」的语义时延（21-25s 主观感受的一部分）属 2026-11-21 定稿设计口径，真机复核留 nita。
 - **commit**：见 git log。
 - **下轮线索**：查因报告补充（启动门 marker 与 pi banner 匹配度待真机采样）；批量验收脚本待 nita 抽查执行。
+
+## 第 79 轮 · 2026-12-30（午后）
+
+- **选中项**：eslint warnings 收敛（12-28 夜报收口建议：269 warnings 水位稳定、~109 可 --fix 自动收敛、建议另排一轮）。
+- **类型**：chore 工程小件（loop `N-1230-eslint-autofix`，prove 3/3 绿）。
+- **改动文件**：29 文件（frontend/** 25 + emain/** 4），+98/−102。
+- **验证数字**：eslint 269→**160 problems（0 errors 保持、fixable 109→0）**；diff 逐类核对**非 prefer-const 变更行=0**（另 4 处失效 no-console disable 注释移除 + 空格行手工清理）；tsc **62=62**；全量 vitest **488 文件 / 5191 passed | 2 skipped / 0 failed**（71.4s，与 12-28 基线 488/5191 一致）。
+- **commit**：见 git log。
+- **下轮线索**：剩余 160 warnings 为 no-unused-vars 等需人工收敛类，不自动修；真机 G7 ⏭（零行为变更）。

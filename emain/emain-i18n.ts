@@ -84,7 +84,6 @@ export function initI18nMain(initialLocale?: MainLocale): I18nInstance {
     const lng = coerceLocale(initialLocale);
     if (i18nMain != null) {
         if (i18nMain.language !== lng) {
-            // eslint-disable-next-line no-console
             i18nMain.changeLanguage(lng).catch((err) => console.error("[i18n:main] changeLanguage failed", err));
         }
         return i18nMain;

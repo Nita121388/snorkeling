@@ -119,7 +119,7 @@ const ansiRegex = /\x1b\[([0-9;]+)m/g;
 const AnsiLine = ({ line }) => {
     const segments: SegmentType[] = [];
     let lastIndex = 0;
-    let currentState = makeInitialState();
+    const currentState = makeInitialState();
 
     let match: RegExpExecArray;
     while ((match = ansiRegex.exec(line)) !== null) {

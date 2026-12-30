@@ -84,7 +84,7 @@ export function extractOpenPathsFromArgv(argv: string[]): string[] {
 
 // Requests may arrive before the first window/active tab exists (e.g. macOS
 // open-file events fire during early startup). Buffer them until we can send.
-let pendingPaths: string[] = [];
+const pendingPaths: string[] = [];
 let sendScheduled = false;
 
 function scheduleSend() {

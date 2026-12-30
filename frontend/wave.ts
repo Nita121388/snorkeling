@@ -84,7 +84,7 @@ let savedInitOpts: WaveInitOpts = null;
 
 // Paths handed to us by the OS ("Open with Snorkeling") that arrived before the
 // wave environment finished initializing. Flushed once first render completes.
-let pendingExternalOpenPaths: string[] = [];
+const pendingExternalOpenPaths: string[] = [];
 let externalOpenFlushScheduled = false;
 
 (window as any).WOS = WOS;

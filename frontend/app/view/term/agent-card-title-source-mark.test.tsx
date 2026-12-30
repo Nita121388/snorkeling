@@ -82,7 +82,6 @@ describe("AgentCardTitleSourceMark", () => {
         await initI18n("en");
         const container = mount(<TitleSourceBadge titleSource="first_user_message" />);
         const unchanged = container.childElementCount === 0 && container.textContent?.trim() === "";
-        // eslint-disable-next-line no-console
         console.log(`badge_unchanged ${unchanged ? "PASS" : "FAIL"}`);
         expect(unchanged).toBe(true);
         // And it still knows how to render the AI sparkle (unchanged behavior).

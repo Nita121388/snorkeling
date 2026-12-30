@@ -575,7 +575,7 @@ export function initIpcHandlers() {
         if (!hasBeforeInputRegisteredMap.get(focusedId)) {
             hasBeforeInputRegisteredMap.set(focusedId, true);
             webviewWc.on("before-input-event", (e, input) => {
-                let waveEvent = keyutil.adaptFromElectronKeyEvent(input);
+                const waveEvent = keyutil.adaptFromElectronKeyEvent(input);
                 handleCtrlShiftState(parentWc, waveEvent);
                 if (webviewFocusId != focusedId) {
                     return;
@@ -583,7 +583,7 @@ export function initIpcHandlers() {
                 if (input.type != "keyDown") {
                     return;
                 }
-                for (let keyDesc of webviewKeys) {
+                for (const keyDesc of webviewKeys) {
                     if (keyutil.checkKeyPressed(waveEvent, keyDesc)) {
                         e.preventDefault();
                         parentWc.send("reinject-key", waveEvent);
