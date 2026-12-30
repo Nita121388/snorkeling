@@ -7,7 +7,7 @@
 
 import { globalStore } from "@/app/store/jotaiStore";
 import { atom, type PrimitiveAtom } from "jotai";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("./preview", () => ({
     PreviewView: vi.fn(),
@@ -101,6 +101,12 @@ const connectedStatus = {
 describe("PreviewModel specialized-view error strings are localized", () => {
     beforeAll(async () => {
         await initI18n("en");
+    });
+
+    // 乱序安全（N-1230-vitest-shuffle-order-fix）：zh 用例会 changeLanguage("zh")，
+    // 每个 en 用例前都把语言钉回 en，不依赖用例顺序。
+    beforeEach(async () => {
+        await i18n.changeLanguage("en");
     });
 
     afterAll(async () => {

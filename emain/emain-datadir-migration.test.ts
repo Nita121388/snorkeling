@@ -267,6 +267,9 @@ afterEach(() => {
         if (prev.had) process.env[key] = prev.value;
         else delete process.env[key];
     }
+    // 乱序安全（N-1230-vitest-shuffle-order-fix）：configured 用例会把
+    // getWaveDataDir 重指向 configured-home；每个用例后还原 mock 工厂的默认值。
+    (getWaveDataDir as any).mockImplementation(() => "/fake/data/home");
     for (const dir of tmpDirs) {
         fsSync.rmSync(dir, { recursive: true, force: true });
     }

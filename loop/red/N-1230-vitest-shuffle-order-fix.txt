@@ -1,0 +1,13 @@
+N-1230-vitest-shuffle-order-fix 红证（改前，2026-12-30 第 86 轮，HEAD 412e2ccf6）
+命令：cd /Users/nita/Primary/projects/snorkeling && npx vitest run <5 文件> --sequence.shuffle --sequence.seed=3
+改前：Test Files 4 failed | 1 passed (5) · Tests 13 failed | 32 passed (45)
+- seed=1: 2 failed | 3 passed (5) · Tests 6 failed | 39 passed
+- seed=2: 3 failed | 2 passed (5) · Tests 8 failed | 37 passed
+- seed=5: 2 failed | 3 passed (5) · Tests 2 failed | 43 passed
+- 全量 --sequence.shuffle：5 failed files / 11-13 failed tests（488 文件）
+根因分型：
+1) frontend/app/modals/conntypeahead-i18n.test.tsx：en 用例 i18n.changeLanguage("en") 后不还原 zh，乱序时 zh 断言全红（expected 'Edit Connections' to be '编辑连接'）。
+2) frontend/app/view/preview/preview-load-error-i18n.test.ts：zh 用例切 zh 不还原；en 用例仅靠 beforeAll(en)，乱序后 en 断言收到 zh（expected 'Connection Error: ssh handshake failed' got '连接错误：ssh handshake failed'）。
+3) frontend/app/store/wos-prime.test.ts：首用例 oref(0..189) 与其他用例 oref(0)/oref(1) 共享 id 段，乱序时 WOV 缓存已有 blk-0001 → expected 189 to be 190。
+4) emain/emain-datadir-migration.test.ts：configured 用例 (getWaveDataDir as any).mockImplementation(...) 覆盖后不还原，乱序时默认路径断言收到 configured-home/data（expected '/fake/data/home'）。
+5) frontend/util/previewutil.test.ts：首用例 vi.doMock("./platformutil", isWindows: () => true) 泄漏到后续用例，reveals local entries 断言失败。

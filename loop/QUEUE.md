@@ -2,7 +2,7 @@
 
 # QUEUE
 
-> 生成于 2026-12-30T11:05:06Z · 真相源 `loop/queue.json`（人/看板经 `bin/queue.mjs` 写）
+> 生成于 2026-12-30T12:22:49Z · 真相源 `loop/queue.json`（人/看板经 `bin/queue.mjs` 写）
 
 | 包 | 优先级 | 类型 | 门 | 门状态 | 运行 | 说明 |
 |---|---|---|---|---|---|---|
@@ -179,6 +179,7 @@
 | `N-1230-agentsend-ack-spin-fix` | P2 | bug | 1/1 | clear | committed | agentsend 提交确认 ack 循环 agent 分支忙等自旋：零 sleep 全核空转（INBOX #15① 残留根因之一）——补 100ms 轮询间隔 |
 | `N-1230-syncmanager-test-isolation` | P2 | bug | 1/1 | clear | committed | syncmanager 测试 setup 漏重置全局 lastRunError：TestRecordRunOutcomeTreatsAlreadyRunningAsBenign 在 -count>1 下跨迭代红（本包自身写入的 pull: boom 残留污染下一迭代良性断言） |
 | `N-1230-term-disposed-gate` | P2 | bug | 1/1 | clear | committed | TermViewModel dispose 后 controller 状态补拉缺 disposed 闸门：在途 resync 回调/重试续排会对已销毁块打 RPC 并写死 model 的 atom（N65 留的收尾） |
+| `N-1230-vitest-shuffle-order-fix` | P2 | bug | 1/1 | clear | green | vitest --sequence.shuffle 顺序依赖收口：5 个测试文件在随机顺序下红（i18n 语言泄漏×2 / mock 覆盖不还原 / 共享 oref id 段缓存污染 / doMock 泄漏） |
 | `N13-1216-overview-scrollbar-remaining-sites` | P2 | bug | 1/1 | clear | green | Overview 剩余两处滚动条收口：甘特 timeline 与定时任务条去 scrollbar-width 接统一自绘 |
 | `N40-1217-conntypeahead-actions-i18n` | P2 | bug | 1/1 | clear | accepted | 连接 typeahead 弹窗 6 处动作行/组头硬编码英文 i18n 化：zh 界面不再弹英文（Reconnect to X / Disconnect X / Edit Connections / X (New Connection) / Local / Remote） |
 | `N44-1217-ccswitch-test-db-isolation` | P2 | bug | 1/1 | clear | green | pkg/ccswitch 测试夹具 Windows HOME/USERPROFILE 双写隔离：不再读开发机真实 cc-switch 库（隐私泄漏进测试输出 + 2 例确定性失败） |

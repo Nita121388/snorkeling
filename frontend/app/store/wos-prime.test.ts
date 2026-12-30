@@ -59,7 +59,10 @@ beforeEach(() => {
 
 describe("primeWaveObjects", () => {
     it("190 个未解析 oref → 恰好 1 次 GetObjects（400 上限内不分批）", async () => {
-        await WOS.primeWaveObjects(Array.from({ length: 190 }, (_, i) => oref(i)));
+        // 乱序安全（N-1230-vitest-shuffle-order-fix）：独占 id 段 5000–5189，
+        // 避免与其它用例的 oref(0)/oref(1) 等重叠（乱序时它们可能已进 WOV 缓存，
+        // 把 190 个未解析变成 189）。
+        await WOS.primeWaveObjects(Array.from({ length: 190 }, (_, i) => oref(5000 + i)));
         expect(state.calls.length).toBe(1);
         expect(state.calls[0].length).toBe(190);
     });

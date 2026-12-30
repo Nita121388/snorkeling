@@ -1011,3 +1011,11 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **过程事件**：gate 后 gates 删除行自检 0（第 84 轮已按 L-0014 恢复过投影文件，本轮未再剪枝）。
 - **commit**：f73dc5ddc。
 - **下轮线索**：① vitest 全量今日三跑（71.4s/61.4s/…）均 488 文件 5191 passed，无 flaky 迹象；② 可选：把 `-count=3` 全仓扫纳入性能守卫台账定期采样。
+
+## 第 86 轮 · 2026-12-30（晚间二）
+
+- **选中项**：`npx vitest run --sequence.shuffle` 压力采数抓到 5 个测试文件的用例顺序依赖（bug 包 `N-1230-vitest-shuffle-order-fix`，seed 固定可复现）。
+- **类型**：测试隔离修复（产品零改动）。**改动文件**：conntypeahead-i18n（zh describe 补 beforeEach 钉语言）/ preview-load-error-i18n（describe 补 beforeEach 钉 en）/ wos-prime（首用例独占 oref id 段 5000+）/ emain-datadir-migration（afterEach 还原 getWaveDataDir 默认实现）/ previewutil（reveals 用例自持 platformutil doMock——原靠首用例泄漏才在 Mac 上过）。
+- **验证数字**：红证 seed=3 → 4 文件 13 用例红；prove 5/5 绿（seed=3/1/2 乱序各 45 passed + 正常序 45 passed + tsc 62=62）；全量 seed=3 复扫 487/488 文件绿。
+- **commit**：见 git log。
+- **下轮线索**：第 6 个顺序依赖 `frontend/app/element/selection-copy-overlay.test.ts`（dup 用例 `findDuplicateCommonText` mockReturnValue 残留，`vi.clearAllMocks` 只清调用不清实现）——白名单外按纪律停手，转第 87 轮；修完可把「全量 --sequence.shuffle --sequence.seed=3」纳入守卫采样。

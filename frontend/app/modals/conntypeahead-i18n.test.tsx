@@ -17,7 +17,7 @@ import enModals from "@/i18n/locales/en/modals.json";
 import zhModals from "@/i18n/locales/zh/modals.json";
 import { initI18n } from "@/i18n/config";
 import * as jotai from "jotai";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
     getConnectionsEditItem,
     getDisconnectItem,
@@ -39,6 +39,12 @@ beforeAll(async () => {
 });
 
 describe("zh 文案：动作行与组头不再弹英文", () => {
+    // 乱序安全（N-1230-vitest-shuffle-order-fix）：en 用例会 changeLanguage("en")，
+    // 每个 zh 用例前都把语言钉回 zh，不依赖用例顺序。
+    beforeEach(async () => {
+        await initI18n("zh");
+    });
+
     it("Reconnect 行：重新连接到 {{conn}}", () => {
         const item = getReconnectItem({ ...connectedStatus(), status: "disconnected" }, "", "block1", jotai.atom(false));
         expect(item).not.toBeNull();

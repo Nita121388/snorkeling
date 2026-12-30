@@ -83,6 +83,16 @@ describe("addOpenMenuItems", () => {
         vi.resetModules();
         const revealNativePath = vi.fn();
         const openNativePath = vi.fn();
+        // 乱序安全（N-1230-vitest-shuffle-order-fix）：本用例锁 Windows 语义（revealNativePath 走全路径），
+        // 之前靠首用例泄漏的 platformutil doMock；现在自己显式定住，不依赖用例顺序/宿主 OS。
+        vi.doMock("./platformutil", async () => {
+            const actual = await vi.importActual<typeof import("./platformutil")>("./platformutil");
+            return {
+                ...actual,
+                isWindows: () => true,
+                makeNativeLabel: actual.makeNativeLabel,
+            };
+        });
         vi.doMock("@/app/store/global", () => ({
             createBlock: vi.fn(),
             getApi: vi.fn(() => ({
