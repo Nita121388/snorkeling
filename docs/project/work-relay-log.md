@@ -1100,3 +1100,12 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **验证数字**：红证 2 failed → prove 3/3 绿（2 用例 / 整包 / vet 0）+ 相关族 -count=3 稳定；detect-changes 6 symbols low。
 - **commit**：75eceefbb。
 - **下轮线索**：深读候选 4（dedup 先记后投递）涉及 at-most-once 设计语义——**转 INBOX 提议给 nita** 不直接改；agenthook 深读 4 候选处置完毕（3 修 1 提议）。
+
+## 第 96 轮 · 2026-12-31（晨四）
+
+- **选中项**：pkg/hub 深读 scout 候选 1（bug 包 `N-1231-hub-runner-hard-timeout`）——ExecLoopRunner 无 WaitDelay：孙进程持管道时 15s 声明硬超时实际无上限，挂死 Hub RPC worker（agenthook 8bb620b18 同型镜像遗漏）。
+- **类型**：非前端 bug 直接修。**编排**：scout 深读 → worker 红证+修复合一 → 主链路复核+gate/pick/prove。
+- **改动文件**：`pkg/hub/runner_exec.go`（净 1 行 WaitDelay+注释）、`pkg/hub/runner_exec_test.go`（新，3 用例）。
+- **验证数字**：红证 3.027s 阻塞 → prove 3/3 绿（修后 0.51s / 整包 ok / vet 0）+ -count=3 稳定；detect-changes 3 symbols low。
+- **commit**：见 git log。
+- **下轮线索**：hub 深读候选 2（hubact agent 可达面：accept_g7/authorize/approve 自我确认 + actor 缺省伪造 human——安全级，任务书需谨慎设计 requireInApp 收口）；候选 3（parseAcceptG7EditText 截断多词 solution，回归）；候选 4（ResolveAskUser 并发双解 race）。

@@ -77,6 +77,11 @@ func (r *ExecLoopRunner) Run(ctx context.Context, repoRoot string, args []string
 	argv = append(argv, args...)
 	cmd := exec.CommandContext(runCtx, nodeBin, argv...)
 	cmd.Dir = repoRoot
+	// N-1231-hub-runner-hard-timeout：CommandContext 只杀直接子进程，孙进程继承
+	// stdout/stderr 管道时 Wait 被管道 copier 阻塞（无上限）；WaitDelay 让 ctx
+	// 超时/直接子进程退出后再给管道一小段排空时间即强制返回（硬上限=timeout+WaitDelay）。
+	// 与 agenthook 8bb620b18 修法对齐。
+	cmd.WaitDelay = 500 * time.Millisecond
 	// LOOP_ROOT pins the engine's consumer-repo resolution to this source even
 	// when repoRoot has no .git/.trellis marker directory (e.g. test fixtures).
 	cmd.Env = append(os.Environ(), "LOOP_ROOT="+repoRoot)

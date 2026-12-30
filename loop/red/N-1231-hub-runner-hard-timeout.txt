@@ -1,0 +1,17 @@
+N-1231-hub-runner-hard-timeout 红证（改前，2026-12-31 第 96 轮，HEAD a17ba9f8b）
+契约：pkg/hub/runner_exec_test.go 新增 3 用例（TestExecLoopRunnerHardTimeout*；worker 红证双跑一致、主链路亲跑复核）
+命令：cd /Users/nita/Primary/projects/snorkeling && go test ./pkg/hub/ -run TestExecLoopRunnerHardTimeout -count=1 -v
+
+改前结果：1 failed | 2 passed（确定性双跑一致）：
+1) TestExecLoopRunnerHardTimeoutDescendantHoldsPipe：红——200ms Timeout 实际 3.027s 返回
+   （ExecLoopRunner{NodeBin:"sh", LoopBin:"-c", Timeout:200ms} 跑 sh -c "sleep 3 & echo hi"，
+   孙进程继承管道阻塞 Wait；上限断言 1.5s）
+2) TestExecLoopRunnerHardTimeoutStillReportsTimeout：绿（语义锁：timed out after 语义、0.21s）
+3) TestExecLoopRunnerHardTimeoutNormalExit：绿（正常路径 0.01s 不受影响）
+
+根因：runner_exec.go ExecLoopRunner.Run 的 exec.CommandContext 只 kill 直接子进程（node）；
+cmd.Stdout/Stderr=&bytes.Buffer{} 走管道 copier，孙进程持管道时 Run 阻塞无上限——
+defaultLoopRunnerTimeout=15s 声明的硬超时实际无上限，挂死 Hub RPC worker。
+与 agenthook N-1231-agenthook-probe-hard-timeout（8bb620b18）完全同型的镜像遗漏。
+修法：cmd.WaitDelay = 500ms（硬上限 = timeout + WaitDelay，修后用例 1 = 0.51s）。
+平台纪律：Unix sh / Windows cmd.exe 双分支（沿用 ping_test.go 先例）。
