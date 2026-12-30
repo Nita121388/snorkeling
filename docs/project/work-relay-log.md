@@ -1046,3 +1046,12 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **过程事件**：① 判据 2 笔误（grep "0 failed" 全绿时不打印，L-0012 同型）→ 按第 77 轮 N44b 先例修正为 grep "1044 passed"；② L-0014 短格式自检首次实战抓到 23 个被剪投影文件并恢复（长格式假阴性教训修正后立功）。
 - **commit**：ca3487e3c。
 - **下轮线索**：① coverage-gap 高把握候选：syncmanager SwitchTransport 回滚契约测试（「baseline 同步失败时旧配置/engine 必须保持不变」safety property 未测）；② scan-dispose 3 候选已全部收口（vdom/aisessions/agent），dispose 族收口完毕。
+
+## 第 90 轮 · 2026-12-31（凌晨）
+
+- **选中项**：scout coverage-gap 高把握候选（chore 包 `N-1231-syncmanager-switchtransport-contract`）——SwitchTransport 安全属性（baseline 失败回滚、成功才落盘）零测试。
+- **类型**：测试加固（产品零改动）。**编排**：worker 写契约 → 主链路亲跑复核（两用例未修实现即绿 → safety property 成立，override-type bug→chore 走 g5 合规门）→ pick → prove。
+- **改动文件**：`pkg/syncmanager/syncmanager_test.go`（+106 行，两契约用例）。
+- **验证数字**：prove 3/3 绿（TestSwitchTransport* 3 用例 ok / 整包 -count=3 ok / vet 0）。
+- **commit**：见 git log。
+- **下轮线索**：syncmanager 包覆盖仍 46.1%（reload/SyncNow/ProbeConfiguredServer 等 0%），同模式可续；dispose 族与覆盖加固双渠道今晚各收口一轮，编排模式（scout→worker 红证→主链路 gate/pick→worker 修复→prove）两轮实战跑通。

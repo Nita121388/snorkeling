@@ -18,7 +18,9 @@ import (
 	ctsync "github.com/wavetermdev/waveterm/pkg/sync"
 	"github.com/wavetermdev/waveterm/pkg/syncclient"
 	"github.com/wavetermdev/waveterm/pkg/syncconflict"
+	"github.com/wavetermdev/waveterm/pkg/syncjournal"
 	"github.com/wavetermdev/waveterm/pkg/syncproto"
+	"github.com/wavetermdev/waveterm/pkg/wavebase"
 	"github.com/wavetermdev/waveterm/pkg/wconfig"
 )
 
@@ -466,5 +468,109 @@ func TestRecordRunOutcomeTreatsAlreadyRunningAsBenign(t *testing.T) {
 	}
 	if got := GetStatus().LastError; got != "pull: boom" {
 		t.Fatalf("real failure must be recorded, got %q", got)
+	}
+}
+
+// redirectConfigForTest points the wconfig home and the sync journal at temp directories, so a
+// SwitchTransport test can observe what would be persisted on a real machine without touching the
+// developer's settings.json. The wconfig watcher singleton still caches its initial (empty)
+// fullConfig — currentSettings therefore reads as "transport none", which is exactly the "previous
+// transport" these contract tests need.
+func redirectConfigForTest(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	prevConfigHome := wavebase.ConfigHome_VarCache
+	wavebase.ConfigHome_VarCache = dir
+	syncjournal.SetDirForTesting(filepath.Join(dir, "sync-journal"))
+	t.Cleanup(func() {
+		wavebase.ConfigHome_VarCache = prevConfigHome
+		syncjournal.SetDirForTesting("")
+	})
+	return dir
+}
+
+// readPersistedSettings reads settings.json from the (redirected) config dir, failing the test if
+// it does not exist.
+func readPersistedSettings(t *testing.T, configDir string) map[string]any {
+	t.Helper()
+	raw, err := os.ReadFile(filepath.Join(configDir, "settings.json"))
+	if err != nil {
+		t.Fatalf("reading persisted settings: %v", err)
+	}
+	var m map[string]any
+	if err := json.Unmarshal(raw, &m); err != nil {
+		t.Fatalf("persisted settings are not valid JSON: %v", err)
+	}
+	return m
+}
+
+// The safety property SwitchTransport promises in its doc comment: a baseline sync failure must
+// leave the user exactly where they were — no settings written, no engine swapped. A corrupt
+// payload file is the deterministic failure: the folder transport refuses to touch a file it
+// cannot parse.
+func TestSwitchTransportBaselineFailureRollsBack(t *testing.T) {
+	setup(t)
+	configDir := redirectConfigForTest(t)
+
+	badPayload := filepath.Join(t.TempDir(), "commontext.json")
+	if err := os.WriteFile(badPayload, []byte(`{"formatVersion":`), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	_, err := SwitchTransport(context.Background(), map[string]any{
+		keyTransport:  "folder",
+		keyFolderPath: badPayload,
+	}, "local")
+	if err == nil {
+		t.Fatal("a failed baseline sync must return an error, got nil")
+	}
+	if !strings.Contains(err.Error(), "baseline sync failed, transport not switched") {
+		t.Fatalf("error must identify the failed switch, got: %v", err)
+	}
+
+	// Nothing persisted: the config dir must have no settings.json at all.
+	if _, statErr := os.Stat(filepath.Join(configDir, "settings.json")); statErr == nil {
+		t.Fatal("settings.json must not be written when the baseline sync fails")
+	}
+
+	// The engine stays on the previous transport (none, in this environment).
+	status := GetStatus()
+	if status.Transport != "none" || status.Configured {
+		t.Fatalf("engine must not switch on a failed baseline, got transport=%q configured=%v", status.Transport, status.Configured)
+	}
+}
+
+// The other half of the same property: a successful baseline sync is what unlocks the persist
+// step. Ordering is proven structurally by the pair — the rollback test shows the persist step is
+// gated behind the baseline, this test shows it actually happens once the baseline succeeds.
+func TestSwitchTransportSuccessPersistsAfterBaseline(t *testing.T) {
+	setup(t)
+	configDir := redirectConfigForTest(t)
+
+	// A valid empty payload: pull sees nothing to apply, push has no local items (the store is
+	// empty in tests), so the baseline run succeeds without touching any database.
+	payload := filepath.Join(t.TempDir(), "commontext.json")
+	if err := os.WriteFile(payload, []byte(`{"formatVersion":1,"rev":0,"items":[]}`), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	status, err := SwitchTransport(context.Background(), map[string]any{
+		keyTransport:  "folder",
+		keyFolderPath: payload,
+	}, "local")
+	if err != nil {
+		t.Fatalf("baseline sync against a valid empty payload must succeed: %v", err)
+	}
+
+	settings := readPersistedSettings(t, configDir)
+	if got := settings[keyTransport]; got != "folder" {
+		t.Fatalf("settings.json must record the new transport, got %v", got)
+	}
+	if got, ok := settings[keyFolderPath].(string); !ok || got != payload {
+		t.Fatalf("settings.json must record the payload path, got %v", settings[keyFolderPath])
+	}
+	// The successful baseline result is reported in the returned status.
+	if status.LastPulled != 0 || status.LastError != "" {
+		t.Fatalf("baseline run must be clean, got pulled=%d lastError=%q", status.LastPulled, status.LastError)
 	}
 }
