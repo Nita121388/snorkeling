@@ -1,0 +1,11 @@
+N-1230-term-disposed-gate 红证（改前，2026-12-30 第 84 轮，HEAD 37245de84）
+契约：frontend/app/view/term/term-header-status-button.test.ts 新增 describe「dispose 后补拉闸门」
+命令：cd /Users/nita/Primary/projects/snorkeling && npx vitest run frontend/app/view/term/term-header-status-button.test.ts
+
+改前结果：Tests 2 failed | 16 passed (18)（新 2 用例确定性红，旧 16 用例全绿）
+1) dispose 后 resync 回调不再发起 GetControllerStatus（对已销毁块零 RPC）
+   → expected "spy" to not be called at all, but actually been called 4 times
+   （dispose → handleControllerResynced → 1 次补拉 + 3 次重试续排 = 4 次 GetControllerStatus，dispose 后仍对已销毁块打 RPC）
+2) dispose 时在途补拉 resolve 后不再续排重试（无新定时器/新 RPC）
+   → expected "spy" to be called 1 times, but got 2 times
+   （在途探测 dispose 后 resolve(null) → scheduleControllerStatusRetry 续排新定时器 → 第二次 RPC）

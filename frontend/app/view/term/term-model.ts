@@ -915,6 +915,9 @@ export class TermViewModel implements ViewModel {
     private static readonly ControllerStatusRetryDelayMs = 1500;
     private static readonly ControllerStatusRetryMax = 3;
 
+    /** N-1230：dispose 后闸门——已销毁块不再发起/续排 controller 状态补拉（含在途探测 resolve 后的续排）。 */
+    private disposed = false;
+
     /**
      * N65 补丁 1：初始 controller 状态拉取。reject 或 resolve-null（controller
      * 尚未注册——渲染端 resync 之前这是常态）时安排有限延迟重试；成功路径
@@ -937,6 +940,9 @@ export class TermViewModel implements ViewModel {
 
     /** 安排一次未知态补拉（已有挂起重试 / 超上限时 no-op）。 */
     private scheduleControllerStatusRetry(reason: string) {
+        if (this.disposed) {
+            return;
+        }
         if (this.shellProcStatusRetryTimer != null) {
             return;
         }
@@ -964,6 +970,10 @@ export class TermViewModel implements ViewModel {
             return;
         }
         const probe = await this.probeControllerStatus();
+        if (this.disposed) {
+            // dispose 发生在探测在途期间：不再采纳/续排（对已销毁块零后续动作）。
+            return;
+        }
         if (probe.raw != null) {
             this.updateShellProcStatus(probe.raw, { force: true });
             return;
@@ -979,6 +989,10 @@ export class TermViewModel implements ViewModel {
      * 结构性堵住每次挂载必现的窗口期。状态已知（成功路径）直接短路，零额外 RPC。
      */
     handleControllerResynced(reason: string) {
+        if (this.disposed) {
+            // N-1230：resync 回调在 dispose 后到达（termwrap 在途）——对已销毁块零 RPC。
+            return;
+        }
         if (globalStore.get(this.shellProcFullStatus) != null) {
             return;
         }
@@ -1062,6 +1076,8 @@ export class TermViewModel implements ViewModel {
     }
 
     dispose() {
+        // N-1230：先落 disposed 闸门，再清理——之后到达的 resync 回调/重试续排全部 no-op。
+        this.disposed = true;
         DefaultRouter.unregisterRoute(makeFeBlockRouteId(this.blockId));
         // N65：未知态补拉定时器随块销毁清理，防泄漏。
         this.cancelControllerStatusRetry();

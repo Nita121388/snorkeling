@@ -993,3 +993,12 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **验证数字**：prove 2/2 绿（判据 1 自身笔误一次修正：R2 表格加粗分隔致字面串不存在 → 改 termStartupMarkers 锚点锁 2）。
 - **commit**：见 git log。
 - **下轮线索**：真机复测待 nita；可选 A（CR 指数退避）/ B（marker 补全）待批。
+
+## 第 84 轮 · 2026-12-30（傍晚）
+
+- **选中项**：work-relay-log N65 下轮线索②「dispose 后 resync 在途的极端残余，后续 disposed 闸门 2 行可收」（bug 包 `N-1230-term-disposed-gate`）——`TermViewModel.dispose()` 只清定时器/订阅、无 disposed 标志，termwrap 在途 resync 回调仍会对已销毁块打 GetControllerStatus（红证实测 4 次）并写已销毁 model 的 atom。
+- **类型**：前端直接改。**改动文件**：`frontend/app/view/term/term-model.ts`（+~18：disposed 标志 + 三处闸门）、`frontend/app/view/term/term-header-status-button.test.ts`（新增 describe「dispose 后补拉闸门」2 用例 + harness 补 disposed 字段）。
+- **验证数字**：红证 2 failed（dispose 后 resync 4 次 RPC want 0；在途续排第 2 次 want 1）→ prove 3/3 绿（18 passed / term 面 30 文件 246 passed / tsc 62=62）；eslint 两文件 0 新增；GitNexus impact knownMaxRisk LOW（方法级未入索引，grep 调用面 7 处全在 term-model.ts）。
+- **过程事件**：prove 判据 3 首跑红——tsc 89>62，系把 `disposed` 加进测试 harness 交叉类型致交叉塌缩 never（27 条新错全在测试文件）；改 `(vm as any).disposed` 后 62=62。另踩 L-0014 实锤：`queue gate` 清掉 18 个 gates 投影文件，按纪律 `git checkout loop/gates/` + `queue rebuild` 恢复（删除行自检 0）。
+- **commit**：见 git log。
+- **下轮线索**：① 160 条 eslint warnings 全为 no-unused-vars 人工收敛类，不自动修；② `queue gate` 清 rebuild 产物的引擎修复仍挂 snorkeling INBOX #20，未动。

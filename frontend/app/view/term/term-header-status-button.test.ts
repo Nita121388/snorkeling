@@ -68,6 +68,8 @@ function makeViewModel() {
     vm.shellProcFullStatus = jotai.atom(null) as jotai.PrimitiveAtom<any>;
     vm.shellProcStatusRetryTimer = null;
     vm.controllerStatusRetries = 0;
+    // disposed 是类私有字段（不能进交叉类型，否则交叉结果塌缩 never）：直接补字段。
+    (vm as any).disposed = false;
     return vm;
 }
 
@@ -256,5 +258,42 @@ describe("resync 回调接线（termwrap / term.tsx）", () => {
 
     it("term.tsx 构造 TermWrap 时把 model.handleControllerResynced 接到回调", () => {
         expect(termSource).toMatch(/onControllerResynced:\s*model\.handleControllerResynced\.bind\(model\)/);
+    });
+});
+
+describe("dispose 后补拉闸门（N-1230-term-disposed-gate）", () => {
+    beforeEach(() => {
+        getControllerStatusMock.mockReset();
+    });
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    it("dispose 后 resync 回调不再发起 GetControllerStatus（对已销毁块零 RPC）", async () => {
+        vi.useFakeTimers();
+        getControllerStatusMock.mockResolvedValue(null);
+        const vm = makeViewModel();
+        vm.dispose();
+        vm.handleControllerResynced("initial resize");
+        await vi.advanceTimersByTimeAsync(10_000);
+        expect(getControllerStatusMock).not.toHaveBeenCalled();
+    });
+
+    it("dispose 时在途补拉 resolve 后不再续排重试（无新定时器/新 RPC）", async () => {
+        vi.useFakeTimers();
+        let releaseProbe: (v: unknown) => void = () => {};
+        getControllerStatusMock.mockImplementation(
+            () =>
+                new Promise((resolve) => {
+                    releaseProbe = resolve;
+                })
+        );
+        const vm = makeViewModel();
+        (vm as any).retryControllerStatusFetch("resync(initial resize)");
+        vm.dispose();
+        releaseProbe(null);
+        await vi.advanceTimersByTimeAsync(10_000);
+        // 在途那次（1 次）之外，不得再有新 RPC（重试续排被 disposed 闸门挡住）
+        expect(getControllerStatusMock).toHaveBeenCalledTimes(1);
     });
 });
