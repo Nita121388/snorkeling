@@ -985,3 +985,11 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **验证数字**：-count=10 ok / GOMAXPROCS=1 -count=5 ok / 整包 ok；全仓 go test ./... **88 包 0 FAIL**；vet 0。
 - **commit**：见 git log。
 - **下轮线索**：性能守卫基线台账（据点 work/perf-ledger.md）本机首版待落（本轮已采：vitest 488/5191 71.4s、tsc 24.5s、electron-vite build 1m14s、go 全仓 51.9s、3 benchmark ns/op）。
+
+## 第 81 轮 · 2026-12-30（下午）
+
+- **选中项**：INBOX #15① 查因定稿（question 包 `N-1230-agentsend-confirm-report`）——把今日第 78 轮发现的 R2 + 12-28 的 R1 收口成完整根因链（R1 IO 放大 feec69d43 / R2 忙等自旋 849ec4e8a / R3 等 agent 开工的语义时延 / R4 启动门 marker 盲区），给真机复测与两个可选优化建议。
+- **改动文件**：docs/project/agentsend-submit-confirm-latency-report.md（新）、loop/INBOX.md（#10 标注同步）。
+- **验证数字**：prove 2/2 绿（判据 1 自身笔误一次修正：R2 表格加粗分隔致字面串不存在 → 改 termStartupMarkers 锚点锁 2）。
+- **commit**：见 git log。
+- **下轮线索**：真机复测待 nita；可选 A（CR 指数退避）/ B（marker 补全）待批。
