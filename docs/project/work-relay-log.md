@@ -1064,3 +1064,12 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **验证数字**：prove 3/3 绿（四文件 ## 数 10/10/10/10 对齐 / pkg/agentplugin+pkg/agenthook+pkg/datamigrate 锚点四文件全命中 / 4 files changed）；FTS5 如实标注可选构建 `-tags sqlite_fts5` 默认降级。
 - **commit**：7bf0f986a。
 - **下轮线索**：晨报 Hero 白天实测（需实例）与 UI 债务普查留 01-01 白天窗；G7 验收决策输入整理（R98）待做。
+
+## 第 92 轮 · 2026-12-31（凌晨三）
+
+- **选中项**：第 90 轮下轮线索（chore 包 `N-1231-syncmanager-syncnow-contract`）——SyncNow（37.5%）/reload（22.4%）语义只存在注释未锁。
+- **类型**：测试加固（产品零改动，+192 行纯追加）。**编排**：worker 写 4 契约（全绿如实报）→ 主链路复核 + g5 + pick + prove。
+- **验证数字**：prove 3/3 绿（TestSyncNow* ok / TestReload* ok / 整包 -count=3 ok + 附加 -count=5 加固）。
+- **关键发现**：① wconfig watcher 进程级单例、测试进程从未 Start() → GetFullConfig 缓存零值（解释第 90 轮绕开 engine 态的根因）；② worker 首版引入跨迭代污染（第 85/86 轮同型）已用 syncTestEnv cleanup 堵住——整包 -count=3 全绿（首次在「有人写过 settings」状态下多迭代验证）。
+- **commit**：见 git log。
+- **下轮线索**：syncmanager 覆盖续期暂告段落（SwitchTransport+SyncNow+reload 已锁）；剩余 0% 面（ProbeConfiguredServer/PendingItems/MarkSynced 等）价值递减，待需要时再续。

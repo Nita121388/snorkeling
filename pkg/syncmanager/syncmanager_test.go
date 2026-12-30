@@ -22,6 +22,7 @@ import (
 	"github.com/wavetermdev/waveterm/pkg/syncproto"
 	"github.com/wavetermdev/waveterm/pkg/wavebase"
 	"github.com/wavetermdev/waveterm/pkg/wconfig"
+	"github.com/wavetermdev/waveterm/pkg/wstore"
 )
 
 func setup(t *testing.T) {
@@ -572,5 +573,196 @@ func TestSwitchTransportSuccessPersistsAfterBaseline(t *testing.T) {
 	// The successful baseline result is reported in the returned status.
 	if status.LastPulled != 0 || status.LastError != "" {
 		t.Fatalf("baseline run must be clean, got pulled=%d lastError=%q", status.LastPulled, status.LastError)
+	}
+}
+
+// ── SyncNow / reload contract tests (N-1231-syncmanager-syncnow-contract) ──────────
+//
+// recordRunOutcome's semantics only lived in comments before this: a failed run records the error
+// and the timestamp; a successful run clears the error and records the counters. The status panel
+// paints red off LastError, so a success that fails to clear a previous failure would show a
+// permanently stale error.
+//
+// The watcher-refresh helper makes settings changes visible synchronously: GetWatcher().Start()
+// runs reloadAndBroadcast(), which reads the full config from disk right away (in the app this
+// happens via the debounced fsnotify loop; tests need the immediate, deterministic variant).
+
+// watcherRefreshForTest makes the just-written settings.json visible to currentSettings()
+// without depending on the app's debounced file-watch loop.
+func watcherRefreshForTest(t *testing.T) {
+	t.Helper()
+	wconfig.GetWatcher().Start()
+}
+
+// syncTestEnv redirects the config dir AND restores the (process-global) watcher cache to the
+// empty state on cleanup: without this, later tests and -count>1 iterations would inherit this
+// test's transport (TestSyncNowWithoutConfigurationIsNotAnErrorBubble failed exactly that way
+// before the cleanup existed).
+func syncTestEnv(t *testing.T) {
+	t.Helper()
+	redirectConfigForTest(t)
+	t.Cleanup(func() {
+		_ = os.Remove(filepath.Join(wavebase.ConfigHome_VarCache, wconfig.SettingsFile))
+		wconfig.GetWatcher().Start()
+	})
+}
+
+// ensureWStoreForTest initializes the wstore database (the engine's success path reads sync
+// watermarks from it, and the syncmanager package has no TestMain doing this). The DB lives in a
+// process-scoped temp dir: once initialized it stays up for the rest of the test binary, matching
+// the app's lifecycle where wstore is always initialized before syncing runs.
+var wstoreInitOnce sync.Once
+
+func ensureWStoreForTest(t *testing.T) {
+	t.Helper()
+	wstoreInitOnce.Do(func() {
+		dataDir, err := os.MkdirTemp("", "syncmanager-wstore-test-*")
+		if err != nil {
+			t.Fatalf("wstore temp dir: %v", err)
+		}
+		if err := os.MkdirAll(filepath.Join(dataDir, wavebase.WaveDBDir), 0700); err != nil {
+			t.Fatalf("wstore db dir: %v", err)
+		}
+		wavebase.DataHome_VarCache = dataDir
+		if err := wstore.InitWStore(); err != nil {
+			t.Fatalf("init wstore: %v", err)
+		}
+	})
+}
+
+// A failed run must surface its reason and timestamp: the corrupt payload is the deterministic
+// failure (same trick as the SwitchTransport rollback test).
+func TestSyncNowFailureRecordsError(t *testing.T) {
+	setup(t)
+	syncTestEnv(t)
+
+	badPayload := filepath.Join(t.TempDir(), "commontext.json")
+	if err := os.WriteFile(badPayload, []byte(`{"formatVersion":`), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := saveSettings(map[string]any{keyTransport: "folder", keyFolderPath: badPayload}); err != nil {
+		t.Fatal(err)
+	}
+	watcherRefreshForTest(t)
+
+	status, err := SyncNow(context.Background(), "manual")
+	if err == nil {
+		t.Fatal("a failed run must return an error, got nil")
+	}
+	if status.LastError == "" {
+		t.Fatal("a failed run must record its reason in LastError")
+	}
+	if status.LastRunAt == "" {
+		t.Fatal("a failed run must stamp LastRunAt (the panel shows 'last sync' off it)")
+	}
+	// The run outcome semantics: the failure is a RUN failure, not a config/build failure, so
+	// the engine stays configured (the transport itself builds fine).
+	if !status.Configured || status.Transport != "folder" {
+		t.Fatalf("run failure must not unconfigure the engine, got transport=%q configured=%v", status.Transport, status.Configured)
+	}
+}
+
+// The other half: a successful run must clear a previously recorded failure — otherwise one bad
+// sync paints the panel red forever.
+func TestSyncNowSuccessClearsLastError(t *testing.T) {
+	setup(t)
+	syncTestEnv(t)
+	ensureWStoreForTest(t)
+
+	payload := filepath.Join(t.TempDir(), "commontext.json")
+	if err := os.WriteFile(payload, []byte(`{"formatVersion":`), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := saveSettings(map[string]any{keyTransport: "folder", keyFolderPath: payload}); err != nil {
+		t.Fatal(err)
+	}
+	watcherRefreshForTest(t)
+
+	// Prime the failure first.
+	if _, err := SyncNow(context.Background(), "manual"); err == nil {
+		t.Fatal("priming run against a corrupt payload must fail")
+	}
+	if s := GetStatus(); s.LastError == "" {
+		t.Fatal("precondition: LastError must be set after a failed run")
+	}
+
+	// Repair the payload and run again: the same settings now succeed.
+	if err := os.WriteFile(payload, []byte(`{"formatVersion":1,"rev":0,"items":[]}`), 0644); err != nil {
+		t.Fatal(err)
+	}
+	status, err := SyncNow(context.Background(), "manual")
+	if err != nil {
+		t.Fatalf("run against a valid empty payload must succeed: %v", err)
+	}
+	if status.LastError != "" {
+		t.Fatalf("a successful run must clear LastError, got %q", status.LastError)
+	}
+	if status.LastRunAt == "" {
+		t.Fatal("a successful run must stamp LastRunAt")
+	}
+	// Empty payload + empty store: the counters must report exactly zero, not garbage.
+	if status.LastPulled != 0 || status.LastApplied != 0 || status.LastPushed != 0 {
+		t.Fatalf("empty sync must report zero counters, got pulled=%d applied=%d pushed=%d",
+			status.LastPulled, status.LastApplied, status.LastPushed)
+	}
+}
+
+// reload's failure contract: a settings payload that cannot BUILD a transport (folder without a
+// path) must surface the build reason, leave the engine unconfigured, and keep the transport off.
+func TestReloadBuildFailureSetsLastError(t *testing.T) {
+	setup(t)
+	syncTestEnv(t)
+
+	if err := saveSettings(map[string]any{keyTransport: "folder"}); err != nil {
+		t.Fatal(err)
+	}
+	watcherRefreshForTest(t)
+
+	status := GetStatus() // GetStatus() itself runs reload().
+	if status.Configured {
+		t.Fatal("a transport that fails to build must leave the engine unconfigured")
+	}
+	if status.Transport != "none" {
+		t.Fatalf("unbuildable transport must report as none, got %q", status.Transport)
+	}
+	if status.LastError == "" {
+		t.Fatal("a build failure must surface its reason in LastError")
+	}
+	if !strings.Contains(status.LastError, "folder transport needs a file path") {
+		t.Fatalf("build failure reason must identify the missing field, got %q", status.LastError)
+	}
+}
+
+// reload's success contract: fixing the settings must clear the build error on the next read.
+func TestReloadSuccessClearsLastError(t *testing.T) {
+	setup(t)
+	syncTestEnv(t)
+
+	// Prime the build failure (folder transport without a path).
+	if err := saveSettings(map[string]any{keyTransport: "folder"}); err != nil {
+		t.Fatal(err)
+	}
+	watcherRefreshForTest(t)
+	if s := GetStatus(); s.LastError == "" {
+		t.Fatal("precondition: build failure must set LastError")
+	}
+
+	// Fix the settings with a valid empty payload.
+	payload := filepath.Join(t.TempDir(), "commontext.json")
+	if err := os.WriteFile(payload, []byte(`{"formatVersion":1,"rev":0,"items":[]}`), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := saveSettings(map[string]any{keyTransport: "folder", keyFolderPath: payload}); err != nil {
+		t.Fatal(err)
+	}
+	watcherRefreshForTest(t)
+
+	status := GetStatus()
+	if status.LastError != "" {
+		t.Fatalf("a successful rebuild must clear the build error, got %q", status.LastError)
+	}
+	if !status.Configured || status.Transport != "folder" {
+		t.Fatalf("a valid folder config must configure the engine, got transport=%q configured=%v",
+			status.Transport, status.Configured)
 	}
 }
