@@ -2,7 +2,7 @@
 
 # QUEUE
 
-> 生成于 2026-12-30T23:01:15Z · 真相源 `loop/queue.json`（人/看板经 `bin/queue.mjs` 写）
+> 生成于 2026-12-30T23:01:26Z · 真相源 `loop/queue.json`（人/看板经 `bin/queue.mjs` 写）
 
 | 包 | 优先级 | 类型 | 门 | 门状态 | 运行 | 说明 |
 |---|---|---|---|---|---|---|
@@ -186,7 +186,7 @@
 | `N-1231-agenthook-latestbackup-suffix` | P2 | bug | 1/1 | clear | committed | LatestBackup 后缀匹配歧义：backup 文件名 <ts>-<baseName> 只按 \"-\"+baseName 后缀匹配——my-config.toml 的备份会命中 config.toml 的查询（RestoreBackup 写错文件的 bytes、footprint 报错路径）（scout 深读候选 3） |
 | `N-1231-agenthook-probe-hard-timeout` | P2 | bug | 1/1 | clear | committed | RunProbe 超时非硬超时：孙进程继承 stdout/stderr 管道时 cmd.Run() 阻塞远超 timeout（scout 实测 200ms 超时 5.02s 才返回）——wsh hook ping 会被挂死而非宣传的 5s 上限；补 cmd.WaitDelay |
 | `N-1231-agenthook-toml-header-comment` | P2 | bug | 1/1 | clear | committed | tomlTableHeader 不认表头尾注释（[features] # comment）与内部空格（[ features ]）——CodexConfigContentHooksEnabled 误报 disabled + BuildCodexConfigWithHooks 追加第二个 [features] 表产出非法 TOML 写坏用户 config.toml（scout 深读候选 1，把握最高） |
-| `N-1231-hub-acceptg7-solution-truncation` | P2 | bug | 1/1 | clear | green | parseAcceptG7EditText 静默截断多词 solution——牌桌 accept_g7 输入 \"fix the login bug\" 落账只剩 \"fix\"，其余词无声丢弃（12-26 score 修复引入的回归：修复前 --solution 是 editText 原文透传）（scout 深读候选 3） |
+| `N-1231-hub-acceptg7-solution-truncation` | P2 | bug | 1/1 | clear | committed | parseAcceptG7EditText 静默截断多词 solution——牌桌 accept_g7 输入 \"fix the login bug\" 落账只剩 \"fix\"，其余词无声丢弃（12-26 score 修复引入的回归：修复前 --solution 是 editText 原文透传）（scout 深读候选 3） |
 | `N-1231-hub-runner-hard-timeout` | P2 | bug | 1/1 | clear | committed | ExecLoopRunner 无 WaitDelay 超时非硬超时——孙进程继承 stdout/stderr 管道时 cmd.Run() 阻塞无上限（agenthook 8bb620b18 同型镜像遗漏）：defaultLoopRunnerTimeout=15s 声明的硬超时实际无上限，挂死 Hub RPC worker（scout 深读候选 1，把握~85%） |
 | `N-1231-syncmanager-switchtransport-contract` | P2 | chore | 1/1 | clear | committed | syncmanager SwitchTransport 安全属性零测试：baseline 同步失败时旧配置/engine 必须保持不变（函数注释自称 safety property 但未测）——补回滚契约测试，红则修 |
 | `N13-1216-overview-scrollbar-remaining-sites` | P2 | bug | 1/1 | clear | green | Overview 剩余两处滚动条收口：甘特 timeline 与定时任务条去 scrollbar-width 接统一自绘 |

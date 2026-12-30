@@ -1116,5 +1116,5 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **类型**：非前端 bug 直接修（1 行）。**编排**：worker 红证+修复合一（红证 3 failed → 修复 → 全绿）→ 主链路复核+gate/pick/prove。
 - **改动文件**：`pkg/hub/adapter_loop.go`（solution 收集 1 行 + 注释）、`pkg/hub/adapter_loop_test.go`（+4 用例）。
 - **验证数字**：红证 3 failed → prove 3/3 绿（4 用例 / 整包 / vet 0）+ -count=3 稳定；detect-changes 1 symbol low。
-- **commit**：见 git log。
+- **commit**：0ea6b0eea。
 - **下轮线索**：hub 候选 4（ResolveAskUser 并发双解 race：锁内 pending 检查与锁外 resolve() 之间释放锁 → 两并发调用者各调一次 resolve，现有顺序测试测不出）；候选 2（hubact 安全收口）压轴。
