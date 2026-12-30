@@ -1080,5 +1080,5 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **类型**：非前端 bug 直接修。**编排**：scout 深读（13 文件+排除清单）→ worker 红证（3 用例含变体全红）→ 主链路复核+gate/pick → worker 修复（+31/-6）→ 主链路 prove。
 - **改动文件**：`pkg/agenthook/patcher_toml.go`（tomlTableHeader 剥尾注释+括号内归一；值解析剥尾注释）、`pkg/agenthook/patcher_test.go`（+3 用例）。
 - **验证数字**：红证 3 failed → prove 3/3 绿（3 用例 ok / 整包 ok / vet 0）；detect-changes 4 symbols low。
-- **commit**：见 git log。
+- **commit**：945dfb4e5。
 - **下轮线索**：scout 候选 2-4 排队——②RunProbe 超时非硬超时（实测 200ms 超时 5.02s 返回，修法 cmd.WaitDelay 一行）③LatestBackup 后缀匹配歧义 ④dedup 先记后投递（失败投递永久吞掉重放，需先确认是否 at-most-once 有意为之）；深读归档 work/scout-agenthook-20261231.md（duty-relay 据点）。
