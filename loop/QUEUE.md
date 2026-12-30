@@ -2,7 +2,7 @@
 
 # QUEUE
 
-> 生成于 2026-12-28T13:46:54Z · 真相源 `loop/queue.json`（人/看板经 `bin/queue.mjs` 写）
+> 生成于 2026-12-30T03:32:24Z · 真相源 `loop/queue.json`（人/看板经 `bin/queue.mjs` 写）
 
 | 包 | 优先级 | 类型 | 门 | 门状态 | 运行 | 说明 |
 |---|---|---|---|---|---|---|
@@ -68,6 +68,12 @@
 | `N-1215-modal-shell-escape-close` | P1 | bug | 1/1 | clear | green | Modal 壳统一 Esc 关闭：顶层弹窗仲裁（修直接渲染 <Modal> 的 Esc 失效与越级关栈弹窗） |
 | `N-1215-preview-image-notfound-and-read-perf` | P1 | bug | 1/1 | clear | green | 修复不存在图片预览静默黑屏、消除图片/流媒体冗余 FileReadCommand、补齐图片视口自适应 |
 | `N-1215-preview-remote-reconnect-load-error` | P1 | bug | 1/1 | clear | green | Fix Preview remote reconnect stuck on Load Error: undefined |
+| `N-1228-agentrun-evict-dead-states` | P1 | bug | 1/1 | clear | green | agentrun 生命周期两缺口（INBOX #19）：① oldestIdleRunIDLocked 只淘汰 StateIdle，aborted/error 死态占满 resident 上限(16)后所有后续 Start 永久失败 ② chat.Manager idle 回收子进程(10m)不产生任何事件，agentrun run 悬挂残留 session 引用不收敛 StateClosed——补 evictable 死态 + 关闭收敛 sweep |
+| `N-1228-agentstatus-sessionid-backfill` | P1 | bug | 1/1 | clear | green | agentstatus canonical 跨源回填 SessionId：gate/provider-error 报文（reportGateBlocked 等）天然不带会话身份却按 stateRank 赢过 hook 报文，canonical.SessionId 变空 + 前端整替缓存 → agent emoji 查找 miss（INBOX #17 会话 emoji 点 Tab 后消失的静态根因链）——回填自最佳活跃源，块会话身份块级而非源级 |
+| `N-1228-docsite-deploy-guard` | P1 | fix-small | 1/1 | clear | green | Docsite CI 红收口：deploy-docsite.yml 的 Deploy job 在 fork 上从未成功（GitHub Pages 未启用，100 runs 里 97 failure / 0 success，Build Docsite 绿、仅 deploy 404）——加仓库变量开关 vars.DEPLOY_DOCSITE=='true' 才部署，fork 默认跳过 deploy 使 CI 转绿，不擅自发布公网站 |
+| `N-1228-go-reds-closeout` | P1 | fix-small | 1/1 | clear | green | 1228 Go 四包既有红收口（引入即红、macOS/Linux 全红、零产品路径风险）：scheduler TestValidateRunLogPath 测试没建 log 文件致 EvalSymlinks 双根 / wshremote TestRemoteFileMoveCommandFolderRename 测试用 file:// URI 被 connparse 吞前导斜杠成相对路径（CI main 连续红根因）/ web TestMakeWshRpcListenerWritesDiscoveryFile t.TempDir 超过 macOS sun_path 104 / aisessions TestDeclarativeCmdProviderErrors node 管道异步写被 process.exit 截断 |
+| `N-1228-reds-closeout` | P1 | fix-small | 1/1 | clear | green | 1228 既有红三连收口：vitest exclude 漏 .cache 残留套件红 / term-file-url linkHint 断言未随 L50(63e328567) 更新 / eslint 两 error（term-paste 有意 \x1b 转义清洗无豁免 + updater-shared.test.node.ts 首个 node 测试撞 tsconfig 有意 exclude 的 project 解析盲区） |
+| `N-1228-wsh-this-block-env-fallback` | P1 | fix-small | 1/1 | clear | green | wsh CLI 显式 'this' 块参数客户端解析：agent-rpc-sock 发现通道（N66-1219）的 token RPC context 不带 BlockId，服务端 'this' 解析在块内也必失败（INBOX #14：wsh session watch --notify this 报 E_NOT_FOUND 只能手填 UUID；agent send --block this 默认值同族）——sessionBlockArg 对 'this' 加 WAVETERM_BLOCKID env 兜底 |
 | `N15-1216-tag-editor-ime-enter-guard` | P1 | bug | 1/1 | clear | green | Tag 属性编辑器 Enter 补 IME 合成守卫（中文输入法确认候选不再误建标签） |
 | `N17c-1216-ime-compose-modal-keyguard` | P1 | bug | 1/1 | clear | green | IME 合成期弹窗不抢键：Overview 新建 Tab 弹窗 Enter 不误建 Tab + Modal 壳 Esc 不误关弹窗（isComposing/keyCode 229/Process 三口径） |
 | `N18b-1216-editable-title-ime-keyguard` | P1 | bug | 1/1 | clear | green | EditableTitle 标题内联编辑补 IME 合成守卫（合成期 Enter 不提交标题 / Escape 不放弃草稿） |
@@ -89,10 +95,10 @@
 | `N34-1217-ime-remaining-input-faces` | P1 | bug | 1/1 | clear | released | IME 剩余输入面收口：连接 typeahead 与 Files 面板路径搜索补合成守卫 |
 | `N35-1217-secretstore-decrypt-nil-router` | P1 | bug | 1/1 | clear | released | secretstore 解密/加密路径无 wsh router 任意平台 nil-deref panic 守卫（第 29/31/32/33/34 轮连续挂账线索） |
 | `N36-1217-preview-new-files-active-index` | P1 | bug | 1/1 | clear | accepted | Files 路径面板高亮索引与过滤结果脱钩：改词/收缩后 activeIndex 越界或指向错行，Enter 静默失效或打开错行 |
-| `N37-1217-agentrun-crash-stderr-drain-race` | P1 | bug | 1/1 | clear | running | agentrun 崩溃测试 CI-only flaky 根因收口：TurnFailed 错误组装与 stderr 排干竞态，handleProcessExit 组装错误前有界等待排干完成 |
+| `N37-1217-agentrun-crash-stderr-drain-race` | P1 | bug | 1/1 | clear | committed | agentrun 崩溃测试 CI-only flaky 根因收口：TurnFailed 错误组装与 stderr 排干竞态，handleProcessExit 组装错误前有界等待排干完成 |
 | `N38-1217-commontext-page-icon-active-index` | P1 | bug | 1/1 | clear | green | Common Text 页面图标 emoji picker 高亮索引不随搜索词回落：过滤后高亮停在错行，Enter 选中无可见高亮的末项 |
 | `N43-1217-inline-palette-active-index` | P1 | bug | 1/1 | clear | green | 块编辑器内联 slash 与 emoji 调色板改词后 activeIndex 不重置：Enter 选中错行或与显示高亮不一致 |
-| `N44b-1217-treeview-i18n` | P1 | bug | 1/1 | clear | running | Files 目录树 treeview 分片硬编码英文迁 preview:tree：合成行（Loading/错误/截断）+ 悬浮卡片（Size/Modified/Not found/类型徽章）zh 不再弹英文（N44 判据踩坑重建：eslint 0 problems 时不打印行，判据改 exit code） |
+| `N44b-1217-treeview-i18n` | P1 | bug | 1/1 | clear | committed | Files 目录树 treeview 分片硬编码英文迁 preview:tree：合成行（Loading/错误/截断）+ 悬浮卡片（Size/Modified/Not found/类型徽章）zh 不再弹英文（N44 判据踩坑重建：eslint 0 problems 时不打印行，判据改 exit code） |
 | `N47-1218-aisessions-test-isolation` | P1 | bug | 1/1 | clear | green | aisessions 两包测试默认路径隔离：TestMain 重定向 WAVETERM_AI_SESSIONS_* + 诱饵 home 零触碰契约（不再打开开发机真实 3.7GB 库） |
 | `N51-1218-docsite-ci-red` | P1 | bug | 1/1 | clear | green | Docsite CI 红收口：i18n.mdx 三处 MDX 层错误（{{error}} 表达式/嵌套反引号 span/断链 cc-switch 页）+ 悬空 storybook 引用 |
 | `N65-1219-term-header-status-fix` | P1 | bug | 1/1 | clear | green | agent TUI 块头按钮未知态标本兼治：中性展示+有限重试+resync 补偿拉取（成功路径零额外 RPC） |
@@ -169,6 +175,7 @@
 | `N-1206-connmonitor-activity-clock` | P2 | bug | 1/1 | clear | released | 修复既有红：MakeConnMonitor 创建时不初始化活动时钟（测试契约与实现不一致） |
 | `N-1210-tab-agent-entries-subscribe-gap` | P2 | bug | 1/1 | clear | green | Tab 头像/状态轨缺员：聚合 atom 只 peek 不订阅，后 acquire 的 Agent 永远不唤醒 |
 | `N-1212-tool-row-compact` | P2 | bug | 1/1 | clear | green | 2026-12-12 agent GUI Block 工具执行行排版过松：每条工具消息固定 mt-4 且脚下垫一行始终占高的页脚（#消息ID badge + 复制/批注按钮，仅 opacity-0 隐藏），两条工具执行之间间距翻倍、编号悬在每条工具行下；建议工具类消息做紧凑模式（收紧连续工具间距 + ID/按钮改 hover 浮层不占高或折进标题行），正式消息排版不变 @任务调度 Hero（task-dispatcher 会话 26a68e13） |
+| `N-1228-testdriver-oidc-guard` | P2 | fix-small | 1/1 | clear | green | TestDriver.ai Run CI 红收口：run_testdriver job 缺 OIDC id-token 权限 + 需第三方账户，fork 上 59/60 从未绿过 —— 加 vars.TESTDRIVER_ENABLED=='true' 开关默认跳过 run_testdriver |
 | `N13-1216-overview-scrollbar-remaining-sites` | P2 | bug | 1/1 | clear | green | Overview 剩余两处滚动条收口：甘特 timeline 与定时任务条去 scrollbar-width 接统一自绘 |
 | `N40-1217-conntypeahead-actions-i18n` | P2 | bug | 1/1 | clear | accepted | 连接 typeahead 弹窗 6 处动作行/组头硬编码英文 i18n 化：zh 界面不再弹英文（Reconnect to X / Disconnect X / Edit Connections / X (New Connection) / Local / Remote） |
 | `N44-1217-ccswitch-test-db-isolation` | P2 | bug | 1/1 | clear | green | pkg/ccswitch 测试夹具 Windows HOME/USERPROFILE 双写隔离：不再读开发机真实 cc-switch 库（隐私泄漏进测试输出 + 2 例确定性失败） |
@@ -193,7 +200,7 @@
 | `N-1114-commontext-tags-no-hash` | P2 | fix-small | 1/1 | clear | green | CommonText 标签 chip 去 # 前缀（兼容历史数据）+ 折叠摘要展示标签名 |
 | `N-1114-commontext-tags-property` | P2 | fix-small | 1/1 | clear | green | CommonText 详情标签移入属性区（Notion/Obsidian 式选择） |
 | `N-1114-commontext-tags-summary-chips` | P2 | fix-small | 1/1 | clear | green | CommonText 折叠摘要标签样式与展开态统一（chip） |
-| `N-1117-tab-collapse-to-more` | P2 | feature | 0/3 | blocked:g1 | idle | 需求（G1）：unsigned |
+| `N-1117-tab-collapse-to-more` | P2 | feature | 2/3 | blocked:g1 | idle | 需求（G1）：unsigned |
 | `N-1119-hero-header-dup-emoji` | P2 | fix-small | 1/1 | clear | released | Hero Block Header 去重：保留左上 emoji，胶囊 Hero 名去掉 emoji |
 | `N-1123-hero-group-emoji` | P2 | fix-small | 1/1 | clear | released | AISessions Hero 折叠组头只留 emoji（不画 fa-folder/folder-open） |
 | `N-1123-schedtask-modal` | P2 | feature | 3/3 | clear | released | 定时任务管理面弹窗化（CommonText 同款 chrome，入口改工具栏按钮，不再建块） |
@@ -210,6 +217,10 @@
 | `N-1208-tab-fit-height` | P2 | bug | 1/1 | clear | released | Tab 收口：宽度按名字实测 + 药丸/图标统一 24px 高 |
 | `N-1212-harness-matrix` | P2 | arch | 0/4 | blocked:g1 | green | 需求（G1）：unsigned |
 | `N-1212-queue-msg-edit` | P2 | feature | 0/3 | blocked:g1 | green | 需求（G1）：unsigned |
+| `N-1228-agent-wait-block-proposal` | P2 | question | 1/1 | clear | green | wsh agent wait --block 方案设计（INBOX #15② 残留）：推荐方案 A 基于 term 文件尾增量（P0 Stat 轮询+quiet 窗口 / P1 Event_BlockFile 事件驱动）+ --for turn-end 复用 waitForReply 四信号采样器；改动面 4 文件+generatego；含判据/真机验收/回滚 |
+| `N-1228-docsite-pages-enable` | P2 | chore | 1/1 | clear | green | Docsite 发布链路打通：启用 GitHub Pages（build_type=workflow）+ 设 DEPLOY_DOCSITE=true——README（12-18 N62 刷新）已把 nita121388.github.io/snorkeling 写为文档链接而 Pages 从未启用（97 次部署失败全是死链），第 5 轮开关+本轮启用后链接复活 |
+| `N-1228-session-detail-prototype` | P2 | docs | 1/1 | clear | green | AISessions Session Detail 界面优化原型 v1（design/prototypes/aisessions/session-detail-density-v1/）：三轴（信息密度与分组 / Composer 限宽衔接 / 长会话滚动）+ 逐字段镜像真实 DOM + 暗亮双主题，audit-sync 通过，待 nita 拍板（限宽 768 vs 880 等） |
+| `N-1228-termsend-tail-read` | P2 | chore | 1/1 | clear | green | agentsend 提交确认轮询的 IO 放大收口：termTailShowsStartup 每次 ReadFile 整读 2MB 环形缓冲再内存截尾 4KB——改 Stat+ReadAt 只读尾部（INBOX #15① 附带项；28 活动块场景每轮重试全文件读，锁竞争与 DB 部件读取放大） |
 | `N10-1216-sessiontagchips-static-span` | P2 | bug | 1/1 | clear | green | SessionTagChips 静态 chip 改 span 渲染（修 CommonText 属性折叠按钮内 button 嵌 button 的无效 DOM 与吞 click） |
 | `N11b-1216-vitest-setup-api-stub` | P2 | fix-small | 1/1 | clear | green | vitest 全局 setup 装最小 window.api 桩：消除 DOM 测试 initGlobalAtoms 90+ 行 stderr 噪音 |
 | `N12-1216-overview-scrollbar-aesthetics` | P2 | bug | 1/1 | clear | green | 看板滚动条美化：横/纵统一细轨+圆角+低对比+空闲隐藏（board 的 scrollbar-width:thin 在 Chromium≥121 禁用 4px 自绘滚条，回退原生粗长条） |

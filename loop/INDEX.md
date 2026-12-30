@@ -2,7 +2,7 @@
 
 # 工作项索引
 
-> 生成于 2026-12-28T13:46:54Z · 真相源 `loop/items/*.md`（人写）+ `loop/gates.json`（机器写）
+> 生成于 2026-12-30T03:32:24Z · 真相源 `loop/items/*.md`（人写）+ `loop/gates.json`（机器写）
 
 ## P0（23）
 
@@ -30,7 +30,7 @@
 - [x] `N-1109-agent-chip-conditional-hook` — Agent 状态 chip 条件调用 hook 导致整窗白屏（React #310） · bug · self · 门已清
 - [ ] `N71-1226-hr1-headless-runs-hub` — Pack HR-1: CommonText 审批中心新增后台运行 Tab + 共享水合 Store + agentrun 中文标题 UTF-8 修复与 --title · feature · self · 门已清
 
-## P1（123）
+## P1（129）
 
 - [ ] `F-1211-turn-duration-legibility-v2` — 轮内时长段条不可读：同色相低透明度 + 4px 高度 → 分色 / 加高 / 段级 title · bug · self · 门已清
 - [ ] `F-1210-aisessions-turn-duration-v2` — AI 会话详情：轮内运行时长段 think/tool/reply/idle + 头部时长三元组 · feature · self · 门已清
@@ -71,6 +71,12 @@
 - [ ] `N-1215-modal-shell-escape-close` — Modal 壳统一 Esc 关闭：顶层弹窗仲裁（修直接渲染 <Modal> 的 Esc 失效与越级关栈弹窗） · bug · self · 门已清
 - [ ] `N-1215-preview-image-notfound-and-read-perf` — 修复不存在图片预览静默黑屏、消除图片/流媒体冗余 FileReadCommand、补齐图片视口自适应 · bug · self · 门已清
 - [ ] `N-1215-preview-remote-reconnect-load-error` — Fix Preview remote reconnect stuck on Load Error: undefined · bug · self · 门已清
+- [ ] `N-1228-agentrun-evict-dead-states` — agentrun 生命周期两缺口（INBOX #19）：① oldestIdleRunIDLocked 只淘汰 StateIdle，aborted/error 死态占满 resident 上限(16)后所有后续 Start 永久失败 ② chat.Manager idle 回收子进程(10m)不产生任何事件，agentrun run 悬挂残留 session 引用不收敛 StateClosed——补 evictable 死态 + 关闭收敛 sweep · bug · self · 门已清
+- [ ] `N-1228-agentstatus-sessionid-backfill` — agentstatus canonical 跨源回填 SessionId：gate/provider-error 报文（reportGateBlocked 等）天然不带会话身份却按 stateRank 赢过 hook 报文，canonical.SessionId 变空 + 前端整替缓存 → agent emoji 查找 miss（INBOX #17 会话 emoji 点 Tab 后消失的静态根因链）——回填自最佳活跃源，块会话身份块级而非源级 · bug · self · 门已清
+- [ ] `N-1228-docsite-deploy-guard` — Docsite CI 红收口：deploy-docsite.yml 的 Deploy job 在 fork 上从未成功（GitHub Pages 未启用，100 runs 里 97 failure / 0 success，Build Docsite 绿、仅 deploy 404）——加仓库变量开关 vars.DEPLOY_DOCSITE=='true' 才部署，fork 默认跳过 deploy 使 CI 转绿，不擅自发布公网站 · fix-small · self · 门已清
+- [ ] `N-1228-go-reds-closeout` — 1228 Go 四包既有红收口（引入即红、macOS/Linux 全红、零产品路径风险）：scheduler TestValidateRunLogPath 测试没建 log 文件致 EvalSymlinks 双根 / wshremote TestRemoteFileMoveCommandFolderRename 测试用 file:// URI 被 connparse 吞前导斜杠成相对路径（CI main 连续红根因）/ web TestMakeWshRpcListenerWritesDiscoveryFile t.TempDir 超过 macOS sun_path 104 / aisessions TestDeclarativeCmdProviderErrors node 管道异步写被 process.exit 截断 · fix-small · self · 门已清
+- [ ] `N-1228-reds-closeout` — 1228 既有红三连收口：vitest exclude 漏 .cache 残留套件红 / term-file-url linkHint 断言未随 L50(63e328567) 更新 / eslint 两 error（term-paste 有意 \x1b 转义清洗无豁免 + updater-shared.test.node.ts 首个 node 测试撞 tsconfig 有意 exclude 的 project 解析盲区） · fix-small · self · 门已清
+- [ ] `N-1228-wsh-this-block-env-fallback` — wsh CLI 显式 'this' 块参数客户端解析：agent-rpc-sock 发现通道（N66-1219）的 token RPC context 不带 BlockId，服务端 'this' 解析在块内也必失败（INBOX #14：wsh session watch --notify this 报 E_NOT_FOUND 只能手填 UUID；agent send --block this 默认值同族）——sessionBlockArg 对 'this' 加 WAVETERM_BLOCKID env 兜底 · fix-small · self · 门已清
 - [ ] `N15-1216-tag-editor-ime-enter-guard` — Tag 属性编辑器 Enter 补 IME 合成守卫（中文输入法确认候选不再误建标签） · bug · internal · 门已清
 - [ ] `N17c-1216-ime-compose-modal-keyguard` — IME 合成期弹窗不抢键：Overview 新建 Tab 弹窗 Enter 不误建 Tab + Modal 壳 Esc 不误关弹窗（isComposing/keyCode 229/Process 三口径） · bug · self · 门已清
 - [ ] `N18b-1216-editable-title-ime-keyguard` — EditableTitle 标题内联编辑补 IME 合成守卫（合成期 Enter 不提交标题 / Escape 不放弃草稿） · bug · self · 门已清
@@ -156,7 +162,7 @@
 - [ ] `N-1119-scheduled-task-agent` — 定时任务 agent 化：CLI/MCP 创建 + headless/建块双模式 + 启动补跑 · feature · self · 合规（G5）待办
 - [x] `F-1113-persona-create-ui-r2` — A2 创建向导：两步向导 + 三入口 + 同源文件树预览 · feature · self · 门已清
 
-## P2（85）
+## P2（90）
 
 - [x] `N-1105-queue-failopen` — queue.json 解析失败不再静默清空（回退 last-good 快照） · bug · internal · 门已清
 - [x] `N-1106-agent-tag-catalog` — Agent 卡片标签候选：全局清单 + 计数 · feature · self · 门已清
@@ -175,6 +181,7 @@
 - [x] `N-1206-connmonitor-activity-clock` — 修复既有红：MakeConnMonitor 创建时不初始化活动时钟（测试契约与实现不一致） · bug · self · 门已清
 - [ ] `N-1210-tab-agent-entries-subscribe-gap` — Tab 头像/状态轨缺员：聚合 atom 只 peek 不订阅，后 acquire 的 Agent 永远不唤醒 · bug · internal · 门已清
 - [ ] `N-1212-tool-row-compact` — 2026-12-12 agent GUI Block 工具执行行排版过松：每条工具消息固定 mt-4 且脚下垫一行始终占高的页脚（#消息ID badge + 复制/批注按钮，仅 opacity-0 隐藏），两条工具执行之间间距翻倍、编号悬在每条工具行下；建议工具类消息做紧凑模式（收紧连续工具间距 + ID/按钮改 hover 浮层不占高或折进标题行），正式消息排版不变 @任务调度 Hero（task-dispatcher 会话 26a68e13） · bug · self · 门已清
+- [ ] `N-1228-testdriver-oidc-guard` — TestDriver.ai Run CI 红收口：run_testdriver job 缺 OIDC id-token 权限 + 需第三方账户，fork 上 59/60 从未绿过 —— 加 vars.TESTDRIVER_ENABLED=='true' 开关默认跳过 run_testdriver · fix-small · self · 门已清
 - [ ] `N13-1216-overview-scrollbar-remaining-sites` — Overview 剩余两处滚动条收口：甘特 timeline 与定时任务条去 scrollbar-width 接统一自绘 · bug · self · 门已清
 - [ ] `N40-1217-conntypeahead-actions-i18n` — 连接 typeahead 弹窗 6 处动作行/组头硬编码英文 i18n 化：zh 界面不再弹英文（Reconnect to X / Disconnect X / Edit Connections / X (New Connection) / Local / Remote） · bug · self · 门已清
 - [ ] `N44-1217-ccswitch-test-db-isolation` — pkg/ccswitch 测试夹具 Windows HOME/USERPROFILE 双写隔离：不再读开发机真实 cc-switch 库（隐私泄漏进测试输出 + 2 例确定性失败） · bug · self · 门已清
@@ -216,6 +223,10 @@
 - [x] `N-1208-tab-fit-height` — Tab 收口：宽度按名字实测 + 药丸/图标统一 24px 高 · bug · self · 门已清
 - [ ] `N-1212-harness-matrix` — 2026-12-12 【新任务】识别「卡住的主会话」并明确暴露：三类=S1 长跑不停（命令一直跑）/S2 意外闪退（进程没了状态残留 working）/S3 报错终止（本轮以 error 结束）；只看主会话，子代理单列。现状仅有 stale 看门狗（agent-status-derive.ts: AgentThinkStale=2min / AgentStale=5min），S2/S3 基本无判定，且 session list --json 无时间戳。要求先出 D1 判定规则表（信号/判据/阈值/误判边界/证据字段，三类互斥归并）汇报后再做 D2 实现（可查询原语+chip 区分+阈值集中可配）。任务书：E:/primary/heros/task-dispatcher/work/tasks/snorkeling-stuck-session-detect.md @任务调度 Hero（task-dispatcher 会话 26a68e13） · arch · self · 需求（G1）待办
 - [ ] `N-1212-queue-msg-edit` — 2026-12-12 agent GUI harness 似乎只支持 pi，且 pi 侧不支持队列编辑、投递语义理解不准、无状态显示；请给出 harness 支持矩阵（投递/队列编辑/状态显示/打断），状态建议统一跨 harness 状态机。详见 problem-ledger P4 @任务调度 Hero（task-dispatcher 会话 26a68e13） · feature · self · 需求（G1）待办
+- [ ] `N-1228-agent-wait-block-proposal` — wsh agent wait --block 方案设计（INBOX #15② 残留）：推荐方案 A 基于 term 文件尾增量（P0 Stat 轮询+quiet 窗口 / P1 Event_BlockFile 事件驱动）+ --for turn-end 复用 waitForReply 四信号采样器；改动面 4 文件+generatego；含判据/真机验收/回滚 · question · self · 门已清
+- [ ] `N-1228-docsite-pages-enable` — Docsite 发布链路打通：启用 GitHub Pages（build_type=workflow）+ 设 DEPLOY_DOCSITE=true——README（12-18 N62 刷新）已把 nita121388.github.io/snorkeling 写为文档链接而 Pages 从未启用（97 次部署失败全是死链），第 5 轮开关+本轮启用后链接复活 · chore · self · 门已清
+- [ ] `N-1228-session-detail-prototype` — AISessions Session Detail 界面优化原型 v1（design/prototypes/aisessions/session-detail-density-v1/）：三轴（信息密度与分组 / Composer 限宽衔接 / 长会话滚动）+ 逐字段镜像真实 DOM + 暗亮双主题，audit-sync 通过，待 nita 拍板（限宽 768 vs 880 等） · docs · self · 门已清
+- [ ] `N-1228-termsend-tail-read` — agentsend 提交确认轮询的 IO 放大收口：termTailShowsStartup 每次 ReadFile 整读 2MB 环形缓冲再内存截尾 4KB——改 Stat+ReadAt 只读尾部（INBOX #15① 附带项；28 活动块场景每轮重试全文件读，锁竞争与 DB 部件读取放大） · chore · self · 门已清
 - [ ] `N10-1216-sessiontagchips-static-span` — SessionTagChips 静态 chip 改 span 渲染（修 CommonText 属性折叠按钮内 button 嵌 button 的无效 DOM 与吞 click） · bug · self · 门已清
 - [ ] `N11b-1216-vitest-setup-api-stub` — vitest 全局 setup 装最小 window.api 桩：消除 DOM 测试 initGlobalAtoms 90+ 行 stderr 噪音 · fix-small · self · 门已清
 - [ ] `N12-1216-overview-scrollbar-aesthetics` — 看板滚动条美化：横/纵统一细轨+圆角+低对比+空闲隐藏（board 的 scrollbar-width:thin 在 Chromium≥121 禁用 4px 自绘滚条，回退原生粗长条） · bug · self · 门已清
