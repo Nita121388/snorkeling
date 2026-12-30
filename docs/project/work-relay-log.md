@@ -1144,5 +1144,5 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **类型**：chore（g5）。主链路直接执行（`task generate --force` 再生；增量缓存需 --force）。
 - **改动文件**：`schema/settings.json`（+103/-1：loop-repo/trellis-repo hub source kinds、agent:workflowhooks、defaultHero、hub:views 等）。
 - **验证数字**：prove 3/3 绿（三键锚点 / tsc 62=62 / waveconfig 面 13 文件 111 passed）。
-- **commit**：见 git log。
+- **commit**：bcc98ab9c。
 - **下轮线索**：①「改 wconfig 类型必须跑 schema 再生」建议 CI 化或记 lesson（经 inbox 提议）；② hub 深读+agenthook 深读+dispose 族+mock 泄漏四大渠道全部收口，09:00 后按三日计划进入白天窗（UI 债务普查需 Electron 实例）。
