@@ -1,4 +1,15 @@
-# HANDOFF — 接手必读（2026-12-26 上午合流更新）
+# HANDOFF — 接手必读（2026-12-30 值勤更新）
+
+## 2026-12-30 值勤（Mac 据点首班，第 77–81 轮）：挂账巡检 + ack 忙等自旋修复 + eslint 收敛 + flaky 收口 + 查因定稿
+
+> **全部已 push origin/main（HEAD 100e5338d）。** 本机全门禁绿：go 88 包 0 FAIL / vitest 488 文件 5191 passed / tsc 62=62 / eslint 160 warnings 0 errors / i18n 0-0 / electron-vite build exit 0 / CI 绿。
+> 1. **挂账巡检**（第 77 轮，f3ee2d97c）：N37/N44b 两包陈旧 running 补账（prove 复跑 5/5、4/4 绿；N44b 判据按 L-0012 实测修正 558→574）；**发版阻断实测 2 件 S1**（N-1209-remove-bg-throttling-off / N-1209-perf-tabswitch-main-fastpath，均 green 等验收）；drift 1 件（N-1210 g1 需重签）；待拍板批量清单与 126 件验收脚本见据点 heros/duty-relay/work/backlog-audit.md + accept-batch-20261230.sh。
+> 2. **agentsend ack 忙等自旋修复**（第 78 轮，849ec4e8a，loop N-1230-agentsend-ack-spin-fix）：INBOX #15① 根因之一——confirmSubmit ack 循环 agent 分支零 sleep 全核自旋（红证 200ms 窗口 3,950,815→修后 3 次状态查询），补 `select+time.After(sendPollInterval)`；prove 3/3 绿。
+> 3. **eslint warnings 收敛**（第 79 轮，f1a1bc573，N-1230-eslint-autofix）：269→160（prefer-const --fix 109 条 + 4 失效 disable 注释与空格行清理；非 prefer-const 变更行=0）。
+> 4. **sessionwatch flood flaky 收口**（第 80 轮，402279689，N-1230-sessionwatch-flood-flaky-fix）：重载 dropped=12 实测；push 的 Gosched 换 waitQueueHeadroom（产品零改动）。
+> 5. **#15① 查因定稿**（第 81 轮，bed7c74b5，N-1230-agentsend-confirm-report）：`docs/project/agentsend-submit-confirm-latency-report.md`——R1 IO 放大/R2 忙等自旋已修，残差=等 agent 开工的语义时延 + 启动门 marker 盲区；真机复测 + 两个可选优化待 nita。
+> 6. 性能守卫基线首版（据点 work/perf-ledger.md）；GitNexus 索引重建（12-17 陈旧 → 12-30 刷新至 100e533）；INBOX #10 标注同步。
+> **下一棒线索**：真机复测 --send-file；查因报告建议 2/3（CR 退避 / marker 补全）待批；126 件待验收靠批量脚本或看板。
 
 ## 2026-12-26（上午）：主线大合流——Tab 冷切骨架 + 夜间 Wave1-2（6 包）+ ADE 联邦工程控制面（Pack A1–A6）全部合入 `main`
 
