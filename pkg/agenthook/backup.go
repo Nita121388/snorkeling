@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"sync"
@@ -58,6 +59,28 @@ func hookBackupsRoot() string {
 // backupTimestamp renders the sortable <ts> prefix of a backup file name.
 func backupTimestamp(t time.Time) string {
 	return t.Format("20060102-150405-000")
+}
+
+// backupNameRe matches the fixed-width <ts>- prefix of a backup file name
+// ("20060102-150405-000-"). Matching the exact shape - not just a suffix -
+// is what keeps a snapshot of my-config.toml from answering a query for
+// config.toml ("-config.toml" is a suffix of "<ts>-my-config.toml").
+var backupNameRe = regexp.MustCompile(`^\d{8}-\d{6}-\d{3}-`)
+
+// backupBaseName reports whether name is a backup snapshot and returns the
+// source file's base name (everything after the <ts>- prefix).
+func backupBaseName(name string) (string, bool) {
+	loc := backupNameRe.FindStringIndex(name)
+	if loc == nil || len(name) <= loc[1] {
+		return "", false
+	}
+	return name[loc[1]:], true
+}
+
+// isBackupFor reports whether name is a snapshot of exactly baseName.
+func isBackupFor(name, baseName string) bool {
+	got, ok := backupBaseName(name)
+	return ok && got == baseName
 }
 
 // BackupFile snapshots sourcePath for provider. A missing source file is not
@@ -114,7 +137,7 @@ func LatestBackup(provider string, sourcePath string) (BackupInfo, bool) {
 			continue
 		}
 		name := entry.Name()
-		if !strings.HasSuffix(name, "-"+baseName) {
+		if !isBackupFor(name, baseName) {
 			continue
 		}
 		info, err := entry.Info()
@@ -128,7 +151,9 @@ func LatestBackup(provider string, sourcePath string) (BackupInfo, bool) {
 	return best, best.Path != ""
 }
 
-// ListBackups returns every snapshot for provider, newest first.
+// ListBackups returns every snapshot for provider, newest first. Base is the
+// snapshot's source base name, consistent with LatestBackup; non-snapshot
+// stray files in the directory are not backups and are skipped.
 func ListBackups(provider string) []BackupInfo {
 	provider = sanitizeBackupName(provider)
 	dir := filepath.Join(hookBackupsRoot(), provider)
@@ -141,11 +166,15 @@ func ListBackups(provider string) []BackupInfo {
 		if entry.IsDir() {
 			continue
 		}
+		base, ok := backupBaseName(entry.Name())
+		if !ok {
+			continue
+		}
 		info, err := entry.Info()
 		if err != nil {
 			continue
 		}
-		out = append(out, BackupInfo{Path: filepath.Join(dir, entry.Name()), Base: entry.Name(), ModTime: info.ModTime()})
+		out = append(out, BackupInfo{Path: filepath.Join(dir, entry.Name()), Base: base, ModTime: info.ModTime()})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].ModTime.After(out[j].ModTime) })
 	return out

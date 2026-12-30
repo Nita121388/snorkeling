@@ -1,0 +1,10 @@
+N-1231-agenthook-latestbackup-suffix 红证（改前，2026-12-31 第 95 轮，HEAD 4106a603d）
+契约：pkg/agenthook/backup_test.go 新增 2 用例（TestLatestBackupSuffixAmbiguity*；worker 红证+修复合一任务、主链路亲跑复核）
+命令：cd /Users/nita/Primary/projects/snorkeling && go test ./pkg/agenthook/ -run TestLatestBackupSuffixAmbiguity -count=1 -v
+
+改前结果：2 failed（症状与 scout 预测逐字吻合）：
+1) TestLatestBackupSuffixAmbiguityNoCrossMatch：LatestBackup(config.toml) 返回 …/codex/20261231-062519-000-my-config.toml（ok=true，want false——后缀 HasSuffix("-config.toml") 命中了 my-config.toml 的备份）
+2) TestLatestBackupSuffixAmbiguityRestorePicksRightFile：RestoreBackup(config.toml) 把 my-config.toml 的内容（"other = file\n"）写进了 config.toml（want config.toml 自己的备份内容 "cfg = original\n"）——错误恢复实锤
+
+根因：backup.go LatestBackup（:117 strings.HasSuffix(name, "-"+baseName)）后缀匹配歧义——备份名 <ts>-<baseName>，查询 baseName 的后缀会被任何「共享后缀文件名」的备份命中（my-config.toml ⊃ -config.toml）。后果：RestoreBackup 恢复错文件 bytes（错误恢复路径）、ManagedFileFootprintFor 报错路径。当前 5 provider 恰无共享后缀文件对，属未来 BackupTargets 扩展即触发的 helper 级 bug。
+修法：backupNameRe（^\d{8}-\d{6}-\d{3}-）精确形状匹配 + isBackupFor（余段==baseName）；ListBackups Base 字段语义对齐 baseName（全仓零调用方确认无破坏面）。

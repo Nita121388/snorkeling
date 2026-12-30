@@ -1091,3 +1091,12 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **验证数字**：红证 3.02s 阻塞 → prove 3/3 绿（修后 0.51s / 整包 ok / vet 0 / -count=3 跨迭代稳定）；detect-changes 1 symbol low。
 - **commit**：8bb620b18。
 - **下轮线索**：scout 候选 3（LatestBackup 后缀匹配歧义：my-config.toml 备份匹配 config.toml 查询→错误恢复，修法精确时间戳前缀匹配）；候选 4（dedup 先记后投递）需先确认 at-most-once 是否有意设计，建议记 INBOX 提议给 nita 而非直接改语义。
+
+## 第 95 轮 · 2026-12-31（晨三）
+
+- **选中项**：agenthook 深读 scout 候选 3（bug 包 `N-1231-agenthook-latestbackup-suffix`）——LatestBackup 后缀匹配歧义：my-config.toml 的备份命中 config.toml 的查询 → RestoreBackup 写错文件 bytes（错误恢复路径）。
+- **类型**：非前端 bug 直接修。**编排**：worker 红证+修复合一（红证 2 failed 与 scout 预测逐字吻合 → 修复 → 全绿）→ 主链路复核+gate/pick/prove。
+- **改动文件**：`pkg/agenthook/backup.go`（backupNameRe 精确形状匹配 +35/-6；ListBackups Base 语义对齐，零调用方确认）、`pkg/agenthook/backup_test.go`（+2 用例）。
+- **验证数字**：红证 2 failed → prove 3/3 绿（2 用例 / 整包 / vet 0）+ 相关族 -count=3 稳定；detect-changes 6 symbols low。
+- **commit**：见 git log。
+- **下轮线索**：深读候选 4（dedup 先记后投递）涉及 at-most-once 设计语义——**转 INBOX 提议给 nita** 不直接改；agenthook 深读 4 候选处置完毕（3 修 1 提议）。
