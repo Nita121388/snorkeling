@@ -1035,5 +1035,5 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **改动文件**：`frontend/app/view/vdom/vdom-model.tsx`（dispose 闸门先行 + 清定时器）、`frontend/app/view/vdom/vdom-model.dispose.test.tsx`（新，3 用例）。
 - **验证数字**：红证 2 failed（dispose 后 RPC 1 次 want 0 ×2）→ prove 3/3 绿（3 passed / tsc 62=62 / eslint exit 0）；detect-changes 3 symbols low。
 - **过程事件**：L-0014 自检命令缺陷实锤（`git status` 长格式 `^ D` 假阴性恒 0）——本轮 gate 剪 23 个投影文件未被及时发现，收口 diff 对拍发现并恢复；自检命令统一改 `git status -s`（短格式），计划守则同步修订。
-- **commit**：见 git log。
+- **commit**：f06950ac5。
 - **下轮线索**：① 同型候选 2/3（aisessions.tsx / agent.tsx promoteNewSession 重试链 + detail 续拉链，把握 75%/70%）可合并一轮；② coverage-gap 高把握候选 syncmanager SwitchTransport 回滚契约测试；③ scan-mock-leak 负结果归档 work/scout-20261230-夜间.md（9 新 seed × 184 文件全绿）。
