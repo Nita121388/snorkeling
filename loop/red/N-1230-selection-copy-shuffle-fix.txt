@@ -1,0 +1,6 @@
+N-1230-selection-copy-shuffle-fix 红证（改前，2026-12-30 第 87 轮，HEAD e1447d408）
+命令：cd /Users/nita/Primary/projects/snorkeling && npx vitest run frontend/app/element/selection-copy-overlay.test.ts --sequence.shuffle --sequence.seed=1
+改前：Tests 1 failed | 5 passed (6)（seed=3、seed=5 同样 1 failed；seed=2/4/6/7 过——顺序运气）
+失败用例：add-to-common-text feedback passes the saved item id for tagging and keeps the overlay alive
+AssertionError: expected "spy" to be called with arguments: [ 'Saved', 'success', true, 'item-1' ]
+（dup 用例先跑时其 findDuplicateCommonText.mockReturnValue(dupItem) 残留——vi.clearAllMocks 只清调用历史不清实现——feedback 用例走了 Already exists 分支）

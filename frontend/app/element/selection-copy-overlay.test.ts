@@ -26,9 +26,12 @@ function findMenuItem(menu: Awaited<ReturnType<typeof makeSelectionQuickActionMe
 
 describe("selection copy overlay helpers", () => {
     // 模块级 mock 的调用历史会在用例间累积，每个用例前清一次，避免前序调用污染断言。
-    // 工厂文案改走 i18n 后必须先初始化（en 基线，标签仍为英文，断言口径不变）。
+    // 乱序安全（N-1230-selection-copy-shuffle-fix）：vi.clearAllMocks 只清调用历史不清实现，
+    // dup 用例的 mockReturnValue 会残留——这里同时把两个模块 mock 钉回工厂默认。
     beforeEach(async () => {
         vi.clearAllMocks();
+        (findDuplicateCommonText as ReturnType<typeof vi.fn>).mockReturnValue(null);
+        (addSelectionToCommonText as ReturnType<typeof vi.fn>).mockReset();
         await initI18n("en");
     });
 
