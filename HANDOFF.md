@@ -1,6 +1,6 @@
 # HANDOFF — 接手必读（2026-12-30 值勤更新）
 
-## 2026-12-30 值勤（Mac 据点首班，第 77–81 轮）：挂账巡检 + ack 忙等自旋修复 + eslint 收敛 + flaky 收口 + 查因定稿
+## 2026-12-30 值勤（Mac 据点首班，第 77–83 轮）：挂账巡检 + ack 忙等自旋修复 + eslint 收敛 + flaky 收口 + 查因定稿 + 性能守卫复测
 
 > **全部已 push origin/main（HEAD 100e5338d）。** 本机全门禁绿：go 88 包 0 FAIL / vitest 488 文件 5191 passed / tsc 62=62 / eslint 160 warnings 0 errors / i18n 0-0 / electron-vite build exit 0 / CI 绿。
 > 1. **挂账巡检**（第 77 轮，f3ee2d97c）：N37/N44b 两包陈旧 running 补账（prove 复跑 5/5、4/4 绿；N44b 判据按 L-0012 实测修正 558→574）；**发版阻断实测 2 件 S1**（N-1209-remove-bg-throttling-off / N-1209-perf-tabswitch-main-fastpath，均 green 等验收）；drift 1 件（N-1210 g1 需重签）；待拍板批量清单与 126 件验收脚本见据点 heros/duty-relay/work/backlog-audit.md + accept-batch-20261230.sh。
@@ -9,7 +9,9 @@
 > 4. **sessionwatch flood flaky 收口**（第 80 轮，402279689，N-1230-sessionwatch-flood-flaky-fix）：重载 dropped=12 实测；push 的 Gosched 换 waitQueueHeadroom（产品零改动）。
 > 5. **#15① 查因定稿**（第 81 轮，bed7c74b5，N-1230-agentsend-confirm-report）：`docs/project/agentsend-submit-confirm-latency-report.md`——R1 IO 放大/R2 忙等自旋已修，残差=等 agent 开工的语义时延 + 启动门 marker 盲区；真机复测 + 两个可选优化待 nita。
 > 6. 性能守卫基线首版（据点 work/perf-ledger.md）；GitNexus 索引重建（12-17 陈旧 → 12-30 刷新至 100e533）；INBOX #10 标注同步。
-> **下一棒线索**：真机复测 --send-file；查因报告建议 2/3（CR 退避 / marker 补全）待批；126 件待验收靠批量脚本或看板。
+> 7. **性能守卫复测**（第 82 轮，零代码改动，HEAD 0446c1994）：全指标与基线持平（go 51.8s/88 包 0 FAIL、vitest 61.4s/488 文件 5191p、tsc 22.8s 62=62、eslint 160w、build exit 0、dist 432M、bench 6 项全稳）——零劣化；`go test -race ./pkg/...` **85 包 0 FAIL · 0 DATA RACE**（负结果）。
+> 8. **挂账巡检当日第 2 轮**（第 83 轮）：差分 only toAccept 126→130（=本班 4 个 N-1230-* 转绿）；running 0 / drift 1 / 阻断 2 均不变；无新增异常。
+> **下一棒线索**：真机复测 --send-file；查因报告建议 2/3（CR 退避 / marker 补全）待批；130 件待验收靠批量脚本或看板；机器队列仍空（runnable 0），拍板项未解除前无代码轮。
 
 ## 2026-12-26（上午）：主线大合流——Tab 冷切骨架 + 夜间 Wave1-2（6 包）+ ADE 联邦工程控制面（Pack A1–A6）全部合入 `main`
 
