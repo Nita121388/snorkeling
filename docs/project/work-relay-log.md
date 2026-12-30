@@ -1135,5 +1135,5 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **改动文件**：`pkg/wshrpc/wshserver/hub.go`（守卫）、`hub_act_guard_test.go`（新 4 用例）、`pkg/agentguide/agentguide.go` + `pkg/agentskill/.../commands.md`（in-app only 标注，TestSkillCommandsMatchGuide 锚点同步）。
 - **验证数字**：prove 4/4 绿（4 用例 / 整包 25.5s 零回归 / agentskill+agentguide 双 ok / vet 0）；detect-changes 13 symbols low。
 - **白名单外发现**：`run-task.mjs generate` 暴露 schema/settings.json **+104 行既有漂移**（A 系列包改 wconfig 类型漏跑 schema 再生）——worker 已按纪律回滚，转第 100 轮。
-- **commit**：见 git log。
+- **commit**：4f7d6900a。
 - **下轮线索**：第 100 轮 = schema/settings.json 漂移收口（再生 + tsc/vitest 验证）；hub 深读 4 候选至此全部处置（4 修）。
