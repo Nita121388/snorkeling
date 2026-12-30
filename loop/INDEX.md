@@ -2,7 +2,7 @@
 
 # 工作项索引
 
-> 生成于 2026-12-30T23:06:55Z · 真相源 `loop/items/*.md`（人写）+ `loop/gates.json`（机器写）
+> 生成于 2026-12-30T23:21:08Z · 真相源 `loop/items/*.md`（人写）+ `loop/gates.json`（机器写）
 
 ## P0（23）
 
@@ -30,7 +30,7 @@
 - [x] `N-1109-agent-chip-conditional-hook` — Agent 状态 chip 条件调用 hook 导致整窗白屏（React #310） · bug · self · 门已清
 - [ ] `N71-1226-hr1-headless-runs-hub` — Pack HR-1: CommonText 审批中心新增后台运行 Tab + 共享水合 Store + agentrun 中文标题 UTF-8 修复与 --title · feature · self · 门已清
 
-## P1（129）
+## P1（130）
 
 - [ ] `F-1211-turn-duration-legibility-v2` — 轮内时长段条不可读：同色相低透明度 + 4px 高度 → 分色 / 加高 / 段级 title · bug · self · 门已清
 - [ ] `F-1210-aisessions-turn-duration-v2` — AI 会话详情：轮内运行时长段 think/tool/reply/idle + 头部时长三元组 · feature · self · 门已清
@@ -77,6 +77,7 @@
 - [ ] `N-1228-go-reds-closeout` — 1228 Go 四包既有红收口（引入即红、macOS/Linux 全红、零产品路径风险）：scheduler TestValidateRunLogPath 测试没建 log 文件致 EvalSymlinks 双根 / wshremote TestRemoteFileMoveCommandFolderRename 测试用 file:// URI 被 connparse 吞前导斜杠成相对路径（CI main 连续红根因）/ web TestMakeWshRpcListenerWritesDiscoveryFile t.TempDir 超过 macOS sun_path 104 / aisessions TestDeclarativeCmdProviderErrors node 管道异步写被 process.exit 截断 · fix-small · self · 门已清
 - [ ] `N-1228-reds-closeout` — 1228 既有红三连收口：vitest exclude 漏 .cache 残留套件红 / term-file-url linkHint 断言未随 L50(63e328567) 更新 / eslint 两 error（term-paste 有意 \x1b 转义清洗无豁免 + updater-shared.test.node.ts 首个 node 测试撞 tsconfig 有意 exclude 的 project 解析盲区） · fix-small · self · 门已清
 - [ ] `N-1228-wsh-this-block-env-fallback` — wsh CLI 显式 'this' 块参数客户端解析：agent-rpc-sock 发现通道（N66-1219）的 token RPC context 不带 BlockId，服务端 'this' 解析在块内也必失败（INBOX #14：wsh session watch --notify this 报 E_NOT_FOUND 只能手填 UUID；agent send --block this 默认值同族）——sessionBlockArg 对 'this' 加 WAVETERM_BLOCKID env 兜底 · fix-small · self · 门已清
+- [ ] `N-1231-hubact-human-gate-guard` — hubact 人审翻转类 actionKey（accept_g7/authorize/decide/approve）缺 agent 门——Data 级外部 agent token 可自我确认人审门（自己给自己 accept_g7 --by human/authorize/approve 权限请求），而 views 有三重锁 hubact 裸奔（scout 深读候选 2，安全级） · bug · self · 门已清
 - [ ] `N15-1216-tag-editor-ime-enter-guard` — Tag 属性编辑器 Enter 补 IME 合成守卫（中文输入法确认候选不再误建标签） · bug · internal · 门已清
 - [ ] `N17c-1216-ime-compose-modal-keyguard` — IME 合成期弹窗不抢键：Overview 新建 Tab 弹窗 Enter 不误建 Tab + Modal 壳 Esc 不误关弹窗（isComposing/keyCode 229/Process 三口径） · bug · self · 门已清
 - [ ] `N18b-1216-editable-title-ime-keyguard` — EditableTitle 标题内联编辑补 IME 合成守卫（合成期 Enter 不提交标题 / Escape 不放弃草稿） · bug · self · 门已清

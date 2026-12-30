@@ -1,0 +1,25 @@
+N-1231-hubact-human-gate-guard 红证（改前静态缺口实证，2026-12-31 第 99 轮，HEAD 171fb7b0b）
+（wshserver 包内无法伪造 agent caller——RpcResponseHandler 字段私有、withRespHandler 未导出，
+按 round 78 seam 先例以「静态缺口锚点 + 改后守卫单测」做红证，缺口为缺调用型）
+
+改前实证（数字锚点，全部可复跑）：
+1. `grep -c "human-gate" pkg/wshrpc/wshserver/hub.go` → **0**（人审翻转守卫不存在；
+   该文件仅有的 requireInApp 在 705 行 HubViewReviewCommand——views 有锁）
+2. `grep -n '"hubact"' pkg/agentscope/scope.go` → 179 行：hubact=Data（外部 agent token 可达）
+3. `grep -n "case \"accept_g7\"\|case \"authorize\"\|case \"decide\"" pkg/hub/adapter_loop.go` → 1063/1052/1057 附近：
+   三个分支对 Confirm=true 直接执行 queue gate/accept/decide --by <actor>（actor 由请求方填写、缺省伪造 human）
+4. `grep -n "approve" pkg/hub/adapter_askuser.go` → 320-328 附近：approve → ResolveAskUser(allow=true)（权限自我批准）
+
+攻击路径（scout 深读候选 2 全链）：
+agent token（Data scope）→ HubActCommand（无 agent 门）→ hubact {recordId, actionKey: accept_g7/authorize/decide/approve, confirm: true, actor: "human"} →
+- G7 自我接受：queue accept --score 5 --by human（账本记 human 确认）
+- 人审门自我授权：queue gate --by human
+- 权限请求自我批准：ResolveAskUser(allow=true) 回写 allow
+
+对照面（作者知道 hubact 是 agent 可达面却只给 hub-views 上了锁）：
+- views.go:399-432 先审后挂三重锁 + HubViewReviewCommand:705 requireInApp + 不注册 agentscope
+- auth_commands.go:208-211 注释原文："requireInApp refuses scoped agent tokens. Issuing or revoking credentials is not something an agent may do on another agent's behalf: that is privilege escalation by definition."
+
+修法：HubActCommand 对 Confirm=true + {accept_g7, authorize, decide, approve} 走 requireInApp
+（seam hubActCallerIsAgentFn=callerIsAgent 可单测；dry-run 保持 agent 可用——agentguide 口径 Dry-run by default）；
+agentguide.go/commands.md 同步标注 in-app only。

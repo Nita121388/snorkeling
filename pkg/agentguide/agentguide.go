@@ -441,6 +441,7 @@ func Commands() []Command {
 			Flags:   []string{"<recordId>", "<actionKey>", "--hero <id>", "--edit <text>", "--hash <sha>", "--rev <n>", "--actor <name>", "--yes", "--json"},
 			Notes: []string{
 				"Dry-run by default: pass --yes to write back to external files or Hero inbox.",
+				"Human-gate actions (accept_g7/authorize/decide/approve) are in-app only: an agent token confirming them is refused.",
 			},
 		},
 		{

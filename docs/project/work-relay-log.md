@@ -1127,3 +1127,13 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **验证数字**：红证 calls=2 → prove 3/3 绿（calls=1 / 整包 / vet 0）+ -count=3 三迭代稳定 + `-race` 干净；detect-changes 2 symbols low。
 - **commit**：69576138f。
 - **下轮线索**：hub 深读候选 2（hubact 安全收口）压轴——accept_g7/authorize/approve 均 Data 级 agent 可达 + actor 缺省伪造 human；修复面跨 wshserver+agentscope，worker 任务书要求先核查合法消费方。
+
+## 第 99 轮 · 2026-12-31（晨七，安全压轴）
+
+- **选中项**：pkg/hub 深读 scout 候选 2（bug 包 `N-1231-hubact-human-gate-guard`，P1）——hubact 人审翻转 actionKey（accept_g7/authorize/decide/approve）缺 agent 门：Data 级外部 token 可自我确认人审门（G7 自接受/门自授权/权限请求自我批准），views 有三重锁而 hubact 裸奔。
+- **类型**：安全级 bug 直接修。**编排**：主链路消费面侦察（前端 deck/cockpit/hero-hover 全 in-app RPC、无 CLI/Hero 合法消费方、dry-run 口径保持）→ 静态缺口锚点红证 + gate/pick → worker 修复（seam + 守卫表 + requireInApp，净 +27 行）+ 4 单测 + agentguide/commands.md 文档同步 → 主链路 prove。
+- **改动文件**：`pkg/wshrpc/wshserver/hub.go`（守卫）、`hub_act_guard_test.go`（新 4 用例）、`pkg/agentguide/agentguide.go` + `pkg/agentskill/.../commands.md`（in-app only 标注，TestSkillCommandsMatchGuide 锚点同步）。
+- **验证数字**：prove 4/4 绿（4 用例 / 整包 25.5s 零回归 / agentskill+agentguide 双 ok / vet 0）；detect-changes 13 symbols low。
+- **白名单外发现**：`run-task.mjs generate` 暴露 schema/settings.json **+104 行既有漂移**（A 系列包改 wconfig 类型漏跑 schema 再生）——worker 已按纪律回滚，转第 100 轮。
+- **commit**：见 git log。
+- **下轮线索**：第 100 轮 = schema/settings.json 漂移收口（再生 + tsc/vitest 验证）；hub 深读 4 候选至此全部处置（4 修）。

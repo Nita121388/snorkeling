@@ -37,6 +37,12 @@ var (
 	hubViewsConfigFn = func() []wconfig.HubViewConfigType {
 		return wconfig.GetWatcher().GetFullConfig().Settings.HubViews
 	}
+	// hubActCallerIsAgentFn is the agent-caller seam for HubActCommand's
+	// human-gate guard: a real agent caller carries a router handler context
+	// that package tests cannot construct (RpcResponseHandler fields are
+	// private), so tests pin the guard through this seam
+	// (agentStatusConfirmsSubmitFn precedent).
+	hubActCallerIsAgentFn = callerIsAgent
 )
 
 func hubManager() (*hub.Manager, error) {
@@ -401,12 +407,33 @@ func (ws *WshServer) HubListCommand(ctx context.Context, data wshrpc.HubListRequ
 	return out, nil
 }
 
+// hubActHumanGateActions are the actionKeys that flip a human gate (G7 accept,
+// gate authorize, human decide, ask-user approve). Confirming them is a human
+// decision: an external agent token must not do it on its own behalf — that is
+// privilege escalation by definition (auth_commands.go requireInApp precedent;
+// views.go has the same lock via HubViewReviewCommand). Dry-run previews stay
+// agent-usable (agentguide documents "Dry-run by default").
+var hubActHumanGateActions = map[string]bool{
+	"accept_g7": true,
+	"authorize": true,
+	"decide":    true,
+	"approve":   true,
+}
+
 func (ws *WshServer) HubActCommand(ctx context.Context, data wshrpc.HubApplyRequest) (*wshrpc.HubApplyResult, error) {
 	if strings.TrimSpace(data.RecordId) == "" {
 		return nil, fmt.Errorf("E_USAGE: recordId is required")
 	}
 	if strings.TrimSpace(data.ActionKey) == "" {
 		return nil, fmt.Errorf("E_USAGE: actionKey is required")
+	}
+	// Human-gate actions must be confirmed from inside the app: an external
+	// agent token confirming accept_g7/authorize/decide/approve on its own
+	// behalf is privilege escalation by definition.
+	if data.Confirm && hubActHumanGateActions[strings.TrimSpace(data.ActionKey)] {
+		if hubActCallerIsAgentFn(ctx) {
+			return nil, fmt.Errorf("E_FORBIDDEN: agent tokens cannot flip human gates (hubact %s); run this inside the app", data.ActionKey)
+		}
 	}
 	mgr, err := hubManager()
 	if err != nil {

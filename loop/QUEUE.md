@@ -2,7 +2,7 @@
 
 # QUEUE
 
-> 生成于 2026-12-30T23:06:55Z · 真相源 `loop/queue.json`（人/看板经 `bin/queue.mjs` 写）
+> 生成于 2026-12-30T23:21:08Z · 真相源 `loop/queue.json`（人/看板经 `bin/queue.mjs` 写）
 
 | 包 | 优先级 | 类型 | 门 | 门状态 | 运行 | 说明 |
 |---|---|---|---|---|---|---|
@@ -74,6 +74,7 @@
 | `N-1228-go-reds-closeout` | P1 | fix-small | 1/1 | clear | green | 1228 Go 四包既有红收口（引入即红、macOS/Linux 全红、零产品路径风险）：scheduler TestValidateRunLogPath 测试没建 log 文件致 EvalSymlinks 双根 / wshremote TestRemoteFileMoveCommandFolderRename 测试用 file:// URI 被 connparse 吞前导斜杠成相对路径（CI main 连续红根因）/ web TestMakeWshRpcListenerWritesDiscoveryFile t.TempDir 超过 macOS sun_path 104 / aisessions TestDeclarativeCmdProviderErrors node 管道异步写被 process.exit 截断 |
 | `N-1228-reds-closeout` | P1 | fix-small | 1/1 | clear | green | 1228 既有红三连收口：vitest exclude 漏 .cache 残留套件红 / term-file-url linkHint 断言未随 L50(63e328567) 更新 / eslint 两 error（term-paste 有意 \x1b 转义清洗无豁免 + updater-shared.test.node.ts 首个 node 测试撞 tsconfig 有意 exclude 的 project 解析盲区） |
 | `N-1228-wsh-this-block-env-fallback` | P1 | fix-small | 1/1 | clear | green | wsh CLI 显式 'this' 块参数客户端解析：agent-rpc-sock 发现通道（N66-1219）的 token RPC context 不带 BlockId，服务端 'this' 解析在块内也必失败（INBOX #14：wsh session watch --notify this 报 E_NOT_FOUND 只能手填 UUID；agent send --block this 默认值同族）——sessionBlockArg 对 'this' 加 WAVETERM_BLOCKID env 兜底 |
+| `N-1231-hubact-human-gate-guard` | P1 | bug | 1/1 | clear | green | hubact 人审翻转类 actionKey（accept_g7/authorize/decide/approve）缺 agent 门——Data 级外部 agent token 可自我确认人审门（自己给自己 accept_g7 --by human/authorize/approve 权限请求），而 views 有三重锁 hubact 裸奔（scout 深读候选 2，安全级） |
 | `N15-1216-tag-editor-ime-enter-guard` | P1 | bug | 1/1 | clear | green | Tag 属性编辑器 Enter 补 IME 合成守卫（中文输入法确认候选不再误建标签） |
 | `N17c-1216-ime-compose-modal-keyguard` | P1 | bug | 1/1 | clear | green | IME 合成期弹窗不抢键：Overview 新建 Tab 弹窗 Enter 不误建 Tab + Modal 壳 Esc 不误关弹窗（isComposing/keyCode 229/Process 三口径） |
 | `N18b-1216-editable-title-ime-keyguard` | P1 | bug | 1/1 | clear | green | EditableTitle 标题内联编辑补 IME 合成守卫（合成期 Enter 不提交标题 / Escape 不放弃草稿） |

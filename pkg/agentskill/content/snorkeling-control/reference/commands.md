@@ -414,6 +414,7 @@ Preview (dry-run) or execute a writeback action on a Hub record.
 Flags: `<recordId>`, `<actionKey>`, `--hero <id>`, `--edit <text>`, `--hash <sha>`, `--rev <n>`, `--actor <name>`, `--yes`, `--json`
 
 - Dry-run by default: pass --yes to write back to external files or Hero inbox.
+- Human-gate actions (accept_g7/authorize/decide/approve) are in-app only: an agent token confirming them is refused.
 
 ### `wsh hub propose-mount`
 
