@@ -180,3 +180,76 @@ func TestPingProviderMissingScriptFails(t *testing.T) {
 	}
 	_ = os.Getenv("UNUSED")
 }
+
+// probeDescendantHoldsPipeCommand returns a command whose direct child exits
+// immediately while a grandchild keeps holding the inherited stdout/stderr
+// pipes for a few seconds. Unix: background sleep. Windows: start /b ping.
+func probeDescendantHoldsPipeCommand() (string, []string) {
+	if runtime.GOOS == "windows" {
+		return "cmd.exe", []string{"/d", "/q", "/c", "start /b ping -n 3 127.0.0.1 & echo hi"}
+	}
+	return "sh", []string{"-c", "sleep 3 & echo hi"}
+}
+
+// TestRunProbeHardTimeoutDescendantHoldsPipe pins the "hard" in hard timeout:
+// when a grandchild inherits the probe's stdout/stderr pipes, RunProbe must
+// still return at (roughly) the timeout, not wait for the pipe to see EOF.
+// exec.CommandContext only kills the direct child; without cmd.WaitDelay,
+// cmd.Run()'s internal Wait blocks on the pipe copiers until the grandchild
+// exits — pre-fix this test measures ~3s for a 200ms timeout (deterministic
+// red: the descendant holds the pipe for 3s, the assert ceiling is 1s).
+func TestRunProbeHardTimeoutDescendantHoldsPipe(t *testing.T) {
+	ResetTelemetryForTesting()
+	defer ResetTelemetryForTesting()
+
+	name, args := probeDescendantHoldsPipeCommand()
+	start := time.Now()
+	res, err := RunProbe(context.Background(), name, args, 200*time.Millisecond, "test")
+	elapsed := time.Since(start)
+	if err != nil {
+		t.Fatalf("RunProbe(descendant): %v", err)
+	}
+	if elapsed >= 1*time.Second {
+		t.Fatalf("hard timeout violated: 200ms probe took %s to return (descendant still holds pipes; TimedOut=%v)", elapsed, res.TimedOut)
+	}
+}
+
+// TestRunProbeHardTimeoutStillReportsTimedOut locks the semantic that a
+// pipe-holding descendant still reports the timeout result (not a launch
+// error), so the UI shows a timeout rather than a silent hang or a probe
+// failure.
+func TestRunProbeHardTimeoutStillReportsTimedOut(t *testing.T) {
+	ResetTelemetryForTesting()
+	defer ResetTelemetryForTesting()
+
+	name, args := probeDescendantHoldsPipeCommand()
+	res, err := RunProbe(context.Background(), name, args, 200*time.Millisecond, "test")
+	if err != nil {
+		t.Fatalf("RunProbe(descendant): %v", err)
+	}
+	if !res.TimedOut {
+		t.Fatalf("expected TimedOut=true, got %+v", res)
+	}
+	if res.Error == "" {
+		t.Fatalf("expected timeout error text: %+v", res)
+	}
+}
+
+// TestRunProbeHardTimeoutNormalExit guards against over-fixing: an ordinary
+// fast command still completes normally with captured stdout.
+func TestRunProbeHardTimeoutNormalExit(t *testing.T) {
+	ResetTelemetryForTesting()
+	defer ResetTelemetryForTesting()
+
+	name, args := probeEchoCommand("hard-timeout-ok")
+	res, err := RunProbe(context.Background(), name, args, 1*time.Second, "test")
+	if err != nil {
+		t.Fatalf("RunProbe(normal): %v", err)
+	}
+	if !res.Ok || res.TimedOut {
+		t.Fatalf("expected normal success, got %+v", res)
+	}
+	if !strings.Contains(res.Stdout, "hard-timeout-ok") {
+		t.Fatalf("stdout missing hard-timeout-ok: %q", res.Stdout)
+	}
+}

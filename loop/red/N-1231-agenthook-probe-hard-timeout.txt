@@ -1,0 +1,14 @@
+N-1231-agenthook-probe-hard-timeout 红证（改前，2026-12-31 第 94 轮，HEAD 673b9fe21）
+契约：pkg/agenthook/ping_test.go 新增 3 用例（TestRunProbeHardTimeout*；worker 写红证双跑一致、主链路亲跑复核）
+命令：cd /Users/nita/Primary/projects/snorkeling && go test ./pkg/agenthook/ -run TestRunProbeHardTimeout -count=1 -v
+
+改前结果：1 failed | 2 passed（确定性，两跑一致）：
+1) TestRunProbeHardTimeoutDescendantHoldsPipe：红——"200ms probe took 3.020239625s / 3.016923125s to return"
+   （sh -c "sleep 3 & echo hi"，孙进程继承 stdout/stderr 管道；上限断言 1s，区分度 3s vs 1s，CI 慢机余量足够）
+2) TestRunProbeHardTimeoutStillReportsTimedOut：绿（3.03s 返回但 TimedOut=true + err==nil 语义正确——锁语义防过度修复）
+3) TestRunProbeHardTimeoutNormalExit：绿（0.02s，echo ok 普通路径不受影响）
+
+根因：RunProbe（ping.go:52-101）注释自称 hard timeout，但 exec.CommandContext 超时只 kill 直接子进程；
+cmd.Run() 内部 Wait 要等 stdout/stderr 管道 copier EOF——孙进程持有管道时阻塞到其退出
+（scout 前置实测：200ms 超时实际 5.02s 返回）。生产影响：wsh hook ping 会被挂死的 hook 脚本无限阻塞，
+超出宣传的 5s 上限（HookProbeTimeout）。平台纪律：Unix sh / Windows cmd.exe start /b 双分支（沿用 probeEchoCommand 模式）。

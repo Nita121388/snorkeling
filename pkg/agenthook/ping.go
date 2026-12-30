@@ -64,6 +64,10 @@ func RunProbe(ctx context.Context, name string, args []string, timeout time.Dura
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, name, args...)
+	// N-1231-agenthook-probe-hard-timeout：CommandContext 只杀直接子进程，孙进程继承
+	// stdout/stderr 管道时 Wait 会被管道 copier 阻塞到孙进程退出；WaitDelay 让 ctx
+	// 超时后再给管道一小段排空时间即强制返回（残余内容丢弃）。
+	cmd.WaitDelay = 500 * time.Millisecond
 	cmd.Env = SanitizeProbeEnv()
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout

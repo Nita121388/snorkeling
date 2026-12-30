@@ -1082,3 +1082,12 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **验证数字**：红证 3 failed → prove 3/3 绿（3 用例 ok / 整包 ok / vet 0）；detect-changes 4 symbols low。
 - **commit**：945dfb4e5。
 - **下轮线索**：scout 候选 2-4 排队——②RunProbe 超时非硬超时（实测 200ms 超时 5.02s 返回，修法 cmd.WaitDelay 一行）③LatestBackup 后缀匹配歧义 ④dedup 先记后投递（失败投递永久吞掉重放，需先确认是否 at-most-once 有意为之）；深读归档 work/scout-agenthook-20261231.md（duty-relay 据点）。
+
+## 第 94 轮 · 2026-12-31（晨二）
+
+- **选中项**：agenthook 深读 scout 候选 2（bug 包 `N-1231-agenthook-probe-hard-timeout`）——RunProbe 超时非硬超时：孙进程继承 stdout/stderr 管道时 cmd.Run() 阻塞远超 timeout（红证 200ms 超时实际 3.02s），wsh hook ping 会被挂死的 hook 脚本无限阻塞。
+- **类型**：非前端 bug 直接修。**编排**：scout 实证复现 → worker 红证（双跑一致，Unix/Windows 双分支平台纪律）→ 主链路复核+gate/pick → worker 修复（净 1 行 `cmd.WaitDelay = 500ms`）→ 主链路 prove。
+- **改动文件**：`pkg/agenthook/ping.go`（+WaitDelay）、`pkg/agenthook/ping_test.go`（+3 用例含平台分支）。
+- **验证数字**：红证 3.02s 阻塞 → prove 3/3 绿（修后 0.51s / 整包 ok / vet 0 / -count=3 跨迭代稳定）；detect-changes 1 symbol low。
+- **commit**：见 git log。
+- **下轮线索**：scout 候选 3（LatestBackup 后缀匹配歧义：my-config.toml 备份匹配 config.toml 查询→错误恢复，修法精确时间戳前缀匹配）；候选 4（dedup 先记后投递）需先确认 at-most-once 是否有意设计，建议记 INBOX 提议给 nita 而非直接改语义。
