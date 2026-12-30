@@ -1089,5 +1089,5 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **类型**：非前端 bug 直接修。**编排**：scout 实证复现 → worker 红证（双跑一致，Unix/Windows 双分支平台纪律）→ 主链路复核+gate/pick → worker 修复（净 1 行 `cmd.WaitDelay = 500ms`）→ 主链路 prove。
 - **改动文件**：`pkg/agenthook/ping.go`（+WaitDelay）、`pkg/agenthook/ping_test.go`（+3 用例含平台分支）。
 - **验证数字**：红证 3.02s 阻塞 → prove 3/3 绿（修后 0.51s / 整包 ok / vet 0 / -count=3 跨迭代稳定）；detect-changes 1 symbol low。
-- **commit**：见 git log。
+- **commit**：8bb620b18。
 - **下轮线索**：scout 候选 3（LatestBackup 后缀匹配歧义：my-config.toml 备份匹配 config.toml 查询→错误恢复，修法精确时间戳前缀匹配）；候选 4（dedup 先记后投递）需先确认 at-most-once 是否有意设计，建议记 INBOX 提议给 nita 而非直接改语义。
