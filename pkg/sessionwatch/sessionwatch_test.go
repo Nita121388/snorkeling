@@ -6,7 +6,6 @@ package sessionwatch
 import (
 	"context"
 	"fmt"
-	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -300,15 +299,39 @@ func TestFloodCoalescesWithoutDrops(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Yield to the worker between pushes: on a single-P runner (CI under
-	// load, GOMAXPROCS=1) the tight push loop never schedules the worker, the
-	// bounded queue (cap 100) fills up before coalescing can run and the
-	// flood overflows it (240-100=140 drops). Gosched keeps the flood
-	// semantics -- all events still arrive inside one debounce window --
-	// while letting the worker drain continuously.
+	// 让 worker 排水后再继续推送：重载机器上 Gosched 不保证 worker 被调度，队列
+	// （WatchQueueCap=100）被 280 次推送塞满会溢出丢最旧同会话事件（2026-12-30 全仓
+	// go test 重载实测 dropped=12, want 0；隔离 10/10 绿=负载敏感 flaky）。
+	// 等队列深度回落到 cap-headroom 不改变 flood 语义：debounce 是假时钟窗口，真实
+	// 时间的排水快慢不影响所有事件落在同一（假时钟）窗口内。产品侧有界队列+gap 合成
+	// 是设计背压，本包只加固测试。
+	waitQueueHeadroom := func(headroom int) {
+		deadline := time.Now().Add(5 * time.Second)
+		for time.Now().Before(deadline) {
+			r.mu.Lock()
+			watches := make([]*Watch, 0, len(r.watches))
+			for _, w := range r.watches {
+				watches = append(watches, w)
+			}
+			r.mu.Unlock()
+			maxDepth := 0
+			for _, w := range watches {
+				w.mu.Lock()
+				if w.state == WatchStateActive && len(w.queue) > maxDepth {
+					maxDepth = len(w.queue)
+				}
+				w.mu.Unlock()
+			}
+			if maxDepth <= WatchQueueCap-headroom {
+				return
+			}
+			time.Sleep(2 * time.Millisecond)
+		}
+		t.Fatal("worker did not drain the flood queue below capacity within 5s")
+	}
 	push := func(blockId, sessionId, state, prevState string) {
 		pushStatus(r, blockId, sessionId, "pi", state, prevState)
-		runtime.Gosched()
+		waitQueueHeadroom(10)
 	}
 	for i := 0; i < 40; i++ {
 		blockId := fmt.Sprintf("block-%02d", i)

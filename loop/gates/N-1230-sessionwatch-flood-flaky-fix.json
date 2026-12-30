@@ -1,0 +1,6 @@
+{
+  "g2": {
+    "redProof": "loop/red/N-1230-sessionwatch-flood-flaky-fix.txt：全仓 go test 重载实测 dropped = 12, want 0（隔离 10/10 绿，flaky 实锤）",
+    "at": "2026-12-30T05:36:28Z"
+  }
+}

@@ -976,3 +976,12 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **验证数字**：eslint 269→**160 problems（0 errors 保持、fixable 109→0）**；diff 逐类核对**非 prefer-const 变更行=0**（另 4 处失效 no-console disable 注释移除 + 空格行手工清理）；tsc **62=62**；全量 vitest **488 文件 / 5191 passed | 2 skipped / 0 failed**（71.4s，与 12-28 基线 488/5191 一致）。
 - **commit**：见 git log。
 - **下轮线索**：剩余 160 warnings 为 no-unused-vars 等需人工收敛类，不自动修；真机 G7 ⏭（零行为变更）。
+
+## 第 80 轮 · 2026-12-30（午后）
+
+- **选中项**：性能守卫全仓采数时实测 flaky——`TestFloodCoalescesWithoutDrops` 重载下 `dropped=12, want 0`（push 的 Gosched 不保证 worker 被调度，队列 cap 100 被 280 推送塞满；隔离 10/10 绿）。
+- **类型**：测试加固（loop `N-1230-sessionwatch-flood-flaky-fix`，prove 3/3 绿）；产品零改动。
+- **改动文件**：pkg/sessionwatch/sessionwatch_test.go（push 换 waitQueueHeadroom：等队列深度回落 cap-10 再推；worker 5s 未排水明确 t.Fatal）。
+- **验证数字**：-count=10 ok / GOMAXPROCS=1 -count=5 ok / 整包 ok；全仓 go test ./... **88 包 0 FAIL**；vet 0。
+- **commit**：见 git log。
+- **下轮线索**：性能守卫基线台账（据点 work/perf-ledger.md）本机首版待落（本轮已采：vitest 488/5191 71.4s、tsc 24.5s、electron-vite build 1m14s、go 全仓 51.9s、3 benchmark ns/op）。
