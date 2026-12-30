@@ -2,7 +2,7 @@
 
 # 工作项索引
 
-> 生成于 2026-12-30T21:24:22Z · 真相源 `loop/items/*.md`（人写）+ `loop/gates.json`（机器写）
+> 生成于 2026-12-30T21:35:55Z · 真相源 `loop/items/*.md`（人写）+ `loop/gates.json`（机器写）
 
 ## P0（23）
 
@@ -162,7 +162,7 @@
 - [ ] `N-1119-scheduled-task-agent` — 定时任务 agent 化：CLI/MCP 创建 + headless/建块双模式 + 启动补跑 · feature · self · 合规（G5）待办
 - [x] `F-1113-persona-create-ui-r2` — A2 创建向导：两步向导 + 三入口 + 同源文件树预览 · feature · self · 门已清
 
-## P2（99）
+## P2（100）
 
 - [x] `N-1105-queue-failopen` — queue.json 解析失败不再静默清空（回退 last-good 快照） · bug · internal · 门已清
 - [x] `N-1106-agent-tag-catalog` — Agent 卡片标签候选：全局清单 + 计数 · feature · self · 门已清
@@ -236,6 +236,7 @@
 - [ ] `N-1228-session-detail-prototype` — AISessions Session Detail 界面优化原型 v1（design/prototypes/aisessions/session-detail-density-v1/）：三轴（信息密度与分组 / Composer 限宽衔接 / 长会话滚动）+ 逐字段镜像真实 DOM + 暗亮双主题，audit-sync 通过，待 nita 拍板（限宽 768 vs 880 等） · docs · self · 门已清
 - [ ] `N-1228-termsend-tail-read` — agentsend 提交确认轮询的 IO 放大收口：termTailShowsStartup 每次 ReadFile 整读 2MB 环形缓冲再内存截尾 4KB——改 Stat+ReadAt 只读尾部（INBOX #15① 附带项；28 活动块场景每轮重试全文件读，锁竞争与 DB 部件读取放大） · chore · self · 门已清
 - [ ] `N-1230-agentsend-confirm-report` — --send-file 提交确认 21-25s 查因定稿：两处机器可证根因已收口（IO 放大 feec69d43 + 忙等自旋 849ec4e8a），残差=等 agent 开工的语义时延 + 启动门 marker 盲区（真机复测与两个可选优化待 nita） · question · self · 门已清
+- [ ] `N-1231-readme-highlights-refresh` — README 四语言 Highlights 补 12-19 之后的新能力（多 Agent 插件/Hook 中心、CommonText 审批牌桌、hub:views、晨报 Hero、数据位置迁移、VACUUM 等）——N62 风格六主题归位 · docs · self · 门已清
 - [ ] `N10-1216-sessiontagchips-static-span` — SessionTagChips 静态 chip 改 span 渲染（修 CommonText 属性折叠按钮内 button 嵌 button 的无效 DOM 与吞 click） · bug · self · 门已清
 - [ ] `N11b-1216-vitest-setup-api-stub` — vitest 全局 setup 装最小 window.api 桩：消除 DOM 测试 initGlobalAtoms 90+ 行 stderr 噪音 · fix-small · self · 门已清
 - [ ] `N12-1216-overview-scrollbar-aesthetics` — 看板滚动条美化：横/纵统一细轨+圆角+低对比+空闲隐藏（board 的 scrollbar-width:thin 在 Chromium≥121 禁用 4px 自绘滚条，回退原生粗长条） · bug · self · 门已清

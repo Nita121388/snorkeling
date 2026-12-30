@@ -1055,3 +1055,12 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **验证数字**：prove 3/3 绿（TestSwitchTransport* 3 用例 ok / 整包 -count=3 ok / vet 0）。
 - **commit**：9fedcb66c。
 - **下轮线索**：syncmanager 包覆盖仍 46.1%（reload/SyncNow/ProbeConfiguredServer 等 0%），同模式可续；dispose 族与覆盖加固双渠道今晚各收口一轮，编排模式（scout→worker 红证→主链路 gate/pick→worker 修复→prove）两轮实战跑通。
+
+## 第 91 轮 · 2026-12-31（凌晨二）
+
+- **选中项**：三日计划 R97 提前（docs 包 `N-1231-readme-highlights-refresh`）——N62（12-19）之后积压的三批新能力（P1-P6 多 Agent/A1-A6 控制面/datadir 迁移）未入 README Highlights。
+- **类型**：docs（g5 合规门）。**编排**：worker 起草（事实源 HANDOFF + relay-log，出处逐个验证）→ 主链路判据复核 + g5 + pick + prove。
+- **改动文件**：README.md / README.zh-CN.md / README.zh-TW.md / README.ko.md（各 +9 条 bullet，+36 行，六主题归位不新增节）。
+- **验证数字**：prove 3/3 绿（四文件 ## 数 10/10/10/10 对齐 / pkg/agentplugin+pkg/agenthook+pkg/datamigrate 锚点四文件全命中 / 4 files changed）；FTS5 如实标注可选构建 `-tags sqlite_fts5` 默认降级。
+- **commit**：见 git log。
+- **下轮线索**：晨报 Hero 白天实测（需实例）与 UI 债务普查留 01-01 白天窗；G7 验收决策输入整理（R98）待做。

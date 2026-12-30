@@ -32,12 +32,19 @@
 - External-agent control surface: `wsh` CLI and MCP tools to launch/send/resume agents, gated by an observe/data scope model (default-deny with explicit whitelist grants).
 - Hero Bot (dual-mode): always-on headless conversation drawer backed by `pkg/agentrun` with 3-stage continuity (warm reuse -> cold session resume -> CHARTER+digest restore) and one-click upgrade to an interactive TUI block via `AgentResumeCommand` (`pkg/hero/thread.go`, `frontend/app/view/hero/hero-bot-chat.tsx`).
 - Federated data-driven Hub: multi-view hub inside CommonText (Round-Table Approval Deck, Approval List, Cross-Project Inbox, Note, Hero Studio, Sources) that queries external project `INBOX.md` files without taking ownership, performs hash-locked in-place writebacks, enforces `schema_mount` approval gates, and triggers Hero wakeups with anti-ping-pong cooldowns (`pkg/hub`, `frontend/app/commontext/hub/`).
+- External plugin system for agents: Manifest v1 with install-scoped trust states, ACP sidecar lifecycle, and the zero-config `echo-acp` example loop (`pkg/agentplugin/manifest.go`, `pkg/agentplugin/trust.go`, `pkg/agentplugin/acp_sidecar.go`).
+- Hook engine with declarative workflow rules and a settings "Plugins & Hooks" center (`pkg/agenthook/workflow_runner.go`, `frontend/app/view/waveconfig/agentpluginshooks/plugins-tab.tsx`).
+- Human-in-the-loop content: agent-created CommonText cards carry a Pending review badge and only sync after approval, and agent AskUser permission requests land on the round-table deck with bidirectional approve/reject writeback (`pkg/commontextstore`, `pkg/hub/adapter_askuser.go`).
+- Declarative `hub:views` data views: review-before-mount, approved only from the desktop UI — agents cannot self-confirm (`pkg/hub/views.go`).
+- Built-in morning brief hero: a 06:50 daily cross-repo pulse template, installed via `wsh hero morning-brief install` (`pkg/hero/morningbrief.go`).
 
 **AI Sessions**
 
 - Dedicated `Sessions` entry in the right sidebar for browsing local Codex, Claude Code, OpenCode, and Pi conversation history, plus config-declared SQLite providers.
 - Search, source filters, newest/oldest sorting, outline navigation, notes, marks, delete confirmation, and resume actions.
 - Search also matches timestamps (ISO 8601 or epoch prefix); the session overview timeline colors working segments by phase (thinking / shell command / approval).
+- Session search can use an FTS5 trigram prefilter when built with `-tags sqlite_fts5`; default builds fall back to the existing scan path with no behavior change (`pkg/aisessions/fts5_index.go`).
+- Settings "Data Location" maintenance: usage display plus one-click VACUUM for the session index (-44% measured on a test index) (`pkg/wshrpc/wshserver/session_commands.go`).
 - Current scope is local session files only; remote host session browsing is a planned extension.
 
 **Files and version control**
@@ -57,6 +64,7 @@
 - Virtualized directory listing, narrowed terminal hot-update paths, and hidden-timer sleep.
 - AI Sessions SQLite index rework: duplicate index dropped, user index made partial (~95% smaller), and full-text search streamed to stop at the first hit.
 - Backend CPU subsetting: sysinfo collection stops with zero subscribers, and RPC reflection results are cached.
+- Data directory migration wizard: preflight checks, snapshot copy with VACUUM INTO, row-count parity verification, and full rollback on failure (`pkg/datamigrate`).
 
 **wsh CLI and integration**
 
@@ -65,6 +73,7 @@
 - `wsh block refresh` reloads web blocks in place (same blockId, same URL).
 - External-agent ergonomics: `wsh agent list --json`, and `wsh session wait` with a 30-minute cap and documented exit codes.
 - `wsh hub sources|list|act|propose-mount` with dry-run by default, plus automatic ephemeral `observe+data` `SNORKELING_AGENT_TOKEN_FILE` injection for headless Hero Bot and ScheduledTask runs (`cmd/wsh/cmd/wshcmd-hub.go`, `pkg/wshrpc/wshserver/headless_auth.go`).
+- New headless entry points: `wsh agent run` (background runs: start/list/get/logs/send/abort/close), `wsh agentstatus`, `wsh hero`, `wsh data create`, and `wsh session annotate` (`cmd/wsh/cmd/wshcmd-agent-run.go`, `cmd/wsh/cmd/wshcmd-agentstatus.go`, `cmd/wsh/cmd/wshcmd-hero.go`, `cmd/wsh/cmd/wshcmd-data.go`, `cmd/wsh/cmd/wshcmd-session.go`).
 
 Wave is an open-source, AI-integrated terminal for macOS, Linux, and Windows. It works with any AI model. Bring your own API keys for OpenAI, Claude, or Gemini, or run local models via Ollama and LM Studio. No accounts required.
 

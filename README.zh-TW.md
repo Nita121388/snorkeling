@@ -34,12 +34,19 @@
 - 外部 Agent 控制面：`wsh` CLI 與 MCP 工具可 launch/send/resume，observe/data scope 模型預設拒絕、顯式白名單授權。
 - Hero Bot（雙模式）：常駐無頭對話抽屜，由 `pkg/agentrun` 驅動，支援三階段連續性（熱複用 -> 冷會話恢復 -> CHARTER+摘要重建），並可一鍵透過 `AgentResumeCommand` 升級為互動式 TUI 區塊（`pkg/hero/thread.go`、`frontend/app/view/hero/hero-bot-chat.tsx`）。
 - 聯邦式資料驅動 Hub：CommonText 內建多視圖 Hub（圓桌審批台、審批清單、跨專案收件匣、筆記、Hero Studio、資料來源），僅查詢外部專案的 `INBOX.md` 而不接管其所有權，執行雜湊鎖定的原地回寫，強制 `schema_mount` 審批閘門，並以防乒乓冷卻觸發 Hero 喚醒（`pkg/hub`、`frontend/app/commontext/hub/`）。
+- 外部插件體系：agent 插件帶 Manifest v1、安裝級信任閘門與 ACP sidecar 生命週期，並內建零配置範例迴路 `echo-acp`（`pkg/agentplugin/manifest.go`、`pkg/agentplugin/trust.go`、`pkg/agentplugin/acp_sidecar.go`）。
+- Hook 引擎：宣告式工作流規則 + 設定頁「外掛與 Hook 中心」（`pkg/agenthook/workflow_runner.go`、`frontend/app/view/waveconfig/agentpluginshooks/plugins-tab.tsx`）。
+- 人在環內容審批：agent 建立的 CommonText 卡片帶 Pending review 徽章、核准後才同步；agent AskUser 權限請求落圓桌審批台，核准/拒絕雙向回寫（`pkg/commontextstore`、`pkg/hub/adapter_askuser.go`）。
+- 宣告式 `hub:views` 資料視圖：先審後掛，僅桌面 UI 可核准——agent 不能自審自掛（`pkg/hub/views.go`）。
+- 內建晨報 Hero：06:50 每日跨倉脈衝模板，`wsh hero morning-brief install` 一鍵安裝（`pkg/hero/morningbrief.go`）。
 
 **AI Sessions**
 
 - 右側導航獨立 `Sessions` 入口，瀏覽本機 Codex、Claude Code、OpenCode、Pi 會話歷史，並支援配置宣告的 SQLite provider。
 - 支援搜尋、來源篩選、新舊排序、對話大綱、備註、標記、刪除二次確認與恢復會話。
 - 搜尋同時匹配時間戳（ISO 8601 / epoch 前綴）；會話概覽時間線按階段（思考 / 命令 / 待批准）為 working 段著色。
+- 會話搜尋可選啟用 FTS5 trigram 前置篩選（建置加 `-tags sqlite_fts5`；預設建置自動回落既有掃描路徑，行為不變）（`pkg/aisessions/fts5_index.go`）。
+- 設定頁「資料位置」維護：佔用顯示 + 會話索引一鍵 VACUUM（實測 -44%）（`pkg/wshrpc/wshserver/session_commands.go`）。
 - 當前範圍是本機會話檔案，遠端主機會話瀏覽是後續擴充方向。
 
 **檔案與版本控制**
@@ -59,6 +66,7 @@
 - 目錄列表虛擬化、終端機熱更新路徑縮窄、隱藏計時器休眠。
 - AI Sessions SQLite 索引整改：刪重複索引、user 索引改部分索引（約 -95%），全文搜尋串流判定命中即停。
 - 後端降 CPU：sysinfo 零訂閱者停止採集、RPC 反射結果快取。
+- 資料位置遷移精靈：預檢 + VACUUM INTO 快照複製 + 行數對拍 + 失敗全量回滾（`pkg/datamigrate`）。
 
 **wsh CLI 與整合**
 
@@ -67,6 +75,7 @@
 - `wsh block refresh` 原地重載 web 塊（blockId 與 URL 均不變）。
 - 外部 Agent 易用性：`wsh agent list --json`、`wsh session wait` 上限 30 分鐘且退出碼有文件說明。
 - `wsh hub sources|list|act|propose-mount` 預設 dry-run；並為無頭 Hero Bot 與 ScheduledTask 執行自動注入暫存 `observe+data` 的 `SNORKELING_AGENT_TOKEN_FILE`（`cmd/wsh/cmd/wshcmd-hub.go`、`pkg/wshrpc/wshserver/headless_auth.go`）。
+- 新無頭入口：`wsh agent run`（背景執行：start/list/get/logs/send/abort/close）、`wsh agentstatus`、`wsh hero`、`wsh data create`、`wsh session annotate`（`cmd/wsh/cmd/wshcmd-agent-run.go`、`cmd/wsh/cmd/wshcmd-agentstatus.go`、`cmd/wsh/cmd/wshcmd-hero.go`、`cmd/wsh/cmd/wshcmd-data.go`、`cmd/wsh/cmd/wshcmd-session.go`）。
 
 Wave 是一款開源、整合 AI 的終端機應用程式，支援 macOS、Linux 與 Windows。它可以搭配任何 AI 模型使用——自行提供 OpenAI、Claude 或 Gemini 的 API 金鑰，或透過 Ollama 與 LM Studio 執行本地模型，完全不需要註冊帳號。
 

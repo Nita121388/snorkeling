@@ -34,12 +34,19 @@
 - 외부 Agent 제어면: `wsh` CLI와 MCP 도구로 launch/send/resume이 가능하며, observe/data 스코프 모델이 기본 거부·명시적 화이트리스트 권한으로 제어합니다.
 - Hero Bot(듀얼 모드): `pkg/agentrun` 기반의 상시 무헤드 대화 드로어로, 3단계 연속성(웜 재사용 -> 콜드 세션 재개 -> CHARTER+다이제스트 복원)을 지원하며 `AgentResumeCommand`로 원클릭 대화형 TUI 블록으로 업그레이드할 수 있습니다 (`pkg/hero/thread.go`, `frontend/app/view/hero/hero-bot-chat.tsx`).
 - 연합 데이터 기반 Hub: CommonText 내부 다중 뷰 Hub(라운드테이블 승인 데스크, 승인 목록, 프로젝트 간 인박스, 노트, Hero Studio, 소스)로, 외부 프로젝트의 `INBOX.md`를 소유하지 않은 채 조회하고 해시 잠금 방식의 제자리 쓰기 되돌림, `schema_mount` 승인 게이트 강제, 핑퐁 방지 쿨다운을 적용한 Hero 웨이크업을 수행합니다 (`pkg/hub`, `frontend/app/commontext/hub/`).
+- 외부 플러그인 체계: Manifest v1, 설치 단위 신뢰 게이트, ACP sidecar 라이프사이클을 갖춘 agent 플러그인과 무설정 예제 루프 `echo-acp` 포함 (`pkg/agentplugin/manifest.go`, `pkg/agentplugin/trust.go`, `pkg/agentplugin/acp_sidecar.go`).
+- Hook 엔진: 선언적 워크플로 규칙 + 설정 페이지의 '플러그인 & Hook 센터' (`pkg/agenthook/workflow_runner.go`, `frontend/app/view/waveconfig/agentpluginshooks/plugins-tab.tsx`).
+- 휴먼 인 더 루프 승인: agent가 만든 CommonText 카드에 Pending review 배지가 붙고 승인 후에만 동기화되며, agent AskUser 권한 요청은 라운드테이블 승인 데스크에 올라가 승인/거절이 양방향으로 기록됩니다 (`pkg/commontextstore`, `pkg/hub/adapter_askuser.go`).
+- 선언적 `hub:views` 데이터 뷰: 마운트 전 검토, 데스크톱 UI에서만 승인 가능 — agent 자체 확인 불가 (`pkg/hub/views.go`).
+- 내장 모닝 브리프 Hero: 06:50 일일 크로스 저장소 펄스 템플릿, `wsh hero morning-brief install`로 설치 (`pkg/hero/morningbrief.go`).
 
 **AI Sessions**
 
 - 오른쪽 사이드바의 독립 `Sessions` 진입점에서 로컬 Codex, Claude Code, OpenCode, Pi 대화 기록을 탐색하며, 설정으로 선언된 SQLite provider도 지원합니다.
 - 검색, 소스 필터, 최신/오래된순 정렬, 대화 아웃라인, 노트, 표시, 삭제 확인, 세션 재개 지원.
 - 검색은 타임스탬프(ISO 8601 / epoch 접두사)도 매칭하며, 세션 오버뷰 타임라인은 working 구간을 단계(사고 / 셸 명령 / 승인 대기)별로 색상화합니다.
+- 세션 검색은 `-tags sqlite_fts5`로 빌드 시 FTS5 trigram 사전 필터를 선택적으로 사용할 수 있으며, 기본 빌드는 기존 스캔 경로로 자동 폴백되어 동작이 변하지 않습니다 (`pkg/aisessions/fts5_index.go`).
+- 설정 '데이터 위치' 유지 관리: 사용량 표시 + 세션 인덱스 원클릭 VACUUM (테스트 인덱스에서 -44% 실측) (`pkg/wshrpc/wshserver/session_commands.go`).
 - 현재 범위는 로컬 세션 파일뿐이며, 원격 호스트 세션 탐색은 향후 확장 방향입니다.
 
 **파일 및 버전 관리**
@@ -59,6 +66,7 @@
 - 디렉터리 목록 가상화, 터미널 핫 업데이트 경로 축소, 숨김 타이머 슬립.
 - AI Sessions SQLite 인덱스 재정비: 중복 인덱스 삭제, user 인덱스 부분 인덱스화(약 -95%), 전문 검색은 첫 히트에서 스캔 중단.
 - 백엔드 CPU 절감: 구독자가 없으면 sysinfo 수집 중단, RPC 리플렉션 결과 캐싱.
+- 데이터 디렉터리 마이그레이션 마법사: 사전 점검 + VACUUM INTO 스냅샷 복사 + 행 수 패리티 검증 + 실패 시 전체 롤백 (`pkg/datamigrate`).
 
 **wsh CLI 및 통합**
 
@@ -67,6 +75,7 @@
 - `wsh block refresh`는 web 블록을 그 자리에서 다시 로드합니다(blockId와 URL 모두 불변).
 - 외부 Agent 편의 기능: `wsh agent list --json`, 최대 30분의 `wsh session wait`와 문서화된 종료 코드.
 - `wsh hub sources|list|act|propose-mount`는 기본 dry-run이고, 무헤드 Hero Bot 및 ScheduledTask 실행에 임시 `observe+data` `SNORKELING_AGENT_TOKEN_FILE`을 자동 주입합니다 (`cmd/wsh/cmd/wshcmd-hub.go`, `pkg/wshrpc/wshserver/headless_auth.go`).
+- 새로운 무헤드 진입점: `wsh agent run`(백그라운드 실행: start/list/get/logs/send/abort/close), `wsh agentstatus`, `wsh hero`, `wsh data create`, `wsh session annotate` (`cmd/wsh/cmd/wshcmd-agent-run.go`, `cmd/wsh/cmd/wshcmd-agentstatus.go`, `cmd/wsh/cmd/wshcmd-hero.go`, `cmd/wsh/cmd/wshcmd-data.go`, `cmd/wsh/cmd/wshcmd-session.go`).
 
 Wave는 macOS, Linux, Windows에서 동작하는 오픈소스 AI 통합 터미널입니다. 어떤 AI 모델과도 함께 사용할 수 있습니다. OpenAI, Claude, Gemini는 API 키를 직접 연결해 사용할 수 있고, Ollama 및 LM Studio를 통해 로컬 모델도 실행할 수 있습니다. 계정 생성은 필요하지 않습니다.
 
