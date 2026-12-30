@@ -1025,5 +1025,5 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **选中项**：第 86 轮全量乱序复扫发现的第 6 个顺序依赖（bug 包 `N-1230-selection-copy-shuffle-fix`）——`selection-copy-overlay.test.ts` dup 用例 `findDuplicateCommonText.mockReturnValue(dupItem)` 残留（`vi.clearAllMocks()` 只清调用不清实现），乱序时 feedback 用例走 Already exists 分支。
 - **类型**：测试隔离修复（产品零改动）。**改动文件**：`frontend/app/element/selection-copy-overlay.test.ts`（beforeEach +3 行钉回两个 mock 工厂默认）。
 - **验证数字**：红证单文件 seed=1 → 1 failed；prove 5/5 绿（seed=1/3/5 乱序 + 正常序 + tsc 62=62）；**全量 `--sequence.shuffle --sequence.seed=3` = 488 文件 5193 passed | 2 skipped | 0 failed**（乱序全绿）。
-- **commit**：见 git log。
+- **commit**：6df8ab639。
 - **下轮线索**：乱序稳定性达成后，可把「全量 --sequence.shuffle --sequence.seed=3 + go test ./pkg/... -count=3」纳入性能守卫定期采样；建议 CI 可选加一个 shuffle job（需 nita 拍板）。
