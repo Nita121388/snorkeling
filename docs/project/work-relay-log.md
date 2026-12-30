@@ -1107,5 +1107,5 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **类型**：非前端 bug 直接修。**编排**：scout 深读 → worker 红证+修复合一 → 主链路复核+gate/pick/prove。
 - **改动文件**：`pkg/hub/runner_exec.go`（净 1 行 WaitDelay+注释）、`pkg/hub/runner_exec_test.go`（新，3 用例）。
 - **验证数字**：红证 3.027s 阻塞 → prove 3/3 绿（修后 0.51s / 整包 ok / vet 0）+ -count=3 稳定；detect-changes 3 symbols low。
-- **commit**：见 git log。
+- **commit**：f0b2b5867。
 - **下轮线索**：hub 深读候选 2（hubact agent 可达面：accept_g7/authorize/approve 自我确认 + actor 缺省伪造 human——安全级，任务书需谨慎设计 requireInApp 收口）；候选 3（parseAcceptG7EditText 截断多词 solution，回归）；候选 4（ResolveAskUser 并发双解 race）。
