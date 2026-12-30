@@ -1053,5 +1053,5 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **类型**：测试加固（产品零改动）。**编排**：worker 写契约 → 主链路亲跑复核（两用例未修实现即绿 → safety property 成立，override-type bug→chore 走 g5 合规门）→ pick → prove。
 - **改动文件**：`pkg/syncmanager/syncmanager_test.go`（+106 行，两契约用例）。
 - **验证数字**：prove 3/3 绿（TestSwitchTransport* 3 用例 ok / 整包 -count=3 ok / vet 0）。
-- **commit**：见 git log。
+- **commit**：9fedcb66c。
 - **下轮线索**：syncmanager 包覆盖仍 46.1%（reload/SyncNow/ProbeConfiguredServer 等 0%），同模式可续；dispose 族与覆盖加固双渠道今晚各收口一轮，编排模式（scout→worker 红证→主链路 gate/pick→worker 修复→prove）两轮实战跑通。
