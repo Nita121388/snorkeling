@@ -1125,5 +1125,5 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **类型**：非前端 bug 直接修。**编排**：worker 红证+修复合一（barrier 确定性红证 + in-flight 修复）→ 主链路复核+gate/pick/prove。
 - **改动文件**：`pkg/hub/adapter_askuser.go`（resolveInFlight 标记 +16/-1）、`pkg/hub/adapter_askuser_test.go`（+109 barrier 并发用例）。
 - **验证数字**：红证 calls=2 → prove 3/3 绿（calls=1 / 整包 / vet 0）+ -count=3 三迭代稳定 + `-race` 干净；detect-changes 2 symbols low。
-- **commit**：见 git log。
+- **commit**：69576138f。
 - **下轮线索**：hub 深读候选 2（hubact 安全收口）压轴——accept_g7/authorize/approve 均 Data 级 agent 可达 + actor 缺省伪造 human；修复面跨 wshserver+agentscope，worker 任务书要求先核查合法消费方。
