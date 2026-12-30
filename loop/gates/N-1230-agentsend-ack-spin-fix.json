@@ -1,0 +1,6 @@
+{
+  "g2": {
+    "redProof": "loop/red/N-1230-agentsend-ack-spin-fix.txt：200ms ack 窗口 3,950,815 次状态查询（want ≤10），未修实现确定性红",
+    "at": "2026-12-30T04:10:54Z"
+  }
+}

@@ -163,6 +163,10 @@ func submitRetryBudget(submitWaitMs, verifyMs int) int {
 // 为什么需要宽窗口：真机实测（2026-11-21）pi 启动期会跑 `npm view` 查扩展更新，启动可达 40s+，
 // 期间 term 输出完全不动。只等 waitms（默认 30s）会打空重试，消息仍睡在输入框。
 // 该窗口与“等静默”分开：静默判定仍需快，提交确认可以慢。
+// agentStatusConfirmsSubmitFn 是 confirmSubmit 内部的状态确认 seam：生产恒为
+// agentStatusConfirmsSubmit，测试用来计数/模拟 ack 轮询（N-1230 红证设施）。
+var agentStatusConfirmsSubmitFn = agentStatusConfirmsSubmit
+
 func confirmSubmit(ctx context.Context, blockId string, params sendParams, isAgentBlock bool) (int, bool) {
 	submitWaitMs := params.SubmitWaitMs
 	if submitWaitMs <= 0 {
@@ -182,7 +186,7 @@ func confirmSubmit(ctx context.Context, blockId string, params sendParams, isAge
 		if ctx.Err() != nil {
 			return retries, false
 		}
-		if isAgentBlock && agentStatusConfirmsSubmit(blockId, baselineSeq) {
+		if isAgentBlock && agentStatusConfirmsSubmitFn(blockId, baselineSeq) {
 			return retries, true
 		}
 		if termTailShowsStartup(blockId) {
@@ -205,8 +209,16 @@ func confirmSubmit(ctx context.Context, blockId string, params sendParams, isAge
 		ackDeadline := time.Now().Add(time.Duration(ackWindowMs) * time.Millisecond)
 		for time.Now().Before(ackDeadline) {
 			if isAgentBlock {
-				if agentStatusConfirmsSubmit(blockId, baselineSeq) {
+				if agentStatusConfirmsSubmitFn(blockId, baselineSeq) {
 					return retries, true
+				}
+				// 轮询而非自旋（N-1230）：agent 状态是内存 map 读，无 sleep 会把
+				// 整个 ack 窗口烧成一个满核；非 agent 分支的 termOutputMoved
+				// 内部自带 100ms 轮询，两边节奏对齐。
+				select {
+				case <-ctx.Done():
+					return retries, false
+				case <-time.After(sendPollInterval):
 				}
 			} else if termOutputMoved(ctx, blockId, submitStartupPollMs) {
 				// 非 agent 块（shell）：输出增长就是执行证据

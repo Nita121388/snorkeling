@@ -949,3 +949,21 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **commit**：`e672abe4c` 已推 `origin/main`。
 - **里程碑**：**计划书六包 P1–P6 全部落地**（本轮次链累计第 69–76 轮共 8 轮：P2/P3/P4/P5/P5前端/P6a/P6b/P6c）。
 - **下轮线索**：① FTS5 build tag 决策；② 发版 0.0.160 拍板；③ G7 真机验收清单（见值勤汇报）；④ P6 两 INBOX 项属 task-dispatcher。
+
+## 第 77 轮 · 2026-12-30（上午）
+
+- **选中项**：挂账巡检（nita 2026-12-28 批准常设项，上次 12-28 已到期）——台账全量三方对照（事件流 × git log × verify-ledger）。
+- **改动文件**：loop ledger 补账事件 ×4、loop/items/N44b（L-0012 判据实测修正）、docs/project/verify-ledger.md（+2 行）、据点 work/backlog-audit.md + accept-batch-20261230.sh。
+- **验证数字**：N37 prove 复跑 5/5 绿、N44b 4/4 绿；running 2→0、toAccept 124→126、发版阻断实测 2 件（非晨报口径 8）、drift 1（N-1210 判据实测修正未重签）。
+- **commit**：f3ee2d97c 已推。
+- **下轮线索**：INBOX #15① 残留根因（已转第 78 轮）、真机 G7 清单给发版决策。
+
+## 第 78 轮 · 2026-12-30（午）
+
+- **选中项**：INBOX #15① 残留调查 → 发现并修复高把握 bug：confirmSubmit ack 等待循环 agent 分支**零 sleep 忙等自旋**（每个 700ms ack 窗口烧满一核；INBOX 实测 28-42 次重试 ≈ 20-30s 全核自旋，28 活动块负载下加剧调度竞争）。
+- **类型**：非前端 Go bug + 机器判据 → 直接修（loop `N-1230-agentsend-ack-spin-fix`，prove 3/3 绿）。
+- **改动文件**：pkg/wshrpc/wshserver/agentsend.go（seam `agentStatusConfirmsSubmitFn` + agent 分支补 `select+time.After(sendPollInterval)`）、agentsend_ack_test.go（新契约）。
+- **验证数字**：红证 200ms 窗口 **3,950,815–4,136,725 次状态查询** → 修后 **3 次**（elapsed 203ms、retries 1）；wshserver 整包含 gate/budget/roundtrip 回归 ok；vet 0。impact：GitNexus Target not found（Go 符号，第 41-43 轮同况）→ 文本搜索收口 confirmSubmit 唯一调用方 deliverAgentSend，LOW。
+- **边界**：本包只收口自旋根因；「等 hook 报 working」的语义时延（21-25s 主观感受的一部分）属 2026-11-21 定稿设计口径，真机复核留 nita。
+- **commit**：见 git log。
+- **下轮线索**：查因报告补充（启动门 marker 与 pi banner 匹配度待真机采样）；批量验收脚本待 nita 抽查执行。
