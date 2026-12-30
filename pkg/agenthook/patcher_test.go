@@ -143,3 +143,36 @@ func hooksContain(hooks map[string]any, command string) bool {
 	}
 	return false
 }
+
+// N-1231-agenthook-toml-header-comment：TOML 表头尾注释/内部空格与值尾注释的识别缺口。
+// 改前实现（tomlTableHeader 要求 "]" 后只剩空白 + header 原样比对 + 值整串比对）
+// 会把合法 TOML 误判为 hooks disabled，进而 BuildCodexConfigWithHooks 追加第二个
+// [features] 表（表重定义 = 非法 TOML）写坏用户 config.toml。
+func TestTOMLHeaderTrailingCommentEnabled(t *testing.T) {
+	// TOML 合法：表头行尾允许注释。
+	if !CodexConfigContentHooksEnabled("[features] # my settings\nhooks = true\n") {
+		t.Errorf("[features] with trailing comment must be recognized as hooks-enabled (合法 TOML 被误判 disabled)")
+	}
+	// TOML 合法：表头内部允许空格。
+	if !CodexConfigContentHooksEnabled("[ features ]\nhooks = true\n") {
+		t.Errorf("[ features ] (inner spaces) must be recognized as hooks-enabled (合法 TOML 被误判 disabled)")
+	}
+}
+
+func TestTOMLHeaderTrailingCommentValueComment(t *testing.T) {
+	// TOML 合法：值后允许行尾注释。
+	if !CodexConfigContentHooksEnabled("[features]\nhooks = true # enabled by admin\n") {
+		t.Fatalf("hooks value with trailing comment must still be recognized as true")
+	}
+}
+
+func TestTOMLHeaderTrailingCommentNoDuplicateTable(t *testing.T) {
+	in := "[features] # my settings\nhooks = true\n"
+	out := BuildCodexConfigWithHooks(in)
+	if n := strings.Count(out, "[features]"); n != 1 {
+		t.Fatalf("BuildCodexConfigWithHooks must not append a second [features] table (表重定义=非法 TOML), count=%d:\n%s", n, out)
+	}
+	if !CodexConfigContentHooksEnabled(out) {
+		t.Fatalf("output must still be recognized as hooks-enabled:\n%s", out)
+	}
+}

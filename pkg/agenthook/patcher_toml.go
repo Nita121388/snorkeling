@@ -52,6 +52,11 @@ func codexConfigContentHooksEnabled(content string) bool {
 		}
 		value := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(line), "hooks"))
 		value = strings.TrimSpace(strings.TrimPrefix(value, "="))
+		// N-1231-agenthook-toml-header-comment: TOML 允许值后行尾注释
+		// （hooks = true # note）——剥注释后再比对，否则误判 disabled。
+		if idx := strings.Index(value, "#"); idx >= 0 {
+			value = strings.TrimSpace(value[:idx])
+		}
 		return strings.EqualFold(value, "true")
 	}
 	return false
@@ -120,20 +125,35 @@ func tomlTableHeader(line string) (string, bool) {
 	if strings.HasPrefix(trimmed, "#") || !strings.HasPrefix(trimmed, "[") {
 		return "", false
 	}
+	// N-1231-agenthook-toml-header-comment: TOML 合法表头允许尾注释
+	// （[features] # note）与括号内空格（[ features ]）——归一为紧凑形式
+	// （[features]）返回，并把 "]" 后的注释剥掉再判空，否则误判 disabled →
+	// BuildCodexConfigWithHooks 走追加分支产出表重定义（非法 TOML）。
+	// 裸键不允许 '#'，取首个 '#' 前的部分不会误伤表名。
+	restIsEmpty := func(s string) bool {
+		if idx := strings.Index(s, "#"); idx >= 0 {
+			s = s[:idx]
+		}
+		return strings.TrimSpace(s) == ""
+	}
 	if strings.HasPrefix(trimmed, "[[") {
 		end := strings.Index(trimmed, "]]")
 		if end < 0 {
 			return "", false
 		}
-		header := trimmed[:end+2]
-		return header, strings.TrimSpace(trimmed[end+2:]) == ""
+		if !restIsEmpty(trimmed[end+2:]) {
+			return "", false
+		}
+		return "[[" + strings.TrimSpace(trimmed[2:end]) + "]]", true
 	}
 	end := strings.Index(trimmed, "]")
 	if end < 0 {
 		return "", false
 	}
-	header := trimmed[:end+1]
-	return header, strings.TrimSpace(trimmed[end+1:]) == ""
+	if !restIsEmpty(trimmed[end+1:]) {
+		return "", false
+	}
+	return "[" + strings.TrimSpace(trimmed[1:end]) + "]", true
 }
 
 func isTOMLKey(line string, key string) bool {

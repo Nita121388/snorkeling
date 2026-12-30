@@ -1073,3 +1073,12 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **关键发现**：① wconfig watcher 进程级单例、测试进程从未 Start() → GetFullConfig 缓存零值（解释第 90 轮绕开 engine 态的根因）；② worker 首版引入跨迭代污染（第 85/86 轮同型）已用 syncTestEnv cleanup 堵住——整包 -count=3 全绿（首次在「有人写过 settings」状态下多迭代验证）。
 - **commit**：b09c99754。
 - **下轮线索**：syncmanager 覆盖续期暂告段落（SwitchTransport+SyncNow+reload 已锁）；剩余 0% 面（ProbeConfiguredServer/PendingItems/MarkSynced 等）价值递减，待需要时再续。
+
+## 第 93 轮 · 2026-12-31（晨）
+
+- **选中项**：agenthook 深读 scout 候选 1（bug 包 `N-1231-agenthook-toml-header-comment`）——`tomlTableHeader` 不认 TOML 合法的表头尾注释/内部空格：误报 hooks disabled + `BuildCodexConfigWithHooks` 追加第二个 `[features]` 表（表重定义=非法 TOML）——InstallWithBackup 会**写坏用户 ~/.codex/config.toml**。
+- **类型**：非前端 bug 直接修。**编排**：scout 深读（13 文件+排除清单）→ worker 红证（3 用例含变体全红）→ 主链路复核+gate/pick → worker 修复（+31/-6）→ 主链路 prove。
+- **改动文件**：`pkg/agenthook/patcher_toml.go`（tomlTableHeader 剥尾注释+括号内归一；值解析剥尾注释）、`pkg/agenthook/patcher_test.go`（+3 用例）。
+- **验证数字**：红证 3 failed → prove 3/3 绿（3 用例 ok / 整包 ok / vet 0）；detect-changes 4 symbols low。
+- **commit**：见 git log。
+- **下轮线索**：scout 候选 2-4 排队——②RunProbe 超时非硬超时（实测 200ms 超时 5.02s 返回，修法 cmd.WaitDelay 一行）③LatestBackup 后缀匹配歧义 ④dedup 先记后投递（失败投递永久吞掉重放，需先确认是否 at-most-once 有意为之）；深读归档 work/scout-agenthook-20261231.md（duty-relay 据点）。

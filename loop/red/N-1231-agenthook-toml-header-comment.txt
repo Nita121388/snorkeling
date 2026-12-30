@@ -1,0 +1,12 @@
+N-1231-agenthook-toml-header-comment 红证（改前，2026-12-31 第 93 轮，HEAD 79cdee934）
+契约：pkg/agenthook/patcher_test.go 新增 3 用例（TestTOMLHeaderTrailingComment*；worker 写红证、主链路亲跑复核）
+命令：cd /Users/nita/Primary/projects/snorkeling && go test ./pkg/agenthook/ -run TestTOMLHeaderTrailingComment -count=1 -v
+
+改前结果：3 failed（全部确定性红）：
+1) TestTOMLHeaderTrailingCommentEnabled："[features] with trailing comment must be recognized as hooks-enabled（合法 TOML 被误判 disabled）"+ "[ features ] (inner spaces)" 变体同红
+2) TestTOMLHeaderTrailingCommentValueComment："hooks value with trailing comment must still be recognized as true"
+3) TestTOMLHeaderTrailingCommentNoDuplicateTable："BuildCodexConfigWithHooks must not append a second [features] table（表重定义=非法 TOML），count=2"——实际输出 "[features] # my settings\nhooks = true\n\n[features]\nhooks = true"（追加第二个表实锤）
+
+根因：tomlTableHeader（patcher_toml.go:118-137）要求 "]" 后只剩空白——TOML 合法的 "[features] # comment" 与 "[ features ]" 都不认：
+① codexConfigContentHooksEnabled（43-56）值 EqualFold 也不剥尾注释 → 误报 disabled → CheckCodex 判 NeedsInstall
+② BuildCodexConfigWithHooks（62-111）featuresHeaderIndex=-1 → 追加分支（100-107）产出表重定义非法 TOML → InstallWithBackup 写坏用户 ~/.codex/config.toml
