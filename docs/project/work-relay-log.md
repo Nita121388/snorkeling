@@ -721,7 +721,7 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **验证数字**：红证改前 3 契约红+3 计划红；prove 2/2（隔离环境 aisessions count=1 ok / vet 0 行）；手跑 count=3 ok 122.3s、消费面 58 例 ok 82.0s；副本演练 3.47GiB→迁移 44.69s、freelist +564.9MB、130 万行零触碰；detect-changes 聚合 medium（混入并发 agent 改动）。
 - **重大发现**：pkg/aisessions 无 TestMain，测试默认路径打开真实 3.7GB 库（本轮 prove 首跑在真库执行了迁移；运行中旧版 app 重建索引+重置 v4——plan §5 旧版共存预言实测成立；混合态自愈，不手动干预）。
 - **执行模式**：async worker 执行（中段发回 supervisor 决策：真库维持现状/判据改隔离环境/副本演练照做），主链路决策+复核+落账+提交。
-- **commit**：见 git log。
+- **commit**：c36bbf776（第 84 轮）；detect-changes 报告 7 files/12 symbols/10 processes/risk high（驱动=测试 harness makeViewModel 与 docs 节，产品符号仅 term-model 同文件三私有方法）。
 - **下轮线索**：① pkg/aisessions 测试隔离缺陷单开一轮（TestMain 设 WAVETERM_AI_SESSIONS_* 或夹具化）；② VACUUM 维护窗口待 nita（终态 freelist ~589MB）；③ w3-2b（搜索流式）/c（sidecar）/d（SaveMessages 增量）三包待排。
 
 ## 第 47 轮 · 2026-12-18（早）
@@ -730,7 +730,7 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **理由**：第 46 轮 prove 在真实 3.7GB 库误执行迁移事件的根因；N44/N45 测试碰生产数据族第三例；诱饵 home 子进程法提供确定性红证（真实库 mtime 被 app 持续推进无法直接归因）。
 - **改动文件**：pkg/aisessions/main_test.go、pkg/service/aisessionsservice/main_test.go（均新增）、loop/red/N47-1218-...txt。
 - **验证数字**：红证（改前诱饵 159744B 库+audit 2 行 / service 诱饵 212992B+dump×5 → 改后 total 0）；prove 2/2（plain count=1 ok 50.4s / vet 0 行）；手跑 service 3 绿 + worker count=3 ok 144.2s；既有 flaky TestLiveSessionStateCurrentModel 4/20 定性记录（与本轮无关）。
-- **commit**：见 git log。
+- **commit**：c36bbf776（第 84 轮）；detect-changes 报告 7 files/12 symbols/10 processes/risk high（驱动=测试 harness makeViewModel 与 docs 节，产品符号仅 term-model 同文件三私有方法）。
 - **下轮线索**：① TestLiveSessionStateCurrentModel flaky（10s 预算 vs 8s 同步扫描真实目录）；② HOME 级隔离轮（DefaultProviders 仍扫真实 claude/codex）；③ VACUUM 窗口 + w3-2b/c/d 待排。
 
 ## 第 48 轮 · 2026-12-18（早）
@@ -738,7 +738,7 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **选中项**：W3-2 阶段 C 搜索流式化（loop `N-1127-perf-w3-2b-search-streaming`，prove 2/2）。
 - **改动文件**：pkg/aisessions/sqlite_index.go（Search 内层改 sessionTextMatches）、pkg/aisessions/search_test.go（新契约 2 条）、loop/red/N-1127-perf-w3-2b-...txt。
 - **验证数字**：红证 14 形态 parity 改前 PASS + 流式上限改前 FAIL（49.08MB/13407）；prove 2/2（TestW32b ok / vet 0）；整包 count=1 ok 41.1s、count=3 ok 120.5s；基准 扫描行 -99.0%/TotalAlloc -99.7%/耗时 -99.3%（高命中语料）。
-- **commit**：见 git log。
+- **commit**：c36bbf776（第 84 轮）；detect-changes 报告 7 files/12 symbols/10 processes/risk high（驱动=测试 harness makeViewModel 与 docs 节，产品符号仅 term-model 同文件三私有方法）。
 - **下轮线索**：① FTS5 trigram 预筛选包（无命中仍全扫）；② 内存/SQLite 两后端 tool text 截断不对称；③ GitNexus 索引重建计数不可比。
 
 ## 第 49 轮 · 2026-12-18（早）
@@ -746,7 +746,7 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **选中项**：INBOX 12-12 任务书——loop map 过时审计（loop `N48-1218-loop-map-staleness`，prove 2/2）。
 - **改动文件**：loop/README.md（--root 修复+静默失败警告）、loop/map.html（重建）、docs/project/loop-map-staleness-2026-12-18.md（新报告）、loop/red/N48-1218-...txt。
 - **验证数字**：五信号实测全成立（orphans 163/207 在恶化）；prove 2/2（features:157 / map.html build 2026-12-18）；重建前后 counts 一致（重建只改渲染物）；README 旧命令实测静默失败复现。
-- **commit**：见 git log。
+- **commit**：c36bbf776（第 84 轮）；detect-changes 报告 7 files/12 symbols/10 processes/risk high（驱动=测试 harness makeViewModel 与 docs 节，产品符号仅 term-model 同文件三私有方法）。
 - **下轮线索**：① 数据补齐轮（等 nita 批 §6 清单：releases 16+节点 6+归位 163→orphans 个位数）；② 引擎 --root 静默失败应报错 + L-0004 + 22 包 rebuild；③ 口径修正落档（project:null 非「引擎自身项目」）。
 
 ## 第 50 轮 · 2026-12-18（早）
@@ -755,7 +755,7 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **根因**：codex 152MB（主）+ opencode 711MB（次）真实目录同步扫描烧穿 8s 预算 → 10s bounded 超时 → ModelID ""（5/20 假红）。
 - **改动文件**：pkg/service/aisessionsservice/chatcontrol_test.go（setupPiModelFixture +5 t.Setenv）、loop/red/N49-1218-...txt。
 - **验证数字**：改前 -count=20 5/20 FAIL 195.5s → 改后 20/20 PASS 9.1s（0.10–0.33s/次）；整包 ok 69.6s；vet 0 行。
-- **commit**：见 git log。
+- **commit**：c36bbf776（第 84 轮）；detect-changes 报告 7 files/12 symbols/10 processes/risk high（驱动=测试 harness makeViewModel 与 docs 节，产品符号仅 term-model 同文件三私有方法）。
 - **下轮线索**：① HOME 级隔离推广（第 47 轮线索 2）；② w3-2c/d + FTS5 待排；③ VACUUM 窗口。
 
 ## 第 51 轮 · 2026-12-18（午）
@@ -764,7 +764,7 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **改动文件**：pkg/service/aisessionsservice/main_test.go（91+/7-，唯一文件）、loop/red/N50-1218-...txt。
 - **验证数字**：套件 82.5s→14.8s（-82%）；诱饵 home total 0；突变红契约；prove 3/3（count=1 ok 16.3s/count=2 ok/vet 0 行）。
 - **supervisor 裁决**：HOME/USERPROFILE 无条件重定向（if-unset 恒 no-op 实证）；child marker 豁免保诱饵契约性质。
-- **commit**：见 git log。
+- **commit**：c36bbf776（第 84 轮）；detect-changes 报告 7 files/12 symbols/10 processes/risk high（驱动=测试 harness makeViewModel 与 docs 节，产品符号仅 term-model 同文件三私有方法）。
 - **下轮线索**：① pkg/aisessions 同款残余；② TestChatStreamHandler_AttachOnly fake pi；③ w3-2c/d+FTS5+VACUUM；④ 文档方向三包（docsite 红CI/README/storybook 评估）。
 
 ## 第 52 轮 · 2026-12-18（午）
@@ -772,7 +772,7 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **选中项**：Docsite 红 CI 收口（loop `N51-1218-docsite-ci-red`，prove 判据绿）——nita 文档方向第一件。
 - **改动文件**：docs/docs/i18n.mdx（两处 MDX 雷）、docs/docs/cc-switch.mdx（新建）、docs/docusaurus.config.ts（悬空引用）、loop/red/N51-1218-...txt。
 - **验证数字**：红证改前三层失败堆栈；修后 npm run build（CI 同款）exit 0 双 locale SUCCESS；prove DOCSITE_OK。
-- **commit**：见 git log。
+- **commit**：c36bbf776（第 84 轮）；detect-changes 报告 7 files/12 symbols/10 processes/risk high（驱动=测试 harness makeViewModel 与 docs 节，产品符号仅 term-model 同文件三私有方法）。
 - **下轮线索**：① CI 实测转绿；② N52/N53 待排；③ cc-switch.mdx 可扩写。
 
 ## 第 53 轮 · 2026-12-19（凌晨）
@@ -780,7 +780,7 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **选中项**：P8 时间线细分配色（loop `N52-1218-timeline-phase-colors`，prove 判据绿）——nita 拍板方向 A + INBOX 分析方案兑现。
 - **改动文件**：overview-timeline-model.ts、overview-timeline.tsx、session-overview.scss、overview-timeline-phase-colors.dom.test.tsx（新）、locale en/zh session-overview.json、loop/red/N52-1218-...txt。
 - **验证数字**：契约 5/5（改前红在档）；整面 441 全绿；tsc 62=62；i18n 0/0。
-- **commit**：见 git log。
+- **commit**：c36bbf776（第 84 轮）；detect-changes 报告 7 files/12 symbols/10 processes/risk high（驱动=测试 harness makeViewModel 与 docs 节，产品符号仅 term-model 同文件三私有方法）。
 - **下轮线索**：当前开段 phase / 紫色相邻 / error 空类三件。
 
 ## 第 57 轮 · 2026-12-19（凌晨）
@@ -788,7 +788,7 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **选中项**：INBOX #17+#20 时间戳口径统一（loop `N56-1218-session-timestamp-unify`，prove 3/3）。
 - **改动文件**：timestamp_query.go（新）、index.go、wshrpctypes.go、live.go、wshcmd-session.go(+test)、session_timestamp_test.go（新）、timestamp_query_test.go（新）、gotypes.d.ts（生成器）、loop/red/N56-1218-...txt。
 - **验证数字**：契约 9/9（改前红在档）；aisessions ok 36.1s、agentcontrol ok 23.0s、aisessionsservice+agentmcp ok、cmd/wsh/cmd ok；vet 0；tsc 62=62。
-- **commit**：见 git log。
+- **commit**：c36bbf776（第 84 轮）；detect-changes 报告 7 files/12 symbols/10 processes/risk high（驱动=测试 harness makeViewModel 与 docs 节，产品符号仅 term-model 同文件三私有方法）。
 - **下轮线索**：时间单位表文档包 / live 空值语义 / gotypes staleness。
 
 ## 第 58 轮 · 2026-12-19（凌晨）
@@ -796,7 +796,7 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **选中项**：INBOX #29 wsh CLI 四点（loop `N57-1218-wsh-cli-four`，prove 2/2）。
 - **改动文件**：agentscope/scope.go（+测试）、wshcmd-auth.go、wshcmd-session.go(+test)、wshserver/session_commands.go、wshcmd-root.go、loop/red/N57-1218-...txt。
 - **验证数字**：改前 8 红；改后三包 ok + wshrpc/... 4 包 + vet 0 + tsc 62=62 + wshremote build 过。
-- **commit**：见 git log。
+- **commit**：c36bbf776（第 84 轮）；detect-changes 报告 7 files/12 symbols/10 processes/risk high（驱动=测试 harness makeViewModel 与 docs 节，产品符号仅 term-model 同文件三私有方法）。
 - **下轮线索**：两处文案漂移（agentguide/agentmcp schema）；EC-TIME 未根治；nblk 仓外两条。
 
 ## 第 59 轮 · 2026-12-19（凌晨）
@@ -804,7 +804,7 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **选中项**：INBOX #16 UTF-8 传参（loop `N58-1218-wsh-utf8-textinput`，prove 2/2）。
 - **改动文件**：wshcmd-textinput.go（新 helper）、agent-launch/resume/run/scheduledtask/ai 各入口+测试、loop/red/N58-1218-...txt。
 - **验证数字**：改前 8/8 红；改后 32 断言绿（byte-exact）、cmd 包 ok、wshrpc/scheduler ok、vet 0、wshremote build 过、tsc 62=62。
-- **commit**：见 git log。
+- **commit**：c36bbf776（第 84 轮）；detect-changes 报告 7 files/12 symbols/10 processes/risk high（驱动=测试 harness makeViewModel 与 docs 节，产品符号仅 term-model 同文件三私有方法）。
 - **下轮线索**：残余同族 flag 一包收（helper 现成）/ wshremote 口径 / mcp schema 归总设计。
 
 ## 第 61 轮 · 2026-12-19（凌晨）
@@ -812,7 +812,7 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **选中项**：INBOX #13② 否定 selector（loop `N60-1219-watch-negation-selector`，prove 2/2）；①核验过时。
 - **改动文件**：pkg/sessionwatch/deliver.go、sessionwatch_test.go、cmd/wsh/cmd/wshcmd-session.go、loop/red/N60-1219-...txt。
 - **验证数字**：改前 2 FAIL；改后 sessionwatch count=2 ok 7.1s + 4 契约 + vet 0。
-- **commit**：见 git log。
+- **commit**：c36bbf776（第 84 轮）；detect-changes 报告 7 files/12 symbols/10 processes/risk high（驱动=测试 harness makeViewModel 与 docs 节，产品符号仅 term-model 同文件三私有方法）。
 - **下轮线索**：#19 web 刷新 / 残余 argv flag 收尾 / #18。
 
 ## 第 62 轮 · 2026-12-19（凌晨）
@@ -820,7 +820,7 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **选中项**：INBOX #19 webview 块刷新（loop `N61-1219-webview-block-refresh`，prove 判据绿）。
 - **改动文件**：webview.tsx（+25 行）、block-refresh.test.tsx（新契约 4 条）、loop/red/N61-1219-...txt。
 - **验证数字**：改前 2 FAIL→4/4；webview 7 绿；preview 558 绿；tsc 62=62。
-- **commit**：见 git log。
+- **commit**：c36bbf776（第 84 轮）；detect-changes 报告 7 files/12 symbols/10 processes/risk high（驱动=测试 harness makeViewModel 与 docs 节，产品符号仅 term-model 同文件三私有方法）。
 - **下轮线索**：#18 建卡 / argv 收尾包 / README。
 
 ## 第 63 轮 · 2026-12-19（凌晨）
@@ -828,7 +828,7 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **选中项**：N52 README 四语言优化（loop `N62-1219-readme-refresh`，prove 判据绿）。
 - **改动文件**：README.md、README.zh-CN.md、README.zh-TW.md、README.ko.md、loop/red/N62-1219-...txt。
 - **验证数字**：## 数 10/10/10/10（改前 10/10/7/8）；断链 1 删+锚点 3 修；Highlights 6 主题 23 条。
-- **commit**：见 git log。
+- **commit**：c36bbf776（第 84 轮）；detect-changes 报告 7 files/12 symbols/10 processes/risk high（驱动=测试 harness makeViewModel 与 docs 节，产品符号仅 term-model 同文件三私有方法）。
 - **下轮线索**：#18 建卡 / w3-2 后续 / argv 收尾。
 
 ## 第 64 轮 · 2026-12-19（凌晨）
@@ -836,7 +836,7 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **选中项**：残余 argv 文本 flag 收尾 + 指南同步 + r58 两处漂移（loop `N63-1219-residual-argv-flags`，prove 判据绿）。
 - **改动文件**：wshcmd-{session,hero,agentstatus,notify,agent-card,emoji}.go、agentguide.go、agentmcp/tools.go、agentskill content commands.md（生成器）、loop/red/N63-1219-...txt。
 - **验证数字**：prove cmd+agentskill ok；六入口 byte-exact 契约全绿；MatchGuide 绿；vet 0；tsc 62=62。
-- **commit**：见 git log。
+- **commit**：c36bbf776（第 84 轮）；detect-changes 报告 7 files/12 symbols/10 processes/risk high（驱动=测试 harness makeViewModel 与 docs 节，产品符号仅 term-model 同文件三私有方法）。
 - **下轮线索**：#18 建卡 / w3-2b/c/d / 三方案待批。
 
 ## 第 65 轮 · 2026-12-19（凌晨）
@@ -844,7 +844,7 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **选中项**：INBOX #18 CommonText 建卡入口（loop `N64-1219-commontext-create-gate`，prove 2/2）。
 - **改动文件**：migrations 000015（新）、settingsconfig.go、commontext_store.go、wshcmd-data.go(+test)、commontext-model.ts(+test)、commontext-compose-modal.tsx、commontext-pending-review.dom.test.tsx（新）、loop/red/N64-1219-...txt。
 - **验证数字**：commontextstore/agentdata/commontextservice/syncmanager/cmd 5 包 ok；前端 236 全绿；tsc 62=62；i18n 0/0。
-- **commit**：见 git log。
+- **commit**：c36bbf776（第 84 轮）；detect-changes 报告 7 files/12 symbols/10 processes/risk high（驱动=测试 harness makeViewModel 与 docs 节，产品符号仅 term-model 同文件三私有方法）。
 - **下轮线索**：agentcap 发现面 2-3 行 / Insert pending 感知 / jsdom 补断言。
 
 ## 第 66 轮 · 2026-12-19（早）
@@ -852,7 +852,7 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **选中项**：nita 逐批审批第 1 步——redraw 按钮三补丁（loop `N65-1219-term-header-status-fix`，prove 判据绿）。
 - **改动文件**：term-model.ts、term-init-start.ts、termwrap.ts、term.tsx、term-header-status-button.test.ts（新 16 契约）、loop/red/N65-1219-...txt。
 - **验证数字**：契约 16/16；term 整面 233；成功路径 RPC=1 断言；tsc 62=62；eslint 0。
-- **commit**：见 git log。
+- **commit**：c36bbf776（第 84 轮）；detect-changes 报告 7 files/12 symbols/10 processes/risk high（驱动=测试 harness makeViewModel 与 docs 节，产品符号仅 term-model 同文件三私有方法）。
 - **下轮线索**：方案 B 选项 / disposed 闸门 / 第 2 步 wsh token。
 
 ## 第 67 轮 · 2026-12-19（早）
@@ -860,7 +860,7 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **选中项**：nita 逐批审批第 2 步——wsh token 修复（loop `N66-1219-wsh-token-fix`，prove 判据绿）。
 - **改动文件**：agentrpcdiscovery.go（新）、auth_commands.go、web.go、wshcmd-root.go、agentaccesssettings.tsx、i18n waveconfig en/zh、loop/red/N66-1219-...txt + 测试若干。
 - **验证数字**：模拟重启 4/4、TTL 4/4；三包 ok（wshserver 75.8s）；vet 0；tsc 62=62；i18n 0。
-- **commit**：见 git log。
+- **commit**：c36bbf776（第 84 轮）；detect-changes 报告 7 files/12 symbols/10 processes/risk high（驱动=测试 harness makeViewModel 与 docs 节，产品符号仅 term-model 同文件三私有方法）。
 - **下轮线索**：发现文件清理/多实例 per-instance/旧 wsh 回落。
 
 ## 第 68 轮 · 2026-12-19（午）
@@ -868,7 +868,7 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **选中项**：nita 逐批审批第 3 步——webview favicon/标题（loop `N67-1219-webview-icon-title`，prove 判据绿；前 worker V8 OOM 崩溃后重派，产物从零完成）。
 - **改动文件**：webview.tsx、block-title.ts(+test)、block.tsx、block-sidebar.tsx、minimized-blocks-float.tsx、block.scss、session-overview.tsx、page-title-favicon.test.tsx（新）、loop/red/N67-1219-...txt。
 - **验证数字**：契约 5/5；消费面全绿；tsc 62=62。
-- **commit**：见 git log。
+- **commit**：c36bbf776（第 84 轮）；detect-changes 报告 7 files/12 symbols/10 processes/risk high（驱动=测试 harness makeViewModel 与 docs 节，产品符号仅 term-model 同文件三私有方法）。
 - **下轮线索**：发版 vs w3-2 / F-1209 部分销账 / 主题适配观察。
 
 ## 第 69 轮 · 2026-12-24（上午）
@@ -965,7 +965,7 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **改动文件**：pkg/wshrpc/wshserver/agentsend.go（seam `agentStatusConfirmsSubmitFn` + agent 分支补 `select+time.After(sendPollInterval)`）、agentsend_ack_test.go（新契约）。
 - **验证数字**：红证 200ms 窗口 **3,950,815–4,136,725 次状态查询** → 修后 **3 次**（elapsed 203ms、retries 1）；wshserver 整包含 gate/budget/roundtrip 回归 ok；vet 0。impact：GitNexus Target not found（Go 符号，第 41-43 轮同况）→ 文本搜索收口 confirmSubmit 唯一调用方 deliverAgentSend，LOW。
 - **边界**：本包只收口自旋根因；「等 hook 报 working」的语义时延（21-25s 主观感受的一部分）属 2026-11-21 定稿设计口径，真机复核留 nita。
-- **commit**：见 git log。
+- **commit**：c36bbf776（第 84 轮）；detect-changes 报告 7 files/12 symbols/10 processes/risk high（驱动=测试 harness makeViewModel 与 docs 节，产品符号仅 term-model 同文件三私有方法）。
 - **下轮线索**：查因报告补充（启动门 marker 与 pi banner 匹配度待真机采样）；批量验收脚本待 nita 抽查执行。
 
 ## 第 79 轮 · 2026-12-30（午后）
@@ -974,7 +974,7 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **类型**：chore 工程小件（loop `N-1230-eslint-autofix`，prove 3/3 绿）。
 - **改动文件**：29 文件（frontend/** 25 + emain/** 4），+98/−102。
 - **验证数字**：eslint 269→**160 problems（0 errors 保持、fixable 109→0）**；diff 逐类核对**非 prefer-const 变更行=0**（另 4 处失效 no-console disable 注释移除 + 空格行手工清理）；tsc **62=62**；全量 vitest **488 文件 / 5191 passed | 2 skipped / 0 failed**（71.4s，与 12-28 基线 488/5191 一致）。
-- **commit**：见 git log。
+- **commit**：c36bbf776（第 84 轮）；detect-changes 报告 7 files/12 symbols/10 processes/risk high（驱动=测试 harness makeViewModel 与 docs 节，产品符号仅 term-model 同文件三私有方法）。
 - **下轮线索**：剩余 160 warnings 为 no-unused-vars 等需人工收敛类，不自动修；真机 G7 ⏭（零行为变更）。
 
 ## 第 80 轮 · 2026-12-30（午后）
@@ -983,7 +983,7 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **类型**：测试加固（loop `N-1230-sessionwatch-flood-flaky-fix`，prove 3/3 绿）；产品零改动。
 - **改动文件**：pkg/sessionwatch/sessionwatch_test.go（push 换 waitQueueHeadroom：等队列深度回落 cap-10 再推；worker 5s 未排水明确 t.Fatal）。
 - **验证数字**：-count=10 ok / GOMAXPROCS=1 -count=5 ok / 整包 ok；全仓 go test ./... **88 包 0 FAIL**；vet 0。
-- **commit**：见 git log。
+- **commit**：c36bbf776（第 84 轮）；detect-changes 报告 7 files/12 symbols/10 processes/risk high（驱动=测试 harness makeViewModel 与 docs 节，产品符号仅 term-model 同文件三私有方法）。
 - **下轮线索**：性能守卫基线台账（据点 work/perf-ledger.md）本机首版待落（本轮已采：vitest 488/5191 71.4s、tsc 24.5s、electron-vite build 1m14s、go 全仓 51.9s、3 benchmark ns/op）。
 
 ## 第 81 轮 · 2026-12-30（下午）
@@ -991,7 +991,7 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **选中项**：INBOX #15① 查因定稿（question 包 `N-1230-agentsend-confirm-report`）——把今日第 78 轮发现的 R2 + 12-28 的 R1 收口成完整根因链（R1 IO 放大 feec69d43 / R2 忙等自旋 849ec4e8a / R3 等 agent 开工的语义时延 / R4 启动门 marker 盲区），给真机复测与两个可选优化建议。
 - **改动文件**：docs/project/agentsend-submit-confirm-latency-report.md（新）、loop/INBOX.md（#10 标注同步）。
 - **验证数字**：prove 2/2 绿（判据 1 自身笔误一次修正：R2 表格加粗分隔致字面串不存在 → 改 termStartupMarkers 锚点锁 2）。
-- **commit**：见 git log。
+- **commit**：c36bbf776（第 84 轮）；detect-changes 报告 7 files/12 symbols/10 processes/risk high（驱动=测试 harness makeViewModel 与 docs 节，产品符号仅 term-model 同文件三私有方法）。
 - **下轮线索**：真机复测待 nita；可选 A（CR 指数退避）/ B（marker 补全）待批。
 
 ## 第 84 轮 · 2026-12-30（傍晚）
@@ -1000,5 +1000,5 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **类型**：前端直接改。**改动文件**：`frontend/app/view/term/term-model.ts`（+~18：disposed 标志 + 三处闸门）、`frontend/app/view/term/term-header-status-button.test.ts`（新增 describe「dispose 后补拉闸门」2 用例 + harness 补 disposed 字段）。
 - **验证数字**：红证 2 failed（dispose 后 resync 4 次 RPC want 0；在途续排第 2 次 want 1）→ prove 3/3 绿（18 passed / term 面 30 文件 246 passed / tsc 62=62）；eslint 两文件 0 新增；GitNexus impact knownMaxRisk LOW（方法级未入索引，grep 调用面 7 处全在 term-model.ts）。
 - **过程事件**：prove 判据 3 首跑红——tsc 89>62，系把 `disposed` 加进测试 harness 交叉类型致交叉塌缩 never（27 条新错全在测试文件）；改 `(vm as any).disposed` 后 62=62。另踩 L-0014 实锤：`queue gate` 清掉 18 个 gates 投影文件，按纪律 `git checkout loop/gates/` + `queue rebuild` 恢复（删除行自检 0）。
-- **commit**：见 git log。
+- **commit**：c36bbf776（第 84 轮）；detect-changes 报告 7 files/12 symbols/10 processes/risk high（驱动=测试 harness makeViewModel 与 docs 节，产品符号仅 term-model 同文件三私有方法）。
 - **下轮线索**：① 160 条 eslint warnings 全为 no-unused-vars 人工收敛类，不自动修；② `queue gate` 清 rebuild 产物的引擎修复仍挂 snorkeling INBOX #20，未动。
