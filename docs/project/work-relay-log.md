@@ -1137,3 +1137,12 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **白名单外发现**：`run-task.mjs generate` 暴露 schema/settings.json **+104 行既有漂移**（A 系列包改 wconfig 类型漏跑 schema 再生）——worker 已按纪律回滚，转第 100 轮。
 - **commit**：4f7d6900a。
 - **下轮线索**：第 100 轮 = schema/settings.json 漂移收口（再生 + tsc/vitest 验证）；hub 深读 4 候选至此全部处置（4 修）。
+
+## 第 100 轮 · 2026-12-31（晨八）
+
+- **选中项**：第 99 轮 worker 白名单外发现转正（chore 包 `N-1231-settings-schema-regen`）——A 系列包（12-26）改 wconfig Go 类型漏跑 schema 再生，schema/settings.json 落后 +103 行。
+- **类型**：chore（g5）。主链路直接执行（`task generate --force` 再生；增量缓存需 --force）。
+- **改动文件**：`schema/settings.json`（+103/-1：loop-repo/trellis-repo hub source kinds、agent:workflowhooks、defaultHero、hub:views 等）。
+- **验证数字**：prove 3/3 绿（三键锚点 / tsc 62=62 / waveconfig 面 13 文件 111 passed）。
+- **commit**：见 git log。
+- **下轮线索**：①「改 wconfig 类型必须跑 schema 再生」建议 CI 化或记 lesson（经 inbox 提议）；② hub 深读+agenthook 深读+dispose 族+mock 泄漏四大渠道全部收口，09:00 后按三日计划进入白天窗（UI 债务普查需 Electron 实例）。

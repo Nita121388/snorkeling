@@ -329,13 +329,21 @@
             "project-inbox",
             "project-md",
             "hero-memory",
-            "commontext"
+            "commontext",
+            "loop-repo",
+            "trellis-repo"
           ]
         },
         "project": {
           "type": "string"
         },
         "path": {
+          "type": "string"
+        },
+        "defaultHero": {
+          "type": "string"
+        },
+        "loopBin": {
           "type": "string"
         },
         "disabled": {
@@ -346,6 +354,52 @@
       "type": "object",
       "required": [
         "id"
+      ]
+    },
+    "HubViewConfigType": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string"
+        },
+        "layout": {
+          "type": "string",
+          "enum": [
+            "cockpit",
+            "capmap",
+            "deck",
+            "approval",
+            "table",
+            "inbox"
+          ]
+        },
+        "project": {
+          "type": "string"
+        },
+        "filter": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "order": {
+          "type": "integer"
+        },
+        "pinned": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "id",
+        "title",
+        "layout"
       ]
     },
     "PathUsageEntryType": {
@@ -703,6 +757,12 @@
           },
           "type": "array"
         },
+        "hub:views": {
+          "items": {
+            "$ref": "#/$defs/HubViewConfigType"
+          },
+          "type": "array"
+        },
         "agent:*": {
           "type": "boolean"
         },
@@ -727,6 +787,12 @@
         "agent:propertyschema": {
           "items": {
             "$ref": "#/$defs/AgentPropertyDefType"
+          },
+          "type": "array"
+        },
+        "agent:workflowhooks": {
+          "items": {
+            "$ref": "#/$defs/WorkflowHookRuleType"
           },
           "type": "array"
         },
@@ -1138,6 +1204,42 @@
             "$ref": "#/$defs/ScheduledTaskType"
           },
           "type": "array"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "WorkflowHookRuleType": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "triggerevent": {
+          "type": "string"
+        },
+        "providerfilter": {
+          "type": "string"
+        },
+        "projectglob": {
+          "type": "string"
+        },
+        "mindurationsec": {
+          "type": "integer"
+        },
+        "action": {
+          "type": "string"
+        },
+        "actiontarget": {
+          "type": "string"
+        },
+        "cooldownsec": {
+          "type": "integer"
         }
       },
       "additionalProperties": false,
