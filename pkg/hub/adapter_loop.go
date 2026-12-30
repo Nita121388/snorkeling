@@ -1032,9 +1032,9 @@ func parseAcceptG7EditText(raw string) (int, string, error) {
 				continue
 			}
 		}
-		if solution == "" {
-			solution = tok
-		}
+		// N-1231-hub-acceptg7-solution-truncation：裸 token 全部收进 solution（多词修复说明
+		// 属合法输入——12-26 补 score 解析时曾只收第一个 token，其余词静默丢弃）。
+		solution = strings.TrimSpace(solution + " " + tok)
 	}
 	return score, strings.TrimSpace(solution), nil
 }

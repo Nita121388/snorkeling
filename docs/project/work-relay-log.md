@@ -1109,3 +1109,12 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **验证数字**：红证 3.027s 阻塞 → prove 3/3 绿（修后 0.51s / 整包 ok / vet 0）+ -count=3 稳定；detect-changes 3 symbols low。
 - **commit**：f0b2b5867。
 - **下轮线索**：hub 深读候选 2（hubact agent 可达面：accept_g7/authorize/approve 自我确认 + actor 缺省伪造 human——安全级，任务书需谨慎设计 requireInApp 收口）；候选 3（parseAcceptG7EditText 截断多词 solution，回归）；候选 4（ResolveAskUser 并发双解 race）。
+
+## 第 97 轮 · 2026-12-31（晨五）
+
+- **选中项**：pkg/hub 深读 scout 候选 3（bug 包 `N-1231-hub-acceptg7-solution-truncation`）——parseAcceptG7EditText 静默截断多词 solution（12-26 补 --score 解析引入的回归：修复前 --solution 是 editText 原文透传）。
+- **类型**：非前端 bug 直接修（1 行）。**编排**：worker 红证+修复合一（红证 3 failed → 修复 → 全绿）→ 主链路复核+gate/pick/prove。
+- **改动文件**：`pkg/hub/adapter_loop.go`（solution 收集 1 行 + 注释）、`pkg/hub/adapter_loop_test.go`（+4 用例）。
+- **验证数字**：红证 3 failed → prove 3/3 绿（4 用例 / 整包 / vet 0）+ -count=3 稳定；detect-changes 1 symbol low。
+- **commit**：见 git log。
+- **下轮线索**：hub 候选 4（ResolveAskUser 并发双解 race：锁内 pending 检查与锁外 resolve() 之间释放锁 → 两并发调用者各调一次 resolve，现有顺序测试测不出）；候选 2（hubact 安全收口）压轴。

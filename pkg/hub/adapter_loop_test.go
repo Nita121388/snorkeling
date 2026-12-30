@@ -730,3 +730,71 @@ func TestResolveLoopBinOrder(t *testing.T) {
 		t.Fatalf("expected error when no loop binary can be resolved")
 	}
 }
+
+// N-1231-hub-acceptg7-solution-truncation：牌桌 accept_g7 的 solution 曾只收
+// 第一个 token（12-26 补 score 解析时引入的回归——修复前 --solution 是 editText
+// 原文透传，多词合法），其余词静默丢失。以下契约锁多词修复与既有形态不破坏。
+func TestParseAcceptG7EditTextMultiWordSolution(t *testing.T) {
+	score, sol, err := parseAcceptG7EditText("fix the login bug")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if score != 5 || sol != "fix the login bug" {
+		t.Fatalf("multi-word solution truncated: score=%d solution=%q (want 5, %q)", score, sol, "fix the login bug")
+	}
+}
+
+func TestParseAcceptG7EditTextMultiWordWithScore(t *testing.T) {
+	score, sol, err := parseAcceptG7EditText("4 fixed the login bug")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if score != 4 || sol != "fixed the login bug" {
+		t.Fatalf("multi-word solution with score truncated: score=%d solution=%q (want 4, %q)", score, sol, "fixed the login bug")
+	}
+}
+
+func TestParseAcceptG7EditTextExistingForms(t *testing.T) {
+	cases := []struct {
+		raw       string
+		wantScore int
+		wantSol   string
+		wantErr   bool
+	}{
+		{"", 5, "", false},
+		{"4", 4, "", false},
+		{"score=4 solution=fixed", 4, "fixed", false},
+		{"score=9", 0, "", true},
+		{"4 fixed", 4, "fixed", false},
+		{" retry-loop ", 5, "retry-loop", false},
+	}
+	for _, tc := range cases {
+		score, sol, err := parseAcceptG7EditText(tc.raw)
+		if tc.wantErr {
+			if err == nil {
+				t.Fatalf("parseAcceptG7EditText(%q): expected error, got score=%d sol=%q", tc.raw, score, sol)
+			}
+			continue
+		}
+		if err != nil {
+			t.Fatalf("parseAcceptG7EditText(%q): unexpected error %v", tc.raw, err)
+		}
+		if score != tc.wantScore || sol != tc.wantSol {
+			t.Fatalf("parseAcceptG7EditText(%q) = (%d, %q), want (%d, %q)", tc.raw, score, sol, tc.wantScore, tc.wantSol)
+		}
+	}
+}
+
+func TestBuildLoopCLIArgsAcceptG7MultiWordSolution(t *testing.T) {
+	args, status, err := buildLoopCLIArgs("accept_g7", "X", "", nil, "nita", "fix the login bug")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if status != StatusDone {
+		t.Fatalf("status = %q, want %q", status, StatusDone)
+	}
+	want := []string{"queue", "accept", "--id", "X", "--score", "5", "--by", "nita", "--solution", "fix the login bug"}
+	if !reflect.DeepEqual(args, want) {
+		t.Fatalf("argv mismatch:\n got: %v\nwant: %v", args, want)
+	}
+}

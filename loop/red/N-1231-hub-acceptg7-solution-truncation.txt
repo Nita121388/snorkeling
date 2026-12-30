@@ -1,0 +1,13 @@
+N-1231-hub-acceptg7-solution-truncation 红证（改前，2026-12-31 第 97 轮，HEAD 909592e5b）
+契约：pkg/hub/adapter_loop_test.go 新增 4 用例（TestParseAcceptG7EditText*；worker 红证+修复合一，主链路亲跑复核）
+命令：cd /Users/nita/Primary/projects/snorkeling && go test ./pkg/hub/ -run TestParseAcceptG7EditText -count=1 -v
+
+改前结果：3 failed | 1 passed：
+1) TestParseAcceptG7EditTextMultiWordSolution：输入 "fix the login bug" 得 solution "fix"（want "fix the login bug"）
+2) TestParseAcceptG7EditTextMultiWordWithScore：输入 "4 fixed the login bug" 得 solution "fixed"（want "fixed the login bug"）
+3) TestBuildLoopCLIArgsAcceptG7MultiWordSolution：argv 里 --solution 只有 "fix"，其余词丢弃
+4) TestParseAcceptG7EditTextExistingForms（防过度修复）：""/"4"/"score=4 solution=fixed"/"score=9" 报错/"4 fixed"/" retry-loop " 改前即绿
+
+根因：adapter_loop.go parseAcceptG7EditText token 循环 `if solution == "" { solution = tok }` 只收第一个非 score token，
+其余静默丢弃——12-26 补 --score 解析引入的回归（修复前 --solution 是 editText 原文透传，多词合法）。
+用户牌桌 accept_g7 输入一句修复说明，落账 solution 只剩第一个词且无提示。
