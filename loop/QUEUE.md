@@ -2,7 +2,7 @@
 
 # QUEUE
 
-> 生成于 2026-12-30T11:03:49Z · 真相源 `loop/queue.json`（人/看板经 `bin/queue.mjs` 写）
+> 生成于 2026-12-30T11:05:06Z · 真相源 `loop/queue.json`（人/看板经 `bin/queue.mjs` 写）
 
 | 包 | 优先级 | 类型 | 门 | 门状态 | 运行 | 说明 |
 |---|---|---|---|---|---|---|
@@ -177,7 +177,7 @@
 | `N-1212-tool-row-compact` | P2 | bug | 1/1 | clear | green | 2026-12-12 agent GUI Block 工具执行行排版过松：每条工具消息固定 mt-4 且脚下垫一行始终占高的页脚（#消息ID badge + 复制/批注按钮，仅 opacity-0 隐藏），两条工具执行之间间距翻倍、编号悬在每条工具行下；建议工具类消息做紧凑模式（收紧连续工具间距 + ID/按钮改 hover 浮层不占高或折进标题行），正式消息排版不变 @任务调度 Hero（task-dispatcher 会话 26a68e13） |
 | `N-1228-testdriver-oidc-guard` | P2 | fix-small | 1/1 | clear | green | TestDriver.ai Run CI 红收口：run_testdriver job 缺 OIDC id-token 权限 + 需第三方账户，fork 上 59/60 从未绿过 —— 加 vars.TESTDRIVER_ENABLED=='true' 开关默认跳过 run_testdriver |
 | `N-1230-agentsend-ack-spin-fix` | P2 | bug | 1/1 | clear | committed | agentsend 提交确认 ack 循环 agent 分支忙等自旋：零 sleep 全核空转（INBOX #15① 残留根因之一）——补 100ms 轮询间隔 |
-| `N-1230-syncmanager-test-isolation` | P2 | bug | 1/1 | clear | green | syncmanager 测试 setup 漏重置全局 lastRunError：TestRecordRunOutcomeTreatsAlreadyRunningAsBenign 在 -count>1 下跨迭代红（本包自身写入的 pull: boom 残留污染下一迭代良性断言） |
+| `N-1230-syncmanager-test-isolation` | P2 | bug | 1/1 | clear | committed | syncmanager 测试 setup 漏重置全局 lastRunError：TestRecordRunOutcomeTreatsAlreadyRunningAsBenign 在 -count>1 下跨迭代红（本包自身写入的 pull: boom 残留污染下一迭代良性断言） |
 | `N-1230-term-disposed-gate` | P2 | bug | 1/1 | clear | committed | TermViewModel dispose 后 controller 状态补拉缺 disposed 闸门：在途 resync 回调/重试续排会对已销毁块打 RPC 并写死 model 的 atom（N65 留的收尾） |
 | `N13-1216-overview-scrollbar-remaining-sites` | P2 | bug | 1/1 | clear | green | Overview 剩余两处滚动条收口：甘特 timeline 与定时任务条去 scrollbar-width 接统一自绘 |
 | `N40-1217-conntypeahead-actions-i18n` | P2 | bug | 1/1 | clear | accepted | 连接 typeahead 弹窗 6 处动作行/组头硬编码英文 i18n 化：zh 界面不再弹英文（Reconnect to X / Disconnect X / Edit Connections / X (New Connection) / Local / Remote） |

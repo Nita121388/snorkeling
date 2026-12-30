@@ -1009,5 +1009,5 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **类型**：测试隔离修复（产品零改动）。**改动文件**：`pkg/syncmanager/syncmanager_test.go`（setup 加 `lastRunError = ""` 一行）。
 - **验证数字**：红证 迭代 2/3 FAIL（syncmanager_test.go:455）→ prove 3/3 绿（-count=3 ok / 该用例 -count=5 ok / vet 0）；全仓 `go test ./pkg/... -count=3` 双跑 0 FAIL（84 包）。
 - **过程事件**：gate 后 gates 删除行自检 0（第 84 轮已按 L-0014 恢复过投影文件，本轮未再剪枝）。
-- **commit**：见 git log。
+- **commit**：f73dc5ddc。
 - **下轮线索**：① vitest 全量今日三跑（71.4s/61.4s/…）均 488 文件 5191 passed，无 flaky 迹象；② 可选：把 `-count=3` 全仓扫纳入性能守卫台账定期采样。
