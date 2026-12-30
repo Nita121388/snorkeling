@@ -1,0 +1,16 @@
+N-1230-vdom-dispose-gate 红证（改前，2026-12-30 第 88 轮，HEAD c36caf7fb）
+契约：frontend/app/view/vdom/vdom-model.dispose.test.tsx（新，3 用例；worker 写红证、主链路亲跑复核）
+命令：cd /Users/nita/Primary/projects/snorkeling && npx vitest run frontend/app/view/vdom/vdom-model.dispose.test.tsx
+
+改前结果：Test Files 1 failed (1) · Tests 2 failed | 1 passed (3)
+1) dispose 后挂起的 render 定时器不再触发 VDomRenderCommand（对已销毁块零 RPC）
+   → expected "spy" to not be called at all, but actually been called 1 times
+2) dispose 后 queueUpdate 不再排新定时器（零新 RPC）
+   → expected "spy" to not be called at all, but actually been called 1 times（参数 [{},{},{route:"route-1"}]，真实走到 VDomRenderCommand RPC）
+3) 正常路径防过度修复：未 dispose 时 render 照常发出（恰好 1 次）→ PASS（改前即绿）
+
+根因：VDomModel.dispose()（vdom-model.tsx:197-200）只做 unregisterRoute+routeGoneUnsub，
+不置 this.disposed 也不清 this.queuedUpdate 定时器；queueUpdate:316 / _sendRenderRequest:360
+的既有闸门检查 this.disposed（赋值点仅 route:down 事件、WaitForRoute 失败、shouldDispose 应答），
+对前端 dispose 无效——挂起定时器/在途 WaitForRouteCommand 回调在 dispose 后仍对已销毁块的
+backend route 发 VDomRenderCommand 并写已销毁 model 的 atoms。

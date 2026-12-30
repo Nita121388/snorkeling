@@ -1027,3 +1027,13 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **验证数字**：红证单文件 seed=1 → 1 failed；prove 5/5 绿（seed=1/3/5 乱序 + 正常序 + tsc 62=62）；**全量 `--sequence.shuffle --sequence.seed=3` = 488 文件 5193 passed | 2 skipped | 0 failed**（乱序全绿）。
 - **commit**：6df8ab639。
 - **下轮线索**：乱序稳定性达成后，可把「全量 --sequence.shuffle --sequence.seed=3 + go test ./pkg/... -count=3」纳入性能守卫定期采样；建议 CI 可选加一个 shuffle job（需 nita 拍板）。
+
+## 第 88 轮 · 2026-12-30（深夜，编排模式首轮）
+
+- **选中项**：scout 并行侦察 scan-dispose 候选 1（把握 ~85%）——`VDomModel.dispose()` 不置 disposed 不清挂起 render 定时器，在途 WaitForRouteCommand 回调/遗留定时器在 dispose 后仍对已销毁块发 VDomRenderCommand（bug 包 `N-1230-vdom-dispose-gate`，term-disposed-gate 同型）。
+- **类型**：前端直接改。**编排**：3 scout 并行侦察（scan-dispose / scan-mock-leak / coverage-gap）→ worker 写红证测试 → 主链路复核红证 + gate/pick → worker 应用修复（+9 行）→ 主链路 prove。
+- **改动文件**：`frontend/app/view/vdom/vdom-model.tsx`（dispose 闸门先行 + 清定时器）、`frontend/app/view/vdom/vdom-model.dispose.test.tsx`（新，3 用例）。
+- **验证数字**：红证 2 failed（dispose 后 RPC 1 次 want 0 ×2）→ prove 3/3 绿（3 passed / tsc 62=62 / eslint exit 0）；detect-changes 3 symbols low。
+- **过程事件**：L-0014 自检命令缺陷实锤（`git status` 长格式 `^ D` 假阴性恒 0）——本轮 gate 剪 23 个投影文件未被及时发现，收口 diff 对拍发现并恢复；自检命令统一改 `git status -s`（短格式），计划守则同步修订。
+- **commit**：见 git log。
+- **下轮线索**：① 同型候选 2/3（aisessions.tsx / agent.tsx promoteNewSession 重试链 + detail 续拉链，把握 75%/70%）可合并一轮；② coverage-gap 高把握候选 syncmanager SwitchTransport 回滚契约测试；③ scan-mock-leak 负结果归档 work/scout-20261230-夜间.md（9 新 seed × 184 文件全绿）。

@@ -2,7 +2,7 @@
 
 # 工作项索引
 
-> 生成于 2026-12-30T12:44:45Z · 真相源 `loop/items/*.md`（人写）+ `loop/gates.json`（机器写）
+> 生成于 2026-12-30T20:54:25Z · 真相源 `loop/items/*.md`（人写）+ `loop/gates.json`（机器写）
 
 ## P0（23）
 
@@ -162,7 +162,7 @@
 - [ ] `N-1119-scheduled-task-agent` — 定时任务 agent 化：CLI/MCP 创建 + headless/建块双模式 + 启动补跑 · feature · self · 合规（G5）待办
 - [x] `F-1113-persona-create-ui-r2` — A2 创建向导：两步向导 + 三入口 + 同源文件树预览 · feature · self · 门已清
 
-## P2（96）
+## P2（97）
 
 - [x] `N-1105-queue-failopen` — queue.json 解析失败不再静默清空（回退 last-good 快照） · bug · internal · 门已清
 - [x] `N-1106-agent-tag-catalog` — Agent 卡片标签候选：全局清单 + 计数 · feature · self · 门已清
@@ -186,6 +186,7 @@
 - [ ] `N-1230-selection-copy-shuffle-fix` — selection-copy-overlay 测试乱序依赖收口：dup 用例 findDuplicateCommonText mockReturnValue 残留（vi.clearAllMocks 只清调用不清实现），乱序时反馈用例走了 Already exists 分支 · bug · self · 门已清
 - [ ] `N-1230-syncmanager-test-isolation` — syncmanager 测试 setup 漏重置全局 lastRunError：TestRecordRunOutcomeTreatsAlreadyRunningAsBenign 在 -count>1 下跨迭代红（本包自身写入的 pull: boom 残留污染下一迭代良性断言） · bug · self · 门已清
 - [ ] `N-1230-term-disposed-gate` — TermViewModel dispose 后 controller 状态补拉缺 disposed 闸门：在途 resync 回调/重试续排会对已销毁块打 RPC 并写死 model 的 atom（N65 留的收尾） · bug · self · 门已清
+- [ ] `N-1230-vdom-dispose-gate` — VDomModel.dispose() 不置 disposed 也不清挂起 render 定时器——在途 WaitForRouteCommand 回调/遗留 queuedUpdate 定时器在 dispose 后仍对已销毁块发 VDomRenderCommand RPC 并写已销毁 model 的 atoms（term-disposed-gate 同型，scan-dispose 候选1，把握~85%） · bug · self · 门已清
 - [ ] `N-1230-vitest-shuffle-order-fix` — vitest --sequence.shuffle 顺序依赖收口：5 个测试文件在随机顺序下红（i18n 语言泄漏×2 / mock 覆盖不还原 / 共享 oref id 段缓存污染 / doMock 泄漏） · bug · self · 门已清
 - [ ] `N13-1216-overview-scrollbar-remaining-sites` — Overview 剩余两处滚动条收口：甘特 timeline 与定时任务条去 scrollbar-width 接统一自绘 · bug · self · 门已清
 - [ ] `N40-1217-conntypeahead-actions-i18n` — 连接 typeahead 弹窗 6 处动作行/组头硬编码英文 i18n 化：zh 界面不再弹英文（Reconnect to X / Disconnect X / Edit Connections / X (New Connection) / Local / Remote） · bug · self · 门已清

@@ -195,6 +195,15 @@ export class VDomModel {
     }
 
     dispose() {
+        // N-1230-vdom-dispose-gate：闸门先行 + 清挂起 render 定时器——
+        // 既有 queueUpdate/_sendRenderRequest 闸门检查 this.disposed，
+        // 不先置 true 则在途 WaitForRouteCommand 回调/遗留 queuedUpdate 定时器
+        // 仍会对已销毁块发 VDomRenderCommand。
+        this.disposed = true;
+        if (this.queuedUpdate) {
+            clearTimeout(this.queuedUpdate.timeoutId);
+            this.queuedUpdate = null;
+        }
         DefaultRouter.unregisterRoute(this.wshClient.routeId);
         this.routeGoneUnsub?.();
     }
