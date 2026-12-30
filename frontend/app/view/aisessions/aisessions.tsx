@@ -299,6 +299,9 @@ export class AiSessionsViewModel implements ViewModel {
     private filterStateUnsubs: (() => void)[] = [];
     private filterStateTimer: number | null = null;
     private filterStateLastWritten: string | null = null;
+    // N-1230-aisessions-agent-dispose-gate：dispose 后闸门 + promote 重试定时器句柄。
+    private disposed = false;
+    private promoteRetryTimer: number | null = null;
     detailLoadSeq = 0;
     detailToolsLoadSeq = 0;
     // 绑定详情块的孤儿 id 被清绑后置位：这个块曾绑定过一个会话，
@@ -489,6 +492,8 @@ export class AiSessionsViewModel implements ViewModel {
     }
 
     async promoteNewSession(sessionId: string, attempt = 0): Promise<void> {
+        // N-1230：dispose 后零动作（块已销毁，不再发 Summary / 级联加载）。
+        if (this.disposed) return;
         try {
             const summary = await this.service.Summary({
                 id: sessionId,
@@ -513,7 +518,9 @@ export class AiSessionsViewModel implements ViewModel {
             globalStore.set(this.historySyncErrorAtom, getErrorMessage(error));
             if (attempt >= 5) return;
             const delayMs = Math.min(500 * 2 ** attempt, 8000);
-            window.setTimeout(() => {
+            if (this.promoteRetryTimer != null) window.clearTimeout(this.promoteRetryTimer);
+            this.promoteRetryTimer = window.setTimeout(() => {
+                this.promoteRetryTimer = null;
                 void this.promoteNewSession(sessionId, attempt + 1);
             }, delayMs);
             void this.loadSessions(false, globalStore.get(this.sortDescendingAtom));
@@ -1026,6 +1033,12 @@ export class AiSessionsViewModel implements ViewModel {
 
     /** 块卸载时会调用：退订、清 timer，并把最后一次变化写出去。 */
     dispose(): void {
+        // N-1230：闸门先行 + 清 promote 重试定时器（否则 dispose 后 8s 内仍对已销毁 VM 发 Summary/Detail RPC）。
+        this.disposed = true;
+        if (this.promoteRetryTimer != null) {
+            window.clearTimeout(this.promoteRetryTimer);
+            this.promoteRetryTimer = null;
+        }
         for (const unsubscribe of this.filterStateUnsubs) unsubscribe();
         this.filterStateUnsubs = [];
         if (this.filterStateTimer != null) {
@@ -1313,6 +1326,8 @@ export class AiSessionsViewModel implements ViewModel {
     }
 
     async loadDetailDelta(reason: "manual" | "bottom" = "manual"): Promise<boolean> {
+        // N-1230：dispose 后零动作（挡底部续拉链的 setTimeout(0) 自续）。
+        if (this.disposed) return false;
         const currentDetail = globalStore.get(this.detailAtom);
         const currentSummary = currentDetail?.summary;
         const cursor = currentDetail?.cursor;

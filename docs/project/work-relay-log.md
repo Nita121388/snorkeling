@@ -1037,3 +1037,12 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **过程事件**：L-0014 自检命令缺陷实锤（`git status` 长格式 `^ D` 假阴性恒 0）——本轮 gate 剪 23 个投影文件未被及时发现，收口 diff 对拍发现并恢复；自检命令统一改 `git status -s`（短格式），计划守则同步修订。
 - **commit**：f06950ac5。
 - **下轮线索**：① 同型候选 2/3（aisessions.tsx / agent.tsx promoteNewSession 重试链 + detail 续拉链，把握 75%/70%）可合并一轮；② coverage-gap 高把握候选 syncmanager SwitchTransport 回滚契约测试；③ scan-mock-leak 负结果归档 work/scout-20261230-夜间.md（9 新 seed × 184 文件全绿）。
+
+## 第 89 轮 · 2026-12-30（深夜二）
+
+- **选中项**：scan-dispose 候选 2+3 合并（bug 包 `N-1230-aisessions-agent-dispose-gate`，把握 75%/70%）——AiSessionsViewModel dispose 不约束 promoteNewSession 退避重试链（500ms→8s ×5）与 loadDetailDelta 自续链；AgentViewModel 连 dispose() 都没有。
+- **类型**：前端直接改。**编排**：worker 红证（4 用例，Object.create harness + 真实构造各一）→ 主链路 gate/pick → worker 修复（aisessions.tsx +16/-1、agent.tsx +23/-1）→ 主链路 prove + CRITICAL 评级全量回归背书。
+- **验证数字**：红证 3 failed（dispose 后 Summary 1 次/重试链 +5 次/dispose undefined）→ prove 4/4 绿（契约 4 passed / aisessions 面 71 文件 1044 / tsc 62=62 / eslint 0）；**全量 vitest 490 文件 5200 passed 0 failed**（detect-changes 13 symbols CRITICAL 的背书）。
+- **过程事件**：① 判据 2 笔误（grep "0 failed" 全绿时不打印，L-0012 同型）→ 按第 77 轮 N44b 先例修正为 grep "1044 passed"；② L-0014 短格式自检首次实战抓到 23 个被剪投影文件并恢复（长格式假阴性教训修正后立功）。
+- **commit**：见 git log。
+- **下轮线索**：① coverage-gap 高把握候选：syncmanager SwitchTransport 回滚契约测试（「baseline 同步失败时旧配置/engine 必须保持不变」safety property 未测）；② scan-dispose 3 候选已全部收口（vdom/aisessions/agent），dispose 族收口完毕。

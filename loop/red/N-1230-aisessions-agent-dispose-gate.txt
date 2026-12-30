@@ -1,0 +1,16 @@
+N-1230-aisessions-agent-dispose-gate 红证（改前，2026-12-30 第 89 轮，HEAD bcf178c9e）
+契约：frontend/app/view/aisessions/aisessions-agent-dispose.test.tsx（新，4 用例；worker 写红证、主链路亲跑复核）
+命令：cd /Users/nita/Primary/projects/snorkeling && npx vitest run frontend/app/view/aisessions/aisessions-agent-dispose.test.tsx
+
+改前结果：Test Files 1 failed (1) · Tests 3 failed | 1 passed (4)
+1) AiSessionsViewModel：dispose 后 promoteNewSession 不再发 Summary RPC
+   → expected "spy" to not be called at all, but actually been called 1 times
+2) AiSessionsViewModel：dispose 清挂起的 promote 重试定时器
+   → expected 5 to be 1（dispose 后推进 10s，退避重试链继续打满剩余 5 次 Summary；fixture 自检 callsAtDispose=1 后红在增长断言）
+3) AgentViewModel：有 dispose() 且置闸门
+   → expected 'undefined' to be 'function'（agent.tsx 全文无 dispose，block.tsx 的 viewModel?.dispose?.() 对它是 no-op）
+4) 正常路径防过度修复：未 dispose 时恰好 1 次 Summary → PASS（改前即绿）
+
+根因：AiSessionsViewModel.dispose()（aisessions.tsx:1028-1037）只清 filter 定时器/退订/persistFilterState，
+promoteNewSession 退避重试 setTimeout（514-518，500ms→8s ×5）与 loadDetailDelta 自续链不受约束；
+AgentViewModel（agent.tsx:35）实现 ViewModel 接口但无 dispose()。
