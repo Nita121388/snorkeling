@@ -2,7 +2,7 @@
 
 # QUEUE
 
-> 生成于 2026-12-30T22:28:45Z · 真相源 `loop/queue.json`（人/看板经 `bin/queue.mjs` 写）
+> 生成于 2026-12-30T22:29:03Z · 真相源 `loop/queue.json`（人/看板经 `bin/queue.mjs` 写）
 
 | 包 | 优先级 | 类型 | 门 | 门状态 | 运行 | 说明 |
 |---|---|---|---|---|---|---|
@@ -183,7 +183,7 @@
 | `N-1230-term-disposed-gate` | P2 | bug | 1/1 | clear | committed | TermViewModel dispose 后 controller 状态补拉缺 disposed 闸门：在途 resync 回调/重试续排会对已销毁块打 RPC 并写死 model 的 atom（N65 留的收尾） |
 | `N-1230-vdom-dispose-gate` | P2 | bug | 1/1 | clear | committed | VDomModel.dispose() 不置 disposed 也不清挂起 render 定时器——在途 WaitForRouteCommand 回调/遗留 queuedUpdate 定时器在 dispose 后仍对已销毁块发 VDomRenderCommand RPC 并写已销毁 model 的 atoms（term-disposed-gate 同型，scan-dispose 候选1，把握~85%） |
 | `N-1230-vitest-shuffle-order-fix` | P2 | bug | 1/1 | clear | committed | vitest --sequence.shuffle 顺序依赖收口：5 个测试文件在随机顺序下红（i18n 语言泄漏×2 / mock 覆盖不还原 / 共享 oref id 段缓存污染 / doMock 泄漏） |
-| `N-1231-agenthook-latestbackup-suffix` | P2 | bug | 1/1 | clear | green | LatestBackup 后缀匹配歧义：backup 文件名 <ts>-<baseName> 只按 \"-\"+baseName 后缀匹配——my-config.toml 的备份会命中 config.toml 的查询（RestoreBackup 写错文件的 bytes、footprint 报错路径）（scout 深读候选 3） |
+| `N-1231-agenthook-latestbackup-suffix` | P2 | bug | 1/1 | clear | committed | LatestBackup 后缀匹配歧义：backup 文件名 <ts>-<baseName> 只按 \"-\"+baseName 后缀匹配——my-config.toml 的备份会命中 config.toml 的查询（RestoreBackup 写错文件的 bytes、footprint 报错路径）（scout 深读候选 3） |
 | `N-1231-agenthook-probe-hard-timeout` | P2 | bug | 1/1 | clear | committed | RunProbe 超时非硬超时：孙进程继承 stdout/stderr 管道时 cmd.Run() 阻塞远超 timeout（scout 实测 200ms 超时 5.02s 才返回）——wsh hook ping 会被挂死而非宣传的 5s 上限；补 cmd.WaitDelay |
 | `N-1231-agenthook-toml-header-comment` | P2 | bug | 1/1 | clear | committed | tomlTableHeader 不认表头尾注释（[features] # comment）与内部空格（[ features ]）——CodexConfigContentHooksEnabled 误报 disabled + BuildCodexConfigWithHooks 追加第二个 [features] 表产出非法 TOML 写坏用户 config.toml（scout 深读候选 1，把握最高） |
 | `N-1231-syncmanager-switchtransport-contract` | P2 | chore | 1/1 | clear | committed | syncmanager SwitchTransport 安全属性零测试：baseline 同步失败时旧配置/engine 必须保持不变（函数注释自称 safety property 但未测）——补回滚契约测试，红则修 |

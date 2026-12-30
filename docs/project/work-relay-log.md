@@ -1098,5 +1098,5 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **类型**：非前端 bug 直接修。**编排**：worker 红证+修复合一（红证 2 failed 与 scout 预测逐字吻合 → 修复 → 全绿）→ 主链路复核+gate/pick/prove。
 - **改动文件**：`pkg/agenthook/backup.go`（backupNameRe 精确形状匹配 +35/-6；ListBackups Base 语义对齐，零调用方确认）、`pkg/agenthook/backup_test.go`（+2 用例）。
 - **验证数字**：红证 2 failed → prove 3/3 绿（2 用例 / 整包 / vet 0）+ 相关族 -count=3 稳定；detect-changes 6 symbols low。
-- **commit**：见 git log。
+- **commit**：75eceefbb。
 - **下轮线索**：深读候选 4（dedup 先记后投递）涉及 at-most-once 设计语义——**转 INBOX 提议给 nita** 不直接改；agenthook 深读 4 候选处置完毕（3 修 1 提议）。
