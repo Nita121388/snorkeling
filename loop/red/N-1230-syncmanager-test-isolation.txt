@@ -1,0 +1,8 @@
+    syncmanager_test.go:455: benign collision must not record an error, got "pull: boom"
+FAIL
+FAIL	github.com/wavetermdev/waveterm/pkg/syncmanager	0.148s
+FAIL
+红证细节（2026-12-30 第 85 轮，HEAD 09c34e92b）：
+- 迭代 1 PASS；迭代 2/3 FAIL：syncmanager_test.go:455 "benign collision must not record an error, got \"pull: boom\""
+- 根因：setup(t) 重置 engine/lastError/lastRunAt/lastResult 但漏 lastRunError；本测试末段 recordRunOutcome(errors.New("pull: boom")) 写入的 lastRunError 跨迭代残留，下一迭代 currentStatusLocked().LastError=firstNonEmpty(lastRunError,lastError) 非空。
+- 复现命令：go test ./pkg/syncmanager/ -run TestRecordRunOutcomeTreatsAlreadyRunningAsBenign -count=3（确定性红 2/3）

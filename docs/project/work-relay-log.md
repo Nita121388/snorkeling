@@ -1002,3 +1002,12 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **过程事件**：prove 判据 3 首跑红——tsc 89>62，系把 `disposed` 加进测试 harness 交叉类型致交叉塌缩 never（27 条新错全在测试文件）；改 `(vm as any).disposed` 后 62=62。另踩 L-0014 实锤：`queue gate` 清掉 18 个 gates 投影文件，按纪律 `git checkout loop/gates/` + `queue rebuild` 恢复（删除行自检 0）。
 - **commit**：c36bbf776（第 84 轮）；detect-changes 报告 7 files/12 symbols/10 processes/risk high（驱动=测试 harness makeViewModel 与 docs 节，产品符号仅 term-model 同文件三私有方法）。
 - **下轮线索**：① 160 条 eslint warnings 全为 no-unused-vars 人工收敛类，不自动修；② `queue gate` 清 rebuild 产物的引擎修复仍挂 snorkeling INBOX #20，未动。
+
+## 第 85 轮 · 2026-12-30（晚间）
+
+- **选中项**：`go test ./pkg/... -count=3` 压力采数抓到 `pkg/syncmanager` 的 `TestRecordRunOutcomeTreatsAlreadyRunningAsBenign` 跨迭代红（bug 包 `N-1230-syncmanager-test-isolation`）——`setup(t)` 重置了 engine/lastError/lastRunAt/lastResult 但漏 `lastRunError`，本测试末段写入的 "pull: boom" 残留污染下一迭代良性断言。
+- **类型**：测试隔离修复（产品零改动）。**改动文件**：`pkg/syncmanager/syncmanager_test.go`（setup 加 `lastRunError = ""` 一行）。
+- **验证数字**：红证 迭代 2/3 FAIL（syncmanager_test.go:455）→ prove 3/3 绿（-count=3 ok / 该用例 -count=5 ok / vet 0）；全仓 `go test ./pkg/... -count=3` 双跑 0 FAIL（84 包）。
+- **过程事件**：gate 后 gates 删除行自检 0（第 84 轮已按 L-0014 恢复过投影文件，本轮未再剪枝）。
+- **commit**：见 git log。
+- **下轮线索**：① vitest 全量今日三跑（71.4s/61.4s/…）均 488 文件 5191 passed，无 flaky 迹象；② 可选：把 `-count=3` 全仓扫纳入性能守卫台账定期采样。

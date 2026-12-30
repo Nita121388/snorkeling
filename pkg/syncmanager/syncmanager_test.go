@@ -32,6 +32,7 @@ func setup(t *testing.T) {
 	mu.Lock()
 	engine = nil
 	lastError = ""
+	lastRunError = ""
 	lastRunAt = time.Time{}
 	lastResult = runSummary{}
 	mu.Unlock()

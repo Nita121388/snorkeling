@@ -2,7 +2,7 @@
 
 # 工作项索引
 
-> 生成于 2026-12-30T10:25:00Z · 真相源 `loop/items/*.md`（人写）+ `loop/gates.json`（机器写）
+> 生成于 2026-12-30T11:03:49Z · 真相源 `loop/items/*.md`（人写）+ `loop/gates.json`（机器写）
 
 ## P0（23）
 
@@ -162,7 +162,7 @@
 - [ ] `N-1119-scheduled-task-agent` — 定时任务 agent 化：CLI/MCP 创建 + headless/建块双模式 + 启动补跑 · feature · self · 合规（G5）待办
 - [x] `F-1113-persona-create-ui-r2` — A2 创建向导：两步向导 + 三入口 + 同源文件树预览 · feature · self · 门已清
 
-## P2（93）
+## P2（94）
 
 - [x] `N-1105-queue-failopen` — queue.json 解析失败不再静默清空（回退 last-good 快照） · bug · internal · 门已清
 - [x] `N-1106-agent-tag-catalog` — Agent 卡片标签候选：全局清单 + 计数 · feature · self · 门已清
@@ -183,6 +183,7 @@
 - [ ] `N-1212-tool-row-compact` — 2026-12-12 agent GUI Block 工具执行行排版过松：每条工具消息固定 mt-4 且脚下垫一行始终占高的页脚（#消息ID badge + 复制/批注按钮，仅 opacity-0 隐藏），两条工具执行之间间距翻倍、编号悬在每条工具行下；建议工具类消息做紧凑模式（收紧连续工具间距 + ID/按钮改 hover 浮层不占高或折进标题行），正式消息排版不变 @任务调度 Hero（task-dispatcher 会话 26a68e13） · bug · self · 门已清
 - [ ] `N-1228-testdriver-oidc-guard` — TestDriver.ai Run CI 红收口：run_testdriver job 缺 OIDC id-token 权限 + 需第三方账户，fork 上 59/60 从未绿过 —— 加 vars.TESTDRIVER_ENABLED=='true' 开关默认跳过 run_testdriver · fix-small · self · 门已清
 - [ ] `N-1230-agentsend-ack-spin-fix` — agentsend 提交确认 ack 循环 agent 分支忙等自旋：零 sleep 全核空转（INBOX #15① 残留根因之一）——补 100ms 轮询间隔 · bug · self · 门已清
+- [ ] `N-1230-syncmanager-test-isolation` — syncmanager 测试 setup 漏重置全局 lastRunError：TestRecordRunOutcomeTreatsAlreadyRunningAsBenign 在 -count>1 下跨迭代红（本包自身写入的 pull: boom 残留污染下一迭代良性断言） · bug · self · 门已清
 - [ ] `N-1230-term-disposed-gate` — TermViewModel dispose 后 controller 状态补拉缺 disposed 闸门：在途 resync 回调/重试续排会对已销毁块打 RPC 并写死 model 的 atom（N65 留的收尾） · bug · self · 门已清
 - [ ] `N13-1216-overview-scrollbar-remaining-sites` — Overview 剩余两处滚动条收口：甘特 timeline 与定时任务条去 scrollbar-width 接统一自绘 · bug · self · 门已清
 - [ ] `N40-1217-conntypeahead-actions-i18n` — 连接 typeahead 弹窗 6 处动作行/组头硬编码英文 i18n 化：zh 界面不再弹英文（Reconnect to X / Disconnect X / Edit Connections / X (New Connection) / Local / Remote） · bug · self · 门已清
