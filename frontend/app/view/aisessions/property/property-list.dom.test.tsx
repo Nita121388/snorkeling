@@ -180,7 +180,8 @@ describe("PropertyList — agent 布局（hover 卡）", () => {
         mount(<PropertyList summary={agentSummary()} mode="detail" layout="agent" canEdit onChange={vi.fn()} />);
         const value = row("updated_at")!.querySelector(".property-text")!;
         expect(value.textContent).toBe("3m ago");
-        expect(value.getAttribute("title")).toContain("2026");
+        // N-1101：年份动态断言（跨年不炸）——title 含 updatedAt 的绝对年份。
+        expect(value.getAttribute("title")).toContain(String(new Date(now - 3 * 60_000).getFullYear()));
     });
 
     it("空值渲染 —，不再出现 Empty 英文占位", () => {

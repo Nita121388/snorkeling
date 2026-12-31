@@ -1,0 +1,7 @@
+N-1101-property-list-year-boundary-testfix 红证（改前，2027-01-01 第 108 轮，HEAD 8bbffaa18 + 107 未提交改动）
+命令：cd /Users/nita/Primary/projects/snorkeling && npx vitest run frontend/app/view/aisessions/property/property-list.dom.test.tsx
+改前结果：Tests 1 failed | 24 passed (25)
+AssertionError: expected 'Jan 1, 2027 03:26' to contain '2026'
+（property-list.dom.test.tsx:183 硬编码 toContain("2026")；跨年 2027-01-01 后 updatedAt=now-3min 落在 2027 必红）
+验证：git stash 本轮 107 改动后同样红 → 预存缺陷（非 107 引入）
+修法：断言改为含动态年份 String(new Date(now - 3*60_000).getFullYear())，语义不变（title 含绝对年份）。
