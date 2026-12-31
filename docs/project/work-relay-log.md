@@ -1219,3 +1219,13 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **验证数字**：prove 2/2 绿（红证 1 failed→25 passed；全量 497 文件 5214 passed 0 failed 恢复）。
 - **commit**：1169ec2c7。
 - **下轮线索**：同类「年份硬编码断言」可全仓 grep "toContain(\\"2026\\")" 扫一遍（本轮只修了全量唯一红那例）。
+
+## 第 109 轮 · 2027-01-01（i18n 盲区 term-model 分片 1）
+
+- **选中项**：i18n 盲区 term-model 71 处分片 1（bug 包 `N-1101-term-menu-i18n`）——term-model.ts 1372-1810 右键菜单/会话菜单 25 处硬编码英文（Copy/Copy Logical Line/Copy Selection as One Line/Send to Wave AI/Open in Preview/Open File in Default App/Show in Folder/Copy File Path/Open URL in External Browser/Paste/Copy Session Debug Info/Show Terminal Environment…/Open Agent Folder/Copy Agent Session ID/Open Session Detail/Edit Agent Session Note.../Copy Terminal Session ID/Split Horizontally/Split Vertically/File Browser/Save Session As.../scrollback 保存失败+无内容提示）。
+- **类型**：前端直接改。**编排**：主链路建包+红证（判据 1 实测 24≠0）→ worker 迁移+契约 → 主链路 prove 采数字。
+- **改动文件**：`term-model.ts`（25 处 i18n.t，±50 行）、en/zh `term.json`（各 +27 行，4 空格缩进保持零重排）、`term-model-menu-i18n.test.ts`（新 2 用例：源码 25 条不回归 + locale 双语契约）。
+- **验证数字**：prove 4/4 绿（grep 24→0 / 2 passed / i18n 扫描 0+parity 0 / tsc 62=62）；term 面 31 文件 248 passed + selection-copy-overlay 6 passed；G7 ⏭ skipped（菜单文案）。
+- **过程备注**：L-0014 短格式自检本班两次抓到 gate 剪 23 个投影文件（建包时 + g5 签门时），均 git checkout 恢复；scout 深读并行在飞（agentcontrol/agentrun，产出另档）。
+- **commit**：ac4d06e12。
+- **下轮线索**：term-model 残留分片（174-818 状态/提示 ~14 处 + 1824-2204 主题/字体/选项菜单 ~40 处 + term-init-start 3 处 + 同区间 ternary ~1500/1533、unknown error 1799）+ app.tsx 剪贴板菜单 4 串；scout agentcontrol/agentrun 候选待核证。

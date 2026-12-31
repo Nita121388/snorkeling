@@ -1,6 +1,0 @@
-{
-  "g2": {
-    "redProof": "npx vitest run frontend/app/commontext/commontext-paste-image.test.ts: 1 failed | 16 passed; uses the default writer when no writer is injected -> Image paste failed (32 B): write is not a function",
-    "at": "2026-11-25T03:17:07Z"
-  }
-}

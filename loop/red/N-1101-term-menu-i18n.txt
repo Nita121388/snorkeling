@@ -1,0 +1,15 @@
+N-1101-term-menu-i18n 红证（改前，2027-01-01 第 109 轮，HEAD deb85bf8d）
+缺口实证（数字锚点，i18n 盲区 scout 同型续扫：term-model 71 处第 1 片）：
+1. `sed -n '1372,1810p' frontend/app/view/term/term-model.ts | grep -cE '(label|title|text|children)\s*:\s*["`][A-Z]'` → 24（改后须 0；实测 2027-01-01，模板串 1801 行 char class 未计入，同列修复范围）
+2. 25 处硬编码英文（ContextMenuItem label / ErrorMsg children）：
+   - 1372 Copy、1384 Copy Logical Line、1393 Copy Selection as One Line、1403 Send to Wave AI
+   - 1443 Open in Preview、1456/1479 Open File in Default App、1462/1485 Show in Folder、1469 Copy File Path
+   - 1511 Open URL in External Browser、1523 Paste
+   - 1629 Copy Session Debug Info、1636 Show Terminal Environment…、1645 Open Agent Folder
+   - 1660 Copy Agent Session ID、1666 Open Session Detail、1675 Edit Agent Session Note...
+   - 1701 Copy Terminal Session ID、1739 Split Horizontally、1749 Split Vertically
+   - 1766 File Browser、1786 Save Session As...
+   - 1801 `Failed to save session scrollback: ${errorMessage}`、1807 No scrollback content to save.
+3. 同文件 301/310/325/1897 已用 i18n.t（term.json 已注册）；对象字面量不进 scan-hardcoded 任何分支（盲区根因）
+4. 不在 scripts/i18n/allowlist.json；无既有测试断言这些英文串
+修法：term:contextMenu.* / term:sessionMenu.* 键组（en 逐字、zh 自然中文含插值 {{error}}）+ i18n.t + 契约测试 2 用例（源码契约 + en/zh 键契约）。
