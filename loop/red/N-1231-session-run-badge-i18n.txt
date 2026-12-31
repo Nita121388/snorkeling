@@ -1,0 +1,7 @@
+N-1231-session-run-badge-i18n 红证（改前，2026-12-31 第 106 轮，HEAD cc6c6b428）
+缺口实证（数字锚点）：
+1. `grep -c i18n frontend/app/view/aisessions/session-run-badge-view.ts frontend/app/view/aisessions/session-run-badge.tsx` → **0 / 0**（两文件零 i18n）
+2. 硬编码串（grep 命中 ≥8）：view 的 "Chat"/"Running"/"GUI chat is running in this session"/"This session has a live block in the app — click to jump to block"；badge.tsx 的 "Thinking"/"Replying"/"Tool"/"Background"/"Error"/"Headless run failed" 等 ~12 串
+3. 同目录 20+ aisessions 文件已用 i18n.t（对比破口）；不在 allowlist（纯 .ts 返回 label/title 不进 scan-hardcoded 任何分支）
+4. i18n 盲区 scout 候选 6
+修法：aisessions:runBadge.* 键组（en 逐字、zh 自然中文含插值）+ i18n.t + 契约测试 2 用例。

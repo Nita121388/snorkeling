@@ -9,8 +9,13 @@
 
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { initI18n } from "@/i18n/config";
+
+// 文案已迁 i18n（N-1231-session-run-badge-i18n）：纯函数分支锁断言英文基线，钉 en。
+beforeAll(async () => {
+    await initI18n("en");
+});
 import {
     buildHeadlessRunBadgeView,
     SessionRunBadge,

@@ -773,5 +773,15 @@
         "running": "运行中",
         "background": "后台保活",
         "error": "出错"
+    },
+    "runBadge": {
+        "chat": "对话",
+        "guiChatTitle": "此会话有正在进行的 GUI 对话",
+        "jumpSuffix": " — 点击跳转到块",
+        "liveBlockTitle": "此会话在应用中有活跃块 — 点击跳转到块",
+        "toolPlain": "工具",
+        "headlessInProgress": "后台无头运行进行中 — {{label}}；关闭此视图不会中断它",
+        "headlessFinished": "后台无头运行已完成本轮 — agent 在后台保持就绪",
+        "headlessFailed": "后台无头运行失败"
     }
 }

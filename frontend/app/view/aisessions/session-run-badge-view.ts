@@ -17,6 +17,7 @@
 import { agentStatusPresentation } from "@/app/agent-status/agent-status-derive";
 import { formatAgentChipRuntime, needsAgentChipRuntime } from "@/app/agent-status/agent-status-runtime";
 import type { AgentStatus } from "@/app/agent-status/agent-status-types";
+import { i18n } from "@/i18n/config";
 import type { SessionRunningState } from "./use-sessions-running";
 
 /**
@@ -122,9 +123,9 @@ export function buildSessionRunBadgeView(input: BuildSessionRunBadgeViewInput): 
     if (runningState == null) {
         return {
             tone: "chat",
-            label: "Chat",
+            label: i18n.t("aisessions:runBadge.chat"),
             runtime: "",
-            title: "GUI chat is running in this session",
+            title: i18n.t("aisessions:runBadge.guiChatTitle"),
             clickable: false,
             className: buildClassName("chat"),
             icon: "comment-dots",
@@ -144,7 +145,8 @@ export function buildSessionRunBadgeView(input: BuildSessionRunBadgeViewInput): 
             tone: "agent",
             label: presentation.label,
             runtime,
-            title: `${presentation.title} — click to jump to block`,
+            // presentation（共享呈现层）的 title 本身不在此轮范围；后缀走 i18n 拼接。
+            title: `${presentation.title}${i18n.t("aisessions:runBadge.jumpSuffix")}`,
             clickable: true,
             className: buildClassName("agent", ToneClassByState[status.state]),
             icon: presentation.icon,
@@ -155,9 +157,9 @@ export function buildSessionRunBadgeView(input: BuildSessionRunBadgeViewInput): 
     // 不写 "Working"：那需要 phase（thinking / tool），没有就是没有。
     return {
         tone: "live",
-        label: "Running",
+        label: i18n.t("aisessions:run.running"),
         runtime: "",
-        title: "This session has a live block in the app — click to jump to block",
+        title: i18n.t("aisessions:runBadge.liveBlockTitle"),
         clickable: true,
         className: buildClassName("live"),
         icon: "",

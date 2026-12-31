@@ -30,6 +30,7 @@ import {
     useHeadlessRuns,
     useSessionHeadlessRun,
 } from "@/app/store/headless-runs-store";
+import { i18n } from "@/i18n/config";
 import "@/app/view/aisessions/session-run-badge.scss";
 import { cn, useAtomValueSafe } from "@/util/util";
 import * as jotai from "jotai";
@@ -132,15 +133,16 @@ export function buildHeadlessRunBadgeView(
         case "queued":
         case "sending":
         case "streaming": {
-            let label = "Running";
-            if (run.phase === "thinking") label = "Thinking";
-            else if (run.phase === "reply") label = "Replying";
-            else if (run.phase === "tool") label = run.toolName ? `Tool: ${run.toolName}` : "Tool";
+            let label = i18n.t("aisessions:run.running");
+            if (run.phase === "thinking") label = i18n.t("aisessions:run.thinking");
+            else if (run.phase === "reply") label = i18n.t("aisessions:run.replying");
+            else if (run.phase === "tool")
+                label = run.toolName ? i18n.t("aisessions:run.tool", { name: run.toolName }) : i18n.t("aisessions:runBadge.toolPlain");
             const since = run.startedAt ?? run.updatedAt ?? nowMs;
             return {
                 label,
                 runtime: formatAgentChipRuntime(since, nowMs),
-                title: `Headless run in progress — ${label.toLowerCase()}; closing this view does not interrupt it`,
+                title: i18n.t("aisessions:runBadge.headlessInProgress", { label: label.toLowerCase() }),
                 classSuffix: "is-streaming",
                 icon: "",
                 active: true,
@@ -148,18 +150,18 @@ export function buildHeadlessRunBadgeView(
         }
         case "idle":
             return {
-                label: "Background",
+                label: i18n.t("aisessions:run.background"),
                 runtime: "",
-                title: "Headless run finished its turn — the agent stays warm in the background",
+                title: i18n.t("aisessions:runBadge.headlessFinished"),
                 classSuffix: "is-idle",
                 icon: "moon",
                 active: false,
             };
         case "error":
             return {
-                label: "Error",
+                label: i18n.t("aisessions:run.error"),
                 runtime: "",
-                title: run.error || "Headless run failed",
+                title: run.error || i18n.t("aisessions:runBadge.headlessFailed"),
                 classSuffix: "is-error",
                 icon: "triangle-exclamation",
                 active: false,

@@ -8,9 +8,15 @@
 // 用户看到的就是新的语义混淆 —— 而这次改动本来就是为了消掉语义混淆。
 
 import type { AgentStatus } from "@/app/agent-status/agent-status-types";
-import { describe, expect, it } from "vitest";
+import { initI18n } from "@/i18n/config";
+import { beforeAll, describe, expect, it } from "vitest";
 import { buildSessionRunBadgeView, mergeRowRunning } from "./session-run-badge-view";
 import type { SessionRunningState } from "./use-sessions-running";
+
+// 文案已迁 i18n（N-1231-session-run-badge-i18n）：本文件断言英文基线，钉 en。
+beforeAll(async () => {
+    await initI18n("en");
+});
 
 const Now = 1_700_000_000_000;
 

@@ -2,7 +2,7 @@
 
 # QUEUE
 
-> 生成于 2026-12-31T01:03:10Z · 真相源 `loop/queue.json`（人/看板经 `bin/queue.mjs` 写）
+> 生成于 2026-12-31T01:18:27Z · 真相源 `loop/queue.json`（人/看板经 `bin/queue.mjs` 写）
 
 | 包 | 优先级 | 类型 | 门 | 门状态 | 运行 | 说明 |
 |---|---|---|---|---|---|---|
@@ -270,6 +270,7 @@
 | `N-1231-preview-dirutils-i18n` | P3 | bug | 1/1 | clear | committed | preview-directory-utils.tsx 整文件 0 处 i18n：删除确认对话框（Are you sure…/Delete/Delete Recursively）+ 目录排序菜单 + VCS/文件操作菜单 ~30 串硬编码英文（zh UI 右键菜单/确认框全英文，i18n 盲区候选 5） |
 | `N-1231-refresh-overview-i18n` | P3 | bug | 1/1 | clear | committed | UI 普查 ★项：Overview 头部刷新按钮 title 硬编码英文 \"Refresh overview\"/\"Refreshing overview…\"（session-overview.tsx:3714 对象字面量逃过 scan-hardcoded 闸门，与 12-17 conntypeahead 同型；zh UI 显示英文 tooltip） |
 | `N-1231-refresh-status-icon-i18n` | P3 | bug | 1/1 | clear | committed | refresh-status-icon 整模块无 i18n：aisessions 头部刷新状态图标 tooltip/ariaLabel/相对时间全英文（Up to date/Syncing sessions…/just now/…s ago 等 ~20 处，STATUS_CONFIG 常量表+局部变量赋值逃过闸门）——i18n 盲区扫描候选 1 |
+| `N-1231-session-run-badge-i18n` | P3 | bug | 1/1 | clear | green | session-run-badge / session-run-badge-view 两文件 0 处 i18n：运行徽章 label（Chat/Running/Thinking/Replying/Tool/Background/Error）与 title tooltip ~12 串硬编码英文（zh UI 会话列表徽章/悬停全英文，i18n 盲区候选 6） |
 | `N-1231-tsunami-menu-i18n` | P3 | bug | 1/1 | clear | committed | tsunami 右键菜单 4 项硬编码英文（Stop WaveApp / Restart WaveApp / Restart WaveApp and Force Rebuild / Remix WaveApp in Builder）——对象字面量 ContextMenuItem label 逃过闸门，同文件其余文案已迁 i18n（i18n 盲区候选 2） |
 | `N-1124-agentsend-image-paste` | P3 | feature | 3/3 | clear | green | Overview composer 支持粘贴图片（落盘 + markdown 引用） |
 | `N-1207-block-shot-single-rect` | P3 | bug | 1/1 | clear | released | block shot：单块 Tab 截图回退整容器矩形的 bug 修复 |

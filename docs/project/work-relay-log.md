@@ -1193,3 +1193,12 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **验证数字**：prove 4/4 绿（grep 0 / 2 passed / i18n 扫描 0 + parity 0 / tsc 62=62）；preview 面 48 文件 578 passed；detect-changes 33 symbols HIGH → 全量 495 文件 5210 passed 0 failed 背书；eslint exit 0。
 - **commit**：4a637c4db。
 - **下轮线索**：盲区剩 preview-model 工具栏 ~30 串（候选 3）/ session-run-badge（候选 6）/ term-model 71 处（最多，建议再分 2-3 轮：菜单族/状态提示/主题字体）。
+
+## 第 106 轮 · 2026-12-31（i18n 盲区候选6）
+
+- **选中项**：i18n 盲区 scout 候选 6（bug 包 `N-1231-session-run-badge-i18n`）——session-run-badge / session-run-badge-view 两文件 0 处 i18n（运行徽章 label/title ~12 串）。
+- **类型**：前端直接改（复用优先：既有 run.* 6 键 + 新增 runBadge.* 8 键）。
+- **改动文件**：`session-run-badge-view.ts`、`session-run-badge.tsx`（15 处 i18n.t）、en/zh `aisessions.json`（+runBadge 8 键）、`session-run-badge-i18n.test.ts`（新 2 用例）、两既有测试文件必要同步（initI18n("en") 钉基线）。
+- **验证数字**：prove 4/4 绿（grep 0 / 2 passed / i18n 扫描 0 + parity 0 / tsc 62=62）；aisessions 面 72 文件 1046 passed；eslint exit 0。
+- **commit**：见 git log。
+- **下轮线索**：盲区剩 preview-model 工具栏 ~30 串（候选 3）/ term-model 71 处（菜单族→状态提示→主题字体，建议 2-3 轮）；候选 1/2/4/5/6 全部收口。

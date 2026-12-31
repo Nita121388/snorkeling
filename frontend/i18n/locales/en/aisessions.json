@@ -773,5 +773,15 @@
         "running": "Running",
         "background": "Background",
         "error": "Error"
+    },
+    "runBadge": {
+        "chat": "Chat",
+        "guiChatTitle": "GUI chat is running in this session",
+        "jumpSuffix": " — click to jump to block",
+        "liveBlockTitle": "This session has a live block in the app — click to jump to block",
+        "toolPlain": "Tool",
+        "headlessInProgress": "Headless run in progress — {{label}}; closing this view does not interrupt it",
+        "headlessFinished": "Headless run finished its turn — the agent stays warm in the background",
+        "headlessFailed": "Headless run failed"
     }
 }
