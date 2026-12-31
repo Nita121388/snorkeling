@@ -6,5 +6,11 @@
     "error": {
         "noAppPath": "必须设置应用路径或应用 ID（tsunami:apppath 或 tsunami:appid）",
         "invalidController": "无效的 controller（必须是 'tsunami'）"
+    },
+    "menu": {
+        "stop": "停止 WaveApp",
+        "restart": "重启 WaveApp",
+        "restartRebuild": "强制重建并重启 WaveApp",
+        "remix": "在构建器中 Remix WaveApp"
     }
 }

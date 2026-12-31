@@ -1,0 +1,7 @@
+N-1231-tsunami-menu-i18n 红证（改前，2026-12-31 第 103 轮，HEAD 582e24c93）
+缺口实证（数字锚点）：
+1. `grep -cE "Stop WaveApp|Restart WaveApp|Remix WaveApp" frontend/app/view/tsunami/tsunami.tsx` → **3+**（改后须 0）
+   —— 204/208/212/223 行 ContextMenuItem label 硬编码英文（对象字面量逃过 scan-hardcoded）
+2. 同文件 tsunami:title/start/error.* 均已 i18n.t 迁移（对比破口）；tsunami 命名空间已注册（zh/tsunami.json 存在）
+3. 不在 allowlist；i18n 盲区 scout 候选 2
+修法：tsunami.json 加 menu 键 4 条（en 逐字一致、zh 自然中文，WaveApp 品牌保留）+ 菜单 label 改 i18n.t + 契约测试 2 用例。

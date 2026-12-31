@@ -201,15 +201,15 @@ class TsunamiViewModel extends WebViewModel {
         // Add tsunami-specific menu items at the beginning
         const tsunamiItems: ContextMenuItem[] = [
             {
-                label: "Stop WaveApp",
+                label: i18n.t("tsunami:menu.stop"),
                 click: () => this.destroyController(),
             },
             {
-                label: "Restart WaveApp",
+                label: i18n.t("tsunami:menu.restart"),
                 click: () => this.restartController(),
             },
             {
-                label: "Restart WaveApp and Force Rebuild",
+                label: i18n.t("tsunami:menu.restartRebuild"),
                 click: () => this.restartAndForceRebuild(),
             },
             {
@@ -220,7 +220,7 @@ class TsunamiViewModel extends WebViewModel {
         if (showRemixOption) {
             tsunamiItems.push(
                 {
-                    label: "Remix WaveApp in Builder",
+                    label: i18n.t("tsunami:menu.remix"),
                     click: () => this.remixInBuilder(),
                 },
                 {

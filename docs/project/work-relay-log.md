@@ -1166,3 +1166,12 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **过程备注**：`i18n.t(cfg.ariaLabelKey)` 传 plain string 曾触 TS2345（tsc +1）→ StatusAriaLabelKey 字面量联合类型修；契约测试首版断言过宽命中 doc 注释 → 改锁带引号形态。
 - **commit**：1b709c73e。
 - **下轮线索**：i18n 盲区剩余 5 强候选（tsunami 菜单 / preview-model 工具栏 ~30 串含 857 行 ternary 同型 / path-panel-model / preview-directory-utils / session-run-badge）+ term-model 71 处；闸门加严待 nita 拍板（INBOX）。
+
+## 第 103 轮 · 2026-12-31（09:00 检查点，i18n 盲区候选2）
+
+- **选中项**：i18n 盲区 scout 候选 2（bug 包 `N-1231-tsunami-menu-i18n`）——tsunami 右键菜单 4 项 label 硬编码英文（Stop WaveApp / Restart WaveApp / Restart WaveApp and Force Rebuild / Remix WaveApp in Builder）。
+- **类型**：前端直接改。**编排**：worker 修复+契约 → 主链路 prove（同 101/102 模式）。
+- **改动文件**：`tsunami.tsx`（4 label → i18n.t）、en/zh `tsunami.json`（+menu 段 4 键）、`tsunami-menu-i18n.test.ts`（新 2 用例，tsunami 目录首测）。
+- **验证数字**：prove 4/4 绿（grep 0 / 2 passed / i18n 扫描 0 + parity 0 / tsc 62=62）；detect-changes 2 symbols low。
+- **commit**：见 git log。
+- **下轮线索**：i18n 盲区候选 3-6（preview-model 工具栏 ~30 串 / path-panel-model / preview-directory-utils / session-run-badge）+ term-model 71 处——候选 3 量最大建议单独一轮；闸门加严待 nita（INBOX）。

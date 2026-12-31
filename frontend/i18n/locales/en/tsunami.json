@@ -6,5 +6,11 @@
     "error": {
         "noAppPath": "App path or app ID must be set (tsunami:apppath or tsunami:appid)",
         "invalidController": "Invalid controller (must be 'tsunami')"
+    },
+    "menu": {
+        "stop": "Stop WaveApp",
+        "restart": "Restart WaveApp",
+        "restartRebuild": "Restart WaveApp and Force Rebuild",
+        "remix": "Remix WaveApp in Builder"
     }
 }
