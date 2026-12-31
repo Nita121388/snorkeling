@@ -1154,5 +1154,5 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **改动文件**：`session-overview.tsx`（title 3 行）、en/zh `session-overview.json`（+2 键）、`refresh-overview-i18n.test.ts`（新 2 用例）。
 - **验证数字**：prove 4/4 绿（grep 0 / 2 passed / i18n 扫描 0 + parity 0 / tsc 62=62）；整面 448 passed。
 - **普查其余产出**：`heros/duty-relay/work/ui-polish/`（骨架重建 + 10 截图 + 9 条台账：1★已修 + 7☆待 nita + 1 设计选择）；原始 Kubai checklist v2 在旧 Windows 据点待迁移确认。
-- **commit**：见 git log。
+- **commit**：06ef60fe4。
 - **下轮线索**：普查 ☆ 项 7 条待 nita 拍板；dev:cdp 实例保持运行（白天窗可续采 CommonText/AI Sessions 面）；主 window target 截图超时（macOS 后台窗限制）用 T2 窗口。
