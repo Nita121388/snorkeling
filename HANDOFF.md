@@ -1,5 +1,13 @@
 # HANDOFF — 接手必读（2026-12-30 值勤更新）
 
+## 2026-12-31/2027-01-01 值勤续（第 88–108 轮，编排模式）：dispose 族/安全级 hubact/硬超时/i18n 盲区/跨年炸弹
+
+> **全部已 push origin/main（HEAD 05bc68a2f）。** 本机全门禁绿：vitest 全量 497 文件 5214 passed 0 failed（shuffle seed 1/2/3/5/7 全绿）/ go -count=2/3 全绿 / tsc 62=62 / i18n 0+0。
+> 88–99：dispose 族 3 包（vdom / aisessions+agent / term 已修）· agenthook 3 包（TOML 表头写坏 config.toml / RunProbe 硬超时 / LatestBackup 恢复错文件）· hub 4 包（ExecLoopRunner 硬超时 / 多词 solution 截断 / AskUser 并发双解 race / **hubact 人审门安全收口 P1**）· syncmanager 2 包覆盖加固 · README 四语言 · schema 漂移。
+> 100–107：UI 债务普查首轮（dev:cdp + CDP 截图 13 张 + 台账 9 条，`heros/duty-relay/work/ui-polish/`）· i18n 盲区 7 包（refresh-overview / refresh-status-icon / tsunami-menu / path-panel / preview-dirutils 70 处 / session-run-badge / preview-model 39 键）——闸门加严提案入 INBOX。
+> 108：跨年时间炸弹（property-list 测试硬编码 2026 → 动态年份）。
+> **下一棒线索**：i18n 盲区剩 term-model 71 处（分 2-3 轮）· 年份硬编码断言扫尾 · R98 决策包与 INBOX 3 条待 nita · 会话复盘见 `heros/duty-relay/work/retro-20261231-0101.md`。
+
 ## 2026-12-30 值勤（Mac 据点首班，第 77–87 轮）：挂账巡检 + ack 忙等自旋修复 + eslint 收敛 + flaky 收口 + 查因定稿 + 性能守卫复测 + dispose 闸门 + 测试隔离/乱序稳定性收口
 
 > **全部已 push origin/main（HEAD 100e5338d）。** 本机全门禁绿：go 88 包 0 FAIL / vitest 488 文件 5191 passed / tsc 62=62 / eslint 160 warnings 0 errors / i18n 0-0 / electron-vite build exit 0 / CI 绿。
