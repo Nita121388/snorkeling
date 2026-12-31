@@ -118,10 +118,45 @@ func BuildLiveSessions(ctx context.Context, req wshrpc.SessionLiveRequest) (*wsh
 	// Remaining chat entries have no block (closed block / not yet
 	// materialized). Runs owned by agentrun surface as View "headless" with a
 	// normalized issue state; plain GUI chats stay orphan-chat warnings.
-	headlessRuns := agentrun.DefaultManager().List(agentrun.ListFilter{ActiveOnly: true})
+	records = appendHeadlessRows(records, chatByKey, agentrun.DefaultManager().List(agentrun.ListFilter{ActiveOnly: true}))
+
+	fillSummaries(ctx, records)
+	records = dedupeRecords(records)
+	records = filterRecords(records, req.IncludeIdle)
+	records = sortRecords(records)
+
+	maxRows := req.MaxRows
+	if maxRows <= 0 || maxRows > defaultMaxRows {
+		maxRows = defaultMaxRows
+	}
+	if len(records) > maxRows {
+		records = records[:maxRows]
+		result.Partial = true
+	}
+	result.Records = records
+	return result, nil
+}
+
+// headlessRunKey keys a headless run for the join map. A run whose SessionID
+// has not resolved yet (cold start) has no chat-manager entry to join, so it
+// is keyed uniquely by RunID; chatKey has no discriminating power there and
+// would collapse same-source unresolved runs into one row.
+func headlessRunKey(run agentrun.RunSnapshot) string {
+	if run.SessionID == "" {
+		return "run:" + run.RunID
+	}
+	return chatKey(run.Source, run.SessionID)
+}
+
+// appendHeadlessRows merges the remaining (block-less) chat entries and the
+// active headless agentrun runs into records: a chat entry that matches a
+// live headless run becomes View "headless" with a normalized issue state;
+// plain GUI chats stay orphan-chat warnings; headless runs without a
+// chat-manager entry still get a row so they are observable from day one.
+func appendHeadlessRows(records []wshrpc.SessionLiveRecord, chatByKey map[string]chat.LiveChatInfo, headlessRuns []agentrun.RunSnapshot) []wshrpc.SessionLiveRecord {
 	headlessByKey := make(map[string]agentrun.RunSnapshot, len(headlessRuns))
 	for _, run := range headlessRuns {
-		headlessByKey[chatKey(run.Source, run.SessionID)] = run
+		headlessByKey[headlessRunKey(run)] = run
 	}
 	for _, info := range chatByKey {
 		key := chatKey(info.Source, info.SessionID)
@@ -144,7 +179,14 @@ func BuildLiveSessions(ctx context.Context, req wshrpc.SessionLiveRequest) (*wsh
 	}
 	// Headless runs whose chat session has no chat-manager entry yet (queued or
 	// still booting) still need a row so they are observable from day one.
-	for _, run := range headlessByKey {
+	// Iterate the runs slice (List order, newest-first) instead of the map so
+	// the output order is deterministic.
+	for _, run := range headlessRuns {
+		key := headlessRunKey(run)
+		if _, pending := headlessByKey[key]; !pending {
+			continue // already joined into a chat-manager row
+		}
+		delete(headlessByKey, key)
 		records = append(records, wshrpc.SessionLiveRecord{
 			Provider:    run.Source,
 			SessionId:   run.SessionID,
@@ -154,22 +196,7 @@ func BuildLiveSessions(ctx context.Context, req wshrpc.SessionLiveRequest) (*wsh
 			Issue:       issueFromHeadlessRun(run),
 		})
 	}
-
-	fillSummaries(ctx, records)
-	records = dedupeRecords(records)
-	records = filterRecords(records, req.IncludeIdle)
-	records = sortRecords(records)
-
-	maxRows := req.MaxRows
-	if maxRows <= 0 || maxRows > defaultMaxRows {
-		maxRows = defaultMaxRows
-	}
-	if len(records) > maxRows {
-		records = records[:maxRows]
-		result.Partial = true
-	}
-	result.Records = records
-	return result, nil
+	return records
 }
 
 func recordForBlock(ctx context.Context, block *waveobj.Block, cache map[string]blockContext, now int64) (wshrpc.SessionLiveRecord, bool) {
