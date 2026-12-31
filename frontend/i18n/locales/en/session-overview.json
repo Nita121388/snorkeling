@@ -159,7 +159,9 @@
         "gateCopyDiagnosticDone": "Copied",
         "gateSendNow": "Handled, send now",
         "gateJumpFailed": "Could not jump to the terminal",
-        "gateCopyFailed": "Could not copy diagnostics"
+        "gateCopyFailed": "Could not copy diagnostics",
+        "refreshOverview": "Refresh overview",
+        "refreshingOverview": "Refreshing overview…"
     },
     "dialog": {
         "badgeNotification": "Notification",

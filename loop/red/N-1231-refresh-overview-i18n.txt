@@ -1,0 +1,8 @@
+N-1231-refresh-overview-i18n 红证（改前，2026-12-31 第 101 轮，HEAD d3733274c + N-1231-refresh-overview-i18n 建包后）
+缺口实证（数字锚点，CDP 实机采样佐证）：
+1. `grep -c "Refresh overview" frontend/app/session-overview/session-overview.tsx` → **1**（改后须 0）
+   —— 3714 行 title: syncing ? "Refreshing overview…" : "Refresh overview"（iconbutton 对象字面量）
+2. `grep -c "Refresh overview" scripts/i18n/allowlist.json` → **0**（非 allowlist 豁免）
+3. 实机按经验：dev:cdp 实例（zh-CN locale）DOM 采样出现 title 英文 "Refresh overview"（ui-polish/shots/ 与 issue-ledger #1）
+同型前科：12-17 N40 conntypeahead 动作行 i18n —— 扫描闸门只扫 JSX 文本/属性，对象字面量逃逸。
+修法：两键 i18n（如 panel.refreshOverview / panel.refreshingOverview）en/zh 同步 + title 改 i18n.t + 契约测试（源码不含字面量、两键存在、zh 为中文、en 与原文一致）。

@@ -3711,7 +3711,9 @@ export class SessionOverviewViewModel implements ViewModel {
                     elemtype: "iconbutton",
                     icon,
                     iconSpin: syncing,
-                    title: syncing ? "Refreshing overview…" : "Refresh overview",
+                    title: syncing
+                        ? i18n.t("session-overview:panel.refreshingOverview")
+                        : i18n.t("session-overview:panel.refreshOverview"),
                     zone: "pinned",
                     click: (e) => {
                         e.stopPropagation();

@@ -159,7 +159,9 @@
         "gateCopyDiagnosticDone": "已复制",
         "gateSendNow": "已处理，立即发送",
         "gateJumpFailed": "跳转终端失败",
-        "gateCopyFailed": "复制诊断失败"
+        "gateCopyFailed": "复制诊断失败",
+        "refreshOverview": "刷新总览",
+        "refreshingOverview": "正在刷新总览…"
     },
     "dialog": {
         "badgeNotification": "通知",

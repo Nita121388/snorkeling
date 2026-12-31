@@ -2,7 +2,7 @@
 
 # 工作项索引
 
-> 生成于 2026-12-30T23:25:23Z · 真相源 `loop/items/*.md`（人写）+ `loop/gates.json`（机器写）
+> 生成于 2026-12-31T00:03:18Z · 真相源 `loop/items/*.md`（人写）+ `loop/gates.json`（机器写）
 
 ## P0（23）
 
@@ -273,8 +273,9 @@
 - [ ] `F-1109-agent-block-launch` — Agent Block 程序化创建：wsh agent launch + MCP 工具 · feature · internal · 需求（G1）待办
 - [ ] `F-1118-agent-block-send` — Agent Block 发送文本：wsh agent send + launch --send + TUI 就绪判定 · feature · internal · 需求（G1）待办
 
-## P3（9）
+## P3（10）
 
+- [ ] `N-1231-refresh-overview-i18n` — UI 普查 ★项：Overview 头部刷新按钮 title 硬编码英文 \"Refresh overview\"/\"Refreshing overview…\"（session-overview.tsx:3714 对象字面量逃过 scan-hardcoded 闸门，与 12-17 conntypeahead 同型；zh UI 显示英文 tooltip） · bug · self · 门已清
 - [ ] `N-1124-agentsend-image-paste` — Overview composer 支持粘贴图片（落盘 + markdown 引用） · feature · internal · 门已清
 - [x] `N-1207-block-shot-single-rect` — block shot：单块 Tab 截图回退整容器矩形的 bug 修复 · bug · self · 门已清
 - [x] `N-1208-pi-error-hook-polish` — pi 报错扩展：修复多轮 Turn 1 成功后 Turn 2 报错且缺 outcome 的漏报，以及早返回日志耗时 · fix-small · self · 门已清

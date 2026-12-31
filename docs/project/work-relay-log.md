@@ -1146,3 +1146,13 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **验证数字**：prove 3/3 绿（三键锚点 / tsc 62=62 / waveconfig 面 13 文件 111 passed）。
 - **commit**：bcc98ab9c。
 - **下轮线索**：①「改 wconfig 类型必须跑 schema 再生」建议 CI 化或记 lesson（经 inbox 提议）；② hub 深读+agenthook 深读+dispose 族+mock 泄漏四大渠道全部收口，09:00 后按三日计划进入白天窗（UI 债务普查需 Electron 实例）。
+
+## 第 101 轮 · 2026-12-31（晨九，UI 普查首轮）
+
+- **选中项**：UI 债务普查 ★直接修项（bug 包 `N-1231-refresh-overview-i18n`）——Overview 头部刷新按钮 title 硬编码英文（对象字面量逃过 i18n 闸门，zh UI 英文 tooltip）。
+- **类型**：前端直接改。**编排**：主链路 dev:cdp 实例 + CDP 截图普查（10 张 shots + DOM 采样，9 条台账）→ worker 修复（i18n.t 两键 en/zh + 契约测试）→ 主链路 prove。
+- **改动文件**：`session-overview.tsx`（title 3 行）、en/zh `session-overview.json`（+2 键）、`refresh-overview-i18n.test.ts`（新 2 用例）。
+- **验证数字**：prove 4/4 绿（grep 0 / 2 passed / i18n 扫描 0 + parity 0 / tsc 62=62）；整面 448 passed。
+- **普查其余产出**：`heros/duty-relay/work/ui-polish/`（骨架重建 + 10 截图 + 9 条台账：1★已修 + 7☆待 nita + 1 设计选择）；原始 Kubai checklist v2 在旧 Windows 据点待迁移确认。
+- **commit**：见 git log。
+- **下轮线索**：普查 ☆ 项 7 条待 nita 拍板；dev:cdp 实例保持运行（白天窗可续采 CommonText/AI Sessions 面）；主 window target 截图超时（macOS 后台窗限制）用 T2 窗口。
