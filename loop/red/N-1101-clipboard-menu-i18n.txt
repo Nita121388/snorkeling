@@ -1,0 +1,11 @@
+N-1101-clipboard-menu-i18n 红证（改前，2027-01-01 第 112 轮，HEAD cf66c2beb）
+缺口实证（i18n 盲区 scout 同型续扫，app.tsx 剪贴板右键菜单）：
+1. `grep -cE 'label: "(Cut|Copy|Paste)"|Open Clipboard URL \(' frontend/app/app.tsx` → 4（改后须 0）
+2. 4 处硬编码英文（Electron 剪贴板上下文菜单 ContextMenuItem label）：
+   - :190 `label: "Cut"`（role cut）
+   - :193 `label: "Copy"`（role copy）
+   - :198 `label: "Paste"`（role paste）
+   - :206 `label: "Open Clipboard URL (" + clipboardURL.hostname + ")"`
+3. `common.json` 已有 contextMenu 键组（saveImage 先例，suggestion/workspace 等 tsx 已用 common: 命名空间）；对象字面量不进 scan-hardcoded 任何分支（盲区根因）
+4. 不在 scripts/i18n/allowlist.json
+修法：复用 common:contextMenu.* 加 cut/copy/paste/openClipboardUrl 4 键（en 逐字，openClipboardUrl 用 {{host}} 插值；zh 自然中文「剪切/复制/粘贴/打开剪贴板链接 ({{host}})」）+ i18n.t + 契约测试 2 用例。

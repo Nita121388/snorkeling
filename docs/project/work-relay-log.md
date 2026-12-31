@@ -1248,3 +1248,12 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **验证数字**：prove 4/4 绿（TestAppendHeadlessRows 2 PASS / 整包 -count=1 ok 9.5s / -count=3 定向族 ok / vet 0）+ wshserver 整包 25.4s ok。
 - **commit**：见下。
 - **下轮线索**：scout 剩 C2（重放事件先于 prompt 翻 idle + 伪完成通知，75%，量较大适合下一班）/ C4（并发闸门击穿 70%）/ C6（hero 线程 150ms 重写 70%）；term-model 分片 2 + app.tsx 剪贴板菜单。
+
+## 第 112 轮 · 2027-01-01（i18n 盲区：app.tsx 剪贴板菜单）
+
+- **选中项**：i18n 盲区同型续扫（bug 包 `N-1101-clipboard-menu-i18n`，P3）——app.tsx 剪贴板上下文菜单 4 处硬编码英文（Cut/Copy/Paste role 菜单 + Open Clipboard URL 插值串），对象字面量逃过 scan-hardcoded。
+- **类型**：前端直接改。**编排**：主链路红证（grep 4≠0）→ worker 迁移+契约 → 主链路 prove。
+- **改动文件**：`app.tsx`（+5/-4：i18n import + 4 label i18n.t）、en/zh `common.json`（各 +5/-1，复用 contextMenu 组新 4 键，openClipboardUrl 用 {{host}} 插值）、`clipboard-menu-i18n.test.ts`（新 2 用例）。
+- **验证数字**：prove 4/4 绿（grep 4→0 / 2 passed / i18n 扫描 0+parity 0 / tsc 62=62）+ eslint exit 0。
+- **commit**：见下。
+- **下轮线索**：term-model 分片 2（1824-2204 主题/字体菜单 ~40 处 + 174-818 状态提示 ~14 处 + term-init-start 3 处 + 同区间 ternary 3 处）；scout C2/C4/C6。
