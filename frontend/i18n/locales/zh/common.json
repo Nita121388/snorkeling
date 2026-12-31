@@ -73,7 +73,11 @@
         }
     },
     "contextMenu": {
-        "saveImage": "将图片另存为…"
+        "saveImage": "将图片另存为…",
+        "cut": "剪切",
+        "copy": "复制",
+        "paste": "粘贴",
+        "openClipboardUrl": "打开剪贴板链接 ({{host}})"
     },
     "dialog": {
         "confirm": "确认",

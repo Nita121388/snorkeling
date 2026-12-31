@@ -73,7 +73,11 @@
         }
     },
     "contextMenu": {
-        "saveImage": "Save Image"
+        "saveImage": "Save Image",
+        "cut": "Cut",
+        "copy": "Copy",
+        "paste": "Paste",
+        "openClipboardUrl": "Open Clipboard URL ({{host}})"
     },
     "dialog": {
         "confirm": "Confirm",

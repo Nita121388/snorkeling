@@ -16,6 +16,7 @@ import { makeWaveEnvImpl } from "@/app/waveenv/waveenvimpl";
 import { BlockPlacementController } from "@/app/workspace/block-placement-controller";
 import { Workspace } from "@/app/workspace/workspace";
 import { isHeavyHydrationEnabled, subscribeHeavyHydration } from "@/app/wave/init-boot";
+import { i18n } from "@/i18n/config";
 import { I18nProvider } from "@/i18n/I18nProvider";
 import { ContextMenuModel } from "@/store/contextmenu";
 import { atoms, createBlock, getSettingsPrefixAtom, refocusNode } from "@/store/global";
@@ -187,15 +188,15 @@ async function handleContextMenu(e: React.MouseEvent<HTMLDivElement>) {
     }
     const menu: ContextMenuItem[] = [];
     if (canCut) {
-        menu.push({ label: "Cut", role: "cut" });
+        menu.push({ label: i18n.t("common:contextMenu.cut"), role: "cut" });
     }
     if (canCopy) {
-        menu.push({ label: "Copy", role: "copy" });
+        menu.push({ label: i18n.t("common:contextMenu.copy"), role: "copy" });
         const selectionText = window.getSelection()?.toString() ?? "";
         menu.push(makeSelectionSearchInFilesMenuItem(selectionText));
     }
     if (canPaste) {
-        menu.push({ label: "Paste", role: "paste" });
+        menu.push({ label: i18n.t("common:contextMenu.paste"), role: "paste" });
     }
     if (copyContextText) {
         menu.push(makeCopyContextMenuItem(copyContextText));
@@ -203,7 +204,7 @@ async function handleContextMenu(e: React.MouseEvent<HTMLDivElement>) {
     if (clipboardURL) {
         menu.push({ type: "separator" });
         menu.push({
-            label: "Open Clipboard URL (" + clipboardURL.hostname + ")",
+            label: i18n.t("common:contextMenu.openClipboardUrl", { host: clipboardURL.hostname }),
             click: () => {
                 createBlock({
                     meta: {
