@@ -80,5 +80,32 @@
     },
     "failureCopy": {
         "title": "Copy this failed command (exit {{exitCode}}) for an AI to diagnose"
+    },
+    "contextMenu": {
+        "copy": "Copy",
+        "copyLogicalLine": "Copy Logical Line",
+        "copySelectionOneLine": "Copy Selection as One Line",
+        "sendToWaveAi": "Send to Wave AI",
+        "openInPreview": "Open in Preview",
+        "openFileInDefaultApp": "Open File in Default App",
+        "showInFolder": "Show in Folder",
+        "copyFilePath": "Copy File Path",
+        "openUrlExternal": "Open URL in External Browser",
+        "paste": "Paste"
+    },
+    "sessionMenu": {
+        "copySessionDebugInfo": "Copy Session Debug Info",
+        "showTerminalEnvironment": "Show Terminal Environment…",
+        "openAgentFolder": "Open Agent Folder",
+        "copyAgentSessionId": "Copy Agent Session ID",
+        "openSessionDetail": "Open Session Detail",
+        "editAgentSessionNote": "Edit Agent Session Note...",
+        "copyTerminalSessionId": "Copy Terminal Session ID",
+        "splitHorizontally": "Split Horizontally",
+        "splitVertically": "Split Vertically",
+        "fileBrowser": "File Browser",
+        "saveSessionAs": "Save Session As...",
+        "scrollbackSaveFailed": "Failed to save session scrollback: {{error}}",
+        "scrollbackNoContent": "No scrollback content to save."
     }
 }

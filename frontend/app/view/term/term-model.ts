@@ -1369,7 +1369,7 @@ export class TermViewModel implements ViewModel {
 
         if (hasSelection) {
             menu.push({
-                label: "Copy",
+                label: i18n.t("term:contextMenu.copy"),
                 click: () => {
                     if (selection) {
                         const text =
@@ -1381,7 +1381,7 @@ export class TermViewModel implements ViewModel {
                 },
             });
             menu.push({
-                label: "Copy Logical Line",
+                label: i18n.t("term:contextMenu.copyLogicalLine"),
                 enabled: !!logicalLineText,
                 click: () => {
                     if (logicalLineText) {
@@ -1390,7 +1390,7 @@ export class TermViewModel implements ViewModel {
                 },
             });
             menu.push({
-                label: "Copy Selection as One Line",
+                label: i18n.t("term:contextMenu.copySelectionOneLine"),
                 click: () => {
                     if (selection) {
                         fireAndForget(() => copyText(terminalSelectionToSingleLine(selection)));
@@ -1400,7 +1400,7 @@ export class TermViewModel implements ViewModel {
             menu.push(makeSelectionSearchInFilesMenuItem(selection));
             menu.push({ type: "separator" });
             menu.push({
-                label: "Send to Wave AI",
+                label: i18n.t("term:contextMenu.sendToWaveAi"),
                 click: () => {
                     if (selection) {
                         const aiModel = WaveAIModel.getInstance();
@@ -1440,7 +1440,7 @@ export class TermViewModel implements ViewModel {
                       ? `${baseDir.replace(/\\/g, "/").replace(/\/+$/, "")}/${filePath.replace(/\\/g, "/").replace(/^\.\//, "")}`
                       : null;
                 menu.push({
-                    label: "Open in Preview",
+                    label: i18n.t("term:contextMenu.openInPreview"),
                     click: () => {
                         fireAndForget(() =>
                             openAgentPathRef(hoveredRef.refText, {
@@ -1453,20 +1453,20 @@ export class TermViewModel implements ViewModel {
                 });
                 if (nativeFilePath != null) {
                     menu.push({
-                        label: "Open File in Default App",
+                        label: i18n.t("term:contextMenu.openFileInDefaultApp"),
                         click: () => {
                             getApi().openNativePath(nativeFilePath);
                         },
                     });
                     menu.push({
-                        label: "Show in Folder",
+                        label: i18n.t("term:contextMenu.showInFolder"),
                         click: () => {
                             getApi().revealNativePath(nativeFilePath);
                         },
                     });
                 }
                 menu.push({
-                    label: "Copy File Path",
+                    label: i18n.t("term:contextMenu.copyFilePath"),
                     click: () => {
                         fireAndForget(() => copyText(hoveredRef.refText));
                     },
@@ -1476,13 +1476,13 @@ export class TermViewModel implements ViewModel {
                 const nativeFilePath = isFileUrl(hoveredLinkUri) ? terminalFilePath(hoveredLinkUri) : null;
                 if (nativeFilePath != null) {
                     menu.push({
-                        label: "Open File in Default App",
+                        label: i18n.t("term:contextMenu.openFileInDefaultApp"),
                         click: () => {
                             getApi().openNativePath(nativeFilePath);
                         },
                     });
                     menu.push({
-                        label: "Show in Folder",
+                        label: i18n.t("term:contextMenu.showInFolder"),
                         click: () => {
                             getApi().revealNativePath(nativeFilePath);
                         },
@@ -1508,7 +1508,7 @@ export class TermViewModel implements ViewModel {
                             },
                         });
                         menu.push({
-                            label: "Open URL in External Browser",
+                            label: i18n.t("term:contextMenu.openUrlExternal"),
                             click: () => {
                                 getApi().openExternal(hoveredURL.toString());
                             },
@@ -1520,7 +1520,7 @@ export class TermViewModel implements ViewModel {
         }
 
         menu.push({
-            label: "Paste",
+            label: i18n.t("term:contextMenu.paste"),
             click: () => {
                 getApi().nativePaste();
             },
@@ -1626,14 +1626,14 @@ export class TermViewModel implements ViewModel {
                 noteRender: getNoteRenderSnapshot(this.blockId),
             });
         const debugMenuItem: ContextMenuItem = {
-            label: "Copy Session Debug Info",
+            label: i18n.t("term:sessionMenu.copySessionDebugInfo"),
             click: () => {
                 fireAndForget(async () => copyText(await debugText()));
             },
         };
         const connection = typeof meta.connection === "string" ? meta.connection : "";
         const envMenuItem: ContextMenuItem = {
-            label: "Show Terminal Environment…",
+            label: i18n.t("term:sessionMenu.showTerminalEnvironment"),
             click: () => {
                 modalsModel.pushModal("EnvModalView", {
                     blockId: this.blockId,
@@ -1642,7 +1642,7 @@ export class TermViewModel implements ViewModel {
             },
         };
         const agentFolderMenuItem: ContextMenuItem = {
-            label: "Open Agent Folder",
+            label: i18n.t("term:sessionMenu.openAgentFolder"),
             enabled: canOpenAgentFolder(blockData ?? null, agentSessionId),
             click: () => {
                 fireAndForget(() =>
@@ -1657,13 +1657,13 @@ export class TermViewModel implements ViewModel {
         if (agentSessionId !== "") {
             return [
                 {
-                    label: "Copy Agent Session ID",
+                    label: i18n.t("term:sessionMenu.copyAgentSessionId"),
                     click: () => {
                         fireAndForget(() => copyText(agentSessionId));
                     },
                 },
                 {
-                    label: "Open Session Detail",
+                    label: i18n.t("term:sessionMenu.openSessionDetail"),
                     click: () => {
                         const connection = typeof meta.connection === "string" ? meta.connection : "";
                         const cwd = typeof meta["cmd:cwd"] === "string" ? meta["cmd:cwd"] : "";
@@ -1672,7 +1672,7 @@ export class TermViewModel implements ViewModel {
                 },
                 agentFolderMenuItem,
                 {
-                    label: "Edit Agent Session Note...",
+                    label: i18n.t("term:sessionMenu.editAgentSessionNote"),
                     click: () => {
                         modalsModel.pushModal("AISessionNoteModal", { sessionId: agentSessionId });
                     },
@@ -1698,7 +1698,7 @@ export class TermViewModel implements ViewModel {
         }
         return [
             {
-                label: "Copy Terminal Session ID",
+                label: i18n.t("term:sessionMenu.copyTerminalSessionId"),
                 click: () => {
                     fireAndForget(() => copyText(jobId));
                 },
@@ -1736,7 +1736,7 @@ export class TermViewModel implements ViewModel {
 
         const fullMenu: ContextMenuItem[] = [];
         fullMenu.push({
-            label: "Split Horizontally",
+            label: i18n.t("term:sessionMenu.splitHorizontally"),
             click: () => {
                 const blockData = globalStore.get(this.blockAtom);
                 const blockDef: BlockDef = {
@@ -1746,7 +1746,7 @@ export class TermViewModel implements ViewModel {
             },
         });
         fullMenu.push({
-            label: "Split Vertically",
+            label: i18n.t("term:sessionMenu.splitVertically"),
             click: () => {
                 const blockData = globalStore.get(this.blockAtom);
                 const blockDef: BlockDef = {
@@ -1763,7 +1763,7 @@ export class TermViewModel implements ViewModel {
 
         if (canShowFileBrowser) {
             fullMenu.push({
-                label: "File Browser",
+                label: i18n.t("term:sessionMenu.fileBrowser"),
                 click: () => {
                     const blockData = globalStore.get(this.blockAtom);
                     const connection = blockData?.meta?.connection;
@@ -1783,7 +1783,7 @@ export class TermViewModel implements ViewModel {
         }
 
         fullMenu.push({
-            label: "Save Session As...",
+            label: i18n.t("term:sessionMenu.saveSessionAs"),
             click: () => {
                 if (this.termRef.current) {
                     const content = this.termRef.current.getScrollbackContent();
@@ -1798,13 +1798,13 @@ export class TermViewModel implements ViewModel {
                                 console.error("Failed to save scrollback:", error);
                                 const errorMessage = error?.message || "An unknown error occurred";
                                 modalsModel.pushModal("MessageModal", {
-                                    children: `Failed to save session scrollback: ${errorMessage}`,
+                                    children: i18n.t("term:sessionMenu.scrollbackSaveFailed", { error: errorMessage }),
                                 });
                             }
                         });
                     } else {
                         modalsModel.pushModal("MessageModal", {
-                            children: "No scrollback content to save.",
+                            children: i18n.t("term:sessionMenu.scrollbackNoContent"),
                         });
                     }
                 }

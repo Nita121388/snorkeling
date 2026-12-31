@@ -80,5 +80,32 @@
     },
     "failureCopy": {
         "title": "复制这条失败的命令（exit {{exitCode}}）交给 AI 诊断"
+    },
+    "contextMenu": {
+        "copy": "复制",
+        "copyLogicalLine": "复制逻辑行",
+        "copySelectionOneLine": "单行复制选区",
+        "sendToWaveAi": "发送到 Wave AI",
+        "openInPreview": "在预览中打开",
+        "openFileInDefaultApp": "用默认应用打开文件",
+        "showInFolder": "在文件夹中显示",
+        "copyFilePath": "复制文件路径",
+        "openUrlExternal": "在外部浏览器打开 URL",
+        "paste": "粘贴"
+    },
+    "sessionMenu": {
+        "copySessionDebugInfo": "复制会话调试信息",
+        "showTerminalEnvironment": "查看终端环境",
+        "openAgentFolder": "打开 Agent 文件夹",
+        "copyAgentSessionId": "复制 Agent 会话 ID",
+        "openSessionDetail": "打开会话详情",
+        "editAgentSessionNote": "编辑 Agent 会话备注...",
+        "copyTerminalSessionId": "复制终端会话 ID",
+        "splitHorizontally": "水平分屏",
+        "splitVertically": "垂直分屏",
+        "fileBrowser": "文件浏览器",
+        "saveSessionAs": "会话另存为...",
+        "scrollbackSaveFailed": "保存会话回滚缓冲失败：{{error}}",
+        "scrollbackNoContent": "没有可保存的回滚内容。"
     }
 }
