@@ -1184,3 +1184,12 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **验证数字**：prove 4/4 绿（grep 0 / 2 passed / i18n 扫描 0 + parity 0 / tsc 62=62）；preview 面 576 passed 0 failed。
 - **commit**：93c05cb85。
 - **下轮线索**：盲区剩余 preview-model 工具栏 ~30 串（候选 3 最大，单独一轮）/ preview-directory-utils（候选 5）/ session-run-badge（候选 6）/ term-model 71 处（最多）。
+
+## 第 105 轮 · 2026-12-31（i18n 盲区候选5）
+
+- **选中项**：i18n 盲区 scout 候选 5（bug 包 `N-1231-preview-dirutils-i18n`）——preview-directory-utils.tsx 整文件 0 处 i18n：删除确认对话框 + 目录排序菜单 + VCS/文件操作菜单 ~30+ 串硬编码英文。
+- **类型**：前端直接改（量最大 i18n 轮）。worker 修复+契约 → 主链路 prove + 全量回归背书。
+- **改动文件**：`preview-directory-utils.tsx`（70 处 i18n.t / 62 键 = 新 54 + 复用 8）、en/zh `preview.json`（各 +62 行）、`preview-dirutils-i18n.test.ts`（新 2 用例）、`preview-directory-utils.test.ts`（必要同步 +5 行 initI18n 钉基线）。
+- **验证数字**：prove 4/4 绿（grep 0 / 2 passed / i18n 扫描 0 + parity 0 / tsc 62=62）；preview 面 48 文件 578 passed；detect-changes 33 symbols HIGH → 全量 495 文件 5210 passed 0 failed 背书；eslint exit 0。
+- **commit**：见 git log。
+- **下轮线索**：盲区剩 preview-model 工具栏 ~30 串（候选 3）/ session-run-badge（候选 6）/ term-model 71 处（最多，建议再分 2-3 轮：菜单族/状态提示/主题字体）。

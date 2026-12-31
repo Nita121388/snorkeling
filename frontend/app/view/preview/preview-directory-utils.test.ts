@@ -20,6 +20,11 @@ async function loadDirectoryMenuUtils(
     inlineTabOpened = false
 ) {
     vi.resetModules();
+    // i18n 基线钉在 en：菜单/对话框文案走 preview:* 键（N-1231-preview-dirutils-i18n）。
+    // resetModules 会重置模块注册表，须在重导 preview-directory-utils 前重新初始化 i18n，
+    // 否则新模块图里的 i18next 单例未初始化，t() 只会返回键名。
+    const { initI18n } = await import("@/i18n/config");
+    await initI18n("en");
     const createBlock = vi.fn(async () => "block-id");
     const addOpenMenuItems = vi.fn((menu: ContextMenuItem[], _conn: string, _finfo: FileInfo) => {
         menu.push({ label: "Open Terminal Here" });

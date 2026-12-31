@@ -4,6 +4,7 @@
 import { createBlock } from "@/app/store/global";
 import { globalStore } from "@/app/store/jotaiStore";
 import { TabRpcClient } from "@/app/store/wshrpcutil";
+import { i18n } from "@/i18n/config";
 import { getLastModifiedTime } from "@/util/fileformat";
 import { addOpenMenuItems } from "@/util/previewutil";
 import { fireAndForget, isBlank, makeConnRoute } from "@/util/util";
@@ -110,7 +111,7 @@ export function handleRename(
             const errorText = `${e}`;
             console.warn(`Rename failed: ${errorText}`);
             const errorMsg: ErrorMsg = {
-                status: "Rename Failed",
+                status: i18n.t("preview:fileMenu.statusRenameFailed"),
                 text: `${e}`,
             };
             setErrorMsg(errorMsg);
@@ -150,7 +151,7 @@ export function handleMoveTo(
             const errorText = `${e}`;
             console.warn(`Move failed: ${errorText}`);
             setErrorMsg({
-                status: "Move Failed",
+                status: i18n.t("preview:fileMenu.statusMoveFailed"),
                 text: errorText,
             });
         }
@@ -176,12 +177,12 @@ function deleteFileWithConfirm(
             console.warn(`Delete failed: ${errorText}`);
             if (errorText.includes(recursiveError) && !recursive) {
                 setErrorMsg({
-                    status: "Confirm Delete Directory",
-                    text: `Are you sure you want to recursively delete the folder \n${path}?`,
+                    status: i18n.t("preview:deleteDialog.statusConfirmDeleteDirectory"),
+                    text: i18n.t("preview:deleteDialog.confirmRecursive", { path }),
                     level: "warning",
                     buttons: [
                         {
-                            text: "Delete Recursively",
+                            text: i18n.t("preview:deleteDialog.deleteRecursively"),
                             onClick: () => deleteFileWithConfirm(model, path, true, setErrorMsg),
                         },
                     ],
@@ -189,7 +190,7 @@ function deleteFileWithConfirm(
                 return;
             }
             setErrorMsg({
-                status: "Delete Failed",
+                status: i18n.t("preview:deleteDialog.statusDeleteFailed"),
                 text: `${e}`,
             });
         }
@@ -207,12 +208,12 @@ export function handleFileDelete(
     if (isDir) {
         // Folder: skip non-recursive attempt, go straight to recursive confirm
         setErrorMsg({
-            status: "Confirm Delete Folder",
-            text: `Are you sure you want to delete this folder?\n${fileName}`,
+            status: i18n.t("preview:deleteDialog.statusConfirmDeleteFolder"),
+            text: i18n.t("preview:deleteDialog.confirmDeleteFolder", { fileName }),
             level: "warning",
             buttons: [
                 {
-                    text: "Delete",
+                    text: i18n.t("preview:deleteDialog.delete"),
                     onClick: () => deleteFileWithConfirm(model, path, true, setErrorMsg),
                 },
             ],
@@ -221,12 +222,12 @@ export function handleFileDelete(
     }
     // File: confirm then delete
     setErrorMsg({
-        status: "Confirm Delete",
-        text: `Are you sure you want to delete this file?\n${fileName}`,
+        status: i18n.t("preview:deleteDialog.statusConfirmDelete"),
+        text: i18n.t("preview:deleteDialog.confirmDeleteFile", { fileName }),
         level: "warning",
         buttons: [
             {
-                text: "Delete",
+                text: i18n.t("preview:deleteDialog.delete"),
                 onClick: () => deleteFileWithConfirm(model, path, false, setErrorMsg),
             },
         ],
@@ -245,13 +246,20 @@ export function handleFileDeletes(model: PreviewModel, fileInfos: FileInfo[], se
     const count = fileInfos.length;
     const dirCount = fileInfos.filter((fi) => fi.isdir).length;
     const fileList = fileInfos.map((fi) => fi.name ?? fi.path).join("\n");
+    const foldersPart =
+        dirCount > 0
+            ? i18n.t(
+                  dirCount > 1 ? "preview:deleteDialog.foldersPartMany" : "preview:deleteDialog.foldersPartOne",
+                  { num: dirCount }
+              )
+            : "";
     setErrorMsg({
-        status: "Confirm Delete",
-        text: `Are you sure you want to delete ${count} items${dirCount > 0 ? ` (including ${dirCount} folder${dirCount > 1 ? "s" : ""})` : ""}?\n${fileList}`,
+        status: i18n.t("preview:deleteDialog.statusConfirmDelete"),
+        text: i18n.t("preview:deleteDialog.confirmDeleteMultiple", { num: count, folders: foldersPart, fileList }),
         level: "warning",
         buttons: [
             {
-                text: "Delete",
+                text: i18n.t("preview:deleteDialog.delete"),
                 onClick: () => {
                     fireAndForget(async () => {
                         for (const fi of fileInfos) {
@@ -274,14 +282,20 @@ export function handleFileDeletes(model: PreviewModel, fileInfos: FileInfo[], se
                                         });
                                     } catch (e2) {
                                         setErrorMsg({
-                                            status: "Delete Failed",
-                                            text: `Failed to delete ${fi.path}: ${e2}`,
+                                            status: i18n.t("preview:deleteDialog.statusDeleteFailed"),
+                                            text: i18n.t("preview:deleteDialog.failedToDelete", {
+                                                path: fi.path,
+                                                error: `${e2}`,
+                                            }),
                                         });
                                     }
                                 } else {
                                     setErrorMsg({
-                                        status: "Delete Failed",
-                                        text: `Failed to delete ${fi.path}: ${e}`,
+                                        status: i18n.t("preview:deleteDialog.statusDeleteFailed"),
+                                        text: i18n.t("preview:deleteDialog.failedToDelete", {
+                                            path: fi.path,
+                                            error: `${e}`,
+                                        }),
                                     });
                                 }
                             }
@@ -299,10 +313,10 @@ export function makeDirectoryDefaultMenuItems(model: PreviewModel): ContextMenuI
     const showHiddenFiles = globalStore.get(model.showHiddenFiles) ?? true;
     return [
         {
-            label: "Directory Sort Order",
+            label: i18n.t("preview:dirMenu.sortOrder"),
             submenu: [
                 {
-                    label: "Name",
+                    label: i18n.t("preview:directory.name"),
                     type: "checkbox",
                     checked: defaultSort === "name",
                     click: () =>
@@ -311,7 +325,7 @@ export function makeDirectoryDefaultMenuItems(model: PreviewModel): ContextMenuI
                         ),
                 },
                 {
-                    label: "Last Modified",
+                    label: i18n.t("preview:directory.lastModified"),
                     type: "checkbox",
                     checked: defaultSort === "modtime",
                     click: () =>
@@ -322,10 +336,10 @@ export function makeDirectoryDefaultMenuItems(model: PreviewModel): ContextMenuI
             ],
         },
         {
-            label: "Show Hidden Files",
+            label: i18n.t("preview:dirMenu.showHiddenFiles"),
             submenu: [
                 {
-                    label: "On",
+                    label: i18n.t("preview:dirMenu.on"),
                     type: "checkbox",
                     checked: showHiddenFiles,
                     click: () => {
@@ -336,7 +350,7 @@ export function makeDirectoryDefaultMenuItems(model: PreviewModel): ContextMenuI
                     },
                 },
                 {
-                    label: "Off",
+                    label: i18n.t("preview:dirMenu.off"),
                     type: "checkbox",
                     checked: !showHiddenFiles,
                     click: () => {
@@ -455,11 +469,13 @@ async function resolveRepoForPath(
 }
 
 function makeRepoSyncLabel(repo: VcsRepositoryInfo): string {
-    return getSupportedRepoType(repo) === "svn" ? "Update" : "Pull";
+    return getSupportedRepoType(repo) === "svn"
+        ? i18n.t("preview:vcsMenu.syncUpdate")
+        : i18n.t("preview:vcsMenu.syncPull");
 }
 
 function makeRepoCommitsLabel(): string {
-    return "View Repository Log";
+    return i18n.t("preview:vcsMenu.viewRepoLog");
 }
 
 /**
@@ -488,7 +504,7 @@ async function openHistoryBlock(
             "vcshistory:repopath": repo.rootpath,
             "vcshistory:filepath": targetPath,
             "vcshistory:browseurl": repo.browseurl ?? "",
-            "vcshistory:title": `History: ${targetPath}`,
+            "vcshistory:title": i18n.t("preview:vcsMenu.historyTitle", { path: targetPath }),
         } as any,
     };
     await openVcsViewBlock(model, blockDef, ["vcshistory:repopath", "vcshistory:filepath"]);
@@ -509,7 +525,7 @@ async function openDiffBlock(
             "vcsdiff:filepath": targetPath,
             "vcsdiff:revision": "",
             "vcsdiff:mode": "side-by-side",
-            "vcsdiff:title": `${targetPath} (working tree)`,
+            "vcsdiff:title": i18n.t("preview:vcsMenu.diffTitle", { path: targetPath }),
         } as any,
     };
     await openVcsViewBlock(model, blockDef, ["vcsdiff:repopath", "vcsdiff:filepath", "vcsdiff:revision"]);
@@ -523,7 +539,10 @@ async function openCommitsBlock(model: PreviewModel, conn: string, repo: VcsRepo
             connection: conn,
             "vcscommits:repotype": repo.repotype,
             "vcscommits:repopath": repo.rootpath,
-            "vcscommits:title": `${repo.name} ${repoType === "svn" ? "Log" : "Commits"}`,
+            "vcscommits:title":
+                repoType === "svn"
+                    ? i18n.t("preview:vcsMenu.commitsTitleLog", { name: repo.name })
+                    : i18n.t("preview:vcsMenu.commitsTitleCommits", { name: repo.name }),
         } as any,
     };
     await openVcsViewBlock(model, blockDef, ["vcscommits:repopath"]);
@@ -574,13 +593,13 @@ async function syncRepo(
         );
         if (!response.success) {
             setErrorMsg({
-                status: `${syncLabel} Failed`,
-                text: response.error || response.output || `${syncLabel} failed.`,
+                status: i18n.t("preview:vcsMenu.syncFailedStatus", { action: syncLabel }),
+                text: response.error || response.output || i18n.t("preview:vcsMenu.syncFailedText", { action: syncLabel }),
             });
         }
     } catch (e) {
         setErrorMsg({
-            status: `${syncLabel} Failed`,
+            status: i18n.t("preview:vcsMenu.syncFailedStatus", { action: syncLabel }),
             text: `${e}`,
         });
     } finally {
@@ -591,15 +610,15 @@ async function syncRepo(
 function makeResolveFailureMenuItem(targetPath: string, errorText: string): ContextMenuItem {
     const debugText = `path: ${targetPath}\nerror: ${errorText}`;
     return {
-        label: "Version Control",
+        label: i18n.t("preview:vcsMenu.versionControl"),
         submenu: [
             {
-                label: "Resolve Failed",
+                label: i18n.t("preview:vcsMenu.resolveFailed"),
                 enabled: false,
                 sublabel: errorText,
             },
             {
-                label: "Copy Debug Info",
+                label: i18n.t("preview:vcsMenu.copyDebugInfo"),
                 click: () => fireAndForget(() => navigator.clipboard.writeText(debugText)),
             },
         ],
@@ -649,7 +668,9 @@ function getDirectoryEntryPasteDestPath(finfo: FileInfo): string {
 
 function makeDirectoryEntryPasteLabel(clipboard: PreviewFileClipboard | null, finfo: FileInfo): string {
     const baseLabel = makePasteLabel(clipboard);
-    return finfo.isdir ? `${baseLabel} Into Folder` : `${baseLabel} Here`;
+    return i18n.t(finfo.isdir ? "preview:fileMenu.pasteIntoFolder" : "preview:fileMenu.pasteHere", {
+        label: baseLabel,
+    });
 }
 
 function getRelativePathsForCopy(fileInfos: FileInfo[], relativePathRoot?: string | null): string[] | null {
@@ -673,7 +694,7 @@ function makeDirectoryVcsResolveCacheKey(conn: string, targetPath: string): stri
 
 function makeVcsDetectingMenuItem(): ContextMenuItem {
     return {
-        label: "Version Control: Detecting...",
+        label: i18n.t("preview:vcsMenu.detecting"),
         enabled: false,
     };
 }
@@ -722,7 +743,7 @@ function makeDirectoryVcsMenuItems(
         const submenu: ContextMenuItem[] = [];
         if (resolveResult.repos.length > 1) {
             submenu.push({
-                label: "Open All Repos",
+                label: i18n.t("preview:vcsMenu.openAllRepos"),
                 click: () => fireAndForget(() => openMultiVcsBlock(model, conn, targetPath)),
             });
         }
@@ -732,17 +753,17 @@ function makeDirectoryVcsMenuItems(
                 click: () => fireAndForget(() => syncRepo(model, conn, repo, setErrorMsg)),
             });
             submenu.push({
-                label: "View History",
+                label: i18n.t("preview:vcsMenu.viewHistory"),
                 click: () => fireAndForget(() => openCommitsBlock(model, conn, repo)),
             });
         } else {
             submenu.push({
-                label: "View History",
+                label: i18n.t("preview:vcsMenu.viewHistory"),
                 click: () => fireAndForget(() => openHistoryBlock(model, conn, repo, targetPath)),
             });
             if (scope === "file") {
                 submenu.push({
-                    label: "View Diff",
+                    label: i18n.t("preview:vcsMenu.viewDiff"),
                     click: () => fireAndForget(() => openDiffBlock(model, conn, repo, targetPath)),
                 });
             }
@@ -751,7 +772,7 @@ function makeDirectoryVcsMenuItems(
                 click: () => fireAndForget(() => openCommitsBlock(model, conn, repo)),
             });
             submenu.push({
-                label: "Open VCS Block",
+                label: i18n.t("preview:vcsMenu.openVcsBlock"),
                 click: () => fireAndForget(() => openVcsBlock(model, conn, repo, targetPath)),
             });
             submenu.push({
@@ -786,24 +807,24 @@ export async function makeDirectoryEntryMenuItems(
     const isWindowsDriveEntry = isWindowsDrivesPath(finfo.dir);
     const menu: ContextMenuItem[] = [
         {
-            label: "New File",
+            label: i18n.t("preview:entryManager.newFile"),
             click: actions.newFile,
         },
         {
-            label: "New Folder",
+            label: i18n.t("preview:entryManager.newFolder"),
             click: actions.newDirectory,
         },
     ];
     if (!isWindowsDriveEntry) {
         menu.push({
-            label: "Rename",
+            label: i18n.t("preview:entryManager.rename"),
             click: actions.rename,
         });
         // Single-step "move to folder" dialog; supports multi-selection (the caller decides
         // which FileInfos the moveTo action applies to).
         if (actions.moveTo != null) {
             menu.push({
-                label: "Move to...",
+                label: i18n.t("preview:entryManager.moveTo"),
                 click: actions.moveTo,
             });
         }
@@ -823,8 +844,10 @@ export async function makeDirectoryEntryMenuItems(
             click: () => {
                 cutPreviewFileItems(copyFileInfos, conn);
                 setErrorMsg({
-                    status: isMultiCopy ? `Staged ${copyFileInfos.length} Items for Move` : "Staged for Move",
-                    text: "Right-click the destination folder and choose Move Here to finish the move.",
+                    status: isMultiCopy
+                        ? i18n.t("preview:fileMenu.stagedItemsForMove", { num: copyFileInfos.length })
+                        : i18n.t("preview:fileMenu.stagedForMove"),
+                    text: i18n.t("preview:fileMenu.moveHereHint"),
                     showDismiss: true,
                 });
             },
@@ -853,27 +876,33 @@ export async function makeDirectoryEntryMenuItems(
     }
     menu.push(
         {
-            label: isMultiCopy ? "Copy File Names" : "Copy File Name",
+            label: isMultiCopy ? i18n.t("preview:fileMenu.copyFileNames") : i18n.t("preview:fileMenu.copyFileName"),
             click: () => fireAndForget(() => writeClipboardLines(fileNames)),
         },
         {
-            label: isMultiCopy ? "Copy Full Paths" : "Copy Full Path",
+            label: isMultiCopy ? i18n.t("preview:fileMenu.copyFullPaths") : i18n.t("preview:fileMenu.copyFullPath"),
             click: () => fireAndForget(() => writeClipboardLines(fullFileNames)),
         },
         ...(relativePaths == null
             ? []
             : [
                   {
-                      label: isMultiCopy ? "Copy Relative Paths" : "Copy Relative Path",
+                      label: isMultiCopy
+                          ? i18n.t("preview:fileMenu.copyRelativePaths")
+                          : i18n.t("preview:fileMenu.copyRelativePath"),
                       click: () => fireAndForget(() => writeClipboardLines(relativePaths)),
                   } satisfies ContextMenuItem,
               ]),
         {
-            label: isMultiCopy ? "Copy File Names (Shell Quoted)" : "Copy File Name (Shell Quoted)",
+            label: isMultiCopy
+                ? i18n.t("preview:fileMenu.copyFileNamesShellQuoted")
+                : i18n.t("preview:fileMenu.copyFileNameShellQuoted"),
             click: () => fireAndForget(() => navigator.clipboard.writeText(shellQuote(fileNames))),
         },
         {
-            label: isMultiCopy ? "Copy Full Paths (Shell Quoted)" : "Copy Full Path (Shell Quoted)",
+            label: isMultiCopy
+                ? i18n.t("preview:fileMenu.copyFullPathsShellQuoted")
+                : i18n.t("preview:fileMenu.copyFullPathShellQuoted"),
             click: () => fireAndForget(() => navigator.clipboard.writeText(shellQuote(fullFileNames))),
         }
     );
@@ -902,11 +931,11 @@ export async function makeDirectoryEntryMenuItems(
     if (finfo.isdir) {
         menu.push({ type: "separator" });
         menu.push({
-            label: model.isPinned(finfo.path) ? "Unpin" : "Pin",
+            label: model.isPinned(finfo.path) ? i18n.t("preview:newFiles.unpin") : i18n.t("preview:newFiles.pin"),
             click: () => model.togglePinnedDir(finfo.path),
         });
         menu.push({
-            label: "Set as Tab Default",
+            label: i18n.t("preview:dirMenu.setAsTabDefault"),
             click: () => fireAndForget(() => model.setTabDefaultPath(finfo.path)),
         });
     }
@@ -915,7 +944,7 @@ export async function makeDirectoryEntryMenuItems(
             type: "separator",
         },
         {
-            label: "Default Settings",
+            label: i18n.t("preview:dirMenu.defaultSettings"),
             submenu: makeDirectoryDefaultMenuItems(model),
         },
         ...(isWindowsDriveEntry
@@ -925,7 +954,9 @@ export async function makeDirectoryEntryMenuItems(
                       type: "separator",
                   } satisfies ContextMenuItem,
                   {
-                      label: isMultiCopy ? `Delete (${copyFileInfos.length} Items)` : "Delete",
+                      label: isMultiCopy
+                          ? i18n.t("preview:fileMenu.deleteItems", { num: copyFileInfos.length })
+                          : i18n.t("preview:deleteDialog.delete"),
                       click: () => handleFileDeletes(model, copyFileInfos, setErrorMsg),
                   } satisfies ContextMenuItem,
               ])
@@ -949,11 +980,11 @@ export async function makeDirectoryBackgroundMenuItems(
     if (supportsFileCreation) {
         menu.push(
             {
-                label: "New File",
+                label: i18n.t("preview:entryManager.newFile"),
                 click: actions.newFile,
             },
             {
-                label: "New Folder",
+                label: i18n.t("preview:entryManager.newFolder"),
                 click: actions.newDirectory,
             },
             {
@@ -983,11 +1014,11 @@ export async function makeDirectoryBackgroundMenuItems(
     if (finfo?.isdir && !isWindowsDrivesPath(finfo?.path)) {
         menu.push({ type: "separator" });
         menu.push({
-            label: model.isPinned(finfo.path) ? "Unpin" : "Pin",
+            label: model.isPinned(finfo.path) ? i18n.t("preview:newFiles.unpin") : i18n.t("preview:newFiles.pin"),
             click: () => model.togglePinnedDir(finfo.path),
         });
         menu.push({
-            label: "Set as Tab Default",
+            label: i18n.t("preview:dirMenu.setAsTabDefault"),
             click: () => fireAndForget(() => model.setTabDefaultPath(finfo.path)),
         });
     }

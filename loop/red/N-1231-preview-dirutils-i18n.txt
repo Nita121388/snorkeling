@@ -1,0 +1,8 @@
+N-1231-preview-dirutils-i18n 红证（改前，2026-12-31 第 105 轮，HEAD 9175b3f28）
+缺口实证（数字锚点）：
+1. `grep -c i18n frontend/app/view/preview/preview-directory-utils.tsx` → **0**（整文件零 i18n）
+2. `grep -c "Are you sure you want" frontend/app/view/preview/preview-directory-utils.tsx` → ≥3（删除确认 4 处 + Failed to delete 等 ~30 串）
+   —— 180/184/211/215/225/229/250/254 删除确认与按钮；278/284 报错；302-340 目录排序/隐藏文件；594-806 VCS/文件操作菜单
+3. 消费方 preview-explorer/preview-directory/preview-model 直接渲染 ErrorMsg/text 与右键菜单 label
+4. 不在 allowlist；同目录 preview-model 已迁 140 处（对比破口）；i18n 盲区 scout 候选 5
+修法：preview 命名空间 delete/dirMenu/fileMenu/vcsMenu 键组（en 逐字含标点换行、zh 自然中文含插值）+ i18n.t + 契约测试 2 用例。
