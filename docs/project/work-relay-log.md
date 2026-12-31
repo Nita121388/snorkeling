@@ -1182,5 +1182,5 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **类型**：前端直接改。worker 修复+契约 → 主链路 prove。
 - **改动文件**：`path-panel-model.ts`（7 处 i18n.t）、en/zh `preview.json`（+pathPanel 7 键）、`path-panel-i18n.test.ts`（新 2 用例）、`path-panel-model.test.ts`（必要同步：beforeAll initI18n("en") 钉基线；白名单遗漏如实补记）。
 - **验证数字**：prove 4/4 绿（grep 0 / 2 passed / i18n 扫描 0 + parity 0 / tsc 62=62）；preview 面 576 passed 0 failed。
-- **commit**：见 git log。
+- **commit**：93c05cb85。
 - **下轮线索**：盲区剩余 preview-model 工具栏 ~30 串（候选 3 最大，单独一轮）/ preview-directory-utils（候选 5）/ session-run-badge（候选 6）/ term-model 71 处（最多）。
