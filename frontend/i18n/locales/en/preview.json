@@ -248,5 +248,14 @@
         "font": "Font",
         "text": "Text",
         "archive": "Archive"
+    },
+    "pathPanel": {
+        "search": "Search",
+        "pinned": "Pinned",
+        "frequent": "Frequent",
+        "recent": "Recent",
+        "emptySearch": "No matching paths.",
+        "emptyFrequent": "Paths you use often will show up here.",
+        "emptyRecent": "Directories and files you open will show up here."
     }
 }

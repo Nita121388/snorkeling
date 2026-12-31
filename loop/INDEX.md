@@ -2,7 +2,7 @@
 
 # 工作项索引
 
-> 生成于 2026-12-31T00:31:19Z · 真相源 `loop/items/*.md`（人写）+ `loop/gates.json`（机器写）
+> 生成于 2026-12-31T00:43:13Z · 真相源 `loop/items/*.md`（人写）+ `loop/gates.json`（机器写）
 
 ## P0（23）
 
@@ -273,8 +273,9 @@
 - [ ] `F-1109-agent-block-launch` — Agent Block 程序化创建：wsh agent launch + MCP 工具 · feature · internal · 需求（G1）待办
 - [ ] `F-1118-agent-block-send` — Agent Block 发送文本：wsh agent send + launch --send + TUI 就绪判定 · feature · internal · 需求（G1）待办
 
-## P3（12）
+## P3（13）
 
+- [ ] `N-1231-path-panel-i18n` — path-panel-model 纯函数工厂 7 串硬编码英文（分区标题 Search/Pinned/Frequent/Recent + 空态 No matching paths 等）——preview 新建文件面板在 zh UI 全英文，纯 .ts 零 i18n（i18n 盲区候选 4） · bug · self · 门已清
 - [ ] `N-1231-refresh-overview-i18n` — UI 普查 ★项：Overview 头部刷新按钮 title 硬编码英文 \"Refresh overview\"/\"Refreshing overview…\"（session-overview.tsx:3714 对象字面量逃过 scan-hardcoded 闸门，与 12-17 conntypeahead 同型；zh UI 显示英文 tooltip） · bug · self · 门已清
 - [ ] `N-1231-refresh-status-icon-i18n` — refresh-status-icon 整模块无 i18n：aisessions 头部刷新状态图标 tooltip/ariaLabel/相对时间全英文（Up to date/Syncing sessions…/just now/…s ago 等 ~20 处，STATUS_CONFIG 常量表+局部变量赋值逃过闸门）——i18n 盲区扫描候选 1 · bug · self · 门已清
 - [ ] `N-1231-tsunami-menu-i18n` — tsunami 右键菜单 4 项硬编码英文（Stop WaveApp / Restart WaveApp / Restart WaveApp and Force Rebuild / Remix WaveApp in Builder）——对象字面量 ContextMenuItem label 逃过闸门，同文件其余文案已迁 i18n（i18n 盲区候选 2） · bug · self · 门已清

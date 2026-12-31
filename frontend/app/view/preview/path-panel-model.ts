@@ -9,6 +9,7 @@ import {
     usageEntryKey,
     type PathUsageKind,
 } from "@/app/view/preview/path-usage";
+import { i18n } from "@/i18n/config";
 import { basename } from "@/util/util";
 
 export type PathSelection = { path: string; connection?: string };
@@ -122,10 +123,10 @@ export function buildPathPanelSections(input: {
         return [
             {
                 id: "search",
-                title: "Search",
+                title: i18n.t("preview:pathPanel.search"),
                 icon: "fa-solid fa-magnifying-glass",
                 rows,
-                emptyHint: rows.length === 0 ? "No matching paths." : undefined,
+                emptyHint: rows.length === 0 ? i18n.t("preview:pathPanel.emptySearch") : undefined,
             },
         ];
     }
@@ -137,24 +138,24 @@ export function buildPathPanelSections(input: {
 
     const pinnedSection: PathPanelSection = {
         id: "pinned",
-        title: "Pinned",
+        title: i18n.t("preview:pathPanel.pinned"),
         icon: "fa-solid fa-star",
         rows: pinnedDirs.map(pinnedRow),
     };
     const frequentSection: PathPanelSection = {
         id: "frequent",
-        title: "Frequent",
+        title: i18n.t("preview:pathPanel.frequent"),
         icon: "fa-solid fa-fire",
         rows: frequentEntries.map((e) => usageRow(e, pinnedKeys)),
-        emptyHint: frequentEntries.length === 0 ? "Paths you use often will show up here." : undefined,
+        emptyHint: frequentEntries.length === 0 ? i18n.t("preview:pathPanel.emptyFrequent") : undefined,
     };
     const recentSection: PathPanelSection = {
         id: "recent",
-        title: "Recent",
+        title: i18n.t("preview:pathPanel.recent"),
         icon: "fa-regular fa-clock",
         rows: recentEntries.map((e) => usageRow(e, pinnedKeys)),
         emptyHint:
-            recentEntries.length === 0 ? "Directories and files you open will show up here." : undefined,
+            recentEntries.length === 0 ? i18n.t("preview:pathPanel.emptyRecent") : undefined,
     };
     return [pinnedSection, frequentSection, recentSection];
 }

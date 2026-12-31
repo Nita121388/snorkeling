@@ -2,7 +2,13 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { buildPathPanelSections, flattenPanelRows } from "@/app/view/preview/path-panel-model";
-import { describe, expect, it } from "vitest";
+import { initI18n } from "@/i18n/config";
+import { beforeAll, describe, expect, it } from "vitest";
+
+beforeAll(async () => {
+    // 分区标题/空态文案走 preview:pathPanel.*（i18n 盲区收口），断言基线钉在 en。
+    await initI18n("en");
+});
 
 const DAY = 24 * 60 * 60 * 1000;
 const NOW = 100 * DAY;

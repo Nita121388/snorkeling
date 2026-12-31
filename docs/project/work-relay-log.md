@@ -1175,3 +1175,12 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **验证数字**：prove 4/4 绿（grep 0 / 2 passed / i18n 扫描 0 + parity 0 / tsc 62=62）；detect-changes 2 symbols low。
 - **commit**：4c5719e13。
 - **下轮线索**：i18n 盲区候选 3-6（preview-model 工具栏 ~30 串 / path-panel-model / preview-directory-utils / session-run-badge）+ term-model 71 处——候选 3 量最大建议单独一轮；闸门加严待 nita（INBOX）。
+
+## 第 104 轮 · 2026-12-31（i18n 盲区候选4）
+
+- **选中项**：i18n 盲区 scout 候选 4（bug 包 `N-1231-path-panel-i18n`）——path-panel-model 纯函数工厂 7 串硬编码英文（分区标题 + 空态提示），zh UI 新建文件面板全英文。
+- **类型**：前端直接改。worker 修复+契约 → 主链路 prove。
+- **改动文件**：`path-panel-model.ts`（7 处 i18n.t）、en/zh `preview.json`（+pathPanel 7 键）、`path-panel-i18n.test.ts`（新 2 用例）、`path-panel-model.test.ts`（必要同步：beforeAll initI18n("en") 钉基线；白名单遗漏如实补记）。
+- **验证数字**：prove 4/4 绿（grep 0 / 2 passed / i18n 扫描 0 + parity 0 / tsc 62=62）；preview 面 576 passed 0 failed。
+- **commit**：见 git log。
+- **下轮线索**：盲区剩余 preview-model 工具栏 ~30 串（候选 3 最大，单独一轮）/ preview-directory-utils（候选 5）/ session-run-badge（候选 6）/ term-model 71 处（最多）。

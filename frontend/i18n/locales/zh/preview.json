@@ -248,5 +248,14 @@
         "font": "字体",
         "text": "文本",
         "archive": "归档"
+    },
+    "pathPanel": {
+        "search": "搜索",
+        "pinned": "已固定",
+        "frequent": "常用",
+        "recent": "最近",
+        "emptySearch": "没有匹配的路径。",
+        "emptyFrequent": "你常用的路径会显示在这里。",
+        "emptyRecent": "你打开过的目录和文件会显示在这里。"
     }
 }

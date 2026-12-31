@@ -1,0 +1,7 @@
+N-1231-path-panel-i18n 红证（改前，2026-12-31 第 104 轮，HEAD 7e6cefbb1）
+缺口实证（数字锚点）：
+1. `grep -c i18n frontend/app/view/preview/path-panel-model.ts` → **0**（纯 .ts 工厂零 i18n）
+2. `grep -cE "title: \"(Search|Pinned|Frequent|Recent)\"|No matching paths|will show up here" ...` → **6**（7 串：4 分区标题 + 3 空态提示，改后须 0）
+3. 消费方 preview-new-files.tsx:77 调 buildPathPanelSections，:202 {section.title} / :207 {section.emptyHint} 直接渲染——zh UI 下新建文件面板全英文
+4. 不在 allowlist；纯 .ts 返回串不进 scan-hardcoded 任何分支（i18n 盲区 scout 候选 4）
+修法：preview:pathPanel.* 7 键 + i18n.t 调用期求值（Pattern F）+ 契约测试 2 用例。
