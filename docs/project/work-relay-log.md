@@ -1239,3 +1239,12 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **并行产出**：C1 死代码护栏（AL-2a 链式委派预算生产不可达，85%）inbox-add 待 nita 三选一（接通/删除/文档降级）；年份硬编码断言全仓扫尾负结果（剩余 20xx 断言全为固定输入对固定期望，跨年安全）。
 - **commit**：见下。
 - **下轮线索**：scout C2（重放事件先于 prompt 翻 idle + 伪"会话完成"通知，75%，二阶损坏=prompt 拒绝时 Error 状态被吞）/ C5（session live 未解析 run 塌缩少报）/ C6（hero 线程文件 150ms 全量重写）/ C4（并发闸门击穿 70%）；term-model 分片 2（1824-2204 主题/字体菜单 ~40 处）。
+
+## 第 111 轮 · 2027-01-01（agentcontrol 深读 C5：session live 未解析 run 塌缩）
+
+- **选中项**：scout agentcontrol/agentrun 深读候选 C5（bug 包 `N-1101-slive-unresolved-collapse`，P3）——`session live` 的 headless 合并用 `chatKey(source, sessionId)` 建 map，同 source 空 SessionID（冷启动 1500ms get_state 窗口内未解析）的两个 run key 相同，后者覆盖前者：**较旧 run 从控制面消失**，违背 live.go 紧邻注释 "still need a row so they are observable from day one"；并行启动多个 headless run（hero-bot/scheduledtask/CLI --wait）时 `wsh session live`/MCP 少报运行中 run，控制 agent 依据该输出决策会漏看。次级：残留行遍历 map 顺序不确定。
+- **类型**：后端 bug 真修。**编排**：主链路行为保持抽取 appendHeadlessRows 纯函数（既有 TestSessionLive 族全绿）+ 红证测试实测 FAIL（2 run 塌缩 1 行）→ worker 修复 → 主链路 prove。
+- **改动文件**：`pkg/agentcontrol/live.go`（+46/-19：抽取 appendHeadlessRows + 新 headlessRunKey[空 SessionID 用 "run:"+RunID 唯一键] + day-one 行改遍历 runs 切片确定性）、`live_headless_rows_test.go`（红证测试新文件 2 用例：塌缩红→绿 + join 行为回归锁）。
+- **验证数字**：prove 4/4 绿（TestAppendHeadlessRows 2 PASS / 整包 -count=1 ok 9.5s / -count=3 定向族 ok / vet 0）+ wshserver 整包 25.4s ok。
+- **commit**：见下。
+- **下轮线索**：scout 剩 C2（重放事件先于 prompt 翻 idle + 伪完成通知，75%，量较大适合下一班）/ C4（并发闸门击穿 70%）/ C6（hero 线程 150ms 重写 70%）；term-model 分片 2 + app.tsx 剪贴板菜单。

@@ -1,0 +1,8 @@
+N-1101-slive-unresolved-collapse 红证（改前，2027-01-01 第 111 轮，HEAD 1992d8148）
+缺口实证（scout agentcontrol/agentrun 深读候选 C5，主链路行为保持抽取后红证实测）：
+1. 抽取：BuildLiveSessions 的 headless 合并段抽为纯函数 appendHeadlessRows（live.go，行为保持，既有 TestSessionLive 族 -count=1 全绿）。
+2. 红证测试（新增 `pkg/agentcontrol/live_headless_rows_test.go`，TestAppendHeadlessRowsKeepsUnresolvedRuns）改前实测 FAIL：
+   `two unresolved headless runs must both surface, got 1 rows: [...] Title:"newer"` —— 同 source 的两个未解析 run（冷启动 1500ms get_state 窗口内 SessionID==""）map key 同为 "pi\x00"，后者覆盖前者，**较旧 run 从 `session live` 输出消失**；紧邻注释承诺 "still need a row so they are observable from day one"（live.go:133-135）被违背。
+3. 对照测试 TestAppendHeadlessRowsJoinsResolvedSession PASS（已解析 run 与 chat entry 合并为单行 View headless——修复不得回归此行为）。
+4. 根因锚点：`pkg/agentcontrol/live.go` appendHeadlessRows 内 `headlessByKey[chatKey(run.Source, run.SessionID)] = run`（chatKey 对空 SessionID 无区分度）；次级：残留行遍历 map（for range map）顺序不确定。
+修法：空 SessionID 的 run 用唯一 key（如 "run:"+RunID）入 map（chat join 不匹配即落 day-one 行）；残留行改遍历 headlessRuns 切片保 List 顺序。红证转绿 + 整包回归。
