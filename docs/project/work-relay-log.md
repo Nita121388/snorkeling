@@ -1164,5 +1164,5 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **改动文件**：`refresh-status-icon.tsx`（整模块 i18n.t，17 键含插值）、en/zh `element.json`（+refreshStatus 键组 17 键）、`refresh-status-icon.test.ts`（新 2 用例）。
 - **验证数字**：prove 4/4 绿（grep 0 / 2 passed / i18n 扫描 0 + parity 0 / tsc 62=62）；aisessions 面 1044 passed；eslint exit 0。
 - **过程备注**：`i18n.t(cfg.ariaLabelKey)` 传 plain string 曾触 TS2345（tsc +1）→ StatusAriaLabelKey 字面量联合类型修；契约测试首版断言过宽命中 doc 注释 → 改锁带引号形态。
-- **commit**：见 git log。
+- **commit**：1b709c73e。
 - **下轮线索**：i18n 盲区剩余 5 强候选（tsunami 菜单 / preview-model 工具栏 ~30 串含 857 行 ternary 同型 / path-panel-model / preview-directory-utils / session-run-badge）+ term-model 71 处；闸门加严待 nita 拍板（INBOX）。
