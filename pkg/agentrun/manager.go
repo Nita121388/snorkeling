@@ -664,7 +664,9 @@ func (m *Manager) resolveSessionIDAsync(runId string) {
 }
 
 // handleTimeout is the per-turn timer callback: record the timeout error and
-// ask the agent to stop. State settles when the agent's turn events arrive.
+// ask the agent to stop. State settles when the agent's turn events arrive; a
+// grace watcher force-closes the run if the agent never responds (same safety
+// net as the explicit Abort path).
 func (m *Manager) handleTimeout(runId string) {
 	m.mu.Lock()
 	run := m.runs[runId]
@@ -679,6 +681,7 @@ func (m *Manager) handleTimeout(runId string) {
 	if sess != nil {
 		_ = sess.Abort(context.Background())
 	}
+	go m.abortGraceWatch(runId)
 }
 
 // Send delivers another user message into an existing run. While a turn is
