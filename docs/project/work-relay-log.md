@@ -1173,5 +1173,5 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **类型**：前端直接改。**编排**：worker 修复+契约 → 主链路 prove（同 101/102 模式）。
 - **改动文件**：`tsunami.tsx`（4 label → i18n.t）、en/zh `tsunami.json`（+menu 段 4 键）、`tsunami-menu-i18n.test.ts`（新 2 用例，tsunami 目录首测）。
 - **验证数字**：prove 4/4 绿（grep 0 / 2 passed / i18n 扫描 0 + parity 0 / tsc 62=62）；detect-changes 2 symbols low。
-- **commit**：见 git log。
+- **commit**：4c5719e13。
 - **下轮线索**：i18n 盲区候选 3-6（preview-model 工具栏 ~30 串 / path-panel-model / preview-directory-utils / session-run-badge）+ term-model 71 处——候选 3 量最大建议单独一轮；闸门加严待 nita（INBOX）。
