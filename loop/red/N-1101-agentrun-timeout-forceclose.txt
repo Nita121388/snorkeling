@@ -1,0 +1,8 @@
+N-1101-agentrun-timeout-forceclose 红证（改前，2027-01-01 第 110 轮，HEAD c6f231b97）
+缺口实证（scout agentcontrol/agentrun 深读候选 C3，主链路红证测试实测）：
+1. 红证测试（新增 `pkg/agentrun/manager_timeout_forceclose_test.go`，TestAgentRun_TurnTimeoutForceClosesUnresponsiveAgent）改前实测 FAIL：
+   `run r-e5b81ef69a45c99e did not reach closed within 5s (now streaming, err "E_TIMEOUT: turn timed out after 80ms")`
+   —— turn 超时后 agent 只应答 abort RPC 不结束回合，run 永远停留 StateStreaming（isExecutingState=true），持续占用 MaxConcurrent=10 的执行槽，`session live` 恒显 working。
+2. 根因锚点：`pkg/agentrun/manager.go` handleTimeout（665-684）只设 run.Error + sess.Abort，不调 abortGraceWatch；对照 Abort（899-905）有 `go m.abortGraceWatch(runId)`（5s/grace 后强制 Close）——同型镜像遗漏（hub ExecLoopRunner/agenthook RunProbe 同型第 3 例）。
+3. 既有 TestAgentRun_TurnTimeout 仍 PASS（agent 响应 abort 的正常路径不回归）。
+修法：handleTimeout 在 sess.Abort 后补 `go m.abortGraceWatch(runId)`（或 nil-session 也调度）；红证测试转绿 + 整包回归。

@@ -1229,3 +1229,13 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **过程备注**：L-0014 短格式自检本班两次抓到 gate 剪 23 个投影文件（建包时 + g5 签门时），均 git checkout 恢复；scout 深读并行在飞（agentcontrol/agentrun，产出另档）。
 - **commit**：ac4d06e12。
 - **下轮线索**：term-model 残留分片（174-818 状态/提示 ~14 处 + 1824-2204 主题/字体/选项菜单 ~40 处 + term-init-start 3 处 + 同区间 ternary ~1500/1533、unknown error 1799）+ app.tsx 剪贴板菜单 4 串；scout agentcontrol/agentrun 候选待核证。
+
+## 第 110 轮 · 2027-01-01（agentrun 深读 C3：超时路径缺 grace watcher）
+
+- **选中项**：scout agentcontrol/agentrun 深读候选 C3（bug 包 `N-1101-agentrun-timeout-forceclose`，P2）——agentrun turn 超时路径 handleTimeout 只设 run.Error + sess.Abort，不调度 abortGraceWatch；无响应 agent（应答 abort RPC 但从不发 agent_end）的 run 永久停留 StateStreaming，占用 MaxConcurrent=10 执行槽，`session live` 恒显 working，错误藏在字段不反映在状态。Abort 路径（:903）有 grace watcher 而超时路径遗漏——hub ExecLoopRunner / agenthook RunProbe 同型镜像第 3 例。
+- **类型**：后端 bug 真修。**编排**：scout 深读（C1-C6 六候选+排除清单 24 项，归档 heros/duty-relay/work/scout-agentcontrol-agentrun-20270101.md）→ 主链路亲写红证测试（TestAgentRun_TurnTimeoutForceClosesUnresponsiveAgent，fakeAgent 不发 agent_end）实测 FAIL（stuck streaming 5s）→ worker 修复 → 主链路 prove。
+- **改动文件**：`pkg/agentrun/manager.go`（+4/-1：注释 2 行 + `go m.abortGraceWatch(runId)` 1 行）、`manager_timeout_forceclose_test.go`（红证测试新文件）。
+- **验证数字**：prove 4/4 绿（红证 PASS 0.24s / 整包 -count=1 ok / -count=3 TestAgentRun ok / vet 0）+ 消费面 wshserver 25.6s + agentcontrol 10.5s 全绿。
+- **并行产出**：C1 死代码护栏（AL-2a 链式委派预算生产不可达，85%）inbox-add 待 nita 三选一（接通/删除/文档降级）；年份硬编码断言全仓扫尾负结果（剩余 20xx 断言全为固定输入对固定期望，跨年安全）。
+- **commit**：见下。
+- **下轮线索**：scout C2（重放事件先于 prompt 翻 idle + 伪"会话完成"通知，75%，二阶损坏=prompt 拒绝时 Error 状态被吞）/ C5（session live 未解析 run 塌缩少报）/ C6（hero 线程文件 150ms 全量重写）/ C4（并发闸门击穿 70%）；term-model 分片 2（1824-2204 主题/字体菜单 ~40 处）。
