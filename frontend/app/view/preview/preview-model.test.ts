@@ -1,10 +1,16 @@
 // Copyright 2026, Command Line Inc.
 // SPDX-License-Identifier: Apache-2.0
 
+import { initI18n } from "@/i18n/config";
 import { globalStore } from "@/app/store/jotaiStore";
 import { makeIconClass } from "@/util/util";
 import { atom } from "jotai";
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+
+// N-1231-preview-model-i18n：header/menu 文案已迁 i18n，既有英文断言需先钉 en 基线。
+beforeAll(async () => {
+    await initI18n("en");
+});
 
 vi.mock("./preview", () => ({
     PreviewView: vi.fn(),

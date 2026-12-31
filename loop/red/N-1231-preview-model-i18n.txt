@@ -1,0 +1,13 @@
+N-1231-preview-model-i18n 红证（改前，2026-12-31 第 107 轮，HEAD 8bbffaa18）
+缺口实证（数字锚点，i18n 盲区 scout 候选 3）：
+1. `grep -cE "title: \"(Preview Options|Refresh|Table of Contents|Edit|Loading)\"|Scroll Sync" frontend/app/view/preview/preview-model.tsx` → ≥5（改后须 0）
+2. 同文件 ~30 串硬编码英文（对象字面量 IconButtonDecl title / MenuItem label / ErrorMsg text）：
+   - 847 Preview Options、857 syncEnabled ? "Disable Live Preview Scroll Sync" : "Enable Live Preview Scroll Sync"（与已修 3714 完全同型 ternary-in-object）
+   - 878 Version Control (Ctrl/Cmd+Click: new block)、897/958 Refresh、909 hide/show hidden files、
+     921/833 HTML Open Mode: ${…}、934 Table of Contents、944 Open in Obsidian、968 Edit
+   - 692 Click to copy full path、715 Loading ...、722 Read Only、608 New Files Window、
+     730-740 Preview Here / Open Live Preview Block / Presentation Mode、
+     2661-2781 Go to Path.../Copy Full Path/Copy File Name/Set Note Directory.../Editor Font Size/Save File/Revert File/Word Wrap/Default Settings/Export
+3. 同文件 140 处已用 i18n.t（preview:loadError.*/exportStatus.*/plugin.*）；preview.json 存在 → B6 批次漏网
+4. 不在 allowlist；对象字面量不进 scan-hardcoded 任何分支
+修法：preview:toolbar.* / preview:menu.* 键组（en 逐字、zh 自然中文含插值）+ i18n.t + 契约测试 2 用例（必要时既有测试钉 en 基线）。

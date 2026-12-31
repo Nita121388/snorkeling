@@ -319,5 +319,50 @@
         "diffTitle": "{{path}}（工作区）",
         "commitsTitleLog": "{{name}} 日志",
         "commitsTitleCommits": "{{name}} 提交"
+    },
+    "toolbar": {
+        "newFilesWindow": "新建文件窗口",
+        "clickToCopyFullPath": "点击复制完整路径",
+        "goToPath": "跳转到路径",
+        "goToPathTooltip": "跳转到路径 — 快速定位文件或文件夹",
+        "loading": "加载中…",
+        "readOnly": "只读",
+        "previewOptions": "预览选项",
+        "versionControl": "版本控制（Ctrl/Cmd+点击：在新块中打开）",
+        "refresh": "刷新",
+        "tableOfContents": "目录",
+        "openInObsidian": "在 Obsidian 中打开",
+        "edit": "编辑",
+        "scrollSyncEnable": "启用实时预览滚动同步",
+        "scrollSyncDisable": "禁用实时预览滚动同步",
+        "showHiddenFiles": "显示隐藏文件",
+        "hideHiddenFiles": "隐藏隐藏文件",
+        "openInDirectionalBlock": "在 {{dir}} 方向块中打开（点击切换）",
+        "htmlOpenModeCycle": "HTML 打开方式：{{label}}（点击切换）",
+        "htmlOpenModeRemember": "HTML 打开方式：{{label}}（双击记住此选择）"
+    },
+    "openTarget": {
+        "left": "← 左侧块",
+        "right": "→ 右侧块",
+        "up": "↑ 上方块",
+        "down": "↓ 下方块",
+        "current": "🧭 当前块"
+    },
+    "menu": {
+        "previewHere": "在此预览",
+        "openLivePreviewBlock": "打开实时预览块",
+        "presentationMode": "演示模式",
+        "goToPath": "跳转到路径...",
+        "copyFullPath": "复制完整路径",
+        "copyFileName": "复制文件名",
+        "htmlEntry": "HTML: {{label}}",
+        "setNoteDirectory": "设置笔记目录...",
+        "defaultFontSize": "默认（{{px}}px）",
+        "editorFontSize": "编辑器字号",
+        "saveFile": "保存文件",
+        "revertFile": "还原文件",
+        "wordWrap": "自动换行",
+        "defaultSettings": "默认设置",
+        "export": "导出"
     }
 }

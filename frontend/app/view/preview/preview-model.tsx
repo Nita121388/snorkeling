@@ -299,15 +299,15 @@ function openTargetSymbol(direction: PreviewOpenTargetDirection): string {
 function openTargetLabel(direction: PreviewOpenTargetDirection): string {
     switch (direction) {
         case "left":
-            return "← Left Block";
+            return i18n.t("preview:openTarget.left");
         case "right":
-            return "→ Right Block";
+            return i18n.t("preview:openTarget.right");
         case "up":
-            return "↑ Upper Block";
+            return i18n.t("preview:openTarget.up");
         case "down":
-            return "↓ Lower Block";
+            return i18n.t("preview:openTarget.down");
         default:
-            return "🧭 Current Block";
+            return i18n.t("preview:openTarget.current");
     }
 }
 
@@ -605,7 +605,7 @@ export class PreviewModel implements ViewModel {
                     longClick: (e: React.MouseEvent<any>) => {
                         const menuItems: ContextMenuItem[] = [
                             {
-                                label: "New Files Window",
+                                label: i18n.t("preview:toolbar.newFilesWindow"),
                                 click: () => {
                                     /* handled by widgets bar */
                                 },
@@ -689,7 +689,7 @@ export class PreviewModel implements ViewModel {
                             text: tooltipText,
                             displayText: displayName,
                             tooltipText: tooltipText,
-                            title: "Click to copy full path",
+                            title: i18n.t("preview:toolbar.clickToCopyFullPath"),
                             // 脏标记挂到文件名上: 编辑未保存时文件名变强调色+斜体(单文件与 tab 组统一).
                             className: clsx("preview-filename cursor-pointer", { "is-dirty": isDirty }),
                         },
@@ -698,10 +698,10 @@ export class PreviewModel implements ViewModel {
                         {
                             elemtype: "iconbutton",
                             icon: "folder-open",
-                            title: "Go to Path",
+                            title: i18n.t("preview:toolbar.goToPath"),
                             click: () => this.toggleOpenFileModal(),
                             className: "preview-filename-copy-button",
-                            tooltipNode: "Go to Path — jump to a file or folder",
+                            tooltipNode: i18n.t("preview:toolbar.goToPathTooltip"),
                             tooltipProps: { openDelay: 200, divClassName: "inline-flex" },
                         },
                     ],
@@ -712,14 +712,14 @@ export class PreviewModel implements ViewModel {
                 if (fileInfo.state != "hasData") {
                     viewTextChildren.push({
                         elemtype: "textbutton",
-                        text: "Loading ...",
+                        text: i18n.t("preview:toolbar.loading"),
                         className: clsx(`grey rounded-[4px] !py-[2px] !px-[10px] text-[11px] font-[500]`),
                         onClick: () => {},
                     });
                 } else if (fileInfo.data.readonly) {
                     viewTextChildren.push({
                         elemtype: "textbutton",
-                        text: "Read Only",
+                        text: i18n.t("preview:toolbar.readOnly"),
                         className: clsx(`yellow rounded-[4px] !py-[2px] !px-[10px] text-[11px] font-[500]`),
                         onClick: () => {},
                     });
@@ -727,17 +727,17 @@ export class PreviewModel implements ViewModel {
                 if (get(this.canPreview)) {
                     const previewMenuItems: MenuItem[] = [
                         {
-                            label: "Preview Here",
+                            label: i18n.t("preview:menu.previewHere"),
                             onClick: () => fireAndForget(() => this.setEditMode(false)),
                         },
                     ];
                     if (isMarkdownView) {
                         previewMenuItems.push({
-                            label: "Open Live Preview Block",
+                            label: i18n.t("preview:menu.openLivePreviewBlock"),
                             onClick: () => fireAndForget(() => this.openLivePreviewBlock()),
                         });
                         previewMenuItems.push({
-                            label: "Presentation Mode",
+                            label: i18n.t("preview:menu.presentationMode"),
                             onClick: () => {
                                 const current = globalStore.get(this.presentationMode);
                                 globalStore.set(this.presentationMode, !current);
@@ -815,7 +815,7 @@ export class PreviewModel implements ViewModel {
                     // 认不出就返回 null → 渲染出一个 24px 宽的空白按钮（实测就是个“空缺”）。
                     // 所以用 <span> 包成元素节点，绕开 makeIconClass（与树形切换图标一致）。
                     icon: <span className="text-[12px] leading-none">{openTargetSymbol(currentDirection)}</span>,
-                    title: `Open in directional block: ${currentDirection} (click to cycle)`,
+                    title: i18n.t("preview:toolbar.openInDirectionalBlock", { dir: currentDirection }),
                     click: () => {
                         const next = order[(order.indexOf(currentDirection) + 1) % order.length];
                         fireAndForget(() => this.setOpenTargetDirection(next));
@@ -830,7 +830,7 @@ export class PreviewModel implements ViewModel {
                     zone: "start",
                     priority: 3,
                     icon: entry.icon,
-                    title: `HTML Open Mode: ${entry.label} (click to cycle)`,
+                    title: i18n.t("preview:toolbar.htmlOpenModeCycle", { label: entry.label }),
                     click: () => {
                         const order: HtmlOpenMode[] = ["source", "preview", "system"];
                         const next = order[(order.indexOf(htmlOpenMode) + 1) % order.length];
@@ -844,7 +844,7 @@ export class PreviewModel implements ViewModel {
                     zone: "start",
                     priority: 3,
                     icon: "eye",
-                    title: "Preview Options",
+                    title: i18n.t("preview:toolbar.previewOptions"),
                     click: () => fireAndForget(() => this.setEditMode(false)),
                 });
                 if (!isBlank(get(this.livePreviewOpenBlockId)) && isMarkdownView) {
@@ -854,7 +854,9 @@ export class PreviewModel implements ViewModel {
                         zone: "start",
                         priority: 3,
                         icon: syncEnabled ? "link" : "link-slash",
-                        title: syncEnabled ? "Disable Live Preview Scroll Sync" : "Enable Live Preview Scroll Sync",
+                        title: syncEnabled
+                            ? i18n.t("preview:toolbar.scrollSyncDisable")
+                            : i18n.t("preview:toolbar.scrollSyncEnable"),
                         iconColor: syncEnabled ? "var(--accent-color)" : undefined,
                         click: () => fireAndForget(() => this.setLiveScrollSyncEnabled(!syncEnabled)),
                     });
@@ -875,7 +877,7 @@ export class PreviewModel implements ViewModel {
             const vcsButton: IconButtonDecl = {
                 elemtype: "iconbutton",
                 icon: "code-branch",
-                title: "Version Control (Ctrl/Cmd+Click: new block)",
+                title: i18n.t("preview:toolbar.versionControl"),
                 zone: "reveal",
                 click: (e) =>
                     fireAndForget(() => this.openVersionControlBlock({ forceNewBlock: e.ctrlKey || e.metaKey })),
@@ -894,7 +896,7 @@ export class PreviewModel implements ViewModel {
                     {
                         elemtype: "iconbutton",
                         icon: "arrows-rotate",
-                        title: "Refresh",
+                        title: i18n.t("preview:toolbar.refresh"),
                         zone: "pinned",
                         click: () => this.refresh(),
                     },
@@ -906,7 +908,9 @@ export class PreviewModel implements ViewModel {
                 buttons.push({
                     elemtype: "iconbutton",
                     icon: showHiddenFiles ? "eye" : "eye-slash",
-                    title: showHiddenFiles ? "Hide Hidden Files" : "Show Hidden Files",
+                    title: showHiddenFiles
+                        ? i18n.t("preview:toolbar.hideHiddenFiles")
+                        : i18n.t("preview:toolbar.showHiddenFiles"),
                     zone: "reveal",
                     click: () => {
                         globalStore.set(this.showHiddenFiles, (prev) => !prev);
@@ -918,7 +922,7 @@ export class PreviewModel implements ViewModel {
                 buttons.push({
                     elemtype: "iconbutton",
                     icon: currentHtmlEntry.icon,
-                    title: `HTML Open Mode: ${currentHtmlEntry.label} (double-click remembers this)`,
+                    title: i18n.t("preview:toolbar.htmlOpenModeRemember", { label: currentHtmlEntry.label }),
                     zone: "reveal",
                     click: () => {
                         const order: HtmlOpenMode[] = ["source", "preview", "system"];
@@ -931,7 +935,7 @@ export class PreviewModel implements ViewModel {
                 buttons.push({
                     elemtype: "iconbutton",
                     icon: "book",
-                    title: "Table of Contents",
+                    title: i18n.t("preview:toolbar.tableOfContents"),
                     zone: "reveal",
                     click: () => this.markdownShowTocToggle(),
                 });
@@ -941,7 +945,7 @@ export class PreviewModel implements ViewModel {
                 buttons.push({
                     elemtype: "iconbutton",
                     icon: "book-open",
-                    title: "Open in Obsidian",
+                    title: i18n.t("preview:toolbar.openInObsidian"),
                     zone: "reveal",
                     click: () => {
                         fireAndForget(async () => {
@@ -955,7 +959,7 @@ export class PreviewModel implements ViewModel {
                 buttons.push({
                     elemtype: "iconbutton",
                     icon: "arrows-rotate",
-                    title: "Refresh",
+                    title: i18n.t("preview:toolbar.refresh"),
                     zone: "pinned",
                     click: () => this.refresh(),
                 });
@@ -965,7 +969,7 @@ export class PreviewModel implements ViewModel {
                 buttons.push({
                     elemtype: "iconbutton",
                     icon: "pen-to-square",
-                    title: "Edit",
+                    title: i18n.t("preview:toolbar.edit"),
                     zone: "pinned",
                     click: () => fireAndForget(() => this.setEditMode(true)),
                 });
@@ -2658,15 +2662,15 @@ export class PreviewModel implements ViewModel {
         const isNoteBlock = blockData?.meta?.[SnorkelingBlockKindMetaKey] === SnorkelingBlockKindNote;
         const menuItems: ContextMenuItem[] = [];
         menuItems.push({
-            label: "Go to Path...",
+            label: i18n.t("preview:menu.goToPath"),
             click: () => this.toggleOpenFileModal(),
         });
         menuItems.push({
-            label: "Copy Full Path",
+            label: i18n.t("preview:menu.copyFullPath"),
             click: () => fireAndForget(() => this.copyCurrentPathToClipboard()),
         });
         menuItems.push({
-            label: "Copy File Name",
+            label: i18n.t("preview:menu.copyFileName"),
             click: () =>
                 fireAndForget(async () => {
                     const fileInfo = await globalStore.get(this.statFile);
@@ -2684,7 +2688,7 @@ export class PreviewModel implements ViewModel {
             menuItems.push({ type: "separator" });
             for (const entry of HtmlOpenModeEntries) {
                 menuItems.push({
-                    label: `HTML: ${entry.label}`,
+                    label: i18n.t("preview:menu.htmlEntry", { label: entry.label }),
                     type: "radio",
                     checked: currentMode === entry.id,
                     click: () => fireAndForget(() => this.setHtmlOpenMode(entry.id)),
@@ -2694,7 +2698,7 @@ export class PreviewModel implements ViewModel {
         if (isNoteBlock) {
             menuItems.push({ type: "separator" });
             menuItems.push({
-                label: "Set Note Directory...",
+                label: i18n.t("preview:menu.setNoteDirectory"),
                 click: () => {
                     modalsModel.pushModal("NoteDirectoryModal", {
                         blockId: this.blockId,
@@ -2724,7 +2728,7 @@ export class PreviewModel implements ViewModel {
                 }
             );
             fontSizeSubMenu.unshift({
-                label: "Default (" + defaultFontSize + "px)",
+                label: i18n.t("preview:menu.defaultFontSize", { px: defaultFontSize }),
                 type: "checkbox",
                 checked: overrideFontSize == null,
                 click: () => {
@@ -2735,23 +2739,23 @@ export class PreviewModel implements ViewModel {
                 },
             });
             menuItems.push({
-                label: "Editor Font Size",
+                label: i18n.t("preview:menu.editorFontSize"),
                 submenu: fontSizeSubMenu,
             });
             if (globalStore.get(this.newFileContent) != null) {
                 menuItems.push({ type: "separator" });
                 menuItems.push({
-                    label: "Save File",
+                    label: i18n.t("preview:menu.saveFile"),
                     click: () => fireAndForget(this.handleFileSave.bind(this)),
                 });
                 menuItems.push({
-                    label: "Revert File",
+                    label: i18n.t("preview:menu.revertFile"),
                     click: () => fireAndForget(this.handleFileRevert.bind(this)),
                 });
             }
             menuItems.push({ type: "separator" });
             menuItems.push({
-                label: "Word Wrap",
+                label: i18n.t("preview:menu.wordWrap"),
                 type: "checkbox",
                 checked: wordWrap,
                 click: () =>
@@ -2765,7 +2769,7 @@ export class PreviewModel implements ViewModel {
         }
         if (loadableSV.state == "hasData" && loadableSV.data.specializedView == "directory") {
             menuItems.push({ type: "separator" });
-            menuItems.push({ label: "Default Settings", enabled: false });
+            menuItems.push({ label: i18n.t("preview:menu.defaultSettings"), enabled: false });
             menuItems.push(...makeDirectoryDefaultMenuItems(this));
         }
         // Markdown 预览块的导出入口：点击后弹出导出设置弹窗
@@ -2778,7 +2782,7 @@ export class PreviewModel implements ViewModel {
             if (isMdByPath || isMdByMime) {
                 menuItems.push({ type: "separator" });
                 menuItems.push({
-                    label: "Export",
+                    label: i18n.t("preview:menu.export"),
                     click: () => fireAndForget(() => this.showExportModal("html")),
                 });
             }

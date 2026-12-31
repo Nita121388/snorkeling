@@ -319,5 +319,50 @@
         "diffTitle": "{{path}} (working tree)",
         "commitsTitleLog": "{{name}} Log",
         "commitsTitleCommits": "{{name}} Commits"
+    },
+    "toolbar": {
+        "newFilesWindow": "New Files Window",
+        "clickToCopyFullPath": "Click to copy full path",
+        "goToPath": "Go to Path",
+        "goToPathTooltip": "Go to Path — jump to a file or folder",
+        "loading": "Loading ...",
+        "readOnly": "Read Only",
+        "previewOptions": "Preview Options",
+        "versionControl": "Version Control (Ctrl/Cmd+Click: new block)",
+        "refresh": "Refresh",
+        "tableOfContents": "Table of Contents",
+        "openInObsidian": "Open in Obsidian",
+        "edit": "Edit",
+        "scrollSyncEnable": "Enable Live Preview Scroll Sync",
+        "scrollSyncDisable": "Disable Live Preview Scroll Sync",
+        "showHiddenFiles": "Show Hidden Files",
+        "hideHiddenFiles": "Hide Hidden Files",
+        "openInDirectionalBlock": "Open in directional block: {{dir}} (click to cycle)",
+        "htmlOpenModeCycle": "HTML Open Mode: {{label}} (click to cycle)",
+        "htmlOpenModeRemember": "HTML Open Mode: {{label}} (double-click remembers this)"
+    },
+    "openTarget": {
+        "left": "← Left Block",
+        "right": "→ Right Block",
+        "up": "↑ Upper Block",
+        "down": "↓ Lower Block",
+        "current": "🧭 Current Block"
+    },
+    "menu": {
+        "previewHere": "Preview Here",
+        "openLivePreviewBlock": "Open Live Preview Block",
+        "presentationMode": "Presentation Mode",
+        "goToPath": "Go to Path...",
+        "copyFullPath": "Copy Full Path",
+        "copyFileName": "Copy File Name",
+        "htmlEntry": "HTML: {{label}}",
+        "setNoteDirectory": "Set Note Directory...",
+        "defaultFontSize": "Default ({{px}}px)",
+        "editorFontSize": "Editor Font Size",
+        "saveFile": "Save File",
+        "revertFile": "Revert File",
+        "wordWrap": "Word Wrap",
+        "defaultSettings": "Default Settings",
+        "export": "Export"
     }
 }

@@ -1202,3 +1202,20 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **验证数字**：prove 4/4 绿（grep 0 / 2 passed / i18n 扫描 0 + parity 0 / tsc 62=62）；aisessions 面 72 文件 1046 passed；eslint exit 0。
 - **commit**：3d57a4c97。
 - **下轮线索**：盲区剩 preview-model 工具栏 ~30 串（候选 3）/ term-model 71 处（菜单族→状态提示→主题字体，建议 2-3 轮）；候选 1/2/4/5/6 全部收口。
+
+## 第 107 轮 · 2026-12-31（i18n 盲区候选3，跨年至 2027-01-01 收尾）
+
+- **选中项**：i18n 盲区 scout 候选 3（bug 包 `N-1231-preview-model-i18n`）——preview-model.tsx 工具栏/菜单 ~32 串硬编码英文（含 857 ternary-in-object 同型）。
+- **类型**：前端直接改（主链路直接完成）。**事故**：两任 worker 各 30min 超时；第一任把 preview.json 缩进 4→2 空格整文件重排（682 行假 diff）→ git checkout 回滚 + 护栏重派 + 最终主链路自做（Python 4 空格 indent 加键 + 脚本化替换）。
+- **改动文件**：`preview-model.tsx`（+42/-38，39 处 i18n.t：toolbar 19/openTarget 5/menu 15）、en/zh `preview.json`（各 +45 行三组键）、`preview-model-i18n.test.ts`（新 2 用例）、`preview-model.test.ts`（beforeAll initI18n("en") 必要同步）。
+- **验证数字**：prove 4/4 绿（grep 0 / 2 passed / i18n 扫描 0+parity 0 / tsc 62=62）；preview 面 49 文件 580 passed；全量 497 文件 5214 passed（含 108）；eslint exit 0。
+- **commit**：见 git log。
+- **下轮线索**：i18n 盲区 6 强候选全部收口（1/2/3/4/5/6）；剩 term-model 71 处（建议分 2-3 轮）；闸门加严提案待 nita INBOX。
+
+## 第 108 轮 · 2027-01-01（跨年时间炸弹）
+
+- **选中项**：`N-1101-property-list-year-boundary-testfix`（bug 包）——property-list.dom.test.tsx:183 title 断言硬编码 toContain("2026")，跨年（2027-01-01）后全量 vitest 唯一红（expected 'Jan 1, 2027 03:26' to contain '2026'）。**跨午夜收尾全量复核时顺带发现**，stash 验证为预存缺陷。
+- **修法**：1 行动态年份断言 String(new Date(now - 3*60_000).getFullYear())。
+- **验证数字**：prove 2/2 绿（红证 1 failed→25 passed；全量 497 文件 5214 passed 0 failed 恢复）。
+- **commit**：见 git log。
+- **下轮线索**：同类「年份硬编码断言」可全仓 grep "toContain(\\"2026\\")" 扫一遍（本轮只修了全量唯一红那例）。
