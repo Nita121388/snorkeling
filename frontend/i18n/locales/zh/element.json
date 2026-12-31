@@ -184,5 +184,24 @@
     "configurationOptions": "配置项",
     "allKeybindings": "全部快捷键",
     "fullDocumentation": "完整文档"
+  },
+  "refreshStatus": {
+    "ariaIdle": "已是最新",
+    "ariaSyncing": "同步中",
+    "ariaStale": "数据可能已过期",
+    "ariaAutoEnabled": "自动刷新已开启",
+    "ariaError": "连接错误",
+    "tooltipSyncingSessions": "正在同步会话…",
+    "tooltipRefreshFailed": "刷新失败 — 点击重试",
+    "tooltipAutoRefreshIn": "{{time}} 后自动刷新（上次：{{last}}）",
+    "tooltipLastSynced": "上次同步于 {{time}}",
+    "tooltipUpToDate": "已是最新",
+    "timeJustNow": "刚刚",
+    "timeSecondsAgo": "{{n}} 秒前",
+    "timeMinutesAgo": "{{n}} 分钟前",
+    "timeHoursAgo": "{{n}} 小时前",
+    "countdownNow": "现在",
+    "countdownSeconds": "{{n}} 秒",
+    "countdownMinutes": "{{n}} 分钟"
   }
 }

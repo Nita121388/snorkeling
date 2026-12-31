@@ -2,7 +2,7 @@
 
 # QUEUE
 
-> 生成于 2026-12-31T00:03:37Z · 真相源 `loop/queue.json`（人/看板经 `bin/queue.mjs` 写）
+> 生成于 2026-12-31T00:23:13Z · 真相源 `loop/queue.json`（人/看板经 `bin/queue.mjs` 写）
 
 | 包 | 优先级 | 类型 | 门 | 门状态 | 运行 | 说明 |
 |---|---|---|---|---|---|---|
@@ -267,6 +267,7 @@
 | `F-1109-agent-block-launch` | P2 | feature | 0/3 | blocked:g1 | idle | 需求（G1）：unsigned |
 | `F-1118-agent-block-send` | P2 | feature | 0/3 | blocked:g1 | idle | 需求（G1）：unsigned |
 | `N-1231-refresh-overview-i18n` | P3 | bug | 1/1 | clear | committed | UI 普查 ★项：Overview 头部刷新按钮 title 硬编码英文 \"Refresh overview\"/\"Refreshing overview…\"（session-overview.tsx:3714 对象字面量逃过 scan-hardcoded 闸门，与 12-17 conntypeahead 同型；zh UI 显示英文 tooltip） |
+| `N-1231-refresh-status-icon-i18n` | P3 | bug | 1/1 | clear | green | refresh-status-icon 整模块无 i18n：aisessions 头部刷新状态图标 tooltip/ariaLabel/相对时间全英文（Up to date/Syncing sessions…/just now/…s ago 等 ~20 处，STATUS_CONFIG 常量表+局部变量赋值逃过闸门）——i18n 盲区扫描候选 1 |
 | `N-1124-agentsend-image-paste` | P3 | feature | 3/3 | clear | green | Overview composer 支持粘贴图片（落盘 + markdown 引用） |
 | `N-1207-block-shot-single-rect` | P3 | bug | 1/1 | clear | released | block shot：单块 Tab 截图回退整容器矩形的 bug 修复 |
 | `N-1208-pi-error-hook-polish` | P3 | fix-small | 1/1 | clear | released | pi 报错扩展：修复多轮 Turn 1 成功后 Turn 2 报错且缺 outcome 的漏报，以及早返回日志耗时 |

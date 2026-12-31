@@ -1156,3 +1156,13 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **普查其余产出**：`heros/duty-relay/work/ui-polish/`（骨架重建 + 10 截图 + 9 条台账：1★已修 + 7☆待 nita + 1 设计选择）；原始 Kubai checklist v2 在旧 Windows 据点待迁移确认。
 - **commit**：06ef60fe4。
 - **下轮线索**：普查 ☆ 项 7 条待 nita 拍板；dev:cdp 实例保持运行（白天窗可续采 CommonText/AI Sessions 面）；主 window target 截图超时（macOS 后台窗限制）用 T2 窗口。
+
+## 第 102 轮 · 2026-12-31（晨十，i18n 盲区首修）
+
+- **选中项**：i18n 盲区 scout 候选 1（bug 包 `N-1231-refresh-status-icon-i18n`）——refresh-status-icon 整模块 0 处 i18n（aisessions 头部状态图标 tooltip/ariaLabel/相对时间全英文）。
+- **类型**：前端直接改。**编排**：scout 盲区扫描（~290 处/45 文件系统性发现，闸门加严提案入 INBOX）→ worker 修复+契约 → 主链路 prove。
+- **改动文件**：`refresh-status-icon.tsx`（整模块 i18n.t，17 键含插值）、en/zh `element.json`（+refreshStatus 键组 17 键）、`refresh-status-icon.test.ts`（新 2 用例）。
+- **验证数字**：prove 4/4 绿（grep 0 / 2 passed / i18n 扫描 0 + parity 0 / tsc 62=62）；aisessions 面 1044 passed；eslint exit 0。
+- **过程备注**：`i18n.t(cfg.ariaLabelKey)` 传 plain string 曾触 TS2345（tsc +1）→ StatusAriaLabelKey 字面量联合类型修；契约测试首版断言过宽命中 doc 注释 → 改锁带引号形态。
+- **commit**：见 git log。
+- **下轮线索**：i18n 盲区剩余 5 强候选（tsunami 菜单 / preview-model 工具栏 ~30 串含 857 行 ternary 同型 / path-panel-model / preview-directory-utils / session-run-badge）+ term-model 71 处；闸门加严待 nita 拍板（INBOX）。

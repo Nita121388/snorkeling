@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { Tooltip } from "@/app/element/tooltip";
+import { i18n } from "@/i18n/config";
 import { cn, makeIconClass } from "@/util/util";
 import { useEffect, useState } from "react";
 
@@ -27,26 +28,33 @@ interface RefreshStatusIconProps {
 }
 
 function formatElapsed(ms: number): string {
-    if (ms < 10_000) return "just now";
-    if (ms < 60_000) return `${Math.floor(ms / 1000)}s ago`;
+    if (ms < 10_000) return i18n.t("element:refreshStatus.timeJustNow");
+    if (ms < 60_000) return i18n.t("element:refreshStatus.timeSecondsAgo", { n: Math.floor(ms / 1000) });
     const minutes = Math.floor(ms / 60_000);
-    if (minutes < 60) return `${minutes}m ago`;
-    return `${Math.floor(minutes / 60)}h ago`;
+    if (minutes < 60) return i18n.t("element:refreshStatus.timeMinutesAgo", { n: minutes });
+    return i18n.t("element:refreshStatus.timeHoursAgo", { n: Math.floor(minutes / 60) });
 }
 
 function formatCountdown(ms: number): string {
     const seconds = Math.ceil(ms / 1000);
-    if (seconds <= 0) return "now";
-    if (seconds < 60) return `${seconds}s`;
-    return `${Math.ceil(seconds / 60)}m`;
+    if (seconds <= 0) return i18n.t("element:refreshStatus.countdownNow");
+    if (seconds < 60) return i18n.t("element:refreshStatus.countdownSeconds", { n: seconds });
+    return i18n.t("element:refreshStatus.countdownMinutes", { n: Math.ceil(seconds / 60) });
 }
 
-const STATUS_CONFIG: Record<RefreshStatus, { icon: string; className: string; ariaLabel: string }> = {
-    idle: { icon: "fa-circle-check", className: "text-secondary", ariaLabel: "Up to date" },
-    syncing: { icon: "fa-arrows-rotate", className: "text-accent", ariaLabel: "Syncing" },
-    stale: { icon: "fa-clock-rotate-left", className: "text-secondary", ariaLabel: "Data may be stale" },
-    autoEnabled: { icon: "fa-rotate", className: "text-accent", ariaLabel: "Auto-refresh active" },
-    error: { icon: "fa-plug-circle-xmark", className: "text-error", ariaLabel: "Connection error" },
+type StatusAriaLabelKey =
+    | "element:refreshStatus.ariaIdle"
+    | "element:refreshStatus.ariaSyncing"
+    | "element:refreshStatus.ariaStale"
+    | "element:refreshStatus.ariaAutoEnabled"
+    | "element:refreshStatus.ariaError";
+
+const STATUS_CONFIG: Record<RefreshStatus, { icon: string; className: string; ariaLabelKey: StatusAriaLabelKey }> = {
+    idle: { icon: "fa-circle-check", className: "text-secondary", ariaLabelKey: "element:refreshStatus.ariaIdle" },
+    syncing: { icon: "fa-arrows-rotate", className: "text-accent", ariaLabelKey: "element:refreshStatus.ariaSyncing" },
+    stale: { icon: "fa-clock-rotate-left", className: "text-secondary", ariaLabelKey: "element:refreshStatus.ariaStale" },
+    autoEnabled: { icon: "fa-rotate", className: "text-accent", ariaLabelKey: "element:refreshStatus.ariaAutoEnabled" },
+    error: { icon: "fa-plug-circle-xmark", className: "text-error", ariaLabelKey: "element:refreshStatus.ariaError" },
 };
 
 /**
@@ -80,15 +88,18 @@ export function RefreshStatusIcon({
     let tooltip = tooltipOverride;
     if (!tooltip) {
         if (status === "syncing") {
-            tooltip = "Syncing sessions…";
+            tooltip = i18n.t("element:refreshStatus.tooltipSyncingSessions");
         } else if (status === "error") {
-            tooltip = "Refresh failed — click to retry";
+            tooltip = i18n.t("element:refreshStatus.tooltipRefreshFailed");
         } else if (status === "autoEnabled" && nextAuto > 0) {
-            tooltip = `Auto-refresh in ${formatCountdown(nextAuto)} (last: ${formatElapsed(elapsed)})`;
+            tooltip = i18n.t("element:refreshStatus.tooltipAutoRefreshIn", {
+                time: formatCountdown(nextAuto),
+                last: formatElapsed(elapsed),
+            });
         } else if (elapsed > 0) {
-            tooltip = `Last synced ${formatElapsed(elapsed)}`;
+            tooltip = i18n.t("element:refreshStatus.tooltipLastSynced", { time: formatElapsed(elapsed) });
         } else {
-            tooltip = "Up to date";
+            tooltip = i18n.t("element:refreshStatus.tooltipUpToDate");
         }
     }
 
@@ -101,7 +112,7 @@ export function RefreshStatusIcon({
                         cfg.icon,
                         status === "syncing" && "animate-spin"
                     )}
-                    aria-label={cfg.ariaLabel}
+                    aria-label={i18n.t(cfg.ariaLabelKey)}
                 />
 
             </span>

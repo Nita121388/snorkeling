@@ -1,0 +1,9 @@
+N-1231-refresh-status-icon-i18n 红证（改前，2026-12-31 第 102 轮，HEAD ab507e32a）
+缺口实证（数字锚点，i18n 盲区 scout 佐证）：
+1. `grep -c i18n frontend/app/element/refresh-status-icon.tsx` → **0**（整模块零 i18n）
+2. `grep -c "Up to date\|Syncing sessions\|just now" frontend/app/element/refresh-status-icon.tsx` → 3+（改后须 0）
+3. 唯一消费方 aisessions.tsx:355-372 的 <RefreshStatusIcon status=… lastRefreshAt=… /> 未传 tooltip override
+   → 走默认英文分支（STATUS_CONFIG ariaLabel 5 个 + tooltip 5 分支 + formatElapsed/formatCountdown 8 串）
+4. 不在 scripts/i18n/allowlist.json（scan-hardcoded 只扫 JSX text/attr，对象字面量/局部变量赋值不进任何分支）
+同型前科：N-1231-refresh-overview-i18n（3714 对象字面量，已修 06ef60fe4）
+修法：element 命名空间 refreshStatus.* 键（en 逐字一致、zh 自然中文含 {{n}} 插值）+ 组件 i18n.t（render 期求值，不冻结 locale）+ 契约测试 2 用例。

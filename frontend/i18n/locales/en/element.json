@@ -184,5 +184,24 @@
     "configurationOptions": "Configuration Options",
     "allKeybindings": "All Keybindings",
     "fullDocumentation": "Full Documentation"
+  },
+  "refreshStatus": {
+    "ariaIdle": "Up to date",
+    "ariaSyncing": "Syncing",
+    "ariaStale": "Data may be stale",
+    "ariaAutoEnabled": "Auto-refresh active",
+    "ariaError": "Connection error",
+    "tooltipSyncingSessions": "Syncing sessions…",
+    "tooltipRefreshFailed": "Refresh failed — click to retry",
+    "tooltipAutoRefreshIn": "Auto-refresh in {{time}} (last: {{last}})",
+    "tooltipLastSynced": "Last synced {{time}}",
+    "tooltipUpToDate": "Up to date",
+    "timeJustNow": "just now",
+    "timeSecondsAgo": "{{n}}s ago",
+    "timeMinutesAgo": "{{n}}m ago",
+    "timeHoursAgo": "{{n}}h ago",
+    "countdownNow": "now",
+    "countdownSeconds": "{{n}}s",
+    "countdownMinutes": "{{n}}m"
   }
 }
