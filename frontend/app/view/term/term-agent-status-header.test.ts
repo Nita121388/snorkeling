@@ -9,10 +9,16 @@
 //
 // 另外锁一件事：活跃态才把运行时长拼进 text（idle / Done 不拼）。
 
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import { initI18n } from "@/i18n/config";
 import * as jotai from "jotai";
 import { buildAgentStatusChipView } from "@/app/agent-status/agent-status-chip-view";
 import type { AgentStatus } from "@/app/agent-status/agent-status-types";
+
+// 头部徽章消费的纯函数 label 改走 i18n 后必须先初始化实例并钉 en 基线（断言值不变，仍锁 en 行为）。
+beforeAll(async () => {
+    await initI18n("en");
+});
 
 const Now = Date.now();
 
