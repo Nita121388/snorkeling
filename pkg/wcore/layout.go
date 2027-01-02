@@ -74,24 +74,23 @@ func GetLayoutIdForTab(ctx context.Context, tabId string) (string, error) {
 }
 
 func QueueLayoutAction(ctx context.Context, layoutStateId string, actions ...waveobj.LayoutActionData) error {
-	layoutStateObj, err := wstore.DBGet[*waveobj.LayoutState](ctx, layoutStateId)
-	if err != nil {
-		return fmt.Errorf("unable to get layout state for given id %s: %w", layoutStateId, err)
-	}
-
 	for i := range actions {
 		if actions[i].ActionId == "" {
 			actions[i].ActionId = uuid.New().String()
 		}
 	}
 
-	if layoutStateObj.PendingBackendActions == nil {
-		layoutStateObj.PendingBackendActions = &actions
-	} else {
-		*layoutStateObj.PendingBackendActions = append(*layoutStateObj.PendingBackendActions, actions...)
-	}
-
-	err = wstore.DBUpdate(ctx, layoutStateObj)
+	err := wstore.DBUpdateFnErr[*waveobj.LayoutState](ctx, layoutStateId, func(ls *waveobj.LayoutState) error {
+		// Read-modify-write inside one transaction: RPC handlers run
+		// concurrently (one goroutine per request) and a cross-transaction
+		// append loses actions when two writers race.
+		if ls.PendingBackendActions == nil {
+			ls.PendingBackendActions = &actions
+		} else {
+			*ls.PendingBackendActions = append(*ls.PendingBackendActions, actions...)
+		}
+		return nil
+	})
 	if err != nil {
 		return fmt.Errorf("unable to update layout state with new actions: %w", err)
 	}
