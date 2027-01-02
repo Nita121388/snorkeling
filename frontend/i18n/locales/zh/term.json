@@ -126,5 +126,21 @@
         "fontFamily": "字体",
         "cursor": "光标",
         "transparency": "透明度"
+    },
+    "advMenu": {
+        "allowBracketedPaste": "允许括号粘贴模式",
+        "defaultWithState": "默认（{{state}}）",
+        "on": "开",
+        "off": "关",
+        "clearOutputOnRestart": "重启时清空输出",
+        "runOnStartup": "启动时运行",
+        "debugConnection": "调试连接",
+        "info": "信息",
+        "verbose": "详细",
+        "sessionDurability": "会话持久性",
+        "restartStandard": "以标准模式重启会话",
+        "restartDurable": "以持久模式重启会话",
+        "advanced": "高级",
+        "closeToolbar": "关闭工具栏"
     }
 }

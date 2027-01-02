@@ -126,5 +126,21 @@
         "fontFamily": "Font Family",
         "cursor": "Cursor",
         "transparency": "Transparency"
+    },
+    "advMenu": {
+        "allowBracketedPaste": "Allow Bracketed Paste Mode",
+        "defaultWithState": "Default ({{state}})",
+        "on": "On",
+        "off": "Off",
+        "clearOutputOnRestart": "Clear Output On Restart",
+        "runOnStartup": "Run On Startup",
+        "debugConnection": "Debug Connection",
+        "info": "Info",
+        "verbose": "Verbose",
+        "sessionDurability": "Session Durability",
+        "restartStandard": "Restart Session in Standard Mode",
+        "restartDurable": "Restart Session in Durable Mode",
+        "advanced": "Advanced",
+        "closeToolbar": "Close Toolbar"
     }
 }

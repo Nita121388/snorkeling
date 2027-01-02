@@ -2038,10 +2038,10 @@ export class TermViewModel implements ViewModel {
         const advancedSubmenu: ContextMenuItem[] = [];
         const allowBracketedPaste = blockData?.meta?.["term:allowbracketedpaste"];
         advancedSubmenu.push({
-            label: "Allow Bracketed Paste Mode",
+            label: i18n.t("term:advMenu.allowBracketedPaste"),
             submenu: [
                 {
-                    label: "Default (" + (defaultAllowBracketedPaste ? "On" : "Off") + ")",
+                    label: i18n.t("term:advMenu.defaultWithState", { state: defaultAllowBracketedPaste ? i18n.t("term:advMenu.on") : i18n.t("term:advMenu.off") }),
                     type: "checkbox",
                     checked: allowBracketedPaste == null,
                     click: () => {
@@ -2052,7 +2052,7 @@ export class TermViewModel implements ViewModel {
                     },
                 },
                 {
-                    label: "On",
+                    label: i18n.t("term:advMenu.on"),
                     type: "checkbox",
                     checked: allowBracketedPaste === true,
                     click: () => {
@@ -2063,7 +2063,7 @@ export class TermViewModel implements ViewModel {
                     },
                 },
                 {
-                    label: "Off",
+                    label: i18n.t("term:advMenu.off"),
                     type: "checkbox",
                     checked: allowBracketedPaste === false,
                     click: () => {
@@ -2077,10 +2077,10 @@ export class TermViewModel implements ViewModel {
         });
         const isClearOnStart = blockData?.meta?.["cmd:clearonstart"];
         advancedSubmenu.push({
-            label: "Clear Output On Restart",
+            label: i18n.t("term:advMenu.clearOutputOnRestart"),
             submenu: [
                 {
-                    label: "On",
+                    label: i18n.t("term:advMenu.on"),
                     type: "checkbox",
                     checked: isClearOnStart,
                     click: () => {
@@ -2091,7 +2091,7 @@ export class TermViewModel implements ViewModel {
                     },
                 },
                 {
-                    label: "Off",
+                    label: i18n.t("term:advMenu.off"),
                     type: "checkbox",
                     checked: !isClearOnStart,
                     click: () => {
@@ -2105,10 +2105,10 @@ export class TermViewModel implements ViewModel {
         });
         const runOnStart = blockData?.meta?.["cmd:runonstart"];
         advancedSubmenu.push({
-            label: "Run On Startup",
+            label: i18n.t("term:advMenu.runOnStartup"),
             submenu: [
                 {
-                    label: "On",
+                    label: i18n.t("term:advMenu.on"),
                     type: "checkbox",
                     checked: runOnStart,
                     click: () => {
@@ -2119,7 +2119,7 @@ export class TermViewModel implements ViewModel {
                     },
                 },
                 {
-                    label: "Off",
+                    label: i18n.t("term:advMenu.off"),
                     type: "checkbox",
                     checked: !runOnStart,
                     click: () => {
@@ -2133,10 +2133,10 @@ export class TermViewModel implements ViewModel {
         });
         const debugConn = blockData?.meta?.["term:conndebug"];
         advancedSubmenu.push({
-            label: "Debug Connection",
+            label: i18n.t("term:advMenu.debugConnection"),
             submenu: [
                 {
-                    label: "Off",
+                    label: i18n.t("term:advMenu.off"),
                     type: "checkbox",
                     checked: !debugConn,
                     click: () => {
@@ -2147,7 +2147,7 @@ export class TermViewModel implements ViewModel {
                     },
                 },
                 {
-                    label: "Info",
+                    label: i18n.t("term:advMenu.info"),
                     type: "checkbox",
                     checked: debugConn == "info",
                     click: () => {
@@ -2158,7 +2158,7 @@ export class TermViewModel implements ViewModel {
                     },
                 },
                 {
-                    label: "Verbose",
+                    label: i18n.t("term:advMenu.verbose"),
                     type: "checkbox",
                     checked: debugConn == "debug",
                     click: () => {
@@ -2174,20 +2174,20 @@ export class TermViewModel implements ViewModel {
         const isDurable = globalStore.get(getBlockTermDurableAtom(this.blockId));
         if (isDurable) {
             advancedSubmenu.push({
-                label: "Session Durability",
+                label: i18n.t("term:advMenu.sessionDurability"),
                 submenu: [
                     {
-                        label: "Restart Session in Standard Mode",
+                        label: i18n.t("term:advMenu.restartStandard"),
                         click: () => fireAndForget(() => this.restartSessionWithDurability(false)),
                     },
                 ],
             });
         } else if (isDurable === false) {
             advancedSubmenu.push({
-                label: "Session Durability",
+                label: i18n.t("term:advMenu.sessionDurability"),
                 submenu: [
                     {
-                        label: "Restart Session in Durable Mode",
+                        label: i18n.t("term:advMenu.restartDurable"),
                         click: () => fireAndForget(() => this.restartSessionWithDurability(true)),
                     },
                 ],
@@ -2195,13 +2195,13 @@ export class TermViewModel implements ViewModel {
         }
 
         fullMenu.push({
-            label: "Advanced",
+            label: i18n.t("term:advMenu.advanced"),
             submenu: advancedSubmenu,
         });
         if (blockData?.meta?.["term:vdomtoolbarblockid"]) {
             fullMenu.push({ type: "separator" });
             fullMenu.push({
-                label: "Close Toolbar",
+                label: i18n.t("term:advMenu.closeToolbar"),
                 click: () => {
                     RpcApi.DeleteSubBlockCommand(TabRpcClient, { blockid: blockData.meta["term:vdomtoolbarblockid"] });
                 },
