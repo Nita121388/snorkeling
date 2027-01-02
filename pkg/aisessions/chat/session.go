@@ -644,10 +644,12 @@ func (s *Session) WriteRawFrame(frame map[string]any) error {
 	line = append(line, '\n')
 	s.stdinMu.Lock()
 	defer s.stdinMu.Unlock()
-	if s.stdin == nil {
+	if s.rpc == nil {
 		return fmt.Errorf("session has no stdin")
 	}
-	if _, err := s.stdin.Write(line); err != nil {
+	// Route through the process-level write lock so raw frames serialize with
+	// request sends (s.stdinMu alone never covered the Send path).
+	if err := s.rpc.WriteFrame(line); err != nil {
 		return fmt.Errorf("write raw frame: %w", err)
 	}
 	return nil

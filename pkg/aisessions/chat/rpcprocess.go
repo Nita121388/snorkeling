@@ -59,6 +59,12 @@ type JsonlRpcProcess struct {
 	stdin     io.WriteCloser
 	closeOnce sync.Once
 
+	// writeMu serializes every stdin write (request sends and raw frames):
+	// pipes guarantee atomicity only up to PIPE_BUF, and larger frames
+	// (prompts with image attachments) interleave when written concurrently,
+	// corrupting the stream for both writers.
+	writeMu sync.Mutex
+
 	mu       sync.Mutex
 	pending  map[string]*promise
 	subs     []*rpcSub
@@ -83,6 +89,19 @@ func NewJsonlRpcProcess(stdin io.WriteCloser, stdout io.Reader, onExit func(erro
 	}
 	go p.readLoop(stdout, onExit)
 	return p
+}
+
+// WriteFrame writes one pre-marshaled LF-terminated JSONL line to the process
+// stdin, serialized with request sends: pipes guarantee atomicity only up to
+// PIPE_BUF, and larger frames (prompts with image attachments) interleave
+// when written concurrently, corrupting the stream for both writers.
+func (p *JsonlRpcProcess) WriteFrame(line []byte) error {
+	p.writeMu.Lock()
+	defer p.writeMu.Unlock()
+	if _, err := p.stdin.Write(line); err != nil {
+		return err
+	}
+	return nil
 }
 
 // OnEvent registers a listener for raw RPC events. The returned function
@@ -149,7 +168,7 @@ func (p *JsonlRpcProcess) SendContext(ctx context.Context, requestID, command st
 	}
 	line, _ := json.Marshal(frame)
 	line = append(line, '\n')
-	if _, err := p.stdin.Write(line); err != nil {
+	if err := p.WriteFrame(line); err != nil {
 		p.removePending(id, fmt.Errorf("failed to write request %q: %w", id, err))
 		return nil, err
 	}
