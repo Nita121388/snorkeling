@@ -1596,3 +1596,12 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **过程事故（如实登记 ×2）**：① 建包判据 1 的命令含反引号（`Tool: `）被 shell 破坏致该判据从 item 丢失（prove 只有 3 条）——主链路手动补核；教训：判据命令必须先实测管道（L-0012 第 4 犯）；② 白名单两次遗漏消费方测试（125 轮先例后第 2 犯）——教训固化：**纯函数/共享模型迁 i18n 建包前 `grep -rln "<字面量>" --include="*.test.*"` 结果必须并入白名单**。
 - **commit**：见下。
 - **下轮线索**：盲区真余 ~43 处/15 文件（aiprompt-model 9 / preview-text-modes 6 / slash 4 / waveaivisual 4 / preview-file-clipboard 4 / sources 4 / 小件）；策略豁免候选 waveai-templates（品牌名）/ processviewer（信号名）待 INBOX 确认。
+
+## 第 148 轮 · 2027-01-03（i18n 盲区清理续：html 打开方式模式）
+
+- **选中项**：i18n 盲区清理续（bug 包 `N-1102f-htmlopenmode-i18n`，P3）——HtmlOpenModeEntries 英文 label 直出 4 消费点（preview-model toolbar tooltip ×2 + 菜单插值 + **preview-directory-utils:920 的 105 轮漏网 `HTML: ${entry.label}` 硬编码模板**）——zh UI html 打开方式菜单半英文。
+- **类型**：前端直接改。**编排**：主链路红证（3≠0 与 HTML: 模板 1≠0）→ worker 迁移 → 主链路 prove + 补核。
+- **改动文件**：`preview-text-modes.ts`（删 label/description 字段 + 新增 htmlOpenModeLabel 调用期 i18n.t）、`preview-model.tsx`（3 消费点改 helper）、`preview-directory-utils.tsx`（:920 接 preview:menu.htmlEntry 修 105 轮漏网）、en/zh `preview.json`（各 +5 行 htmlOpenMode 3 键）、`preview-text-modes-i18n.test.ts`（新 2 用例）。
+- **验证数字**：prove 4/4 绿 + 主链路补核 tsc 62=62 + preview 面 51 文件 584 passed。
+- **commit**：见下。
+- **下轮线索**：盲区剩 ~37 处/14 文件（preview-file-clipboard 4 / sources 4 / slash 4 / waveaivisual 4 / preview-directory 3 / chat-slash 3 / 小件 13）；策略豁免待 INBOX（waveai 品牌名 / 信号名 / aiprompt 模块级 fallback）。

@@ -1,0 +1,7 @@
+N-1102f-htmlopenmode-i18n 红证（改前，2027-01-03 第 148 轮，HEAD 91a0430a5）
+缺口实证（i18n 盲区清理续，主链路实测；判据按 L-0012 已实测）：
+1. `grep -cE '"(Source|Internal Preview|System Default App)"' frontend/app/view/preview/preview-text-modes.ts` → 3（改后须 0）
+2. `grep -n "HTML: " frontend/app/view/preview/preview-directory-utils.tsx` → :920 `label: \`HTML: ${entry.label}\``——**105 轮 dirutils 70 处清理的漏网**（模板串形态逃过当轮判据）
+3. 链路：HtmlOpenModeEntries 模块级常量的 label 英文直出 4 个消费点——preview-model.tsx:830/:924（toolbar tooltip 的 {{label}} 插值）、:2691（菜单 preview:menu.htmlEntry 插值）、preview-directory-utils.tsx:920（硬编码 HTML: 前缀）——zh UI 菜单显示「HTML: Internal Preview」半英文。
+4. entry.description 无消费方（grep 零命中）——纯死数据，随 label 一并收进本包删除。
+修法：preview:htmlOpenMode.{source,preview,system} 3 键（en 逐字 Source/Internal Preview/System Default App，zh 源码/内置预览/系统默认应用）+ preview-text-modes.ts 导出 htmlOpenModeLabel(id)（调用期 i18n.t）+ HtmlOpenModeEntry 删 label/description 字段 + 4 个消费点改用 helper（dirutils :920 顺带接 preview:menu.htmlEntry 修 105 轮漏网）+ 契约测试 2 用例。
