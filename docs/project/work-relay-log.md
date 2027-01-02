@@ -1566,3 +1566,13 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **过程备注**：worker 首版漏写锁变量声明行被 build 抓住一次补上（如实登记）；Update 首版锁外多余 load 一次修正。
 - **commit**：见下。
 - **下轮线索**：F5/F6（重量级调度语义变化——catchup 异步化/inFlight 守卫，红证与回归面均大，评估中）+ 各面次级观察。
+
+## 第 145 轮 · 2027-01-02（scheduledtask/hero 深读 F6 最小切片：inFlight 守卫全模式）
+
+- **选中项**：scout scheduledtask/hero 深读候选 F6 最小切片（bug 包 `N-1102e-headless-inflight`，P2，72%）——inFlight 守卫只护 send 模式：headless/block 同任务并发 run 无守卫，interval 任务 run 时长 > 间隔时重叠 spawn agent 子进程（同 hero 文件/同 workdir 互踩）。
+- **类型**：后端 bug 真修。**编排**：主链路红证（原子计数检测并发进入 executor）→ worker 守卫上提 → 主链路 prove。
+- **改动文件**：`pkg/scheduler/runner.go`（+24/-16：RunTaskWithTrigger 全模式 in-flight 守卫 claim/defer clear + 更名 markTaskInFlight/clearTaskInFlight + runSend 内部移除避免双重 claim）、`runner_headless_inflight_test.go`（红证新文件）。
+- **验证数字**：prove 4/4 绿（headless 红证 PASS / send 跳过 PASS / 整包 ok / vet 0）。
+- **范围界定（INBOX 提议）**：F5（catchup 阻塞启动）与 F6 余下（UpdateTask 计时器以完成时刻为锚的漂移语义）属调度语义变化，入 INBOX 待 nita 拍板。
+- **commit**：见下。
+- **下轮线索**：scheduledtask/hero 面 F1-F4/F7/F8 + F6 最小切片全收口；次级观察 8 条；其余 scout 面次级观察待评估。

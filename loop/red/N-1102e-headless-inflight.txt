@@ -1,0 +1,7 @@
+N-1102e-headless-inflight 红证（改前，2027-01-02 第 145 轮，HEAD cc6ab6ef4）
+缺口实证（scout scheduledtask/hero 深读候选 F6 最小切片，把握 72%，主链路红证实测）：
+1. 红证测试（新增 `pkg/scheduler/runner_headless_inflight_test.go`，TestRunTaskHeadlessInFlightSkipped，注入式 RunHeadlessAgent + 原子计数检测并发进入）改前实测 FAIL：
+   `second concurrent run of the same headless task must be skipped, got status "error" (err "overlapping run entered the executor") — overlapping agent subprocesses`
+2. 根因锚点：`pkg/scheduler/runner.go` 的 inFlight 守卫只在 send 模式（runSend :394-400 markSendInFlight/clearSendInFlight）；headless/block 模式的 RunTaskWithTrigger 无守卫——interval 任务 run 时长 > 间隔时同任务并发 spawn 重叠 agent 子进程（同 hero 文件/同 workdir 互踩）。
+3. 范围（F6 最小切片）：只做 inFlight 守卫扩展；F6 另一半（meta 更新触发 UpdateTask 的计时器漂移语义）不在本包（调度语义变化需 nita 拍板，已留 scout 报告）。
+修法：守卫上提到 RunTaskWithTrigger 全模式：claim 失败返回 RunStatusSkipped（"previous run still in flight"）+ defer clear；runSend 内部守卫移除（避免双重 claim 自跳）；markSendInFlight/clearSendInFlight 更名 markTaskInFlight/clearTaskInFlight（或保留名改注释，最小即可）；inFlight 懒初始化保持（现有零值测试依赖）。红证转绿 + scheduler 整包回归（既有 TestRunTaskSendInFlightSkipped 必须仍绿）。
