@@ -46,6 +46,11 @@ export type WysiwygEditorHandle = {
      * slash/emoji trigger once a palette command is picked).
      */
     deleteCaretLinePrefix(): void;
+    /**
+     * Insert plain text at the current caret, optionally deleting `deleteCharsBefore`
+     * characters immediately preceding the caret (e.g. `::query` emoji triggers).
+     */
+    insertTextAtCaret(text: string, deleteCharsBefore?: number): void;
     /** Current live kind (may differ from initial blockKind due to typing triggers). */
     getLiveKind(): WysiwygBlockKind;
     getHeadingLevel(): number;
@@ -547,6 +552,60 @@ export const WysiwygEditor = forwardRef<WysiwygEditorHandle, WysiwygEditorProps>
                 walkRange.setEnd(sel.anchorNode!, sel.anchorOffset);
                 walkRange.deleteContents();
                 root.normalize();
+            },
+
+            insertTextAtCaret(text: string, deleteCharsBefore = 0) {
+                const root = rootRef.current;
+                if (root == null) return;
+                const sel = window.getSelection();
+                if (sel == null) return;
+                if (sel.rangeCount === 0 || !root.contains(sel.anchorNode)) {
+                    const endRange = document.createRange();
+                    endRange.selectNodeContents(root);
+                    endRange.collapse(false);
+                    sel.removeAllRanges();
+                    sel.addRange(endRange);
+                }
+                const fullRange = document.createRange();
+                fullRange.selectNodeContents(root);
+                fullRange.setEnd(sel.anchorNode!, sel.anchorOffset);
+                const beforeLen = fullRange.toString().length;
+                const delCount = Math.max(0, Math.min(Math.trunc(deleteCharsBefore), beforeLen));
+                const delStart = beforeLen - delCount;
+
+                if (delCount > 0) {
+                    let pos = 0;
+                    let startNode: Text | null = null;
+                    let startOffset = 0;
+                    const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+                    let node: Node | null;
+                    while ((node = tw.nextNode()) != null) {
+                        const len = (node.textContent ?? "").length;
+                        if (pos + len > delStart) {
+                            startNode = node as Text;
+                            startOffset = delStart - pos;
+                            break;
+                        }
+                        pos += len;
+                    }
+                    if (startNode != null) {
+                        const delRange = document.createRange();
+                        delRange.setStart(startNode, startOffset);
+                        delRange.setEnd(sel.anchorNode!, sel.anchorOffset);
+                        delRange.deleteContents();
+                        delRange.collapse(true);
+                        sel.removeAllRanges();
+                        sel.addRange(delRange);
+                    }
+                }
+
+                const insertRange = sel.getRangeAt(0).cloneRange();
+                insertRange.deleteContents();
+                insertRange.insertNode(document.createTextNode(text));
+                root.normalize();
+                root.focus();
+                placeCaretByTextOffset(root, delStart + text.length);
+                syncMirror();
             },
         }),
         [commitCtx, syncMirror]

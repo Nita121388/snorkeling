@@ -198,6 +198,25 @@ function liveScrollDebug(message: string, details: Record<string, unknown> = {})
 // (`frontend/app/element/remark/`) so new pipeline stages can be added without
 // growing this file. `makeRemarkPlugins` assembles the full chain.
 
+const WYSIWYG_SLASH_LIVE_KIND_MAP: Record<string, BlockKind> = {
+    "heading-1": "heading1",
+    "heading-2": "heading2",
+    "heading-3": "heading3",
+    "heading-4": "heading4",
+    "heading-5": "heading5",
+    "heading-6": "heading6",
+    "bulleted-list": "bulleted",
+    "numbered-list": "numbered",
+    "todo-list": "todo",
+    quote: "quote",
+    text: "text",
+};
+
+/** Maps a slash command id to its WYSIWYG in-place live kind, or null when it must run through execSlashCommand. */
+export function resolveWysiwygSlashLiveKind(cmdId: string): BlockKind | null {
+    return WYSIWYG_SLASH_LIVE_KIND_MAP[cmdId] ?? null;
+}
+
 export function shouldOpenMarkdownLinkInNewBlock(event: Pick<React.MouseEvent, "ctrlKey" | "metaKey">): boolean {
     return event.ctrlKey || event.metaKey;
 }
@@ -4191,7 +4210,9 @@ const Markdown = ({
             const fsRaw = parseFloat(String(typo?.fontSize ?? ""));
             const lineHeight =
                 Number.isFinite(lhRaw) && lhRaw > 4 ? lhRaw : (Number.isFinite(fsRaw) ? fsRaw : 14) * 1.5;
-            const caret = inlineEdit.textareaRef.current?.selectionStart ?? inlineEdit.draftText.length;
+            const caret = inlineEdit.editSession?.wysiwyg
+                ? (inlineEdit.wysiwygRef.current?.getCaretMarkdown() ?? inlineEdit.draftText.length)
+                : (inlineEdit.textareaRef.current?.selectionStart ?? inlineEdit.draftText.length);
             const caretRow = inlineEdit.draftText.slice(0, caret).split("\n").length - 1;
             const approxHeight = 300;
             let top = rect != null ? rect.top + (caretRow + 1) * lineHeight + 4 : 200;
@@ -4293,42 +4314,25 @@ const Markdown = ({
             }
             const formatInfo = getSlashFormatInfo(cmd);
 
-            // WYSIWYG (方案 08): convert block kind live via the editor, then clear the
-            // slash trigger text from the DOM. No ghost placeholder needed — the block
-            // immediately shows the new kind's typography.
-            if (session.wysiwyg && formatInfo != null && inlineEdit.wysiwygRef.current != null) {
+            // WYSIWYG (方案 08): only commands supported by applyLiveKind convert in-place.
+            // Structural commands (code-block, table, callout-*, divider, image, wiki-link, emoji)
+            // fall through to execSlashCommand below so they never get swallowed.
+            const targetKind = session.wysiwyg ? resolveWysiwygSlashLiveKind(cmd.id) : null;
+            if (session.wysiwyg && targetKind != null && inlineEdit.wysiwygRef.current != null) {
                 const editor = inlineEdit.wysiwygRef.current;
-                // Apply the live kind conversion first (keeps the block typography in sync
-                // even when the conversion changes the DOM structure, e.g. → list).
-                const liveMap: Record<string, string> = {
-                    "heading-1": "heading1",
-                    "heading-2": "heading2",
-                    "heading-3": "heading3",
-                    "heading-4": "heading4",
-                    "heading-5": "heading5",
-                    "heading-6": "heading6",
-                    "bulleted-list": "bulleted",
-                    "numbered-list": "numbered",
-                    "todo-list": "todo",
-                    quote: "quote",
-                    text: "text",
-                };
-                const targetKind = liveMap[cmd.id];
                 // Delete the slash trigger text (line start → caret) BEFORE converting, so
                 // the conversion seeds from the remaining content (not the trigger text).
                 editor.deleteCaretLinePrefix();
-                if (targetKind != null) {
-                    const level = targetKind.startsWith("heading")
-                        ? parseInt(targetKind.slice("heading".length), 10)
-                        : undefined;
-                    editor.applyLiveKind(targetKind as BlockKind, level);
-                }
+                const level = targetKind.startsWith("heading")
+                    ? parseInt(targetKind.slice("heading".length), 10)
+                    : undefined;
+                editor.applyLiveKind(targetKind, level);
                 setSlashState(null);
                 return;
             }
             // Legacy textarea approach: set format prefix and dynamic placeholder
             // instead of immediately executing the slash command
-            if (formatInfo != null) {
+            if (!session.wysiwyg && formatInfo != null) {
                 // Set the draft to the format prefix
                 inlineEdit.setDraftText(formatInfo.prefix);
                 // Close the slash palette
@@ -4348,7 +4352,9 @@ const Markdown = ({
             }
 
             // Fallback: execute the slash command as before
-            const caret = inlineEdit.textareaRef.current?.selectionStart ?? inlineEdit.draftText.length;
+            const caret = inlineEdit.editSession?.wysiwyg
+                ? (inlineEdit.wysiwygRef.current?.getCaretMarkdown() ?? inlineEdit.draftText.length)
+                : (inlineEdit.textareaRef.current?.selectionStart ?? inlineEdit.draftText.length);
             const result = execSlashCommand(
                 text,
                 { session, draftText: inlineEdit.draftText, triggerStart: slashState.triggerStart, caret },
@@ -4363,6 +4369,13 @@ const Markdown = ({
             if (result.type === "open-picker" || result.type === "composite") {
                 const pickerPart = result.type === "open-picker" ? result : result.openPicker;
                 if (pickerPart != null) {
+                    if (session.wysiwyg && inlineEdit.wysiwygRef.current != null) {
+                        inlineEdit.wysiwygRef.current.deleteCaretLinePrefix();
+                    } else if (inlineEdit.textareaRef.current != null) {
+                        const stripped =
+                            inlineEdit.draftText.slice(0, slashState.triggerStart) + inlineEdit.draftText.slice(caret);
+                        inlineEdit.setDraftText(stripped);
+                    }
                     handleSlashPickerOpen(pickerPart as OpenPickerResult);
                     // Composite may also carry a text replacement — commit it first.
                     if (result.type === "composite" && result.textReplace != null) {
@@ -4486,10 +4499,17 @@ const Markdown = ({
 
     const handleEmojiPick = useCallback(
         (entry: EmojiEntry) => {
-            const ta = inlineEdit.textareaRef.current;
             if (emojiState == null) {
                 return;
             }
+            if (inlineEdit.editSession?.wysiwyg && inlineEdit.wysiwygRef.current != null) {
+                // Replace `::query` directly in the contentEditable DOM so the pick survives blur.
+                inlineEdit.wysiwygRef.current.insertTextAtCaret(entry.char, 2 + emojiState.query.length);
+                recordRecentEmoji(entry.char);
+                setEmojiState(null);
+                return;
+            }
+            const ta = inlineEdit.textareaRef.current;
             // Replace "::query" (double-colon trigger .. caret) with the emoji, caret after it.
             const draft = inlineEdit.draftText;
             const caret = ta?.selectionStart ?? emojiState.triggerStart + 2 + emojiState.query.length;
@@ -4521,8 +4541,17 @@ const Markdown = ({
 
     const handleSlashEmojiPick = useCallback(
         (entry: EmojiEntry) => {
+            if (!slashEmojiState.open) {
+                return;
+            }
+            if (inlineEdit.editSession?.wysiwyg && inlineEdit.wysiwygRef.current != null) {
+                inlineEdit.wysiwygRef.current.insertTextAtCaret(entry.char, 0);
+                recordRecentEmoji(entry.char);
+                setSlashEmojiState((s) => ({ ...s, open: false, query: "", activeIndex: 0 }));
+                return;
+            }
             const ta = inlineEdit.textareaRef.current;
-            if (!slashEmojiState.open || ta == null) {
+            if (ta == null) {
                 return;
             }
             // Insert the emoji at the current caret position (no trigger text to strip).
@@ -4547,6 +4576,10 @@ const Markdown = ({
         setSlashEmojiState((s) => ({ ...s, open: false, query: "", activeIndex: 0 }));
         // Return focus to the editor.
         requestAnimationFrame(() => {
+            if (inlineEdit.editSession?.wysiwyg && inlineEdit.wysiwygRef.current != null) {
+                inlineEdit.wysiwygRef.current.focus();
+                return;
+            }
             const el = inlineEdit.textareaRef.current;
             if (el != null) {
                 el.focus({ preventScroll: true });
