@@ -73,6 +73,12 @@ func MakeDB(ctx context.Context) (*sqlx.DB, error) {
 func WithTx(ctx context.Context, fn func(tx *TxWrap) error) (rtnErr error) {
 	waveobj.ContextUpdatesBeginTx(ctx)
 	defer func() {
+		if p := recover(); p != nil {
+			// The DB tx already rolled back inside txwrap; the ctx update
+			// frame must roll back too, never commit ghost updates.
+			waveobj.ContextUpdatesRollbackTx(ctx)
+			panic(p)
+		}
 		if rtnErr != nil {
 			waveobj.ContextUpdatesRollbackTx(ctx)
 		} else {
@@ -85,6 +91,12 @@ func WithTx(ctx context.Context, fn func(tx *TxWrap) error) (rtnErr error) {
 func WithTxRtn[RT any](ctx context.Context, fn func(tx *TxWrap) (RT, error)) (rtnVal RT, rtnErr error) {
 	waveobj.ContextUpdatesBeginTx(ctx)
 	defer func() {
+		if p := recover(); p != nil {
+			// Same as WithTx: a panic means the DB tx rolled back inside
+			// txwrap, so the ctx update frame must roll back as well.
+			waveobj.ContextUpdatesRollbackTx(ctx)
+			panic(p)
+		}
 		if rtnErr != nil {
 			waveobj.ContextUpdatesRollbackTx(ctx)
 		} else {
