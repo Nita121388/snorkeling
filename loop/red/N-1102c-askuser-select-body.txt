@@ -1,0 +1,8 @@
+N-1102c-askuser-select-body 红证（改前，2027-01-02 第 128 轮，HEAD 708d79713）
+缺口实证（scout aisessions chat 深读候选 B5，把握 80%，主链路红证实测）：
+1. 红证测试（新增 `pkg/service/aisessionsservice/chatsse_askuser_select_test.go`，TestAskUserBoardResolvePassesSelectBodyToAdapter，录制型 fake provider + 直调 syncAskUserToHub + board ResolveAskUser(deny)）改前实测 FAIL：
+   `RespondPermission args must carry the AskUser body (kind/options) so the adapter can answer select dialogs with value/cancelled shapes, got map[]`
+2. 根因锚点：`pkg/service/aisessionsservice/chatsse.go:581` Resolve 闭包 `respondChatPermission(source, session, evt.AskUserID, allow)` → :596-604 respondChatPermission 硬编码 `RespondPermission(..., nil)`——AskUserBody 的 kind/options 丢失。
+3. 下游影响（piadapter.go:64-88）：args==nil → kind=""、isSelect=false → pi select/input 对话框的 deny 发 `confirmed:false`（协议要求 `cancelled:true`）；带 value 的 allow 发 `confirmed:true`（协议要求 `value`）——扩展弹窗永不消解或类型不匹配。
+4. 边界（本包范围）：board 是二元 allow/deny，select 的 allow 若 body 无 value 仍走 confirmed:true（pi 侧行为不变）；「board 对 select 渲染选项按钮」是更大的设计决策，另走 INBOX 提议待 nita。
+修法：respondChatPermission 加 args map[string]any 参数并透传；Resolve 闭包传 evt.AskUserBody。红证转绿 + aisessionsservice 整包回归（含既有 askuser 测试族）。

@@ -1399,3 +1399,13 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **验证数字**：prove 3/3 绿（红证 PASS / chat 整包 ok / vet 0）。
 - **commit**：见下。
 - **下轮线索**：B5（Hub 批板回答 select/input 错 wire shape 80%）/ B6（mirror seq 每请求重置 80%）/ B4（JSONL 写锁 75%）/ B2 B3 B8 B9。
+
+## 第 128 轮 · 2027-01-02（aisessions chat 深读 B5：Hub 批板丢 AskUserBody）
+
+- **选中项**：scout aisessions chat 深读候选 B5（bug 包 `N-1102c-askuser-select-body`，P2，80%）——respondChatPermission 硬编码 `RespondPermission(..., nil)` 丢 AskUserBody → pi select/input 对话框 deny 发 `confirmed:false`（协议要求 `cancelled:true`）、带 value 的 allow 发 `confirmed:true`（协议要求 `value`）→ 扩展弹窗永不消解/类型不匹配。
+- **类型**：后端 bug 真修。**编排**：主链路录制型红证（fake provider 记录 args，实测恒空）→ worker 修复 → 主链路 prove。
+- **改动文件**：`pkg/service/aisessionsservice/chatsse.go`（+9/-4：respondChatPermission 加 args 参数透传 + Resolve 闭包传 body）、`chatsse_askuser_select_test.go`（红证新文件：录制型 fake + board deny 全链路断言 kind/options 透传）。
+- **验证数字**：prove 3/3 绿（红证 PASS / aisessionsservice 整包 ok 16.7s 含既有 askuser 测试族 / vet 0）。
+- **设计边界（INBOX 提议）**：board 二元 allow 对 select 无 value 时仍 confirmed:true（pi 侧行为不变）；「board 对 select 渲染选项按钮」待 nita 拍板。
+- **commit**：见下。
+- **下轮线索**：B6（mirror seq 每请求重置 80%）/ B4（JSONL 写锁 75%）/ B2 B3 B8 B9。
