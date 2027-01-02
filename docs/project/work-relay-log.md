@@ -1473,3 +1473,12 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **已知边界**：每 POST 全文件扫描（当前 transcript 规模可接受，注释留升级路）；B6(b) detach-mode 订阅生命周期丢失 assistant 记录留次级观察。
 - **commit**：见下。
 - **下轮线索**：B9（stderr tail race 70%）/ wstore 次级观察 / 新 scout 面（pkg/service / wcore / blockservice）。
+
+## 第 135 轮 · 2027-01-02（wcore 深读候选1：CreateBlockCommand 孤儿块）
+
+- **选中项**：scout wcore/blockservice 深读候选 1（bug 包 `N-1102d-createblock-orphan`，P2，75%）——CreateBlockCommand 在 wcore.CreateBlock 提交后的 3 个错误分支（invalid target action / replace 时 DeleteBlock 失败 / QueueLayoutActionForTab 失败）不回滚：孤儿块在 db_block + tab.BlockIds 但 layout 永无 action（blocks list 幽灵项 + `block open --wait` 永等）。
+- **类型**：后端 bug 真修。**编排**：主链路真库红证（先修一次假绿：BlockDef 缺 view 致 CreateBlock 提前失败；补 MetaKey_View 后真红：1 孤儿块残留）→ worker 修复 → 主链路亲审 diff + prove。
+- **改动文件**：`pkg/wshrpc/wshserver/wshserver.go`（+24/-1：TargetAction 前移校验 + rtnErr!=nil 时 DeleteBlock+DeleteZone defer 回滚）、`createblock_orphan_test.go`（红证新文件：错误信息断言 + BlockIds 空断言）。
+- **验证数字**：prove 3/3 绿（红证 PASS / wshserver 整包 ok / vet 0）。
+- **commit**：见下。
+- **下轮线索**：scout wcore 候选 2（QueueLayoutAction 读改写丢更新 75%）/ 3（DeleteTab 非事务 70%）/ 4/5（updates 广播丢失 70%）/ 6（68%）。

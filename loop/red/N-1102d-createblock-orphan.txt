@@ -1,0 +1,8 @@
+N-1102d-createblock-orphan 红证（改前，2027-01-02 第 135 轮，HEAD f1d39e68f）
+缺口实证（scout wcore/blockservice 深读候选 1，把握 75%，主链路红证实测）：
+1. 红证测试（新增 `pkg/wshrpc/wshserver/createblock_orphan_test.go`，TestCreateBlockCommandInvalidTargetLeavesNoOrphan，setupGateStore 真库 + wcore.CreateTab）改前实测 FAIL：
+   - 先修一次假绿：BlockDef 缺 view 致 CreateBlock 提前失败（`no view provided for new block`）——补 `MetaKey_View: "term"` 后命中真错误路径；
+   - 真红：`CreateBlockCommand error: invalid target action: bogus-action` + `failed CreateBlockCommand left 1 orphan block(s) in tab.BlockIds: [ca010fcb-...]`
+2. 根因锚点：`pkg/wshrpc/wshserver/wshserver.go` CreateBlockCommand（:408-491）——wcore.CreateBlock 已提交（块入 db_block + id append 进 tab.BlockIds）后，3 个错误分支（:473 invalid target action、replace 时 DeleteBlock 失败、:488 QueueLayoutActionForTab 失败）直接 return 不清理。对照同仓 CreateBlockInTab（block.go:74-91）失败时明确 deleteBlockObj+DeleteZone 回滚、CreateBlockWithTelemetry 有 defer 回滚。
+3. 用户可见面：孤儿块在 `wsh blocks list`/`ui state`（按 tab.BlockIds 枚举）出幽灵项；`block open --wait` 永等不到 layout-applied；replace 失败最坏双输（旧块已删新块没进 layout）。
+修法：CreateBlockCommand 用 defer 回滚同型（created 栰志；错误路径 deleteBlockObj(ctx, oid) + filestore.WFS.DeleteZone——与 CreateBlockWithTelemetry 一致），或至少 invalid-target-action 校验提前到 CreateBlock 之前。红证转绿 + wshserver 整包回归。
