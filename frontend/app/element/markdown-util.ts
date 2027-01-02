@@ -164,6 +164,42 @@ export function transformBlocks(content: string): { content: string; blocks: Map
 // transient error would otherwise poison the key forever. If we ever need eviction (huge dirs),
 // upgrade to a bounded LRU keyed the same way.
 const remoteFileResolveCache = new Map<string, Promise<string | null>>();
+const remoteFileResolvedSyncCache = new Map<string, string>();
+
+/** Synchronous cache lookup for remote/local resolved URLs so cached images avoid a resolving flicker frame. */
+export function getCachedRemoteFileSync(
+    filepath: string | undefined,
+    resolveOpts: MarkdownResolveOpts | undefined
+): string | null {
+    if (!filepath) {
+        return null;
+    }
+    if (filepath.startsWith("http://") || filepath.startsWith("https://") || filepath.startsWith("data:")) {
+        return filepath;
+    }
+    if (resolveOpts == null) {
+        return null;
+    }
+    const normalizedFilepath = normalizeMarkdownFilePath(filepath);
+    const cacheKey = `${resolveOpts.connName ?? ""}|${resolveOpts.baseDir ?? ""}|${normalizedFilepath}`;
+    return remoteFileResolvedSyncCache.get(cacheKey) ?? null;
+}
+
+/** Resolve a markdown image path against `baseDir`, skipping Unix/Windows absolute paths and http(s) URLs. */
+export function resolveMarkdownImageFullPath(sourceSrc: string, baseDir?: string): string {
+    const fullPath = sourceSrc ?? "";
+    if (
+        baseDir &&
+        fullPath &&
+        !fullPath.startsWith("/") &&
+        !/^[A-Z]:[\\/]/i.test(fullPath) &&
+        !fullPath.startsWith("http://") &&
+        !fullPath.startsWith("https://")
+    ) {
+        return `${baseDir}/${fullPath}`;
+    }
+    return fullPath;
+}
 
 function normalizeMarkdownFilePath(filepath: string): string {
     const trimmed = filepath.trim();
@@ -228,6 +264,8 @@ export const resolveRemoteFile = async (filepath: string, resolveOpts: MarkdownR
         (url) => {
             if (url == null) {
                 remoteFileResolveCache.delete(cacheKey);
+            } else {
+                remoteFileResolvedSyncCache.set(cacheKey, url);
             }
         },
         () => {

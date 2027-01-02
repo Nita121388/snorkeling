@@ -119,11 +119,13 @@ import {
 } from "@/app/element/markdown-transform/triggers";
 import {
     editImageSyntaxInFullText,
+    getCachedRemoteFileSync,
     MarkdownContentBlockType,
     parseImageSizeSuffix,
     removeImageSizeInLine,
     removeImageSyntaxInLine,
     replaceImageSrcInLine,
+    resolveMarkdownImageFullPath,
     resolveRemoteFile,
     resolveSrcSet,
     transformBlocks,
@@ -1299,14 +1301,21 @@ const MarkdownSource = ({
     const [resolving, setResolving] = useState<boolean>(true);
 
     useEffect(() => {
+        let cancelled = false;
         const resolvePath = async () => {
             const resolved = await resolveSrcSet(props.srcSet, resolveOpts);
+            if (cancelled) {
+                return;
+            }
             setResolvedSrcSet(resolved);
             setResolving(false);
         };
 
         resolvePath();
-    }, [props.srcSet]);
+        return () => {
+            cancelled = true;
+        };
+    }, [props.srcSet, resolveOpts?.connName, resolveOpts?.baseDir]);
 
     if (resolving) {
         return null;
@@ -1363,10 +1372,13 @@ const MarkdownImg = ({
     onInlineEditCommit?: (newFullText: string) => void;
 }) => {
     const { t } = useTranslation("element");
-    const [resolvedSrc, setResolvedSrc] = useState<string>(props.src);
+    // --- Image resize state ---
+    const { src: rawImgSrc, width: initWidth, height: initHeight } = parseImageSizeSuffix(props.src);
+    const syncCachedSrc = !props.srcSet ? getCachedRemoteFileSync(rawImgSrc, resolveOpts) : null;
+    const [resolvedSrc, setResolvedSrc] = useState<string>(syncCachedSrc ?? props.src);
     const [resolvedSrcSet, setResolvedSrcSet] = useState<string>(props.srcSet);
     const [resolvedStr, setResolvedStr] = useState<string>(null);
-    const [resolving, setResolving] = useState<boolean>(true);
+    const [resolving, setResolving] = useState<boolean>(syncCachedSrc == null);
     const [imageLoadError, setImageLoadError] = useState<string | null>(null);
     const [lightboxOpen, setLightboxOpen] = useState(false);
     const [pathInputOpen, setPathInputOpen] = useState(false);
@@ -1375,12 +1387,11 @@ const MarkdownImg = ({
     const [inputPos, setInputPos] = useState<{ top: number; left: number } | null>(null);
     const inputRef = useRef<HTMLInputElement | null>(null);
     const imgRef = useRef<HTMLImageElement | null>(null);
+    const errorAnchorRef = useRef<HTMLSpanElement | null>(null);
     const [newPath, setNewPath] = useState("");
     const [altEditing, setAltEditing] = useState(false);
     const [altDraft, setAltDraft] = useState("");
 
-    // --- Image resize state ---
-    const { src: rawImgSrc, width: initWidth, height: initHeight } = parseImageSizeSuffix(props.src);
     const [imgWidth, setImgWidth] = useState<number | null>(initWidth);
     const [imgHeight, setImgHeight] = useState<number | null>(initHeight);
     const [isResizing, setIsResizing] = useState(false);
@@ -1393,9 +1404,18 @@ const MarkdownImg = ({
         currentW: number;
         currentH: number;
     } | null>(null);
+    const resizeCleanupRef = useRef<(() => void) | null>(null);
     const resizeTooltipRef = useRef<HTMLDivElement | null>(null);
 
     useEffect(() => {
+        return () => {
+            resizeCleanupRef.current?.();
+            resizeCleanupRef.current = null;
+        };
+    }, []);
+
+    useEffect(() => {
+        let cancelled = false;
         setImageLoadError(null);
         if (rawImgSrc.startsWith("data:image/")) {
             setResolving(false);
@@ -1409,21 +1429,35 @@ const MarkdownImg = ({
             setResolvedStr(`[img:${rawImgSrc}]`);
             return;
         }
+        const cachedSync = !props.srcSet ? getCachedRemoteFileSync(rawImgSrc, resolveOpts) : null;
+        if (cachedSync != null) {
+            setResolvedSrc(cachedSync);
+            setResolvedSrcSet(null);
+            setResolvedStr(null);
+            setResolving(false);
+            return;
+        }
 
         const resolveFn = async () => {
-            const [resolvedSrc, resolvedSrcSet] = await Promise.all([
+            const [nextResolvedSrc, nextResolvedSrcSet] = await Promise.all([
                 resolveRemoteFile(rawImgSrc, resolveOpts),
                 resolveSrcSet(props.srcSet, resolveOpts),
             ]);
+            if (cancelled) {
+                return;
+            }
 
-            setResolvedSrc(resolvedSrc);
-            setResolvedSrcSet(resolvedSrcSet);
+            setResolvedSrc(nextResolvedSrc);
+            setResolvedSrcSet(nextResolvedSrcSet);
             setResolvedStr(null);
-            setImageLoadError(resolvedSrc == null ? i18n.t("element:markdown.imageResolveFailed") : null);
+            setImageLoadError(nextResolvedSrc == null ? i18n.t("element:markdown.imageResolveFailed") : null);
             setResolving(false);
         };
         resolveFn();
-    }, [rawImgSrc, props.srcSet]);
+        return () => {
+            cancelled = true;
+        };
+    }, [rawImgSrc, props.srcSet, resolveOpts?.connName, resolveOpts?.baseDir]);
 
     // Sync size state when the source image path or size suffix changes (e.g., file reload,
     // undo, or another editor changing the size).
@@ -1448,11 +1482,14 @@ const MarkdownImg = ({
     const canEdit = fullText != null && onInlineEditCommit != null && sourceLine != null;
 
     const openPathInput = () => {
-        const rect = imgRef.current?.getBoundingClientRect();
+        const anchorEl = imgRef.current ?? errorAnchorRef.current;
+        const rect = anchorEl?.getBoundingClientRect();
         if (rect == null) {
             return;
         }
-        setInputPos({ top: rect.bottom + 4, left: rect.left });
+        const left = Math.max(8, Math.min(rect.left, Math.max(8, window.innerWidth - 280)));
+        const top = Math.max(8, Math.min(rect.bottom + 4, Math.max(8, window.innerHeight - 44)));
+        setInputPos({ top, left });
         setNewPath(sourceSrc);
         setPathInputOpen(true);
     };
@@ -1516,19 +1553,7 @@ const MarkdownImg = ({
     };
 
     const copyImageFullPath = async () => {
-        let fullPath = sourceSrc ?? "";
-        // Resolve relative paths to absolute using baseDir from resolveOpts.
-        // Skip absolute paths (Unix / or Windows C:\\) and remote URLs (http/https).
-        if (
-            resolveOpts?.baseDir &&
-            fullPath &&
-            !fullPath.startsWith("/") &&
-            !fullPath.match(/^[A-Z]:\\\\/i) &&
-            !fullPath.startsWith("http://") &&
-            !fullPath.startsWith("https://")
-        ) {
-            fullPath = `${resolveOpts.baseDir}/${fullPath}`;
-        }
+        const fullPath = resolveMarkdownImageFullPath(sourceSrc ?? "", resolveOpts?.baseDir);
         await navigator.clipboard.writeText(fullPath);
         setCopiedFull(true);
         window.setTimeout(() => setCopiedFull(false), 1200);
@@ -1572,8 +1597,10 @@ const MarkdownImg = ({
             e.preventDefault();
             e.stopPropagation();
             const img = imgRef.current;
-            const currentW = imgWidth ?? img.naturalWidth ?? img.offsetWidth;
-            const currentH = imgHeight ?? img.naturalHeight ?? img.offsetHeight;
+            // Use the rendered box (offsetWidth/Height) before naturalWidth/Height so high-DPI
+            // screenshots constrained by CSS max-width: 100% don't jump to 4x width on drag start.
+            const currentW = imgWidth ?? (img.offsetWidth > 0 ? img.offsetWidth : img.naturalWidth);
+            const currentH = imgHeight ?? (img.offsetHeight > 0 ? img.offsetHeight : img.naturalHeight);
             resizeRef.current = {
                 startX: e.clientX,
                 startY: e.clientY,
@@ -1608,18 +1635,25 @@ const MarkdownImg = ({
                 setImgHeight(newH);
             };
 
+            const cleanupListeners = () => {
+                window.removeEventListener("mousemove", onMouseMove);
+                window.removeEventListener("mouseup", onMouseUp);
+                resizeCleanupRef.current = null;
+            };
+
             const onMouseUp = () => {
                 setIsResizing(false);
                 const ref = resizeRef.current;
                 resizeRef.current = null;
-                window.removeEventListener("mousemove", onMouseMove);
-                window.removeEventListener("mouseup", onMouseUp);
+                cleanupListeners();
                 // Commit the final size to the markdown source.
                 if (ref != null && ref.currentW != null && ref.currentH != null) {
                     commitImageSize(ref.currentW, ref.currentH);
                 }
             };
 
+            resizeCleanupRef.current?.();
+            resizeCleanupRef.current = cleanupListeners;
             window.addEventListener("mousemove", onMouseMove);
             window.addEventListener("mouseup", onMouseUp);
         },
@@ -1662,6 +1696,54 @@ const MarkdownImg = ({
         ContextMenuModel.getInstance().showContextMenu(menu, e);
     };
 
+    const handleBrokenImgContextMenu = (e: React.MouseEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const menu: ContextMenuItem[] = [
+            { label: t("element:markdown.copyImagePath"), click: () => void copyImagePath() },
+            { label: t("element:markdown.copyFullImagePath"), click: () => void copyImageFullPath() },
+        ];
+        if (canEdit) {
+            menu.push({ type: "separator" });
+            menu.push({ label: t("element:markdown.editPath"), click: openPathInput });
+            menu.push({ label: t("element:markdown.deleteImage"), click: deleteImage });
+        }
+        ContextMenuModel.getInstance().showContextMenu(menu, e);
+    };
+
+    const pathInputPortal =
+        pathInputOpen && inputPos != null
+            ? ReactDOM.createPortal(
+                  <div
+                      className="markdown-img-path-input"
+                      style={{ top: inputPos.top, left: inputPos.left }}
+                      onMouseDown={(e) => e.stopPropagation()}
+                      onClick={(e) => e.stopPropagation()}
+                  >
+                      <input
+                          ref={inputRef}
+                          autoFocus
+                          value={newPath}
+                          spellCheck={false}
+                          placeholder={t("element:markdown.imagePath")}
+                          onChange={(e) => setNewPath(e.target.value)}
+                          onKeyDown={(e) => {
+                              if (isImeComposingKeyEvent(e)) {
+                                  return;
+                              }
+                              if (e.key === "Enter") {
+                                  commitPathEdit();
+                              } else if (e.key === "Escape") {
+                                  setPathInputOpen(false);
+                              }
+                          }}
+                          onBlur={() => setPathInputOpen(false)}
+                      />
+                  </div>,
+                  document.body
+              )
+            : null;
+
     if (resolving) {
         return null;
     }
@@ -1670,12 +1752,17 @@ const MarkdownImg = ({
     }
     if (imageLoadError != null || resolvedSrc == null) {
         return (
-            <span
-                className="markdown-img-error"
-                title={`${imageLoadError ?? i18n.t("element:markdown.imageLoadFailed")}: ${rawImgSrc}`}
-            >
-                [{t("element:markdown.imageUnavailable")}: {rawImgSrc}]
-            </span>
+            <>
+                <span
+                    ref={errorAnchorRef}
+                    className="markdown-img-error"
+                    title={`${imageLoadError ?? i18n.t("element:markdown.imageLoadFailed")}: ${rawImgSrc}`}
+                    onContextMenu={handleBrokenImgContextMenu}
+                >
+                    [{t("element:markdown.imageUnavailable")}: {rawImgSrc}]
+                </span>
+                {pathInputPortal}
+            </>
         );
     }
     if (resolvedSrc != null) {
@@ -1703,6 +1790,8 @@ const MarkdownImg = ({
                         {...props}
                         src={resolvedSrc}
                         srcSet={resolvedSrcSet}
+                        loading="lazy"
+                        decoding="async"
                         className={cn(props.className, "markdown-img-clickable")}
                         style={imgStyle}
                         onClick={handleImgClick}
@@ -1777,32 +1866,7 @@ const MarkdownImg = ({
                 {lightboxOpen && (
                     <ImageLightbox src={resolvedSrc} alt={props.alt} onClose={() => setLightboxOpen(false)} />
                 )}
-                {pathInputOpen &&
-                    inputPos != null &&
-                    ReactDOM.createPortal(
-                        <div className="markdown-img-path-input" style={{ top: inputPos.top, left: inputPos.left }}>
-                            <input
-                                ref={inputRef}
-                                autoFocus
-                                value={newPath}
-                                spellCheck={false}
-                                placeholder={t("element:markdown.imagePath")}
-                                onChange={(e) => setNewPath(e.target.value)}
-                                onKeyDown={(e) => {
-                                    if (isImeComposingKeyEvent(e)) {
-                                        return;
-                                    }
-                                    if (e.key === "Enter") {
-                                        commitPathEdit();
-                                    } else if (e.key === "Escape") {
-                                        setPathInputOpen(false);
-                                    }
-                                }}
-                                onBlur={() => setPathInputOpen(false)}
-                            />
-                        </div>,
-                        document.body
-                    )}
+                {pathInputPortal}
             </>
         );
     }

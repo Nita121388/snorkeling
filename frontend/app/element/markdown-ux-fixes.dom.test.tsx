@@ -12,8 +12,10 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CodeEditorHandle } from "./content-editable-code-editor";
 import { TableBlock, TableEditContext, type TableCellFocus } from "./block-editor/components/table-block";
+import { ContextMenuModel } from "@/app/store/contextmenu";
 import { findVisibleSourceLineAtOffset, Markdown, resolveWysiwygSlashLiveKind } from "./markdown";
 import { loadEmojiCatalog } from "./markdown-transform/emoji";
+import { resolveMarkdownImageFullPath } from "./markdown-util";
 import { InlineEditOverlay, makeInlineEditKeydown, useInlineEdit } from "./markdown-inline-edit";
 import { WysiwygEditor, type WysiwygEditorHandle } from "./wysiwyg-editor";
 
@@ -599,5 +601,77 @@ describe("Report #12: Presentation mode exits on Escape/fullscreenchange and pre
             window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
         });
         expect(onExit).toHaveBeenCalledTimes(2);
+    });
+});
+
+describe("Report #13: MarkdownImg path resolution, broken-image context menu, lazy loading, and HiDPI resize", () => {
+    it("resolveMarkdownImageFullPath keeps Windows drive paths untouched and resolves relative paths", () => {
+        expect(resolveMarkdownImageFullPath("C:\\Users\\nita\\pic.png", "/docs")).toBe("C:\\Users\\nita\\pic.png");
+        expect(resolveMarkdownImageFullPath("C:/Users/nita/pic.png", "/docs")).toBe("C:/Users/nita/pic.png");
+        expect(resolveMarkdownImageFullPath("/abs/pic.png", "/docs")).toBe("/abs/pic.png");
+        expect(resolveMarkdownImageFullPath("https://x.dev/a.png", "/docs")).toBe("https://x.dev/a.png");
+        expect(resolveMarkdownImageFullPath("assets/pic.png", "/docs")).toBe("/docs/assets/pic.png");
+    });
+
+    it("broken image exposes edit/delete context menu and loaded image uses lazy loading + rendered offsetWidth for resize", () => {
+        const showMenuSpy = vi.fn();
+        const getInstanceSpy = vi
+            .spyOn(ContextMenuModel, "getInstance")
+            .mockReturnValue({ showContextMenu: showMenuSpy } as unknown as ContextMenuModel);
+        const onCommit = vi.fn();
+        try {
+            act(() => {
+                root.render(
+                    <Markdown
+                        text="![demo](https://example.com/pic.png)"
+                        scrollable={false}
+                        resolveOpts={{ connName: "local", baseDir: "/docs" }}
+                        onInlineEditCommit={onCommit}
+                    />
+                );
+            });
+
+            const img = container.querySelector<HTMLImageElement>("img.markdown-img-clickable")!;
+            expect(img).not.toBeNull();
+            expect(img.getAttribute("loading")).toBe("lazy");
+            expect(img.getAttribute("decoding")).toBe("async");
+
+            // Simulate CSS-constrained HiDPI image: displayed 400x200, natural 1600x800.
+            Object.defineProperty(img, "offsetWidth", { configurable: true, value: 400 });
+            Object.defineProperty(img, "offsetHeight", { configurable: true, value: 200 });
+            Object.defineProperty(img, "naturalWidth", { configurable: true, value: 1600 });
+            Object.defineProperty(img, "naturalHeight", { configurable: true, value: 800 });
+
+            const wrapper = img.parentElement!;
+            act(() => {
+                wrapper.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+            });
+            const handle = container.querySelector<HTMLElement>(".markdown-img-resize-handle")!;
+            expect(handle).not.toBeNull();
+
+            act(() => {
+                handle.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, clientX: 100, clientY: 100 }));
+            });
+            act(() => {
+                window.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, clientX: 110, clientY: 100 }));
+                window.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+            });
+            expect(onCommit).toHaveBeenCalledWith("![demo](https://example.com/pic.png =410x205)");
+
+            // Trigger image load error -> broken placeholder must still open context menu with edit/delete.
+            act(() => {
+                img.dispatchEvent(new Event("error"));
+            });
+            const errSpan = container.querySelector<HTMLElement>(".markdown-img-error")!;
+            expect(errSpan).not.toBeNull();
+            act(() => {
+                errSpan.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+            });
+            expect(showMenuSpy).toHaveBeenCalledTimes(1);
+            const menuItems = showMenuSpy.mock.calls[0][0];
+            expect(menuItems.length).toBeGreaterThanOrEqual(4);
+        } finally {
+            getInstanceSpy.mockRestore();
+        }
     });
 });
