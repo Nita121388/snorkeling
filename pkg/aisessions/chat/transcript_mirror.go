@@ -4,6 +4,7 @@
 package chat
 
 import (
+	"bufio"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -251,10 +252,47 @@ func transcriptUsageOf(u *ChatUsage) *ChatTranscriptUsage {
 	}
 }
 
+// loadLastMirrorSeq scans the existing transcript file for its highest seq,
+// so a new mirror instance continues the sequence instead of restarting at 1
+// (every GUI turn is its own POST and the handler builds a fresh mirror).
+// One full scan per mirror creation is acceptable at current transcript sizes.
+func loadLastMirrorSeq(source, sessionID string) int {
+	path := ChatTranscriptPath(source, sessionID)
+	if path == "" {
+		return 0
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return 0
+	}
+	defer f.Close()
+	maxSeq := 0
+	scanner := bufio.NewScanner(f)
+	scanner.Buffer(make([]byte, 0, 1<<20), 1<<20)
+	for scanner.Scan() {
+		var rec ChatTranscriptRecord
+		if json.Unmarshal(scanner.Bytes(), &rec) != nil {
+			continue
+		}
+		if rec.Seq > maxSeq {
+			maxSeq = rec.Seq
+		}
+	}
+	return maxSeq
+}
+
 // NewLocalTranscriptMirror builds the mirror writer for one chat session.
 // knownSessionID may be "" (round one of a fresh session).
 func NewLocalTranscriptMirror(source, knownSessionID string) *LocalTranscriptMirror {
-	return &LocalTranscriptMirror{source: source, sessionID: knownSessionID}
+	seq := 0
+	if knownSessionID != "" {
+		// Every GUI turn is its own POST and the handler builds a fresh mirror:
+		// continue the transcript's seq numbers instead of restarting at 1
+		// (duplicate seq breaks message anchors, annotation anchors and
+		// DetailDelta paging in the same JSONL file).
+		seq = loadLastMirrorSeq(source, knownSessionID)
+	}
+	return &LocalTranscriptMirror{source: source, sessionID: knownSessionID, seq: seq}
 }
 
 // ObserveSessionID records the agent's own session id once it exists (from a
@@ -271,6 +309,13 @@ func (m *LocalTranscriptMirror) ObserveSessionID(sessionID string) {
 	}
 	if m.sessionID == "" {
 		m.sessionID = sessionID
+		// Defensive continuation: a mirror constructed without an id whose
+		// session id is only observed later must also continue the existing
+		// transcript file (construction could not seed it). Only seed when no
+		// records have been written through this instance yet (m.seq == 0).
+		if m.seq == 0 {
+			m.seq = loadLastMirrorSeq(m.source, sessionID)
+		}
 	}
 	if m.pendingUserText != "" && m.sessionID != "" {
 		m.flushPendingUserLocked()
