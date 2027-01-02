@@ -1,0 +1,8 @@
+N-1101-agentrun-replay-state 红证（改前，2027-01-01 第 113 轮，HEAD 613e6766b）
+缺口实证（scout agentcontrol/agentrun 深读候选 C2，主链路红证测试实测）：
+1. 红证测试（新增 `pkg/agentrun/manager_replay_state_test.go`，2 用例）改前实测双 FAIL：
+   - TestAgentRun_ResumedStartReplayDoesNotFlipState：`resumed Start must report sending (replay must not drive the state machine), got idle` —— 恢复会话 Start 时 Attach(0) 重放 ring 历史，重放的 TurnEnd 把刚置的 StateSending 翻成 StateIdle 并向 onStateChange 发布 idle 快照 → wshserver Event_AgentRun 广播「新 run 已完成」+ workflow_hooks_wiring（StateIdle && PrevState in {Streaming,Sending}）触发伪「会话完成」系统通知，先于新 prompt 派发。
+   - TestAgentRun_ResumedStartPromptRejectedLandsError：`prompt rejection must land in StateError, got runID "" state ""` —— prompt 派发失败路径 transitionLocked(run, StateError) 从 StateIdle 出发（legalTransitions[StateIdle] 无 Error 边）被静默丢弃（changed=false）→ 返回零值 RunSnapshot{}，失败伪装成 idle；Error 字段已写但状态不反映。
+2. 根因锚点：`pkg/agentrun/manager.go` Start 约 :428-437 重放循环 `for _, evt := range replayed { m.handleEvent(run, evt) }` 用生产消费者处理历史事件（注释称求「JSONL 日志与状态机一致起点」，但状态机不该由历史驱动）。
+3. 修法（scout 建议）：重放事件只写 JSONL 日志 + 更新 LastSeq（+ SessionID 回填），不驱动状态机/回调/计时器/唤醒；可用 handleEvent 加 replay 模式或独立 handleReplayEvent。
+4. 判据先实测：两红证由主链路亲跑出红数字（见上）；既有 TestAgentRun_StartStreamWaitIdle 族不回归（新会话 replay 为空不受影响）。

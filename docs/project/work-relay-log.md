@@ -1257,3 +1257,12 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **验证数字**：prove 4/4 绿（grep 4→0 / 2 passed / i18n 扫描 0+parity 0 / tsc 62=62）+ eslint exit 0。
 - **commit**：见下。
 - **下轮线索**：term-model 分片 2（1824-2204 主题/字体菜单 ~40 处 + 174-818 状态提示 ~14 处 + term-init-start 3 处 + 同区间 ternary 3 处）；scout C2/C4/C6。
+
+## 第 113 轮 · 2027-01-02（agentrun 深读 C2：恢复会话重放历史驱动状态机）
+
+- **选中项**：scout agentcontrol/agentrun 深读候选 C2（bug 包 `N-1101-agentrun-replay-state`，P2）——恢复会话 Start 的 `Attach(0)` 重放 ring 历史经生产消费者 `handleEvent` 驱动状态机：重放 TurnEnd 把刚置的 StateSending 翻成 StateIdle → onStateChange 发布 idle（wshserver 广播「新 run 已完成」+ workflow_hooks `StateIdle && PrevState∈{Streaming,Sending}` 触发伪「会话完成」系统通知，先于新 prompt 派发）；二阶损坏：prompt 拒绝路径 `Idle→Error` 无合法边被静默丢弃，Start 返回零值 RunSnapshot{}，失败伪装 idle；附带：重放 TurnEnd 误停新回合 timer。
+- **类型**：后端 bug 真修。**编排**：主链路红证测试 2 用例（TestAgentRun_ResumedStartReplayDoesNotFlipState / …PromptRejectedLandsError）实测双 FAIL（`got idle` / `runID "" state ""`）→ worker 修复 → 主链路 prove。
+- **改动文件**：`pkg/agentrun/manager.go`（+24/-4：新 handleReplayEvent log-only[append JSONL + LastSeq + SessionID 回填，不驱动状态机/计时器/回调] + 重放循环替换；handleEvent 生产路径零改动）、`manager_replay_state_test.go`（红证测试新文件 2 用例）。
+- **验证数字**：prove 4/4 绿（2 PASS / -count=1 ok / -count=3 TestAgentRun ok / vet 0）+ 消费面 wshserver 27.3s + agentcontrol 12.7s 全绿。
+- **commit**：见下。
+- **下轮线索**：scout 剩 C4（并发闸门击穿 70%）、C6（hero 线程文件 150ms 重写 70%）；wstore/sessionwatch 深读 scout 在飞（work/scout-wstore-sessionwatch-20270102.md）。
