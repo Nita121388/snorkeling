@@ -19,17 +19,35 @@ import (
 
 var ErrNotFound = fmt.Errorf("not found")
 
+// otypeRe constrains OType table-name components to plain lowercase
+// identifiers. Anything else would be SQL injection through the fmt.Sprintf
+// table names below (waveobj.ParseORef enforces the same shape; this is the
+// wstore-side gate for ORefs that arrive without that validation, e.g. via
+// objectservice.parseORef on the /wave/service endpoint).
+var otypeRe = regexp.MustCompile(`^[a-z]+$`)
+
 func waveObjTableName(w waveobj.WaveObj) string {
 	return "db_" + w.GetOType()
 }
 
-func tableNameFromOType(otype string) string {
-	return "db_" + otype
+// tableNameFromOType validates the OType before it is spliced into a table
+// name. The error must be checked by every caller: an unvalidated OType is an
+// SQL injection surface (SELECT/UPDATE ... FROM db_<otype>).
+func tableNameFromOType(otype string) (string, error) {
+	if !otypeRe.MatchString(otype) {
+		return "", fmt.Errorf("invalid object type: %q", otype)
+	}
+	return "db_" + otype, nil
 }
 
 func tableNameGen[T waveobj.WaveObj]() string {
 	var zeroObj T
-	return tableNameFromOType(zeroObj.GetOType())
+	table, err := tableNameFromOType(zeroObj.GetOType())
+	if err != nil {
+		// Unreachable: T's GetOType() is a compile-time constant identifier.
+		panic(fmt.Sprintf("wstore: invalid table name for %T: %v", zeroObj, err))
+	}
+	return table
 }
 
 func getOTypeGen[T waveobj.WaveObj]() string {
@@ -106,7 +124,10 @@ func DBGetSingleton[T waveobj.WaveObj](ctx context.Context) (T, error) {
 
 func DBGetSingletonByType(ctx context.Context, otype string) (waveobj.WaveObj, error) {
 	return WithTxRtn(ctx, func(tx *TxWrap) (waveobj.WaveObj, error) {
-		table := tableNameFromOType(otype)
+		table, err := tableNameFromOType(otype)
+		if err != nil {
+			return nil, err
+		}
 		query := fmt.Sprintf("SELECT oid, version, data FROM %s LIMIT 1", table)
 		var row idDataType
 		found := tx.Get(&row, query)
@@ -124,7 +145,10 @@ func DBGetSingletonByType(ctx context.Context, otype string) (waveobj.WaveObj, e
 
 func DBExistsORef(ctx context.Context, oref waveobj.ORef) (bool, error) {
 	return WithTxRtn(ctx, func(tx *TxWrap) (bool, error) {
-		table := tableNameFromOType(oref.OType)
+		table, err := tableNameFromOType(oref.OType)
+		if err != nil {
+			return false, err
+		}
 		query := fmt.Sprintf("SELECT oid FROM %s WHERE oid = ?", table)
 		return tx.Exists(query, oref.OID), nil
 	})
@@ -150,7 +174,10 @@ func DBMustGet[T waveobj.WaveObj](ctx context.Context, id string) (T, error) {
 
 func DBGetORef(ctx context.Context, oref waveobj.ORef) (waveobj.WaveObj, error) {
 	return WithTxRtn(ctx, func(tx *TxWrap) (waveobj.WaveObj, error) {
-		table := tableNameFromOType(oref.OType)
+		table, err := tableNameFromOType(oref.OType)
+		if err != nil {
+			return nil, err
+		}
 		query := fmt.Sprintf("SELECT oid, version, data FROM %s WHERE oid = ?", table)
 		var row idDataType
 		found := tx.Get(&row, query, oref.OID)
@@ -168,7 +195,10 @@ func DBGetORef(ctx context.Context, oref waveobj.ORef) (waveobj.WaveObj, error) 
 
 func dbSelectOIDs(ctx context.Context, otype string, oids []string) ([]waveobj.WaveObj, error) {
 	return WithTxRtn(ctx, func(tx *TxWrap) ([]waveobj.WaveObj, error) {
-		table := tableNameFromOType(otype)
+		table, err := tableNameFromOType(otype)
+		if err != nil {
+			return nil, err
+		}
 		query := fmt.Sprintf("SELECT oid, version, data FROM %s WHERE oid IN (SELECT value FROM json_each(?))", table)
 		var rows []idDataType
 		tx.Select(&rows, query, dbutil.QuickJson(oids))
@@ -206,7 +236,10 @@ func DBSelectORefs(ctx context.Context, orefs []waveobj.ORef) ([]waveobj.WaveObj
 func DBGetAllOIDsByType(ctx context.Context, otype string) ([]string, error) {
 	return WithTxRtn(ctx, func(tx *TxWrap) ([]string, error) {
 		rtn := make([]string, 0)
-		table := tableNameFromOType(otype)
+		table, err := tableNameFromOType(otype)
+		if err != nil {
+			return nil, err
+		}
 		query := fmt.Sprintf("SELECT oid FROM %s", table)
 		var rows []idDataType
 		tx.Select(&rows, query)
@@ -220,7 +253,10 @@ func DBGetAllOIDsByType(ctx context.Context, otype string) ([]string, error) {
 func DBGetAllObjsByType[T waveobj.WaveObj](ctx context.Context, otype string) ([]T, error) {
 	return WithTxRtn(ctx, func(tx *TxWrap) ([]T, error) {
 		rtn := make([]T, 0)
-		table := tableNameFromOType(otype)
+		table, err := tableNameFromOType(otype)
+		if err != nil {
+			return nil, err
+		}
 		query := fmt.Sprintf("SELECT oid, version, data FROM %s", table)
 		var rows []idDataType
 		tx.Select(&rows, query)
@@ -241,7 +277,10 @@ func DBResolveEasyOID(ctx context.Context, oid string) (*waveobj.ORef, error) {
 	return WithTxRtn(ctx, func(tx *TxWrap) (*waveobj.ORef, error) {
 		for _, rtype := range waveobj.AllWaveObjTypes() {
 			otype := reflect.Zero(rtype).Interface().(waveobj.WaveObj).GetOType()
-			table := tableNameFromOType(otype)
+			table, err := tableNameFromOType(otype)
+			if err != nil {
+				return nil, err
+			}
 			var fullOID string
 			if len(oid) == 8 {
 				query := fmt.Sprintf("SELECT oid FROM %s WHERE oid LIKE ?", table)
@@ -273,7 +312,10 @@ func DBSelectMap[T waveobj.WaveObj](ctx context.Context, ids []string) (map[stri
 
 func DBDelete(ctx context.Context, otype string, id string) error {
 	err := WithTx(ctx, func(tx *TxWrap) error {
-		table := tableNameFromOType(otype)
+		table, err := tableNameFromOType(otype)
+		if err != nil {
+			return err
+		}
 		query := fmt.Sprintf("DELETE FROM %s WHERE oid = ?", table)
 		tx.Exec(query, id)
 		waveobj.ContextAddUpdate(ctx, waveobj.WaveObjUpdate{UpdateType: waveobj.UpdateType_Delete, OType: otype, OID: id})
