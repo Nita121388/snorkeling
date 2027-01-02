@@ -163,6 +163,10 @@
         "magnifyBlock": "Magnify Block",
         "restartAgentSession": "Restart Agent Session",
         "restartShell": "Restart Shell",
-        "unknownError": "An unknown error occurred"
+        "unknownError": "An unknown error occurred",
+        "checkingControllerStatus": "Checking Controller Status…",
+        "clickToStartCommand": "Click to Start Command",
+        "clickToStartShell": "Click to Start Shell",
+        "redrawTui": "Redraw TUI"
     }
 }

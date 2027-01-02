@@ -19,6 +19,10 @@ import en from "@/i18n/locales/en/term.json";
 import zh from "@/i18n/locales/zh/term.json";
 
 const termModelSource = readFileSync(join(import.meta.dirname, "term-model.ts"), "utf8");
+// 第 125 轮（N-1102b-term-init-start-i18n）把 header 状态按钮 3 串也接进 term:statusTip 组，
+// 引用点在 term-init-start.ts 而非 term-model.ts——本契约的必要同步。
+const termInitStartSource = readFileSync(join(import.meta.dirname, "term-init-start.ts"), "utf8");
+const INIT_START_KEYS = ["checkingControllerStatus", "clickToStartCommand", "clickToStartShell", "redrawTui"] as const;
 
 // 改前 17 处硬编码原文（含 em dash 的 3 条 shell/WebGL 状态与 fallback）。
 const HARD_CODED_LITERALS = [
@@ -69,9 +73,10 @@ const STATUS_TIP_KEYS = [
     "restartShell",
     "unknownError",
 ] as const;
+const ALL_STATUS_TIP_KEYS = [...STATUS_TIP_KEYS, ...INIT_START_KEYS];
 
 // en 键 → 改前原文（逐字，含标点/em dash/括号）。
-const EN_ORIGINALS: Record<(typeof STATUS_TIP_KEYS)[number], string> = {
+const EN_ORIGINALS: Record<(typeof ALL_STATUS_TIP_KEYS)[number], string> = {
     clickToCopyFullPath: "Click to copy full path",
     switchBackToTerminal: "Switch back to Terminal",
     switchToWaveApp: "Switch to Wave App",
@@ -92,6 +97,10 @@ const EN_ORIGINALS: Record<(typeof STATUS_TIP_KEYS)[number], string> = {
     restartAgentSession: "Restart Agent Session",
     restartShell: "Restart Shell",
     unknownError: "An unknown error occurred",
+    checkingControllerStatus: "Checking Controller Status…",
+    clickToStartCommand: "Click to Start Command",
+    clickToStartShell: "Click to Start Shell",
+    redrawTui: "Redraw TUI",
 };
 
 describe("term 状态/提示文案 i18n 契约", () => {
@@ -105,12 +114,15 @@ describe("term 状态/提示文案 i18n 契约", () => {
         for (const key of STATUS_TIP_KEYS) {
             expect(termModelSource, `源码应引用 statusTip.${key}`).toContain(`"term:statusTip.${key}"`);
         }
-        expect(Object.keys(en.statusTip).sort()).toEqual([...STATUS_TIP_KEYS].sort());
-        expect(Object.keys(zh.statusTip).sort()).toEqual([...STATUS_TIP_KEYS].sort());
+        for (const key of INIT_START_KEYS) {
+            expect(termInitStartSource, `term-init-start.ts 应引用 statusTip.${key}`).toContain(`term:statusTip.${key}`);
+        }
+        expect(Object.keys(en.statusTip).sort()).toEqual([...ALL_STATUS_TIP_KEYS].sort());
+        expect(Object.keys(zh.statusTip).sort()).toEqual([...ALL_STATUS_TIP_KEYS].sort());
     });
 
     it("locale 契约：en 逐字原文 + zh 自然中文 + 键集相等 + 插值占位符", () => {
-        for (const key of STATUS_TIP_KEYS) {
+        for (const key of ALL_STATUS_TIP_KEYS) {
             expect(en.statusTip[key], `en.${key} 应为逐字原文`).toBe(EN_ORIGINALS[key]);
             expect(zh.statusTip[key], `zh.${key} 应为非空中文翻译`).toMatch(/[\u4e00-\u9fff]/);
             expect(zh.statusTip[key] !== en.statusTip[key], `zh.${key} 不应照抄 en`).toBe(true);

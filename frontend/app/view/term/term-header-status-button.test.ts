@@ -18,7 +18,7 @@
 import { readFileSync } from "fs";
 import { join } from "path";
 import * as jotai from "jotai";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const destroyMock = vi.fn().mockResolvedValue(undefined);
 const resyncMock = vi.fn().mockResolvedValue(undefined);
@@ -50,7 +50,13 @@ vi.mock("@/app/store/wshrpcutil", () => ({
 
 import { globalStore } from "@/store/global";
 import { TermViewModel } from "./term-model";
-import { decideHeaderStatusButton, UnknownControllerStatusTitle } from "./term-init-start";
+import { decideHeaderStatusButton } from "./term-init-start";
+import { i18n, initI18n } from "@/i18n/config";
+
+// 状态按钮 title 改走 i18n 后必须先初始化实例并钉 en 基线（断言值不变，仍锁 en 行为）。
+beforeAll(async () => {
+    await initI18n("en");
+});
 
 const termModelSource = readFileSync(join(import.meta.dirname, "term-model.ts"), "utf8");
 const termwrapSource = readFileSync(join(import.meta.dirname, "termwrap.ts"), "utf8");
@@ -78,7 +84,7 @@ describe("decideHeaderStatusButton（补丁 3：未知态中性形态）", () =>
         const spec = decideHeaderStatusButton(null, true);
         expect(spec).not.toBeNull();
         expect(spec.icon).toBe("refresh");
-        expect(spec.title).toBe(UnknownControllerStatusTitle);
+        expect(spec.title).toBe(i18n.t("term:statusTip.checkingControllerStatus"));
         expect(spec.title).not.toBe("Click to Start Command");
         // 未知态点击沿用安全的 probe→adopt 决策（term-init-start），不冒充「未启动就重启」。
         expect(spec.action).toBe("start-if-absent");
@@ -87,26 +93,26 @@ describe("decideHeaderStatusButton（补丁 3：未知态中性形态）", () =>
     it("确认态 init 才显示 ▶ Click to Start Command", () => {
         expect(decideHeaderStatusButton({ shellprocstatus: "init" }, true)).toEqual({
             icon: "play",
-            title: "Click to Start Command",
+            title: i18n.t("term:statusTip.clickToStartCommand"),
             action: "start-if-absent",
         });
     });
 
     it("非 cmd 块确认态 init 显示 Click to Start Shell（noun 跟随 isCmd）", () => {
         expect(decideHeaderStatusButton({ shellprocstatus: "init" }, false)).toMatchObject({
-            title: "Click to Start Shell",
+            title: i18n.t("term:statusTip.clickToStartShell"),
         });
     });
 
     it("running / done 显示 Redraw TUI（防回归，与改前一致）", () => {
         expect(decideHeaderStatusButton({ shellprocstatus: "running" }, true)).toEqual({
             icon: "refresh",
-            title: "Redraw TUI",
+            title: i18n.t("term:statusTip.redrawTui"),
             action: "redraw",
         });
         expect(decideHeaderStatusButton({ shellprocstatus: "done" }, true)).toEqual({
             icon: "refresh",
-            title: "Redraw TUI",
+            title: i18n.t("term:statusTip.redrawTui"),
             action: "redraw",
         });
     });

@@ -163,6 +163,10 @@
         "magnifyBlock": "放大",
         "restartAgentSession": "重启 Agent 会话",
         "restartShell": "重启 Shell",
-        "unknownError": "发生未知错误"
+        "unknownError": "发生未知错误",
+        "checkingControllerStatus": "正在检查控制器状态…",
+        "clickToStartCommand": "点击启动命令",
+        "clickToStartShell": "点击启动 Shell",
+        "redrawTui": "重绘 TUI"
     }
 }

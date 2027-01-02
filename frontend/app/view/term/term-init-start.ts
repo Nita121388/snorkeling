@@ -1,6 +1,8 @@
 // Copyright 2026, Command Line Inc.
 // SPDX-License-Identifier: Apache-2.0
 
+import { i18n } from "@/i18n/config";
+
 /**
  * header 右上角「▶ Start」按钮（shellProcStatus === "init"）的唯一决策入口。
  *
@@ -48,12 +50,6 @@ export function decideInitStart(probe: InitStartProbe): InitStartDecision {
 
 // ---- N65（2026-12-19）：header 右上角状态按钮的形态判定（显示层，补丁 3）----
 
-/**
- * 未知态（shellProcFullStatus == null，从未拿到任何状态）的按钮 title。
- * 中性语义：只声明「查询中」，不冒充「未启动」（Click to Start）。
- */
-export const UnknownControllerStatusTitle = "Checking Controller Status…";
-
 export type HeaderStatusButtonSpec = {
     icon: "play" | "refresh";
     title: string;
@@ -69,24 +65,27 @@ export type HeaderStatusButtonSpec = {
  *   running / done                     → Redraw TUI（repaint + SIGWINCH，不动
  *     controller，与改前一致）。
  *   其他确定态                         → 不渲染按钮（与改前一致）。
+ *
+ * title 均在函数调用期 i18n.t 求值（随 locale），不在模块顶层。
  */
 export function decideHeaderStatusButton(
     fullStatus: { shellprocstatus?: string | null } | null | undefined,
     isCmd: boolean
 ): HeaderStatusButtonSpec | null {
     if (fullStatus == null) {
-        return { icon: "refresh", title: UnknownControllerStatusTitle, action: "start-if-absent" };
+        // 中性语义：只声明「查询中」，不冒充「未启动」（Click to Start）。
+        return { icon: "refresh", title: i18n.t("term:statusTip.checkingControllerStatus"), action: "start-if-absent" };
     }
     const status = fullStatus.shellprocstatus;
     if (status == null || status == "init") {
         return {
             icon: "play",
-            title: "Click to Start " + (isCmd ? "Command" : "Shell"),
+            title: i18n.t(isCmd ? "term:statusTip.clickToStartCommand" : "term:statusTip.clickToStartShell"),
             action: "start-if-absent",
         };
     }
     if (status == "running" || status == "done") {
-        return { icon: "refresh", title: "Redraw TUI", action: "redraw" };
+        return { icon: "refresh", title: i18n.t("term:statusTip.redrawTui"), action: "redraw" };
     }
     return null;
 }
