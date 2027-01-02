@@ -1,0 +1,7 @@
+N-1102d-deletews-claimable-broadcast 红证（改前，2027-01-02 第 138 轮，HEAD c36587f1c）
+缺口实证（scout wcore/blockservice 深读候选 4，把握 70%，主链路红证实测）：
+1. 红证测试（新增 `pkg/service/workspaceservice/workspace_delete_broadcast_test.go`，TestDeleteWorkspaceClaimableBranchBroadcastsUpdates，wps.Broker.SetClient 录制 + 真库 fixture：named 目标 ws(tab/block/layout/window) + 另一 window-less named ws 供 claimable）改前实测 FAIL：
+   `claimable-branch DeleteWorkspace deleted the workspace/tab/block but broadcast no waveobj:update events (other windows keep stale WOS rows)`（2s 零事件；日志确认删除发生 + claimable 返回正确）
+2. 根因锚点：`pkg/service/workspaceservice/workspaceservice.go:96-115` DeleteWorkspace——ctx=ContextWithUpdates 后 wcore.DeleteWorkspace 级联删除全部记录进 updates frame；但 `if claimableWorkspace != "" { return nil, claimableWorkspace, nil }` 早退（常见分支：存在其它未认领 workspace）——**updates 从未 SendUpdateEvents**。同文件其余方法（CreateTab/CloseTab/UpdateWorkspace）返回前都广播，仅此漏。
+3. 用户可见面：其它窗口/renderer 的 WOS 缓存仍留已删工作区的 tab/block 行（Overview 幽灵卡、blocks 计数偏高），直到下一个碰巧广播的写操作。
+修法：wcore.DeleteWorkspace 返回后立刻取 `updates := waveobj.ContextGetUpdatesRtn(ctx)` 并在 `len(updates) > 0` 时异步 SendUpdateEvents（照原 goroutine+panichandler 模式），放在 claimable 早退与 err 判断**之前**（err 时已提交的删除也广播）；成功路径仍返回 updates。红证转绿 + workspaceservice 整包回归。

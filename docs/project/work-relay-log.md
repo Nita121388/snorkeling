@@ -1500,3 +1500,12 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **验证数字**：prove 3/3 绿（红证 PASS / windowservice 整包 ok / vet 0）。
 - **commit**：见下。
 - **下轮线索**：scout wcore 候选 4（DeleteWorkspace claimable 早退丢广播，同型 70%）/ 3（DeleteTab 非事务 70%）/ 6（68%）。
+
+## 第 138 轮 · 2027-01-02（wcore 深读候选4：DeleteWorkspace claimable 早退丢广播）
+
+- **选中项**：scout wcore/blockservice 深读候选 4（bug 包 `N-1102d-deletews-claimable-broadcast`，P2，70%）——WorkspaceService.DeleteWorkspace 的 claimable 早退分支（存在其它未认领工作区的常见分支）返回前从不广播：级联删除的 workspace/tab/block/layoutstate 更新帧全丢——其它窗口 WOS 缓存留幽灵行（Overview 幽灵卡）。同文件其余方法都广播，仅此漏。
+- **类型**：后端 bug 真修。**编排**：主链路录制型红证（claimable 分支 2s 零事件）→ worker 广播前移 → 主链路 prove。
+- **改动文件**：`pkg/service/workspaceservice/workspaceservice.go`（+14/-7）、`workspace_delete_broadcast_test.go`（红证新文件）。
+- **验证数字**：prove 3/3 绿（红证 PASS / workspaceservice 整包 ok / vet 0）。
+- **commit**：见下。
+- **下轮线索**：scout wcore 候选 3（DeleteTab 非事务 70%）/ 6（SwitchWorkspace race 68%）。
