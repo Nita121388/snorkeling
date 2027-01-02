@@ -185,16 +185,20 @@ func (w *Watch) info(now int64) wshrpc.SessionWatchInfo {
 
 // enqueue hands one event to the worker. The queue is a slice under the watch
 // lock (never a channel: a blocking receive while holding the lock would race
-// the worker's select). Overflow drops the oldest same-session event and
-// appends a synthetic gap event -- backpressure must never be silent.
+// the worker's select). Overflow drops the oldest same-session events until
+// the queue, the synthetic gap event and the incoming event all fit inside
+// WatchQueueCap (the overflow path is net non-positive on queue length) —
+// backpressure must never be silent and must never grow the queue.
 func (w *Watch) enqueue(ev *wshrpc.SessionWatchEvent) {
 	w.mu.Lock()
 	if w.state != WatchStateActive {
 		w.mu.Unlock()
 		return
 	}
-	if len(w.queue) >= WatchQueueCap {
-		w.dropOldestLocked(ev)
+	if len(w.queue)+1 >= WatchQueueCap {
+		for len(w.queue)+2 > WatchQueueCap {
+			w.dropOldestLocked(ev)
+		}
 		w.queue = append(w.queue, w.registry.newGapEvent(ev, "queue-overflow"))
 	}
 	w.queue = append(w.queue, ev)
