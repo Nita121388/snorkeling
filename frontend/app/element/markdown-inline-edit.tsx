@@ -1622,6 +1622,7 @@ export function InlineEditOverlay({
                     {/* 编辑态复用渲染态 DOM 结构：pre.codeblock > code.hljs(contenteditable) + 同构顶栏，
                         样式由 overlay 镜像的 .codeblock 规则天然生效 → 进出编辑零跳变。 */}
                     <ContentEditableCodeEditor
+                        key={sessionKey ?? "code"}
                         ref={codeEditorRef}
                         initialText={draftText}
                         language={codeLanguage}
