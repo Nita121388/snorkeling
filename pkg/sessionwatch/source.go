@@ -6,6 +6,7 @@ package sessionwatch
 import (
 	"context"
 	"log"
+	"strings"
 
 	"github.com/wavetermdev/waveterm/pkg/agentrun"
 	"github.com/wavetermdev/waveterm/pkg/agentstatus"
@@ -202,6 +203,15 @@ func (r *Registry) handleBlockCloseEvent(ev *wps.WaveEvent) {
 		}
 	}
 	delete(r.lastState, blockId)
+	// The block is gone: also drop its seenSession first-report markers so
+	// the map cannot grow unboundedly and a re-created block+session pair is
+	// reported as a new session again (deleting during range is safe in Go).
+	prefix := blockId + "\x00"
+	for k := range r.seenSession {
+		if k == blockId || strings.HasPrefix(k, prefix) {
+			delete(r.seenSession, k)
+		}
+	}
 	r.mu.Unlock()
 
 	for _, w := range owners {
