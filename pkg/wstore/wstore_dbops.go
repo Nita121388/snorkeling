@@ -352,7 +352,17 @@ func DBUpdate(ctx context.Context, val waveobj.WaveObj) error {
 	return WithTx(ctx, func(tx *TxWrap) error {
 		table := waveObjTableName(val)
 		query := fmt.Sprintf("UPDATE %s SET data = ?, version = version+1 WHERE oid = ? RETURNING version", table)
-		newVersion := tx.GetInt(query, jsonData, oid)
+		var newVersion int
+		if !tx.Get(&newVersion, query, jsonData, oid) {
+			// tx.Get returns false both for ErrNoRows (nothing updated) and for a
+			// real SQL error (tx.Err already set). Both must surface: a silent
+			// success here would stamp version 0 onto the caller's object and
+			// broadcast a ghost Update event for a row that does not exist.
+			if tx.Err != nil {
+				return tx.Err
+			}
+			return fmt.Errorf("%w: %s %q", ErrNotFound, val.GetOType(), oid)
+		}
 		waveobj.SetVersion(val, newVersion)
 		waveobj.ContextAddUpdate(ctx, waveobj.WaveObjUpdate{UpdateType: waveobj.UpdateType_Update, OType: val.GetOType(), OID: oid, Obj: val})
 		return nil
