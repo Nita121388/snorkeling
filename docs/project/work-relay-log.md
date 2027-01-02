@@ -1427,3 +1427,12 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **验证数字**：prove 3/3 绿（红证 3 PASS / chat 整包 ok 21.4s / vet 0）。
 - **commit**：见下。
 - **下轮线索**：B6（mirror seq 每请求重置 80%）/ B4（JSONL 写锁 75%）/ B8（Close 无终态事件 SSE 挂死 70%）/ B9（stderr tail race 70%）。
+
+## 第 131 轮 · 2027-01-02（aisessions chat 深读 B8：Close 无终态事件 SSE 挂死）
+
+- **选中项**：scout aisessions chat 深读候选 B8（bug 包 `N-1102c-chat-close-terminal`，P2，70%）——Close() 先 setState(StateClosed) 再杀进程，handleProcessExit 对 StateClosed 早退：turn 仍 active 却不发 TurnFailed → chatsse.go 的 turnDone 只由 TurnEnd/TurnFailed 关闭，ChatClose 关会话（用户关窗/agentcontrol）时 HTTP handler 永久阻塞，前端 spinner 直到客户端放弃。
+- **类型**：后端 bug 真修。**编排**：主链路纯管道红证（turn_start 后 Close，2s 无终态事件）→ worker 修复（stash 红绿双验）→ 主链路 prove。
+- **改动文件**：`pkg/aisessions/chat/session.go`（+8：早退分支 `if s.active { s.active = false; publish(TurnFailed, "session closed") }`）、`session_close_terminal_test.go`（红证新文件；worker 补 respW.Close 模拟 stdout EOF——NewSessionWithIO 无 cmd，纯管道 harness 需手动 EOF 触发 handleProcessExit）。
+- **验证数字**：prove 3/3 绿（红证 PASS / chat 整包 ok 21.3s / vet 0）。
+- **commit**：见下。
+- **下轮线索**：B6（mirror seq 每请求重置 80%）/ B4（JSONL 写锁 75%）/ B9（stderr tail race 70%）。

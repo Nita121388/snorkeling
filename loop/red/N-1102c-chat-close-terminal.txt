@@ -1,0 +1,7 @@
+N-1102c-chat-close-terminal 红证（改前，2027-01-02 第 131 轮，HEAD 1116a1735）
+缺口实证（scout aisessions chat 深读候选 B8，把握 70%，主链路红证实测）：
+1. 红证测试（新增 `pkg/aisessions/chat/session_close_terminal_test.go`，TestCloseDuringActiveTurnPublishesTerminalEvent，纯管道假 agent：prompt ack + turn_start 后不发 turn_end）改前实测 FAIL：
+   `close during an active turn must publish a terminal event (the SSE handler waits on TurnEnd/TurnFailed forever otherwise)`（2s 超时无事件）
+2. 根因锚点：`pkg/aisessions/chat/session.go` Close（:654-668）先 setState(StateClosed) 再 rpc.Close() → readLoop EOF → handleProcessExit（:670-672）`if s.State() == StateClosed { return }` 早退——turn 仍 active（s.active==true）却不发 TurnFailed。
+3. 消费面：chatsse.go:354 select 只等 turnDone（仅由 OnEvent 的 TurnEnd/TurnFailed 关闭，:307-311）和 r.Context().Done()——ChatClose 关会话（用户关窗/agentcontrol）时 HTTP handler 永久阻塞，SSE 连接挂着，前端 spinner 直到客户端放弃。
+修法：handleProcessExit 的 StateClosed 早退分支改为：若 s.active 仍 true，清 active 并 publish(ChatEvent{Type: TurnFailed, Error: "session closed"}) 后再 return（turnMu 已持有；publish 走 s.mu 无锁序问题）。红证转绿 + chat 整包回归。
