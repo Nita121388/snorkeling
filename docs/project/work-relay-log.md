@@ -1360,3 +1360,13 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **验证数字**：prove 4/4 绿（红证 PASS / wstore ok / BUILDOK / objectservice+wcore 2 ok）。
 - **commit**：见下。
 - **下轮线索**：wstore 候选 3（WithTx panic 误 Commit ctx 更新帧 70%）；term-init-start 3 串；检查点汇报。
+
+## 第 124 轮 · 2027-01-02（wstore 深读候选3：WithTx panic 误 Commit ctx 更新帧）
+
+- **选中项**：scout wstore 深读候选 3（bug 包 `N-1102b-wstore-withtx-panic`，P3）——WithTx/WithTxRtn 的 defer 只看命名返回值 rtnErr，事务内 panic 时 rtnErr==nil → 误调 ContextUpdatesCommitTx；txwrap 已 recover→Rollback→re-panic（DB 回滚）但 ctx 更新帧被合并进父帧 → 调用方 recover 后广播幽灵 update/delete 事件。
+- **类型**：后端 bug 真修。**编排**：主链路红证（真库 + ContextWithUpdates 父帧，panic 后 ghost OID 残留）→ worker 修复 → 主链路 prove。
+- **改动文件**：`pkg/wstore/wstore_dbsetup.go`（+12：两函数 defer 开头 recover 分支 Rollback 再 re-panic）、`wstore_withtx_panic_test.go`（红证新文件）。
+- **验证数字**：prove 4/4 绿（红证 PASS / wstore ok / BUILDOK / objectservice+wcore 2 ok）。
+- **里程碑**：scout wstore 渠道候选 1/2/3 全部收口（1 安全级 P1 + 2 P2/P3）。
+- **commit**：见下。
+- **下轮线索**：term-init-start.ts 3 串 i18n（含既有测试断言钉基线）；检查点前收口汇报。

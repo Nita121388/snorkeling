@@ -1,0 +1,7 @@
+N-1102b-wstore-withtx-panic 红证（改前，2027-01-02 第 124 轮，HEAD 78ea0b8c5）
+缺口实证（scout wstore 深读候选 3，把握 70%，主链路红证实测）：
+1. 红证测试（新增 `pkg/wstore/wstore_withtx_panic_test.go`，TestWithTxPanicRollsBackCtxUpdates，InitWStore 真库 + ContextWithUpdates 父帧）改前实测 FAIL：
+   `ghost update from a rolled-back tx leaked into the parent frame: {UpdateType:update OType:block OID:ghost-block-from-rolled-back-tx Obj:<nil>}`
+2. 根因锚点：`pkg/wstore/wstore_dbsetup.go` WithTx/WithTxRtn（:72-95）的 defer 只看命名返回值 rtnErr——事务内 panic 时 rtnErr == nil → 调 ContextUpdatesCommitTx 把内帧合并进父帧；而 txwrap.WithTx 的 defer（txwrap.go:78-88）已 recover→Rollback→re-panic，**DB 已回滚但 ctx 更新帧被误提交**。调用方 recover 后 ContextGetUpdatesRtn 会广播 DB 中不存在的对象更新（幽灵 update/delete 事件）。
+3. 触发面：任何 WithTx 闭包内 panic（updateFn 类型断言/业务 panic）+ 外层 recover；嵌套事务（DBUpdate/DBGet 均内层 WithTx）常见。
+修法：两函数 defer 先 `if p := recover(); p != nil { ContextUpdatesRollbackTx(ctx); panic(p) }` 再按 rtnErr 处理。红证转绿 + wstore 整包 + 消费面回归。
