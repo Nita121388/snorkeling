@@ -257,19 +257,17 @@ export const WysiwygEditor = forwardRef<WysiwygEditorHandle, WysiwygEditorProps>
                 li.appendChild(cb);
             }
             li.appendChild(textNode.cloneNode(true));
-            // Replace root content.
+            // Replace root content. Keep contentEditable on root (matching JSX) so React
+            // reconciliation never fights imperative attribute removal.
             root.innerHTML = "";
             listEl.appendChild(li);
             root.appendChild(listEl);
 
-            // Style for WYSIWYG list.
-            listEl.contentEditable = "true";
-            (root as HTMLDivElement).removeAttribute("contentEditable");
-
             // Store marker.
-            listMarkerRef.current = marker;
+            listMarkerRef.current = isOrdered ? "1." : isTodo ? "-" : trigger.marker.trim();
 
             // Re-focus: end of first text node.
+            root.focus();
             const finalText = li.lastChild as Text;
             if (finalText != null) {
                 const sel2 = window.getSelection();
@@ -467,15 +465,10 @@ export const WysiwygEditor = forwardRef<WysiwygEditorHandle, WysiwygEditorProps>
                         // Already a list — just update marker.
                         setLiveKind("list");
                         liveKindRef.current = "list";
-                        if (kind === "numbered") {
-                            listMarkerRef.current = "1.";
-                        } else if (kind === "todo") {
-                            listMarkerRef.current = "- ";
-                        } else {
-                            listMarkerRef.current = "- ";
-                        }
+                        listMarkerRef.current = kind === "numbered" ? "1." : "-";
                     } else {
-                        // Convert div → list.
+                        // Convert div → list. Keep contentEditable on root so the block stays
+                        // editable immediately without fighting React's JSX attribute.
                         const isOrdered = kind === "numbered";
                         const isTodo = kind === "todo";
                         const text = root.textContent ?? "";
@@ -486,15 +479,26 @@ export const WysiwygEditor = forwardRef<WysiwygEditorHandle, WysiwygEditorProps>
                             cb.type = "checkbox";
                             li.appendChild(cb);
                         }
-                        li.appendChild(document.createTextNode(text));
+                        const textNode = document.createTextNode(text);
+                        li.appendChild(textNode);
                         listEl.appendChild(li);
                         root.innerHTML = "";
                         root.appendChild(listEl);
-                        (root as HTMLElement).removeAttribute("contentEditable");
+                        root.contentEditable = "true";
 
                         setLiveKind("list");
                         liveKindRef.current = "list";
-                        listMarkerRef.current = isOrdered ? "1." : kind === "todo" ? "- " : "- ";
+                        listMarkerRef.current = isOrdered ? "1." : "-";
+
+                        root.focus();
+                        const sel = window.getSelection();
+                        if (sel != null) {
+                            const r = document.createRange();
+                            r.setStart(textNode, textNode.length);
+                            r.collapse(true);
+                            sel.removeAllRanges();
+                            sel.addRange(r);
+                        }
                     }
                 } else if (kind === "quote") {
                     setLiveKind("quote");

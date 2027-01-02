@@ -390,3 +390,34 @@ describe("Report #7: read-only Markdown disables TableEditContext so tables are 
         expect(document.body.querySelector(".tb-pill")).toBeNull();
     });
 });
+
+describe("Report #8: WysiwygEditor.applyLiveKind to list keeps block editable and places caret in <li>", () => {
+    it("keeps contentEditable active and puts selection inside the new <li>", () => {
+        const ref = createRef<WysiwygEditorHandle | null>();
+        act(() => {
+            root.render(
+                <WysiwygEditor
+                    ref={ref}
+                    initialHtml="item text"
+                    blockKind="p"
+                    onInput={() => {}}
+                    onBlur={() => {}}
+                    onKeyDown={() => {}}
+                />
+            );
+        });
+
+        act(() => {
+            ref.current!.applyLiveKind("bulleted");
+        });
+
+        const editorEl = container.querySelector<HTMLElement>(".wysiwyg-editor")!;
+        const li = editorEl.querySelector("li")!;
+        expect(li).not.toBeNull();
+        expect(editorEl.getAttribute("contenteditable")).toBe("true");
+        const sel = window.getSelection();
+        expect(sel?.rangeCount).toBeGreaterThan(0);
+        expect(li.contains(sel!.anchorNode)).toBe(true);
+        expect(ref.current!.getMarkdown()).toBe("- item text");
+    });
+});
