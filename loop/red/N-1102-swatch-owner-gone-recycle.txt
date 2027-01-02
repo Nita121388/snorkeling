@@ -1,0 +1,8 @@
+N-1102-swatch-owner-gone-recycle 红证（改前，2027-01-02 第 117 轮，HEAD defc10e17）
+缺口实证（scout sessionwatch 深读候选 B4，主链路行为保持抽取后红证实测）：
+1. 抽取：ensureSessionWatch 内匿名 SetSourceRunningFn 闭包逐字抽为 sourceRunningForRecycle（pkg/wshrpc/wshserver/sessionwatch.go，行为保持，build ok）。
+2. 红证测试（新增 `pkg/wshrpc/wshserver/sessionwatch_recycle_test.go`，TestSourceRunningForRecycleBlockGoneIsDead）改前实测 FAIL：
+   `a block with no controller object must count as dead for the recycle decision, got running`
+3. 根因锚点：`sourceRunningForRecycle` 返回 `st == nil || st.ShellProcStatus == blockcontroller.Status_Running` —— **st == nil（块已删除/从未有进程，最常见的 dead 形态）返回 true（running）**，与注释「No controller object at all counts as dead」自相矛盾（分支反转）。
+4. 消费面级联：deliver.go:394-395 recycle 条件 `fails >= NotifyFailureRecycle && !running` —— 对块已删除的 dead notify target，running 恒为 true → 3 次失败早回收永不触发，watch 只能等租约过期（默认 30min），期间每 ~500ms/100ms 退避重试死目标并烧 owner/global 唤醒预算。
+修法：`return st != nil && st.ShellProcStatus == blockcontroller.Status_Running`（1 行）。红证转绿 + wshserver 整包回归。

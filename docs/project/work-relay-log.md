@@ -1294,3 +1294,12 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **里程碑**：**term-model.ts 主体 71 处 i18n 盲区全部收口**（109/114/115/116 四片共 80 串）；仅剩 term-init-start.ts 3 处独立小片。
 - **commit**：见下。
 - **下轮线索**：term-init-start.ts 3 处（UnknownControllerStatusTitle 等，含既有测试文件）；sessionwatch scout 产出已归档（B1 DAG 升级投递丢失 85% 等，待核证）；wstore scout 挂起超时需重派。
+
+## 第 117 轮 · 2027-01-02（sessionwatch 深读 B4：owner-dead 回收分支反转）
+
+- **选中项**：scout sessionwatch 深读候选 B4（bug 包 `N-1102-swatch-owner-gone-recycle`，P2）——`SetSourceRunningFn` 生产 seam（wshserver/sessionwatch.go）`st == nil || st.ShellProcStatus == Running` 把「块已删除/无 controller」（最常见的 dead 形态）判成 running，与自身注释「counts as dead」相反（分支反转）；deliver.go recycle 条件 `fails >= 3 && !running` 对死目标永不触发 → watch 每 ~500ms/100ms 退避重试死 notify target 直到租约过期（默认 30min），烧 owner/global 唤醒预算。
+- **类型**：后端 bug 真修。**编排**：主链路行为保持抽取 sourceRunningForRecycle（匿名闭包逐字提取）+ 红证测试实测 FAIL（`st==nil 判 running`）→ worker 1 行修 → 主链路 prove。
+- **改动文件**：`pkg/wshrpc/wshserver/sessionwatch.go`（±18：抽取 + `return st != nil && st.ShellProcStatus == Running`）、`sessionwatch_recycle_test.go`（红证测试新文件）。
+- **验证数字**：prove 4/4 绿（红证 PASS / wshserver 整包 17.7s ok / sessionwatch 3.0s ok / vet 0）。
+- **commit**：见下。
+- **下轮线索**：scout sessionwatch 剩 B1（DAG 升级投递丢失 85%）/ B2（队列溢出净增 85%）/ B3（sweeper 泄漏+数据竞争 80%）/ B5（seenSession 泄漏 70%）；term-init-start.ts 3 处 i18n 独立片；wstore scout 待重派（禁 bash 纯 read）。
