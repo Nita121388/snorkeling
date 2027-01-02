@@ -1351,3 +1351,12 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **过程事故（如实登记）**：① 主链路判据笔误——第 4 条判据 `go test ./pkg/service/ ./pkg/service/objectservice/` 期望 2 个 ok，实测 pkg/service 无测试文件恒 1（判据未先实测，L-0011）→ 按 N44b 先例 drop 重建 N-1102b（修复代码不变）；② worker 批量 edit 两处顺序写反短暂 build 报 9 语法错，两次精准修复后恢复（build 抓住，无静默损失）。
 - **commit**：见下。
 - **下轮线索**：wstore 候选 2（DBUpdate 命中 0 行静默成功+version 回退 0+广播幽灵 update 80%）/ 候选 3（WithTx panic 误 Commit ctx 更新帧 70%）；性能守卫复测（本班已改 8 个 Go 包）。
+
+## 第 123 轮 · 2027-01-02（wstore 深读候选2：DBUpdate 命中 0 行静默成功）
+
+- **选中项**：scout wstore 深读候选 2（bug 包 `N-1102b-wstore-dbupdate-missing`，P2）——DBUpdate 用 `tx.GetInt` 取 `UPDATE ... RETURNING version`，txwrap.GetInt 对 ErrNoRows 返回 0 不置错 → 命中 0 行静默成功 + 调用方对象 version 被改 0 + 广播幽灵 Update 事件；objectservice.UpdateObjectMeta 的 DBExistsORef+DBUpdate check-then-act 并发删除窗口放大。
+- **类型**：后端 bug 真修。**编排**：主链路真库红证（nil 静默）→ worker 修复 → 主链路 prove。
+- **改动文件**：`pkg/wstore/wstore_dbops.go`（±12/1：tx.Get found 判别，ErrNoRows→ErrNotFound、SQL 错→tx.Err，SetVersion/广播只在命中后）、`wstore_dbupdate_missing_test.go`（红证新文件：error + 错误文案 + Version 不被改写三断言）。
+- **验证数字**：prove 4/4 绿（红证 PASS / wstore ok / BUILDOK / objectservice+wcore 2 ok）。
+- **commit**：见下。
+- **下轮线索**：wstore 候选 3（WithTx panic 误 Commit ctx 更新帧 70%）；term-init-start 3 串；检查点汇报。

@@ -1,0 +1,7 @@
+N-1102b-wstore-dbupdate-missing 红证（改前，2027-01-02 第 123 轮，HEAD a26d2d3b8）
+缺口实证（scout wstore 深读候选 2，把握 80%，主链路红证实测）：
+1. 红证测试（新增 `pkg/wstore/wstore_dbupdate_missing_test.go`，TestDBUpdateMissingOIDReturnsError，InitWStore 真库）改前实测 FAIL：
+   `DBUpdate on a missing oid must return an error, got nil (silent success + version reset)`
+2. 根因锚点：`pkg/wstore/wstore_dbops.go` DBUpdate（约 :341-360）用 `tx.GetInt(query, jsonData, oid)` 取 `UPDATE ... RETURNING version`——txwrap.GetInt 对 ErrNoRows **返回 0 且不置 tx.Err**（txwrap.go:180-185, 195-206）→ 命中 0 行时：返回 nil（静默成功）、`SetVersion(val, 0)`（调用方对象 version 被改写成 0）、`ContextAddUpdate` 广播一条幽灵 Update 事件（DB 中不存在的对象推给前端）。
+3. 调用面放大：objectservice.UpdateObjectMeta 是 DBExistsORef + DBUpdate 两个独立事务（check-then-act 无锁），并发删除时仍返回成功；后台 job 更新已清理 job 时静默丢更新无日志。
+修法：DBUpdate 闭包内改 `var newVersion int; if !tx.Get(&newVersion, query, jsonData, oid) { return fmt.Errorf(...) }`（含 ErrNotFound 风格错误信息）；SetVersion 与 ContextAddUpdate 只在 found 后执行。红证转绿 + wstore 整包 + 消费面（service/wcore）回归。
