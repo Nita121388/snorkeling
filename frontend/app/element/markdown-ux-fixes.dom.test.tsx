@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CodeEditorHandle } from "./content-editable-code-editor";
 import { TableBlock, TableEditContext, type TableCellFocus } from "./block-editor/components/table-block";
 import { findVisibleSourceLineAtOffset, Markdown, resolveWysiwygSlashLiveKind } from "./markdown";
+import { loadEmojiCatalog } from "./markdown-transform/emoji";
 import { InlineEditOverlay, makeInlineEditKeydown, useInlineEdit } from "./markdown-inline-edit";
 import { WysiwygEditor, type WysiwygEditorHandle } from "./wysiwyg-editor";
 
@@ -496,5 +497,60 @@ describe("Report #10: findVisibleSourceLineAtOffset uses O(log N) layout reads",
         // Edge case: all elements below topOffset -> returns first line.
         const firstLine = findVisibleSourceLineAtOffset(elems, -50000, 24);
         expect(firstLine).toBe(1);
+    });
+});
+
+describe("Report #11: Callout emoji picker supports search input and arrow-key navigation", () => {
+    it("updates search query and moves active highlight when interacting with callout emoji picker", async () => {
+        await loadEmojiCatalog();
+        const origScrollIntoView = Element.prototype.scrollIntoView;
+        const origIO = globalThis.IntersectionObserver;
+        Element.prototype.scrollIntoView = vi.fn();
+        globalThis.IntersectionObserver = class {
+            observe() {}
+            disconnect() {}
+            unobserve() {}
+        } as unknown as typeof IntersectionObserver;
+        try {
+            act(() => {
+                root.render(
+                    <Markdown
+                        text={"> [!NOTE]\n> Callout body"}
+                        scrollable={false}
+                        onInlineEditCommit={vi.fn()}
+                    />
+                );
+            });
+
+            const triggerBtn = container.querySelector<HTMLButtonElement>(".markdown-alert-emoji-btn");
+            expect(triggerBtn).not.toBeNull();
+            act(() => {
+                triggerBtn!.click();
+            });
+
+            const searchInput = document.body.querySelector<HTMLInputElement>(".markdown-emoji-search");
+            expect(searchInput).not.toBeNull();
+
+            // Simulate typing "fire" into the controlled React input.
+            const valueSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+            act(() => {
+                valueSetter.call(searchInput, "fire");
+                searchInput!.dispatchEvent(new Event("input", { bubbles: true }));
+            });
+            expect(searchInput!.value).toBe("fire");
+
+            const itemsBefore = document.body.querySelectorAll<HTMLButtonElement>(".markdown-emoji-item");
+            expect(itemsBefore.length).toBeGreaterThan(1);
+            expect(itemsBefore[0].classList.contains("is-active")).toBe(true);
+
+            act(() => {
+                searchInput!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }));
+            });
+            const itemsAfter = document.body.querySelectorAll<HTMLButtonElement>(".markdown-emoji-item");
+            expect(itemsAfter[1].classList.contains("is-active")).toBe(true);
+        } finally {
+            Element.prototype.scrollIntoView = origScrollIntoView;
+            globalThis.IntersectionObserver = origIO;
+        }
     });
 });

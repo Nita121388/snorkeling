@@ -4718,6 +4718,8 @@ const Markdown = ({
         line: number;
         current: string | null;
         anchor: { top: number; left: number };
+        query: string;
+        activeIndex: number;
     } | null>(null);
     const calloutEmojiButtonRef = useRef<HTMLButtonElement | null>(null);
     const docEmojiBadgeRef = useRef<HTMLButtonElement | null>(null);
@@ -4736,6 +4738,8 @@ const Markdown = ({
             line,
             current: button.dataset.alertEmoji || null,
             anchor: { top: rect.bottom + 4, left: rect.left },
+            query: "",
+            activeIndex: 0,
         });
         calloutEmojiButtonRef.current = button;
     }, []);
@@ -5923,10 +5927,14 @@ const Markdown = ({
                             placement="bottom"
                             mode="document"
                             catalog={emojiCatalog}
-                            query=""
-                            onQueryChange={() => {}}
-                            activeIndex={0}
-                            onActiveChange={() => {}}
+                            query={calloutEmoji.query}
+                            onQueryChange={(q) =>
+                                setCalloutEmoji((prev) => (prev == null ? null : { ...prev, query: q, activeIndex: 0 }))
+                            }
+                            activeIndex={calloutEmoji.activeIndex}
+                            onActiveChange={(i) =>
+                                setCalloutEmoji((prev) => (prev == null ? null : { ...prev, activeIndex: i }))
+                            }
                             onPick={(entry) => {
                                 recordRecentEmoji(entry.char);
                                 applyCalloutEmoji(entry.char);
