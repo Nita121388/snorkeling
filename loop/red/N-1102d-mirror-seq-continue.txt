@@ -1,0 +1,7 @@
+N-1102d-mirror-seq-continue 红证（改前，2027-01-02 第 134 轮，HEAD 0b0b63569）
+缺口实证（scout aisessions chat 深读候选 B6，把握 80%，主链路红证实测）：
+1. 红证测试（新增 `pkg/aisessions/chat/transcript_mirror_seq_test.go`，TestMirrorSeqContinuesAcrossRequests，chat_test 外测包，isolateMirrorDataHome 隔离 + mirrorRound 两轮两 mirror 实例）改前实测 FAIL：
+   `duplicate seq 1 across mirror instances: seq/ItemKey must continue across requests, not restart`
+2. 根因锚点：`pkg/aisessions/chat/transcript_mirror.go` NewLocalTranscriptMirror（:256）每次调用 `&LocalTranscriptMirror{source, sessionID}`——seq 从 0 起（nextSeqLocked :390-392）；chatsse.go:214-217 每个 POST 都 NewLocalTranscriptMirror → 第 2 轮起 Seq 1 重来 → 同一 JSONL 文件重复 Seq → mirror_reader 的 ItemKey chatTranscriptItemKey(rec.Seq)=「mirror-N:m0」重复 → 消息锚点/Seq 排序/批注锚点/DetailDelta 分页全歧义。
+3. 修法：构造时从既有 transcript 文件续 seq——新 helper `loadLastMirrorSeq(source, sessionID) int`（读 ChatTranscriptPath 文件逐行 json.Unmarshal ChatTranscriptRecord 取 max Seq）；NewLocalTranscriptMirror 在 knownSessionID != "" 时 seed m.seq；ObserveSessionID 首次填入 sessionID 且 m.seq==0 时也 seed（防御）。全文件扫描每 POST 一次，当前规模可接受，留注释。
+4. 范围外（另轮/次级）：B6 的 detach-mode 订阅生命周期（chatsse defer unsub 致 TurnEnd 不可见丢 assistant 记录）。

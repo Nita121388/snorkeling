@@ -1463,3 +1463,13 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **验证数字**：prove 4/4 绿（grep 4→0 / 2 passed / i18n 0+parity 0 / tsc 62=62）；preview 面 50 文件 582 passed。
 - **commit**：见下。
 - **下轮线索**：B6（mirror seq 每请求重置 80%）/ B9（stderr tail race 70%）/ wstore 次级观察。
+
+## 第 134 轮 · 2027-01-02（aisessions chat 深读 B6(a)：mirror seq 每请求重置）
+
+- **选中项**：scout aisessions chat 深读候选 B6(a)（bug 包 `N-1102d-mirror-seq-continue`，P2，80%）——SSE 每 POST 新建 LocalTranscriptMirror（chatsse.go:214-217）seq 从 0 起：同一 transcript JSONL 文件多轮后 Seq/ItemKey（mirror-N:m0）重复 → 消息锚点/Seq 排序/批注锚点/DetailDelta 分页全歧义（多轮会话必现）。
+- **类型**：后端 bug 真修。**编排**：主链路红证（两轮两 mirror 实例，duplicate seq 1）→ worker 修复 → 主链路 prove。
+- **改动文件**：`pkg/aisessions/chat/transcript_mirror.go`（+49/-1：loadLastMirrorSeq 扫描既有文件续号；NewLocalTranscriptMirror knownSessionID 非空 seed + ObserveSessionID 防御 seed）、`transcript_mirror_seq_test.go`（红证新文件：4 记录无重复 seq + maxSeq=4）。
+- **验证数字**：prove 4/4 绿（红证 PASS / chat 整包 ok 21.5s / aisessions 面 ok / vet 0）。
+- **已知边界**：每 POST 全文件扫描（当前 transcript 规模可接受，注释留升级路）；B6(b) detach-mode 订阅生命周期丢失 assistant 记录留次级观察。
+- **commit**：见下。
+- **下轮线索**：B9（stderr tail race 70%）/ wstore 次级观察 / 新 scout 面（pkg/service / wcore / blockservice）。
