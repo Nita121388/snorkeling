@@ -676,6 +676,14 @@ func (s *Session) handleProcessExit(err error) {
 	s.turnMu.Lock()
 	defer s.turnMu.Unlock()
 	if s.State() == StateClosed {
+		// Close() set the state before killing the process. A turn that was
+		// still active must still get a terminal event: the SSE handler waits
+		// on TurnEnd/TurnFailed to close its turnDone channel and would hang
+		// forever otherwise.
+		if s.active {
+			s.active = false
+			s.publish(ChatEvent{Type: TurnFailed, Error: "session closed"})
+		}
 		return
 	}
 	wasActive := s.active
