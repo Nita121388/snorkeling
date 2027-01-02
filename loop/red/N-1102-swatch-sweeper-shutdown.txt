@@ -1,0 +1,7 @@
+N-1102-swatch-sweeper-shutdown 红证（改前，2027-01-02 第 119 轮，HEAD 0e7b4060d）
+缺口实证（scout sessionwatch 深读候选 B3，主链路红证实测）：
+1. 红证测试（新增 `pkg/sessionwatch/registry_sweeper_shutdown_test.go`，TestSweeperShutdownStopsSweeper）改前实测双红：
+   - `go test -race` → **WARNING: DATA RACE** + FAIL
+   - 功能断言 FAIL：sweeper goroutine 在 Shutdown 2s 后仍在运行（泄漏）
+2. 根因锚点：`pkg/sessionwatch/registry.go` StartSweeper（约 :404-428）goroutine 的 `case <-r.stopSweeperCh:` 每轮 select **重读字段**（无锁读 vs Shutdown 在 r.mu 下写 → data race）；Shutdown 把字段置 nil 后，`<-nil` 分支永不就绪，goroutine 只剩 ticker.C/ctx.Done——生产 ctx=Background（wshserver/sessionwatch.go:47）→ **永久泄漏每 sweepInterval 打一次 sweepOnce**；若再次 StartSweeper（sweeperStarted 已复位允许），旧 goroutine 反而挂上新 channel → 两个 sweeper 并跑。Shutdown 注释自称 idempotent。
+修法：`go func()` 前捕获局部 `stopCh := r.stopSweeperCh`，select 用局部变量（goroutine 不再读字段——race 消失；Shutdown close 后立即退出——泄漏消失）。红证转绿 + sessionwatch 整包回归（-race 干净）。

@@ -1312,3 +1312,12 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **验证数字**：prove 4/4 绿（红证 PASS / 整包 -count=1 ok 2.7s / -count=3 ok 7.7s / vet 0）+ 消费面 wshserver 19.1s ok。
 - **commit**：见下。
 - **下轮线索**：scout sessionwatch 剩 B1（DAG 升级投递丢失 85%）/ B3（sweeper 泄漏+数据竞争 80%）/ B5（seenSession 泄漏 70%）；term-init-start.ts 3 串；wstore scout 重派（禁 bash 纯 read）。
+
+## 第 119 轮 · 2027-01-02（sessionwatch 深读 B3：sweeper data race + 泄漏）
+
+- **选中项**：scout sessionwatch 深读候选 B3（bug 包 `N-1102-swatch-sweeper-shutdown`，P2）——StartSweeper goroutine 每轮 select 重读 `r.stopSweeperCh` 字段：无锁读 vs Shutdown 在 r.mu 下写 = data race（-race 实锤）；Shutdown 置 nil 后 `<-nil` 分支永不就绪 → goroutine 永久泄漏（生产 ctx=Background 每 sweepInterval 打 sweepOnce）；再启动可出双 sweeper。Shutdown 注释自称 idempotent 被违背。
+- **类型**：后端 bug 真修。**编排**：主链路红证双红（`-race` WARNING: DATA RACE + goroutine 泄漏 2s 不退）→ worker 修复 → 主链路 prove + 整包 -race 复跑。
+- **改动文件**：`pkg/sessionwatch/registry.go`（+5/-1：go func 前局部捕获 stopCh，select 用局部变量）、`registry_sweeper_shutdown_test.go`（红证测试新文件，双断言：无 race + goroutine 退出）。
+- **验证数字**：prove 4/4 绿（-race 定向 ok 1.3s / 功能 ok / 整包 -count=1 ok 2.7s / vet 0）+ 主链路复跑整包 -race ok 4.1s 干净。
+- **commit**：见下。
+- **下轮线索**：scout sessionwatch 剩 B1（DAG 升级投递丢失 85%，最高把握）/ B5（seenSession 泄漏 70%）；term-init-start.ts 3 串；wstore scout 重派。
