@@ -202,7 +202,7 @@ export function TableBlock({ props, collapsed, onToggle }: TableBlockProps) {
             const dxR = cr.right - e.clientX;
             const dyT = e.clientY - cr.top;
             const dyB = cr.bottom - e.clientY;
-            const maxRow = tableRenderedRowCount(getFullText(), tableLine) - 1;
+            const maxRow = Math.max(0, table.querySelectorAll("tr").length - 1);
             const maxCol = Math.max(0, (table.querySelector("tr:last-child")?.children.length ?? 1) - 1);
             const prevHover = hoverRef.current;
 
@@ -262,7 +262,7 @@ export function TableBlock({ props, collapsed, onToggle }: TableBlockProps) {
             setHover({ mode: "cell", row: coords.row, col: coords.col });
             hoverRef.current = { mode: "cell", row: coords.row, col: coords.col };
         },
-        [editable, ctx, tableLine, getFullText]
+        [editable]
     );
 
     const handlePointerLeave = useCallback(() => {
@@ -292,15 +292,13 @@ export function TableBlock({ props, collapsed, onToggle }: TableBlockProps) {
     // --- scroll: hide chrome ---
     useEffect(() => {
         if (!editable) return;
-        const raf: number | null = null;
         const onScroll = () => {
             setHover(null);
             hoverRef.current = null;
         };
         window.addEventListener("scroll", onScroll, { capture: true, passive: true });
         return () => {
-            window.removeEventListener("scroll", onScroll);
-            if (raf != null) cancelAnimationFrame(raf);
+            window.removeEventListener("scroll", onScroll, { capture: true });
         };
     }, [editable]);
 
@@ -540,7 +538,7 @@ export function TableBlock({ props, collapsed, onToggle }: TableBlockProps) {
             setSelectedRow(null);
         };
         window.addEventListener("mousedown", dismiss, { capture: true });
-        return () => window.removeEventListener("mousedown", dismiss);
+        return () => window.removeEventListener("mousedown", dismiss, { capture: true });
     }, [selectedCol, selectedRow]);
 
     // --- postCommitFocus: restore cell focus after commit triggers remount ---

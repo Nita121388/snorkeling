@@ -315,3 +315,58 @@ describe("Report #5: TableBlock maxCol includes the last column", () => {
         expect(pendingFocusRef.current).toEqual({ line: 1, row: 1, col: 2 });
     });
 });
+
+describe("Report #6: TableBlock removes capture-phase window listeners and avoids full-doc parse on pointermove", () => {
+    it("removes scroll capture listener on unmount and never calls getFullText during pointermove", () => {
+        const removeSpy = vi.spyOn(window, "removeEventListener");
+        const getFullText = vi.fn(() => "| A | B |\n| - | - |\n| 1 | 2 |");
+        const pendingFocusRef: { current: TableCellFocus | null } = { current: null };
+
+        const tableProps = {
+            node: { position: { start: { line: 1 }, end: { line: 3 } } },
+            children: (
+                <>
+                    <thead>
+                        <tr>
+                            <th>A</th>
+                            <th>B</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>1</td>
+                            <td>2</td>
+                        </tr>
+                    </tbody>
+                </>
+            ),
+        } as unknown as React.HTMLAttributes<HTMLTableElement>;
+
+        act(() => {
+            root.render(
+                <TableEditContext.Provider
+                    value={{ getFullText, commitFullText: vi.fn(), pendingFocusRef }}
+                >
+                    <TableBlock props={tableProps} collapsed={false} onToggle={() => {}} />
+                </TableEditContext.Provider>
+            );
+        });
+
+        const cell = container.querySelector<HTMLElement>("td")!;
+        for (let i = 0; i < 20; i++) {
+            act(() => {
+                cell.dispatchEvent(new MouseEvent("pointermove", { bubbles: true, clientX: 50 + i, clientY: 50 }));
+            });
+        }
+        expect(getFullText).not.toHaveBeenCalled();
+
+        act(() => {
+            root.render(<div />);
+        });
+        const scrollRemovals = removeSpy.mock.calls.filter(
+            ([type, _fn, opts]) => type === "scroll" && (opts === true || (typeof opts === "object" && opts?.capture === true))
+        );
+        expect(scrollRemovals.length).toBeGreaterThanOrEqual(1);
+        removeSpy.mockRestore();
+    });
+});
