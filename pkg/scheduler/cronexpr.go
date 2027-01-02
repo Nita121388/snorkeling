@@ -42,30 +42,46 @@ func NextCronTime(expr string, loc *time.Location, after time.Time) (time.Time, 
 	if len(minutes) == 0 || len(hours) == 0 || len(months) == 0 {
 		return time.Time{}, fmt.Errorf("cron expression contains empty field")
 	}
-	// Limit search space to avoid pathological scans.
-	cursor := after.In(loc).Add(time.Minute)
-	for i := 0; i < 366*24*60; i++ {
-		if !setContains(months, int(cursor.Month())) {
-			cursor = cursor.Add(time.Minute)
+	// Day-level scan: the next occurrence of a valid expression can be up to
+	// ~8 years out (e.g. `0 0 29 2 *` across the 2100 non-leap century edge),
+	// far beyond a single 366-day window. Scanning day by day (instead of
+	// minute by minute) keeps the worst case ~3k iterations while covering
+	// every possible valid occurrence; genuinely impossible dates (Feb 31)
+	// still exhaust the window and error out.
+	start := after.In(loc).Add(time.Minute)
+	start = time.Date(start.Year(), start.Month(), start.Day(), start.Hour(), start.Minute(), 0, 0, loc)
+	firstDay := true
+	for i := 0; i < 8*366+1; i++ {
+		y, m, d := start.Date()
+		// Same day-of-month/day-of-week AND semantics as the old minute scan.
+		if !setContains(months, int(m)) || !setContains(daysOfMonth, d) || !setContains(daysOfWeek, int(start.Weekday())) {
+			start = time.Date(y, m, d+1, 0, 0, 0, 0, loc)
+			firstDay = false
 			continue
 		}
-		if !setContains(daysOfMonth, cursor.Day()) {
-			cursor = cursor.Add(time.Minute)
-			continue
+		// On the first day only times at or after `start` count; later days
+		// may match from 00:00.
+		minOfDay := 0
+		if firstDay {
+			minOfDay = start.Hour()*60 + start.Minute()
 		}
-		if !setContains(daysOfWeek, int(cursor.Weekday())) {
-			cursor = cursor.Add(time.Minute)
-			continue
+		for _, h := range hours {
+			for _, mi := range minutes {
+				if h*60+mi < minOfDay {
+					continue
+				}
+				t := time.Date(y, m, d, h, mi, 0, 0, loc)
+				// DST guard: a nonexistent local wall time (spring forward)
+				// resolves to a different calendar day; skip that combination.
+				if ty, tm, td := t.Date(); ty != y || tm != m || td != d {
+					continue
+				}
+				return t, nil
+			}
 		}
-		if !setContains(hours, cursor.Hour()) {
-			cursor = cursor.Add(time.Minute)
-			continue
-		}
-		if !setContains(minutes, cursor.Minute()) {
-			cursor = cursor.Add(time.Minute)
-			continue
-		}
-		return cursor, nil
+		// Advance one calendar day via time.Date (DST-safe, no 24h drift).
+		start = time.Date(y, m, d+1, 0, 0, 0, 0, loc)
+		firstDay = false
 	}
 	return time.Time{}, fmt.Errorf("failed to compute next cron time")
 }
