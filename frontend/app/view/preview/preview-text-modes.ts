@@ -9,6 +9,8 @@
 // `path-usage.ts`). Storage uses `localStorage`, matching the existing
 // `preview-explorer.tsx` / `plugins/export` "remember last choice" pattern.
 
+import { i18n } from "@/i18n/config";
+
 /** Above this, the text view truncates instead of freezing the renderer. */
 export const TextPreviewMaxBytes = 2 * 1024 * 1024;
 
@@ -19,32 +21,31 @@ export const HtmlOpenModeDefault: HtmlOpenMode = "preview";
 
 export type HtmlOpenModeEntry = {
     id: HtmlOpenMode;
-    label: string;
     icon: string;
-    description: string;
 };
 
-/** The three explicit entries, in menu order. */
+/** The three explicit entries, in menu order. Display labels resolve via
+ * `htmlOpenModeLabel` at render time (module load precedes i18n init, so the
+ * entries carry no text of their own). */
 export const HtmlOpenModeEntries: readonly HtmlOpenModeEntry[] = [
     {
         id: "source",
-        label: "Source",
         icon: "file-code",
-        description: "Show the HTML text read-only inside this block",
     },
     {
         id: "preview",
-        label: "Internal Preview",
         icon: "eye",
-        description: "Render the page in a sandboxed frame",
     },
     {
         id: "system",
-        label: "System Default App",
         icon: "arrow-up-right-from-square",
-        description: "Open the file in your OS default browser",
     },
 ] as const;
+
+/** Localized display label for one html open mode (i18n.t at call time). */
+export function htmlOpenModeLabel(id: HtmlOpenMode): string {
+    return i18n.t(`preview:htmlOpenMode.${id}` as never);
+}
 
 export const HtmlOpenModeStorageKey = "snorkeling.preview.htmlOpenMode";
 

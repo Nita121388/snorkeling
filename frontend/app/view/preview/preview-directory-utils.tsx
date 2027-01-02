@@ -25,7 +25,7 @@ import {
 } from "./preview-file-clipboard";
 import { type PreviewModel } from "./preview-model";
 import { makeRelativePathForCopy } from "./preview-paths";
-import { HtmlOpenModeEntries, isHtmlPreviewPath } from "./preview-text-modes";
+import { HtmlOpenModeEntries, htmlOpenModeLabel, isHtmlPreviewPath } from "./preview-text-modes";
 import { isWindowsDrivesPath } from "./preview-windows-drives";
 // getHtmlOpenMode 定义在 -store（依赖 jotai 的 htmlOpenModePrefsAtom），不在 preview-text-modes。
 import { openHtmlEntryWithMode } from "./preview-open";
@@ -917,7 +917,7 @@ export async function makeDirectoryEntryMenuItems(
         const currentMode = getHtmlOpenMode(finfo.path);
         for (const entry of HtmlOpenModeEntries) {
             menu.push({
-                label: `HTML: ${entry.label}`,
+                label: i18n.t("preview:menu.htmlEntry", { label: htmlOpenModeLabel(entry.id) }),
                 type: "radio",
                 checked: currentMode === entry.id,
                 click: () =>

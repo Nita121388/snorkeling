@@ -98,6 +98,7 @@ import {
 import {
     getHtmlOpenModeEntry,
     HtmlOpenModeEntries,
+    htmlOpenModeLabel,
     isHtmlPreviewPath,
     isTextPreviewOversize,
     resolveHtmlOpenModeFromMap,
@@ -830,7 +831,7 @@ export class PreviewModel implements ViewModel {
                     zone: "start",
                     priority: 3,
                     icon: entry.icon,
-                    title: i18n.t("preview:toolbar.htmlOpenModeCycle", { label: entry.label }),
+                    title: i18n.t("preview:toolbar.htmlOpenModeCycle", { label: htmlOpenModeLabel(htmlOpenMode) }),
                     click: () => {
                         const order: HtmlOpenMode[] = ["source", "preview", "system"];
                         const next = order[(order.indexOf(htmlOpenMode) + 1) % order.length];
@@ -922,7 +923,7 @@ export class PreviewModel implements ViewModel {
                 buttons.push({
                     elemtype: "iconbutton",
                     icon: currentHtmlEntry.icon,
-                    title: i18n.t("preview:toolbar.htmlOpenModeRemember", { label: currentHtmlEntry.label }),
+                    title: i18n.t("preview:toolbar.htmlOpenModeRemember", { label: htmlOpenModeLabel(currentHtmlEntry.id) }),
                     zone: "reveal",
                     click: () => {
                         const order: HtmlOpenMode[] = ["source", "preview", "system"];
@@ -2688,7 +2689,7 @@ export class PreviewModel implements ViewModel {
             menuItems.push({ type: "separator" });
             for (const entry of HtmlOpenModeEntries) {
                 menuItems.push({
-                    label: i18n.t("preview:menu.htmlEntry", { label: entry.label }),
+                    label: i18n.t("preview:menu.htmlEntry", { label: htmlOpenModeLabel(entry.id) }),
                     type: "radio",
                     checked: currentMode === entry.id,
                     click: () => fireAndForget(() => this.setHtmlOpenMode(entry.id)),

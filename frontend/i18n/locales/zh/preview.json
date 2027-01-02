@@ -367,5 +367,10 @@
         "copyFileLocation": "复制文件位置",
         "copyTextLocation": "复制文本位置",
         "copyFolderLocation": "复制文件夹位置"
+    },
+    "htmlOpenMode": {
+        "source": "源码",
+        "preview": "内置预览",
+        "system": "系统默认应用"
     }
 }

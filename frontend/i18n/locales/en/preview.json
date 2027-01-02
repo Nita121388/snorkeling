@@ -367,5 +367,10 @@
         "copyFileLocation": "Copy File Location",
         "copyTextLocation": "Copy Text Location",
         "copyFolderLocation": "Copy Folder Location"
+    },
+    "htmlOpenMode": {
+        "source": "Source",
+        "preview": "Internal Preview",
+        "system": "System Default App"
     }
 }
