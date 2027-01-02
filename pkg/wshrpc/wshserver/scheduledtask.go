@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/wavetermdev/waveterm/pkg/agentcatalog"
@@ -37,6 +38,15 @@ var (
 	schedRunner    *scheduler.DefaultTaskRunner
 	schedStore     *scheduler.RunStore
 )
+
+// schedTaskMu serializes every persisted-task mutation (load → validate/mutate
+// → SetBaseConfigValue). The settings.json read-modify-write is otherwise a
+// lost-update race between concurrent RPC handlers (one goroutine per
+// request): a stale items slice silently overwrites concurrent creates,
+// deletes and run-meta updates. Scheduler calls (AddTask/UpdateTask) happen
+// AFTER the lock is released — the scheduler has its own mutex and never
+// calls back into this one, so there is no lock-order cycle.
+var schedTaskMu sync.Mutex
 
 func InitScheduledTasks() {
 	schedRunner = &scheduler.DefaultTaskRunner{}
@@ -248,6 +258,7 @@ func heroBlockMetaPatch(exec scheduler.TaskExecution) waveobj.MetaMapType {
 // updateScheduledTaskMeta records lastRun fields on the persisted task and refreshes the
 // in-process scheduler with the updated metadata (schedule is unchanged).
 func updateScheduledTaskMeta(taskID string, status string, durationMs int64, errMsg string) {
+	schedTaskMu.Lock()
 	items := loadScheduledTaskItems()
 	var updated *wconfig.ScheduledTaskType
 	for i := range items {
@@ -263,11 +274,16 @@ func updateScheduledTaskMeta(taskID string, status string, durationMs int64, err
 		}
 	}
 	if updated == nil {
+		schedTaskMu.Unlock()
 		return
 	}
-	_ = wconfig.SetBaseConfigValue(map[string]any{wconfig.ConfigKey_ScheduledTasksItems: items})
+	if err := wconfig.SetBaseConfigValue(map[string]any{wconfig.ConfigKey_ScheduledTasksItems: items}); err != nil {
+		log.Printf("[scheduledtask] failed to persist run meta for task %s: %v", taskID, err)
+	}
+	updatedCopy := *updated
+	schedTaskMu.Unlock()
 	if schedScheduler != nil {
-		_ = schedScheduler.UpdateTask(updated)
+		_ = schedScheduler.UpdateTask(&updatedCopy)
 	}
 }
 
@@ -276,12 +292,16 @@ func updateScheduledTaskMeta(taskID string, status string, durationMs int64, err
 // itself). The rewrite intentionally keeps the run's own LastRunAt so the next
 // startup cannot re-fire the same miss.
 func markScheduledTaskMissedRun(taskID string) {
+	schedTaskMu.Lock()
+	defer schedTaskMu.Unlock()
 	items := loadScheduledTaskItems()
 	for i := range items {
 		if items[i].Id == taskID {
 			status := scheduler.RunStatusMissedRun
 			items[i].LastRunStatus = &status
-			_ = wconfig.SetBaseConfigValue(map[string]any{wconfig.ConfigKey_ScheduledTasksItems: items})
+			if err := wconfig.SetBaseConfigValue(map[string]any{wconfig.ConfigKey_ScheduledTasksItems: items}); err != nil {
+				log.Printf("[scheduledtask] failed to persist missed-run status for task %s: %v", taskID, err)
+			}
 			return
 		}
 	}
@@ -318,9 +338,11 @@ func (ws *WshServer) ScheduledTaskCreateCommand(ctx context.Context, data wconfi
 		createdBy = "agent"
 	}
 	data.CreatedBy = createdBy
+	schedTaskMu.Lock()
 	items := loadScheduledTaskItems()
 	for i := range items {
 		if items[i].Id == data.Id {
+			schedTaskMu.Unlock()
 			return data, fmt.Errorf("E_CONFLICT: task with id %q already exists", data.Id)
 		}
 	}
@@ -332,13 +354,16 @@ func (ws *WshServer) ScheduledTaskCreateCommand(ctx context.Context, data wconfi
 			}
 		}
 		if agentCount >= maxAgentScheduledTasks {
+			schedTaskMu.Unlock()
 			return data, fmt.Errorf(
 				"E_QUOTA: agent task quota reached (%d/%d); delete an existing task (wsh scheduledtask delete <id>) before creating another",
 				agentCount, maxAgentScheduledTasks)
 		}
 	}
 	items = append(items, data)
-	if err := wconfig.SetBaseConfigValue(map[string]any{wconfig.ConfigKey_ScheduledTasksItems: items}); err != nil {
+	err := wconfig.SetBaseConfigValue(map[string]any{wconfig.ConfigKey_ScheduledTasksItems: items})
+	schedTaskMu.Unlock()
+	if err != nil {
 		return data, err
 	}
 	if schedScheduler != nil {
@@ -351,6 +376,7 @@ func (ws *WshServer) ScheduledTaskUpdateCommand(ctx context.Context, data wconfi
 	if data.Id == "" {
 		return fmt.Errorf("E_USAGE: task id is required")
 	}
+	schedTaskMu.Lock()
 	items := loadScheduledTaskItems()
 	found := false
 	for i := range items {
@@ -368,9 +394,12 @@ func (ws *WshServer) ScheduledTaskUpdateCommand(ctx context.Context, data wconfi
 		}
 	}
 	if !found {
+		schedTaskMu.Unlock()
 		return fmt.Errorf("E_NOT_FOUND: task %q not found", data.Id)
 	}
-	if err := wconfig.SetBaseConfigValue(map[string]any{wconfig.ConfigKey_ScheduledTasksItems: items}); err != nil {
+	err := wconfig.SetBaseConfigValue(map[string]any{wconfig.ConfigKey_ScheduledTasksItems: items})
+	schedTaskMu.Unlock()
+	if err != nil {
 		return err
 	}
 	if schedScheduler != nil {
@@ -380,6 +409,7 @@ func (ws *WshServer) ScheduledTaskUpdateCommand(ctx context.Context, data wconfi
 }
 
 func (ws *WshServer) ScheduledTaskDeleteCommand(ctx context.Context, taskId string) error {
+	schedTaskMu.Lock()
 	items := loadScheduledTaskItems()
 	filtered := make([]wconfig.ScheduledTaskType, 0, len(items))
 	for _, t := range items {
@@ -387,7 +417,9 @@ func (ws *WshServer) ScheduledTaskDeleteCommand(ctx context.Context, taskId stri
 			filtered = append(filtered, t)
 		}
 	}
-	if err := wconfig.SetBaseConfigValue(map[string]any{wconfig.ConfigKey_ScheduledTasksItems: filtered}); err != nil {
+	err := wconfig.SetBaseConfigValue(map[string]any{wconfig.ConfigKey_ScheduledTasksItems: filtered})
+	schedTaskMu.Unlock()
+	if err != nil {
 		return err
 	}
 	if schedScheduler != nil {
