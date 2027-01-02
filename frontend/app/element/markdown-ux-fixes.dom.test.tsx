@@ -12,7 +12,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CodeEditorHandle } from "./content-editable-code-editor";
 import { TableBlock, TableEditContext, type TableCellFocus } from "./block-editor/components/table-block";
-import { Markdown, resolveWysiwygSlashLiveKind } from "./markdown";
+import { findVisibleSourceLineAtOffset, Markdown, resolveWysiwygSlashLiveKind } from "./markdown";
 import { InlineEditOverlay, makeInlineEditKeydown, useInlineEdit } from "./markdown-inline-edit";
 import { WysiwygEditor, type WysiwygEditorHandle } from "./wysiwyg-editor";
 
@@ -471,5 +471,30 @@ describe("Report #9: useInlineEdit anchor-hide effect does not churn classes on 
             Range.prototype.getBoundingClientRect = origRangeRect;
             viewport.remove();
         }
+    });
+});
+
+describe("Report #10: findVisibleSourceLineAtOffset uses O(log N) layout reads", () => {
+    it("finds the visible source line in 2000 elements with logarithmic getBoundingClientRect calls", () => {
+        let rectReads = 0;
+        const scrollOffset = 30000;
+        const elems = Array.from({ length: 2000 }, (_, i) => {
+            const el = document.createElement("div");
+            el.dataset.sourceLine = String(i + 1);
+            el.getBoundingClientRect = () => {
+                rectReads++;
+                return new DOMRect(0, i * 20 - scrollOffset, 500, 20);
+            };
+            return el;
+        });
+
+        // viewportTop = 0, topOffset = 24 -> elem i=1501 has top = 30020 - 30000 = 20 <= 24; i=1502 has top = 40 > 24.
+        const line = findVisibleSourceLineAtOffset(elems, 0, 24);
+        expect(line).toBe(1502); // 1-based line = index 1501 + 1
+        expect(rectReads).toBeLessThan(25);
+
+        // Edge case: all elements below topOffset -> returns first line.
+        const firstLine = findVisibleSourceLineAtOffset(elems, -50000, 24);
+        expect(firstLine).toBe(1);
     });
 });

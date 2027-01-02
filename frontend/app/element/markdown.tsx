@@ -368,6 +368,73 @@ function getElementTextForScrollMatch(elem: HTMLElement): string {
     return normalizeScrollTargetText(elem.textContent ?? "");
 }
 
+/**
+ * Binary-search the last `[data-source-line]` element whose top sits at or above `topOffset`
+ * relative to `viewportTop`. Reduces scroll-sync layout reads from O(N) to O(log N).
+ */
+export function findVisibleSourceLineAtOffset(
+    lineElems: readonly HTMLElement[],
+    viewportTop: number,
+    topOffset: number
+): number | null {
+    const n = lineElems.length;
+    if (n === 0) {
+        return null;
+    }
+    const getTop = (i: number): number | null => {
+        const elem = lineElems[i];
+        const line = Number(elem.dataset.sourceLine);
+        if (!Number.isFinite(line)) {
+            return null;
+        }
+        const rect = elem.getBoundingClientRect();
+        if (rect.width === 0 && rect.height === 0 && rect.top === 0 && elem.classList.contains("collapsed-hidden")) {
+            return null;
+        }
+        return rect.top - viewportTop;
+    };
+    let lo = 0;
+    let hi = n - 1;
+    let bestIdx = -1;
+    while (lo <= hi) {
+        const origMid = (lo + hi) >> 1;
+        let mid = origMid;
+        let top = getTop(mid);
+        let probedDir: -1 | 0 | 1 = 0;
+        if (top == null) {
+            let probe = origMid + 1;
+            while (probe <= hi && (top = getTop(probe)) == null) probe++;
+            if (top != null) {
+                mid = probe;
+                probedDir = 1;
+            } else {
+                probe = origMid - 1;
+                while (probe >= lo && (top = getTop(probe)) == null) probe--;
+                if (top == null) {
+                    break;
+                }
+                mid = probe;
+                probedDir = -1;
+            }
+        }
+        if (top <= topOffset) {
+            bestIdx = mid;
+            lo = probedDir === -1 ? origMid + 1 : mid + 1;
+        } else {
+            hi = probedDir === 1 ? origMid - 1 : mid - 1;
+        }
+    }
+    if (bestIdx >= 0) {
+        return Number(lineElems[bestIdx].dataset.sourceLine);
+    }
+    for (let i = 0; i < n; i++) {
+        if (getTop(i) != null) {
+            return Number(lineElems[i].dataset.sourceLine);
+        }
+    }
+    return null;
+}
+
 const InlineEditAutosaveDebounceMs = 1500;
 
 const LinkTooltipSafeZonePadPx = 8;
@@ -1917,6 +1984,7 @@ const Markdown = ({
     const previousTransformedTextRef = useRef<string | null>(null);
     const savedScrollTopAppliedRef = useRef(false);
     const scrollTopWriteRafRef = useRef<number | null>(null);
+    const scrollSyncRafRef = useRef<number | null>(null);
     // 上次应用到 DOM 的 collapsedHeadings 引用：用户 toggle 时 Set 引用变化，据此区分
     // 「真正的折叠/展开切换」（需要钉住阅读位置）与「remount/文本变化后的重新同步」
     // （只重新应用 class，不动滚动位置——后者由 transformedText 恢复逻辑负责）。
@@ -5242,8 +5310,8 @@ const Markdown = ({
         }
         let targetElem: HTMLElement | null = null;
         let targetElemIndex = -1;
-        for (const elem of lineElems) {
-            const elemIndex = lineElems.indexOf(elem);
+        for (let elemIndex = 0; elemIndex < lineElems.length; elemIndex++) {
+            const elem = lineElems[elemIndex];
             const elemLine = Number(elem.dataset.sourceLine);
             if (!Number.isFinite(elemLine)) {
                 continue;
@@ -5383,12 +5451,16 @@ const Markdown = ({
         };
     }, [savedScrollTop, scrollTargetLine, transformedText]);
 
-    // Cancel any pending scrollTop write-back on unmount.
+    // Cancel any pending scrollTop write-back / scroll-sync rAF on unmount.
     useEffect(() => {
         return () => {
             if (scrollTopWriteRafRef.current != null) {
                 cancelAnimationFrame(scrollTopWriteRafRef.current);
                 scrollTopWriteRafRef.current = null;
+            }
+            if (scrollSyncRafRef.current != null) {
+                cancelAnimationFrame(scrollSyncRafRef.current);
+                scrollSyncRafRef.current = null;
             }
         };
     }, []);
@@ -5421,45 +5493,30 @@ const Markdown = ({
                 onScrollTopChange(st);
             });
         }
-        if (onUserScrollSourceLine == null) {
+        if (onUserScrollSourceLine == null || !instance) {
             return;
         }
-        if (!instance) {
-            return;
+        if (scrollSyncRafRef.current != null) {
+            cancelAnimationFrame(scrollSyncRafRef.current);
         }
-        const { viewport } = instance.elements();
-        const viewportBoundingRect = viewport.getBoundingClientRect();
-        const lineElems = Array.from(viewport.querySelectorAll<HTMLElement>("[data-source-line]"));
-        if (lineElems.length === 0) {
-            return;
-        }
-        let targetLine: number | null = null;
-        let smallestDistance = Number.POSITIVE_INFINITY;
-        for (const elem of lineElems) {
-            const elemLine = Number(elem.dataset.sourceLine);
-            if (!Number.isFinite(elemLine)) {
-                continue;
+        scrollSyncRafRef.current = requestAnimationFrame(() => {
+            scrollSyncRafRef.current = null;
+            const liveInstance = contentsOsRef.current?.osInstance();
+            if (!liveInstance) {
+                return;
             }
-            const elemTop = elem.getBoundingClientRect().top - viewportBoundingRect.top;
-            const distance = Math.abs(elemTop - ScrollTargetTopOffset);
-            if (elemTop <= ScrollTargetTopOffset) {
-                targetLine = elemLine;
-                continue;
+            const { viewport } = liveInstance.elements();
+            const viewportBoundingRect = viewport.getBoundingClientRect();
+            const lineElems = Array.from(viewport.querySelectorAll<HTMLElement>("[data-source-line]"));
+            const targetLine = findVisibleSourceLineAtOffset(
+                lineElems,
+                viewportBoundingRect.top,
+                ScrollTargetTopOffset
+            );
+            if (targetLine != null) {
+                onUserScrollSourceLine(targetLine);
             }
-            if (targetLine == null && distance < smallestDistance) {
-                targetLine = elemLine;
-                smallestDistance = distance;
-            }
-            break;
-        }
-        if (targetLine == null) {
-            const lastElem = lineElems[lineElems.length - 1];
-            const elemLine = Number(lastElem.dataset.sourceLine);
-            targetLine = Number.isFinite(elemLine) ? elemLine : null;
-        }
-        if (targetLine != null) {
-            onUserScrollSourceLine(targetLine);
-        }
+        });
     };
 
     // === ReactMarkdown component map + JSX render =========================================
