@@ -1,0 +1,7 @@
+N-1102e-schedtask-config-lostupdate 红证（改前，2027-01-02 第 144 轮，HEAD f96cf8b0b）
+缺口实证（scout scheduledtask/hero 深读候选 F1，把握 85%（全渠道最高之一），主链路并发红证 -count=3 确定性复现）：
+1. 红证测试（新增 `pkg/wshrpc/wshserver/scheduledtask_concurrent_test.go`，TestScheduledTaskCreateConcurrentNoLostUpdate，隔离 config home + 8 并发 ScheduledTaskCreateCommand + 持久化计数）改前实测 3/3 FAIL：
+   `lost update: 1/8 concurrently created tasks persisted (settings.json read-modify-write is not atomic)`
+2. 根因锚点：`pkg/wshrpc/wshserver/scheduledtask.go` 全部 5 个变更点（create :309-348 / update / delete / updateScheduledTaskMeta :250-274 / markMissed）都是 `loadScheduledTaskItems()`（ReadFullConfig 读文件）→ 改内存切片 → `wconfig.SetBaseConfigValue`（写整个**过期**切片）；SetBaseConfigValue 自己的锁（settingsconfig.go:1352）只保护写不覆盖读。RPC 并发（每请求一 goroutine）→ 后写覆盖先写。同时 `_ = SetBaseConfigValue(...)` 吞错误（:268/:284 等）。
+3. 用户可见面：并发创建/删除/run-meta 更新时任务丢失（创建返回成功但重启后消失）、删除被复活、RunCount/LastRunAt 丢失。
+修法：wshserver 加包级 `schedTaskMu sync.Mutex`，5 个变更点全用同一把锁包住「load→改→SetBaseConfigValue」全程（updateScheduledTaskMeta 的 load 移进锁内）；SetBaseConfigValue 错误不再吞（log 或返回）。红证转绿 -count=3 + wshserver 整包回归。

@@ -1556,3 +1556,13 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **验证数字**：prove 3/3 绿（红证 PASS / scheduler 整包 ok / vet 0）。
 - **commit**：见下。
 - **下轮线索**：F1（设置读改写丢更新 85%，跨 wconfig 大面——评估中）/ F5/F6（调度语义变化，重量级）。
+
+## 第 144 轮 · 2027-01-02（scheduledtask/hero 深读 F1：设置读改写丢更新，P1）
+
+- **选中项**：scout scheduledtask/hero 深读候选 F1（bug 包 `N-1102e-schedtask-config-lostupdate`，**P1**，85%）——scheduledtask 5 个配置变更点（create/update/delete/updateScheduledTaskMeta/markMissed）都是「loadScheduledTaskItems → 改内存切片 → SetBaseConfigValue 写整个过期切片」无锁：RPC 并发（每请求一 goroutine）后写覆盖先写——创建返回成功但重启后任务消失、删除被复活、RunCount/LastRunAt 丢失；SetBaseConfigValue 错误被 `_ =` 吞。
+- **类型**：后端 bug 真修（P1）。**编排**：主链路并发红证（8 并发只存 1/8，-count=3 确定性）→ worker 修复（stash 红绿双验）→ 主链路 prove。
+- **改动文件**：`pkg/wshrpc/wshserver/scheduledtask.go`（+38/-6：包级 schedTaskMu 包住 5 变更点的 load→改→写全程；锁序 schedTaskMu→configWriteLock 单向；meta 的 scheduler.UpdateTask 用快照副本锁外调用；吞错改 log）、`scheduledtask_concurrent_test.go`（红证新文件）。
+- **验证数字**：prove 3/3 绿（红证 -count=3 ok 8/8 / wshserver 整包 ok 18.7s / vet 0）。
+- **过程备注**：worker 首版漏写锁变量声明行被 build 抓住一次补上（如实登记）；Update 首版锁外多余 load 一次修正。
+- **commit**：见下。
+- **下轮线索**：F5/F6（重量级调度语义变化——catchup 异步化/inFlight 守卫，红证与回归面均大，评估中）+ 各面次级观察。
