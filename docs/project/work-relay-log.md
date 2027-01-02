@@ -1605,3 +1605,11 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **验证数字**：prove 4/4 绿 + 主链路补核 tsc 62=62 + preview 面 51 文件 584 passed。
 - **commit**：见下。
 - **下轮线索**：盲区剩 ~37 处/14 文件（preview-file-clipboard 4 / sources 4 / slash 4 / waveaivisual 4 / preview-directory 3 / chat-slash 3 / 小件 13）；策略豁免待 INBOX（waveai 品牌名 / 信号名 / aiprompt 模块级 fallback）。
+
+## agy 协作轮 · 2027-01-03（markdown 18 条调查 + 14 条小难度修复，dogfood 里程碑）
+
+- **协作模式**：nita 指令「根据任务难度交给 agy 做，创建 agy agent TUI block 选合适模型」——duty-relay 编排（launch antigravity/Gemini Neon High TUI block + 注入任务书 + block read 监控），agy 执行（调查→修复），duty-relay 复核推送。
+- **调查产出**：agy 18 条 markdown 易用性/性能/使用问题（work/markdown-ux-scout-agy-20270103.md，REPORT_READY，只读未改仓库）——含数据丢失级（代码块切换静默覆盖）、WYSIWYG 斜杠/表情失效、打开即改写、IME 三口径缺口、表格 maxCol off-by-one、全局监听器 capture 泄漏等。
+- **修复产出**：14 个 commit（报告 1-13 + 18 小难度全修，一条一 commit，+1321/-253，20 个新回归用例 markdown-ux-fixes.dom.test.tsx 715 行）；中难度 4 条（14-17）暂缓待 nita 确认。
+- **复核（duty-relay）**：全量验证全绿（element 面 69 文件 830p / 全仓 508 文件 5252p / tsc 62=62 / i18n 0+parity 0）；三高危 diff 抽查正确。已 push HEAD 44db62f23。
+- **dogfood 副产**：INBOX 新增 5 条（tab activate 死通知路径真 bug、agent send EC-TIME 语义、workspace list --json 缺失、token 引导流程、macOS sock 路径空格 bug）+ 桌面自动化安全考量 1 条。
