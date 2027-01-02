@@ -405,13 +405,35 @@ func (ws *WshServer) ResolveIdsCommand(ctx context.Context, data wshrpc.CommandR
 	return rtn, nil
 }
 
-func (ws *WshServer) CreateBlockCommand(ctx context.Context, data wshrpc.CommandCreateBlockData) (*waveobj.ORef, error) {
+func (ws *WshServer) CreateBlockCommand(ctx context.Context, data wshrpc.CommandCreateBlockData) (rtn *waveobj.ORef, rtnErr error) {
 	ctx = waveobj.ContextWithUpdates(ctx)
+	// Validate the target action BEFORE creating anything: an unknown action
+	// must not pay for a block it will immediately have to roll back.
+	if data.TargetBlockId != "" {
+		switch data.TargetAction {
+		case "replace", "splitright", "splitleft", "splitup", "splitdown", "join":
+		default:
+			return nil, fmt.Errorf("invalid target action: %s", data.TargetAction)
+		}
+	}
 	tabId := data.TabId
 	blockData, err := wcore.CreateBlock(ctx, tabId, data.BlockDef, data.RtOpts)
 	if err != nil {
 		return nil, fmt.Errorf("error creating block: %w", err)
 	}
+	createdBlockId := blockData.OID
+	// The block row and its tab.BlockIds entry are already committed; every
+	// error path below must roll them back or the block exists in the DB with
+	// no layout action ever queued (blocks list shows ghosts; `block open
+	// --wait` never applies). Same rollback shape as CreateBlockWithTelemetry.
+	defer func() {
+		if rtnErr != nil && createdBlockId != "" {
+			if delErr := wcore.DeleteBlock(ctx, createdBlockId, false); delErr != nil {
+				log.Printf("createblock rollback failed for %s: %v", createdBlockId, delErr)
+			}
+			_ = filestore.WFS.DeleteZone(ctx, createdBlockId)
+		}
+	}()
 	var layoutAction *waveobj.LayoutActionData
 	if data.TargetBlockId != "" {
 		switch data.TargetAction {
