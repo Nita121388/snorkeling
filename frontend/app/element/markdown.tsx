@@ -223,16 +223,41 @@ export function shouldOpenMarkdownLinkInNewBlock(event: Pick<React.MouseEvent, "
     return event.ctrlKey || event.metaKey;
 }
 
-let mermaidInitialized = false;
+let mermaidInitPromise: Promise<any> | null = null;
 let mermaidInstance: any = null;
+let mermaidLastTheme: "dark" | "default" | null = null;
+
+function detectMermaidTheme(): "dark" | "default" {
+    if (typeof document === "undefined") {
+        return "dark";
+    }
+    const attr = document.documentElement.getAttribute("data-theme") ?? document.body?.getAttribute("data-theme");
+    return attr === "light" || attr === "monochrome" ? "default" : "dark";
+}
 
 const initializeMermaid = async () => {
-    if (!mermaidInitialized) {
-        const mermaid = await import("mermaid");
-        mermaidInstance = mermaid.default;
-        mermaidInstance.initialize({ startOnLoad: false, theme: "dark", securityLevel: "strict" });
-        mermaidInitialized = true;
+    const theme = detectMermaidTheme();
+    if (mermaidInstance != null) {
+        if (mermaidLastTheme !== theme) {
+            mermaidInstance.initialize({ startOnLoad: false, theme, securityLevel: "strict" });
+            mermaidLastTheme = theme;
+        }
+        return mermaidInstance;
     }
+    if (mermaidInitPromise == null) {
+        mermaidInitPromise = import("mermaid")
+            .then((mermaid) => {
+                mermaidInstance = mermaid.default;
+                mermaidInstance.initialize({ startOnLoad: false, theme, securityLevel: "strict" });
+                mermaidLastTheme = theme;
+                return mermaidInstance;
+            })
+            .catch((err) => {
+                mermaidInitPromise = null;
+                throw err;
+            });
+    }
+    return mermaidInitPromise;
 };
 
 // 预览打不开的链接再走一次兑底：脏路径修复 + Search In Files（跨 Tab Files 树 + stat 验证），
@@ -1069,54 +1094,49 @@ const CollapsibleTable = ({
 
 const Mermaid = ({ chart }: { chart: string }) => {
     const ref = useRef<HTMLDivElement>(null);
-    const [isLoading, setIsLoading] = useState(true);
-    const [error, setError] = useState<string | null>(null);
 
     useEffect(() => {
+        let cancelled = false;
+        const el = ref.current;
+        if (el == null) {
+            return;
+        }
+        // Keep loading/render/error DOM writes inside one cancelled-safe effect so an async
+        // state flip can never overwrite a completed SVG with "Loading diagram...".
+        el.className = "mermaid";
+        el.textContent = "Loading diagram...";
+
         const renderMermaid = async () => {
             try {
-                setIsLoading(true);
-                setError(null);
-
-                await initializeMermaid();
-                if (!ref.current || !mermaidInstance) {
+                const instance = await initializeMermaid();
+                if (cancelled || !ref.current || !instance) {
                     return;
                 }
 
-                // Normalize the chart text
                 const normalizedChart = chart
                     .replace(/<br\s*\/?>/gi, "\n") // Convert <br/> and <br> to newlines
                     .replace(/\r\n?/g, "\n") // Normalize \r \r\n to \n
                     .replace(/\n+$/, ""); // Remove final newline
 
+                ref.current.className = "mermaid";
                 ref.current.removeAttribute("data-processed");
                 ref.current.textContent = normalizedChart;
-                // console.log("mermaid", normalizedChart);
-                await mermaidInstance.run({ nodes: [ref.current] });
-                setIsLoading(false);
-            } catch (err) {
+                await instance.run({ nodes: [ref.current] });
+            } catch (err: any) {
+                if (cancelled || !ref.current) {
+                    return;
+                }
                 console.error("Error rendering mermaid diagram:", err);
-                setError(`Failed to render diagram: ${err.message || err}`);
-                setIsLoading(false);
+                ref.current.className = "mermaid error";
+                ref.current.textContent = `Error: Failed to render diagram: ${err?.message || err}`;
             }
         };
 
-        renderMermaid();
+        void renderMermaid();
+        return () => {
+            cancelled = true;
+        };
     }, [chart]);
-
-    useEffect(() => {
-        if (!ref.current) return;
-
-        if (error) {
-            ref.current.textContent = `Error: ${error}`;
-            ref.current.className = "mermaid error";
-        } else if (isLoading) {
-            ref.current.textContent = "Loading diagram...";
-            ref.current.className = "mermaid";
-        } else {
-            ref.current.className = "mermaid";
-        }
-    }, [isLoading, error]);
 
     return <div className="mermaid" ref={ref} />;
 };
@@ -1163,7 +1183,7 @@ function isShellLike(language?: string | null): boolean {
 // 长代码块折叠阈值（行）。折叠只做 CSS 裁剪，DOM 文本不变 → inline-edit 行坐标安全。
 const CodeBlockCollapseLineThreshold = 30;
 
-const CodeBlock = ({
+export const CodeBlock = ({
     children,
     onClickExecute,
     sourceLine,
@@ -1180,7 +1200,7 @@ const CodeBlock = ({
             return children;
         } else if (Array.isArray(children)) {
             return children.map(getTextContent).join("");
-        } else if (children.props && children.props.children) {
+        } else if (children != null && typeof children === "object" && children.props && children.props.children) {
             return getTextContent(children.props.children);
         }
         return "";

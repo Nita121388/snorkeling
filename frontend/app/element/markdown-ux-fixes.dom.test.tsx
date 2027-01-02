@@ -13,7 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CodeEditorHandle } from "./content-editable-code-editor";
 import { TableBlock, TableEditContext, type TableCellFocus } from "./block-editor/components/table-block";
 import { ContextMenuModel } from "@/app/store/contextmenu";
-import { findVisibleSourceLineAtOffset, Markdown, resolveWysiwygSlashLiveKind } from "./markdown";
+import { CodeBlock, findVisibleSourceLineAtOffset, Markdown, resolveWysiwygSlashLiveKind } from "./markdown";
 import { loadEmojiCatalog } from "./markdown-transform/emoji";
 import { resolveMarkdownImageFullPath } from "./markdown-util";
 import { InlineEditOverlay, makeInlineEditKeydown, useInlineEdit } from "./markdown-inline-edit";
@@ -673,5 +673,43 @@ describe("Report #13: MarkdownImg path resolution, broken-image context menu, la
         } finally {
             getInstanceSpy.mockRestore();
         }
+    });
+});
+
+describe("Report #18: CodeBlock null children safety and non-builtin language preservation in edit header", () => {
+    it("renders CodeBlock with null children without throwing", () => {
+        expect(() => {
+            act(() => {
+                root.render(<CodeBlock>{null}</CodeBlock>);
+            });
+        }).not.toThrow();
+        expect(container.querySelector("pre.codeblock")).not.toBeNull();
+    });
+
+    it("preserves non-builtin fence language (e.g. cpp) in CodeBlockEditHeader select", () => {
+        const codeEditorRef = createRef<CodeEditorHandle | null>();
+        const textareaRef = createRef<HTMLTextAreaElement | null>();
+
+        act(() => {
+            root.render(
+                <InlineEditOverlay
+                    overlayRect={{ top: 20, left: 20, width: 400, height: 80 }}
+                    blockKind="code"
+                    sessionKey="code:1:3"
+                    draftText="int main() {}"
+                    textareaRef={textareaRef}
+                    codeEditorRef={codeEditorRef}
+                    codeLanguage="cpp"
+                    onApplyLanguage={() => {}}
+                    onTextChange={() => {}}
+                    onKeyDown={() => {}}
+                    onBlur={() => {}}
+                />
+            );
+        });
+
+        const select = document.body.querySelector<HTMLSelectElement>(".codeblock-lang-select")!;
+        expect(select).not.toBeNull();
+        expect(select.value).toBe("cpp");
     });
 });

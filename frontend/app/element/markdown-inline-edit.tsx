@@ -1463,6 +1463,10 @@ function CodeBlockEditHeader({
 }) {
     const { t } = useTranslation("element");
     if (onApplyLanguage == null) return null;
+    const options =
+        language != null && language !== "" && !CodeLanguages.includes(language)
+            ? [language, ...CodeLanguages]
+            : CodeLanguages;
     return (
         <div className="codeblock-header codeblock-edit-header" onMouseDown={(e) => e.stopPropagation()}>
             <select
@@ -1471,7 +1475,7 @@ function CodeBlockEditHeader({
                 aria-label={t("element:inlineEdit.codeLanguage")}
                 onChange={(e) => onApplyLanguage(e.target.value === "text" ? null : e.target.value)}
             >
-                {CodeLanguages.map((item) => (
+                {options.map((item) => (
                     <option key={item} value={item}>
                         {item}
                     </option>
