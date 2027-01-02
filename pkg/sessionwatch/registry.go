@@ -410,6 +410,11 @@ func (r *Registry) StartSweeper(ctx context.Context) {
 	r.sweeperStarted = true
 	interval := r.sweepInterval
 	r.stopSweeperCh = make(chan struct{})
+	// Capture the channel in a local so the goroutine never re-reads the
+	// field (an unlocked read racing Shutdown's locked write) and keeps
+	// listening on the exact channel Shutdown closes even after the field
+	// is nil'ed — a `<-nil` case would never fire and leak the goroutine.
+	stopCh := r.stopSweeperCh
 	r.mu.Unlock()
 	go func() {
 		ticker := time.NewTicker(interval)
@@ -418,7 +423,7 @@ func (r *Registry) StartSweeper(ctx context.Context) {
 			select {
 			case <-ctx.Done():
 				return
-			case <-r.stopSweeperCh:
+			case <-stopCh:
 				return
 			case <-ticker.C:
 				r.sweepOnce()
