@@ -519,8 +519,11 @@ func provisionalChatTitle(message string) string {
 			continue
 		}
 		normalized := strings.Join(strings.Fields(trimmed), " ")
-		if len(normalized) > 60 {
-			normalized = normalized[:60]
+		// Bound by runes, not bytes: byte-slicing at 60 splits a multi-byte
+		// rune and pushes U+FFFD into the title (agentrun runTitle, N71).
+		runes := []rune(normalized)
+		if len(runes) > 60 {
+			normalized = string(runes[:60])
 		}
 		return normalized
 	}
