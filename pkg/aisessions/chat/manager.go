@@ -148,15 +148,22 @@ func (m *Manager) PromoteSession(source, oldKey string, realSessionID string, se
 		return // already at the right key
 	}
 	m.mu.Lock()
-	defer m.mu.Unlock()
 	// Only delete old key if it still maps to this session
 	if m.sessions[oldKey] == session {
 		delete(m.sessions, oldKey)
 	}
 	m.aliases[oldKey] = realKey
 	// Don't overwrite an existing real-key entry
-	if _, exists := m.sessions[realKey]; !exists {
+	winner := m.sessions[realKey]
+	if winner == nil {
 		m.sessions[realKey] = session
+	}
+	m.mu.Unlock()
+	// Real key already occupied: this session lost the race — close it so its
+	// duplicate subprocess and goroutines do not leak (it is no longer in the
+	// map, so the sweeper can never see it).
+	if winner != nil && winner != session {
+		_ = session.Close()
 	}
 }
 
