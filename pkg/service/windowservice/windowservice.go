@@ -108,5 +108,16 @@ func (svc *WindowService) CloseWindow_Meta() tsgenmeta.MethodMeta {
 
 func (svc *WindowService) CloseWindow(ctx context.Context, windowId string, fromElectron bool) error {
 	ctx = waveobj.ContextWithUpdates(ctx)
-	return wcore.CloseWindow(ctx, windowId, fromElectron)
+	err := wcore.CloseWindow(ctx, windowId, fromElectron)
+	// Broadcast whatever the close cascade wrote (workspace/tabs/blocks/
+	// layoutstate/window/client windowids) even on error: the deletes that
+	// did commit must reach other windows' WOS caches, like SwitchWorkspace.
+	updates := waveobj.ContextGetUpdatesRtn(ctx)
+	go func() {
+		defer func() {
+			panichandler.PanicHandler("WindowService:CloseWindow:SendUpdateEvents", recover())
+		}()
+		wps.Broker.SendUpdateEvents(updates)
+	}()
+	return err
 }
