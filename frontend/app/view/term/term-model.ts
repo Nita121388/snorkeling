@@ -171,7 +171,7 @@ export function buildCmdCwdHeaderElem(
         elemtype: "copytext",
         text: cmdCwd,
         displayText: trimmedHeroName !== "" ? trimmedHeroName : basename(cmdCwd),
-        title: "Click to copy full path",
+        title: i18n.t("term:statusTip.clickToCopyFullPath"),
         className: "text-muted",
     };
 }
@@ -336,7 +336,7 @@ export class TermViewModel implements ViewModel {
                     {
                         elemtype: "iconbutton",
                         icon: "square-terminal",
-                        title: "Switch back to Terminal",
+                        title: i18n.t("term:statusTip.switchBackToTerminal"),
                         click: () => {
                             this.setTermMode("term");
                         },
@@ -349,7 +349,7 @@ export class TermViewModel implements ViewModel {
                 rtn.push({
                     elemtype: "iconbutton",
                     icon: "bolt",
-                    title: "Switch to Wave App",
+                    title: i18n.t("term:statusTip.switchToWaveApp"),
                     click: () => {
                         this.setTermMode("vdom");
                     },
@@ -402,7 +402,7 @@ export class TermViewModel implements ViewModel {
                         icon: "refresh",
                         iconColor: "var(--success-color)",
                         iconSpin: true,
-                        title: "Restarting Command",
+                        title: i18n.t("term:statusTip.restartingCommand"),
                         noAction: true,
                     });
                 } else {
@@ -413,7 +413,7 @@ export class TermViewModel implements ViewModel {
                                 elemtype: "iconbutton",
                                 icon: "check",
                                 iconColor: "var(--success-color)",
-                                title: "Command Exited Successfully",
+                                title: i18n.t("term:statusTip.commandExitedSuccessfully"),
                                 noAction: true,
                             });
                         } else {
@@ -421,7 +421,7 @@ export class TermViewModel implements ViewModel {
                                 elemtype: "iconbutton",
                                 icon: "xmark-large",
                                 iconColor: "var(--error-color)",
-                                title: "Exit Code: " + fullShellProcStatus?.shellprocexitcode,
+                                title: i18n.t("term:statusTip.exitCode", { code: fullShellProcStatus?.shellprocexitcode }),
                                 noAction: true,
                             });
                         }
@@ -432,9 +432,9 @@ export class TermViewModel implements ViewModel {
             if (isMI && this.isBasicTerm(get)) {
                 rtn.push({
                     elemtype: "textbutton",
-                    text: "Multi Input ON",
+                    text: i18n.t("term:statusTip.multiInputON"),
                     className: "yellow !py-[2px] !px-[10px] text-[11px] font-[500]",
-                    title: "Input will be sent to all connected terminals (click to disable)",
+                    title: i18n.t("term:statusTip.multiInputTooltip"),
                     onClick: () => {
                         globalStore.set(this.tabModel.isTermMultiInput, false);
                     },
@@ -682,7 +682,7 @@ export class TermViewModel implements ViewModel {
                 elemtype: "iconbutton",
                 icon,
                 className: "text-muted",
-                title: "No shell integration — Wave AI unable to run commands.",
+                title: i18n.t("term:statusTip.noShellIntegration"),
                 noAction: true,
             };
         }
@@ -691,7 +691,7 @@ export class TermViewModel implements ViewModel {
                 elemtype: "iconbutton",
                 icon,
                 className: "text-accent",
-                title: "Shell ready — Wave AI can run commands in this terminal.",
+                title: i18n.t("term:statusTip.shellReady"),
                 noAction: true,
             };
         }
@@ -794,7 +794,7 @@ export class TermViewModel implements ViewModel {
                 elemtype: "iconbutton",
                 icon: "microchip",
                 iconColor: "var(--error-color)",
-                title: "WebGL not supported",
+                title: i18n.t("term:statusTip.webglNotSupported"),
                 noAction: true,
             };
         }
@@ -807,7 +807,7 @@ export class TermViewModel implements ViewModel {
                 elemtype: "iconbutton",
                 icon: "microchip",
                 iconColor: "var(--success-color)",
-                title: "WebGL enabled (click to disable)",
+                title: i18n.t("term:statusTip.webglEnabled"),
                 click: () => this.toggleWebGl(),
             };
         }
@@ -815,7 +815,7 @@ export class TermViewModel implements ViewModel {
             elemtype: "iconbutton",
             icon: "microchip",
             iconColor: "var(--secondary-text-color)",
-            title: "WebGL disabled (click to enable)",
+            title: i18n.t("term:statusTip.webglDisabled"),
             click: () => this.toggleWebGl(),
         };
     }
@@ -1497,7 +1497,7 @@ export class TermViewModel implements ViewModel {
                     }
                     if (hoveredURL) {
                         menu.push({
-                            label: hoveredURL.hostname ? "Open URL (" + hoveredURL.hostname + ")" : "Open URL",
+                            label: hoveredURL.hostname ? i18n.t("term:statusTip.openUrlWithHost", { host: hoveredURL.hostname }) : i18n.t("term:statusTip.openUrl"),
                             click: () => {
                                 createBlock({
                                     meta: {
@@ -1530,7 +1530,7 @@ export class TermViewModel implements ViewModel {
 
         const magnified = globalStore.get(this.nodeModel.isMagnified);
         menu.push({
-            label: magnified ? "Un-Magnify Block" : "Magnify Block",
+            label: magnified ? i18n.t("term:statusTip.unMagnifyBlock") : i18n.t("term:statusTip.magnifyBlock"),
             click: () => {
                 this.nodeModel.toggleMagnify();
             },
@@ -1796,7 +1796,7 @@ export class TermViewModel implements ViewModel {
                                 }
                             } catch (error) {
                                 console.error("Failed to save scrollback:", error);
-                                const errorMessage = error?.message || "An unknown error occurred";
+                                const errorMessage = error?.message || i18n.t("term:statusTip.unknownError");
                                 modalsModel.pushModal("MessageModal", {
                                     children: i18n.t("term:sessionMenu.scrollbackSaveFailed", { error: errorMessage }),
                                 });
@@ -2021,7 +2021,7 @@ export class TermViewModel implements ViewModel {
         });
         const isAgentBlock = isAgentTerminalMeta(blockData?.meta);
         fullMenu.push({
-            label: isAgentBlock ? "Restart Agent Session" : "Restart Shell",
+            label: isAgentBlock ? i18n.t("term:statusTip.restartAgentSession") : i18n.t("term:statusTip.restartShell"),
             click: () => {
                 modalsModel.pushModal("RestartConfirmModal", {
                     blockId: this.blockId,

@@ -142,5 +142,27 @@
         "restartDurable": "以持久模式重启会话",
         "advanced": "高级",
         "closeToolbar": "关闭工具栏"
+    },
+    "statusTip": {
+        "clickToCopyFullPath": "点击复制完整路径",
+        "switchBackToTerminal": "切换回终端",
+        "switchToWaveApp": "切换到 Wave App",
+        "restartingCommand": "正在重启命令",
+        "commandExitedSuccessfully": "命令执行成功",
+        "exitCode": "退出码：{{code}}",
+        "multiInputON": "多路输入已开启",
+        "multiInputTooltip": "输入将发送到所有已连接的终端（点击禁用）",
+        "noShellIntegration": "无 shell 集成 —— Wave AI 无法运行命令。",
+        "shellReady": "Shell 就绪 —— Wave AI 可在此终端运行命令。",
+        "webglNotSupported": "不支持 WebGL",
+        "webglEnabled": "WebGL 已启用（点击禁用）",
+        "webglDisabled": "WebGL 已禁用（点击启用）",
+        "openUrlWithHost": "打开链接（{{host}}）",
+        "openUrl": "打开链接",
+        "unMagnifyBlock": "取消放大",
+        "magnifyBlock": "放大",
+        "restartAgentSession": "重启 Agent 会话",
+        "restartShell": "重启 Shell",
+        "unknownError": "发生未知错误"
     }
 }

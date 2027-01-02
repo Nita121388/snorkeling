@@ -142,5 +142,27 @@
         "restartDurable": "Restart Session in Durable Mode",
         "advanced": "Advanced",
         "closeToolbar": "Close Toolbar"
+    },
+    "statusTip": {
+        "clickToCopyFullPath": "Click to copy full path",
+        "switchBackToTerminal": "Switch back to Terminal",
+        "switchToWaveApp": "Switch to Wave App",
+        "restartingCommand": "Restarting Command",
+        "commandExitedSuccessfully": "Command Exited Successfully",
+        "exitCode": "Exit Code: {{code}}",
+        "multiInputON": "Multi Input ON",
+        "multiInputTooltip": "Input will be sent to all connected terminals (click to disable)",
+        "noShellIntegration": "No shell integration — Wave AI unable to run commands.",
+        "shellReady": "Shell ready — Wave AI can run commands in this terminal.",
+        "webglNotSupported": "WebGL not supported",
+        "webglEnabled": "WebGL enabled (click to disable)",
+        "webglDisabled": "WebGL disabled (click to enable)",
+        "openUrlWithHost": "Open URL ({{host}})",
+        "openUrl": "Open URL",
+        "unMagnifyBlock": "Un-Magnify Block",
+        "magnifyBlock": "Magnify Block",
+        "restartAgentSession": "Restart Agent Session",
+        "restartShell": "Restart Shell",
+        "unknownError": "An unknown error occurred"
     }
 }
