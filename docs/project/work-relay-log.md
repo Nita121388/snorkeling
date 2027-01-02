@@ -1284,3 +1284,13 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **验证数字**：prove 4/4 绿（grep 20→0 / 2 passed / i18n 0+parity 0 / tsc 62=62）；term 面 33 文件 252 passed。
 - **commit**：见下。
 - **下轮线索**：term-model 分片 4（174-818 状态/提示 ~14 处 + term-init-start 3 处 + 同区间 ternary 3 处）；wstore/sessionwatch scout 在飞。
+
+## 第 116 轮 · 2027-01-02（i18n 盲区 term-model 分片 4 收口片：状态/提示）
+
+- **选中项**：i18n 盲区 term-model 71 处分片 4（bug 包 `N-1102-term-status-tip-i18n`，P3）——17 处状态/提示硬编码英文（头部 tooltip 13 直列 + 3 ternary-in-object + 1 unknown error fallback）。含 115 轮 2031-2215 区间外漏网的 :2024 Restart Agent Session/Restart Shell。
+- **类型**：前端直接改。**编排**：主链路红证（全串匹配 grep 17≠0；判据初版前缀锚点漏 5 条，按 L-0012 先实测教训当场修正）→ worker 迁移+契约 → 主链路 prove。
+- **改动文件**：`term-model.ts`（±34 行 17 处 i18n.t，3 ternary 拆两键、Exit Code/Open URL 插值）、en/zh `term.json`（各 +22 行 statusTip 20 键）、`term-status-tip-i18n.test.ts`（新 2 用例）。
+- **验证数字**：prove 4/4 绿（17→0 / 2 passed / i18n 0+parity 0 / tsc 62=62）；term 面 34 文件 254 passed；term-model.ts i18n.t 总数 84 处（原 4 + 本班 4 片 80）。
+- **里程碑**：**term-model.ts 主体 71 处 i18n 盲区全部收口**（109/114/115/116 四片共 80 串）；仅剩 term-init-start.ts 3 处独立小片。
+- **commit**：见下。
+- **下轮线索**：term-init-start.ts 3 处（UnknownControllerStatusTitle 等，含既有测试文件）；sessionwatch scout 产出已归档（B1 DAG 升级投递丢失 85% 等，待核证）；wstore scout 挂起超时需重派。

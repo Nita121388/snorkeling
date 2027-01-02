@@ -1,0 +1,11 @@
+N-1102-term-status-tip-i18n 红证（改前，2027-01-02 第 116 轮，HEAD 5c39155ff）
+缺口实证（i18n 盲区 term-model 71 处分片 4 收口片，主链路实测；判据初版用前缀+引号锚点漏 5 条已修正为全串匹配——L-0012 判据先实测再封包）：
+1. 判据命令（全串精确匹配 19 个字面量）改前实测 → **17 行**（改后须 0）：
+   `grep -cE '"(Click to copy full path|Switch back to Terminal|Switch to Wave App|Restarting Command|Command Exited Successfully|Exit Code: |Multi Input ON|Input will be sent to all connected terminals \(click to disable\)|No shell integration — Wave AI unable to run commands\.|Shell ready — Wave AI can run commands in this terminal\.|WebGL not supported|WebGL enabled \(click to disable\)|WebGL disabled \(click to enable\)|Open URL|Un-Magnify Block|Magnify Block|An unknown error occurred|Restart Agent Session|Restart Shell)"' frontend/app/view/term/term-model.ts`
+2. 17 处（13 直列 title/text + 3 ternary-in-object + 1 fallback）：
+   - 直列：:174 Click to copy full path / :339 Switch back to Terminal / :352 Switch to Wave App / :405 Restarting Command / :416 Command Exited Successfully / :424 "Exit Code: " + code 拼接 / :435 Multi Input ON / :437 Input will be sent to all connected terminals (click to disable) / :685 No shell integration — … / :694 Shell ready — … / :797 WebGL not supported / :810 WebGL enabled (click to disable) / :818 WebGL disabled (click to enable)
+   - ternary（3714 同型）：:1500 hoveredURL.hostname ? "Open URL (host)" : "Open URL" / :1533 magnified ? "Un-Magnify Block" : "Magnify Block" / **:2024 isAgentBlock ? "Restart Agent Session" : "Restart Shell"（115 轮 2031-2215 区间外漏网，本片顺带收口）**
+   - fallback：:1799 error?.message || "An unknown error occurred"（modal 错误文案兜底，用户可见）
+3. 同文件已迁 4 组键（contextMenu/sessionMenu/termMenu/advMenu，109/114/115 轮）；不在 allowlist。
+4. 无既有测试断言这些串（term 面英文断言均为 fixture，109 轮已核）。
+修法：term:statusTip.* 键组 ~20 键（en 逐字、zh 自然中文；exitCode 用 {{code}}、openUrlWithHost 用 {{host}} 插值；ternary 拆两键按条件取）+ i18n.t + 契约测试 2 用例。term-init-start.ts 3 处（本片范围外）留下一片。
