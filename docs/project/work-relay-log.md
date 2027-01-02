@@ -1586,3 +1586,13 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **过程教训**：worker 首版用 typed `t("...", { level })`（useTranslation 的 t）触 tsc **68>62**——6 条报在不相关文件（emain/os-notify.test 等，类型检查器级联，term 族 12-30 前科同型）；二分定位后改 `i18n.t`（同文件既有先例）恢复。**「typed t() 带插值触发类型复杂度级联，用 i18n.t 代替」值得记 lesson。**
 - **commit**：见下。
 - **下轮线索**：盲区剩 ~94 处/21 文件（turn-into 13 / aiprompt-model 9 / waveai-templates 7 / agent-status-derive 7 / processviewer 6 / preview-text-modes 6 / styles 6 …）。
+
+## 第 147 轮 · 2027-01-03（i18n 盲区清理续：agent 状态徽章）
+
+- **选中项**：i18n 盲区清理续（bug 包 `N-1102f-agentstatus-i18n`，P3）——agentStatusPresentation 13 处硬编码英文（7 状态 label+title、working 三相、`Tool: ${name}` 模板、`(inferred)` 后缀），agent 状态徽章 zh UI 全英文。
+- **类型**：前端直接改。**编排**：主链路红证（13≠0）→ worker 迁移（**两次 supervisor 申请扩白名单 +6 既有测试**）→ 主链路 prove + 手动补核。
+- **改动文件**：`agent-status-derive.ts`（±70：13 处 i18n.t）、en/zh `tab.json`（各 +16，agentStatus.state 12 键）、新契约测试 2 用例 + **6 个既有测试加 initI18n("en") 钉基线**（chip-view / cross-surface / cross-surface-read / derive / view / term-agent-status-header，断言值不动）。
+- **验证数字**：prove 3/3 绿 + 主链路手动 grep 13→0 + agent-status 面 17 文件 211p + term/session-overview 面 79 文件 704p + en/zh 12 键 parity。
+- **过程事故（如实登记 ×2）**：① 建包判据 1 的命令含反引号（`Tool: `）被 shell 破坏致该判据从 item 丢失（prove 只有 3 条）——主链路手动补核；教训：判据命令必须先实测管道（L-0012 第 4 犯）；② 白名单两次遗漏消费方测试（125 轮先例后第 2 犯）——教训固化：**纯函数/共享模型迁 i18n 建包前 `grep -rln "<字面量>" --include="*.test.*"` 结果必须并入白名单**。
+- **commit**：见下。
+- **下轮线索**：盲区真余 ~43 处/15 文件（aiprompt-model 9 / preview-text-modes 6 / slash 4 / waveaivisual 4 / preview-file-clipboard 4 / sources 4 / 小件）；策略豁免候选 waveai-templates（品牌名）/ processviewer（信号名）待 INBOX 确认。

@@ -1,0 +1,10 @@
+N-1102f-agentstatus-i18n 红证（改前，2027-01-03 第 147 轮，HEAD 217ad3aed）
+缺口实证（i18n 盲区系统性清理续，主链路实测）：
+1. `grep -cE '"(Blocked|Error|Rate limited|Done|Idle|Stale|No data|Thinking|Working|Tools)"|`Tool: |\(inferred\)' frontend/app/agent-status/agent-status-derive.ts` → 13（改后须 0）
+2. 13 处硬编码英文（agentStatusPresentation：状态徽章 label + title，经 agent-status-chip.tsx:116 等渲染用户可见）：
+   - 7 状态 label：:339 Blocked、:345 Error、:351 Rate limited、:372 Done、:378 Idle、:384 Stale、:390 No data（title 同前缀拼接）
+   - working 三相：Thinking / Working / Tools + `Tool: ${toolName}`（toolName 为数据不译）
+   - ` (inferred)` 后缀（:335 titleSuffix）
+3. detail（message/reason）来自 agent 数据不译（agentStatusDetailText 原样返回）；键组归 tab.json 已有 agentStatus 族（agentStatusDisplay 等先例）。
+4. .ts 模型文件无 JSX——对象字面量/模板串不进 scan-hardcoded（盲区根因）；不在 allowlist。
+修法：tab:agentStatus 补 ~12 键（state 7 + working 三相 + toolWith 模板 + inferred 后缀；title 用 label 同键 + suffix 拼接改 i18n.t 插值）+ i18n.t（**教训：用 i18n.t 不用 typed t()，防 tsc 级联**）+ 契约测试 2 用例。zh：已阻止/出错/限速/完成/空闲/过期/暂无数据/思考中/工作中/工具/工具：{{name}}/（推测）。
