@@ -83,7 +83,6 @@ import { openAgentPathRef } from "@/app/element/agent-path-open";
 import { replaceLinkInSource, wikiTargetFromHref, type LinkEditRequest } from "@/app/element/markdown-link-edit";
 import {
     getPreviousOrderedListContinuation,
-    normalizeOrderedListNumbering,
     renumberOrderedListBlockAtLine,
     setOrderedListMarkerNumberAtLine,
 } from "@/app/element/markdown-ordered-list";
@@ -2096,21 +2095,10 @@ const Markdown = ({
         };
     }, []);
 
-    // One-shot per mount (fires as soon as real content arrives): renumber every ordered list
-    // so the source digits match what CommonMark renders — the renderer always displays
-    // 1,2,3… silently even when the file says 5,5,5. Idempotent: after the first fix the text
-    // is canonical and remounts no-op. Gated on inline editing being enabled (edit contexts).
-    const didNormalizeListNumberingRef = useRef(false);
-    useEffect(() => {
-        if (didNormalizeListNumberingRef.current || onInlineEditCommit == null || text === "") {
-            return;
-        }
-        didNormalizeListNumberingRef.current = true;
-        const normalized = normalizeOrderedListNumbering(text);
-        if (normalized != null) {
-            handleInlineEditCommit(normalized.text);
-        }
-    }, [text, onInlineEditCommit, handleInlineEditCommit]);
+    // Do NOT passively rewrite ordered-list numbers on mount: simply viewing a git-tracked
+    // markdown file that uses CommonMark `1. / 1.` numbering must never dirty the buffer or
+    // trigger inlineEditAutosave. Explicit edits still renumber their list block via
+    // `renumberOrderedListBlockAtLine` in `handleInlineEditCommitImplRef` below.
 
     const inlineEdit = useInlineEdit({
         fullText: text,

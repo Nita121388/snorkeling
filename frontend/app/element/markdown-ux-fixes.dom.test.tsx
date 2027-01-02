@@ -11,7 +11,7 @@ import { act, createRef } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CodeEditorHandle } from "./content-editable-code-editor";
-import { resolveWysiwygSlashLiveKind } from "./markdown";
+import { Markdown, resolveWysiwygSlashLiveKind } from "./markdown";
 import { InlineEditOverlay } from "./markdown-inline-edit";
 import { WysiwygEditor, type WysiwygEditorHandle } from "./wysiwyg-editor";
 
@@ -135,5 +135,33 @@ describe("Report #2: WYSIWYG slash commands & emoji insertion", () => {
             editorEl.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
         });
         expect(onBlur).toHaveBeenCalledWith("hello 😀🔥");
+    });
+});
+
+describe("Report #3: opening a markdown file with 1./1. ordered list does not silently dirty or autosave", () => {
+    it("does not invoke onInlineEditCommit or onInlineEditSave on mount", () => {
+        vi.useFakeTimers();
+        try {
+            const onCommit = vi.fn();
+            const onSave = vi.fn();
+            act(() => {
+                root.render(
+                    <Markdown
+                        text={"1. first\n1. second\n1. third"}
+                        scrollable={false}
+                        onInlineEditCommit={onCommit}
+                        onInlineEditSave={onSave}
+                        inlineEditAutosave
+                    />
+                );
+            });
+            act(() => {
+                vi.advanceTimersByTime(2500);
+            });
+            expect(onCommit).not.toHaveBeenCalled();
+            expect(onSave).not.toHaveBeenCalled();
+        } finally {
+            vi.useRealTimers();
+        }
     });
 });
