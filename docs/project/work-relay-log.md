@@ -1418,3 +1418,12 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **验证数字**：prove 3/3 绿（红证 PASS / chat 整包 ok 21.3s / vet 0）。
 - **commit**：见下。
 - **下轮线索**：B6（mirror seq 每请求重置 80%）/ B4（JSONL 写锁 75%）/ B2（Close 不清别名 75%）/ B8（Close 无终态事件 SSE 挂死 70%）/ B9（stderr tail race 70%）。
+
+## 第 130 轮 · 2027-01-02（aisessions chat 深读 B2：Close 不清 aliases）
+
+- **选中项**：scout aisessions chat 深读候选 B2（bug 包 `N-1102c-chat-close-alias`，P2，75%）——Manager.Close（ChatClose RPC / agentcontrol live 路径）只删 sessions 不清 aliases（对照 sweepOnce :292-296 空闲回收有清理）：stale alias 存活 → 下一个复用同 transient clientKey 的新会话被 Ensure 沿死别名重定向：spawn 新子进程注册在**旧 real key** 下，follow/Get 附到错误新会话且 PromoteSession 无法自愈。
+- **类型**：后端 bug 真修。**编排**：主链路红证 2 子用例双红（按 real key Close 不清指向别名 / 按别名键 Close 不清自身）→ worker 修复 → 主链路 prove。
+- **改动文件**：`pkg/aisessions/chat/manager.go`（+13/-2：Close 锁内 `alias == key || target == key` 双向清理）、`manager_close_alias_test.go`（红证新文件 2 子用例）。
+- **验证数字**：prove 3/3 绿（红证 3 PASS / chat 整包 ok 21.4s / vet 0）。
+- **commit**：见下。
+- **下轮线索**：B6（mirror seq 每请求重置 80%）/ B4（JSONL 写锁 75%）/ B8（Close 无终态事件 SSE 挂死 70%）/ B9（stderr tail race 70%）。

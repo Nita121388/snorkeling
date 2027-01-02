@@ -1,0 +1,8 @@
+N-1102c-chat-close-alias 红证（改前，2027-01-02 第 130 轮，HEAD e955fd898）
+缺口实证（scout aisessions chat 深读候选 B2，把握 75%，主链路红证 2 子用例实测）：
+1. 红证测试（新增 `pkg/aisessions/chat/manager_close_alias_test.go`，TestManagerCloseCleansAliases）改前实测双红：
+   - `alias "pi/new:client-1" -> "pi/real-1" must be removed when its target key is closed (stale alias redirects the next new chat)`
+   - `alias "pi/new:client-2" must be removed when closing by the alias key`
+2. 根因锚点：`pkg/aisessions/chat/manager.go` Close（:174-181）只删 sessions 不清 aliases——对照 sweepOnce（:292-296）空闲回收时正确清理 `target == key` 的别名；Close（ChatClose RPC / agentcontrol live 路径）遗漏。
+3. 后果链：stale alias 存活 → 下一个复用同 transient clientKey 的「新会话」Ensure 沿死别名走：目标键无会话 → spawn 新子进程注册在**旧 real key** 下 → follow/Get(旧 real ID) 附到错误的新会话；且 PromoteSession 的调用方传 requestedKey 而非别名解析后的键，无法自愈。
+修法：Close 锁内加 `for alias, target := range m.aliases { if alias == key || target == key { delete(m.aliases, alias) } }`（与 sweepOnce 同型，双向清理）。红证转绿 + chat 整包回归。
