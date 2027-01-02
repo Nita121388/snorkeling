@@ -1509,3 +1509,12 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **验证数字**：prove 3/3 绿（红证 PASS / workspaceservice 整包 ok / vet 0）。
 - **commit**：见下。
 - **下轮线索**：scout wcore 候选 3（DeleteTab 非事务 70%）/ 6（SwitchWorkspace race 68%）。
+
+## 第 139 轮 · 2027-01-02（scheduledtask/hero 深读 F7：clipRunes 字节切片）
+
+- **选中项**：scout scheduledtask/hero 深读候选 F7（bug 包 `N-1102e-cliprunes-utf8`，P3，88%）——clipRunes 名为 runes 实为字节切片：中文 turn（3 字节/rune）在 500/1500 字节处切半 rune，U+FFFD 进 hub 的 reset 蒸馏 pending 摘要卡；对照 herobot.go trimRunes 正确实现。
+- **类型**：后端 bug 真修。**编排**：主链路红证（200 汉字 600 字节，字节 500 切半）→ worker 修复 → 主链路 prove。
+- **改动文件**：`pkg/hero/thread.go`（+5/-2：[]rune）、`thread_cliprunes_test.go`（红证新文件三断言）。
+- **验证数字**：prove 3/3 绿（红证 PASS / hero 整包 ok / vet 0）。
+- **commit**：见下。
+- **下轮线索**：F2（cron 非法字段静默通配 85%）/ F1（设置读改写丢更新 85%）/ F4（RunNow 静默成功 78%）/ F3/F5/F6/F8。

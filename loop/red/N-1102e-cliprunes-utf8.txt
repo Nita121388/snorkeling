@@ -1,0 +1,6 @@
+N-1102e-cliprunes-utf8 红证（改前，2027-01-02 第 139 轮，HEAD ccd9c5042）
+缺口实证（scout scheduledtask/hero 深读候选 F7，把握 88%，主链路红证实测）：
+1. 红证测试（新增 `pkg/hero/thread_cliprunes_test.go`，TestClipRunesUTF8Safe）改前实测 FAIL：
+   `clipRunes produced invalid UTF-8: "中中…中\xe4\xb8…(截断)"`（200 汉字 600 字节，字节 500 切半 rune）
+2. 根因锚点：`pkg/hero/thread.go:300-305` clipRunes 名为 runes 实为字节切片（`len(s) <= max` + `s[:max]`）——消费链 ResetDistillSummary → firstRoleText(500)/lastRoleText(1500) → herobot.go:73-83 CreatePending：中文 turn（3 字节/rune）在 500/1500 字节处切半，U+FFFD 进 hub 的 pending 摘要卡。同文件族对照：herobot.go:118-124 trimRunes 正确用 []rune。
+修法：`r := []rune(s); if len(r) <= max { return s }; return string(r[:max]) + "…(截断)"`（与 trimRunes 同型）。红证转绿 + hero 整包回归。
