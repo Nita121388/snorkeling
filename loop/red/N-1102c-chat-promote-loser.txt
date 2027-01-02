@@ -1,0 +1,7 @@
+N-1102c-chat-promote-loser 红证（改前，2027-01-02 第 129 轮，HEAD 5b47a1d0a）
+缺口实证（scout aisessions chat 深读候选 B3，把握 75%，主链路红证实测）：
+1. 红证测试（新增 `pkg/aisessions/chat/manager_promote_loser_test.go`，TestPromoteSessionClosesLoserWhenRealKeyOccupied，双管道真 Session 直插 map）改前实测 FAIL：
+   `the losing duplicate session must be closed (its subprocess would otherwise leak), got state idle`
+2. 根因锚点：`pkg/aisessions/chat/manager.go` PromoteSession（:140-162）——realKey 已被占用时：`delete(sessions, oldKey)` + `aliases[oldKey] = realKey`，loser **不入 map 也不 Close**——子进程 + rpc readLoop goroutine + stderr drain goroutine 全部泄漏（sweeper 看不见：不在 m.sessions）；且 aliases[oldKey] 指向 winner，调用方还在用 orphaned loser 对象。
+3. 触发面：两个 GUI 视图 / headless agentrun 同时开同一 session id（第二次 Ensure 在 Promote 后 spawn 第二个子进程）。
+修法：realKey 已占用时，锁内 delete oldKey + 别名照旧，但把 loser 移出锁后 `session.Close()`（重复子进程必须收敛到 winner；注意与 B8（Close 无终态事件）的相互作用——loser 的 SSE 流由客户端断开兜底）。红证转绿 + chat 整包回归。

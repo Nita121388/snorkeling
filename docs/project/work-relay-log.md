@@ -1409,3 +1409,12 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **设计边界（INBOX 提议）**：board 二元 allow 对 select 无 value 时仍 confirmed:true（pi 侧行为不变）；「board 对 select 渲染选项按钮」待 nita 拍板。
 - **commit**：见下。
 - **下轮线索**：B6（mirror seq 每请求重置 80%）/ B4（JSONL 写锁 75%）/ B2 B3 B8 B9。
+
+## 第 129 轮 · 2027-01-02（aisessions chat 深读 B3：PromoteSession 泄漏 loser）
+
+- **选中项**：scout aisessions chat 深读候选 B3（bug 包 `N-1102c-chat-promote-loser`，P2，75%）——PromoteSession 在 realKey 已被占用时删旧键但不 Close loser：子进程 + rpc readLoop + stderr drain goroutine 进程级泄漏（不在 m.sessions，sweeper 不可见）；别名指向 winner 而调用方持有 orphan。
+- **类型**：后端 bug 真修。**编排**：主链路双管道红证（loser 保持 idle 泄漏）→ worker 锁外 Close 修复 → 主链路 prove。
+- **改动文件**：`pkg/aisessions/chat/manager.go`（+9/-2：锁内判 winner、显式 Unlock、锁外 `session.Close()`）、`manager_promote_loser_test.go`（红证新文件）。
+- **验证数字**：prove 3/3 绿（红证 PASS / chat 整包 ok 21.3s / vet 0）。
+- **commit**：见下。
+- **下轮线索**：B6（mirror seq 每请求重置 80%）/ B4（JSONL 写锁 75%）/ B2（Close 不清别名 75%）/ B8（Close 无终态事件 SSE 挂死 70%）/ B9（stderr tail race 70%）。
