@@ -5,6 +5,7 @@ package scheduler
 
 import (
 	"context"
+	"fmt"
 	"log"
 	"sync"
 	"time"
@@ -27,8 +28,12 @@ type PlatformScheduler interface {
 type InProcessScheduler struct {
 	mu      sync.Mutex
 	entries map[string]*scheduledEntry
-	stopCh  chan struct{}
-	runner  TaskRunner
+	// disabledTasks tracks tasks AddTask/UpdateTask saw with Enabled=false.
+	// They get no entry (by design), but RunNow must distinguish "disabled"
+	// from "never heard of" instead of silently succeeding on both.
+	disabledTasks map[string]bool
+	stopCh        chan struct{}
+	runner        TaskRunner
 }
 
 type scheduledEntry struct {
@@ -40,9 +45,10 @@ type scheduledEntry struct {
 // NewInProcessScheduler returns a scheduler that is valid for the app lifetime.
 func NewInProcessScheduler(runner TaskRunner) *InProcessScheduler {
 	return &InProcessScheduler{
-		entries: make(map[string]*scheduledEntry),
-		stopCh:  make(chan struct{}),
-		runner:  runner,
+		entries:       make(map[string]*scheduledEntry),
+		disabledTasks: make(map[string]bool),
+		stopCh:        make(chan struct{}),
+		runner:        runner,
 	}
 }
 
@@ -71,6 +77,9 @@ func (s *InProcessScheduler) AddTask(task *wconfig.ScheduledTaskType) error {
 	}
 	_ = s.RemoveTask(task.Id)
 	if !task.Enabled {
+		s.mu.Lock()
+		s.disabledTasks[task.Id] = true
+		s.mu.Unlock()
 		return nil
 	}
 	nextRun := s.GetNextRunTime(task)
@@ -81,6 +90,7 @@ func (s *InProcessScheduler) AddTask(task *wconfig.ScheduledTaskType) error {
 	entry := &scheduledEntry{task: task, nextRun: nextRun, cancelFn: cancelFn}
 	s.mu.Lock()
 	s.entries[task.Id] = entry
+	delete(s.disabledTasks, task.Id)
 	s.mu.Unlock()
 	go s.runLoop(ctx, entry)
 	return nil
@@ -92,6 +102,7 @@ func (s *InProcessScheduler) RemoveTask(taskID string) error {
 	if ok {
 		delete(s.entries, taskID)
 	}
+	delete(s.disabledTasks, taskID)
 	s.mu.Unlock()
 	if ok && e.cancelFn != nil {
 		e.cancelFn()
@@ -146,9 +157,15 @@ func (s *InProcessScheduler) GetNextRunTime(task *wconfig.ScheduledTaskType) tim
 func (s *InProcessScheduler) RunNow(taskID string) error {
 	s.mu.Lock()
 	e, ok := s.entries[taskID]
+	disabled := s.disabledTasks[taskID]
 	s.mu.Unlock()
 	if !ok {
-		return nil
+		// Silent nil here made `wsh scheduledtask run-now` print "ok" for
+		// tasks that never run (no entry, no record, no log).
+		if disabled {
+			return fmt.Errorf("task %s is disabled", taskID)
+		}
+		return fmt.Errorf("task %s not found", taskID)
 	}
 	if s.runner != nil {
 		go runTaskWithTrigger(s.runner, e.task, TriggerManual)
