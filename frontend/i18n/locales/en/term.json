@@ -107,5 +107,24 @@
         "saveSessionAs": "Save Session As...",
         "scrollbackSaveFailed": "Failed to save session scrollback: {{error}}",
         "scrollbackNoContent": "No scrollback content to save."
+    },
+    "termMenu": {
+        "defaultWithName": "Default ({{name}})",
+        "default": "Default",
+        "transparentBackground": "Transparent Background",
+        "noTransparency": "No Transparency",
+        "defaultWithSize": "Default ({{size}}px)",
+        "defaultWithFamily": "Default ({{family}})",
+        "cursorBlock": "Block",
+        "cursorBlockBlink": "Block (Blinking)",
+        "cursorBar": "Bar",
+        "cursorBarBlink": "Bar (Blinking)",
+        "cursorUnderline": "Underline",
+        "cursorUnderlineBlink": "Underline (Blinking)",
+        "themes": "Themes",
+        "fontSize": "Font Size",
+        "fontFamily": "Font Family",
+        "cursor": "Cursor",
+        "transparency": "Transparency"
     }
 }

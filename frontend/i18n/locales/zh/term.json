@@ -107,5 +107,24 @@
         "saveSessionAs": "会话另存为...",
         "scrollbackSaveFailed": "保存会话回滚缓冲失败：{{error}}",
         "scrollbackNoContent": "没有可保存的回滚内容。"
+    },
+    "termMenu": {
+        "defaultWithName": "默认（{{name}}）",
+        "default": "默认",
+        "transparentBackground": "透明背景",
+        "noTransparency": "无透明",
+        "defaultWithSize": "默认（{{size}}px）",
+        "defaultWithFamily": "默认（{{family}}）",
+        "cursorBlock": "块",
+        "cursorBlockBlink": "块（闪烁）",
+        "cursorBar": "竖线",
+        "cursorBarBlink": "竖线（闪烁）",
+        "cursorUnderline": "下划线",
+        "cursorUnderlineBlink": "下划线（闪烁）",
+        "themes": "主题",
+        "fontSize": "字号",
+        "fontFamily": "字体",
+        "cursor": "光标",
+        "transparency": "透明度"
     }
 }

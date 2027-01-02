@@ -1821,14 +1821,14 @@ export class TermViewModel implements ViewModel {
             };
         });
         submenu.unshift({
-            label: "Default (" + (termThemes[defaultThemeName]?.["display:name"] ?? defaultThemeName) + ")",
+            label: i18n.t("term:termMenu.defaultWithName", { name: termThemes[defaultThemeName]?.["display:name"] ?? defaultThemeName }),
             type: "checkbox",
             checked: curThemeName == null,
             click: () => this.setTerminalTheme(null),
         });
         const transparencySubMenu: ContextMenuItem[] = [];
         transparencySubMenu.push({
-            label: "Default",
+            label: i18n.t("term:termMenu.default"),
             type: "checkbox",
             checked: transparencyMeta == null,
             click: () => {
@@ -1839,7 +1839,7 @@ export class TermViewModel implements ViewModel {
             },
         });
         transparencySubMenu.push({
-            label: "Transparent Background",
+            label: i18n.t("term:termMenu.transparentBackground"),
             type: "checkbox",
             checked: transparencyMeta == 0.5,
             click: () => {
@@ -1850,7 +1850,7 @@ export class TermViewModel implements ViewModel {
             },
         });
         transparencySubMenu.push({
-            label: "No Transparency",
+            label: i18n.t("term:termMenu.noTransparency"),
             type: "checkbox",
             checked: transparencyMeta == 0,
             click: () => {
@@ -1877,7 +1877,7 @@ export class TermViewModel implements ViewModel {
             }
         );
         fontSizeSubMenu.unshift({
-            label: "Default (" + defaultFontSize + "px)",
+            label: i18n.t("term:termMenu.defaultWithSize", { size: defaultFontSize }),
             type: "checkbox",
             checked: overrideFontSize == null,
             click: () => {
@@ -1904,7 +1904,7 @@ export class TermViewModel implements ViewModel {
             };
         });
         fontFamilySubMenu.unshift({
-            label: "Default (" + defaultFontFamily + ")",
+            label: i18n.t("term:termMenu.defaultWithFamily", { family: defaultFontFamily }),
             type: "checkbox",
             checked: overrideFontFamily == null,
             click: () => {
@@ -1922,7 +1922,7 @@ export class TermViewModel implements ViewModel {
         const effectiveCursorBlink = overrideCursorBlink === true;
         const cursorSubMenu: ContextMenuItem[] = [
             {
-                label: "Default",
+                label: i18n.t("term:termMenu.default"),
                 type: "checkbox",
                 checked: isCursorDefault,
                 click: () => {
@@ -1933,7 +1933,7 @@ export class TermViewModel implements ViewModel {
                 },
             },
             {
-                label: "Block",
+                label: i18n.t("term:termMenu.cursorBlock"),
                 type: "checkbox",
                 checked: !isCursorDefault && effectiveCursor === "block" && !effectiveCursorBlink,
                 click: () => {
@@ -1944,7 +1944,7 @@ export class TermViewModel implements ViewModel {
                 },
             },
             {
-                label: "Block (Blinking)",
+                label: i18n.t("term:termMenu.cursorBlockBlink"),
                 type: "checkbox",
                 checked: !isCursorDefault && effectiveCursor === "block" && effectiveCursorBlink,
                 click: () => {
@@ -1955,7 +1955,7 @@ export class TermViewModel implements ViewModel {
                 },
             },
             {
-                label: "Bar",
+                label: i18n.t("term:termMenu.cursorBar"),
                 type: "checkbox",
                 checked: !isCursorDefault && effectiveCursor === "bar" && !effectiveCursorBlink,
                 click: () => {
@@ -1966,7 +1966,7 @@ export class TermViewModel implements ViewModel {
                 },
             },
             {
-                label: "Bar (Blinking)",
+                label: i18n.t("term:termMenu.cursorBarBlink"),
                 type: "checkbox",
                 checked: !isCursorDefault && effectiveCursor === "bar" && effectiveCursorBlink,
                 click: () => {
@@ -1977,7 +1977,7 @@ export class TermViewModel implements ViewModel {
                 },
             },
             {
-                label: "Underline",
+                label: i18n.t("term:termMenu.cursorUnderline"),
                 type: "checkbox",
                 checked: !isCursorDefault && effectiveCursor === "underline" && !effectiveCursorBlink,
                 click: () => {
@@ -1988,7 +1988,7 @@ export class TermViewModel implements ViewModel {
                 },
             },
             {
-                label: "Underline (Blinking)",
+                label: i18n.t("term:termMenu.cursorUnderlineBlink"),
                 type: "checkbox",
                 checked: !isCursorDefault && effectiveCursor === "underline" && effectiveCursorBlink,
                 click: () => {
@@ -2000,23 +2000,23 @@ export class TermViewModel implements ViewModel {
             },
         ];
         fullMenu.push({
-            label: "Themes",
+            label: i18n.t("term:termMenu.themes"),
             submenu: submenu,
         });
         fullMenu.push({
-            label: "Font Size",
+            label: i18n.t("term:termMenu.fontSize"),
             submenu: fontSizeSubMenu,
         });
         fullMenu.push({
-            label: "Font Family",
+            label: i18n.t("term:termMenu.fontFamily"),
             submenu: fontFamilySubMenu,
         });
         fullMenu.push({
-            label: "Cursor",
+            label: i18n.t("term:termMenu.cursor"),
             submenu: cursorSubMenu,
         });
         fullMenu.push({
-            label: "Transparency",
+            label: i18n.t("term:termMenu.transparency"),
             submenu: transparencySubMenu,
         });
         const isAgentBlock = isAgentTerminalMeta(blockData?.meta);
