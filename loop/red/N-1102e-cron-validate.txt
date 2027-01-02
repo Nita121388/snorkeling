@@ -1,0 +1,6 @@
+N-1102e-cron-validate 红证（改前，2027-01-02 第 140 轮，HEAD 8291cb083）
+缺口实证（scout scheduledtask/hero 深读候选 F2，把握 85%，主链路红证实测）：
+1. 红证测试（新增 `pkg/scheduler/cronexpr_invalid_test.go`，TestParseScheduleSpecRejectsInvalidCronFields，7 组非法 cron）改前实测 FAIL：
+   `invalid cron spec "cron:60 9 * * *" must be rejected, was silently accepted`
+2. 根因锚点：`pkg/scheduler/cronexpr.go` expandField（:58-108）把越界字面量直接过滤、过滤后为空回退全范围（:105-107）；parseOrMin（:121-135）对非数字垃圾返回字段最小值默认值——`cron:60 9 * * *`（想写 6 点的笔误）被接受并展开为 9 点每小时每分钟——静默 firehose；`cron:x y z * *` 变 1 号 00:00。NextCronTime 因此总能算出下次时间，ParseScheduleSpec 校验形同虚设。
+修法：parseFieldToken 与 expandField 返回 (值, error)——非数字 token 报错、越界字面量报错（仅 "*" 保留全范围回退）；NextCronTime 透传错误。grep 确认 expandField/parseOrMin 仅 cronexpr.go 内部使用。红证转绿 + scheduler 整包回归（含既有 cronexpr_test/schedulespec_test——若既有用例依赖宽松行为需逐一核对语义，合法用例如大小写名/step 保持）。

@@ -1518,3 +1518,13 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **验证数字**：prove 3/3 绿（红证 PASS / hero 整包 ok / vet 0）。
 - **commit**：见下。
 - **下轮线索**：F2（cron 非法字段静默通配 85%）/ F1（设置读改写丢更新 85%）/ F4（RunNow 静默成功 78%）/ F3/F5/F6/F8。
+
+## 第 140 轮 · 2027-01-02（scheduledtask/hero 深读 F2：cron 非法字段静默通配）
+
+- **选中项**：scout scheduledtask/hero 深读候选 F2（bug 包 `N-1102e-cron-validate`，P2，85%）——expandField 越界字面量静默过滤+空结果回退全范围、parseOrMin 垃圾 token 返最小值：`cron:60 9 * * *`（想写 6 点的笔误）被接受展开为 9 点每分钟 firehose；`cron:x y z * *` 变 1 号 00:00——ParseScheduleSpec 校验形同虚设。
+- **类型**：后端 bug 真修（校验加严）。**编排**：主链路红证（7 组非法全被接受）→ worker 修复 → 主链路 prove。
+- **改动文件**：`pkg/scheduler/cronexpr.go`（+80/-31：parseFieldToken/expandField 全链带错，"*" 全范围保留，空结果报错）、`cronexpr_invalid_test.go`（红证新文件 7 组）。
+- **验证数字**：prove 3/3 绿（红证 PASS / scheduler 整包 ok / vet 0）。
+- **过程备注**：主链道红证数据笔误 1 处（`"cron:25 9 * * *"` 的 25 在分钟位是合法表达式）——worker 如实纠正为 `"cron:0 25 * * *"`（真越界），断言语义未动。
+- **commit**：见下。
+- **下轮线索**：F4（RunNow 静默成功 78%）/ F8（log 同秒碰撞 72%）/ F3（Feb-29 窗口 80%）/ F1（85% 但跨 wconfig 大面）/ F5/F6。
