@@ -27,6 +27,17 @@ var sessionWatchOnce sync.Once
 // all solved there), and the event source subscribes through the same
 // in-process bare rpc client blockcontroller uses. Init happens on first RPC
 // (not at process start) to avoid startup-order races.
+// sourceRunningForRecycle reports whether the target block's controller is
+// confirmed running, for the owner-dead recycle decision: no controller
+// object at all (block gone / never had a proc) counts as dead; a live one
+// must be running.
+func sourceRunningForRecycle(blockId string) bool {
+	st := blockcontroller.GetBlockControllerRuntimeStatus(blockId)
+	// No controller object at all (block gone / never had a proc) counts
+	// as dead for the recycle decision; a live one must be running.
+	return st != nil && st.ShellProcStatus == blockcontroller.Status_Running
+}
+
 func ensureSessionWatch() {
 	sessionWatchOnce.Do(func() {
 		r := sessionwatch.GetRegistry()
@@ -38,12 +49,7 @@ func ensureSessionWatch() {
 			})
 			return err
 		})
-		r.SetSourceRunningFn(func(blockId string) bool {
-			st := blockcontroller.GetBlockControllerRuntimeStatus(blockId)
-			// No controller object at all (block gone / never had a proc) counts
-			// as dead for the recycle decision; a live one must be running.
-			return st == nil || st.ShellProcStatus == blockcontroller.Status_Running
-		})
+		r.SetSourceRunningFn(sourceRunningForRecycle)
 		r.Start(context.Background(), &bareRpcEventSource{rpc: wshclient.GetBareRpcClient()})
 		// Headless run state changes ride the same broker; wire the publisher
 		// here so `session watch` consumers see them from first use.
