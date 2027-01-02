@@ -1,0 +1,7 @@
+N-1102d-layout-lostupdate 红证（改前，2027-01-02 第 136 轮，HEAD 0dba46312）
+缺口实证（scout wcore/blockservice 深读候选 2，把握 75%，主链路并发红证 -count=3 确定性复现）：
+1. 红证测试（新增 `pkg/wcore/layout_lostupdate_test.go`，TestQueueLayoutActionConcurrentNoLostUpdate，setupBlockScopeStore 真库 + 8 writer × 4 action 并发 QueueLayoutAction）改前实测 3/3 FAIL：
+   - `lost update: 8/32 actions persisted (24 lost)`（另一轮 7/32）
+2. 根因锚点：`pkg/wcore/layout.go` QueueLayoutAction（:76-99）——DBGet（tx1）读旧快照 → 内存 append → DBUpdate（tx2）整对象覆盖写；RPC 并发（wshrpc.go:437 每请求一 goroutine），A/B 各读 [x] 后 A 写 [x,a]、B 写 [x,b] → a 丢失。DBUpdate 整 JSON 覆盖（wstore_dbops.go:343）还会覆盖 FE 并发写 LeafOrder。
+3. 用户可见面：块已创建但 insert action 永久丢失 → tab 出现不在 LeafOrder 的幽灵块 / 删除后残留 leaf；LayoutAppliedToFrontend 永 false；`block open --wait`/`block close --wait` 报 layout-not-applied，只能靠 CleanupOrphanedBlocks 或重启自愈。
+修法：读改写移进单个 wstore.WithTxRtn（或用既有 wstore.DBUpdateFnErr[*waveobj.LayoutState]——wstore_dbops.go:383，事务内 DBMustGet+update+DBUpdate）。红证转绿 + wcore 整包回归。

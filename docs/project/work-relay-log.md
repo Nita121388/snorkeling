@@ -1482,3 +1482,12 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **验证数字**：prove 3/3 绿（红证 PASS / wshserver 整包 ok / vet 0）。
 - **commit**：见下。
 - **下轮线索**：scout wcore 候选 2（QueueLayoutAction 读改写丢更新 75%）/ 3（DeleteTab 非事务 70%）/ 4/5（updates 广播丢失 70%）/ 6（68%）。
+
+## 第 136 轮 · 2027-01-02（wcore 深读候选2：QueueLayoutAction 丢更新）
+
+- **选中项**：scout wcore/blockservice 深读候选 2（bug 包 `N-1102d-layout-lostupdate`，P2，75%）——QueueLayoutAction 读改写跨 DBGet（tx1）+ DBUpdate（tx2）两事务，RPC 并发（每请求一 goroutine）丢 action：块已创建但 insert action 永久丢失 → 幽灵块/删除残留 leaf，`block open/close --wait` 报 layout-not-applied。
+- **类型**：后端 bug 真修。**编排**：主链路并发红证（8 writer × 4 action，-count=3 确定性丢 24/32）→ worker 单事务化修复 → 主链路 prove。
+- **改动文件**：`pkg/wcore/layout.go`（±23：wstore.DBUpdateFnErr 单事务 DBMustGet→updateFn→DBUpdate；顺带修复未找到时 nil 指针 panic 风险）、`layout_lostupdate_test.go`（红证新文件：并发 32/32 全保断言）。
+- **验证数字**：prove 3/3 绿（红证 -count=3 ok 32/32 / wcore 整包 ok / vet 0）+ wshserver CreateBlock 族回归 ok。
+- **commit**：见下。
+- **下轮线索**：scout wcore 候选 4/5（DeleteWorkspace claimable 早退丢 updates 广播 / CloseWindow 不广播——70%）/ 3（DeleteTab 非事务 70%）/ 6（68%）。
