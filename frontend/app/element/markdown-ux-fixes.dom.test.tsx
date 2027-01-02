@@ -11,6 +11,7 @@ import { act, createRef } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CodeEditorHandle } from "./content-editable-code-editor";
+import { TableBlock, TableEditContext, type TableCellFocus } from "./block-editor/components/table-block";
 import { Markdown, resolveWysiwygSlashLiveKind } from "./markdown";
 import { InlineEditOverlay, makeInlineEditKeydown } from "./markdown-inline-edit";
 import { WysiwygEditor, type WysiwygEditorHandle } from "./wysiwyg-editor";
@@ -242,5 +243,75 @@ describe("Report #4: CJK IME composition guards in WysiwygEditor and makeInlineE
         const realEsc = makeSynthetic("Escape");
         handler(realEsc);
         expect(cancel).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe("Report #5: TableBlock maxCol includes the last column", () => {
+    it("Tab reaches the last column and ArrowDown stays in the last column", () => {
+        const tableMd = "| A | B | C |\n| - | - | - |\n| 1 | 2 | 3 |";
+        const pendingFocusRef: { current: TableCellFocus | null } = { current: null };
+        const commitFullText = vi.fn();
+
+        const tableProps = {
+            node: { position: { start: { line: 1 }, end: { line: 3 } } },
+            children: (
+                <>
+                    <thead>
+                        <tr>
+                            <th>A</th>
+                            <th>B</th>
+                            <th>C</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>1</td>
+                            <td>2</td>
+                            <td>3</td>
+                        </tr>
+                    </tbody>
+                </>
+            ),
+        } as unknown as React.HTMLAttributes<HTMLTableElement>;
+
+        act(() => {
+            root.render(
+                <TableEditContext.Provider
+                    value={{ getFullText: () => tableMd, commitFullText, pendingFocusRef }}
+                >
+                    <TableBlock props={tableProps} collapsed={false} onToggle={() => {}} />
+                </TableEditContext.Provider>
+            );
+        });
+
+        const headerCells = container.querySelectorAll<HTMLElement>("th");
+        expect(headerCells.length).toBe(3);
+
+        // Activate middle column (0, 1) and press Tab -> must land on last column (0, 2).
+        act(() => {
+            headerCells[1].dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+        });
+        act(() => {
+            headerCells[1].dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true }));
+        });
+        expect(pendingFocusRef.current).toEqual({ line: 1, row: 0, col: 2 });
+
+        // Activate last column (0, 2), collapse selection at end, press ArrowDown -> must stay in col 2 (1, 2).
+        pendingFocusRef.current = null;
+        act(() => {
+            headerCells[2].dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+            const range = document.createRange();
+            range.setStart(headerCells[2].lastChild!, headerCells[2].textContent!.length);
+            range.collapse(true);
+            const sel = window.getSelection()!;
+            sel.removeAllRanges();
+            sel.addRange(range);
+        });
+        act(() => {
+            headerCells[2].dispatchEvent(
+                new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true })
+            );
+        });
+        expect(pendingFocusRef.current).toEqual({ line: 1, row: 1, col: 2 });
     });
 });

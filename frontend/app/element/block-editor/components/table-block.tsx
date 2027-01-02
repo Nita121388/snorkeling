@@ -203,7 +203,7 @@ export function TableBlock({ props, collapsed, onToggle }: TableBlockProps) {
             const dyT = e.clientY - cr.top;
             const dyB = cr.bottom - e.clientY;
             const maxRow = tableRenderedRowCount(getFullText(), tableLine) - 1;
-            const maxCol = (table.querySelector("tr:last-child")?.children.length ?? 2) - 2;
+            const maxCol = Math.max(0, (table.querySelector("tr:last-child")?.children.length ?? 1) - 1);
             const prevHover = hoverRef.current;
 
             // Hysteresis: once locked into a line mode, keep it until the pointer moves
@@ -331,7 +331,7 @@ export function TableBlock({ props, collapsed, onToggle }: TableBlockProps) {
             const ft = getFullText();
             const rowCount = tableRenderedRowCount(ft, tableLine);
             const table = tableRef.current;
-            const maxCol = (table?.querySelector("tr:last-child")?.children.length ?? 2) - 2;
+            const maxCol = Math.max(0, (table?.querySelector("tr:last-child")?.children.length ?? 1) - 1);
 
             if (e.key === "Escape") {
                 e.preventDefault();
