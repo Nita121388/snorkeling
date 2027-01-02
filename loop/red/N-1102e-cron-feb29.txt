@@ -1,0 +1,7 @@
+N-1102e-cron-feb29 红证（改前，2027-01-02 第 143 轮，HEAD be5ea11c7）
+缺口实证（scout scheduledtask/hero 深读候选 F3，把握 80%，主链路红证实测）：
+1. 红证测试（新增 `pkg/scheduler/cronexpr_feb29_test.go`，TestNextCronTimeHandlesFeb29，Asia/Shanghai 固定 after=2026-03-01）改前实测 FAIL：
+   `Feb-29 cron must resolve across years: failed to compute next cron time`
+2. 根因锚点：`pkg/scheduler/cronexpr.go:32` NextCronTime 搜索窗口 `for i := 0; i < 366*24*60; i++`（分钟级逐分钟扫描）——下一次匹配 >366 天的表达式（`0 0 29 2 *` 每 4 年）被拒；ParseScheduleSpec 的时间依赖性（仅当距下个 2-29 <366 天时才接受）；持久化绕过校验时 GetNextRunTime 零值 → AddTask 静默不插 → 任务永不触发。
+3. 真失败保留：`0 0 31 2 *`（2 月 31 日不存在）仍须报错。
+修法：改日级扫描（保持 dom/dow AND 语义不变）：从 after+1 分钟所在日起逐日推进（上限 8*366+1 天——覆盖 2100 非闰世纪边界的最长 2-29 间隔 8 年）；命中月/日/周后在该日找 ≥ 阈值的首个 hour:min（当天阈值 = start 的时分+1 分钟，之后各日 00:00 起）；无命中返回 error。红证转绿 + scheduler 整包回归（既有 cronexpr/schedulespec 用例全绿——注意性能：8 年 × 日级循环 ~3k 次，远快于原 2.1M 分钟循环）。

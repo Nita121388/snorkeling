@@ -1547,3 +1547,12 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **过程备注**：worker 1 次转义笔误（复合字面量 \n 变 n）被 go build 当场抓住，一次精准修复，无静默损失（如实登记）。
 - **commit**：见下。
 - **下轮线索**：F3（Feb-29 窗口 80%）/ F1/F5/F6（重量级评估中）。
+
+## 第 143 轮 · 2027-01-02（scheduledtask/hero 深读 F3：Feb-29 cron 被搜索窗口拒绝）
+
+- **选中项**：scout scheduledtask/hero 深读候选 F3（bug 包 `N-1102e-cron-feb29`，P3，80%）——NextCronTime 366 天分钟级搜索窗口拒绝合法 Feb-29 cron（`0 0 29 2 *` 每 4 年）：ParseScheduleSpec 的接受与否依赖当天日期；持久化绕过校验时 GetNextRunTime 零值 → AddTask 静默不插任务永不触发；分钟级 2.1M 次循环本身也偏慢。
+- **类型**：后端 bug 真修。**编排**：主链路红证（固定 after=2026-03-01，Feb-29 解析失败）→ worker 日级扫描修复 → 主链路 prove。
+- **改动文件**：`pkg/scheduler/cronexpr.go`（+39/-20：日级扫描上限 8×366+1 天覆盖 2100 世纪边界，dom/dow AND 语义保持，DST 守卫）、`cronexpr_feb29_test.go`（红证新文件三断言）。
+- **验证数字**：prove 3/3 绿（红证 PASS / scheduler 整包 ok / vet 0）。
+- **commit**：见下。
+- **下轮线索**：F1（设置读改写丢更新 85%，跨 wconfig 大面——评估中）/ F5/F6（调度语义变化，重量级）。
