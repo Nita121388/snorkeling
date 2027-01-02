@@ -177,8 +177,17 @@ func (m *Manager) Get(source, sessionID string) *Session {
 // Close shuts down the session for a key.
 func (m *Manager) Close(source, sessionID string) {
 	m.mu.Lock()
-	s := m.sessions[sessionKey(source, sessionID)]
-	delete(m.sessions, sessionKey(source, sessionID))
+	key := sessionKey(source, sessionID)
+	s := m.sessions[key]
+	delete(m.sessions, key)
+	// Clean aliases held by or pointing at the closed key (sweepOnce already
+	// does this for idle reaps): a stale alias would redirect the next "new
+	// chat" reusing the same transient client key to the dead real key.
+	for alias, target := range m.aliases {
+		if alias == key || target == key {
+			delete(m.aliases, alias)
+		}
+	}
 	m.mu.Unlock()
 	if s != nil {
 		_ = s.Close()
