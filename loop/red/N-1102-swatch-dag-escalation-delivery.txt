@@ -1,0 +1,8 @@
+N-1102-swatch-dag-escalation-delivery 红证（改前，2027-01-02 第 120 轮，HEAD d59f316e9）
+缺口实证（scout sessionwatch 深读候选 B1，把握 85%，主链路红证 2 子用例实测）：
+1. 红证测试（新增 `pkg/sessionwatch/dag_escalation_delivery_test.go`，TestSessionDAGEscalationDeliveryErrorStaysArmed）改前实测双红：
+   - enqueue error 子用例：`a rule whose escalation delivery failed must not be reported as touched/terminal, got [... Status:failed_escalated FiredAt:...]` —— 升级投递失败仍把 rule 标成终止态 failed_escalated 并持久化；
+   - no enqueue seam 子用例：`escalation with no enqueue seam must surface an error, got <nil>` —— enqueueFn 为 nil 时升级分支静默成功（firstErr 恒 nil），rule 仍被标终止态。
+2. 违反自身契约：OnSessionTerminal 函数头注释（dag.go:358-361）「a rule whose delivery errored stays armed so a retry is possible」；fireLocked 路径（:419-425）正确留 armed，升级分支相反。
+3. 用户可见后果：上游失败 → 高风险人审升级记录（hub-enqueue，RiskHigh）静默丢失且不可恢复——重放同一 terminal outcome 会跳过终止态 rule（dag_test.go:134-138 确认），只能人工重建 rule。
+修法：升级分支投递失败（err 非 nil）或无 seam（enqueueFn == nil 视为 error）时不改 Status/不入 touched/不落盘，firstErr 记录错误 → 留 armed 供重试（与 fireLocked 同型）。红证双绿 + sessionwatch 整包回归。

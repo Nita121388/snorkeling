@@ -1321,3 +1321,13 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **验证数字**：prove 4/4 绿（-race 定向 ok 1.3s / 功能 ok / 整包 -count=1 ok 2.7s / vet 0）+ 主链路复跑整包 -race ok 4.1s 干净。
 - **commit**：见下。
 - **下轮线索**：scout sessionwatch 剩 B1（DAG 升级投递丢失 85%，最高把握）/ B5（seenSession 泄漏 70%）；term-init-start.ts 3 串；wstore scout 重派。
+
+## 第 120 轮 · 2027-01-02（sessionwatch 深读 B1：DAG 升级投递丢失）
+
+- **选中项**：scout sessionwatch 深读候选 B1（bug 包 `N-1102-swatch-dag-escalation-delivery`，P2，把握 85% 全渠道最高）——OnSessionTerminal 升级分支 enqueue 投递失败（或 enqueueFn == nil）仍把 rule 标终止态 failed_escalated 并落盘：高风险人审升级记录（hub-enqueue RiskHigh）从未创建却永久终态，重放同一 terminal outcome 跳过终止态 rule → 升级不可恢复丢失，只能人工重建。违反函数头自身契约「a rule whose delivery errored stays armed so a retry is possible」（fireLocked 路径正确，升级分支相反）。
+- **类型**：后端 bug 真修。**编排**：主链路红证 2 子用例双红（touched 带终止态 + nil seam 静默无错）→ worker 修复 → 主链路 prove。
+- **改动文件**：`pkg/sessionwatch/dag.go`（+22/-12：投递成功才标 FailedEscalated 入 touched；nil seam 记 firstErr；留 armed 供重试）、`dag_escalation_delivery_test.go`（红证测试新文件 3 PASS）。
+- **验证数字**：prove 4/4 绿（红证 3 PASS / 整包 ok 2.7s / -count=3 TestSessionDAG ok / vet 0）+ 消费面 wshserver 19.1s ok。
+- **里程碑**：scout sessionwatch 渠道 B1/B2/B3/B4 四个高把握候选全部修复。
+- **commit**：见下。
+- **下轮线索**：B5（seenSession 泄漏 70%）；term-init-start.ts 3 串；晚间性能守卫复测（三日计划 R92）；wstore scout 在飞（禁 bash 重派）。
