@@ -1,0 +1,7 @@
+N-1102d-closewindow-broadcast 红证（改前，2027-01-02 第 137 轮，HEAD 296ff8c38）
+缺口实证（scout wcore/blockservice 深读候选 5，把握 70%，主链路红证实测）：
+1. 红证测试（新增 `pkg/service/windowservice/windowservice_close_broadcast_test.go`，TestCloseWindowBroadcastsUpdateEvents，wps.Broker.SetClient 录制 + AllScopes 订阅，真库 fixture client+window+workspace+tab+block+layoutstate）改前实测 FAIL：
+   `CloseWindow deleted workspace/tab/block/window but broadcast no waveobj:update events (other windows keep stale WOS cache rows)`（2s 等待零事件，日志确认删除全部发生）
+2. 根因锚点：`pkg/service/windowservice/windowservice.go` CloseWindow（:109-112）`ctx = ContextWithUpdates(ctx); return wcore.CloseWindow(...)`——级联删除（workspace/tabs/blocks/layoutstate + window 行 + client.WindowIds）全部进 ctx updates frame，但从不 SendUpdateEvents；函数返回 updates 丢弃。对照同服务 SwitchWorkspace（:93-100）有广播，仅 CloseWindow 漏。
+3. 用户可见面：关窗后其它窗口/renderer 的 WOS 缓存仍保留已删 workspace/tab/block 行（Overview 幽灵卡、workspace 计数偏高），直到下一个碰巧广播的写操作。
+修法：CloseWindow 在 wcore.CloseWindow 返回后（无论 err）取 ContextGetUpdatesRtn 并异步 SendUpdateEvents（照 SwitchWorkspace 的 goroutine+panichandler 模式）。红证转绿 + windowservice 回归。

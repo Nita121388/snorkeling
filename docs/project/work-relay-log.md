@@ -1491,3 +1491,12 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **验证数字**：prove 3/3 绿（红证 -count=3 ok 32/32 / wcore 整包 ok / vet 0）+ wshserver CreateBlock 族回归 ok。
 - **commit**：见下。
 - **下轮线索**：scout wcore 候选 4/5（DeleteWorkspace claimable 早退丢 updates 广播 / CloseWindow 不广播——70%）/ 3（DeleteTab 非事务 70%）/ 6（68%）。
+
+## 第 137 轮 · 2027-01-02（wcore 深读候选5：CloseWindow 不广播 updates）
+
+- **选中项**：scout wcore/blockservice 深读候选 5（bug 包 `N-1102d-closewindow-broadcast`，P2，70%）——WindowService.CloseWindow 捕获 ctx updates 但从不 SendUpdateEvents：级联删除（workspace/tabs/blocks/layoutstate/window 行/client.WindowIds）的更新帧全丢——其它窗口 WOS 缓存留幽灵行（Overview 幽灵卡、workspace 计数偏高）。对照同服务 SwitchWorkspace 有广播，仅此漏。
+- **类型**：后端 bug 真修。**编排**：主链路 wps.Broker.SetClient 录制型红证（真库 fixture，2s 零事件）→ worker 修复 → 主链路 prove。
+- **改动文件**：`pkg/service/windowservice/windowservice.go`（+13/-1）、`windowservice_close_broadcast_test.go`（红证新文件，全 fixture + 录制断言）。
+- **验证数字**：prove 3/3 绿（红证 PASS / windowservice 整包 ok / vet 0）。
+- **commit**：见下。
+- **下轮线索**：scout wcore 候选 4（DeleteWorkspace claimable 早退丢广播，同型 70%）/ 3（DeleteTab 非事务 70%）/ 6（68%）。
