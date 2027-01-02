@@ -1,0 +1,10 @@
+N-1102-swatch-seensession-cleanup 红证（改前，2027-01-02 第 121 轮，HEAD 7ba898efa）
+缺口实证（scout sessionwatch 深读候选 B5，主链路红证实测）：
+1. 红证测试（新增 `pkg/sessionwatch/source_seen_session_test.go`，TestBlockCloseCleansSeenSession）改前实测 FAIL：
+   `block close must clean that block's seenSession markers, 1 of 1 remain`
+2. 根因锚点：`pkg/sessionwatch/source.go` handleBlockCloseEvent（约 :204）只 `delete(r.lastState, blockId)`，不清理 `seenSession` 中以 `blockId+"\x00"` 为前缀的键（maybeFirstReport :158-171 写入）。
+3. 双重后果：
+   (a) `seenSession` map 进程生命周期无界增长（每个 block/session pair 一个键，close 不回收）；
+   (b) block 关闭后重建同 blockId+sessionId → `maybeFirstReport` 被 stale 键抑制 → **`session-created` 事件对重建会话永不发出**（`wsh session watch --events session-created` 漏报，控制 agent 决策漏看）。
+4. 排除对照：lastState 清理路径本身正确；同族 `handleAgentRunEvent` 只删 `lastState["run:"+id]`（closed 事件丢失时残留，次要，不在本包范围）。
+修法：handleBlockCloseEvent 在 delete(lastState) 同时清理 seenSession 中 `blockId` 裸键与 `blockId+"\x00"` 前缀键（map 迭代中 delete 安全）。红证转绿 + sessionwatch 整包回归。

@@ -1331,3 +1331,13 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **里程碑**：scout sessionwatch 渠道 B1/B2/B3/B4 四个高把握候选全部修复。
 - **commit**：见下。
 - **下轮线索**：B5（seenSession 泄漏 70%）；term-init-start.ts 3 串；晚间性能守卫复测（三日计划 R92）；wstore scout 在飞（禁 bash 重派）。
+
+## 第 121 轮 · 2027-01-02（sessionwatch 深读 B5：seenSession 清理）
+
+- **选中项**：scout sessionwatch 深读候选 B5（bug 包 `N-1102-swatch-seensession-cleanup`，P3）——handleBlockCloseEvent 只清 lastState 不清 seenSession 的 `blockId+"\x00"` 前缀键：map 进程生命周期无界增长；block 关闭后重建同 blockId+sessionId，session-created 被 stale 键抑制永不发出（`wsh session watch --events session-created` 漏报）。
+- **类型**：后端 bug 真修。**编排**：主链路红证（close 后 1/1 残留 + 重建不报）→ worker 修复 → 主链路 prove。
+- **改动文件**：`pkg/sessionwatch/source.go`（+10：锁内清裸键+前缀键）、`source_seen_session_test.go`（红证测试新文件）。
+- **验证数字**：prove 4/4 绿（红证 PASS / 整包 -count=1 ok 2.7s / 整包 -race ok 3.8s / vet 0）。
+- **里程碑**：scout sessionwatch 渠道 B1-B5 五候选全部修复（4 P2 + 1 P3）。
+- **commit**：见下。
+- **下轮线索**：wstore scout 产出已归档（候选 1 tableNameFromOType 无白名单 + objectservice.parseORef 不校验 OType——疑似 SQL 拼接注入面 85%，待主链路核证；候选 2 DBUpdate 命中 0 行静默成功 80%；候选 3 WithTx panic 误 Commit 70%）；term-init-start 3 串；性能守卫复测。
