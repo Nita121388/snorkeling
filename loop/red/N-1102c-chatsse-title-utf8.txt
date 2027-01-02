@@ -1,0 +1,8 @@
+N-1102c-chatsse-title-utf8 红证（改前，2027-01-02 第 126 轮，HEAD d720603d8）
+缺口实证（scout aisessions chat 深读候选 B7，把握 90%，主链路红证实测）：
+1. 红证测试（新增 `pkg/service/aisessionsservice/chatsse_title_test.go`，TestProvisionalChatTitleUTF8Safe）改前实测 FAIL：
+   `title must stay valid UTF-8 without U+FFFD, got "x中中中中中中中中中中中中中中中中中中中\xe4\xb8"`
+2. 根因锚点：`pkg/service/aisessionsservice/chatsse.go` provisionalChatTitle（:512-528）`if len(normalized) > 60 { normalized = normalized[:60] }` 按字节截断——多字节 rune 被切半，U+FFFD 进会话列表标题。
+3. 同型已修先例：agentrun runTitle（pkg/agentrun/manager.go:216-230，N71 轮）`runes := []rune(normalized); if len(runes) > 48 { normalized = string(runes[:48]) + "…" }`——本面漏修。
+4. 用户可见面：中文/日文/emoji 提问超过 ~20 个字符时（60 字节），会话列表标题显示 �。
+修法：改 rune 截断（`runes := []rune(normalized); if len(runes) > 60 { normalized = string(runes[:60]) }`，与注释「bounded to 60 chars」语义一致；是否加省略号由 worker 判断与 scan-based title 的一致性——红证断言容忍 ≤61 runes 含省略号）。红证转绿 + aisessionsservice 整包回归。

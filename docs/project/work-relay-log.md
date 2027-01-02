@@ -1381,3 +1381,12 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **里程碑**：**term 族 i18n 盲区全部收口**（109/114/115/116/125 五片共 83 串，i18n.t 4→87 处）。
 - **commit**：见下。
 - **下轮线索**：aisessions chat 深读 scout 已归档（9 候选：B7 provisionalChatTitle 字节截断 90% / B1 steer 失败误清 active 85% / B5 Hub 批板回答 select/input wire shape 80% / B6 mirror seq 重置 80% / B4 JSONL 写锁 75% / B2 B3 别名泄漏 75% / B8 Close 无终态事件 70% / B9 stderr tail race 70%）。
+
+## 第 126 轮 · 2027-01-02（aisessions chat 深读 B7：provisionalChatTitle 字节截断）
+
+- **选中项**：scout aisessions chat 深读候选 B7（bug 包 `N-1102c-chatsse-title-utf8`，P3，把握 90% 全渠道最高）——provisionalChatTitle 按字节 `[:60]` 截断，CJK/emoji 提问（>~20 汉字）切半 rune → 会话列表标题出 U+FFFD；同仓 agentrun runTitle N71 已修同型，此面漏修。
+- **类型**：后端 bug 真修。**编排**：主链路红证（`x中…中\xe4\xb8` 复现）→ worker 修复 → 主链路 prove（并核出 worker 转述笔误 normalizedized，实际 diff 正确）。
+- **改动文件**：`pkg/service/aisessionsservice/chatsse.go`（+5/-2：rune 截断 60）、`chatsse_title_test.go`（红证新文件：CJK 切半 + emoji + 短标题三断言）。
+- **验证数字**：prove 3/3 绿（红证 PASS / aisessionsservice 整包 ok 16.7s / vet 0）。
+- **commit**：见下。
+- **下轮线索**：aisessions chat 剩 B1（steer/followUp 失败误清 active 翻 Idle 85%）/ B5（Hub 批板回答 select/input 错 wire shape 80%）/ B6（mirror seq 每请求重置 80%）/ B4（JSONL 写锁 75%）/ B2 B3 B8 B9（70-75%）。
