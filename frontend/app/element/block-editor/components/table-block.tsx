@@ -28,6 +28,7 @@ import {
     type TableAlign,
 } from "../../markdown-transform/table";
 import { tableCellDomToMarkdown } from "../../markdown-transform/table-cell";
+import { isImeComposingKeyEvent } from "../../markdown-inline-edit";
 import { isBlockEditorFeatureEnabled } from "../flags";
 
 // ---------------------------------------------------------------------------
@@ -325,6 +326,7 @@ export function TableBlock({ props, collapsed, onToggle }: TableBlockProps) {
     const handleKeyDown = useCallback(
         (e: React.KeyboardEvent) => {
             if (!editable || activeCellRef.current == null || tableLine <= 0 || ctx == null) return;
+            if (isImeComposingKeyEvent(e)) return;
             const ac = activeCellRef.current;
             const ft = getFullText();
             const rowCount = tableRenderedRowCount(ft, tableLine);

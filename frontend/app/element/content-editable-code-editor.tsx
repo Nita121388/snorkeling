@@ -4,6 +4,11 @@
 import React, { forwardRef, useCallback, useImperativeHandle, useLayoutEffect, useRef } from "react";
 import hljs from "highlight.js/lib/common";
 
+function isImeComposingKeyEvent(e: React.KeyboardEvent<HTMLElement>): boolean {
+    const native = e.nativeEvent as KeyboardEvent & { isComposing?: boolean };
+    return Boolean(native?.isComposing || e.keyCode === 229 || (e.key as string) === "Process");
+}
+
 export type CodeEditorHandle = {
     focus: (opts?: { start?: number; end?: number }) => void;
     getCaret: () => number;
@@ -134,6 +139,9 @@ const ContentEditableCodeEditor = forwardRef<CodeEditorHandle, Props>(function C
     );
 
     const handleKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
+        if (isImeComposingKeyEvent(e)) {
+            return;
+        }
         // Any bare Enter (incl. Shift+Enter — a soft break is the same newline inside code)
         // inserts a real newline. execCommand("insertText") keeps the native undo stack intact
         // and, with white-space:pre-wrap, lands as a "\n" text node (unlike the browser's
@@ -141,12 +149,9 @@ const ContentEditableCodeEditor = forwardRef<CodeEditorHandle, Props>(function C
         // delegating: makeInlineEditKeydown preventDefaults Enter for its split flow, whose
         // textarea branch early-returns for code (textarea isn't mounted) → silent no-op.
         if (e.key === "Enter" && !e.metaKey && !e.ctrlKey) {
-            const native = e.nativeEvent as KeyboardEvent & { isComposing?: boolean };
-            if (!native.isComposing) {
-                e.preventDefault();
-                document.execCommand("insertText", false, "\n");
-                return;
-            }
+            e.preventDefault();
+            document.execCommand("insertText", false, "\n");
+            return;
         }
         if (e.key === "Tab") {
             e.preventDefault();

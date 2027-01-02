@@ -1718,6 +1718,18 @@ export function InlineEditOverlay({
  * - Cmd/Ctrl+Enter → commit
  * - plain blur (handled in onBlur, not here)
  */
+/**
+ * Three-way IME composition guard (`isComposing || keyCode === 229 || key === "Process"`).
+ * Matches the project-wide convention (tag-editor / search / markdown-link-editor) so
+ * confirming/canceling CJK candidates on macOS/Windows/Electron never commits or discards edits.
+ */
+export function isImeComposingKeyEvent(
+    e: Pick<React.KeyboardEvent, "key" | "keyCode"> & { nativeEvent?: KeyboardEvent & { isComposing?: boolean } }
+): boolean {
+    const native = e.nativeEvent;
+    return Boolean(native?.isComposing || e.keyCode === 229 || (e.key as string) === "Process");
+}
+
 export function makeInlineEditKeydown(opts: {
     commit: () => void;
     cancel: () => void;
@@ -1729,6 +1741,9 @@ export function makeInlineEditKeydown(opts: {
     onNavigateUp?: () => void;
 }) {
     return (e: React.KeyboardEvent<HTMLElement>) => {
+        if (isImeComposingKeyEvent(e)) {
+            return;
+        }
         if (e.key === "Escape") {
             e.preventDefault();
             opts.cancel();
@@ -1742,11 +1757,7 @@ export function makeInlineEditKeydown(opts: {
         // keep the textarea's native Backspace/Delete so deleting characters is unaffected.
         if ((e.key === "Backspace" || e.key === "Delete") && !isCmd && !e.shiftKey && opts.onNavigateUp != null) {
             const ta = e.currentTarget;
-            const native = e.nativeEvent as KeyboardEvent & { isComposing?: boolean };
-            if (
-                !native.isComposing &&
-                ((ta as HTMLTextAreaElement).value ?? (ta as HTMLElement).textContent ?? "").length === 0
-            ) {
+            if (((ta as HTMLTextAreaElement).value ?? (ta as HTMLElement).textContent ?? "").length === 0) {
                 e.preventDefault();
                 opts.onNavigateUp();
                 return;
@@ -1756,12 +1767,9 @@ export function makeInlineEditKeydown(opts: {
         // soft line break. Skip while IME is composing (Chinese/Japanese candidates send
         // Enter to pick a word) and when the caller didn't wire a split handler.
         if (e.key === "Enter" && !isCmd && !e.shiftKey && opts.onSplitCaret != null) {
-            const native = e.nativeEvent as KeyboardEvent & { isComposing?: boolean };
-            if (!native.isComposing) {
-                e.preventDefault();
-                opts.onSplitCaret();
-                return;
-            }
+            e.preventDefault();
+            opts.onSplitCaret();
+            return;
         }
         if (isCmd && (e.key === "s" || e.key === "S")) {
             // Commit synchronously so the draft atom carries the just-typed text before save runs.

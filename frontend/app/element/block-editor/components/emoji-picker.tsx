@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { useTranslation } from "react-i18next";
 import { createPortal } from "react-dom";
 import { i18n } from "@/i18n/config";
+import { isImeComposingKeyEvent } from "../../markdown-inline-edit";
 import {
     getEmojiAlias,
     getEmojiAliasMap,
@@ -340,6 +341,9 @@ export function EmojiPicker({
                 <div
                     className="markdown-emoji-alias-editor"
                     onKeyDown={(e) => {
+                        if (isImeComposingKeyEvent(e)) {
+                            return;
+                        }
                         // Esc closes ONLY the editor. Hosts install a window-level
                         // Escape → onClose listener, so stop the native bubbling here.
                         if (e.key === "Escape") {
@@ -387,6 +391,9 @@ export function EmojiPicker({
                         value={aliasInput}
                         onChange={(e) => setAliasInput(e.target.value)}
                         onKeyDown={(e) => {
+                            if (isImeComposingKeyEvent(e)) {
+                                return;
+                            }
                             if (e.key === "Enter") {
                                 e.preventDefault();
                                 addAliasChip();
@@ -440,6 +447,9 @@ export function EmojiPicker({
                                 value={query}
                                 onChange={(e) => onQueryChange?.(e.target.value)}
                                 onKeyDown={(e) => {
+                                    if (isImeComposingKeyEvent(e)) {
+                                        return;
+                                    }
                                     // Document mode owns its own nav keys (inline mode's owner is the textarea).
                                     if (e.key === "Escape") {
                                         e.preventDefault();

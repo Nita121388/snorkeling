@@ -67,6 +67,7 @@ import {
     expandBlockSelection,
     inlineEditDebug,
     InlineEditOverlay,
+    isImeComposingKeyEvent,
     isSelectingRange,
     makeInlineEditKeydown,
     makeListItemInsertMarker,
@@ -1154,6 +1155,9 @@ const CodeBlock = ({
                         placeholder={t("element:markdown.languagePlaceholder")}
                         onChange={(e) => setLangDraft(e.target.value)}
                         onKeyDown={(e) => {
+                            if (isImeComposingKeyEvent(e)) {
+                                return;
+                            }
                             if (e.key === "Enter") {
                                 e.preventDefault();
                                 onApplyLanguage?.(langDraft.trim() || null);
@@ -1686,6 +1690,9 @@ const MarkdownImg = ({
                             placeholder={t("element:markdown.imageDescription")}
                             onChange={(e) => setAltDraft(e.target.value)}
                             onKeyDown={(e) => {
+                                if (isImeComposingKeyEvent(e)) {
+                                    return;
+                                }
                                 if (e.key === "Enter") {
                                     e.preventDefault();
                                     commitAltEdit();
@@ -1715,6 +1722,9 @@ const MarkdownImg = ({
                                 placeholder={t("element:markdown.imagePath")}
                                 onChange={(e) => setNewPath(e.target.value)}
                                 onKeyDown={(e) => {
+                                    if (isImeComposingKeyEvent(e)) {
+                                        return;
+                                    }
                                     if (e.key === "Enter") {
                                         commitPathEdit();
                                     } else if (e.key === "Escape") {
@@ -4719,6 +4729,9 @@ const Markdown = ({
 
     const handleEditorKeyDown = useCallback(
         (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+            if (isImeComposingKeyEvent(e)) {
+                return;
+            }
             // Palette navigation swallows the keys before the edit keymap sees them.
             if (slashState != null && slashItems.length > 0) {
                 if (e.key === "ArrowDown" || e.key === "ArrowUp") {

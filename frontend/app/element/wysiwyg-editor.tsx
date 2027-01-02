@@ -177,6 +177,7 @@ export const WysiwygEditor = forwardRef<WysiwygEditorHandle, WysiwygEditorProps>
     headingLevelRef.current = headingLevel;
     const listMarkerRef = useRef(initialListMarker);
     const initializedRef = useRef(false);
+    const isComposingRef = useRef(false);
 
     // --- Commit context (used by serialize) ---
     const commitCtx = useCallback(
@@ -321,7 +322,23 @@ export const WysiwygEditor = forwardRef<WysiwygEditorHandle, WysiwygEditorProps>
     }, [initialHtml, blockKind, initialHeadingLevel, initialListMarker]);
 
     // --- Input handler ---
+    // Skip DOM-mutating sentinel/trigger work while an IME composition is active:
+    // inserting a sentinel text node + root.normalize() inside compositionupdate
+    // corrupts or prematurely commits CJK input in Chromium/Electron.
     const handleInput = useCallback(() => {
+        if (isComposingRef.current) {
+            return;
+        }
+        detectTypingTrigger();
+        syncMirror();
+    }, [detectTypingTrigger, syncMirror]);
+
+    const handleCompositionStart = useCallback(() => {
+        isComposingRef.current = true;
+    }, []);
+
+    const handleCompositionEnd = useCallback(() => {
+        isComposingRef.current = false;
         detectTypingTrigger();
         syncMirror();
     }, [detectTypingTrigger, syncMirror]);
@@ -629,6 +646,8 @@ export const WysiwygEditor = forwardRef<WysiwygEditorHandle, WysiwygEditorProps>
             style={{ ...typography, whiteSpace: "normal" }}
             data-placeholder={placeholder}
             onInput={handleInput}
+            onCompositionStart={handleCompositionStart}
+            onCompositionEnd={handleCompositionEnd}
             onBlur={handleBlur}
             onKeyDown={onKeyDown}
             spellCheck={false}
