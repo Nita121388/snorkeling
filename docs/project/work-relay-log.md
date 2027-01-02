@@ -1445,3 +1445,12 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **验证数字**：prove 3/3 绿（红证 -count=3 ok 重叠 0 / chat 整包 ok 21.4s / vet 0）。
 - **commit**：见下。
 - **下轮线索**：B6（mirror seq 每请求重置 80%）/ B9（stderr tail race 70%）。
+
+## 第 132b 轮 · 2027-01-02（回归 revert：第 129 轮 PromoteSession Close loser 过激）
+
+- **事故**：主链路性能守卫全量采数抓到 agentrun 两测试确定性双红（TestChainBudgetStartRejectsDepth16 / TestAgentRunEvictsDeadStatesAtResidentCap，`prompt rejected: session closed`）——第 129 轮（scout B3）给 PromoteSession 加的「realKey 被占用时 Close loser」过激：agentrun Start 也调 PromoteSession（manager.go:359），newTestEnv 预注册 real key 会话后，run 自建的 transient 会话被判 loser 误关。
+- **根因与重判**：PromoteSession 的调用方（agentrun run / chatsse 流）都是 loser 会话的 owner——agentrun run.Close 经 `sess.Close()`（manager.go:995）直关自持会话指针，chatsse 视图断开时自管。**loser 非泄漏，B3 重判 by-design**；chat.Manager 不该 Close 自己不拥有的会话。
+- **修法**：revert 第 129 轮 hunk（保留第 130 轮 Close 清别名，用 5b47a1d0a 基线 + 手动恢复 130 改动精确构造）+ 删契约错误的 manager_promote_loser_test.go；`queue resolve N-1102c-chat-promote-loser --solution by-design`。
+- **验证数字**：prove 4/4 绿（agentrun 两测试 -count=3 ok / chat ok / agentrun ok / vet 0）；**全仓 85 包 0 FAIL 恢复**。
+- **教训（两拳）**：① 跨包交互改动（chat manager 被 agentrun 消费）必须跑全量而不只本包+消费面定向；② 「修调用方语义的 bug」前先穷举全部调用方——129 轮任务书只看了 chatsse 消费面没看 agentrun 的 PromoteSession 调用（manager.go:359/:654）。
+- **commit**：见下。

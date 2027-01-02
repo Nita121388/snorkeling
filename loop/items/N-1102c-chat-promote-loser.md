@@ -4,6 +4,7 @@ title: "chat Manager.PromoteSession realKey 已占用时泄漏 loser 会话—�
 type: bug
 priority: P2
 severity: S2
+solution: by-design
 status: open
 origin: self
 source: "2027-01-02 第 129 轮 relay：scout aisessions chat 深读候选 B3（75%），主链路双管道红证实测（loser state idle 泄漏）"

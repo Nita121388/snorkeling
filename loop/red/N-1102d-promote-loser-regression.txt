@@ -1,0 +1,8 @@
+N-1102d-promote-loser-regression 红证（改前，2027-01-01 02 第 132b 轮，HEAD 93d6cbfae）
+回归实证（第 129 轮 N-1102c-chat-promote-loser 引入，主链路全量采数抓到，确定性 -count=3 复现）：
+1. 改前（HEAD）实测 FAIL ×2（agentrun 包）：
+   - `TestChainBudgetStartRejectsDepth16`：`Start depth=2: prompt rejected: session closed`
+   - `TestAgentRunEvictsDeadStatesAtResidentCap`：`Start 0: prompt rejected: session closed`
+2. 根因：第 129 轮给 PromoteSession 加的「realKey 被占用时 Close loser」过激——agentrun Start 也调 PromoteSession（manager.go:359）：newTestEnv 预注册 pi/<sid> 会话（real key 占用者 A），agentrun 新建 transient 会话 B 后 get_state 解析出同 sid → PromoteSession 判 B 为 loser → Close(B)——而 B 正是 run 自己要 prompt 的会话 → `prompt rejected: session closed`。
+3. 契约澄清（scout B3 重判）：PromoteSession 的调用方（agentrun run / chatsse 流）都是 loser 会话的 owner——agentrun run.Close 经 `sess.Close()`（manager.go:995）直接关闭自己持有的会话指针；chatsse 视图断开时关自己的流会话。**loser 不是泄漏**：caller 持有并负责关闭。chat.Manager 不该 Close 自己不拥有的会话。
+修法：revert 第 129 轮的 loser Close（恢复原「不覆盖已占用 realKey」行为）+ 删除契约错误的 manager_promote_loser_test.go。红证转绿 = agentrun 两测试恢复 + chat 整包绿。
