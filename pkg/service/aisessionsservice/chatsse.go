@@ -578,7 +578,10 @@ func syncAskUserToHub(source string, session *chat.Session, sessionID string, ev
 		Body:      formatAskUserBody(source, sessionID, kind, options),
 		CreatedAt: time.Now(),
 		Resolve: func(allow bool) error {
-			return respondChatPermission(source, session, evt.AskUserID, allow)
+			// Pass the AskUser body through: the adapter needs kind/options/value
+			// to answer select/input dialogs with {value}/{cancelled:true} shapes
+			// instead of the confirm-dialog {confirmed:bool} shape.
+			return respondChatPermission(source, session, evt.AskUserID, allow, body)
 		},
 		Liveness: func() bool { return session.State() != chat.StateClosed },
 	}
@@ -588,8 +591,10 @@ func syncAskUserToHub(source string, session *chat.Session, sessionID string, ev
 }
 
 // respondChatPermission writes a board decision back into the live chat
-// session through the adapter's permission/respond round-trip.
-func respondChatPermission(source string, session *chat.Session, requestID string, allow bool) error {
+// session through the adapter's permission/respond round-trip. args carries
+// the original AskUser body (kind/options/value) so adapters can pick the
+// correct wire shape per dialog type.
+func respondChatPermission(source string, session *chat.Session, requestID string, allow bool, args map[string]any) error {
 	provider, err := chat.ProviderForSource(source)
 	if err != nil {
 		return fmt.Errorf("chat source %q unavailable: %w", source, err)
@@ -604,7 +609,7 @@ func respondChatPermission(source string, session *chat.Session, requestID strin
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), askUserRespondTimeout)
 	defer cancel()
-	return responder.RespondPermission(ctx, session, requestID, outcome, nil)
+	return responder.RespondPermission(ctx, session, requestID, outcome, args)
 }
 
 func askUserString(v any) string {
