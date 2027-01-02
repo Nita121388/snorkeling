@@ -1,0 +1,7 @@
+N-1102e-runlog-collision 红证（改前，2027-01-02 第 141 轮，HEAD 3a191a9a0）
+缺口实证（scout scheduledtask/hero 深读候选 F8，把握 72%，主链路红证实测）：
+1. 红证测试（新增 `pkg/scheduler/runner_log_collision_test.go`，TestWriteRunLogSameSecondNoCollision，WaveSnorkelingHomeEnvVar 隔离）改前实测 FAIL：
+   `two same-second runs wrote to the same path ".../scheduledtask-runs/task-x-20270102-161102.log" — the second run overwrote the first's log`
+2. 根因锚点：`pkg/scheduler/runner.go` writeRunLog（:552-565）——文件名 `<label>-<YYYYMMDD-HHMMSS>.log` 秒级精度 + `os.WriteFile` 截断存在文件：同秒两次 run（run-now + 定时触发 / 双击 / catch-up 撞 interval 起点）第二份静默覆盖第一份输出。
+3. 用户可见面：`scheduledtask log <path>` 看到被覆盖的错误输出；运行历史 JSONL 引用的日志文件内容被换。
+修法：文件名加毫秒 + O_EXCL 创建（存在则递增 -2/-3 后缀，循环重试）保证永不覆盖。红证转绿 + scheduler 整包回归（含 datadir_test 的 writeRunLog 用例）。

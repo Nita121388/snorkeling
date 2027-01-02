@@ -1528,3 +1528,12 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **过程备注**：主链道红证数据笔误 1 处（`"cron:25 9 * * *"` 的 25 在分钟位是合法表达式）——worker 如实纠正为 `"cron:0 25 * * *"`（真越界），断言语义未动。
 - **commit**：见下。
 - **下轮线索**：F4（RunNow 静默成功 78%）/ F8（log 同秒碰撞 72%）/ F3（Feb-29 窗口 80%）/ F1（85% 但跨 wconfig 大面）/ F5/F6。
+
+## 第 141 轮 · 2027-01-02（scheduledtask/hero 深读 F8：run log 同秒碰撞）
+
+- **选中项**：scout scheduledtask/hero 深读候选 F8（bug 包 `N-1102e-runlog-collision`，P3，72%）——writeRunLog 文件名秒级时间戳 + os.WriteFile 截断：同秒两次 run（run-now + 定时触发/双击/catch-up 撞 interval 起点）第二份静默覆盖第一份输出；`scheduledtask log` 看到被覆盖的错误输出。
+- **类型**：后端 bug 真修。**编排**：主链路红证（同秒同路径 + 首份内容被覆盖）→ worker 修复 → 主链路 prove。
+- **改动文件**：`pkg/scheduler/runner.go`（+28/-6：毫秒时间戳 + O_EXCL 创建 + 递增后缀永不覆盖）、`runner_log_collision_test.go`（红证新文件）。
+- **验证数字**：prove 3/3 绿（红证 PASS / scheduler 整包 ok 含 datadir_test / vet 0）。
+- **commit**：见下。
+- **下轮线索**：F4（RunNow 静默成功 78%）/ F3（Feb-29 窗口 80%）/ F1/F5/F6（重量级）。
