@@ -389,22 +389,32 @@ func (m *SessionDAGManager) OnSessionTerminal(ctx context.Context, sessionID, ou
 		}
 		failure := dagFailureOutcomes[outcome]
 		// The failure guard: a rule waiting for "done" whose upstream failed
-		// must NEVER wake the Hero. Escalate instead.
+		// must NEVER wake the Hero. Escalate instead — and a rule whose
+		// escalation delivery errored stays armed so a retry is possible
+		// (same contract as the fire path below).
 		if failure && rule.WaitOutcome == DAGWaitOutcomeDone {
+			if m.enqueueFn == nil {
+				if firstErr == nil {
+					firstErr = fmt.Errorf("session dag: escalation for rule %s dropped: no enqueue function installed", rule.ID)
+				}
+				continue
+			}
+			err := m.enqueueFn(ctx, rules[i], SessionDAGTerminalEvent{
+				SessionID: sessionID,
+				Outcome:   outcome,
+				Summary:   summary,
+				Escalated: true,
+				Risk:      hub.RiskHigh,
+			})
+			if err != nil {
+				if firstErr == nil {
+					firstErr = err
+				}
+				continue
+			}
 			rules[i].Status = DAGStatusFailedEscalated
 			rules[i].FiredAt = now
 			touched = append(touched, rules[i])
-			if m.enqueueFn != nil {
-				if err := m.enqueueFn(ctx, rules[i], SessionDAGTerminalEvent{
-					SessionID: sessionID,
-					Outcome:   outcome,
-					Summary:   summary,
-					Escalated: true,
-					Risk:      hub.RiskHigh,
-				}); err != nil && firstErr == nil {
-					firstErr = err
-				}
-			}
 			continue
 		}
 		if !dagOutcomeMatches(rule.WaitOutcome, outcome) {
