@@ -1,0 +1,7 @@
+N-1102c-chat-steer-failure 红证（改前，2027-01-02 第 127 轮，HEAD 712aad23d）
+缺口实证（scout aisessions chat 深读候选 B1，把握 85%，主链路红证实测）：
+1. 红证测试（新增 `pkg/aisessions/chat/session_steer_failure_test.go`，TestPromptSteerFailureKeepsActiveTurn，NewSessionWithIO 纯管道假 agent：prompt 成功 / steer 拒绝）改前实测 FAIL：
+   `a rejected steer must not flip the running turn to idle (the agent never stopped)`
+2. 根因锚点：`pkg/aisessions/chat/session.go` PromptWithOptions（:420-456）错误路径无条件 `s.active = false; s.setState(StateIdle)`——steer/followUp 在 turn 已运行（s.active 已 true）时被拒绝/超时，原 turn 仍在 agent 上跑，session 却忘记了：active 被清 + 翻 Idle。
+3. 双重后果：(a) Manager.sweepOnce 只跳过 StateRunning/StateStarting（manager.go:265-275）——被误标 Idle 的会话 10m 后被回收（agent 子进程仍在跑）；(b) 下一条 prompt 以 method "prompt" 发送而非 steer/followUp（撞 busy 或双开 turn）。
+修法：分支前记 `wasActive := s.active`；两个错误路径只在 `!wasActive` 时清 active/翻 Idle（本次调用真正开启过 turn 才回退）。红证转绿 + chat 整包回归。

@@ -1390,3 +1390,12 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **验证数字**：prove 3/3 绿（红证 PASS / aisessionsservice 整包 ok 16.7s / vet 0）。
 - **commit**：见下。
 - **下轮线索**：aisessions chat 剩 B1（steer/followUp 失败误清 active 翻 Idle 85%）/ B5（Hub 批板回答 select/input 错 wire shape 80%）/ B6（mirror seq 每请求重置 80%）/ B4（JSONL 写锁 75%）/ B2 B3 B8 B9（70-75%）。
+
+## 第 127 轮 · 2027-01-02（aisessions chat 深读 B1：steer 失败误清 active）
+
+- **选中项**：scout aisessions chat 深读候选 B1（bug 包 `N-1102c-chat-steer-failure`，P2，85%）——PromptWithOptions 两个错误路径无条件清 `s.active` + 翻 StateIdle：steer/followUp 失败时原 turn 仍在 agent 上跑，会话却被标 Idle → idle sweeper 10m 后回收活会话（子进程仍在跑）+ 下条 prompt 以 method "prompt" 发送撞 busy。
+- **类型**：后端 bug 真修。**编排**：主链路纯管道红证（NewSessionWithIO 假 agent：prompt 成功/steer 拒绝，实测翻 idle）→ worker wasActive 判别修 → 主链路 prove。
+- **改动文件**：`pkg/aisessions/chat/session.go`（+12/-4：`wasActive := s.active`，两错误路径仅 `!wasActive` 才回退）、`session_steer_failure_test.go`（红证新文件：State 保持 Running + 下条 plain prompt 仍 busy 双断言）。
+- **验证数字**：prove 3/3 绿（红证 PASS / chat 整包 ok / vet 0）。
+- **commit**：见下。
+- **下轮线索**：B5（Hub 批板回答 select/input 错 wire shape 80%）/ B6（mirror seq 每请求重置 80%）/ B4（JSONL 写锁 75%）/ B2 B3 B8 B9。
