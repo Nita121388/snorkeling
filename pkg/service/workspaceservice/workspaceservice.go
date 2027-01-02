@@ -94,6 +94,17 @@ func (svc *WorkspaceService) DeleteWorkspace(workspaceId string) (waveobj.Update
 	defer cancelFn()
 	ctx = waveobj.ContextWithUpdates(ctx)
 	deleted, claimableWorkspace, err := wcore.DeleteWorkspace(ctx, workspaceId, true)
+	updates := waveobj.ContextGetUpdatesRtn(ctx)
+	if len(updates) > 0 {
+		// Broadcast even when the claimable early-return or an error follows:
+		// the deletes that did commit must reach other windows' WOS caches.
+		go func() {
+			defer func() {
+				panichandler.PanicHandler("WorkspaceService:DeleteWorkspace:SendUpdateEvents", recover())
+			}()
+			wps.Broker.SendUpdateEvents(updates)
+		}()
+	}
 	if claimableWorkspace != "" {
 		return nil, claimableWorkspace, nil
 	}
@@ -103,13 +114,6 @@ func (svc *WorkspaceService) DeleteWorkspace(workspaceId string) (waveobj.Update
 	if !deleted {
 		return nil, claimableWorkspace, nil
 	}
-	updates := waveobj.ContextGetUpdatesRtn(ctx)
-	go func() {
-		defer func() {
-			panichandler.PanicHandler("WorkspaceService:DeleteWorkspace:SendUpdateEvents", recover())
-		}()
-		wps.Broker.SendUpdateEvents(updates)
-	}()
 	return updates, claimableWorkspace, nil
 }
 
