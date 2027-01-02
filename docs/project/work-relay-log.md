@@ -1370,3 +1370,14 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **里程碑**：scout wstore 渠道候选 1/2/3 全部收口（1 安全级 P1 + 2 P2/P3）。
 - **commit**：见下。
 - **下轮线索**：term-init-start.ts 3 串 i18n（含既有测试断言钉基线）；检查点前收口汇报。
+
+## 第 125 轮 · 2027-01-02（i18n 盲区 term 族最后独立片：term-init-start）
+
+- **选中项**：i18n 盲区 term 族最后独立片（bug 包 `N-1102b-term-init-start-i18n`，P3）——term-init-start.ts 3 处硬编码英文 header 状态按钮 title（Checking Controller Status… / Click to Start Command|Shell / Redraw TUI）。
+- **类型**：前端直接改。**编排**：主链路红证（grep 3≠0）→ worker 修复（**30min 超时但改动完整落盘**：term-init-start.ts 调用期 i18n.t、删导出常量、两 JSON +4 键、新契约测试、term-header-status-button.test.ts initI18n 同步）→ 主链路接手复核+prove。
+- **改动文件**：`term-init-start.ts`（3 处 i18n.t，render 期求值；删 UnknownControllerStatusTitle 导出）、en/zh `term.json`（各 +4 键）、`term-init-start-i18n.test.ts`（新 2 用例）、`term-header-status-button.test.ts`（必要同步：initI18n("en") 钉基线 + 断言改 i18n.t 形态）、`term-status-tip-i18n.test.ts`（**主链路白名单外必要同步**：116 轮 statusTip 键集严格相等断言被 4 新键打破，拆 INIT_START_KEYS 校验 term-init-startSource）。
+- **验证数字**：prove 4/4 绿（grep 3→0 / 2 passed / i18n 0+parity 0 / tsc 62=62）；term 面 35 文件 256 passed；eslint 0。
+- **过程备注**：① worker 超时后主链路按 107 轮先例接手（改动落盘完整）；② 白名单遗漏 116 轮契约测试的必要同步（任务书与 touch 均未列 term-status-tip-i18n.test.ts）——主链路补齐并如实登记（教训同 12-31 retro #7）。
+- **里程碑**：**term 族 i18n 盲区全部收口**（109/114/115/116/125 五片共 83 串，i18n.t 4→87 处）。
+- **commit**：见下。
+- **下轮线索**：aisessions chat 深读 scout 已归档（9 候选：B7 provisionalChatTitle 字节截断 90% / B1 steer 失败误清 active 85% / B5 Hub 批板回答 select/input wire shape 80% / B6 mirror seq 重置 80% / B4 JSONL 写锁 75% / B2 B3 别名泄漏 75% / B8 Close 无终态事件 70% / B9 stderr tail race 70%）。

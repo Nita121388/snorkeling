@@ -1,0 +1,10 @@
+N-1102b-term-init-start-i18n 红证（改前，2027-01-02 第 125 轮，HEAD ca6176d95）
+缺口实证（i18n 盲区 term 族最后独立片，主链路实测）：
+1. `grep -cE '"(Checking Controller Status…|Click to Start |Redraw TUI)"' frontend/app/view/term/term-init-start.ts` → 3（改后须 0）
+2. 3 处硬编码英文（header 状态按钮 title，经 term-model.ts:564 decideHeaderStatusButton 渲染为 iconbutton tooltip）：
+   - :55 `export const UnknownControllerStatusTitle = "Checking Controller Status…"`（模块顶层常量）
+   - :84 `title: "Click to Start " + (isCmd ? "Command" : "Shell")`（拼接）
+   - :89 `title: "Redraw TUI"`
+3. 既有测试消费面：`term-header-status-button.test.ts:53` import { UnknownControllerStatusTitle }、:81 断言 spec.title === 常量、:91-109 断言英文 title（"Click to Start Command"/"Click to Start Shell"/"Redraw TUI"）——需必要同步（initI18n("en") 钉基线 + 断言改 i18n.t 基线形态）。
+4. term-model.ts 不动（:564 只消费 decideHeaderStatusButton 返回值）。
+修法：decideHeaderStatusButton 函数内 i18n.t（render 期求值随 locale）——term:statusTip 补 4 键 checkingControllerStatus / clickToStartCommand / clickToStartShell / redrawTui（en 逐字、zh 自然中文：正在检查控制器状态… / 点击启动命令 / 点击启动 Shell / 重绘 TUI）；删除导出常量（唯一消费方测试改断言 i18n.t）；term-init-start.ts 需 import { i18n }。
