@@ -548,7 +548,10 @@ func RunHeadlessOnce(task *wconfig.ScheduledTaskType, label string) *RunResult {
 const taskTimeout = 30 * time.Minute
 
 // writeRunLog writes the run output to <snorkeling home>/scheduledtask-runs/<label>-<ts>.log
-// (wavebase.SnorkelingHome(): WAVETERM_SNORKELING_HOME > ~/.snorkeling).
+// (wavebase.SnorkelingHome(): WAVETERM_SNORKELING_HOME > ~/.snorkeling). The
+// timestamp has millisecond precision and the file is created with O_EXCL,
+// so two runs of the same task within the same second (or the same
+// millisecond) never overwrite each other's log.
 func writeRunLog(label string, output string) (string, error) {
 	logDir := filepath.Join(wavebase.SnorkelingHome(), "scheduledtask-runs")
 	if err := os.MkdirAll(logDir, 0700); err != nil {
@@ -559,12 +562,31 @@ func writeRunLog(label string, output string) (string, error) {
 		label = "adhoc"
 	}
 	label = fileSafeName(label)
-	name := fmt.Sprintf("%s-%s.log", label, time.Now().Format("20060102-150405"))
-	path := filepath.Join(logDir, name)
-	if err := os.WriteFile(path, []byte(output), 0600); err != nil {
-		return "", err
+	base := fmt.Sprintf("%s-%s", label, time.Now().Format("20060102-150405.000"))
+	for i := 1; ; i++ {
+		name := base + ".log"
+		if i > 1 {
+			name = fmt.Sprintf("%s-%d.log", base, i)
+		}
+		path := filepath.Join(logDir, name)
+		// O_EXCL: a same-second (or same-ms) run must never overwrite an
+		// existing log — retry with an incrementing suffix instead.
+		f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+		if err == nil {
+			_, werr := f.WriteString(output)
+			cerr := f.Close()
+			if werr != nil {
+				return "", werr
+			}
+			if cerr != nil {
+				return "", cerr
+			}
+			return path, nil
+		}
+		if !os.IsExist(err) {
+			return "", err
+		}
 	}
-	return path, nil
 }
 
 // fileSafeName keeps a task id usable as a log filename (ids are uuids in
