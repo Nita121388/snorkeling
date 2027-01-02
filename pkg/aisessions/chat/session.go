@@ -428,6 +428,7 @@ func (s *Session) PromptWithOptions(ctx context.Context, opts PromptOptions) err
 		args["images"] = opts.Images
 	}
 	method := "prompt"
+	wasActive := s.active
 	if s.active {
 		switch opts.StreamingBehavior {
 		case "steer":
@@ -444,13 +445,20 @@ func (s *Session) PromptWithOptions(ctx context.Context, opts PromptOptions) err
 	}
 	resp, err := s.rpc.Send("", method, args, defaultRequestTimeout)
 	if err != nil {
-		s.active = false
-		s.setState(StateIdle)
+		// Only the call that actually started the turn rolls it back on
+		// failure; a rejected steer/followUp leaves the still-running turn
+		// alone (active stays true, state stays Running).
+		if !wasActive {
+			s.active = false
+			s.setState(StateIdle)
+		}
 		return fmt.Errorf("prompt rejected: %w", err)
 	}
 	if !resp.Success {
-		s.active = false
-		s.setState(StateIdle)
+		if !wasActive {
+			s.active = false
+			s.setState(StateIdle)
+		}
 		return fmt.Errorf("prompt rejected: %s", resp.Error)
 	}
 	return nil
