@@ -1303,3 +1303,12 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **验证数字**：prove 4/4 绿（红证 PASS / wshserver 整包 17.7s ok / sessionwatch 3.0s ok / vet 0）。
 - **commit**：见下。
 - **下轮线索**：scout sessionwatch 剩 B1（DAG 升级投递丢失 85%）/ B2（队列溢出净增 85%）/ B3（sweeper 泄漏+数据竞争 80%）/ B5（seenSession 泄漏 70%）；term-init-start.ts 3 处 i18n 独立片；wstore scout 待重派（禁 bash 纯 read）。
+
+## 第 118 轮 · 2027-01-02（sessionwatch 深读 B2：队列溢出净增长）
+
+- **选中项**：scout sessionwatch 深读候选 B2（bug 包 `N-1102-swatch-queue-overflow-bound`，P2）——Watch.enqueue 溢出分支 drop 1（-1）+ gap（+1）+ ev（+1）= 净 +1，队列每次溢出涨 1，WatchQueueCap=100 有界承诺（types.go "bounds the per-watch pending queue"）失效；慢/失败 notifyFn 退避期间事件持续到达 → 无界内存增长 + 每次溢出合成 gap 刷爆唤醒批次。
+- **类型**：后端 bug 真修。**编排**：主链路确定性红证（newWatch 手工构造无 worker，150 enqueue → len=150>cap=100）→ worker 修复 → 主链路 prove。
+- **改动文件**：`pkg/sessionwatch/deliver.go`（±12：溢出分支改 `for len+2 > cap { dropOldestLocked }` 后追加 gap+ev，净负/零增长；注释同步）、`deliver_overflow_bound_test.go`（红证测试新文件，双断言：len ≤ cap + gaps ≥ 1）。
+- **验证数字**：prove 4/4 绿（红证 PASS / 整包 -count=1 ok 2.7s / -count=3 ok 7.7s / vet 0）+ 消费面 wshserver 19.1s ok。
+- **commit**：见下。
+- **下轮线索**：scout sessionwatch 剩 B1（DAG 升级投递丢失 85%）/ B3（sweeper 泄漏+数据竞争 80%）/ B5（seenSession 泄漏 70%）；term-init-start.ts 3 串；wstore scout 重派（禁 bash 纯 read）。

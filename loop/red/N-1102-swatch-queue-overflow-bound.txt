@@ -1,0 +1,8 @@
+N-1102-swatch-queue-overflow-bound 红证（改前，2027-01-02 第 118 轮，HEAD 059d084b1）
+缺口实证（scout sessionwatch 深读候选 B2，主链路确定性红证实测）：
+1. 红证测试（新增 `pkg/sessionwatch/deliver_overflow_bound_test.go`，TestEnqueueOverflowKeepsQueueBounded，newWatch 手工构造无 worker、150 次 enqueue）改前实测 FAIL：
+   `queue grew past its cap after 150 enqueues: len=150 > cap=100 (overflow path must be net non-positive)`
+2. 根因锚点：`pkg/sessionwatch/deliver.go` enqueue 溢出分支（约 :196-200）——`len >= WatchQueueCap` 时 dropOldestLocked 丢 1（-1）、追加 gap（+1）、再无条件追加 incoming ev（+1）→ **每次溢出净 +1**，队列长度 100→101→102…单调增长，`WatchQueueCap=100` 的有界承诺（types.go:59-62 "bounds the per-watch pending queue"）失效；慢/失败 notifyFn 退避重试期间事件持续到达 → 无界内存增长 + 每次溢出合成 gap 事件刷爆唤醒批次。
+3. 排除对照（scout 排除清单）：dropOldestLocked 本身正确（同会话优先、index 0 兜底）——bug 只在调用方的净增计数。
+4. 契约：红证测试同时断言 gaps ≥1（backpressure never silent）。
+修法：溢出分支丢到「队列 + gap + ev ≤ cap」（如 `for len(w.queue)+2 > WatchQueueCap { dropOldestLocked(ev) }` 后追加 gap+ev）；红证转绿 + sessionwatch 整包回归。
