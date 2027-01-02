@@ -1,0 +1,14 @@
+N-1102-term-advanced-menu-i18n 红证（改前，2027-01-02 第 115 轮，HEAD d7fcfc4d9）
+缺口实证（i18n 盲区 term-model 71 处分片 3，主链路实测）：
+1. `sed -n '2031,2215p' frontend/app/view/term/term-model.ts | grep -cE '(label|title|text|children)\s*:\s*["\x60][A-Z]'` → 20（改后须 0）
+2. 20 处硬编码英文（Advanced 子菜单 ContextMenuItem label）：
+   - :2041 `label: "Allow Bracketed Paste Mode"`
+   - :2044 `label: "Default (" + (defaultAllowBracketedPaste ? "On" : "Off") + ")"`（ternary 拼接，3714 同型）
+   - :2055/2066 `label: "On"` / `label: "Off"`（bracketed paste 子项）
+   - :2080 `label: "Clear Output On Restart"`、:2083/2094 On/Off
+   - :2108 `label: "Run On Startup"`、:2111/2122 On/Off
+   - :2136 `label: "Debug Connection"`、:2139 `"Off"`、:2150 `"Info"`、:2161 `"Verbose"`
+   - :2177/:2187 `label: "Session Durability"`（两分支同名）、:2180 `"Restart Session in Standard Mode"`、:2190 `"Restart Session in Durable Mode"`
+   - :2198 `label: "Advanced"`、:2204 `label: "Close Toolbar"`
+3. 同文件已迁 term:contextMenu/sessionMenu（109 轮）+ termMenu（114 轮）共 43 处；对象字面量不进 scan-hardcoded（盲区根因）；不在 allowlist。
+修法：term:advMenu.* 键组 ~14 键（allowBracketedPaste/defaultOn/defaultOff/on/off/clearOutputOnRestart/runOnStartup/debugConnection/debugOff/info/verbose/sessionDurability/restartStandard/restartDurable/advanced/closeToolbar；ternary 拼接用 i18n.t(defaultAllowBracketedPaste ? on : off) 组合或 defaultOn/defaultOff 两键按条件选）+ i18n.t + 契约测试 2 用例。

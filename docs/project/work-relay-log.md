@@ -1275,3 +1275,12 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **验证数字**：prove 4/4 绿（grep 18→0 / 2 passed / i18n 扫描 0+parity 0 / tsc 62=62）；term 面 32 文件 250 passed（含新测试）。
 - **commit**：见下。
 - **下轮线索**：term-model 分片 3（2031-2215 选项菜单 20 串：Allow Bracketed Paste Mode/On/Off/Clear Output On Restart/Run On Startup/Debug Connection/Session Durability/Advanced/Close Toolbar）+ 分片 4（174-818 状态提示 ~14 处 + term-init-start 3 处）；wstore/sessionwatch scout 在飞。
+
+## 第 115 轮 · 2027-01-02（i18n 盲区 term-model 分片 3：Advanced 菜单）
+
+- **选中项**：i18n 盲区 term-model 71 处分片 3（bug 包 `N-1102-term-advanced-menu-i18n`，P3）——term-model.ts 2031-2215 Advanced 子菜单 20 处硬编码英文（Allow Bracketed Paste Mode + ternary 默认项、On/Off ×4 组、Clear Output On Restart、Run On Startup、Debug Connection 三档、Session Durability 两分支复用、Advanced、Close Toolbar）。
+- **类型**：前端直接改。**编排**：主链路红证（grep 20≠0）→ worker 迁移+契约 → 主链路 prove。
+- **改动文件**：`term-model.ts`（±40 行 20 处 i18n.t，On/Off/SessionDurability 复用同键）、en/zh `term.json`（各 +16 行 advMenu 14 键）、`term-advanced-menu-i18n.test.ts`（新 2 用例，2044 ternary 拼接形态锁定 + {{state}} 占位符双语锁定）。
+- **验证数字**：prove 4/4 绿（grep 20→0 / 2 passed / i18n 0+parity 0 / tsc 62=62）；term 面 33 文件 252 passed。
+- **commit**：见下。
+- **下轮线索**：term-model 分片 4（174-818 状态/提示 ~14 处 + term-init-start 3 处 + 同区间 ternary 3 处）；wstore/sessionwatch scout 在飞。
