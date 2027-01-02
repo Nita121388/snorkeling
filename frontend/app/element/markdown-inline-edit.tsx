@@ -998,7 +998,7 @@ export function useInlineEdit({ fullText, onCommit, onSave, getViewportEl, reset
             target.classList.remove("inline-edit-hidden");
             target.classList.remove("inline-edit-active");
         };
-    });
+    }, [editSession, getViewportEl, fullText]);
 
     useLayoutEffect(() => {
         if (editSession == null) {

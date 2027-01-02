@@ -13,7 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CodeEditorHandle } from "./content-editable-code-editor";
 import { TableBlock, TableEditContext, type TableCellFocus } from "./block-editor/components/table-block";
 import { Markdown, resolveWysiwygSlashLiveKind } from "./markdown";
-import { InlineEditOverlay, makeInlineEditKeydown } from "./markdown-inline-edit";
+import { InlineEditOverlay, makeInlineEditKeydown, useInlineEdit } from "./markdown-inline-edit";
 import { WysiwygEditor, type WysiwygEditorHandle } from "./wysiwyg-editor";
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -419,5 +419,57 @@ describe("Report #8: WysiwygEditor.applyLiveKind to list keeps block editable an
         expect(sel?.rangeCount).toBeGreaterThan(0);
         expect(li.contains(sel!.anchorNode)).toBe(true);
         expect(ref.current!.getMarkdown()).toBe("- item text");
+    });
+});
+
+describe("Report #9: useInlineEdit anchor-hide effect does not churn classes on every draft keystroke", () => {
+    it("does not remove/re-add inline-edit-hidden when draftText updates", () => {
+        const viewport = document.createElement("div");
+        const renderRoot = document.createElement("div");
+        renderRoot.className = "markdown-render-root";
+        const para = document.createElement("div");
+        para.className = "paragraph";
+        para.dataset.sourceLine = "1";
+        para.textContent = "hello";
+        renderRoot.appendChild(para);
+        viewport.appendChild(renderRoot);
+        document.body.appendChild(viewport);
+
+        const getViewportEl = () => viewport;
+        let api: ReturnType<typeof useInlineEdit> | null = null;
+        function Harness() {
+            const hook = useInlineEdit({
+                fullText: "hello",
+                onCommit: () => {},
+                getViewportEl,
+            });
+            api = hook;
+            return null;
+        }
+
+        const origRangeRect = Range.prototype.getBoundingClientRect;
+        Range.prototype.getBoundingClientRect = () => new DOMRect(0, 0, 100, 20);
+        try {
+            act(() => {
+                root.render(<Harness />);
+            });
+            act(() => {
+                api!.beginEdit("p", 1, para);
+            });
+            expect(para.classList.contains("inline-edit-hidden")).toBe(true);
+
+            const removeSpy = vi.spyOn(para.classList, "remove");
+            const addSpy = vi.spyOn(para.classList, "add");
+            for (let i = 0; i < 10; i++) {
+                act(() => {
+                    api!.setDraftText(`hello ${i}`);
+                });
+            }
+            expect(removeSpy).not.toHaveBeenCalled();
+            expect(addSpy).not.toHaveBeenCalled();
+        } finally {
+            Range.prototype.getBoundingClientRect = origRangeRect;
+            viewport.remove();
+        }
     });
 });

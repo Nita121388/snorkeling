@@ -4997,12 +4997,6 @@ const Markdown = ({
         collapsedHeadingsPrevRef.current = collapsedHeadings;
     };
 
-    // 每次提交后同步（无 deps 数组）：见 updateCollapsedHeadingVisibility 注释——折叠可见性
-    // 不能只在 collapsedHeadings/transformedText 变化时修补，remount 后必须无条件重算。
-    useLayoutEffect(() => {
-        updateCollapsedHeadingVisibility();
-    });
-
     useLayoutEffect(() => {
         const instance = contentsOsRef.current?.osInstance();
         if (!instance) {
@@ -5833,6 +5827,12 @@ const Markdown = ({
         ),
         [remarkPlugins, rehypePlugins, markdownComponents, transformedText]
     );
+
+    // Sync `.collapsed-hidden` whenever the rendered markdown tree or collapsed set changes,
+    // without scanning every top-level block on unrelated re-renders (typing, hover, palette nav).
+    useLayoutEffect(() => {
+        updateCollapsedHeadingVisibility();
+    }, [collapsedHeadings, scrollableMarkdownTree, scrollable]);
 
     const mergedStyle = { ...style };
     if (fontSizeOverride != null) {
