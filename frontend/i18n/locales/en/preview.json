@@ -363,6 +363,9 @@
         "revertFile": "Revert File",
         "wordWrap": "Word Wrap",
         "defaultSettings": "Default Settings",
-        "export": "Export"
+        "export": "Export",
+        "copyFileLocation": "Copy File Location",
+        "copyTextLocation": "Copy Text Location",
+        "copyFolderLocation": "Copy Folder Location"
     }
 }

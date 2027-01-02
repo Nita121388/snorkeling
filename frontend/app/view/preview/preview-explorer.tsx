@@ -837,7 +837,7 @@ function PreviewExplorer({ model, rootPath }: PreviewExplorerProps) {
         (event: MouseEvent<HTMLElement>, match: FileNameSearchMatch) => {
             showSearchResultContextMenu(event, [
                 {
-                    label: match.isdir ? "Copy Folder Location" : "Copy File Location",
+                    label: match.isdir ? i18n.t("preview:menu.copyFolderLocation") : i18n.t("preview:menu.copyFileLocation"),
                     click: () => fireAndForget(() => navigator.clipboard.writeText(match.path)),
                 },
             ]);
@@ -849,7 +849,7 @@ function PreviewExplorer({ model, rootPath }: PreviewExplorerProps) {
         (event: MouseEvent<HTMLElement>, group: { path: string }) => {
             showSearchResultContextMenu(event, [
                 {
-                    label: "Copy File Location",
+                    label: i18n.t("preview:menu.copyFileLocation"),
                     click: () => fireAndForget(() => navigator.clipboard.writeText(group.path)),
                 },
             ]);
@@ -861,14 +861,14 @@ function PreviewExplorer({ model, rootPath }: PreviewExplorerProps) {
         (event: MouseEvent<HTMLElement>, match: FileSearchMatch) => {
             showSearchResultContextMenu(event, [
                 {
-                    label: "Copy Text Location",
+                    label: i18n.t("preview:menu.copyTextLocation"),
                     click: () =>
                         fireAndForget(() =>
                             navigator.clipboard.writeText(formatSearchTextLocation(match.path, match.linenumber))
                         ),
                 },
                 {
-                    label: "Copy File Location",
+                    label: i18n.t("preview:menu.copyFileLocation"),
                     click: () => fireAndForget(() => navigator.clipboard.writeText(match.path)),
                 },
             ]);

@@ -363,6 +363,9 @@
         "revertFile": "还原文件",
         "wordWrap": "自动换行",
         "defaultSettings": "默认设置",
-        "export": "导出"
+        "export": "导出",
+        "copyFileLocation": "复制文件位置",
+        "copyTextLocation": "复制文本位置",
+        "copyFolderLocation": "复制文件夹位置"
     }
 }
