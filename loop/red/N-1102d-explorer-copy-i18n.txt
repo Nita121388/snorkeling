@@ -1,0 +1,6 @@
+N-1102d-explorer-copy-i18n 红证（改前，2027-01-02 第 133 轮，HEAD 91cc3b800）
+缺口实证（i18n 盲区同型续扫 preview-explorer，主链路实测）：
+1. `grep -cE '"(Copy File Location|Copy Text Location)"' frontend/app/view/preview/preview-explorer.tsx` → 4（改后须 0；行级 3 行，:852/:864/:871，其中 Copy File Location 两处）
+2. 3 处硬编码英文（preview-explorer 右键/上下文菜单 label）：:852 "Copy File Location"、:864 "Copy Text Location"、:871 "Copy File Location"
+3. 同文件已迁 i18n.t 17 处（preview:exportStatus.* 等）——对象字面量逃过 scan-hardcoded（盲区根因）；不在 allowlist；无既有测试断言这些串（grep 零命中）。
+修法：preview:menu.* 键组补 copyFileLocation/copyTextLocation 2 键（en 逐字、zh 复制文件位置/复制文本位置）+ i18n.t（115 轮已建 preview:menu 键组）+ 契约测试 2 用例。

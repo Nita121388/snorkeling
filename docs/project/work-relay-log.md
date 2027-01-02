@@ -1454,3 +1454,12 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **验证数字**：prove 4/4 绿（agentrun 两测试 -count=3 ok / chat ok / agentrun ok / vet 0）；**全仓 85 包 0 FAIL 恢复**。
 - **教训（两拳）**：① 跨包交互改动（chat manager 被 agentrun 消费）必须跑全量而不只本包+消费面定向；② 「修调用方语义的 bug」前先穷举全部调用方——129 轮任务书只看了 chatsse 消费面没看 agentrun 的 PromoteSession 调用（manager.go:359/:654）。
 - **commit**：见下。
+
+## 第 133 轮 · 2027-01-02（i18n 盲区续扫：preview-explorer 残留）
+
+- **选中项**：i18n 盲区同型续扫（bug 包 `N-1102d-explorer-copy-i18n`，P3）——preview-explorer.tsx 右键菜单 3 处硬编码英文（Copy File Location ×2 / Copy Text Location）；worker 判据范围内顺带收 :840 同型 ternary「Copy Folder Location」（第 3 键 copyFolderLocation）。
+- **类型**：前端直接改。**编排**：主链路红证（grep 4≠0）→ worker 迁移+契约 → 主链路 prove。
+- **改动文件**：`preview-explorer.tsx`（±8 行 4 处 i18n.t）、en/zh `preview.json`（各 +5/-1，menu 组补 3 键）、`preview-explorer-copy-i18n.test.ts`（新 2 用例）。
+- **验证数字**：prove 4/4 绿（grep 4→0 / 2 passed / i18n 0+parity 0 / tsc 62=62）；preview 面 50 文件 582 passed。
+- **commit**：见下。
+- **下轮线索**：B6（mirror seq 每请求重置 80%）/ B9（stderr tail race 70%）/ wstore 次级观察。
