@@ -432,11 +432,14 @@ func (m *Manager) Start(ctx context.Context, req StartRequest) (RunSnapshot, err
 	}
 
 	// A resumed session may have buffered history from earlier turns (Attach
-	// replays it); process it through the same consumer so the JSONL log and
-	// the state machine start from a consistent point before the new prompt.
-	// Fresh sessions replay nothing.
+	// replays it); record it log-only so the JSONL log starts from a
+	// consistent point without driving the state machine. Replayed turns
+	// belong to earlier runs: letting them through handleEvent would flip the
+	// freshly started run to idle (and publish a spurious "session complete"
+	// state change) before the new prompt is even dispatched. Fresh sessions
+	// replay nothing.
 	for _, evt := range replayed {
-		m.handleEvent(run, evt)
+		m.handleReplayEvent(run, evt)
 	}
 
 	if err := session.PromptWithOptions(ctx, chat.PromptOptions{Message: req.Prompt}); err != nil {
@@ -477,6 +480,23 @@ func (m *Manager) ResetChainDepth(runId string) error {
 	run.ChainDepth = 0
 	run.UpdatedAt = m.now().UnixMilli()
 	return nil
+}
+
+// handleReplayEvent records one replayed history event (from Attach's ring
+// replay) without driving the run: it only appends to the JSONL log, advances
+// LastSeq and backfills an empty SessionID. State transitions, snapshot
+// fields, timers, wake-ups and callbacks are never touched by replayed
+// history — those belong to live events of the current turn.
+func (m *Manager) handleReplayEvent(run *agentRun, evt chat.ChatEvent) {
+	if w := run.logWriter; w != nil {
+		_ = w.Append(evt)
+	}
+	m.mu.Lock()
+	run.LastSeq = evt.Seq
+	if run.SessionID == "" && evt.SessionID != "" {
+		run.SessionID = evt.SessionID
+	}
+	m.mu.Unlock()
 }
 
 // handleEvent consumes one mapped chat event for a run: it appends to the
