@@ -153,7 +153,7 @@ type DefaultTaskRunner struct {
 	// the one-shot RunHeadlessOnce. Returning nil falls back to
 	// RunHeadlessOnce (unsupported harness / no registry entry).
 	RunHeadlessAgent func(task *wconfig.ScheduledTaskType) *RunResult
-	// inFlightMu guards inFlight, the per-task send-mode overlap guard: the
+	// inFlightMu guards inFlight, the per-task overlap guard (all modes): the
 	// timer fire and the manual `scheduledtask run` both end up in RunTask, so
 	// a single map here covers both entry points.
 	inFlightMu sync.Mutex
@@ -209,6 +209,18 @@ func (r *DefaultTaskRunner) RunTaskWithTrigger(task *wconfig.ScheduledTaskType, 
 		res.Error = "nil task"
 		return res
 	}
+	// Per-task in-flight guard, all modes: a run that outlasts its interval
+	// must never spawn an overlapping run of the same task (duplicate agent
+	// subprocesses on the same hero files / workdir). Tasks without an id
+	// share the "" slot (runSend previously used the same maybeTaskID key).
+	if !r.markTaskInFlight(maybeTaskID(task)) {
+		res.Status = RunStatusSkipped
+		res.Output = "previous run in flight"
+		res.Error = "previous run still in flight"
+		res.ExitCode = 0
+		return res
+	}
+	defer r.clearTaskInFlight(maybeTaskID(task))
 	log.Printf("[scheduler] running task id=%s name=%q agent=%s model=%s mode=%s trigger=%s",
 		task.Id, task.Name, task.AgentProfile, task.Model, mode, trigger)
 
@@ -382,22 +394,14 @@ func ValidateSendTargetSpec(task *wconfig.ScheduledTaskType) error {
 
 // runSend executes a Mode=send task: deliver the prompt into an existing
 // agent block through the injected SendToBlock (never create a block). The
-// per-task in-flight guard skips a run while the previous one is still going:
-// high-frequency (5m) polling must not pile up behind a slow target agent.
+// per-task in-flight guard now lives in RunTaskWithTrigger (all modes); runSend
+// itself no longer claims the slot.
 func (r *DefaultTaskRunner) runSend(task *wconfig.ScheduledTaskType) *RunResult {
 	res := &RunResult{TaskId: maybeTaskID(task), Status: RunStatusError, ExitCode: -1}
 	if r.SendToBlock == nil {
 		res.Error = "send executor not configured (scheduler started without wshserver)"
 		return res
 	}
-	taskId := maybeTaskID(task)
-	if !r.markSendInFlight(taskId) {
-		res.Status = RunStatusSkipped
-		res.Output = "previous run in flight"
-		res.ExitCode = 0
-		return res
-	}
-	defer r.clearSendInFlight(taskId)
 	blockId, err := r.SendToBlock(task)
 	res.BlockId = blockId
 	if err != nil {
@@ -410,9 +414,9 @@ func (r *DefaultTaskRunner) runSend(task *wconfig.ScheduledTaskType) *RunResult 
 	return res
 }
 
-// markSendInFlight claims the send slot for one task; false means a previous
-// run is still going and this run must be skipped (not queued).
-func (r *DefaultTaskRunner) markSendInFlight(taskId string) bool {
+// markTaskInFlight claims the per-task run slot (all modes); false means a
+// previous run is still going and this run must be skipped (not queued).
+func (r *DefaultTaskRunner) markTaskInFlight(taskId string) bool {
 	r.inFlightMu.Lock()
 	defer r.inFlightMu.Unlock()
 	if r.inFlight == nil {
@@ -425,8 +429,8 @@ func (r *DefaultTaskRunner) markSendInFlight(taskId string) bool {
 	return true
 }
 
-// clearSendInFlight releases the send slot claimed by markSendInFlight.
-func (r *DefaultTaskRunner) clearSendInFlight(taskId string) {
+// clearTaskInFlight releases the run slot claimed by markTaskInFlight.
+func (r *DefaultTaskRunner) clearTaskInFlight(taskId string) {
 	r.inFlightMu.Lock()
 	defer r.inFlightMu.Unlock()
 	delete(r.inFlight, taskId)
