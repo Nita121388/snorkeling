@@ -298,8 +298,9 @@ func lastRoleText(turns []BotThreadTurn, role string) string {
 }
 
 func clipRunes(s string, max int) string {
-	if len(s) <= max {
+	r := []rune(s)
+	if len(r) <= max {
 		return s
 	}
-	return s[:max] + "…(截断)"
+	return string(r[:max]) + "…(截断)"
 }
