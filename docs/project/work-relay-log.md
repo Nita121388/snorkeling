@@ -1341,3 +1341,13 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **里程碑**：scout sessionwatch 渠道 B1-B5 五候选全部修复（4 P2 + 1 P3）。
 - **commit**：见下。
 - **下轮线索**：wstore scout 产出已归档（候选 1 tableNameFromOType 无白名单 + objectservice.parseORef 不校验 OType——疑似 SQL 拼接注入面 85%，待主链路核证；候选 2 DBUpdate 命中 0 行静默成功 80%；候选 3 WithTx panic 误 Commit 70%）；term-init-start 3 串；性能守卫复测。
+
+## 第 122 轮 · 2027-01-02（wstore 深读候选1：OType SQL 注入面，安全级 P1）
+
+- **选中项**：scout wstore 深读候选 1（bug 包 `N-1102-wstore-otype-injection` → 判据笔误重建 `N-1102b-wstore-otype-injection`，**P1/S1 安全级**）——tableNameFromOType `return "db_" + otype` 无校验，OType 经 objectservice.parseORef（`/wave/service` HTTP 端点 pkg/web/web.go:141 反射调用 ServiceMap["object"]，parseORef 只按 `:` 切两段）直达 fmt.Sprintf 表名 = SQL 注入面（UNION SELECT 读任意 db 表 / 占位符计数凑齐可构造破坏性 UPDATE）。
+- **类型**：安全级 bug 真修。**编排**：主链路真库红证（恶意 otype 到达 SQL 层 `no such table: db_x`）→ worker 修复 → 主链路亲审 diff + prove。
+- **改动文件**：`pkg/wstore/wstore_dbops.go`（±53/11：包级 otypeRe `^[a-z]+$`（waveobj:78 同款）+ tableNameFromOType 返回 (string, error) + 8 个 otype 参数调用点闭包内适配 + tableNameGen 泛型路径 unreachable panic 注释）、`wstore_dbops_otype_injection_test.go`（红证测试新文件，3 组恶意串 × DBGetORef/DBExistsORef 双路径）。
+- **验证数字**：prove 4/4 绿（红证 PASS / wstore 整包 ok / `go build ./pkg/...` BUILDOK / objectservice+wcore 2 ok）。
+- **过程事故（如实登记）**：① 主链路判据笔误——第 4 条判据 `go test ./pkg/service/ ./pkg/service/objectservice/` 期望 2 个 ok，实测 pkg/service 无测试文件恒 1（判据未先实测，L-0011）→ 按 N44b 先例 drop 重建 N-1102b（修复代码不变）；② worker 批量 edit 两处顺序写反短暂 build 报 9 语法错，两次精准修复后恢复（build 抓住，无静默损失）。
+- **commit**：见下。
+- **下轮线索**：wstore 候选 2（DBUpdate 命中 0 行静默成功+version 回退 0+广播幽灵 update 80%）/ 候选 3（WithTx panic 误 Commit ctx 更新帧 70%）；性能守卫复测（本班已改 8 个 Go 包）。

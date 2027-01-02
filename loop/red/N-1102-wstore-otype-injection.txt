@@ -1,0 +1,9 @@
+N-1102-wstore-otype-injection 红证（改前，2027-01-02 第 122 轮，HEAD 9b202e6d4）
+缺口实证（scout wstore 深读候选 1，把握 85%，主链路红证实测——**疑似安全级**）：
+1. 红证测试（新增 `pkg/wstore/wstore_dbops_otype_injection_test.go`，TestOTypeInjectionRejectedBeforeSQL，InitWStore 真库）改前实测 FAIL：
+   `otype "x WHERE 1=0 UNION SELECT oid,version,data FROM db_client --" must fail validation before reaching SQL, got: no such table: db_x`
+   ——恶意字符串已进入 SQL 解析器（表名拼接成立）。
+2. 根因锚点：`pkg/wstore/wstore_dbops.go` tableNameFromOType（:26-28）`return "db_" + otype` 无任何校验；RPC 入口 `pkg/service/objectservice/objectservice.go:44-50` parseORef 只按 `:` 切两段不校验 OType（对照 waveobj.ParseORef :80-98 有 `^[a-z]+$` + ValidOTypes）。
+3. 攻击面：`/wave/service` HTTP 端点（pkg/web/web.go:141-171 handleService 反射调用 ServiceMap["object"]）→ GetObject/GetObjects/UpdateObjectMeta 接受任意 oref 字符串 → OType 进 fmt.Sprintf 表名。可构造 UNION SELECT 读取任意 db 表 / 破坏性 UPDATE 语句（占位符计数可凑齐）。
+4. waveobj 已有同款正则 `^[a-z]+$`（:78，私有）：小写字母即注入不可能（空格/引号/分号全被拒）。
+修法：tableNameFromOType 返回 (string, error)，`^[a-z]+$` 校验（非法返回 "invalid object type: %q"）；包内全部调用点（DBExistsORef/DBGetORef/dbSelectOIDs/DBUpdate/DBUpdateFn*/DBGetAllObjsByType 路径等）适配。红证转绿 + wstore 整包回归 + 消费面（service/wcore）编译绿。
