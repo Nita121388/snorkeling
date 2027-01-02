@@ -141,5 +141,21 @@
             "orange": "橙色",
             "yellow": "黄色"
         }
+    },
+    "agentStatus": {
+        "state": {
+            "blocked": "已阻止",
+            "error": "出错",
+            "rateLimited": "限速",
+            "done": "完成",
+            "idle": "空闲",
+            "stale": "过期",
+            "noData": "暂无数据",
+            "thinking": "思考中",
+            "working": "工作中",
+            "tools": "工具",
+            "toolWith": "工具：{{name}}",
+            "inferredSuffix": "（推测）"
+        }
     }
 }

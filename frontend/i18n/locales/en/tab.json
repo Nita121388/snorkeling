@@ -141,5 +141,21 @@
             "orange": "Orange",
             "yellow": "Yellow"
         }
+    },
+    "agentStatus": {
+        "state": {
+            "blocked": "Blocked",
+            "error": "Error",
+            "rateLimited": "Rate limited",
+            "done": "Done",
+            "idle": "Idle",
+            "stale": "Stale",
+            "noData": "No data",
+            "thinking": "Thinking",
+            "working": "Working",
+            "tools": "Tools",
+            "toolWith": "Tool: {{name}}",
+            "inferredSuffix": " (inferred)"
+        }
     }
 }

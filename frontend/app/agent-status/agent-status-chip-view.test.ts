@@ -1,8 +1,14 @@
 // Copyright 2026, Command Line Inc.
 // SPDX-License-Identifier: Apache-2.0
 
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
+import { initI18n } from "@/i18n/config";
 import { buildAgentStatusChipView } from "./agent-status-chip-view";
+
+// 状态徽章 label/title 改走 i18n 后必须先初始化实例并钉 en 基线（断言值不变，仍锁 en 行为）。
+beforeAll(async () => {
+    await initI18n("en");
+});
 import type { AgentStatus } from "./agent-status-types";
 
 const Now = 1_700_000_000_000;

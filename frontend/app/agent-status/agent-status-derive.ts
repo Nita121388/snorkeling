@@ -9,6 +9,7 @@ import type {
     AgentStatusConfidence,
 } from "./agent-status-types";
 import { normalizeTimeMs } from "@/app/agent-status/agent-status-unread";
+import { i18n } from "@/i18n/config";
 
 const DoneSessionActivityMs = 15 * 60_000;
 
@@ -253,7 +254,7 @@ export function applyStaleness(status: AgentStatus, nowMs: number): AgentStatus 
  * Two rules only:
  * 1. canonical `idle` carrying a completed transition (`prevState` non-idle/unknown)
  *    is presented as `done`. The state is NOT revoked by ack: ack only greys the
- *    badge, so the "Done" label stays identical on every surface and does not
+ *    badge, so the Done label stays identical on every surface and does not
  *    vanish after 15 minutes (the old session-window heuristic did exactly that).
  * 2. working past its phase threshold decays to `stale` via applyStaleness.
  *
@@ -332,65 +333,80 @@ export function agentStatusDetailText(status: AgentStatus): string {
 export function agentStatusPresentation(status: AgentStatus): AgentStatusPresentation {
     const inferred = isInferredAgentStatus(status);
     const detail = agentStatusDetailText(status);
-    const titleSuffix = `${inferred ? " (inferred)" : ""}${detail ? `: ${detail}` : ""}`;
+    // 推测标记后缀走 i18n（en: inferred）；detail 是 agent 上报数据不译。
+    const titleSuffix = `${inferred ? i18n.t("tab:agentStatus.state.inferredSuffix") : ""}${detail ? `: ${detail}` : ""}`;
     switch (status.state) {
-        case "blocked":
+        case "blocked": {
+            const label = i18n.t("tab:agentStatus.state.blocked");
             return {
-                label: "Blocked",
-                title: `Blocked${titleSuffix}`,
+                label,
+                title: `${label}${titleSuffix}`,
                 icon: "circle-exclamation",
             };
-        case "error":
+        }
+        case "error": {
+            const label = i18n.t("tab:agentStatus.state.error");
             return {
-                label: "Error",
-                title: `Error${titleSuffix}`,
+                label,
+                title: `${label}${titleSuffix}`,
                 icon: "triangle-exclamation",
             };
-        case "rate-limited":
+        }
+        case "rate-limited": {
+            const label = i18n.t("tab:agentStatus.state.rateLimited");
             return {
-                label: "Rate limited",
-                title: `Rate limited${titleSuffix}`,
+                label,
+                title: `${label}${titleSuffix}`,
                 icon: "gauge-high",
             };
+        }
         case "working": {
             const label =
                 status.phase === "tool"
                     ? status.toolName
-                        ? `Tool: ${status.toolName}`
-                        : "Tools"
+                        ? i18n.t("tab:agentStatus.state.toolWith", { name: status.toolName })
+                        : i18n.t("tab:agentStatus.state.tools")
                     : status.phase === "thinking"
-                      ? "Thinking"
-                      : "Working";
+                      ? i18n.t("tab:agentStatus.state.thinking")
+                      : i18n.t("tab:agentStatus.state.working");
             return {
                 label,
                 title: `${label}${titleSuffix}`,
                 icon: status.phase === "tool" ? "screwdriver-wrench" : "sparkles",
             };
         }
-        case "done":
+        case "done": {
+            const label = i18n.t("tab:agentStatus.state.done");
             return {
-                label: "Done",
-                title: `Done${titleSuffix}`,
+                label,
+                title: `${label}${titleSuffix}`,
                 icon: "circle-check",
             };
-        case "idle":
+        }
+        case "idle": {
+            const label = i18n.t("tab:agentStatus.state.idle");
             return {
-                label: "Idle",
-                title: `Idle${titleSuffix}`,
+                label,
+                title: `${label}${titleSuffix}`,
                 icon: "circle",
             };
-        case "stale":
+        }
+        case "stale": {
+            const label = i18n.t("tab:agentStatus.state.stale");
             return {
-                label: "Stale",
-                title: `Stale${titleSuffix}`,
+                label,
+                title: `${label}${titleSuffix}`,
                 icon: "clock-rotate-left",
             };
-        case "unknown":
+        }
+        case "unknown": {
+            const label = i18n.t("tab:agentStatus.state.noData");
             return {
-                label: "No data",
-                title: `No data${titleSuffix}`,
+                label,
+                title: `${label}${titleSuffix}`,
                 icon: "circle-question",
             };
+        }
     }
 }
 

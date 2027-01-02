@@ -9,10 +9,16 @@
 
 import { buildAgentStatusDot } from "@/app/block/inlinetab-agent-status";
 import { presentAgentStateFromView } from "@/app/tab/tab-info-card-model";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
+import { initI18n } from "@/i18n/config";
 import { agentStatusViewLabel, deriveAgentStatusView } from "./agent-status-view";
 import { statusFingerprint } from "./agent-status-unread";
 import type { AgentStatus } from "./agent-status-types";
+
+// 状态徽章 label/title 改走 i18n 后必须先初始化实例并钉 en 基线（断言值不变，仍锁 en 行为）。
+beforeAll(async () => {
+    await initI18n("en");
+});
 
 const now = 1_790_000_000_000;
 const doneAt = now - 180_000;
