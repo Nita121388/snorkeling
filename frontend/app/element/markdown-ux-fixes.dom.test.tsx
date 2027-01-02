@@ -554,3 +554,50 @@ describe("Report #11: Callout emoji picker supports search input and arrow-key n
         }
     });
 });
+
+describe("Report #12: Presentation mode exits on Escape/fullscreenchange and prevents scroll on Ctrl/Cmd+wheel", () => {
+    it("invokes onExitPresentationMode on fullscreenchange and Escape, and handles non-passive Ctrl/Cmd+wheel zoom", () => {
+        const onExit = vi.fn();
+        act(() => {
+            root.render(
+                <Markdown
+                    text="# Slide 1"
+                    scrollable={false}
+                    presentationMode={true}
+                    onExitPresentationMode={onExit}
+                />
+            );
+        });
+
+        const mdRoot = container.querySelector<HTMLElement>(".markdown.markdown-presentation")!;
+        expect(mdRoot).not.toBeNull();
+
+        // Ctrl+wheel zoom up must preventDefault and bump --markdown-font-size to 110%.
+        const ctrlWheel = new WheelEvent("wheel", { deltaY: -100, ctrlKey: true, cancelable: true, bubbles: true });
+        act(() => {
+            mdRoot.dispatchEvent(ctrlWheel);
+        });
+        expect(ctrlWheel.defaultPrevented).toBe(true);
+        expect(mdRoot.style.getPropertyValue("--markdown-font-size")).toBe("110%");
+
+        // Cmd+wheel zoom down must also work (macOS).
+        const metaWheel = new WheelEvent("wheel", { deltaY: 100, metaKey: true, cancelable: true, bubbles: true });
+        act(() => {
+            mdRoot.dispatchEvent(metaWheel);
+        });
+        expect(metaWheel.defaultPrevented).toBe(true);
+        expect(mdRoot.style.getPropertyValue("--markdown-font-size")).toBe("100%");
+
+        // Browser fullscreen exit (fullscreenElement === null) calls onExitPresentationMode.
+        act(() => {
+            document.dispatchEvent(new Event("fullscreenchange"));
+        });
+        expect(onExit).toHaveBeenCalledTimes(1);
+
+        // Escape key also calls onExitPresentationMode.
+        act(() => {
+            window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+        });
+        expect(onExit).toHaveBeenCalledTimes(2);
+    });
+});

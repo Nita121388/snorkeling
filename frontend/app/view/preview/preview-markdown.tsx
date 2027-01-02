@@ -117,6 +117,9 @@ function MarkdownPreview({
     const handleInlineEditSave = useCallback(() => {
         fireAndForget(model.handleFileSave.bind(model));
     }, [model]);
+    const handleExitPresentationMode = useCallback(() => {
+        globalStore.set(model.presentationMode, false);
+    }, [model]);
     const resolveOpts: MarkdownResolveOpts = useMemo<MarkdownResolveOpts>(() => {
         return {
             connName: connName,
@@ -156,6 +159,7 @@ function MarkdownPreview({
                 frontmatterBlock={frontmatterBlock}
                 waveBlockRenderers={waveBlockRenderers}
                 presentationMode={presentationMode}
+                onExitPresentationMode={handleExitPresentationMode}
                 contentClassName="pt-[5px] pr-[15px] pb-[80px] pl-[15px]"
             />
         </div>

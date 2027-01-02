@@ -1899,9 +1899,11 @@ type MarkdownProps = {
     waveBlockRenderers?: Record<string, (block: MarkdownContentBlockType) => React.ReactNode>;
     /**
      * When true, the markdown preview enters presentation mode: full-screen, centered content,
-     * and Ctrl+scroll zoom. Controlled by the Preview model's presentationMode atom.
+     * and Ctrl/Cmd+scroll zoom. Controlled by the Preview model's presentationMode atom.
      */
     presentationMode?: boolean;
+    /** Called when the user exits presentation mode via Escape or exiting fullscreen. */
+    onExitPresentationMode?: () => void;
 };
 
 type MarkdownScrollSourceState = {
@@ -1950,6 +1952,7 @@ const Markdown = ({
     frontmatterBlock,
     waveBlockRenderers,
     presentationMode = false,
+    onExitPresentationMode,
 }: MarkdownProps) => {
     const { t } = useTranslation("element");
     // `fileContentAtom` is an async atom (Atom<Promise<string>>). On invalidation `useAtomValue`
@@ -2019,6 +2022,7 @@ const Markdown = ({
     );
 
     // === Presentation mode ================================================================
+    const markdownRootRef = useRef<HTMLDivElement>(null);
     const [presentationZoom, setPresentationZoom] = useState(100);
     const [showZoomIndicator, setShowZoomIndicator] = useState(false);
     const zoomIndicatorTimerRef = useRef<number | null>(null);
@@ -2027,37 +2031,49 @@ const Markdown = ({
     useEffect(() => {
         if (presentationMode) {
             document.documentElement.requestFullscreen?.().catch(() => {});
-        } else if (document.fullscreenElement) {
-            document.exitFullscreen?.().catch(() => {});
+        } else {
+            if (document.fullscreenElement) {
+                document.exitFullscreen?.().catch(() => {});
+            }
             setPresentationZoom(100);
         }
     }, [presentationMode]);
 
-    // Esc key exits presentation mode
+    // Esc key or browser fullscreen exit syncs presentationMode back to the host.
     useEffect(() => {
         if (!presentationMode) {
             return;
         }
         const handleKeyDown = (e: KeyboardEvent) => {
-            if (e.key === "Escape") {
-                // The fullscreen API also fires Escape, but we handle it here for clarity
+            if (e.key === "Escape" && !e.isComposing && e.keyCode !== 229) {
+                onExitPresentationMode?.();
             }
         };
         const handleFullscreenChange = () => {
-            if (!document.fullscreenElement && presentationMode) {
-                // Exited fullscreen via browser UI (e.g. Esc key) — sync state
+            if (!document.fullscreenElement) {
+                onExitPresentationMode?.();
             }
         };
+        window.addEventListener("keydown", handleKeyDown);
         document.addEventListener("fullscreenchange", handleFullscreenChange);
         return () => {
+            window.removeEventListener("keydown", handleKeyDown);
             document.removeEventListener("fullscreenchange", handleFullscreenChange);
         };
-    }, [presentationMode]);
+    }, [presentationMode, onExitPresentationMode]);
 
-    // Ctrl+scroll zoom in presentation mode
-    const handlePresentationWheel = useCallback(
-        (e: React.WheelEvent) => {
-            if (!presentationMode || !e.ctrlKey) {
+    // Ctrl/Cmd+scroll zoom in presentation mode. Uses a native non-passive wheel listener so
+    // preventDefault() actually stops page scrolling (React synthetic onWheel is passive).
+    useEffect(() => {
+        if (!presentationMode) {
+            return;
+        }
+        const el = markdownRootRef.current;
+        if (el == null) {
+            return;
+        }
+        const handleWheel = (e: WheelEvent) => {
+            if (!(e.ctrlKey || e.metaKey)) {
                 return;
             }
             e.preventDefault();
@@ -2065,7 +2081,6 @@ const Markdown = ({
             const delta = e.deltaY > 0 ? -10 : 10;
             setPresentationZoom((prev) => {
                 const next = Math.max(60, Math.min(300, prev + delta));
-                // Show zoom indicator
                 setShowZoomIndicator(true);
                 if (zoomIndicatorTimerRef.current != null) {
                     window.clearTimeout(zoomIndicatorTimerRef.current);
@@ -2075,9 +2090,12 @@ const Markdown = ({
                 }, 1500);
                 return next;
             });
-        },
-        [presentationMode]
-    );
+        };
+        el.addEventListener("wheel", handleWheel, { passive: false });
+        return () => {
+            el.removeEventListener("wheel", handleWheel);
+        };
+    }, [presentationMode]);
 
     // Clean up zoom indicator timer on unmount
     useEffect(() => {
@@ -5908,6 +5926,7 @@ const Markdown = ({
     return (
         <TableEditContext.Provider value={onInlineEditCommit != null ? tableEditContext : null}>
             <div
+                ref={markdownRootRef}
                 className={clsx(
                     "markdown",
                     className,
@@ -5917,7 +5936,6 @@ const Markdown = ({
                 )}
                 style={mergedStyle}
                 data-copy-context-path={copyContextPath || undefined}
-                onWheel={presentationMode ? handlePresentationWheel : undefined}
             >
                 {calloutEmoji != null && emojiCatalog != null && (
                     <>
