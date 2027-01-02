@@ -370,3 +370,23 @@ describe("Report #6: TableBlock removes capture-phase window listeners and avoid
         removeSpy.mockRestore();
     });
 });
+
+describe("Report #7: read-only Markdown disables TableEditContext so tables are non-editable", () => {
+    it("does not turn cells contentEditable or duplicate table children when onInlineEditCommit is omitted", () => {
+        act(() => {
+            root.render(
+                <Markdown text={"| a | b |\n| - | - |\n| 1 | 2 |"} scrollable={false} />
+            );
+        });
+
+        expect(container.querySelectorAll("thead").length).toBe(1);
+        expect(container.querySelector(".tb-wrapper")).toBeNull();
+        const td = container.querySelector<HTMLElement>("td")!;
+        expect(td).not.toBeNull();
+        act(() => {
+            td.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+        });
+        expect(td.getAttribute("contenteditable")).not.toBe("true");
+        expect(document.body.querySelector(".tb-pill")).toBeNull();
+    });
+});

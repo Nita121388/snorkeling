@@ -5845,7 +5845,7 @@ const Markdown = ({
         mergedStyle["--markdown-font-size"] = `${presentationZoom}%`;
     }
     return (
-        <TableEditContext.Provider value={tableEditContext}>
+        <TableEditContext.Provider value={onInlineEditCommit != null ? tableEditContext : null}>
             <div
                 className={clsx(
                     "markdown",

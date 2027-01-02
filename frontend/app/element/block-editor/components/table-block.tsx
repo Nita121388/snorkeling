@@ -572,7 +572,7 @@ export function TableBlock({ props, collapsed, onToggle }: TableBlockProps) {
     // Non-editable: just CollapsibleTable behavior
     if (!editable) {
         return (
-            <div className={clsx("table-wrapper", collapsed && "collapsed")} {...props} style={props.style}>
+            <div className={clsx("table-wrapper", collapsed && "collapsed")} {...srcLineAttrs}>
                 <button
                     type="button"
                     className="table-collapse-button"
