@@ -1,0 +1,10 @@
+N-1102f-markdown-placeholder-i18n 红证（改前，2027-01-03 第 146 轮，HEAD 3d22df32a）
+缺口实证（i18n 盲区系统性清理续，主链路实测）：
+1. `grep -cE 'placeholder:\s*"[A-Z]|placeholder: "Type /' frontend/app/element/markdown.tsx` → 16（改后须 0）
+2. 16 处硬编码英文（markdown 块编辑器空态 placeholder，用户可见）：
+   - :4224-4254 Heading 1 / Heading 2 / Heading 3 / Heading 4 / Heading 5 / Heading 6（6）
+   - :4258/:4260 List item（2，ul 与 ol 分支）
+   - :4262 To-do、:4264 Quote、:4266 Note、:4268 Warning、:4270 Tip（5）
+   - :4274 Code、:4278 Table、:4280 Type '/' for commands（3）
+3. 同文件已迁 i18n.t 15 处（element:markdown.* 键组存在，:1190/:1333/:1586 参考）；对象字面量/返回字面量 placeholder 不进 scan-hardcoded（盲区根因）；不在 allowlist；既有测试无这些串断言（grep 零命中）。
+修法：element:markdown 键组补 placeholder 子组 ~12 键（heading1-6 或 placeholder.heading 用 {{level}} 插值、listItem、todo、quote、calloutNote/calloutWarning/calloutTip、code、table、typeSlashCommands；en 逐字、zh 自然中文：标题 1-6/列表项/待办/引用/提示/警告/小贴士/代码/表格/输入 / 唤起命令）+ i18n.t（t 已 import——:1190 用了 t）+ 契约测试 2 用例。

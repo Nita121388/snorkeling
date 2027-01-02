@@ -1576,3 +1576,13 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **范围界定（INBOX 提议）**：F5（catchup 阻塞启动）与 F6 余下（UpdateTask 计时器以完成时刻为锚的漂移语义）属调度语义变化，入 INBOX 待 nita 拍板。
 - **commit**：见下。
 - **下轮线索**：scheduledtask/hero 面 F1-F4/F7/F8 + F6 最小切片全收口；次级观察 8 条；其余 scout 面次级观察待评估。
+
+## 第 146 轮 · 2027-01-03（i18n 盲区系统性清理续：markdown 空态 placeholder）
+
+- **选中项**：i18n 盲区系统性清理续（bug 包 `N-1102f-markdown-placeholder-i18n`，P3）——markdown.tsx 块编辑器空态 placeholder 16 处硬编码英文（Heading 1-6 / List item ×2 / To-do / Quote / Note / Warning / Tip / Code / Table / Type '/' for commands）。nita 纠偏「不可能没什么可做」后重扫盘点：盲区实余 ~110 处/22 文件，本包为最大件。
+- **类型**：前端直接改。**编排**：主链路红证（grep 16≠0）→ worker 迁移+契约 → 主链路 prove。
+- **改动文件**：`markdown.tsx`（±32 行 16 处 i18n.t，六级 heading 共用 headingLevel + {{level}} 插值）、en/zh `element.json`（各 +13 行 placeholder 子组 10 键）、`markdown-placeholder-i18n.test.ts`（新 2 用例）。
+- **验证数字**：prove 4/4 绿（16→0 / 2 passed / i18n 0+parity 0 / tsc 62=62）；element 面 68 文件 812 passed。
+- **过程教训**：worker 首版用 typed `t("...", { level })`（useTranslation 的 t）触 tsc **68>62**——6 条报在不相关文件（emain/os-notify.test 等，类型检查器级联，term 族 12-30 前科同型）；二分定位后改 `i18n.t`（同文件既有先例）恢复。**「typed t() 带插值触发类型复杂度级联，用 i18n.t 代替」值得记 lesson。**
+- **commit**：见下。
+- **下轮线索**：盲区剩 ~94 处/21 文件（turn-into 13 / aiprompt-model 9 / waveai-templates 7 / agent-status-derive 7 / processviewer 6 / preview-text-modes 6 / styles 6 …）。
