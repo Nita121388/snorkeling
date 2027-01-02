@@ -1,0 +1,6 @@
+N-1102c-rpc-write-serialize 红证（改前，2027-01-02 第 132 轮，HEAD 276819e1f）
+缺口实证（scout aisessions chat 深读候选 B4，把握 75%，主链路红证 -count=3 确定性复现）：
+1. 红证测试（新增 `pkg/aisessions/chat/rpcprocess_write_serialize_test.go`，TestJsonlRpcProcessSendSerializesWrites，重叠检测 fake stdin writer：CAS 标记进入 + 2ms 放宽窗口 + 计数重叠）改前实测 3/3 FAIL：
+   `concurrent stdin writes detected (3 overlapping Write calls): JSONL frames interleave and corrupt the stream`
+2. 根因锚点：`pkg/aisessions/chat/rpcprocess.go` Send（:153）`p.stdin.Write(line)` 无锁——「单短行管道原子」假设只对 ≤PIPE_BUF（macOS 4KB）成立：带图片附件的 prompt 帧可达数百 KB；并 Send（如 GUI get_state/set_model 与 Prompt 并发）或 WriteRawFrame（extension_ui_response）竞态时按行交错 → agent 侧 reader 跳过两条坏行 → 两个请求都 30s 超时（prompt 静默丢失）。Session.WriteRawFrame（session.go:645-650）用 s.stdinMu 只串行化 raw 路径，与 Send 路径互不串行。
+修法：JsonlRpcProcess 加 writeMu sync.Mutex 串行化全部 stdin 写；新增 `func (p *JsonlRpcProcess) WriteFrame(line []byte) error`（writeMu 内写），Send 改用它；Session.WriteRawFrame 改经 s.rpc.WriteFrame（与 s.stdinMu 双锁同序无死锁，或移除 stdinMu 若无他处引用）。红证转绿 + chat 整包回归。

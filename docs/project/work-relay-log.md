@@ -1436,3 +1436,12 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **验证数字**：prove 3/3 绿（红证 PASS / chat 整包 ok 21.3s / vet 0）。
 - **commit**：见下。
 - **下轮线索**：B6（mirror seq 每请求重置 80%）/ B4（JSONL 写锁 75%）/ B9（stderr tail race 70%）。
+
+## 第 132 轮 · 2027-01-02（aisessions chat 深读 B4：JSONL 无写锁）
+
+- **选中项**：scout aisessions chat 深读候选 B4（bug 包 `N-1102c-rpc-write-serialize`，P2，75%）——JsonlRpcProcess.Send 直接 `p.stdin.Write` 无锁，「管道原子」假设只对 ≤PIPE_BUF 成立：带图 prompt 帧数百 KB，并发 Send（get_state/set_model 与 Prompt）或 WriteRawFrame 竞态按行交错 → agent reader 跳过两条坏行 → 双请求 30s 超时（prompt 静默丢失）；WriteRawFrame 的 stdinMu 与 Send 路径互不串行。
+- **类型**：后端 bug 真修。**编排**：主链路重叠检测红证（CAS 标记 fake stdin，-count=3 确定性复现 3 overlapping/次）→ worker 修复 → 主链路 prove。
+- **改动文件**：`pkg/aisessions/chat/rpcprocess.go`（+21/-1：writeMu + WriteFrame 锁内写）、`session.go`（+6/-2：WriteRawFrame 改经 s.rpc.WriteFrame 同锁）、`rpcprocess_write_serialize_test.go`（红证新文件）。
+- **验证数字**：prove 3/3 绿（红证 -count=3 ok 重叠 0 / chat 整包 ok 21.4s / vet 0）。
+- **commit**：见下。
+- **下轮线索**：B6（mirror seq 每请求重置 80%）/ B9（stderr tail race 70%）。
