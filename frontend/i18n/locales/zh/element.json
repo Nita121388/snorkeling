@@ -140,7 +140,19 @@
     "deleteBlock": "删除",
     "restartFromOne": "从 1 重新开始",
     "keepNumber": "保持 {{number}}",
-    "continueFromPrevious": "从上一段继续（{{number}}）"
+    "continueFromPrevious": "从上一段继续（{{number}}）",
+    "placeholder": {
+      "headingLevel": "标题 {{level}}",
+      "listItem": "列表项",
+      "todo": "待办",
+      "quote": "引用",
+      "calloutNote": "提示",
+      "calloutWarning": "警告",
+      "calloutTip": "小贴士",
+      "code": "代码",
+      "table": "表格",
+      "typeSlashCommands": "输入 / 唤起命令"
+    }
   },
   "quicktips": {
     "headerIcons": "头部图标",

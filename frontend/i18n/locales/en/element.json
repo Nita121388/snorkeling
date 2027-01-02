@@ -140,7 +140,19 @@
     "deleteBlock": "Delete",
     "restartFromOne": "Restart from 1",
     "keepNumber": "Keep {{number}}",
-    "continueFromPrevious": "Continue from previous ({{number}})"
+    "continueFromPrevious": "Continue from previous ({{number}})",
+    "placeholder": {
+      "headingLevel": "Heading {{level}}",
+      "listItem": "List item",
+      "todo": "To-do",
+      "quote": "Quote",
+      "calloutNote": "Note",
+      "calloutWarning": "Warning",
+      "calloutTip": "Tip",
+      "code": "Code",
+      "table": "Table",
+      "typeSlashCommands": "Type '/' for commands"
+    }
   },
   "quicktips": {
     "headerIcons": "Header Icons",

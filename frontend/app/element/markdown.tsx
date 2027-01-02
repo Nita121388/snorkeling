@@ -4221,63 +4221,63 @@ const Markdown = ({
                 case "heading-1":
                     return {
                         prefix: "# ",
-                        placeholder: "Heading 1",
+                        placeholder: i18n.t("element:markdown.placeholder.headingLevel", { level: 1 }),
                         typography: { ...baseTypography, fontSize: "2em", fontWeight: 700 },
                     };
                 case "heading-2":
                     return {
                         prefix: "## ",
-                        placeholder: "Heading 2",
+                        placeholder: i18n.t("element:markdown.placeholder.headingLevel", { level: 2 }),
                         typography: { ...baseTypography, fontSize: "1.5em", fontWeight: 700 },
                     };
                 case "heading-3":
                     return {
                         prefix: "### ",
-                        placeholder: "Heading 3",
+                        placeholder: i18n.t("element:markdown.placeholder.headingLevel", { level: 3 }),
                         typography: { ...baseTypography, fontSize: "1.25em" },
                     };
                 case "heading-4":
                     return {
                         prefix: "#### ",
-                        placeholder: "Heading 4",
+                        placeholder: i18n.t("element:markdown.placeholder.headingLevel", { level: 4 }),
                         typography: { ...baseTypography, fontSize: "1.125em" },
                     };
                 case "heading-5":
                     return {
                         prefix: "##### ",
-                        placeholder: "Heading 5",
+                        placeholder: i18n.t("element:markdown.placeholder.headingLevel", { level: 5 }),
                         typography: { ...baseTypography, fontSize: "1em" },
                     };
                 case "heading-6":
                     return {
                         prefix: "###### ",
-                        placeholder: "Heading 6",
+                        placeholder: i18n.t("element:markdown.placeholder.headingLevel", { level: 6 }),
                         typography: { ...baseTypography, fontSize: "0.9em" },
                     };
                 case "bulleted-list":
-                    return { prefix: "- ", placeholder: "List item", typography: baseTypography };
+                    return { prefix: "- ", placeholder: i18n.t("element:markdown.placeholder.listItem"), typography: baseTypography };
                 case "numbered-list":
-                    return { prefix: "1. ", placeholder: "List item", typography: baseTypography };
+                    return { prefix: "1. ", placeholder: i18n.t("element:markdown.placeholder.listItem"), typography: baseTypography };
                 case "todo-list":
-                    return { prefix: "- [ ] ", placeholder: "To-do", typography: baseTypography };
+                    return { prefix: "- [ ] ", placeholder: i18n.t("element:markdown.placeholder.todo"), typography: baseTypography };
                 case "quote":
-                    return { prefix: "> ", placeholder: "Quote", typography: baseTypography };
+                    return { prefix: "> ", placeholder: i18n.t("element:markdown.placeholder.quote"), typography: baseTypography };
                 case "callout-note":
-                    return { prefix: "> [!note] ", placeholder: "Note", typography: baseTypography };
+                    return { prefix: "> [!note] ", placeholder: i18n.t("element:markdown.placeholder.calloutNote"), typography: baseTypography };
                 case "callout-warning":
-                    return { prefix: "> [!warning] ", placeholder: "Warning", typography: baseTypography };
+                    return { prefix: "> [!warning] ", placeholder: i18n.t("element:markdown.placeholder.calloutWarning"), typography: baseTypography };
                 case "callout-tip":
-                    return { prefix: "> [!tip] ", placeholder: "Tip", typography: baseTypography };
+                    return { prefix: "> [!tip] ", placeholder: i18n.t("element:markdown.placeholder.calloutTip"), typography: baseTypography };
                 case "code-block":
                     return {
                         prefix: "```\n",
-                        placeholder: "Code",
+                        placeholder: i18n.t("element:markdown.placeholder.code"),
                         typography: { ...baseTypography, fontFamily: "monospace" },
                     };
                 case "table":
-                    return { prefix: "| ", placeholder: "Table", typography: baseTypography };
+                    return { prefix: "| ", placeholder: i18n.t("element:markdown.placeholder.table"), typography: baseTypography };
                 case "text":
-                    return { prefix: "", placeholder: "Type '/' for commands", typography: baseTypography };
+                    return { prefix: "", placeholder: i18n.t("element:markdown.placeholder.typeSlashCommands"), typography: baseTypography };
                 default:
                     return null;
             }
