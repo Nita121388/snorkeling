@@ -1537,3 +1537,13 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **验证数字**：prove 3/3 绿（红证 PASS / scheduler 整包 ok 含 datadir_test / vet 0）。
 - **commit**：见下。
 - **下轮线索**：F4（RunNow 静默成功 78%）/ F3（Feb-29 窗口 80%）/ F1/F5/F6（重量级）。
+
+## 第 142 轮 · 2027-01-02（scheduledtask/hero 深读 F4：RunNow 静默成功）
+
+- **选中项**：scout scheduledtask/hero 深读候选 F4（bug 包 `N-1102e-runnow-silent-success`，P2，78%）——RunNow 对未知/禁用任务返回 nil：AddTask 对 !Enabled 任务不插入（无记录），`wsh scheduledtask run-now <id>` 对禁用任务打印 "ok" 但什么都不发生（无错误无 run 记录无日志）；对照 ScheduledTaskRunCommand 从配置直跑，两口径分裂。
+- **类型**：后端 bug 真修。**编排**：主链路红证（unknown 返回 nil）→ worker 修复 → 主链路 prove。
+- **改动文件**：`pkg/scheduler/scheduler.go`（+23/-6：disabledTasks 记录 + RunNow 双错误语义 not found/disabled）、`scheduler_runnow_test.go`（红证新文件）。
+- **验证数字**：prove 3/3 绿（红证 PASS / scheduler 整包 ok / vet 0）。
+- **过程备注**：worker 1 次转义笔误（复合字面量 \n 变 n）被 go build 当场抓住，一次精准修复，无静默损失（如实登记）。
+- **commit**：见下。
+- **下轮线索**：F3（Feb-29 窗口 80%）/ F1/F5/F6（重量级评估中）。

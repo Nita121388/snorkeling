@@ -1,0 +1,7 @@
+N-1102e-runnow-silent-success 红证（改前，2027-01-02 第 142 轮，HEAD e1e1bb05c）
+缺口实证（scout scheduledtask/hero 深读候选 F4，把握 78%，主链路红证实测）：
+1. 红证测试（新增 `pkg/scheduler/scheduler_runnow_test.go`，TestRunNowUnknownOrDisabledReturnsError）改前实测 FAIL：
+   `RunNow on an unknown task must return a not-found error, got <nil>`
+2. 根因锚点：`pkg/scheduler/scheduler.go` RunNow（:146-157）——`if !ok { return nil }` 静默成功；AddTask（:68-89）对 !Enabled 或 nextRun 零的任务直接 return 不插入（无记录）→ disabled 任务天然「找不到」→ `wsh scheduledtask run-now <id>` 对禁用任务返回 ok 但什么都不发生（对比 ScheduledTaskRunCommand 从配置直跑，两口径分裂）。
+3. 用户可见面：用户对暂停的任务 run-now 看到 "ok" 干等结果——无错误、无 run 记录、无日志。
+修法：AddTask/UpdateTask 收到 disabled 任务时记 `s.disabledTasks[task.Id] = true`（不启 goroutine）；RemoveTask 清之；RunNow 找不到 entry 时：disabled 表有 → `fmt.Errorf("task %s is disabled", id)`；否则 → `fmt.Errorf("task %s not found", id)`。红证转绿 + scheduler 整包回归（wshserver run-now RPC 调用方透传错误）。
