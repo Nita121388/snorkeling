@@ -1266,3 +1266,12 @@ check-runs：**Lint + Tests ✓ success**、**emain tests (Windows) ✓ success*
 - **验证数字**：prove 4/4 绿（2 PASS / -count=1 ok / -count=3 TestAgentRun ok / vet 0）+ 消费面 wshserver 27.3s + agentcontrol 12.7s 全绿。
 - **commit**：见下。
 - **下轮线索**：scout 剩 C4（并发闸门击穿 70%）、C6（hero 线程文件 150ms 重写 70%）；wstore/sessionwatch 深读 scout 在飞（work/scout-wstore-sessionwatch-20270102.md）。
+
+## 第 114 轮 · 2027-01-02（i18n 盲区 term-model 分片 2：设置菜单）
+
+- **选中项**：i18n 盲区 term-model 71 处分片 2（bug 包 `N-1102-term-settings-menu-i18n`，P3）——term-model.ts 1815-2030 设置工具栏菜单 18 处硬编码英文（主题/字号/字体默认项 3 拼接串 + 透明度 3 + 光标样式 6 + 菜单组标题 5 + Default 2）。
+- **类型**：前端直接改。**编排**：主链路红证（grep 18≠0）→ worker 迁移+契约 → 主链路 prove。
+- **改动文件**：`term-model.ts`（±36 行 18 处 i18n.t）、en/zh `term.json`（各 +19 行 termMenu 键组 17 键，4 空格缩进零重排）、`term-settings-menu-i18n.test.ts`（新 2 用例：源码 17 字面量不回归 + locale 双语契约含 3 插值键占位符锁定）。
+- **验证数字**：prove 4/4 绿（grep 18→0 / 2 passed / i18n 扫描 0+parity 0 / tsc 62=62）；term 面 32 文件 250 passed（含新测试）。
+- **commit**：见下。
+- **下轮线索**：term-model 分片 3（2031-2215 选项菜单 20 串：Allow Bracketed Paste Mode/On/Off/Clear Output On Restart/Run On Startup/Debug Connection/Session Durability/Advanced/Close Toolbar）+ 分片 4（174-818 状态提示 ~14 处 + term-init-start 3 处）；wstore/sessionwatch scout 在飞。

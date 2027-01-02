@@ -1,0 +1,15 @@
+N-1102-term-settings-menu-i18n 红证（改前，2027-01-02 第 114 轮，HEAD e727de27e）
+缺口实证（i18n 盲区 term-model 71 处分片 2，主链路实测）：
+1. `sed -n '1815,2030p' frontend/app/view/term/term-model.ts | grep -cE '(label|title|text|children)\s*:\s*["\x60][A-Z]'` → 18（改后须 0）
+2. 18 处硬编码英文（设置工具栏菜单 ContextMenuItem label）：
+   - :1824 `label: "Default (" + (termThemes[defaultThemeName]?.["display:name"] ?? defaultThemeName) + ")"`（主题默认项，模板串拼接）
+   - :1831 `label: "Default"`（透明度默认项）
+   - :1842 `label: "Transparent Background"`、:1853 `label: "No Transparency"`
+   - :1880 `label: "Default (" + defaultFontSize + "px)"`（字号默认项）
+   - :1907 `label: "Default (" + defaultFontFamily + ")"`（字体默认项）
+   - :1925 `label: "Default"`（光标默认项）
+   - :1936/1947/1958/1969/1980/1991 Block / Block (Blinking) / Bar / Bar (Blinking) / Underline / Underline (Blinking)
+   - :2003/2007/2011/2015/2019 Themes / Font Size / Font Family / Cursor / Transparency
+3. 同文件已迁 i18n.t 共 25+4 处（第 109 轮 contextMenu/sessionMenu 组 + :1897 fontNotInstalled）；对象字面量不进 scan-hardcoded（盲区根因）；不在 allowlist。
+4. 无既有测试断言这些串（第 109 轮已 grep 核过 term 面英文断言均为自带 fixture）。
+修法：term:termMenu.* 键组 ~15 键（defaultWithName/default[默认]/transparentBackground/noTransparency/defaultWithSize/defaultWithFamily/cursorBlock/cursorBlockBlink/cursorBar/cursorBarBlink/cursorUnderline/cursorUnderlineBlink/themes/fontSize/fontFamily/cursor/transparency；插值 {{name}}/{{size}}/{{family}}）+ i18n.t + 契约测试 2 用例。
